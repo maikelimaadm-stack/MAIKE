@@ -19,6 +19,8 @@ export const CRIAR_REGISTRO = Object.freeze({
   id: 'studio.registro.criar', descricao: 'Lança um registro num módulo criado.', rota: { metodo: 'POST', url: '/studio/registros' }, corpo_fixo: { acao: 'criar', ambiente: 'real' },
   recibo: { campo: 'operation_id' }, recibo_no_registro: 'registro_id',
 });
+/** O mesmo comando, num registro que já existe. */
+export const MUDAR_REGISTRO = Object.freeze({ id: 'studio.registro.alterar', rota: CRIAR_REGISTRO.rota });
 /** Os registros de outro módulo que se leem para achar pelo nome, e os deste para achar repetição: os mais novos. */
 export const TETO_DE_REGISTROS = 20_000;
 /** O valor inicial que é o dia ou a hora de quem lança. */
@@ -135,31 +137,59 @@ const registrosPeloNome = async (db, id, modulos, cliente_id, empresa_id) => {
 };
 
 /**
+ * Só o que a planilha trouxe, como o registro o guarda: é o que muda num registro que já existe. O resto da conferência é da gravação.
+ * @param {any} doc @param {Record<string, any>} lidos @param {string} fuso @returns {{ valores: Record<string, any>, erros: Array<{ campo: string|null, mensagem: string }> }}
+ */
+export const valoresLidos = (doc, lidos, fuso) => {
+  /** @type {Record<string, any>} */ const valores = {};
+  /** @type {Array<{ campo: string|null, mensagem: string }>} */ const erros = [];
+  for (const c of camposVivos(doc)) {
+    const v = lidos[c.id];
+    if (v === undefined) continue;
+    const base = tipoDe(c.tipo)?.base;
+    valores[c.id] = base === 'data_hora' ? instante(v, fuso) : base === 'vinculo' ? (Array.isArray(v) ? v.map(soONome) : soONome(v)) : v;
+    const aceitos = c.restrito_por ? lidos[c.restrito_por.vinculo]?.listas?.[c.restrito_por.lista] : null;
+    if (aceitos && [v].flat().some((/** @type {any} */ x) => !aceitos.includes(x.id))) erros.push({ campo: c.id, mensagem: `não serve para ${lidos[c.restrito_por.vinculo].rotulo}` });
+  }
+  return { valores, erros };
+};
+
+/** O motivo sem o nome do campo na frente: quem mostra a linha já o põe. @param {any} doc @param {any[]} erros */
+const semONome = (doc, erros) => erros.map((e) => {
+  const nome = String(campoDe(doc, String(e.campo))?.rotulo ?? '');
+  return { campo: e.campo, mensagem: nome && !e.item && e.mensagem.startsWith(`${nome} `) ? e.mensagem.slice(nome.length + 1) : e.mensagem };
+});
+
+/**
+ * O que a mudança faz no registro que já existe, pela conferência da gravação: o que ela recusaria, o que não vale para ele e o que ele deixa de ter.
+ * @param {any} doc @param {Record<string, any>} novos como `valoresLidos` devolve @param {Record<string, any>} anteriores @param {{ grupos: Grupos, hoje: string, agora: string, fuso: string, usuario: { id: string, rotulo: string } }} ctx
+ * @returns {{ erros: Array<{ campo: string|null, mensagem: string }>, avisos: string[] }}
+ */
+export const mudancaDoStudio = (doc, novos, anteriores, ctx) => {
+  const r = prepararRegistro(doc, novos, { grupos: ctx.grupos, anteriores, hoje: ctx.hoje, agora: ctx.agora, usuario: ctx.usuario });
+  const avisos = r.avisos.map((a) => a.mensagem);
+  for (const c of camposVivos(doc)) {
+    if (!r.ocultos.includes(c.id) || !podeVerCampo(c, ctx.grupos)) continue;
+    if (!vazio(novos[c.id])) avisos.push(`${c.rotulo}: não vale para este registro e fica de fora`);
+    else if (!vazio(anteriores[c.id])) avisos.push(`${c.rotulo}: deixa de valer com esta mudança e fica em branco`);
+  }
+  return { erros: semONome(doc, r.erros), avisos };
+};
+/** O registro já tem tudo isto? @param {any} doc @param {Record<string, any>} novos @param {Record<string, any>} atuais */
+export const jaTem = (doc, novos, atuais) => Object.entries(novos).every(([id, v]) => { const c = campoDe(doc, id); return JSON.stringify(valorParaComparar(c, v) ?? null) === JSON.stringify(valorParaComparar(c, atuais[id]) ?? null); });
+
+/**
  * Os valores da linha como o registro os guarda, e o que a conferência do Studio diz deles.
  * @param {any} doc @param {Record<string, any>} lidos o que a planilha trouxe, por código do campo @param {{ grupos: Grupos, hoje: string, agora: string, fuso: string, usuario: { id: string, rotulo: string } }} ctx
  * @returns {{ valores: Record<string, any>, erros: Array<{ campo: string|null, mensagem: string }>, avisos: string[] }}
  */
 export const linhaDoStudio = (doc, lidos, ctx) => {
   const campos = camposVivos(doc);
-  /** @type {Record<string, any>} */ const valores = {};
+  const { valores, erros } = valoresLidos(doc, lidos, ctx.fuso);
   /** @type {Record<string, any>} */ const copias = {};
-  /** @type {Array<{ campo: string|null, mensagem: string }>} */ const erros = [];
-  for (const c of campos) {
-    const v = lidos[c.id];
-    if (v === undefined) continue;
-    const base = tipoDe(c.tipo)?.base;
-    valores[c.id] = base === 'data_hora' ? instante(v, ctx.fuso) : base === 'vinculo' ? (Array.isArray(v) ? v.map(soONome) : soONome(v)) : v;
-  }
-  for (const c of campos) {
-    if (c.copiado_de) copias[c.id] = lidos[c.copiado_de.vinculo]?.dados?.[c.copiado_de.dado] ?? null;
-    const aceitos = c.restrito_por ? lidos[c.restrito_por.vinculo]?.listas?.[c.restrito_por.lista] : null;
-    if (aceitos && lidos[c.id] && [lidos[c.id]].flat().some((/** @type {any} */ v) => !aceitos.includes(v.id))) erros.push({ campo: c.id, mensagem: `não serve para ${lidos[c.restrito_por.vinculo].rotulo}` });
-  }
+  for (const c of campos) if (c.copiado_de) copias[c.id] = lidos[c.copiado_de.vinculo]?.dados?.[c.copiado_de.dado] ?? null;
   const r = prepararRegistro(doc, valores, { grupos: ctx.grupos, anteriores: null, hoje: ctx.hoje, agora: ctx.agora, usuario: ctx.usuario, copias });
-  for (const e of r.erros) {
-    const nome = String(campoDe(doc, String(e.campo))?.rotulo ?? '');
-    erros.push({ campo: e.campo, mensagem: nome && !e.item && e.mensagem.startsWith(`${nome} `) ? e.mensagem.slice(nome.length + 1) : e.mensagem });
-  }
+  erros.push(...semONome(doc, r.erros));
   const avisos = r.avisos.map((a) => a.mensagem);
   // O que a gravação joga fora ou preenche sozinha, a pessoa fica sabendo antes; e a repetição se confere pelo que fica gravado.
   for (const c of campos) {

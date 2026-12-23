@@ -39,6 +39,10 @@ describe('CSV', () => {
     assert.deepEqual(celulas(ler(Buffer.from('Descrição;Un\nRação;KG', 'latin1'), 'a.csv'))[0], ['Descrição', 'Un']);
     assert.deepEqual(celulas(ler(Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Ração;KG\nSal;KG', 'utf16le')]), 'a.csv'))[0], ['Ração', 'KG']);
   });
+  test('o apóstrofo que os nossos arquivos põem na frente do sinal sai na volta; o que é da palavra fica', () => {
+    const [, l] = celulas(csv("a;b;c;d\n'+55 65 9999;'-sem uso;'@fazenda;d'água"));
+    assert.deepEqual(l, ['+55 65 9999', '-sem uso', '@fazenda', "d'água"]);
+  });
   test('fórmula não vira nome; o ="00123" das planilhas vira texto', () => {
     const [, l] = celulas(csv('a;b;c;d\n=1+1;"=""00123""";=HYPERLINK("x");+55 65 9999'));
     assert.deepEqual(l, [{ e: 'FORMULA' }, '00123', { e: 'FORMULA' }, '+55 65 9999']);

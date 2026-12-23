@@ -13,7 +13,7 @@
  * ele e diz quanto esperar. O limite não muda e a chamada interna não fica de fora dele: cem cadastros por chamada, sem
  * contar, seriam um jeito de passar por cima do limite.
  */
-import { LIMITES, repeticoes, semForca } from '../../../../compartilhado/plataforma/importador/index.js';
+import { LIMITES, alvoDaLinha, repeticoes, semForca } from '../../../../compartilhado/plataforma/importador/index.js';
 
 export const TEMPO_MS = 8000;
 export const LINHAS_POR_CHAMADA = 100;
@@ -27,11 +27,11 @@ export const SIMULACAO_VALE_MS = 24 * 3_600_000;
 
 /**
  * O que fazer com a resposta da rota. `parar`: a chamada termina aqui e a linha fica para a próxima.
- * @param {{ lancado: boolean, status: number, mensagem?: string, code?: string|null, registro?: { id: string|null }|null }} r @param {{ recibo: string, tentativas: number }} linha
+ * @param {{ lancado: boolean, igual?: boolean, status: number, mensagem?: string, code?: string|null, registro?: { id: string|null }|null }} r @param {{ recibo: string, tentativas: number }} linha
  * @returns {{ dados?: Record<string, any>, parar?: string, conta?: 'gravadas'|'recusadas' }}
  */
 export const oQueFazer = (r, { recibo, tentativas }) => {
-  if (r.lancado) return { conta: 'gravadas', dados: { situacao: 'GRAVADA', registro_id: r.registro?.id ?? recibo, gravada_em: new Date(), motivos: [], tentativas: tentativas + 1 } };
+  if (r.lancado) return { conta: 'gravadas', dados: { situacao: 'GRAVADA', registro_id: r.registro?.id ?? recibo, gravada_em: new Date(), motivos: [], ...(r.igual ? { avisos: [{ codigo: 'JA_IGUAL', mensagem: 'já estava igual; nada mudou' }] } : {}), tentativas: tentativas + 1 } };
   if (r.status === 401 || r.status === 403) return { parar: 'sem_permissao' };
   if (r.status === 429) return { parar: 'limite' };
   const recusada = (/** @type {string} */ codigo, /** @type {string} */ mensagem) => ({ situacao: 'RECUSADA', tentativas: tentativas + 1, motivos: [{ codigo, mensagem, campo: null, coluna: null }] });
@@ -61,6 +61,7 @@ export const criarGravacao = (porta, importador) => {
     if (['LIDA', 'MAPEADA'].includes(i.situacao)) throw recusa('FALTA_SIMULAR', 'confira a planilha antes de gravar', null, conflito);
     // Repetir depois do fim (a última resposta se perdeu) só conta o que houve.
     if (i.situacao === 'CONCLUIDA' && i.simulacao_digest === simulacao) return { gravadas: 0, recusadas: 0, repetidas: 0, terminou: true, parou: null, esperar_s: null, importacao: await importador.publica(i, d) };
+    importador.exigirEditar(i, d);
     if (i.situacao === 'SIMULADA' && !i.simulacao?.por_situacao?.PRONTA) throw recusa('NADA_PARA_GRAVAR', 'nenhuma linha está pronta para gravar; veja os motivos e corrija a planilha', null, conflito);
     if (i.situacao === 'SIMULADA' && i.simulacao_digest === simulacao) {
       if (Date.now() - i.simulada_em.getTime() > SIMULACAO_VALE_MS) throw recusa('SIMULACAO_VENCIDA', 'esta conferência tem mais de um dia; confira de novo antes de gravar', null, conflito);
@@ -77,7 +78,6 @@ export const criarGravacao = (porta, importador) => {
     let esperar = null;
     const ate = agora() + TEMPO_MS;
     try {
-      const op = base.operacao(d);
       // O cadastro pode ter mudado desde a simulação: outra planilha, outra pessoa. O que esta importação gravou não conta.
       const existentes = await base.existentes(pessoa, empresaId, d, await base.banco.recibos(r.vez));
       const lote = await base.banco.linhas(r.vez, { situacoes: ['PRONTA'], limite });
@@ -91,13 +91,22 @@ export const criarGravacao = (porta, importador) => {
           feitas.recusadas += 1;
           continue;
         }
-        const achadas = repeticoes(d.chaves(l.corpo), new Map(), existentes).filter((a) => a.forca === 'igual' || !r.vez.correspondencia.gravar_parecidas);
+        if (l.alvo) {
+          // A linha muda um cadastro: ele ainda é o mesmo que a pessoa viu na conferência?
+          const alvo = alvoDaLinha(d.chaves(l.corpo), existentes);
+          if (!alvo || alvo === 'varios' || alvo.id !== l.alvo) {
+            await base.banco.marcarLinha(r.vez, l.id, { situacao: 'RECUSADA', motivos: [{ codigo: 'CADASTRO_MUDOU', mensagem: 'o cadastro que esta linha mudaria não é mais o mesmo; importe esta linha de novo', campo: null, coluna: null }] });
+            feitas.recusadas += 1;
+            continue;
+          }
+        }
+        const achadas = l.alvo ? [] : repeticoes(d.chaves(l.corpo), new Map(), existentes).filter((a) => a.forca === 'igual' || !r.vez.correspondencia.gravar_parecidas);
         if (achadas.length) {
           await base.banco.marcarLinha(r.vez, l.id, { situacao: 'DUPLICADA', motivos: achadas.map(semForca) });
           feitas.repetidas += 1;
           continue;
         }
-        const resposta = await base.gravarLinha(op, { corpo: l.corpo, recibo: l.recibo, empresaId }, escreverRota);
+        const resposta = await base.gravarLinha(d, { corpo: l.corpo, recibo: l.recibo, empresaId, clienteId: pessoa.clienteId, alvo: l.alvo }, escreverRota);
         const s = oQueFazer(resposta, l);
         const { cota } = resposta;
         if (s.dados) await base.banco.marcarLinha(r.vez, l.id, s.dados);
