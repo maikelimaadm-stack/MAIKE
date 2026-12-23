@@ -17058,4 +17058,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Reversão:** tirar a linha de `partesDoStudio.js`. As automações continuam no servidor.
 - **Testes:** `makAutomacoesD737` (da lista ao lançamento confirmado, com o serviço real das definições), `plataformaAutomacoes` (a cópia do montador que a tela usa nos testes é a do servidor) e as imagens `mak-automacoes-*`.
 
+## D-PROD-738 — Relatórios e indicadores dentro do MAK Studio
+
+**Data:** 2026-12-22 · **Pedido do proprietário:** relatórios e indicadores no MAK Studio; imagem das telas aprovada em 22/12 (19h47). Parte 1, o servidor (a tela vem em PR própria, com fotos).
+
+1. **O que está em rascunho aparece para quem monta.** `GET /plataforma/relatorios` traz também `montados`: as definições de relatório que não foram arquivadas e valem na fazenda. Quem só abre relatórios recebe a lista vazia.
+2. **A tela confere na hora, com as mesmas regras.** `GET /plataforma/relatorios/montador` entrega o que a pessoa pode citar (só o que ela vê) e o que ela pode fazer: ver rascunhos, montar e publicar.
+3. **Baixar um arquivo passa pela porta única do aplicativo.** `nativeRequest` ganha `arquivo`: a resposta volta em bytes, e a recusa continua lida como nas outras rotas.
+4. **Guardar só para si e publicar para todos continuam caminhos separados**: o primeiro é `RelatorioSalvo`, o segundo é uma definição com versões. Publicar um guardado cria a definição e não apaga o guardado.
+
+Sem migração.
+
 <!-- Próxima decisão: D-PROD-657 -->

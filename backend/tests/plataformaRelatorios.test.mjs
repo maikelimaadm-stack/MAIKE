@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
 import { lerXlsx } from '../../compartilhado/plataforma/importador/xlsx.js';
-import { relatorioVazio } from '../../compartilhado/plataforma/relatorios/index.js';
+import { conferirRelatorio, relatorioVazio } from '../../compartilhado/plataforma/relatorios/index.js';
 import { SALVOS_POR_PESSOA } from '../src/plataforma/porta/relatorios.js';
 import { abrirZip } from '../src/plataforma/porta/zipSeguro.js';
 import { criarApp, encerrar, limparBanco } from './helpers.mjs';
@@ -34,7 +34,7 @@ const meus = (documento, token = s.token) => chamar('POST', '/plataforma/relator
 
 const FINANCEIRO = 'ges-lancamentos-financeiros';
 /** Uma pessoa com estas telas; cada uma com estas ações. */
-const pessoaCom = (telas) => s.conta({ modulos_permitidos: ['gestao-rural', 'suporte-mapa'], permissoes_telas: Object.entries(telas).map(([tela_id, acoes]) => ({ tela_id, ...Object.fromEntries(acoes.map((a) => [a, true])) })) });
+const pessoaCom = (telas) => s.conta({ modulos_permitidos: ['gestao-rural', 'suporte-mapa', ...('mak-studio' in telas ? ['mak-studio'] : [])], permissoes_telas: Object.entries(telas).map(([tela_id, acoes]) => ({ tela_id, ...Object.fromEntries(acoes.map((a) => [a, true])) })) });
 
 before(async () => {
   app = await criarApp();
@@ -197,6 +197,39 @@ describe('guardados e publicados', () => {
     assert.equal((await chamar('POST', '/plataforma/relatorios/gerar', { empresa_id: s.e2.id, id: d.id }, ve.token)).status, 200);
     const ruim = await definir('POST', '/studio/definicoes', { tipo: 'relatorio', nome: 'Torto', alteracoes: [{ op: 'escolher_dados', fonte: 'nada.disso' }] }, 201);
     assert.equal((await chamar('POST', `/studio/definicoes/${ruim.definicao.id}/publicar`, { operation_id: recibo(), versao: ruim.definicao.versao, para: 'teste' })).status, 400);
+  });
+});
+
+describe('para a tela montar (D-PROD-738)', () => {
+  test('quem monta vê os rascunhos e o que está fora do ar; arquivado, de outra fazenda ou de outro cliente, não; quem não monta, nada', async () => {
+    const definir = (metodo, url, corpo, status = 200) => ok(chamar(metodo, url, { operation_id: recibo(), ...corpo }), status);
+    const montados = async (token, empresa = s.e1.id) => (await ok(chamar('GET', `/plataforma/relatorios?empresa_id=${empresa}`, null, token))).montados;
+    const nasce = async (nome, documento = TITULOS) => (await definir('POST', '/studio/definicoes', { documento: { ...documento, nome } }, 201)).definicao;
+    const [ideia, velho] = [await nasce('Ideia nova'), await nasce('Ideia velha')];
+    await definir('PUT', `/studio/definicoes/${velho.id}/situacao`, { versao: velho.versao, situacao: 'arquivado' });
+    const [achado] = (await montados()).filter((m) => m.nome.startsWith('Ideia'));
+    assert.deepEqual([achado.id, achado.nome, achado.situacao, achado.versao_real, achado.fonte, achado.periodo, achado.abre], [ideia.id, 'Ideia nova', 'rascunho', null, 'financeiro.titulos', JULHO, true]);
+    assert.ok(!(await montados()).some((m) => m.id === velho.id));
+    const soVe = await pessoaCom({ [FINANCEIRO]: ['visualizar'] });
+    assert.deepEqual([await montados(soVe.token), await montados(outro.token, outro.e1.id)], [[], []]);
+    let d = await nasce('Só da outra fazenda');
+    ({ definicao: d } = await definir('PUT', `/studio/definicoes/${d.id}/acesso`, { versao: d.versao, empresas: [s.e2.id], testadores: [] }));
+    assert.deepEqual([(await montados()).some((m) => m.id === d.id), (await montados(s.token, s.e2.id)).some((m) => m.id === d.id)], [false, true]);
+  });
+
+  test('o montador entrega só o que a pessoa vê, e o que ela pode fazer; a tela confere igual ao servidor', async () => {
+    const tudo = await ok(chamar('GET', '/plataforma/relatorios/montador'));
+    assert.deepEqual([tudo.pode, Object.keys(tudo.existe)], [{ ver: true, montar: true, publicar: true }, ['fontes', 'indicadores']]);
+    assert.equal(conferirRelatorio(TITULOS, { existe: tudo.existe }).ok, true);
+    const ve = await pessoaCom({ [FINANCEIRO]: ['visualizar'] });
+    const dela = await ok(chamar('GET', '/plataforma/relatorios/montador', null, ve.token));
+    assert.deepEqual([dela.pode, Boolean(dela.existe.fontes['financeiro.titulos']), dela.existe.fontes['estoque.camadas'], dela.existe.indicadores['estoque.valor']], [{ ver: false, montar: false, publicar: false }, true, undefined, undefined]);
+    assert.equal(conferirRelatorio(LOTES, { existe: dela.existe }).ok, false);
+    // Publicar não pede montar: é a mesma regra da rota que publica.
+    const soPublica = await pessoaCom({ [FINANCEIRO]: ['visualizar'], 'mak-studio': ['visualizar', 'publicar'] });
+    assert.deepEqual((await ok(chamar('GET', '/plataforma/relatorios/montador', null, soPublica.token))).pode, { ver: true, montar: false, publicar: true });
+    process.env.MAK_STUDIO_LIGADO_PARA = outro.adm.usuario.id;
+    try { await recusa(chamar('GET', '/plataforma/relatorios/montador'), 403, 'modulo_desligado'); } finally { process.env.MAK_STUDIO_LIGADO_PARA = '*'; }
   });
 });
 
