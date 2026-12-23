@@ -69,9 +69,6 @@ export const fraseDaEtapa = (item, hoje) => {
   return { texto, atrasada: dias !== null && dias > 0 };
 };
 
-/** Já tem lançamento nesta etapa? (o quadro diz "Continuar" em vez de "Iniciar"). @param {any} etapa */
-export const etapaComecada = (etapa) => (Array.isArray(etapa?.apontamentos) ? etapa.apontamentos.length : 0) > 0;
-
 /** O nome do quadro da etapa: "ADUBAÇÃO · Etapa 2". @param {any} etapa */
 export const nomeDaEtapa = (etapa) => [String(etapa?.tipo_atividade_nome || "Atividade").toUpperCase(), etapa?.ordem ? `Etapa ${etapa.ordem}` : ""].filter(Boolean).join(" · ");
 

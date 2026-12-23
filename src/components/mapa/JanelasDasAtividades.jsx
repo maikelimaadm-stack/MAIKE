@@ -79,8 +79,8 @@ function ListaDoMapa({ dados, fazenda, onFechar, filtroDoMapa }) {
     return {
       m,
       area,
-      // O serviço do planejamento é a etapa; o sem planejamento, o tipo (como o painel do pasto o abre).
-      chave: String(m.servico_id).startsWith("etapa:") ? String(m.servico_id) : String(m.tipo_atividade_id),
+      // O lançamento que é o serviço (o painel do pasto acha por ele a etapa ou o serviço sem planejamento).
+      chave: String(m.servico_id),
       titulo: `${String(tipo?.nome || t("activities.servico", "Serviço")).toUpperCase()} · ${area.nome || ""}`,
       sub: `${maq}${imp ? ` + ${imp}` : ""} · ${String(m.operador_nome || "").toUpperCase()}`,
     };

@@ -17,10 +17,11 @@ import ErroDeLeitura from "@/components/lancar-atividade/ErroDeLeitura";
 import { confirmar, confirmarExclusao } from "@/lib/maikeConfirmar";
 import TelaLancarAtividade from "@/components/lancar-atividade/TelaLancarAtividade";
 import ListaDeLancadas, { DetalheDaLancada } from "@/components/lancar-atividade/ListaDeLancadas";
-import { FILTROS_ORIGEM, diaBr, etapaComecada, fraseDaEtapa, nomeDaEtapa, tiposEmOrdem } from "@/components/lancar-atividade/regrasDaTela";
+import { FILTROS_ORIGEM, diaBr, fraseDaEtapa, nomeDaEtapa, tiposEmOrdem } from "@/components/lancar-atividade/regrasDaTela";
 import {
   PCT_DE_CHEGOU,
   custoDasLancadas,
+  custoDoAnoDasLancadas,
   descansoDoPasto,
   detalheDoTipo,
   diasSemAtividade,
@@ -29,6 +30,7 @@ import {
   numeroComCasas,
   operadorDaLancada,
   semAcento,
+  servicoDaEtapa,
   servicosSemPlanejamentoEmAndamento,
   tiposPorGrupo,
   unidadeCurta,
@@ -133,6 +135,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
       onGravado={() => {
         // Da "Nova atividade": o serviço começado abre (e pede a máquina); senão, volta ao painel do pasto.
         if (tela === "nova" || tela === "nova-servico") {
+          // O serviço ainda não foi lido: abre pelo tipo.
           const tipoId = String(lancamento?.tipoId || "");
           setPainel(lancamento?.iniciar ? "auto" : "fechada");
           setAnim("empurrar");
@@ -172,38 +175,55 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
     );
   }
 
-  // As etapas do planejamento: as já começadas estão em andamento; as outras, planejadas.
-  const etapasEmAndamento = permissoes.planejamento.lancar ? etapas.filter((i) => etapaComecada(i.etapa)) : [];
-  const etapasPlanejadas = permissoes.planejamento.lancar ? etapas.filter((i) => !etapaComecada(i.etapa)) : [];
   const tamanho =
     Number(area.tamanho_hectares) ||
     (dados.areas || []).map((/** @type {any} */ a) => (String(a.id) === areaId ? Number(a.tamanho_hectares) : 0)).find(Boolean) ||
     null;
   const tipoPorId = (/** @type {unknown} */ id) => (dados.tipos || []).find((/** @type {any} */ t) => String(t.id) === String(id)) || null;
 
+  /** @type {import("@/components/lancar-atividade/servicosDoPasto").LigacoesDosServicos} */
+  const ligacoes = { escala: servico.escala, diario: servico.diario, conclusoes: servico.conclusoes };
+  const idsDoPlanejamento = new Set(lancadas.filter((l) => l.origem === "planejamento").map((l) => String(l.id)));
+
   /** Os serviços sem planejamento em andamento (o tipo, o nome e as lançadas de cada um). */
-  const semPlanejamento = servicosSemPlanejamentoEmAndamento(dados.avulsos, areaId, tamanho, hoje).map((s) => {
+  const semPlanejamento = servicosSemPlanejamentoEmAndamento(dados.avulsos, areaId, tamanho, hoje, {
+    ...ligacoes,
+    conclusoes: servico.conclusoes.filter((/** @type {any} */ c) => !idsDoPlanejamento.has(String(c.servico_id))),
+  }).map((s) => {
     const tipo = tipoPorId(s.tipoId);
     return {
       ...s,
+      chave: s.servicoId,
       tipo,
       planejado: false,
-      servicoId: "",
       nome: String(tipo?.nome || s.tipoNome || "Atividade").toUpperCase(),
       itens: lancadas.filter((l) => l.origem === "avulsa" && s.ids.includes(String(l.id))),
+      idsDoFeito: s.servicosIds,
     };
   });
-  /** As etapas começadas como serviços (o alvo é a área trabalhada do planejamento ou o pasto). */
-  const doPlanejamento = etapasEmAndamento.map((i) => {
+
+  // As etapas do planejamento: a que tem serviço em andamento e as outras, planejadas. A etapa que já saiu das pendentes
+  // (feita, ou de planejamento fechado) com máquina ainda no serviço continua em andamento até ser concluída.
+  const pendentesDeEtapa = new Set(etapas.map((i) => String(i.etapa.id)));
+  const encerradas = (dados.processos || [])
+    .filter((/** @type {any} */ p) => String(p.area_id ?? "") === areaId)
+    .flatMap((/** @type {any} */ p) => (p.etapas || []).filter((/** @type {any} */ e) => !pendentesDeEtapa.has(String(e.id))).map((/** @type {any} */ etapa) => ({ chave: `${p.id}:${etapa.id}`, processo: p, etapa, encerrada: true })));
+  const comServico = permissoes.planejamento.lancar ? [...etapas, ...encerradas].map((i) => ({ i, s: servicoDaEtapa(i.etapa, ligacoes, i.encerrada === true) })).filter(({ s }) => s) : [];
+  const emServico = new Set(comServico.map(({ i }) => String(i.etapa.id)));
+  const etapasPlanejadas = permissoes.planejamento.lancar ? etapas.filter((i) => !emServico.has(String(i.etapa.id))) : [];
+  /** As etapas em andamento como serviços (o alvo é a área trabalhada do planejamento ou o pasto). */
+  const doPlanejamento = comServico.map(({ i, s }) => {
     const itens = lancadas.filter((l) => l.origem === "planejamento" && String(l.etapa?.id) === String(i.etapa.id));
-    const total = Math.round(itens.reduce((s, l) => s + (Number(l.quantidade) || 0), 0) * 100) / 100;
+    const total = Math.round(itens.reduce((soma, l) => soma + (Number(l.quantidade) || 0), 0) * 100) / 100;
     const ultimo = [...itens].sort((x, y) => (String(x.data) < String(y.data) ? 1 : -1))[0] || null;
     const alvo = Number(i.processo?.area_trabalhada_ha) || tamanho || 0;
     return {
-      tipoId: `etapa:${i.etapa.id}`,
-      servicoId: `etapa:${i.etapa.id}`,
+      chave: `etapa:${i.etapa.id}`,
+      tipoId: String(i.etapa.tipo_atividade_id ?? ""),
+      servicoId: s?.servicoId || "",
+      servicosIds: s?.servicosIds || [],
       planejado: true,
-      frase: fraseDaEtapa(i, hoje),
+      frase: i.encerrada ? { texto: t("activities.feita2", "Feita"), atrasada: false } : fraseDaEtapa(i, hoje),
       item: i,
       tipo: tipoPorId(i.etapa.tipo_atividade_id),
       nome: nomeDaEtapa(i.etapa),
@@ -212,13 +232,15 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
       alvo,
       pct: alvo ? Math.round((total / alvo) * 100) : 0,
       ultimo: ultimo ? { ...ultimo, medido_em: ultimo.medido_em || i.etapa.medido_em } : { medido_em: i.etapa.medido_em || "HA" },
-      ids: /** @type {string[]} */ ([]),
+      ids: itens.map((l) => String(l.id)),
+      // O feito é o da etapa inteira, com o que já foi concluído nela.
+      idsDoFeito: itens.map((l) => String(l.id)),
     };
   });
 
-  /** A área feita pelas máquinas do serviço (o diário) e os dias lançados nele. @param {string} servicoId */
-  const doDiario = (servicoId) => {
-    const maquinas = new Set(servico.escala.filter((/** @type {any} */ m) => String(m.servico_id) === servicoId).map((/** @type {any} */ m) => String(m.id)));
+  /** A área feita pelas máquinas dos serviços (o diário) e os dias lançados nele. @param {string[]} servicosIds */
+  const doDiario = (servicosIds) => {
+    const maquinas = new Set(servico.escala.filter((/** @type {any} */ m) => servicosIds.includes(String(m.servico_id))).map((/** @type {any} */ m) => String(m.id)));
     const registros = servico.diario.filter((/** @type {any} */ r) => maquinas.has(String(r.maquina_servico_id)));
     return {
       area: registros.reduce((/** @type {number} */ s, /** @type {any} */ r) => s + areaFeita(r), 0),
@@ -227,17 +249,22 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
   };
   /** O serviço com o que as máquinas fizeram somado. @param {any} s */
   const comDiario = (s) => {
-    const servicoId = String(s.servicoId || s.ids[s.ids.length - 1] || "");
-    const diario = doDiario(servicoId);
+    const diario = doDiario(s.idsDoFeito);
     const total = Math.round((s.total + diario.area) * 100) / 100;
-    return { ...s, servicoId, total, pct: s.alvo ? Math.round((total / s.alvo) * 100) : 0, datasDiario: diario.datas };
+    return { ...s, total, pct: s.alvo ? Math.round((total / s.alvo) * 100) : 0, datasDiario: diario.datas };
   };
   const concluidos = new Map(servico.conclusoes.map((/** @type {any} */ c) => [String(c.servico_id), c]));
-  const naoConcluido = (/** @type {any} */ s) => !concluidos.has(s.servicoId);
-  const servicosSemPlanejamento = semPlanejamento.map(comDiario).filter(naoConcluido);
-  const servicosDoPlanejamento = doPlanejamento.map(comDiario).filter(naoConcluido);
   /** @type {any[]} */
+  const servicosSemPlanejamento = semPlanejamento.map(comDiario);
+  /** @type {any[]} */
+  const servicosDoPlanejamento = doPlanejamento.map(comDiario);
   const servicos = [...servicosDoPlanejamento, ...servicosSemPlanejamento];
+  /**
+   * O serviço da tela: pela chave, por um lançamento dele (a chave muda se ele ganha máquina em outro lançamento) ou,
+   * recém-começado, pelo tipo.
+   * @param {string} chave
+   */
+  const acharServico = (chave) => servicos.find((s) => s.chave === chave) || servicos.find((s) => s.ids.includes(chave)) || servicosSemPlanejamento.find((s) => s.tipoId === chave) || null;
 
   // Um serviço só em andamento: o painel abre direto nele (uma vez, depois de ler o planejamento, os lançamentos sem
   // planejamento e as máquinas dos serviços).
@@ -246,7 +273,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
     if (servicos.length === 1 && animInicial) {
       setAnim("empurrar");
       setPainel("fechada");
-      setTela({ andamento: servicos[0].tipoId });
+      setTela({ andamento: servicos[0].chave });
     }
   }
 
@@ -264,11 +291,10 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
   /** "ROÇADA · PASTO 2" do serviço (para dizer onde a máquina está em uso). @param {unknown} servicoId */
   const nomeDoServico = (servicoId) => {
     const id = String(servicoId || "");
-    if (id.startsWith("etapa:")) {
-      for (const p of dados.processos || []) {
-        for (const e of p.etapas || []) if (`etapa:${e.id}` === id) return `${String(e.tipo_atividade_nome || "").toUpperCase()} · ${p.area_nome || ""}`;
+    for (const p of dados.processos || []) {
+      for (const e of p.etapas || []) {
+        if ((e.apontamentos || []).some((/** @type {any} */ a) => String(a.id) === id)) return `${String(e.tipo_atividade_nome || "").toUpperCase()} · ${p.area_nome || ""}`;
       }
-      return t("activities.outroServico", "outro serviço");
     }
     const avulso = (dados.avulsos || []).find((/** @type {any} */ a) => String(a.id) === id);
     return avulso ? `${String(avulso.tipo_atividade_nome || "").toUpperCase()} · ${avulso.area_nome || ""}` : t("activities.outroServico", "outro serviço");
@@ -278,7 +304,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
     lancamentoSemPlanejamento({ area: { id: areaId, nome, tamanho_hectares: area.tamanho_hectares }, tipo, pastoFixo: true }, dados.avulsos, hoje);
 
   if (typeof tela === "object" && "andamento" in tela && tela.andamento) {
-    const atual = servicos.find((s) => s.tipoId === tela.andamento) || null;
+    const atual = acharServico(tela.andamento);
     if (atual) {
       return (
         <ServicoEmAndamento
@@ -304,7 +330,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
           lancamentoDoTipo={lancamentoDoTipo}
           onVoltar={() => ir("quadros", "voltar")}
           onAbrirLancada={(item) => {
-            setVoltarDaLancada({ andamento: atual.tipoId });
+            setVoltarDaLancada({ andamento: atual.chave });
             ir({ lancada: item }, "empurrar");
           }}
           lancamentoAberto={lancamentoAberto}
@@ -323,7 +349,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
       if (aberto) {
         notifySuccess(t("activities.jaEstaEmAndamento", "Já está em andamento"), t("activities.esteServicoJaEstaAbertoNestePasto", "Este serviço já está aberto neste pasto: abrindo ele."));
         setPainel("fechada");
-        ir({ andamento: aberto.tipoId }, "empurrar");
+        ir({ andamento: aberto.chave }, "empurrar");
         return;
       }
       setLancamento({ ...lancamentoDoTipo(tipo), iniciar: true });
@@ -445,12 +471,12 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
   }
 
   // ─── o painel do pasto ───────────────────────────────────────────────────
-  const emAndamento = etapasEmAndamento.length + servicosSemPlanejamento.length;
+  const emAndamento = servicos.length;
   const ultima = lancadas.length ? [...lancadas].sort((x, y) => (String(x.data) < String(y.data) ? 1 : -1))[0] : null;
   const diasSem = diasSemAtividade(ultima, hoje);
   const ano = String(hoje || "").slice(0, 4);
   const doAno = lancadas.filter((l) => String(l.data || "").startsWith(ano));
-  const custoDoAno = custoDasLancadas(doAno);
+  const custoDoAno = custoDoAnoDasLancadas(lancadas, ano);
   const abas = [
     { id: "resumo", rotulo: t("common.resumo", "Resumo") },
     { id: "andamento", rotulo: t("activities.emAndamento", "Em andamento"), badge: emAndamento },
@@ -458,30 +484,27 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
     { id: "historico", rotulo: t("common.historico", "Histórico"), badge: lancadas.length },
   ];
   const abaAtiva = abas.some((a) => a.id === aba) ? aba : "resumo";
-  const abrirServico = (/** @type {string} */ tipoId) => {
+  const abrirServico = (/** @type {string} */ chave) => {
     setPainel("fechada");
-    ir({ andamento: tipoId }, "empurrar");
+    ir({ andamento: chave }, "empurrar");
   };
 
   const listaEmAndamento = (
     <div className="mk-atp__lista">
-      {etapasEmAndamento.map((i) => {
-        const frase = fraseDaEtapa(i, hoje);
-        return (
-          <button key={i.chave} type="button" className="mk-atp__linha" onClick={() => abrirServico(`etapa:${i.etapa.id}`)} data-testid="atividade-quadro-andamento">
-            <span className="mk-atp__ic">
-              <IconeDaEtapa size={20} aria-hidden />
-            </span>
-            <span className="mk-atp__linha-txt">
-              <strong>{nomeDaEtapa(i.etapa)}</strong>
-              <small className={frase.atrasada ? "is-alerta" : ""}>{tn("activities.doPlanejamento", "Do planejamento · {{texto}}", { texto: frase.texto })}</small>
-            </span>
-            <Seta size={18} aria-hidden />
-          </button>
-        );
-      })}
+      {servicosDoPlanejamento.map((s) => (
+        <button key={s.chave} type="button" className="mk-atp__linha" onClick={() => abrirServico(s.chave)} data-testid="atividade-quadro-andamento">
+          <span className="mk-atp__ic">
+            <IconeDaEtapa size={20} aria-hidden />
+          </span>
+          <span className="mk-atp__linha-txt">
+            <strong>{s.nome}</strong>
+            <small className={s.frase.atrasada ? "is-alerta" : ""}>{tn("activities.doPlanejamento", "Do planejamento · {{texto}}", { texto: s.frase.texto })}</small>
+          </span>
+          <Seta size={18} aria-hidden />
+        </button>
+      ))}
       {servicosSemPlanejamento.map((s) => (
-        <button key={s.tipoId} type="button" className="mk-atp__linha" onClick={() => abrirServico(s.tipoId)} data-testid="atividade-quadro-andamento">
+        <button key={s.chave} type="button" className="mk-atp__linha" onClick={() => abrirServico(s.chave)} data-testid="atividade-quadro-andamento">
           <span className="mk-atp__ic">
             <IconeDaAtividade size={20} aria-hidden />
           </span>
@@ -670,19 +693,21 @@ function ServicoEmAndamento({
   const datas = [...atual.itens.map((/** @type {any} */ l) => String(l.data || "").slice(0, 10)), ...(atual.datasDiario || [])].filter(Boolean).sort();
   const custo = custoDasLancadas(atual.itens);
   const unidade = unidadeCurta(atual.ultimo?.medido_em);
-  const servicoId = String(atual.servicoId || atual.ids[atual.ids.length - 1] || "");
+  // `servicoId` é onde se grava; `servicosIds`, todos os lançamentos deste serviço que têm máquina, diário ou conclusão.
+  const servicoId = String(atual.servicoId || "");
+  const doServico = (/** @type {unknown} */ id) => atual.servicosIds.includes(String(id));
   const pedeMaquina = atual.tipo?.pede_maquina !== false;
   const op = opcoesDoServico(dados, usuario);
-  const maquinas = servico.escala.filter((/** @type {any} */ m) => String(m.servico_id) === servicoId && m.ativo !== false);
+  const maquinas = servico.escala.filter((/** @type {any} */ m) => doServico(m.servico_id) && m.ativo !== false);
   // D-PROD-643: as que saíram do serviço continuam visíveis (só leitura), com os dias delas.
-  const saidas = servico.escala.filter((/** @type {any} */ m) => String(m.servico_id) === servicoId && m.ativo === false);
+  const saidas = servico.escala.filter((/** @type {any} */ m) => doServico(m.servico_id) && m.ativo === false);
   const diasDaMaquina = (/** @type {any} */ m) =>
     servico.diario
       .filter((/** @type {any} */ r) => String(r.maquina_servico_id) === String(m.id))
       .sort((/** @type {any} */ x, /** @type {any} */ y) => (String(x.data) < String(y.data) ? 1 : -1));
   const subDaMaquina = `${atual.nome} · ${nome}`;
   const perdas = servico.diario
-    .filter((/** @type {any} */ r) => (tipoDoRegistro(r) === "perda" || tipoDoRegistro(r) === "descarte") && String(r.origem_servico_id || "") === servicoId)
+    .filter((/** @type {any} */ r) => (tipoDoRegistro(r) === "perda" || tipoDoRegistro(r) === "descarte") && doServico(r.origem_servico_id || ""))
     .reduce((/** @type {number} */ s, /** @type {any} */ r) => s + (Number(String(r.litros || "").replace(",", ".")) || 0), 0);
   const p = /** @type {any} */ (painel);
   const maquina = (typeof painel === "object" && [...maquinas, ...saidas].find((/** @type {any} */ m) => String(m.id) === String(p.maquina))) || null;
@@ -693,7 +718,7 @@ function ServicoEmAndamento({
         emUso={
           new Map(
             servico.escala
-              .filter((/** @type {any} */ m) => m.ativo !== false && String(m.servico_id) !== servicoId && !concluidos.has(String(m.servico_id)))
+              .filter((/** @type {any} */ m) => m.ativo !== false && !doServico(m.servico_id) && !concluidos.has(String(m.servico_id)))
               .map((/** @type {any} */ m) => [String(m.bem_id), nomeDoServico(m.servico_id)]),
           )
         }
@@ -867,7 +892,7 @@ function ServicoEmAndamento({
     return (
       <TelaInsumos
         item={maquina}
-        servicoId={servicoId}
+        servicoId={String(maquina.servico_id)}
         nomeDoServico={nomeDoServico}
         registros={servico.diario}
         escala={servico.escala}
@@ -946,11 +971,10 @@ function ServicoEmAndamento({
         }}
         onGravar={(/** @type {any} */ conclusao) =>
           servico.concluir.mutate(
-            { ...conclusao, servico_id: servicoId, area_id: areaId, tipo_atividade_id: atual.planejado ? atual.item.etapa.tipo_atividade_id : atual.tipoId },
+            { ...conclusao, servico_id: servicoId, servicos_ids: atual.servicosIds, area_id: areaId, tipo_atividade_id: atual.tipoId },
             {
               onSuccess: () => {
-                // As máquinas saem do serviço concluído.
-                maquinas.forEach((/** @type {any} */ m) => servico.editar.mutate({ id: m.id, dados: { ativo: false } }));
+                // As máquinas saem do serviço na própria conclusão, no servidor.
                 setPainel("fechada");
                 onVoltar();
               },
@@ -1005,7 +1029,7 @@ function ServicoEmAndamento({
         titulo={atual.nome}
         sub={nome}
         onVoltar={onVoltar}
-        chaveTela={`andamento-${atual.tipoId}`}
+        chaveTela={`andamento-${atual.planejado ? atual.chave : atual.tipoId}`}
         anim={anim}
         rodape={botoes.length ? <RodapeBotoes itens={botoes} /> : null}
         data-testid="atividade-tela-andamento"
