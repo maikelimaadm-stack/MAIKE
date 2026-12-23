@@ -221,21 +221,31 @@ const comoApontamentoSemCusto = (a) => ({
  * ATIVIDADES-F1 — o custo de um apontamento: a saída do estoque de cada produto (valor lido do movimento, que o
  * recálculo do estoque mantém), o uso de cada máquina × o custo de uso guardado no dia e a mão de obra × o custo da
  * hora ou da diária guardado no dia.
+ *
+ * O lançamento que identifica um serviço com máquinas soma também o que saiu pelo diário delas (`custoDoDiario.js`): os
+ * insumos em produtos, o combustível em máquinas. Só nele vai `diario_por_ano` (o ano do registro do diário → R$), para
+ * quem soma por ano: o serviço pode começar num ano e gastar no outro.
  * @param {ReturnType<typeof comoApontamentoSemCusto>} a
+ * @param {import('./custoDoDiario.js').SaidaDoDiario[]} [doDiario]
  */
-const custoDoApontamento = (a) => {
-  /** @param {Array<number|null>} valores */
+const custoDoApontamento = (a, doDiario = []) => {
+  /** @param {Array<any>} valores */
   const parte = (valores) => ({ soma: somarF(valores.map((v) => fracaoDe(v) ?? ZERO_F)), sem: valores.filter((v) => v === null).length });
-  const p = parte(a.produtos.map((l) => l.valor_total));
-  const m = parte(a.maquinas.map((l) => l.custo));
+  const valoresDoDiario = (/** @type {boolean} */ combustivel) => doDiario.filter((s) => s.combustivel === combustivel).map((s) => numeroOuNulo(s.valor));
+  const p = parte([...a.produtos.map((l) => l.valor_total), ...valoresDoDiario(false)]);
+  const m = parte([...a.maquinas.map((l) => l.custo), ...valoresDoDiario(true)]);
   const o = parte(a.mao_de_obra.map((l) => l.custo));
-  return somarCustos([{ produtos: p.soma, maquinas: m.soma, mao_de_obra: o.soma, linhas_sem_custo: p.sem + m.sem + o.sem }]);
+  const custo = somarCustos([{ produtos: p.soma, maquinas: m.soma, mao_de_obra: o.soma, linhas_sem_custo: p.sem + m.sem + o.sem }]);
+  if (!doDiario.length) return custo;
+  const anos = [...new Set(doDiario.map((s) => String(s.data ?? a.data).slice(0, 4)))].sort();
+  const doAno = (/** @type {string} */ ano) => parte(doDiario.filter((s) => String(s.data ?? a.data).startsWith(ano)).map((s) => numeroOuNulo(s.valor))).soma;
+  return { ...custo, diario_por_ano: Object.fromEntries(anos.map((ano) => [ano, centavos(doAno(ano))])) };
 };
 
 /** @param {Record<string, any>} a */
 export const comoApontamentoPublico = (a) => {
   const publico = comoApontamentoSemCusto(a);
-  return { ...publico, custo: custoDoApontamento(publico) };
+  return { ...publico, custo: custoDoApontamento(publico, a.saidas_do_diario) };
 };
 
 /** ATIVIDADES-E1. @param {Record<string, any>} p */
