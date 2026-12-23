@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
@@ -85,7 +85,11 @@ export default function ListaDeIndicadores({ alto, empresaId, criar, abrirRelato
     matchRowId: (i, id) => i.id === id, getRowId: (i) => i.id, findRowById: (linhas, id) => linhas.find((i) => i.id === id),
     onSubmitRecord: nada, onRequestDeleteMutation: nada,
   });
-  const colunas = c.visibleRows.some((/** @type {any} */ i) => i.meta) ? INDICADORES_COLUNAS : SEM_META;
+  // Decide por todos, e não pelos que o filtro deixou à vista: a grade não se refaz no meio de uma busca.
+  const temMeta = useRef(false);
+  const todos = cliente.getQueryData([CHAVE_DOS_RELATORIOS, "indicadores", empresaId, chave]);
+  if (Array.isArray(todos)) temMeta.current = todos.some((i) => i.tem_meta);
+  const colunas = temMeta.current ? INDICADORES_COLUNAS : SEM_META;
   // A grade lembra as colunas de quem a usa: com a meta, a lembrança é outra, senão ela nasceria escondida.
   const guardaDasColunas = colunas === SEM_META ? "colunas_mak_indicadores" : "colunas_mak_indicadores_meta";
   const abrirMarcado = () => { const i = c.recordNavRows.find((/** @type {any} */ x) => x.id === c.chrome.selectedIds[0]) ?? c.recordNavRows[0]; if (i) setAberto(i); return Boolean(i); };

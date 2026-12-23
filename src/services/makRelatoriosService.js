@@ -10,6 +10,7 @@ import { relatorioVazio } from '../../compartilhado/plataforma/relatorios/index.
 export { fraseDaRecusa } from './fraseDaRecusa';
 
 const INDICADORES_POR_PEDIDO = 20;
+const PROPRIOS_POR_PEDIDO = 5;
 const LINHAS_POR_PEDIDO = 500;
 /** Mais do que isto não é folha para imprimir: baixa-se a planilha. */
 export const LINHAS_PARA_IMPRIMIR = 2000;
@@ -86,9 +87,15 @@ export const mudarSituacao = (definicao, situacao, empresaId) => porta.mudarSitu
  */
 export const indicadoresDaFazenda = async (empresaId, periodo, comparar) => {
   const definicoes = await porta.indicadores(empresaId);
-  const lotes = Array.from({ length: Math.ceil(definicoes.length / INDICADORES_POR_PEDIDO) }, (_, i) => definicoes.slice(i * INDICADORES_POR_PEDIDO, (i + 1) * INDICADORES_POR_PEDIDO).map((d) => d.id));
-  const valores = new Map((await Promise.all(lotes.map((ids) => porta.valores(empresaId, ids, periodo, comparar)))).flat().map((v) => [v.id, v]));
-  return definicoes.map((d) => ({ ...valores.get(d.id), id: d.id, nome: d.nome, modulo: d.modulo, descricao: d.descricao, exportavel: d.exportavel, periodo_padrao: d.periodo_padrao ?? null, recortes: d.recortes ?? [], relatorio: d.relatorio ?? null }));
+  const emLotes = (/** @type {any[]} */ lista, /** @type {number} */ de) => Array.from({ length: Math.ceil(lista.length / de) }, (_, i) => lista.slice(i * de, (i + 1) * de).map((d) => d.id));
+  const pedir = (/** @type {string[]} */ ids) => porta.valores(empresaId, ids, periodo, comparar);
+  // Os que a pessoa criou vão à parte, em grupos menores: um relatório pesado não leva os do sistema junto.
+  const [doSistema, dela] = await Promise.all([
+    Promise.all(emLotes(definicoes.filter((d) => !d.proprio), INDICADORES_POR_PEDIDO).map(pedir)),
+    Promise.all(emLotes(definicoes.filter((d) => d.proprio), PROPRIOS_POR_PEDIDO).map((ids) => pedir(ids).catch(() => ids.map((id) => ({ id, valor: null, motivo: 'CONSULTA_GRANDE_DEMAIS' }))))),
+  ]);
+  const valores = new Map([...doSistema, ...dela].flat().map((v) => [v.id, v]));
+  return definicoes.map((d) => ({ ...valores.get(d.id), id: d.id, nome: d.nome, modulo: d.modulo, descricao: d.descricao, exportavel: d.exportavel, periodo_padrao: d.periodo_padrao ?? null, recortes: d.recortes ?? [], tem_meta: Boolean(d.meta), relatorio: d.relatorio ?? null }));
 };
 const CADASTRO_DE = Object.freeze(/** @type {Record<string, string>} */ ({ bem_id: 'patrimonio.bens', produto_id: 'cadastros.produtos', local_id: 'cadastros.depositos' }));
 /** O nome de quem está escolhido, lido da lista do cadastro. Vazio: ela não vê o cadastro, ou ele saiu de lá. @param {string} empresaId @param {string} campo @param {string} id @returns {Promise<string>} */

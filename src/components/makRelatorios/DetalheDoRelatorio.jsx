@@ -12,7 +12,7 @@ import AbaVer, { useVerRelatorio } from "./AbaVer";
 import { EtapaDados, EtapaMostrar, EtapaOrdem } from "./EtapasDoRelatorio";
 import PainelDoRelatorio, { EmPalavras } from "./PainelDoRelatorio";
 import { SeloDoRelatorio } from "./PecasDoRelatorio";
-import { CHAVE_DOS_RELATORIOS, semInternet } from "./useMesaDoRelatorio";
+import { CHAVE_DOS_RELATORIOS, avisarQueMudou, semInternet } from "./useMesaDoRelatorio";
 import useChatDaTela from "@/hooks/useChatDaTela";
 import { ROTULO_DA_SITUACAO } from "@/domain/makRelatorios/palavras";
 import { lerChave, oDeTodosIgual, situacaoDo } from "@/domain/makRelatorios/lista";
@@ -77,7 +77,7 @@ export default function DetalheDoRelatorio({ mesa, empresaId, aoVoltar, aoSair }
     if (!ok) return;
     try { await excluirGuardado(/** @type {string} */ (mesa.chave)); } catch (e) { await avisar(t("reports.naoExcluiu", "Não foi excluído"), fraseDaRecusa(e, semInternet())); return; }
     aoSair();
-    await cliente.invalidateQueries({ queryKey: [CHAVE_DOS_RELATORIOS] });
+    await avisarQueMudou(cliente);
   };
 
   const carregarAtual = async () => {
@@ -131,7 +131,7 @@ export default function DetalheDoRelatorio({ mesa, empresaId, aoVoltar, aoSair }
           {aba === "montar" ? <div className="mk-aut__mesa"><div className="mk-aut__etapas" {...paradoEnquanto(mesa.gravando)}><EtapaDados mesa={mesa} /><EtapaMostrar mesa={mesa} /><EtapaOrdem mesa={mesa} /></div><PainelDoRelatorio mesa={mesa} empresaId={empresaId} /></div> : null}
           {aba === "versoes" && definicao ? (
             <VersoesDaDefinicao
-              gravada={mesa.gravado} pendente={mesa.pendente} travada={ocupada} testId="relatorio-versoes" empresaId={empresaId} pode={mesa.pode} aoArquivar={aoSair} aoMudar={() => cliente.invalidateQueries({ queryKey: [CHAVE_DOS_RELATORIOS] })}
+              gravada={mesa.gravado} pendente={mesa.pendente} travada={ocupada} testId="relatorio-versoes" empresaId={empresaId} pode={mesa.pode} aoArquivar={aoSair} aoMudar={() => avisarQueMudou(cliente)}
               porta={{ voltar: (d, numero) => voltarParaVersao(d, numero, empresaId), situacao: (d, s) => mudarSituacao(d, s, empresaId), frase: (e) => fraseDaRecusa(e, semInternet()) }}
               textos={{
                 voltar: (numero) => t("reports.voltarNota", "O rascunho passa a ser o da versão {{numero}}. O que todos abrem não muda até você publicar.", { numero }),

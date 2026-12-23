@@ -255,7 +255,7 @@ function DoIndicador({ mesa }) {
         <>
           <Escolha label={t("reports.oTotalDe", "O total de")} value={coluna?.id ?? ""} required span={4} onChange={(v) => mudar(mudarIndicador(doc, { coluna: v }))} options={[...(coluna ? [] : [{ value: "", label: t("reports.escolha", "Escolha") }]), ...colunas]} />
           <Escolha label={t("reports.meta", "Meta")} value={meta?.quando ?? SEM_META} span={4} onChange={porMeta} options={[{ value: SEM_META, label: t("reports.semMeta", "Sem meta") }, { value: "ate", label: t("reports.naoPassarDe", "Não passar de") }, { value: "a_partir", label: t("reports.chegarA", "Chegar a") }]} />
-          {meta ? <NumeroDaRegra label={t("reports.valorDaMeta", "Valor da meta")} valor={meta.valor} casas={Math.min(coluna?.casas ?? 2, 6)} span={4} testId="relatorio-indicador-valor" onChange={(v) => { if (v !== "") mudar(mudarIndicador(doc, { meta: { ...meta, valor: v } })); }} /> : null}
+          {meta ? <NumeroDaRegra label={t("reports.valorDaMeta", "Valor da meta")} valor={meta.valor} casas={Math.min(coluna?.casas ?? 2, 6)} comSinal teclado="text" span={4} testId="relatorio-indicador-valor" onChange={(v) => { if (v !== "") mudar(mudarIndicador(doc, { meta: { ...meta, valor: v } })); }} /> : null}
         </>
       ) : null}
     </>

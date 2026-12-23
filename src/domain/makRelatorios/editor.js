@@ -10,6 +10,7 @@ import { comData } from '@/domain/makStudio/documento';
 import { datasDoPeriodo, limitaData } from '../../../compartilhado/plataforma/leitura.js';
 import { DERIVADAS, LIMITES_RELATORIO, TOTAIS_DA_LISTA, agrupado, citados, colunasDoRelatorio, conferirRelatorio, especieDa, idDoGrupo } from '../../../compartilhado/plataforma/relatorios/definicao.js';
 import { LIMITES_DO_GRAFICO, medidaDaColuna, seSomaNoGrafico } from '../../../compartilhado/plataforma/relatorios/grafico.js';
+import { aplicarNoRelatorio } from '../../../compartilhado/plataforma/relatorios/alteracoes.js';
 import { colunasDoIndicador } from '../../../compartilhado/plataforma/relatorios/indicador.js';
 
 /** @typedef {import('../../../compartilhado/plataforma/automacoes/definicao.js').OQueExiste} OQueExiste @typedef {import('../../../compartilhado/plataforma/automacoes/definicao.js').CampoVisto} CampoVisto */
@@ -83,6 +84,24 @@ export const virarIndicador = (doc, existe) => {
   const daLista = doc.colunas.filter((/** @type {any} */ c) => c.campo && !c.conta);
   const com = (/** @type {any} */ c, /** @type {string} */ total) => (c && opcoesDeIndicador({ ...doc, colunas: doc.colunas.map((/** @type {any} */ x) => (x === c ? { ...c, total } : x)) }, existe).length ? [{ op: 'coluna', coluna: { ...c, total } }, { op: 'definir_indicador', indicador: { coluna: c.id } }] : null);
   return com(daLista.find((/** @type {any} */ c) => ehNumerico(tipoDe(c))), 'soma') ?? com(daLista[0], 'contagem') ?? [];
+};
+/**
+ * Agrupar troca as colunas por contas, e o indicador ia embora com a dele. Aqui ele passa para a coluna que mede o mesmo, com a
+ * meta; se nenhuma mede, fica o primeiro total, sem ela. @param {any} doc @param {OQueExiste} existe @param {any[]} alteracoes @returns {any[]}
+ */
+const levarIndicador = (doc, existe, alteracoes) => {
+  const era = doc.colunas.find((/** @type {any} */ c) => c.id === doc.indicador?.coluna);
+  const r = era ? /** @type {any} */ (aplicarNoRelatorio(doc, alteracoes)) : null;
+  if (!r?.ok || r.definicao.indicador) return alteracoes;
+  const novo = r.definicao;
+  const contaDe = (/** @type {any} */ c) => c.conta ?? c.total ?? 'soma';
+  const mesma = novo.colunas.find((/** @type {any} */ c) => (era.formula ? c.formula && c.nome === era.nome : era.campo ? c.campo === era.campo && !c.formula : contaDe(c) === 'contagem'));
+  const total = mesma && !mesma.conta && !mesma.total && !agrupado(novo) ? [{ op: 'coluna', coluna: { ...mesma, total: TOTAIS_DA_LISTA.includes(contaDe(era)) ? contaDe(era) : 'soma' } }] : [];
+  const pronto = total.length ? /** @type {any} */ (aplicarNoRelatorio(novo, total)).definicao : novo;
+  const coluna = mesma ? pronto.colunas.find((/** @type {any} */ c) => c.id === mesma.id) : null;
+  if (!coluna || !opcoesDeIndicador(pronto, existe).some((o) => o.value === coluna.id)) return [...alteracoes, ...virarIndicador(novo, existe)];
+  const { meta } = doc.indicador;
+  return [...alteracoes, ...total, { op: 'definir_indicador', indicador: { coluna: coluna.id, ...(meta && contaDe(coluna) === contaDe(era) ? { meta } : {}) } }];
 };
 /** @param {any} doc @param {{ coluna?: string, meta?: { valor: string, quando: string }|null }} parte @returns {any[]} */
 export const mudarIndicador = (doc, parte) => {
@@ -186,7 +205,9 @@ export const contasQueSaem = (doc, alteracoes) => {
  * Troca os grupos da pessoa. Do registro para o grupo, os números viram soma e o resto sai; de volta, as contas viram os
  * próprios campos. @param {any} doc @param {OQueExiste} existe @param {any[]} grupos @returns {any[]}
  */
-export const agruparPor = (doc, existe, grupos) => {
+export const agruparPor = (doc, existe, grupos) => levarIndicador(doc, existe, trocarGrupos(doc, existe, grupos));
+/** @param {any} doc @param {OQueExiste} existe @param {any[]} grupos @returns {any[]} */
+const trocarGrupos = (doc, existe, grupos) => {
   const era = agrupado(doc);
   if (!grupos.length) {
     const campos = [...new Set([...gruposVistos(doc, existe).map((g) => g.campo), ...doc.colunas.map((/** @type {any} */ c) => c.campo).filter(Boolean)])].filter((c) => achar(doc, existe, c));

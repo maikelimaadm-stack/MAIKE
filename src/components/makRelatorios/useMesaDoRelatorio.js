@@ -4,12 +4,15 @@ import { abrirRelatorio, fraseDaRecusa, guardarParaMim, lerMontador, publicarRel
 import { acertarGrafico, comDataEscrita, fonteDo } from "@/domain/makRelatorios/editor";
 import { frase } from "@/domain/makStudio/documento";
 import { useRascunho } from "@/components/makStudio/useRascunho";
-import { CHAVE_DOS_RELATORIOS } from "@/domain/makStudio/chaves";
+import { CHAVE_DOS_RELATORIOS, CHAVES_DOS_MONTADORES } from "@/domain/makStudio/chaves";
 import { t } from "@/lib/i18n";
 import { aplicarNoRelatorio, conferirRelatorio } from "../../../compartilhado/plataforma/relatorios/index.js";
 
 export { CHAVE_DOS_RELATORIOS };
 export const semInternet = () => t("automation.confiraAInternet", "Confira a internet e tente de novo.");
+
+/** Um relatório mudou: também para as automações, que olham o que virou indicador. @param {import("@tanstack/react-query").QueryClient} cliente */
+export const avisarQueMudou = (cliente) => Promise.all([[CHAVE_DOS_RELATORIOS], ...CHAVES_DOS_MONTADORES].map((queryKey) => cliente.invalidateQueries({ queryKey })));
 
 /** O que dá para citar e o que ela pode: muda pouco, e serve à lista e ao editor. */
 export const useMontadorDoRelatorio = () => useQuery({ queryKey: [CHAVE_DOS_RELATORIOS, "montador"], queryFn: lerMontador, staleTime: 5 * 60 * 1000 });
@@ -59,7 +62,7 @@ export function useMesaDoRelatorio({ chave, novo, empresaId, aoGuardar }) {
     } catch (e) {
       return { ok: false, mensagem: fraseDaRecusa(e, semInternet()) };
     } finally {
-      await cliente.invalidateQueries({ queryKey: [CHAVE_DOS_RELATORIOS] });
+      await avisarQueMudou(cliente);
       // Guardou o que está na tela: o que o servidor devolve é o mesmo relatório, com o nome já aparado.
       const novo = deu && qual === chave ? cliente.getQueryData([CHAVE_DOS_RELATORIOS, "aberto", chave]) : null;
       if (novo && novo !== base) assumir(novo);

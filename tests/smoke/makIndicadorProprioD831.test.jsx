@@ -14,7 +14,7 @@ import { documentoPronto } from '@/domain/makRelatorios/prontos';
 import EXISTE from '../apoio/montadorDasAutomacoes.js';
 import { aplicarNoRelatorio, conferirRelatorio, relatorioVazio } from '../../compartilhado/plataforma/relatorios/index.js';
 import { aplicarNaAutomacao, automacaoVazia, conferirAutomacao } from '../../compartilhado/plataforma/automacoes/index.js';
-import { escolherDados, mudarIndicador, opcoesDeIndicador, virarIndicador } from '@/domain/makRelatorios/editor';
+import { agruparPor, escolherDados, mudarIndicador, opcoesDeIndicador, virarIndicador } from '@/domain/makRelatorios/editor';
 import { metaNaTela, parteDaMeta, relatorioDoIndicador, sentidoDaMeta } from '@/domain/makRelatorios/indicador';
 import { escolherOlhar } from '@/domain/makAutomacoes/editor';
 
@@ -75,6 +75,21 @@ describe('do toque para o rascunho', () => {
     expect(comMeta.indicador).toEqual({ coluna: d.indicador.coluna, meta: { valor: '5000', quando: 'ate' } });
     expect(fazer(comMeta, mudarIndicador(comMeta, { meta: null })).indicador).toEqual(d.indicador);
   });
+  it('agrupar e desagrupar levam o indicador e a meta para a coluna que mede o mesmo', () => {
+    const vazio = relatorioVazio('Gasto');
+    let d = fazer(vazio, escolherDados(vazio, existe, 'financeiro.titulos'));
+    d = fazer(d, virarIndicador(d, existe));
+    d = fazer(d, mudarIndicador(d, { meta: { valor: '100', quando: 'ate' } }));
+    const campo = d.colunas.find((c) => c.id === d.indicador.coluna).campo;
+    const grupo = fazer(d, agruparPor(d, existe, [{ campo: 'parceiro' }]));
+    expect(grupo.colunas.find((c) => c.id === grupo.indicador?.coluna)).toMatchObject({ conta: 'soma', campo });
+    expect(grupo.indicador.meta).toEqual({ valor: '100', quando: 'ate' });
+    const devolta = fazer(grupo, agruparPor(grupo, existe, []));
+    expect(devolta.colunas.find((c) => c.id === devolta.indicador?.coluna)).toMatchObject({ total: 'soma', campo });
+    expect(devolta.indicador.meta).toEqual({ valor: '100', quando: 'ate' });
+    for (const x of [grupo, devolta]) expect(conferirRelatorio(x, { existe }).problemas).toEqual([]);
+    expect(agruparPor({ ...d, indicador: undefined }, existe, [{ campo: 'parceiro' }]).some((a) => a.op === 'definir_indicador')).toBe(false);
+  });
   it('a meta em palavras, e a cor só onde o sentido é certo', () => {
     const i = (quando, bateu) => ({ moeda: 'BRL', casas: 2, meta: { valor: '5000', quando, percentual: '82.0', bateu } });
     expect([metaNaTela(i('ate', true)).replace(/\s/g, ' '), parteDaMeta(i('ate', true))]).toEqual(['Até R$ 5.000,00', '82,0%']);
@@ -114,6 +129,31 @@ describe('na tela', () => {
     await screen.findByTestId('relatorio-detalhe');
     expect(endereco()).toContain('relatorio=g');
     expect(backend.chamadas.find((c) => c.path === '/plataforma/indicadores').query).toMatchObject({ empresa_id: 'emp-1' });
+  });
+  it('o relatório que não responde fica sem valor, e os do sistema continuam; a busca não refaz as colunas', async () => {
+    const pronto = documentoPronto('combustivel');
+    await servidor.semear({ ...pronto, nome: 'Meu gasto', indicador: { coluna: opcoesDeIndicador(pronto, existe)[0].value, meta: { valor: '-100', quando: 'a_partir' } } }, 'todos');
+    const { responder } = servidor;
+    servidor.responder = (req) => (req.path === '/plataforma/indicadores/valores' && String(req.query).includes('proprio.') ? { status: 500, body: {} } : responder(req));
+    await abrirTela('/makstudio?parte=relatorios&ver=indicadores');
+    expect(await naLista('Custo de combustível')).toHaveTextContent(/R\$/);
+    expect(within(await naLista('Meu gasto')).getByRole('img', { name: /dados demais/ })).toBeTruthy();
+    const meta = () => screen.getAllByText('Meta').length;
+    expect(meta()).toBeGreaterThan(0);
+    await clicar(screen.getByRole('button', { name: 'Abrir pesquisa' }));
+    await act(async () => { fireEvent.change(await screen.findByPlaceholderText(/Buscar indicadores/), { target: { value: 'custo de comb' } }); });
+    await act(async () => { fireEvent.keyDown(screen.getByPlaceholderText(/Buscar indicadores/), { key: 'Enter' }); });
+    await waitFor(() => expect(screen.queryByText('Meu gasto')).toBeNull());
+    expect(meta()).toBeGreaterThan(0);
+  });
+  it('a meta pode ser negativa: o saldo que não pode cair mais', async () => {
+    const pronto = documentoPronto('combustivel');
+    const chave = await servidor.semear({ ...pronto, indicador: { coluna: opcoesDeIndicador(pronto, existe)[0].value, meta: { valor: '5', quando: 'a_partir' } } }, 'todos');
+    await abrirTela(`/makstudio?parte=relatorios&relatorio=${encodeURIComponent(chave)}`);
+    await screen.findByTestId('relatorio-detalhe');
+    await clicar(screen.getByRole('tab', { name: 'Montar' }));
+    await act(async () => { fireEvent.change(screen.getByRole('textbox', { name: /Valor da meta/ }), { target: { value: '-100' } }); });
+    expect(screen.getByTestId('relatorio-em-palavras')).toHaveTextContent(/a partir de -100/);
   });
   it('desligar tira o indicador, e o relatório continua', async () => {
     const pronto = documentoPronto('combustivel');
