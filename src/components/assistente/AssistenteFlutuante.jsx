@@ -28,7 +28,8 @@
  *
  * D-PROD-759 — o clipe: foto, PDF ou planilha vai junto com a mensagem. Só aparece para quem está no piloto de documentos.
  */
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
 import { Send, X, Loader2, Square, Filter, FilterX, Check, CircleAlert, Mic, VolumeX, Bell, AudioLines } from 'lucide-react';
 import { perguntarAssistenteAoVivo, confirmarLancamento, cancelarLancamento, carregarConversa } from '@/services/assistenteService';
 import { getApiErrorMessage } from '@/apis/_core/ApiError';
@@ -41,6 +42,7 @@ import { ArquivosDaFala, BandejaDeAnexos, BotaoDeAnexar } from '@/components/ass
 import useAvisosDoAssistente from '@/hooks/useAvisosDoAssistente';
 import { avisarPainelDoChat, conversaDaTela, registrarPainelDoChat, valeDaTela } from '@/domain/assistente/conversaDaTela';
 import { TELAS_COM_FILTRO, avisarFiltroDoAssistente, urlDoFiltro } from '@/domain/assistente/filtroTela';
+import { ehConsultaDoStudio, noStudioValido, urlNoStudio } from '@/domain/assistente/noStudio';
 import { dataHoraNaTela } from '@/lib/regional/formato';
 import { t, tn } from '@/lib/i18n';
 
@@ -120,7 +122,7 @@ const MAX_CARTOES = 12;
  * Cartões de lançamento válidos vindos do servidor (D-PROD-596). O `vale` volta ao
  * servidor no Confirmar; o resto é só para mostrar.
  * @param {any} acoes
- * @returns {Array<{ titulo: string, resumo: string, linhas: Array<{rotulo: string, valor: string}>, vale: string, perigoso: boolean, chamada?: string, feito?: string, estado: 'pendente'|'enviando'|'lancado'|'erro'|'cancelado', mensagem?: string }>}
+ * @returns {Array<{ titulo: string, resumo: string, linhas: Array<{rotulo: string, valor: string}>, vale: string, perigoso: boolean, chamada?: string, feito?: string, estado: 'pendente'|'enviando'|'lancado'|'erro'|'cancelado', mensagem?: string, noStudio?: import('@/domain/assistente/noStudio').NoStudio }>}
  */
 export const lancamentosValidos = (acoes) =>
   (Array.isArray(acoes) ? acoes : [])
@@ -155,7 +157,7 @@ export const falasDoServidor = (mensagens) =>
         .map((c) => {
           if (c.estado !== 'lancado') return lancamentosValidos([c])[0];
           const [cartao] = lancamentosValidos([{ ...c, vale: 'cartao-ja-lancado' }]);
-          return { ...cartao, vale: '', estado: /** @type {'lancado'} */ ('lancado'), mensagem: typeof c.mensagem === 'string' ? c.mensagem.slice(0, 80) : '' };
+          return { ...cartao, vale: '', estado: /** @type {'lancado'} */ ('lancado'), mensagem: typeof c.mensagem === 'string' ? c.mensagem.slice(0, 80) : '', noStudio: noStudioValido(c.no_studio) };
         })
         .filter(Boolean)
         .slice(-MAX_CARTOES);
@@ -180,6 +182,8 @@ const navegarPadrao = (url) => window.location.assign(url);
  */
 export default function AssistenteFlutuante({ empresaId, tela = null, comNavInferior = false, navegar = navegarPadrao }) {
   const [aberto, setAberto] = useState(false);
+  // Fora do app (testes) pode não haver cliente de consultas.
+  const consultas = useContext(QueryClientContext);
   // Lido na volta da resposta: fechado o painel, a resposta falada não toca (não haveria como calá-la).
   const abertoRef = useRef(false);
   const [falas, setFalas] = useState(/** @type {Array<{papel: 'usuario'|'assistente', texto: string, erro?: boolean, doCartao?: boolean, acoes?: ReturnType<typeof acoesValidas>, aplicada?: number, lancamentos?: ReturnType<typeof lancamentosValidos>, arquivos?: Array<{ nome: string, forma: import('@/domain/assistente/anexos').FormaDoArquivo }>, soArquivo?: boolean}>} */ ([]));
@@ -590,6 +594,12 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
     setTimeout(avisarFiltroDoAssistente, 0);
   };
 
+  /** D-PROD-781: no celular o painel cobre a tela; sai da frente do que acabou de abrir. @param {import('@/domain/assistente/noStudio').NoStudio} noStudio */
+  const abrirNoStudio = (noStudio) => {
+    navegar(urlNoStudio(noStudio));
+    if (globalThis.matchMedia?.('(max-width: 767px)')?.matches) fechar();
+  };
+
   /** @param {number} indiceFala @param {number} indiceAcao */
   const aplicar = (indiceFala, indiceAcao) => {
     const acao = falas[indiceFala]?.acoes?.[indiceAcao];
@@ -621,7 +631,9 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
       if (r?.lancado) {
         const numero = r.registro?.numero;
         const mensagem = numero !== undefined && numero !== null && numero !== '' ? `nº ${numero}` : '';
-        mudarCartao(indiceFala, indiceCartao, { estado: 'lancado', mensagem });
+        const noStudio = noStudioValido(r.no_studio);
+        mudarCartao(indiceFala, indiceCartao, { estado: 'lancado', mensagem, noStudio });
+        if (noStudio) void consultas?.invalidateQueries({ predicate: ehConsultaDoStudio });
         anexos.encerrarDocumento();
         return { lancado: true, mensagem };
       }
@@ -810,7 +822,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                       {f.lancamentos.map((l, j) => (
                         <React.Fragment key={j}>
                           {l.chamada && l.estado !== 'lancado' && l.estado !== 'cancelado' ? <p>{l.chamada}</p> : null}
-                          <CartaoLancamento cartao={l} aoConfirmar={() => confirmar(i, j)} aoCancelar={() => cancelarCartao(i, j)} />
+                          <CartaoLancamento cartao={l} aoConfirmar={() => confirmar(i, j)} aoCancelar={() => cancelarCartao(i, j)} aoAbrir={abrirNoStudio} />
                         </React.Fragment>
                       ))}
                     </div>
@@ -1029,10 +1041,10 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
 
 /**
  * Cartão de um lançamento preparado: o que vai ser gravado e o Confirmar.
- * @param {{ cartao: ReturnType<typeof lancamentosValidos>[number], aoConfirmar: () => void, aoCancelar: () => void }} props
+ * @param {{ cartao: ReturnType<typeof lancamentosValidos>[number], aoConfirmar: () => void, aoCancelar: () => void, aoAbrir: (o: import('@/domain/assistente/noStudio').NoStudio) => void }} props
  */
-function CartaoLancamento({ cartao, aoConfirmar, aoCancelar }) {
-  const { titulo, resumo, linhas, perigoso, estado, mensagem, feito } = cartao;
+function CartaoLancamento({ cartao, aoConfirmar, aoCancelar, aoAbrir }) {
+  const { titulo, resumo, linhas, perigoso, estado, mensagem, feito, noStudio } = cartao;
   return (
     <div data-testid="assistente-lancamento" data-estado={estado} className="rounded-2xl border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] px-3 py-2.5 text-[color:var(--ds-texto)]">
       <p className="text-sm font-semibold">{titulo}</p>
@@ -1048,9 +1060,20 @@ function CartaoLancamento({ cartao, aoConfirmar, aoCancelar }) {
         </dl>
       ) : null}
       {estado === 'lancado' ? (
-        <p data-testid="assistente-lancamento-ok" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold" style={{ color: 'var(--ds-sucesso, var(--ds-acento-texto))' }}>
-          <Check size={16} aria-hidden /> {feito || tn("settings.lancado", "Lançado{{valor}}", { valor: mensagem ? ` ${mensagem}` : '' })}
+        <>
+        <p data-testid="assistente-lancamento-ok" className="mt-2 flex items-center gap-1 text-sm font-semibold" style={{ color: 'var(--ds-sucesso, var(--ds-acento-texto))' }}>
+          <Check size={16} aria-hidden /> {feito || (noStudio && noStudio.tipo !== 'registro' ? t("settings.salvoNoMakStudio", "Salvo no MAK Studio") : null) || tn("settings.lancado", "Lançado{{valor}}", { valor: mensagem ? ` ${mensagem}` : '' })}
         </p>
+        {noStudio ? (
+          <button
+            type="button"
+            data-testid="assistente-abrir-no-studio"
+            onClick={() => aoAbrir(noStudio)}
+            className="ds-botao ds-botao--secundario mt-2 flex w-full items-center justify-center gap-1.5 rounded-full border border-[color:var(--ds-borda)] px-3 py-2 text-sm font-semibold text-[color:var(--ds-texto)]">
+            {noStudio.tipo === 'registro' ? t("settings.verOsLancamentos", "Ver os lançamentos") : t("settings.abrirNoMakStudio", "Abrir no MAK Studio")}
+          </button>
+        ) : null}
+        </>
       ) : estado === 'cancelado' ? (
         <p className="mt-2 text-xs text-[color:var(--ds-texto-2)]">{t("settings.canceladoNadaFoiGravado", "Cancelado. Nada foi gravado.")}</p>
       ) : (

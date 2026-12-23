@@ -150,7 +150,7 @@ export const cartaoDaProposta = ({ modulo, aplicativo, base, falta }) => {
     const antes = regras(base);
     for (const r of modulo.regras ?? []) if (base && antes.get(r.id) !== JSON.stringify(r)) linha(r.entao === 'avisar' ? t('studio.avisa', 'Avisa') : t('studio.recusa', 'Recusa'), String(r.mensagem));
     linha(t('studio.semInternet', 'Sem internet'), semInternetEmPalavras(modulo));
-    for (const x of efeitosLigados(modulo)) linha(nomeDoEfeito(x.tipo), t('studio.soSimulada', 'Só simulada'));
+    for (const x of efeitosLigados(modulo)) linha(nomeDoEfeito(x.tipo), CATALOGO_DO_MAIKE.integracoes[x.tipo]?.modo === 'proposta' ? t('studio.prontaParaConfirmar', 'Fica pronta para alguém confirmar') : t('studio.soSimulada', 'Só simulada'));
   }
   if (falta.length) linha(t('studio.faltaParaPublicar', 'Falta para publicar'), falta.slice(0, 3).join('; '));
   return cartaoDaTela({

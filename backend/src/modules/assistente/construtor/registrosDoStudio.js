@@ -1,0 +1,259 @@
+/**
+ * MAK IA — usar pela conversa o que foi criado no MAK Studio (D-PROD-781): ver os lançamentos de um módulo criado, fazer uma
+ * conta sobre qualquer lista de dados e preparar um lançamento.
+ *
+ * Três ferramentas, nenhuma grava:
+ *  - `consultar_controle`: os módulos que ESTA pessoa usa, os campos e os lançamentos, pelas rotas reais;
+ *  - `calcular_dados`: um relatório montado na hora, sem guardar;
+ *  - `preparar_registro`: monta o comando do registro e mostra o cartão. A gravação é a de sempre: cartão, vale assinado, ensaio
+ *    na rota real, Confirmar.
+ *
+ * A pessoa fala por nomes ("praga Formiga", "8,5 litros", "Pasto da Sede"); aqui os nomes viram os códigos do módulo. O que
+ * não se acha, ou que serve para dois, volta à IA com as opções: nunca se escolhe por ela.
+ */
+import { randomUUID } from 'node:crypto';
+import { AppError } from '../../../shared/errors/AppError.js';
+import { portaMaike } from '../../../plataforma/porta/portaMaike.js';
+import { gerarRelatorio } from '../../../plataforma/relatorios/gerar.js';
+import { ehNumerico } from '../../../../../compartilhado/plataforma/index.js';
+import { PERMISSAO_DA_ACAO, SITUACOES_DO_REGISTRO, acoesPossiveis, campoAutomatico, ehObjeto, iguais, tipoDe, vazio } from '../../../../../compartilhado/makStudio/index.js';
+import { validarEntrada } from '../assistenteFiltros.js';
+import { linhasDoConstrutor } from './contratoConstrutor.js';
+import { campoParaIA, camposVivos, criarLeitorDeCampos, listar, pessoal, porNome, valorEscrito } from './valorDito.js';
+
+/** @typedef {{ id: string, versao: number, acoes: string[], documento: any, ambiente: 'real'|'teste' }} ModuloEmUso */
+const erro = (/** @type {string} */ mensagem) => new AppError('REQUEST_VALIDATION_FAILED', mensagem);
+const ID = { type: 'string', minLength: 1, maxLength: 80 };
+const ACOES = Object.keys(PERMISSAO_DA_ACAO);
+const OPERADORES = Object.freeze(['igual', 'em', 'maior_igual', 'menor_igual', 'vazio']);
+const REGISTROS_POR_VEZ = 50;
+const LINHAS_DA_CONTA = 60;
+/** Folga sobre o teto da resposta de uma ferramenta: o que não cabe sai da lista, nunca cortado no meio. */
+const LETRAS = 12_000;
+
+export const NOMES_DOS_REGISTROS = Object.freeze(['consultar_controle', 'calcular_dados', 'preparar_registro']);
+
+export const DEFINICOES_DOS_REGISTROS = Object.freeze([
+  {
+    name: 'consultar_controle',
+    description: 'O que foi lançado nos controles criados no MAK Studio (controle de pragas, saída de madeira, checklist…). Sem controle: os que ESTA pessoa usa. Com controle (id ou nome): os campos dele e os últimos lançamentos. Com busca, situacao, filtros ou ordem: os lançamentos que servem, a quantidade e os totais do filtro inteiro. Com registro (id de um lançamento): ele completo e o que dá para fazer com ele. Para somar, agrupar ou comparar, use calcular_dados.',
+    input_schema: {
+      type: 'object', additionalProperties: false,
+      properties: {
+        controle: ID, registro: ID, busca: { type: 'string', maxLength: 100 }, situacao: { type: 'array', maxItems: 5, items: { type: 'string', enum: [...SITUACOES_DO_REGISTRO] } },
+        filtros: { type: 'array', maxItems: 10, items: { type: 'object', additionalProperties: false, required: ['campo', 'op'], properties: { campo: ID, op: { type: 'string', enum: [...OPERADORES] }, valor: {} } }, description: 'campo pelo nome ou código; op em aceita lista de valores; escolha e cadastro pelo nome; data AAAA-MM-DD' },
+        ordem: { type: 'object', additionalProperties: false, required: ['campo'], properties: { campo: ID, direcao: { type: 'string', enum: ['asc', 'desc'] } } },
+        limite: { type: 'integer', minimum: 1, maximum: REGISTROS_POR_VEZ },
+      },
+    },
+  },
+  {
+    name: 'calcular_dados',
+    description: 'Faz a conta agora sobre qualquer lista de dados do sistema ou de um controle criado, sem guardar nada: soma, média, quantos, por mês, por comprador, comparado com outro período. Recebe as mesmas alteracoes de um relatório (vocabulario_construcao com tipo relatorio, e dados com o id da lista; a de um controle criado é studio. seguido do id dele). Use para "quantos m³ saíram este mês", "quanto gastei por fornecedor". Quando ela quiser ver sempre, ofereça criar o relatório.',
+    input_schema: {
+      type: 'object', additionalProperties: false, required: ['alteracoes'],
+      properties: { alteracoes: { type: 'array', minItems: 1, maxItems: 40, items: { type: 'object', required: ['op'], properties: { op: { type: 'string' } } } }, limite: { type: 'integer', minimum: 1, maximum: LINHAS_DA_CONTA } },
+    },
+  },
+  {
+    name: 'preparar_registro',
+    description: 'Prepara um lançamento num controle criado no MAK Studio, ou uma mudança num que já existe: criar, alterar, confirmar, aprovar, recusar, cancelar ou excluir. Mostra à pessoa um cartão com Confirmar; NÃO grava. valores vai por campo, pelo nome ou código, como a pessoa disse: { "Praga": "Formiga", "Quantidade": "8,5" }; escolha e cadastro pelo nome, data AAAA-MM-DD, data e hora AAAA-MM-DDTHH:MM no horário da fazenda, sim ou não como true ou false, lista de itens como [{ "Produto": …, "Quantidade": … }]. O que o controle preenche sozinho não vai. Para mexer num que existe, mande registro (de consultar_controle).',
+    input_schema: {
+      type: 'object', additionalProperties: false, required: ['controle', 'acao', 'resumo'],
+      properties: { controle: ID, acao: { type: 'string', enum: ACOES }, registro: ID, valores: { type: 'object' }, motivo: { type: 'string', maxLength: 300 }, resumo: { type: 'string', minLength: 1, maxLength: 200, description: 'uma frase curta do que vai ser lançado ou mudado' } },
+    },
+  },
+]);
+
+/** Vai junto da instrução do Studio. */
+export const INSTRUCAO_REGISTROS = 'Controle criado no MAK Studio já em uso: para ver o que foi lançado, consultar_controle; para somar, contar ou agrupar, calcular_dados; para lançar ou mudar um lançamento, consultar_controle (para ver os campos) e preparar_registro. "Lança no controle de pragas…" é preparar_registro, não propor_construcao: propor muda o próprio controle. Só pergunte o que for obrigatório e ela não disse. Se o contexto da tela traz um registro studio_uso, é o controle aberto na frente dela, e "lança aqui", "quanto deu?" falam dele (studio_uso_teste: é a versão de teste; mande controle como teste: seguido do id). Foto e posição se põem na tela. Depois que ela confirmar, Ver os lançamentos, no próprio cartão, abre a lista.';
+
+const SITUACAO = Object.freeze(/** @type {Record<string, string>} */ ({ aberto: 'Aberto', aguardando_aprovacao: 'Esperando aprovação', recusado: 'Recusado', confirmado: 'Confirmado', cancelado: 'Cancelado' }));
+const DEPOIS = Object.freeze(/** @type {Record<string, string>} */ ({ cancelar: 'Cancelado', excluir: 'Excluído', recusar: 'Recusado', aprovar: 'Confirmado' }));
+
+/**
+ * @param {any} contexto @param {string} empresaId empresa JÁ conferida no tenant
+ * @param {{ chamarRota: ((metodo: 'GET', url: string, query: Record<string, string>) => Promise<{ statusCode: number, body: string }>) | null, lancamentos: any, relatorio: { construtor: any, ctxDe: () => Promise<any> } }} portas
+ */
+export const criarExecutorDosRegistros = (contexto, empresaId, { chamarRota, lancamentos, relatorio }) => {
+  const schemas = new Map(DEFINICOES_DOS_REGISTROS.map((d) => [d.name, d.input_schema]));
+  /** O que já foi preparado nesta resposta: o passo seguinte pode ser sobre ele. @type {Map<string, { modulo: string, registro: any }>} */
+  const preparados = new Map();
+
+  /** @param {string} url @param {Record<string, any>} query */
+  const ler = async (url, query) => {
+    if (!chamarRota) throw erro('não dá para ler os controles agora');
+    const r = await chamarRota('GET', url, Object.fromEntries(Object.entries({ empresa_id: empresaId, ...query }).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])));
+    let corpo = null;
+    try { corpo = JSON.parse(r.body); } catch { /* sem corpo legível */ }
+    if (r.statusCode !== 200) throw erro(corpo?.message ?? `o sistema recusou a consulta (${r.statusCode})`);
+    return corpo;
+  };
+
+  /** @type {Promise<{ hoje: string, moeda: string, locale: string, fuso: string }>|null} */
+  let fazendaLida = null;
+  const daFazenda = () => (fazendaLida ??= portaMaike.pessoa(contexto).then((p) => portaMaike.emLeitura(p, empresaId, async (f) => ({ hoje: f.hoje, moeda: f.moeda, ...await portaMaike.regional(f, f.moeda) }))));
+
+  /** @type {Promise<{ todos: ModuloEmUso[], testes: ModuloEmUso[] }>|null} */
+  let lidos = null;
+  /** `todos`: os que valem para todos e, de quem só tem versão em teste, a de teste. `testes`: todas as versões em teste. */
+  const lerModulos = () => (lidos ??= (async () => {
+    const de = async (/** @type {'real'|'teste'} */ ambiente) => (await ler('/studio/disponiveis', { ambiente })).definicoes.filter((/** @type {any} */ d) => d.tipo === 'modulo').map((/** @type {any} */ d) => ({ ...d, ambiente }));
+    const [reais, testes] = [await de('real'), await de('teste')];
+    return { todos: [...reais, ...testes.filter((/** @type {any} */ t) => !reais.some((/** @type {any} */ r) => r.id === t.id))], testes };
+  })());
+  const modulos = async () => (await lerModulos()).todos;
+  const nomesDo = (/** @type {ModuloEmUso} */ m) => [m.id, m.documento.nome, m.documento.nome_plural].filter(Boolean);
+  /** @param {string} dito @returns {Promise<ModuloEmUso>} */
+  const acharModulo = async (dito) => {
+    // "teste:<id>" é a versão em teste, mesmo quando já existe uma valendo: quem está na tela de teste não lança no de verdade.
+    const [, soTeste, nome] = /** @type {RegExpExecArray} */ (/^(teste:)?(.*)$/s.exec(dito));
+    const todos = soTeste ? (await lerModulos()).testes : await modulos();
+    const achados = porNome(todos, nome.replace(/^studio\./, ''), nomesDo);
+    if (achados.length === 1) return achados[0];
+    if (achados.length) throw erro(`"${dito}" serve para mais de um: ${listar(achados.map((m) => `${m.documento.nome} (${m.id})`))}. Pergunte qual e mande o id`);
+    throw erro(todos.length ? `não achei o controle "${dito}" entre os que esta pessoa usa nesta fazenda: ${listar(todos.map((m) => m.documento.nome))}. Um que ainda é rascunho não recebe lançamento: antes, tocar em Testar e lançar ou Publicar, no MAK Studio` : 'esta pessoa ainda não usa nenhum controle criado nesta fazenda. O que é rascunho só recebe lançamento depois de Testar e lançar ou Publicar, no MAK Studio');
+  };
+  const onde = (/** @type {ModuloEmUso} */ m) => ({ modulo_id: m.id, ambiente: m.ambiente });
+  const leitorDe = (/** @type {ModuloEmUso} */ m) => criarLeitorDeCampos({ daFazenda, opcoesDe: async (campo_id, busca) => (await ler('/studio/opcoes', { ...onde(m), campo_id, busca })).itens });
+
+  // ─── o que a IA lê ─────────────────────────────────────────────────────────
+
+  /** @param {ModuloEmUso} m @param {any} r @param {any} fazenda @param {boolean} [comLinhas] */
+  const registroParaIA = (m, r, fazenda, comLinhas = false) => ({
+    id: r.id, numero: r.numero, titulo: r.titulo, ...(m.documento.fluxo?.confirmacao === true ? { situacao: SITUACAO[r.situacao] } : {}), ...(r.motivo ? { motivo: r.motivo } : {}), ...(r.revisar?.length ? { falta_revisar: r.revisar.map((/** @type {string} */ id) => camposVivos(m.documento).find((c) => c.id === id)?.rotulo ?? id) } : {}),
+    valores: Object.fromEntries(camposVivos(m.documento).filter((c) => !vazio(r.valores?.[c.id]) && !pessoal(c)).map((c) => [c.rotulo, comLinhas && c.tipo === 'subtabela'
+      ? r.valores[c.id].map((/** @type {any} */ l) => ({ linha_id: l.linha_id, ...Object.fromEntries(camposVivos(c).filter((f) => !vazio(l.valores?.[f.id]) && !pessoal(f)).map((f) => [f.rotulo, valorEscrito(f, l.valores[f.id], fazenda)])) }))
+      : valorEscrito({ ...c, campos: c.campos?.filter((/** @type {any} */ f) => !pessoal(f)) }, r.valores[c.id], fazenda)])),
+  });
+  /** Quantos cabem na resposta. @param {Record<string, any>} base @param {string} chave @param {any[]} lista */
+  const queCabem = (base, chave, lista) => {
+    let sobra = LETRAS - JSON.stringify(base).length;
+    const cabem = lista.findIndex((x) => { sobra -= JSON.stringify(x).length + 1; return sobra < 0; });
+    return cabem < 0 ? { ...base, [chave]: lista } : { ...base, [chave]: lista.slice(0, Math.max(cabem, 1)), cortado: `mostrei ${Math.max(cabem, 1)} de ${lista.length}; use um filtro para ver o resto` };
+  };
+  const cabecalho = (/** @type {ModuloEmUso} */ m) => ({ id: m.id, nome: m.documento.nome, ...(m.ambiente === 'teste' ? { em_teste: 'o que se lança aqui é só teste' } : {}) });
+
+  /** Um lançamento pelo código, com o que os passos anteriores desta resposta já mudariam. @param {ModuloEmUso} m @param {string} id */
+  const lerRegistro = async (m, id) => {
+    const p = preparados.get(id);
+    if (p?.modulo === m.id) return p.registro;
+    return (await ler(`/studio/registros/${encodeURIComponent(id)}`, onde(m))).registro;
+  };
+
+  const ferramentas = {
+    consultar_controle: async (/** @type {any} */ e) => {
+      if (!e.controle) {
+        const todos = await modulos();
+        return queCabem(todos.length ? {} : { observacao: 'Nenhum controle criado em uso nesta fazenda. O que é rascunho aparece em studio.definicao.listar, e só recebe lançamento depois de Testar e lançar ou Publicar, no MAK Studio.' }, 'controles', todos.map((m) => ({
+          ...cabecalho(m), ...(m.documento.descricao ? { descricao: String(m.documento.descricao).slice(0, 160) } : {}), campos: camposVivos(m.documento).length, pode_lancar: acoesPossiveis(m.documento, null, m.acoes).includes('criar'),
+        })));
+      }
+      const m = await acharModulo(e.controle);
+      const fazenda = await daFazenda();
+      const campos = camposVivos(m.documento);
+      if (e.registro) {
+        const r = await lerRegistro(m, e.registro);
+        return { controle: cabecalho(m), registro: registroParaIA(m, r, fazenda, true), da_para: acoesPossiveis(m.documento, r, m.acoes) };
+      }
+      const { acharCampo, umaEscolha, lerDito } = leitorDe(m);
+      const filtros = [];
+      for (const f of e.filtros ?? []) {
+        const c = acharCampo(campos, f.campo);
+        const base = tipoDe(c.tipo)?.base;
+        const um = async (/** @type {any} */ v) => { const x = await (base === 'opcoes' ? umaEscolha(c, v, c.id) : lerDito({ ...c, multiplo: undefined, copiado_de: undefined, ...(campoAutomatico(c) ? { tipo: 'decimal' } : {}) }, v, null)); return ehObjeto(x) ? x.id : x; };
+        const ditos = Array.isArray(f.valor) ? f.valor : [f.valor];
+        const valores = [];
+        if (f.op !== 'vazio') for (const v of ditos) valores.push(await um(v));
+        filtros.push({ campo: c.id, op: f.op, ...(f.op === 'vazio' ? {} : { valor: f.op === 'em' ? valores : valores[0] }) });
+      }
+      const ordem = e.ordem ? (['numero', 'criado_em', 'atualizado_em'].includes(e.ordem.campo) ? e.ordem.campo : acharCampo(campos, e.ordem.campo).id) : undefined;
+      const escolheu = Boolean(e.busca || e.situacao?.length || filtros.length || ordem);
+      const r = await ler('/studio/registros', { ...onde(m), busca: e.busca, situacao: e.situacao?.join(','), filtros: filtros.length ? JSON.stringify(filtros) : undefined, ordem, direcao: ordem ? e.ordem.direcao ?? 'desc' : undefined, limite: e.limite ?? (escolheu ? 20 : 5), com_totais: true });
+      const base = {
+        controle: cabecalho(m), ...(escolheu ? {} : { campos: campos.map(campoParaIA), pode: acoesPossiveis(m.documento, null, m.acoes), ...(m.documento.fluxo?.confirmacao === true ? { depois_de_lancar: 'o lançamento nasce aberto e só vale depois de confirmado (outro passo, com acao confirmar)' } : {}), para_calcular: `studio.${m.id}` }),
+        quantidade: r.quantidade, ...(Object.keys(r.totais ?? {}).length ? { totais: Object.fromEntries(Object.entries(r.totais).map(([id, v]) => { const c = campos.find((x) => x.id === id); return [c?.rotulo ?? id, c ? valorEscrito(c, v, fazenda) : v]; })) } : {}),
+        ...(r.indice_atrasado ? { aviso: 'lançamentos antigos ainda estão sendo reorganizados: a busca e os totais podem não ter todos' } : {}),
+      };
+      return queCabem(base, 'lancamentos', r.registros.map((/** @type {any} */ x) => registroParaIA(m, x, fazenda)));
+    },
+
+    calcular_dados: async (/** @type {any} */ e) => {
+      const { construtor: c } = relatorio;
+      const alteracoes = c.normalizar(e.alteracoes);
+      // Nome não importa numa conta que não se guarda: sem ele, o relatório não abriria.
+      const feito = c.aplicar({ ...c.vazia(), nome: 'Conta' }, alteracoes);
+      const devolver = (/** @type {any[]} */ problemas) => ({ calculado: false, problemas: problemas.slice(0, 10), observacao: 'Corrija e mande a lista inteira de novo.' });
+      if (feito.ok !== true) return devolver(feito.problemas);
+      const ctx = await relatorio.ctxDe();
+      const { problemas } = await c.conferir(feito.definicao, ctx);
+      if (problemas.length) return devolver(problemas);
+      const r = await gerarRelatorio({ porta: portaMaike, pessoa: await portaMaike.pessoaComModulos(contexto, empresaId), empresaId, documento: feito.definicao, com_regional: true });
+      const escrever = (/** @type {any} */ l) => Object.fromEntries(r.colunas.map((/** @type {any} */ k) => {
+        const v = l.valores[k.id] ?? null;
+        const u = l.unidades[k.id];
+        return [k.nome, v === null ? null : k.tipo === 'data' && v.length < 10 ? v.split('-').reverse().join('/') : r.regional.formatar({ ...k, unidade_de: u ? 'u' : undefined }, v, { u })];
+      }));
+      const linhas = r.linhas.filter((/** @type {any} */ l) => l.tipo === 'linha');
+      const limite = e.limite ?? 30;
+      const semTotal = r.total && r.colunas.some((/** @type {any} */ k) => ehNumerico(k.tipo) && r.total.motivos[k.id]);
+      return queCabem({
+        calculado: true, dados: r.dados, registros_lidos: r.registros, ...(r.periodo ? { periodo: r.periodo } : {}), ...(r.total ? { total: escrever(r.total) } : {}), ...(semTotal ? { aviso_do_total: 'há coluna sem total porque junta unidades ou moedas diferentes' } : {}),
+        ...(linhas.length > limite || r.cortadas ? { linhas_no_total: linhas.length + (r.cortadas ?? 0) } : {}), ...(r.escondidas ? { escondidas: `${r.escondidas} coluna(s) de fora: esta pessoa não pode ver` } : {}),
+      }, 'linhas', linhas.slice(0, limite).map(escrever));
+    },
+
+    preparar_registro: async (/** @type {any} */ e) => {
+      const m = await acharModulo(e.controle);
+      const def = m.documento;
+      const novo = e.acao === 'criar';
+      if (novo && e.registro) throw erro('lançamento novo não leva registro; para mudar um que existe, use acao alterar');
+      if (!novo && !e.registro) throw erro('diga qual lançamento (registro, de consultar_controle)');
+      const comValores = Object.keys(e.valores ?? {}).length > 0;
+      if (comValores && !['criar', 'alterar', 'confirmar'].includes(e.acao)) throw erro(`${e.acao} não leva valores`);
+      if (e.acao === 'alterar' && !comValores) throw erro('diga o que muda em valores');
+      if (['recusar', 'cancelar'].includes(e.acao) && !String(e.motivo ?? '').trim()) throw erro('falta o motivo; pergunte à pessoa');
+      const antes = novo ? null : await lerRegistro(m, e.registro);
+      const pode = acoesPossiveis(def, antes, m.acoes);
+      if (!pode.includes(e.acao)) throw erro(`não dá para ${e.acao} ${antes ? `este lançamento (${SITUACAO[antes.situacao]?.toLowerCase() ?? antes.situacao})` : 'neste controle'}; ${pode.length ? `dá para: ${pode.join(', ')}` : 'esta pessoa não pode mudar nada aqui'}`);
+      const fazenda = await daFazenda();
+      const valores = comValores ? await leitorDe(m).lerValores(camposVivos(def), e.valores, antes?.valores ?? {}) : undefined;
+      const id = antes?.id ?? randomUUID();
+
+      /** @param {any} resposta o que a rota respondeu no ensaio (desfeito): é o que vai ser gravado, com contas e valores que já vêm */
+      const linhas = (resposta) => {
+        const depois = resposta?.registro ?? null;
+        const escrito = (/** @type {any} */ r) => camposVivos(def).map((c) => [c.rotulo, valorEscrito(c, r?.valores?.[c.id], fazenda), valorEscrito(c, antes?.valores?.[c.id], fazenda), c.id]);
+        const l = [{ rotulo: 'Controle', valor: `${def.nome}${m.ambiente === 'teste' ? ' (em teste: não conta como de verdade)' : ''}` }];
+        if (antes) l.push({ rotulo: 'Lançamento', valor: antes.numero ? `nº ${antes.numero} · ${antes.titulo}` : antes.titulo });
+        if (novo || comValores) {
+          for (const [rotulo, agora, era, campo] of escrito(depois ?? { valores: { ...(antes?.valores ?? {}), ...valores } })) {
+            if (novo ? agora : agora !== era || (depois && !iguais(depois.valores?.[campo] ?? null, antes?.valores?.[campo] ?? null))) l.push({ rotulo, valor: novo ? agora : `${era || 'vazio'} → ${agora || 'vazio'}` });
+          }
+        }
+        const situacao = DEPOIS[e.acao] ?? (def.fluxo?.confirmacao === true && depois ? SITUACAO[depois.situacao] : null);
+        if (situacao) l.push({ rotulo: 'Fica', valor: situacao });
+        if (e.motivo) l.push({ rotulo: 'Motivo', valor: String(e.motivo).trim() });
+        for (const a of resposta?.avisos ?? []) l.push({ rotulo: 'Atenção', valor: String(a.mensagem) });
+        return linhasDoConstrutor(l);
+      };
+      const corpo = { modulo_id: m.id, ambiente: m.ambiente, versao_definicao: m.versao, registro_id: id, ...(antes ? { versao_registro: antes.versao } : {}), ...(valores ? { valores } : {}), ...(e.motivo ? { motivo: String(e.motivo).trim() } : {}) };
+      /** @type {any} */ let ensaio = null;
+      const feito = await lancamentos.preparar({ operacao: `studio.registro.${e.acao}`, corpo, resumo: e.resumo }, { linhas: (/** @type {any} */ resposta) => { ensaio = resposta; return linhas(resposta); } });
+      if (!feito?.preparado) return feito;
+      // O número que o ensaio deu não é o que vai valer.
+      if (ensaio?.registro) preparados.set(id, { modulo: m.id, registro: { ...ensaio.registro, numero: antes?.numero ?? null } });
+      const escondidos = camposVivos(def).filter(pessoal).map((c) => c.rotulo);
+      const cartao = feito.cartao && { ...feito.cartao, linhas: feito.cartao.linhas.filter((/** @type {any} */ l) => !escondidos.includes(l.rotulo)) };
+      const falta = novo && def.fluxo?.confirmacao === true;
+      return { ...feito, cartao, registro: id, ...(falta ? { depois: 'Este lançamento nasce aberto. Se a pessoa já pediu para confirmar, prepare agora o passo seguinte com acao confirmar e este registro; senão, só avise.' } : {}) };
+    },
+  };
+
+  return {
+    /** @param {string} nome */
+    tem: (nome) => NOMES_DOS_REGISTROS.includes(nome),
+    /** @param {string} nome @param {unknown} entrada */
+    executar: async (nome, entrada) => ferramentas[/** @type {keyof typeof ferramentas} */ (nome)](validarEntrada(schemas.get(nome), entrada ?? {}, nome)),
+  };
+};

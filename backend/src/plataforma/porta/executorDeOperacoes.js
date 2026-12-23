@@ -33,7 +33,7 @@ const ID_SEGURO = /^[A-Za-z0-9_-]{1,64}$/;
  * `statusCode` ≥ 400 = a rota recusou. Lança se o próprio ensaio falhar (banco, prazo).
  * @typedef {(passos: Array<{ metodo: string, url: string, corpo: () => Promise<any> }>) => Promise<Array<{ statusCode?: number, body?: string, corpo?: any, recusa?: string }>>} EnsaiarRotas
  */
-/** @typedef {{ metodo: string, url: string, opId: string, pedido: any, titulo: string, ajustar: () => Promise<any> }} Passo */
+/** @typedef {{ metodo: string, url: string, opId: string, pedido: any, titulo: string, ajustar: () => Promise<any>, aoPassar?: (resposta: any) => void }} Passo `aoPassar`: recebe o que a rota respondeu no ensaio, quando é o último e passa */
 
 const erro = (/** @type {string} */ mensagem) => new AppError('REQUEST_VALIDATION_FAILED', mensagem);
 
@@ -114,7 +114,10 @@ export const ensaiarPedido = async (cadeia, { escreverRota, ensaiarRotas = null 
       const c = corpoDaResposta(ultimo);
       throw erro(`${anterior}o lançamento não passou na conferência: ${c?.message ?? `recusado (${ultimo.statusCode}); veja o formato_lancamento`}`);
     }
-    if (ultimo && i === cadeia.length - 1 && ultimo.statusCode < 400 && ultimo.corpo) return ultimo.corpo;
+    if (ultimo && i === cadeia.length - 1 && ultimo.statusCode < 400 && ultimo.corpo) {
+      cadeia[i].aoPassar?.(corpoDaResposta(ultimo));
+      return ultimo.corpo;
+    }
   }
   const passo = cadeia[cadeia.length - 1];
   const corpo = await passo.ajustar();
@@ -156,7 +159,7 @@ export const executarPedido = async (op, { url, corpo: pedido, complemento = '' 
     return { lancado: false, status: r.statusCode, mensagem: `${corpo?.message ?? 'o sistema recusou o lançamento; nada foi gravado'}${complemento}`, code: corpo?.code ?? null };
   }
   const registro = corpo && typeof corpo === 'object'
-    ? (corpo.item ?? corpo.entrada ?? corpo.saida ?? corpo.ajuste ?? corpo.abastecimento ?? corpo.operacao ?? corpo.liquidacao ?? corpo.movimentacao ?? corpo.definicao ?? corpo)
+    ? (corpo.item ?? corpo.entrada ?? corpo.saida ?? corpo.ajuste ?? corpo.abastecimento ?? corpo.operacao ?? corpo.liquidacao ?? corpo.movimentacao ?? corpo.definicao ?? corpo.registro ?? corpo)
     : null;
   return {
     lancado: true,

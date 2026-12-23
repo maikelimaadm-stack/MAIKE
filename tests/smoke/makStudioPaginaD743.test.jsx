@@ -110,8 +110,8 @@ describe('criar pela conversa', () => {
   it('cancelar o cartão não grava nada', async () => {
     await abrirTela('/makstudio?novo=1');
     await clicar(await screen.findByTestId('assistente-botao'));
-    // Antes da primeira frase, a conversa diz o que ainda não sabe fazer.
-    expect(screen.getByTestId('assistente-nota-da-tela')).toHaveTextContent('ainda entendo só pedidos simples');
+    // Antes da primeira frase, a conversa diz como responde nesta tela.
+    expect(screen.getByTestId('assistente-nota-da-tela')).toHaveTextContent('Pedido simples muda a prévia na hora');
     await falar('Crie um checklist de máquinas');
     await screen.findByText('Fica como rascunho até você tocar em Publicar.');
     await clicar(screen.getByRole('button', { name: 'Cancelar' }));
