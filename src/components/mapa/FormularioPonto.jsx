@@ -448,7 +448,7 @@ export default function FormularioPonto({
       };
 
       // D-PROD-344: a versão do ponto que a pessoa abriu; o servidor só grava se ele ainda está nela.
-      const pontoReferencia = await atualizarPonto(item.id, { ...payloadPonto, ...versaoVista(pontoJaGravado.current ?? item) });
+      const pontoReferencia = await atualizarPonto(item.id, { ...payloadPonto, ...versaoVista(pontoJaGravado.current?.id === item.id ? pontoJaGravado.current : item) });
       // se o cocho/depósito falhar adiante, salvar de novo aqui parte desta versão, não da que a pessoa abriu
       if (pontoReferencia?.updated_date) pontoJaGravado.current = pontoReferencia;
       const pontoReferenciaId = pontoReferencia?.id || item.id;
