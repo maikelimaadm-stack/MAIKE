@@ -25,23 +25,27 @@ export function Botao({ rotulo, onClick, disabled = false, comMais = false, test
   );
 }
 
+/** @typedef {import("@/components/common/MenuSuspenso").ItemDeMenu & { fazer: () => void }} ItemDaLinha */
+/** Os três pontos com o que dá para fazer. @param {{ rotulo: string, itens: ItemDaLinha[] }} props */
+export const MenuDaLinha = ({ rotulo, itens }) => (
+  <MenuSuspenso
+    className="tb-btn tb-btn-icon"
+    rotulo={rotulo}
+    icone={<Mais className="h-4 w-4" aria-hidden />}
+    menu={{ itens: itens.map(({ fazer: _fazer, ...i }) => i), aoEscolher: (id) => itens.find((i) => i.id === id)?.fazer() }}
+  />
+);
+
 /**
  * Uma linha com o nome, o detalhe e, se houver, o menu do que dá para fazer com ela.
- * @param {{ nome: React.ReactNode, detalhe?: React.ReactNode, lado?: React.ReactNode, itens?: Array<import("@/components/common/MenuSuspenso").ItemDeMenu & { fazer: () => void }>, rotuloDoMenu?: string, testId?: string }} props
+ * @param {{ nome: React.ReactNode, detalhe?: React.ReactNode, lado?: React.ReactNode, itens?: ItemDaLinha[], rotuloDoMenu?: string, testId?: string }} props
  */
 export function Linha({ nome, detalhe = null, lado = null, itens = [], rotuloDoMenu = "", testId = undefined }) {
   return (
     <li className="mk-studio__linha" data-testid={testId}>
       <div className="mk-studio__texto"><b>{nome}</b>{detalhe ? <span>{detalhe}</span> : null}</div>
       {lado}
-      {itens.length ? (
-        <MenuSuspenso
-          className="tb-btn tb-btn-icon"
-          rotulo={rotuloDoMenu || t("common.maisOpcoes", "Mais opções")}
-          icone={<Mais className="h-4 w-4" aria-hidden />}
-          menu={{ itens: itens.map(({ fazer: _fazer, ...i }) => i), aoEscolher: (id) => itens.find((i) => i.id === id)?.fazer() }}
-        />
-      ) : null}
+      {itens.length ? <MenuDaLinha rotulo={rotuloDoMenu || t("common.maisOpcoes", "Mais opções")} itens={itens} /> : null}
     </li>
   );
 }

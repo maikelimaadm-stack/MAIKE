@@ -61,6 +61,11 @@
 .mk-studio__cartao + .mk-studio__cartao { margin-top: 12px; }
 .mk-studio__cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .mk-studio__cab h3 { margin: 0; color: var(--ds-texto); font-size: 15px; font-weight: 700; }
+.mk-studio__cab-acoes { display: flex; align-items: center; gap: 8px; }
+.mk-studio__nova-parte { margin: 12px 0; }
+.mk-studio__conta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.mk-studio__conta-acoes { display: flex; gap: 8px; }
+.mk-studio__conta .tb-btn { font-family: inherit; font-weight: 500; }
 .mk-studio__linhas { margin: 0; padding: 0; list-style: none; }
 .mk-studio__linha { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 0; border-top: 1px solid var(--ds-linha); }
 .mk-studio__linha:first-child { border-top: 0; }
