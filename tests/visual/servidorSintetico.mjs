@@ -268,14 +268,14 @@ const bem = (/** @type {string} */ id, /** @type {number} */ numero, /** @type {
   medidor_tipo: 'HORIMETRO', medidor: { tipo: 'HORIMETRO', leitura_inicial: '1250.0000', leitura_atual: '1300.0000', data_leitura: '2026-11-01' }, extras, ...mais,
 });
 const SEGURADORA = { id: 'f1', rotulo: 'AGROPECUÁRIA CENTRAL' };
-/** D-PROD-773: as máquinas com os campos criados para elas. */
+/** D-PROD-774: as máquinas com os campos criados para elas. */
 const BENS = [
   bem('b-trator', 1, 'TRATOR TP-02', 'TP-02', 'MAQUINA', 'Trator de pneus', { c_apolice: 'AP-1020', c_seguro: 'o_dia', c_seguradora: SEGURADORA, c_vence: '2027-06-30' }),
   bem('b-pa', 2, 'PÁ CARREGADEIRA', 'PC-01', 'MAQUINA', 'Pá carregadeira', { c_apolice: 'AP-0877', c_seguro: 'o_venc', c_seguradora: { id: 'f2', rotulo: 'INSUMOS DO VALE' }, c_vence: '2026-09-15' }),
   bem('b-caminhonete', 3, 'CAMINHONETE', 'UT-04', 'VEICULO', 'Caminhonete', { c_apolice: 'AP-1021', c_seguro: 'o_dia' }, { placa: 'ABC1D23', medidor_tipo: 'ODOMETRO', medidor: { tipo: 'ODOMETRO', leitura_inicial: '42000.0000', leitura_atual: '48500.0000', data_leitura: '2026-11-01' } }),
   bem('b-rocadeira', 4, 'ROÇADEIRA', 'RC-03', 'IMPLEMENTO', 'Roçadeira', {}, { medidor_tipo: null, medidor: null }),
 ];
-/** D-PROD-773: Parceiros, Setores e Depósitos, cada um com os campos que uma fazenda criaria. */
+/** D-PROD-774: Parceiros, Setores e Depósitos, cada um com os campos que uma fazenda criaria. */
 const OUTROS_CADASTROS = [
   {
     alvo: 'parceiro', nome: 'Parceiros', caminho: '/parceiros', emPaginas: true,

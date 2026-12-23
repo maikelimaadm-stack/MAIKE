@@ -187,7 +187,7 @@ function CadastroRapidoTipoBem({ pedido, onFechar, onEscolher }) {
  *   produtoRecusado?: ProdutoRecusado|null,
  *   onRetirarRecusado?: () => void,
  *   mais?: import("@/components/makStudio/maisCampos").MaisCamposDoCadastro|null,
- * }} props `mais`: os campos criados no MAK Studio (D-PROD-773)
+ * }} props `mais`: os campos criados no MAK Studio (D-PROD-774)
  */
 export default function FormularioBem({
   detalhe = null,

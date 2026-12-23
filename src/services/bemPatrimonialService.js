@@ -279,7 +279,7 @@ export const formaDeEdicaoDoBem = (detalhe) => {
   return forma;
 };
 
-/** Os campos criados no MAK Studio (D-PROD-773): só vão quando a tela diz que algo mudou, com a versão em que foram preenchidos. @param {any} dados */
+/** Os campos criados no MAK Studio (D-PROD-774): só vão quando a tela diz que algo mudou, com a versão em que foram preenchidos. @param {any} dados */
 const extrasDoCorpo = (dados) => (ehObjeto(dados?.extras) ? { extras: dados.extras, extras_versao: dados.extras_versao } : {});
 
 // ─── Operações ───────────────────────────────────────────────────────────

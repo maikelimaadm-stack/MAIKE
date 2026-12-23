@@ -82,7 +82,7 @@ export default function BensPatrimoniaisTela() {
   const permissoesDaAtividade = usePermissoesDeAtividade();
   const submitRef = useRef(/** @type {(forma: Record<string, any>) => void} */ (() => {}));
   const podeGravar = Boolean(empresaId);
-  // D-PROD-773: os campos que a pessoa criou no MAK Studio entram na ficha, na tabela, nos filtros e na exportação.
+  // D-PROD-774: os campos que a pessoa criou no MAK Studio entram na ficha, na tabela, nos filtros e na exportação.
   const { pronto: colunasProntas, mais, colunas, valor: valorDaColuna } = useCadastroComMaisCampos("bem_patrimonial", GRADE_BENS.colunas, GRADE_BENS.getFieldValue);
 
   const fetchPage = useCallback(

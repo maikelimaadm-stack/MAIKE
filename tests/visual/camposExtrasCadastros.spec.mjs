@@ -1,4 +1,4 @@
-/** Campos criados no MAK Studio em Máquinas, Parceiros, Setores e Depósitos (D-PROD-773): a tabela e a ficha, com o serviço real em memória. */
+/** Campos criados no MAK Studio em Máquinas, Parceiros, Setores e Depósitos (D-PROD-774): a tabela e a ficha, com o serviço real em memória. */
 import { esperarMovimento, esperarTela, expect, semRolagemLateral, test } from './telaDeTeste.mjs';
 
 test.use({ comStudio: 'campos' });

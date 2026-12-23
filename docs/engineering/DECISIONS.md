@@ -17152,11 +17152,11 @@ Sem migração.
 
 <!-- Próxima decisão: D-PROD-657 -->
 
-## D-PROD-773 — Campos criados no MAK Studio em Máquinas, Parceiros, Setores e Depósitos: a tela
+## D-PROD-774 — Campos criados no MAK Studio em Máquinas, Parceiros, Setores e Depósitos: a tela
 
 **Data:** 2026-12-23 · **Tipo:** visual (quatro cadastros), sem servidor e sem banco · **Base:** D-PROD-748, D-PROD-749
 
-- **Contexto:** segue a tela de Produtos, que Maike escolheu e aprovou nas fotos ("Fazer a de Produtos", "Levar as três telas"). Relatório: [`MAIKE-CAMPOS-EXTRAS-CADASTROS-D773-REPORT.md`](./MAIKE-CAMPOS-EXTRAS-CADASTROS-D773-REPORT.md).
+- **Contexto:** segue a tela de Produtos, que Maike escolheu e aprovou nas fotos ("Fazer a de Produtos", "Levar as três telas"). Relatório: [`MAIKE-CAMPOS-EXTRAS-CADASTROS-D774-REPORT.md`](./MAIKE-CAMPOS-EXTRAS-CADASTROS-D774-REPORT.md).
 - **Mesmo desenho em todos:** colunas depois das do sistema, filtros, planilha, e na ficha a guia **Mais campos**, sempre a última. Quem não tem guias (Setores e Depósitos) ganha a parte **Mais campos** no fim do formulário.
 - **Guias com número** em Máquinas e Parceiros, como em Produtos. Em Parceiros o número acompanha os papéis: a guia Funcionário entra e as seguintes andam.
 - **Uma ligação só:** `useCadastroComMaisCampos` e `useGradeComMaisCampos` guardam o que se repetia em cada tela; o próximo cadastro usa os mesmos dois.

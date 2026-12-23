@@ -1,5 +1,5 @@
 /**
- * D-PROD-773 — campos criados no MAK Studio em Parceiros, Setores e Depósitos: colunas, filtro, ficha, envio e, onde há,
+ * D-PROD-774 — campos criados no MAK Studio em Parceiros, Setores e Depósitos: colunas, filtro, ficha, envio e, onde há,
  * a fila do aparelho, com o serviço real do Studio por trás. Mocks só da borda: sessão e empresas. Dados inventados.
  */
 import 'fake-indexeddb/auto';

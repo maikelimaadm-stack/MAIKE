@@ -57,7 +57,7 @@ export default function Parceiros() {
   }, [empresas, empresaId]);
   const hoje = useDiaCivil(fusoDaFazenda);
   const podeGravar = Boolean(empresaId);
-  // D-PROD-773: os campos que a pessoa criou no MAK Studio entram na ficha, na tabela, nos filtros e na exportação.
+  // D-PROD-774: os campos que a pessoa criou no MAK Studio entram na ficha, na tabela, nos filtros e na exportação.
   const { pronto: colunasProntas, mais, colunas, valor: valorDaColuna } = useCadastroComMaisCampos("parceiro", PARCEIROS_COLUNAS, getParceiroFieldValue);
 
   const fetchPage = useCallback(

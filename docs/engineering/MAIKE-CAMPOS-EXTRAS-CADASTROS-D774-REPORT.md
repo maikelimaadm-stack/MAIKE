@@ -1,4 +1,4 @@
-# Campos criados no MAK Studio nos outros quatro cadastros (D-PROD-773)
+# Campos criados no MAK Studio nos outros quatro cadastros (D-PROD-774)
 
 **Tarefa:** Criar campos novos nos cadastros que já existem · **Branch:** `claude/campos-extras-maquinas` · **PR:** visual
 
@@ -26,7 +26,7 @@ No celular, os campos criados aparecem na segunda linha de cada registro e no ú
 
 ## Testes
 
-- `camposExtrasMaquinasD773.test.jsx` e `camposExtrasCadastrosD773.test.jsx`: colunas, filtro, ficha, envio só do que mudou, obrigatório, sem internet onde o cadastro aceita, e quem não tem o Studio.
+- `camposExtrasMaquinasD774.test.jsx` e `camposExtrasCadastrosD774.test.jsx`: colunas, filtro, ficha, envio só do que mudou, obrigatório, sem internet onde o cadastro aceita, e quem não tem o Studio.
 - `camposExtrasCadastros.spec.mjs`: as fotos no computador, no tablet e no celular, claro e escuro.
 
 ## Falta

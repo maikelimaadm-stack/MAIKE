@@ -82,7 +82,7 @@ export const listarParceirosPagina = async (empresaId, opts = {}) => {
   });
 };
 
-/** Os campos criados no MAK Studio (D-PROD-773): só vão quando a tela diz que algo mudou, com a versão em que foram preenchidos. @param {any} dados */
+/** Os campos criados no MAK Studio (D-PROD-774): só vão quando a tela diz que algo mudou, com a versão em que foram preenchidos. @param {any} dados */
 const extrasDoCorpo = (dados) => (dados?.extras ? { extras: dados.extras, extras_versao: dados.extras_versao } : {});
 
 /** Corpo de criação: só campos preenchidos (o servidor completa o resto). */

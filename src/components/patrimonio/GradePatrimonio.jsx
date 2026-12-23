@@ -19,7 +19,7 @@ import { useGradeComMaisCampos } from "@/hooks/useMaisCampos";
  * composição de `TabelaNaturezas`, com as colunas da definição de cada tela.
  * Código em fonte mono e nome com `data-testid` estável (`<prefixo>-nome-<id>`).
  *
- * D-PROD-773: `mais` são os campos criados no MAK Studio (só em Bens).
+ * D-PROD-774: `mais` são os campos criados no MAK Studio (só em Bens).
  *
  * @param {{ definicao: DefinicaoGradePatrimonio, mais?: import("@/components/makStudio/maisCampos").MaisCamposDoCadastro|null } & Record<string, any>} props
  */

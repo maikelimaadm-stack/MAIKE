@@ -61,7 +61,7 @@ const montar = async () => {
   return { queryClient };
 };
 
-/** As guias têm número (D-PROD-773), que muda com os papéis: aqui vale o nome. */
+/** As guias têm número (D-PROD-774), que muda com os papéis: aqui vale o nome. */
 const acharGuia = (form, nome) => within(form).getAllByRole('tab').find((x) => x.textContent.trim().replace(/^\d+\. /, '') === nome) ?? null;
 const abrirRegistro = async (nome) => {
   const celula = await screen.findByText(nome);

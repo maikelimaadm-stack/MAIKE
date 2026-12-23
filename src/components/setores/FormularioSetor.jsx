@@ -62,7 +62,7 @@ export default function FormularioSetor({
   const handleSubmit = (e) => {
     e.preventDefault();
     const missingFields = REQUIRED_FIELDS.filter((field) => isEmptyValue(form[field]));
-    // D-PROD-773: o que falta nos campos criados já fica vermelho lá; o conjunto só vai no envio se algo mudou.
+    // D-PROD-774: o que falta nos campos criados já fica vermelho lá; o conjunto só vai no envio se algo mudou.
     const doStudio = maisRef.current ? maisRef.current.conferir() : {};
     if (missingFields.length > 0 || !doStudio) {
       setInvalidFields(missingFields);

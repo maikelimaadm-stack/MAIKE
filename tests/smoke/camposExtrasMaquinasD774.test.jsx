@@ -1,5 +1,5 @@
 /**
- * D-PROD-773 — campos criados no MAK Studio dentro de Máquinas (Bens Patrimoniais): a ficha, a tabela, os filtros, a linha do
+ * D-PROD-774 — campos criados no MAK Studio dentro de Máquinas (Bens Patrimoniais): a ficha, a tabela, os filtros, a linha do
  * celular e o que vai no envio, com o serviço real do Studio por trás. Mocks só da borda: sessão e empresas. Dados inventados.
  */
 import React from 'react';

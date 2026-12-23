@@ -36,7 +36,7 @@ export default function CadastroSetores() {
   const deleteRef = useRef(/** @type {(ids: string[]) => void} */ (() => {}));
   const prevEmpresaRef = useRef(empresaId);
 
-  // D-PROD-773: os campos que a pessoa criou no MAK Studio entram na ficha, na tabela, nos filtros e na exportação.
+  // D-PROD-774: os campos que a pessoa criou no MAK Studio entram na ficha, na tabela, nos filtros e na exportação.
   const { pronto: colunasProntas, mais, colunas, valor: valorDaColuna } = useCadastroComMaisCampos("setor", SETORES_COLUNAS, getSetorFieldValue);
 
   const fetchSetoresPage = useCallback(

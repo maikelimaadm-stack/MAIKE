@@ -34,7 +34,7 @@ export const comMaisColunas = (colunas, mais) => (mais ? [...colunas, ...mais.co
 export const comMaisValores = (valor, mais) => (mais ? (/** @type {any} */ item, /** @type {string} */ id) => (mais.temColuna(id) ? mais.valor(item, id) : valor(item, id)) : valor);
 
 /**
- * D-PROD-773 — o que a tela de um cadastro usa dos campos criados: as colunas com as deles no fim, o texto de cada uma e o `mais`.
+ * D-PROD-774 — o que a tela de um cadastro usa dos campos criados: as colunas com as deles no fim, o texto de cada uma e o `mais`.
  * @param {string} alvo @param {any[]} colunas as da tela, sempre a mesma lista @param {(item: any, id: string) => any} valor
  */
 export function useCadastroComMaisCampos(alvo, colunas, valor) {
@@ -43,7 +43,7 @@ export function useCadastroComMaisCampos(alvo, colunas, valor) {
 }
 
 /**
- * D-PROD-773 — a grade de um cadastro com as colunas criadas no fim. No celular, os valores abrem o detalhe da linha, porque
+ * D-PROD-774 — a grade de um cadastro com as colunas criadas no fim. No celular, os valores abrem o detalhe da linha, porque
  * no fim ela corta antes deles. `chave`: campos publicados de novo remontam a grade, para as colunas novas aparecerem.
  * @param {{ colunas: any[], valor: (item: any, id: string) => any, celula: (item: any, id: string) => any, mais?: import('@/components/makStudio/maisCampos').MaisCamposDoCadastro|null }} grade
  */

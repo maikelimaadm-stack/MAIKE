@@ -78,7 +78,7 @@ const formInicial = (d) => ({
  * calcula só o que mudou (PATCH mínimo). Com o papel Funcionário (D-PROD-208),
  * a seção Funcionário: tipo (obrigatório), cargo, custo por hora e por diária.
  *
- * @param {{ onSubmit: (dados: object) => void, initialData?: any, readOnly?: boolean, variant?: string, hoje?: string, mais?: import("@/components/makStudio/maisCampos").MaisCamposDoCadastro|null }} props `mais`: os campos criados no MAK Studio (D-PROD-773)
+ * @param {{ onSubmit: (dados: object) => void, initialData?: any, readOnly?: boolean, variant?: string, hoje?: string, mais?: import("@/components/makStudio/maisCampos").MaisCamposDoCadastro|null }} props `mais`: os campos criados no MAK Studio (D-PROD-774)
  */
 export default function FormularioParceiro({ onSubmit, initialData = null, readOnly = false, variant = "embedded", hoje = undefined, mais = null }) {
   const maisRef = useRef(/** @type {import("@/components/makStudio/maisCampos").ControleDoBloco|null} */ (null));

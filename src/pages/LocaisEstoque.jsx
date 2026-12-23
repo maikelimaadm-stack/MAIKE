@@ -34,7 +34,7 @@ export default function LocaisEstoque() {
   const submitRef = useRef(/** @type {(data: object) => void} */ (() => {}));
   const deleteRef = useRef(/** @type {(ids: string[]) => void} */ (() => {}));
 
-  // D-PROD-773: os campos que a pessoa criou no MAK Studio entram na ficha, na tabela, nos filtros e na exportação.
+  // D-PROD-774: os campos que a pessoa criou no MAK Studio entram na ficha, na tabela, nos filtros e na exportação.
   const { pronto: colunasProntas, mais, colunas, valor: valorDaColuna } = useCadastroComMaisCampos("local_estoque", LOCAIS_ESTOQUE_COLUNAS, getLocalEstoqueFieldValue);
 
   const fetchLocaisPage = useCallback(

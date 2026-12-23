@@ -202,7 +202,7 @@ const escolherNoSeletor = async (form, testId, nome) => {
   fireEvent.click(await screen.findByRole('option', { name: nome }));
   await waitFor(() => expect(screen.queryByTestId(`${testId}-painel`)).toBeNull());
 };
-/** As guias têm número (D-PROD-773), que muda com o Tipo de bem: aqui vale o nome. */
+/** As guias têm número (D-PROD-774), que muda com o Tipo de bem: aqui vale o nome. */
 const guia = (nome) => screen.getAllByRole('tab').find((x) => x.textContent.trim().replace(/^\d+\. /, '') === nome);
 const aba = (nome) => fireEvent.click(guia(nome));
 /** Aceita um Produto no tanque `i` pelo seletor paginado (D-PROD-162). */
