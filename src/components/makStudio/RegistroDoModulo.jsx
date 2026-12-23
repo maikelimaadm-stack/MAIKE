@@ -29,8 +29,9 @@ const SEM_ACOES = /** @type {string[]} */ ([]);
 export default function RegistroDoModulo({ modulo, quem, registro, editando, formId, aoSalvar }) {
   const def = modulo.documento;
   const celular = useCelular();
-  const [digitado, setDigitado] = useState(/** @type {Record<string, any>} */ ({}));
-  const [copias, setCopias] = useState(/** @type {Record<string, any>} */ ({}));
+  // O que o servidor recusou volta para o formulário como foi digitado.
+  const [digitado, setDigitado] = useState(/** @type {Record<string, any>} */ (registro?._digitado ?? {}));
+  const [copias, setCopias] = useState(/** @type {Record<string, any>} */ (registro?._copias ?? {}));
   const [secao, setSecao] = useState("");
   const [tentou, setTentou] = useState(false);
   const novas = useRef(/** @type {Map<string, any>} */ (new Map()));

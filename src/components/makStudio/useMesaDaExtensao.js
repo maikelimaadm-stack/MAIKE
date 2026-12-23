@@ -1,6 +1,7 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CHAVE_DO_STUDIO } from "./useMesaDoStudio";
+import { useFilaDeGravacao } from "./useFilaDeGravacao";
 import { abrirConjunto, criarExtensao, fraseDaRecusa, guardarAlteracoes, publicarExtensao } from "@/services/makStudioService";
 import { CHAVE_DO_USO } from "@/domain/makStudio/chaves";
 import { novoIdDoAparelho } from "@/lib/offline/idDoAparelho";
@@ -33,12 +34,19 @@ export function useMesaDaExtensao({ cadastro, linha, modulos, empresaId, aoGuard
   const documento = useMemo(() => peca?.definicao.rascunho ?? extensaoVazia(cadastro.nome, cadastro.alvo), [peca, cadastro]);
   const modulo = useMemo(() => moduloDaExtensao(documento), [documento]);
   const mapa = useMemo(() => new Map(modulos.map((m) => [m.id, { nome: m.nome, publicado: m.publicado }])), [modulos]);
-  const [guardando, setGuardando] = useState(false);
+  const { naVez, guardando } = useFilaDeGravacao();
+  /** O que o servidor devolveu por último, que a tela ainda pode não ter recebido. */
+  const gravada = useRef(/** @type {{ definicao: any, publicados: string[] }|null} */ (null));
+  const pecaRef = useRef(peca);
+  pecaRef.current = peca;
   /** A mesma mudança repetida depois de uma queda leva o mesmo código, e não entra duas vezes. */
   const operacao = useRef({ mudanca: "", id: "" });
   const reler = useCallback(() => Promise.all([CHAVE_DO_STUDIO, CHAVE_DO_USO].map((k) => cliente.invalidateQueries({ queryKey: [k] }))), [cliente]);
 
-  const mudar = useCallback(async (/** @type {string} */ _tipo, /** @type {any[]} */ alteracoes) => {
+  const mudar = useCallback((/** @type {string} */ _tipo, /** @type {any[]} */ alteracoes) => naVez(async () => {
+    const daTela = pecaRef.current;
+    const peca = gravada.current && gravada.current.definicao.versao > (daTela?.definicao.versao ?? 0) ? gravada.current : daTela;
+    const documento = peca?.definicao.rascunho ?? extensaoVazia(cadastro.nome, cadastro.alvo);
     const r = aplicarNaDefinicao(documento, alteracoes, { operacoes: OPERACOES_DA_EXTENSAO, publicados: peca?.publicados ?? [] });
     if (r.ok !== true) return frase(r.problemas[0].mensagem);
     const contexto = { catalogo: CATALOGO_DO_MAIKE, modulos: mapa };
@@ -47,35 +55,30 @@ export function useMesaDaExtensao({ cadastro, linha, modulos, empresaId, aoGuard
     if (problema) return frase(problema.mensagem);
     const mudanca = JSON.stringify([peca?.definicao.versao ?? 0, alteracoes]);
     if (operacao.current.mudanca !== mudanca) operacao.current = { mudanca, id: novoIdDoAparelho() };
-    setGuardando(true);
     try {
       const comum = { operacao: operacao.current.id, empresaId };
-      const id = peca ? peca.definicao.id : (await criarExtensao({ ...comum, documento: r.definicao })).id;
-      if (peca) await guardarAlteracoes({ ...comum, id, versao: peca.definicao.versao, alteracoes });
+      const definicao = peca ? (await guardarAlteracoes({ ...comum, id: peca.definicao.id, versao: peca.definicao.versao, alteracoes })).definicao : await criarExtensao({ ...comum, documento: r.definicao });
+      gravada.current = { definicao, publicados: peca?.publicados ?? [] };
       await reler();
-      aoGuardar(id);
+      aoGuardar(definicao.id);
       return null;
     } catch (e) {
       await reler();
       return fraseDaRecusa(e, t("studio.naoDeuParaGuardar", "Não deu para guardar agora. Confira a internet e tente de novo."));
-    } finally {
-      setGuardando(false);
     }
-  }, [documento, peca, mapa, empresaId, reler, aoGuardar]);
+  }), [naVez, cadastro, mapa, empresaId, reler, aoGuardar]);
 
   /** Vale para todos de uma vez. @returns {Promise<{ ok: boolean, mudou?: boolean, mensagem?: string }>} */
-  const publicar = useCallback(async () => {
+  const publicar = useCallback(() => naVez(async () => {
     if (!linha) return { ok: false, mensagem: t("studio.crieUmCampoAntes", "Crie pelo menos um campo antes de publicar.") };
-    setGuardando(true);
     try {
       return { ok: true, mudou: await publicarExtensao(linha, empresaId) };
     } catch (e) {
       return { ok: false, mensagem: fraseDaRecusa(e, t("studio.naoDeuParaPublicar", "Não deu para publicar agora. Confira a internet e tente de novo.")) };
     } finally {
       await reler();
-      setGuardando(false);
     }
-  }, [linha, empresaId, reler]);
+  }), [naVez, linha, empresaId, reler]);
 
   return {
     cadastro, carregando: Boolean(linha) && aberto.isPending, erro: aberto.data ? null : aberto.error, tentarDeNovo: aberto.refetch,

@@ -7,10 +7,10 @@
  * Chave que não está no contrato é recusada, nunca ignorada: nada entra na definição sem ser lido por alguém.
  */
 
-import { GRANDEZAS, lerGrandeza, ordenarDependencias } from '../plataforma/index.js';
+import { GRANDEZAS, lerGrandeza, ordenarDependencias, unidadeCanonica, unidadeEscrita } from '../plataforma/index.js';
 import { CATALOGO_VAZIO, CATEGORIAS, doCatalogo } from './catalogo.js';
 import { ACOES_DO_MODULO, FORMATO_DEFINICAO, LIMITES, ehObjeto, idValido, textoLimpo } from './constantes.js';
-import { arvoreDoTotal, contaDoCampo, motorDe } from './motor.js';
+import { arvoreDoTotal, contaDoCampo, motorDe, unidadeTrocada } from './motor.js';
 import { grandezaDoCampo, lerValor, tipoDe, unidadeDoCampo, vazio } from './tipos.js';
 
 /**
@@ -221,7 +221,7 @@ export const conferirModulo = (documento, contexto = {}) => {
         const motorDoItem = motorDe(doItem);
         doItem.forEach((f, i) => {
           for (const k of ['visivel_se', 'obrigatorio_se']) if (f[k] !== undefined) doMotor(motorDoItem.conferirCondicao(f[k]), `${caminho}.campos[${i}].${k}`);
-          if (f.tipo === 'formula') doMotor(motorDoItem.conferirFormula(f.formula), `${caminho}.campos[${i}].formula`);
+          if (f.tipo === 'formula') daConta(motorDoItem.conferirFormula(f.formula), f, `${caminho}.campos[${i}].formula`);
         });
         const circulo = ordenarDependencias(dependenciasDosCampos(doItem)).ciclo;
         if (circulo) falta('formula_em_circulo', `${caminho}.campos`, `as contas ou regras dependem uma da outra: ${circulo.join(' → ')}`);
@@ -235,6 +235,14 @@ export const conferirModulo = (documento, contexto = {}) => {
     if (r.ok) return;
     for (const e of r.erros) falta(e.codigo, e.caminho ? `${caminho}.${e.caminho}` : caminho, e.mensagem);
     if (!r.erros.length) falta('regra_invalida', caminho, 'a regra não é válida');
+  };
+
+  /** A conta vira o número do campo: tem de dar número, na medida que ele declara. @param {any} r @param {Record<string, any>} campo @param {string} caminho */
+  const daConta = (r, campo, caminho) => {
+    doMotor(r, caminho);
+    if (!r.ok) return;
+    if (!['inteiro', 'decimal'].includes(r.tipo)) falta('conta_sem_numero', caminho, `a conta de "${campo.rotulo}" não dá um número`);
+    else if (unidadeTrocada(campo, r)) falta('unidade_trocada', caminho, `a conta de "${campo.rotulo}" sai em ${unidadeEscrita(unidadeCanonica(r.grandeza))}, e o campo está em ${unidadeDoCampo(campo)}; use a mesma unidade`);
   };
 
   const ids = new Set();
@@ -262,13 +270,13 @@ export const conferirModulo = (documento, contexto = {}) => {
       doMotor(r, `${caminho}.${k}`);
       if (r.dependencias.includes(campo.id)) falta('regra_sobre_si', `${caminho}.${k}`, 'a regra do campo não pode depender dele mesmo');
     }
-    if (campo.tipo === 'formula') doMotor(motor.conferirFormula(campo.formula), `${caminho}.formula`);
+    if (campo.tipo === 'formula') daConta(motor.conferirFormula(campo.formula), campo, `${caminho}.formula`);
     if (campo.tipo === 'totalizador') {
       if (!ehObjeto(campo.total)) falta('total_invalido', `${caminho}.total`, 'escolha a lista de itens e o que somar');
       else {
         soChaves(campo.total, ['itens', 'campo', 'operacao'], `${caminho}.total`);
         if (campoDe(def, campo.total.itens)?.tipo !== 'subtabela') falta('total_invalido', `${caminho}.total`, 'o total sai de uma lista de itens');
-        else doMotor(motor.conferirFormula(arvoreDoTotal(campo.total)), `${caminho}.total`);
+        else daConta(motor.conferirFormula(arvoreDoTotal(campo.total)), campo, `${caminho}.total`);
       }
     }
     if (campo.copiado_de !== undefined) {
