@@ -1,0 +1,250 @@
+/**
+ * MAK IA — o jeito de escrever uma alteração do MAK Studio (D-PROD-810): o que se ensina à IA e o que se acerta do que ela
+ * escreve. Puro.
+ *
+ * A IA erra pouco no pedido e muito no formato: opção como texto solto, número no lugar de texto, campo sem a caixa em
+ * volta. `normalizar` acerta só isso, o que não deixa dúvida, sem olhar a definição. `completar` olha: dá id livre ao item
+ * que veio sem, junta o pedaço da lista com o que já existia, marca o filtro que o total pede e troca o nome da opção pelo id.
+ * O resto volta como problema, com o motivo.
+ */
+import {
+  cadastrosExtensiveis, campoDe, campoIndexado, ehObjeto, iguais, novoIdDe, semAcento, tipoDe,
+} from '../../../../../compartilhado/makStudio/index.js';
+import { CATALOGO_DO_MAIKE } from '../../../../../compartilhado/makStudio/hospedeiro/maike.js';
+
+/** Número escrito como número numa conta ou condição: a definição guarda texto. @param {any} v @returns {any} */
+export const numerosComoTexto = (v) => (Array.isArray(v) ? v.map(numerosComoTexto)
+  : ehObjeto(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'valor' && !ehObjeto(x) ? (Array.isArray(x) ? x.map(comoTexto) : comoTexto(x)) : numerosComoTexto(x)])) : v);
+const comoTexto = (/** @type {any} */ v) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : v);
+const SINAIS = Object.freeze(/** @type {Record<string, string>} */ ({ '+': 'somar', '-': 'subtrair', '−': 'subtrair', '*': 'multiplicar', '×': 'multiplicar', '/': 'dividir', '÷': 'dividir' }));
+/** Parte da conta escrita curta: `10` por `{ valor: "10" }`, `"c_area"` por `{ campo: "c_area" }`, `"hoje"`, o sinal por extenso. @param {any} v @returns {any} */
+const acertarConta = (v) => {
+  if (typeof v === 'number') return { valor: comoTexto(v) };
+  if (typeof v === 'string') return v === 'hoje' ? { hoje: true } : /^-?\d+(\.\d+)?$/.test(v) ? { valor: v } : { campo: v };
+  if (!ehObjeto(v)) return v;
+  if (v.op === undefined) return numerosComoTexto(v);
+  const { entao, senao, ...resto } = v;
+  const args = v.args ?? (entao !== undefined && senao !== undefined ? [entao, senao] : undefined);
+  return {
+    ...resto, op: Object.hasOwn(SINAIS, String(v.op)) ? SINAIS[String(v.op)] : v.op,
+    ...(args === undefined ? {} : { args: Array.isArray(args) ? args.map(acertarConta) : args }),
+    ...(v.condicao === undefined ? {} : { condicao: numerosComoTexto(v.condicao) }),
+  };
+};
+/** Id para o item que veio sem, na ordem em que aparece: o nome igual ganha _2. @param {any[]} itens @param {string} prefixo @param {(x: any) => unknown} nome */
+const comIds = (itens, prefixo, nome) => {
+  /** @type {string[]} */
+  const usados = itens.map((x) => x?.id).filter((id) => typeof id === 'string');
+  return itens.map((x) => {
+    if (!ehObjeto(x) || x.id !== undefined || !nome(x)) return x;
+    const id = novoIdDe(String(nome(x)), usados, prefixo);
+    usados.push(id);
+    return { ...x, id };
+  });
+};
+/** @param {any} opcoes */
+const acertarOpcoes = (opcoes) => (Array.isArray(opcoes) ? comIds(opcoes.map((o) => (typeof o === 'string' ? { rotulo: o } : o)), 'o', (o) => (typeof o.rotulo === 'string' ? o.rotulo : null)) : opcoes);
+/** @param {any} campo @returns {any} */
+const acertarCampo = (campo) => {
+  if (!ehObjeto(campo)) return campo;
+  const { nome, ...c } = campo;
+  if (c.rotulo === undefined && nome !== undefined) c.rotulo = nome;
+  if (c.opcoes !== undefined) c.opcoes = acertarOpcoes(c.opcoes);
+  for (const k of ['minimo', 'maximo', 'padrao']) if (c[k] !== undefined) c[k] = comoTexto(c[k]);
+  for (const k of ['visivel_se', 'obrigatorio_se']) if (c[k] !== undefined) c[k] = numerosComoTexto(c[k]);
+  if (ehObjeto(c.formula)) c.formula = acertarConta(c.formula);
+  if (Array.isArray(c.campos)) c.campos = comIds(c.campos.map(acertarCampo), 'c', (f) => f.rotulo ?? 'campo');
+  return c;
+};
+export const EXTENSIVEIS = cadastrosExtensiveis(CATALOGO_DO_MAIKE);
+const semPlural = (/** @type {any} */ v) => semAcento(String(v ?? '')).replace(/s\b/g, '').trim();
+/** "Produtos", "máquinas", "depósito": o código do cadastro, quando não deixa dúvida. @param {any} v */
+const cadastroCitado = (v) => EXTENSIVEIS.find((c) => c.id === v || semPlural(c.nome) === semPlural(v) || semPlural(c.nome).split(/, | ou /).includes(semPlural(v)))?.id ?? v;
+
+/** Parte do formulário escrita com `campos`: cada um é uma linha, e uma lista dentro da lista fica lado a lado. @param {any} s */
+const acertarSecao = (s) => {
+  if (!ehObjeto(s) || !Array.isArray(s.campos)) return s;
+  const { campos, ...resto } = s;
+  return { ...resto, grupos: s.grupos ?? campos.map((/** @type {any} */ x) => (Array.isArray(x) ? x : [x])) };
+};
+/** @param {any} telas */
+const acertarTelas = (telas) => {
+  if (!ehObjeto(telas)) return telas;
+  const t = { ...telas };
+  if (Array.isArray(t.formulario)) t.formulario = { secoes: t.formulario };
+  if (Array.isArray(t.formulario?.secoes)) t.formulario = { ...t.formulario, secoes: comIds(t.formulario.secoes.map(acertarSecao), 's', (s) => s.rotulo ?? 'dados') };
+  if (Array.isArray(t.listagem?.colunas)) t.listagem = { ...t.listagem, colunas: t.listagem.colunas.map((/** @type {any} */ c) => (typeof c === 'string' ? { campo: c } : c)) };
+  if (typeof t.listagem?.ordem === 'string') t.listagem = { ...t.listagem, ordem: { campo: t.listagem.ordem, direcao: 'asc' } };
+  return t;
+};
+/** `true` é "sempre"; uma condição solta é o `quando`; aprovar sem confirmar não existe. @param {any} fluxo */
+const acertarFluxo = (fluxo) => {
+  if (!ehObjeto(fluxo) || fluxo.aprovacao === undefined) return fluxo;
+  const a = fluxo.aprovacao;
+  if (a === false || a === null) return { ...fluxo, aprovacao: null };
+  const aprovacao = a === true ? { sempre: true } : ehObjeto(a) && (a.op !== undefined || a.e !== undefined || a.ou !== undefined) ? { quando: a } : a;
+  return numerosComoTexto({ confirmacao: true, ...fluxo, aprovacao });
+};
+/** Informação ligada a um campo (`"c_total"`) ou a um texto fixo (`{ valor: "Venda" }`). @param {any} liga */
+const acertarLiga = (liga) => (ehObjeto(liga) ? Object.fromEntries(Object.entries(liga).map(([k, v]) => [k, typeof v === 'string' ? (/^c_[a-z0-9_]+$/.test(v) ? { campo: v } : { fixo: v }) : ehObjeto(v) && v.fixo === undefined && typeof v.valor === 'string' ? { fixo: v.valor } : v])) : liga);
+
+/** Cada alteração leva os dados numa caixa (`campo`, `dados`, `item`); a IA às vezes os escreve soltos ao lado do `op`. */
+const CAIXA = Object.freeze({ definir_dados: 'dados', adicionar_campo: 'campo', definir_regra: 'item', definir_integracao: 'item', definir_grupo: 'item', definir_item: 'item', definir_acao_rapida: 'item', definir_fluxo: 'fluxo', definir_offline: 'offline', definir_telas: 'telas' });
+const FORA_DA_CAIXA = new Set(['op', 'antes_de', 'secao']);
+/** @param {any} bruta */
+const normalizarUma = (bruta) => {
+  if (!ehObjeto(bruta)) return bruta;
+  /** @type {Record<string, any>} */
+  let a = bruta.op === 'definir_nome' ? { op: 'definir_dados', dados: { nome: bruta.nome } } : { ...bruta };
+  const caixa = Object.hasOwn(CAIXA, String(a.op)) ? CAIXA[/** @type {keyof typeof CAIXA} */ (a.op)] : null;
+  if (caixa && a[caixa] === undefined) {
+    const soltos = Object.entries(a).filter(([k]) => !FORA_DA_CAIXA.has(k));
+    a = { ...Object.fromEntries(Object.entries(a).filter(([k]) => FORA_DA_CAIXA.has(k))), ...(soltos.length ? { [caixa]: Object.fromEntries(soltos) } : {}) };
+  }
+  if (a.op === 'adicionar_campo') a.campo = acertarCampo(a.campo);
+  if (a.op === 'alterar_campo') a.dados = acertarCampo(a.dados);
+  if (a.op === 'substituir_campo') a.por = acertarCampo(a.por);
+  if ((a.op === 'definir_regra' || a.op === 'definir_integracao') && ehObjeto(a.item)) a.item = { ...a.item, ...(a.item.quando === undefined ? {} : { quando: numerosComoTexto(a.item.quando) }) };
+  if (a.op === 'definir_integracao' && ehObjeto(a.item)) a.item = { ...a.item, liga: acertarLiga(a.item.liga) };
+  if (a.op === 'definir_telas') a.telas = acertarTelas(a.telas);
+  if (a.op === 'definir_fluxo') a.fluxo = acertarFluxo(numerosComoTexto(a.fluxo));
+  if (a.op === 'adicionar_opcao' && typeof a.opcao === 'string') a.opcao = { rotulo: a.opcao };
+  if (a.op === 'definir_cadastro') a.cadastro = cadastroCitado(a.cadastro ?? a.alvo);
+  return a;
+};
+/** @param {any[]} alteracoes */
+export const normalizar = (alteracoes) => alteracoes.map(normalizarUma);
+
+// ─── o que só se acerta olhando a definição ──────────────────────────────────
+
+/** "Formiga" por "o_formiga" numa condição, quando é exatamente o nome de uma opção daquele campo. @param {any} no @param {any[]} campos @returns {any} */
+const opcoesPeloId = (no, campos) => {
+  if (Array.isArray(no)) return no.map((x) => opcoesPeloId(x, campos));
+  if (!ehObjeto(no)) return no;
+  const opcoes = typeof no.campo === 'string' && no.op !== undefined ? campos.find((c) => c?.id === no.campo)?.opcoes : null;
+  if (!Array.isArray(opcoes)) return Object.fromEntries(Object.entries(no).map(([k, v]) => [k, opcoesPeloId(v, campos)]));
+  const id = (/** @type {any} */ v) => (typeof v !== 'string' || opcoes.some((o) => o?.id === v) ? v : opcoes.find((o) => semAcento(o?.rotulo) === semAcento(v))?.id ?? v);
+  return { ...no, valor: Array.isArray(no.valor) ? no.valor.map(id) : id(no.valor) };
+};
+/** @param {any} c @param {any[]} campos os do mesmo lugar: o registro, ou o item da lista @returns {any} */
+const campoPeloId = (c, campos) => {
+  if (!ehObjeto(c)) return c;
+  const novo = { ...c };
+  for (const k of ['visivel_se', 'obrigatorio_se', 'formula']) if (ehObjeto(c[k])) novo[k] = opcoesPeloId(c[k], campos);
+  if (Array.isArray(c.campos)) novo.campos = c.campos.map((/** @type {any} */ f) => campoPeloId(f, c.campos));
+  if (typeof c.padrao === 'string' && Array.isArray(c.opcoes)) novo.padrao = opcoesPeloId({ campo: 'x', op: 'igual', valor: c.padrao }, [{ id: 'x', opcoes: c.opcoes }]).valor;
+  return novo;
+};
+/** O que a lista usa como filtro, total ou ordem precisa estar marcado no campo: marca, em vez de recusar. @param {any} d @param {any} listagem */
+const marcasDaLista = (d, listagem) => {
+  /** @type {Map<string, any>} */
+  const marcas = new Map();
+  const marcar = (/** @type {any} */ id, /** @type {string} */ chave, /** @type {(c: any) => boolean} */ serve = () => true) => {
+    const c = campoDe(d, id);
+    if (c && tipoDe(c.tipo)?.indice && !campoIndexado({ ...c, ...marcas.get(id) }) && serve(c)) marcas.set(id, { ...marcas.get(id), [chave]: true });
+  };
+  for (const id of Array.isArray(listagem.filtros_rapidos) ? listagem.filtros_rapidos : []) marcar(id, 'filtro');
+  for (const id of Array.isArray(listagem.totais) ? listagem.totais : []) marcar(id, 'ordenavel', (c) => tipoDe(c.tipo)?.base === 'numero');
+  marcar(listagem.ordem?.campo, 'ordenavel');
+  return [...marcas].map(([campo, dados]) => ({ op: 'alterar_campo', campo, dados }));
+};
+/** Junta só o que veio com o que já havia; `null` tira. @param {any} antes @param {any} novo */
+const juntar = (antes, novo) => Object.fromEntries(Object.entries({ ...(antes ?? {}), ...novo }).filter(([, v]) => v !== null));
+
+/**
+ * O item de lista que veio sem id: em que lista mora, de onde nasce o id e quando ele é o mesmo que já existe.
+ * @type {Readonly<Record<string, { lista: string, prefixo: string, nome: (x: any) => unknown, mesmo?: (a: any, b: any) => boolean }>>}
+ */
+const ITENS = Object.freeze({
+  definir_regra: { lista: 'regras', prefixo: 'r', nome: (x) => x.mensagem },
+  definir_grupo: { lista: 'grupos_acesso', prefixo: 'g', nome: (x) => x.nome, mesmo: (a, b) => semAcento(a.nome) === semAcento(b.nome) },
+  definir_integracao: { lista: 'integracoes', prefixo: 'i', nome: (x) => x.tipo },
+  definir_item: { lista: 'itens', prefixo: 'a', nome: (x) => x.rotulo ?? x.tela ?? x.modulo, mesmo: (a, b) => (a.modulo ?? null) === (b.modulo ?? null) && (a.tela ?? null) === (b.tela ?? null) },
+  definir_acao_rapida: { lista: 'acoes_rapidas', prefixo: 'q', nome: (x) => x.rotulo ?? `${x.acao ?? ''} ${x.item ?? ''}`, mesmo: (a, b) => a.item === b.item && a.acao === b.acao },
+});
+/** Sem id é item NOVO: ganha um id livre, e nunca toma o lugar de outro que só tem o nome parecido. Repetir o mesmo não duplica. @param {any} d @param {any} a */
+const comId = (d, a) => {
+  const { lista, prefixo, nome, mesmo } = ITENS[a.op];
+  if (!ehObjeto(a.item) || a.item.id !== undefined || !nome(a.item)) return a;
+  const ha = Array.isArray(d[lista]) ? d[lista] : [];
+  const igual = ha.find((/** @type {any} */ x) => iguais({ ...x, id: null }, { ...a.item, id: null }) || mesmo?.(x, a.item));
+  return { ...a, item: { ...a.item, id: igual?.id ?? novoIdDe(String(nome(a.item)), ha.map((/** @type {any} */ x) => x.id), prefixo) } };
+};
+
+/**
+ * As alterações prontas para gravar, já com a definição de cada passo na mão, ou o motivo da primeira que não serve, no
+ * lugar em que a IA a escreveu.
+ * @param {(definicao: any, alteracoes: any[], registro?: any) => any} aplicar
+ * @returns {(partida: any, alteracoes: any[], registro?: any) => { alteracoes: any[], problemas?: any[] }}
+ */
+export const completarCom = (aplicar) => (partida, alteracoes, registro) => {
+  let d = partida;
+  // Quem monta na ordem que quer cita o campo antes de criá-lo: as opções são as de todos, os de agora inclusive.
+  const novos = alteracoes.flatMap((a) => (a?.op === 'adicionar_campo' && ehObjeto(a.campo) ? [{ ...a.campo, id: a.campo.id ?? novoIdDe(String(a.campo.rotulo ?? 'campo'), []) }] : []));
+  /** @type {any[]} */
+  const prontas = [];
+  for (const [indice, a] of alteracoes.entries()) {
+    const passo = completarUma(d, a, [...(d.campos ?? []), ...novos]);
+    const r = aplicar(d, passo, registro);
+    if (r.ok !== true) return { alteracoes: prontas, problemas: r.problemas.map((/** @type {any} */ p) => ({ ...p, indice })) };
+    d = r.definicao;
+    prontas.push(...passo);
+  }
+  return { alteracoes: prontas };
+};
+/** @param {any} d @param {any} bruta @param {any[]} campos @returns {any[]} */
+const completarUma = (d, bruta, campos) => {
+  const a = Object.hasOwn(ITENS, String(bruta?.op)) ? comId(d, bruta) : bruta;
+  switch (a?.op) {
+    case 'adicionar_campo': return [{ ...a, campo: campoPeloId(a.campo, campos) }];
+    case 'substituir_campo': return [{ ...a, por: campoPeloId(a.por, campos) }];
+    case 'alterar_campo': {
+      const atual = campoDe(d, a.campo);
+      const { opcoes, ...dados } = campoPeloId({ opcoes: atual?.opcoes, ...a.dados }, campos);
+      return [{ ...a, dados: ehObjeto(a.dados) ? { ...dados, ...(a.dados.opcoes === undefined ? {} : { opcoes }) } : a.dados }];
+    }
+    case 'definir_regra': case 'definir_integracao': return [ehObjeto(a.item) && a.item.quando !== undefined ? { ...a, item: { ...a.item, quando: opcoesPeloId(a.item.quando, campos) } } : a];
+    case 'definir_fluxo': {
+      if (!ehObjeto(a.fluxo)) return [a];
+      // A lista de alterações junta o fluxo novo ao antigo, e não tem como tirar a aprovação: tira tudo e põe o que fica.
+      if (a.fluxo.aprovacao === null) return [{ op: 'definir_fluxo', fluxo: null }, { ...a, fluxo: juntar(d.fluxo, a.fluxo) }];
+      return [{ ...a, fluxo: opcoesPeloId(a.fluxo, campos) }];
+    }
+    case 'definir_telas': {
+      const { listagem } = a.telas ?? {};
+      if (!ehObjeto(listagem)) return [a];
+      const junta = juntar(d.telas?.listagem, listagem);
+      return [...marcasDaLista(d, junta), { ...a, telas: { ...a.telas, listagem: junta } }];
+    }
+    default: return [a];
+  }
+};
+
+// ─── o que se ensina ─────────────────────────────────────────────────────────
+
+export const COMO_ESCREVER = Object.freeze({
+  campo: 'tipo e rotulo sempre. Opcionais: obrigatorio, ajuda, unidade ("L", "kg", "ha"), minimo e maximo (texto: "0"), casas, max_caracteres, limite (de fotos), filtro, ordenavel, pesquisa (entra na busca), somente_leitura, visivel: false, padrao.',
+  id: 'não mande id em campo novo: ele nasce do rótulo, "c_" mais o rótulo sem acento, com _ no lugar do espaço (Data da aplicação vira c_data_da_aplicacao). É esse id que se cita em título, regra e conta.',
+  padrao: 'data: "hoje"; hora ou data e hora: "agora"; cadastro usuario: "usuario_atual"; número como texto; lista: o id da opção.',
+  lista: 'lista, lista_multipla, situacao e categoria levam opcoes: [{ "rotulo": "Formiga", "cor": "vermelho" }]; cor, se quiser: verde, amarelo, vermelho, azul, cinza. O id da opção é "o_" mais o rótulo do mesmo jeito.',
+  cadastro: 'tipo "vinculo" com alvo, um dos cadastros abaixo; multiplo: true para escolher vários. Com "dados" no cadastro, outro campo pode vir preenchido dele: copiado_de: { "vinculo": "c_maquina", "dado": "placa" }. Com "listas", um vinculo pode mostrar só as dele: restrito_por: { "vinculo": "c_maquina", "lista": "combustiveis" }.',
+  itens: 'tipo "subtabela" com campos: [ … ] do mesmo jeito; o total é outro campo, tipo "totalizador", com total: { "itens": "c_produtos", "campo": "c_valor", "operacao": "soma" } (ou media, minimo, maximo; sem campo, conta os itens).',
+  conta: 'tipo "formula" com formula: { "op": "multiplicar", "args": [{ "campo": "c_area" }, { "campo": "c_dose" }] }. op de dois: subtrair, dividir, percentual (a em % de b), dias_entre (de, até); de dois ou mais: somar, multiplicar, minimo, maximo; se_vazio: [conta, o que usar se vazio]; arredondar: [conta] e "casas"; converter: [conta] e "para": "h". Se… senão: { "op": "se", "condicao": …, "args": [então, senão] }. Uma conta cabe dentro da outra. Constante: { "valor": "10" }; o dia de hoje: { "hoje": true }. Campo vazio deixa a conta vazia; use se_vazio se for para valer zero.',
+  condicao: 'em visivel_se, obrigatorio_se, quando e condicao: { "campo": "c_situacao", "op": "igual", "valor": "o_feito" }; junta com { "e": [ … ] }, { "ou": [ … ] } ou { "nao": … }. op: igual, diferente, maior, menor, maior_igual, menor_igual, entre (dois valores), contem, em (lista de valores), vazio, nao_vazio. valor também pode ser outro campo, { "campo": "c_estoque" }, ou um dia, { "hoje": true, "dias": -30 }.',
+});
+/** Só do módulo inteiro; campo de cadastro não tem. */
+export const COMO_ESCREVER_DO_MODULO = Object.freeze({
+  ...COMO_ESCREVER,
+  regra: 'definir_regra com item: { "quando": condição, "entao": "recusar" ou "avisar", "mensagem": "…", "campo": onde mostrar }.',
+  aprovacao: 'definir_fluxo com fluxo: { "confirmacao": true, "aprovacao": { "quando": condição } }, ou { "sempre": true }; aprovacao: null tira só a aprovação.',
+  formulario: 'definir_telas com telas: { "formulario": { "secoes": [{ "rotulo": "Carga", "campos": ["c_data", ["c_placa", "c_motorista"]] }] } }; o que está numa lista dentro da lista fica lado a lado. Mande todas as partes; campo que sobrar vai para o fim.',
+  tabela: 'definir_telas com telas: { "listagem": { "colunas": ["c_data"], "ordem": { "campo": "c_data", "direcao": "desc" }, "filtros_rapidos": ["c_praga"], "totais": ["c_quantidade"], "agrupar": "c_area", "modo": "tabela" ou "cartoes" } }. Mande só o que muda; null tira.',
+  quem_ve: 'definir_grupo com item: { "nome": "Valores" } e, nos campos, grupo_acesso: "g_valores". Quem não tem o grupo não vê o campo. Quem entra no grupo a pessoa escolhe no MAK Studio.',
+  sem_internet: 'definir_offline com offline: criar, editar, excluir, confirmar, anexos (true ou false) e dados: { "recorte": "empresa", "usuario" ou "todos", "dias": 90 }.',
+});
+/** O aplicativo: um menu que junta módulos e telas. */
+export const COMO_ESCREVER_O_APLICATIVO = Object.freeze({
+  item: 'definir_item com item: { "modulo": id do módulo } ou { "tela": uma das telas abaixo }, e "rotulo" se quiser outro nome. Sem id, ele nasce do nome: "a_" mais o rótulo; mande o id quando for citar o item.',
+  atalho: 'definir_acao_rapida com item: { "item": id do item, "acao": "novo" ou "abrir", "rotulo": "Lançar carga" }; até 6.',
+  dados: 'definir_dados com dados: nome, descricao, icone, tela_inicial (id do item que abre primeiro), plataformas (web, android, ios) e funcionamento: online, offline (primeiro no aparelho) ou hibrido.',
+});

@@ -152,8 +152,8 @@ export const criarExecutorConstrutor = (contexto, empresaId, { chamarRota = null
       if (e.id && e.continuar) throw erro('mande id OU continuar, nunca os dois');
       if (!e.alteracoes.length) throw erro('mande ao menos uma alteração');
       const pendente = e.continuar === true ? await esperando(c) : null;
-      const alteracoes = c.normalizar ? c.normalizar(e.alteracoes) : e.alteracoes;
-      const id = e.id ?? pendente?.id ?? (pendente ? null : (await c.acharId?.(alteracoes, await ctxDe())) ?? null);
+      const pedidas = c.normalizar ? c.normalizar(e.alteracoes) : e.alteracoes;
+      const id = e.id ?? pendente?.id ?? (pendente ? null : (await c.acharId?.(pedidas, await ctxDe())) ?? null);
       const op = await exigirPermissao(c, Boolean(id));
       const registro = id ? await carregar(c, id) : null;
       const gravada = registro ? /** @type {any} */ (c).deRegistro(registro) : null;
@@ -164,6 +164,8 @@ export const criarExecutorConstrutor = (contexto, empresaId, { chamarRota = null
         problemas: problemas.slice(0, MAX_PROBLEMAS),
         observacao: 'Nada foi mostrado à pessoa. Corrija e mande a lista inteira de novo; se a correção depender dela, pergunte.',
       });
+      const { alteracoes, problemas: naoServem } = c.completar ? c.completar(partida, pedidas, registro) : { alteracoes: pedidas };
+      if (naoServem) return devolver(naoServem);
       const r = c.aplicar(partida, alteracoes, registro);
       if (r.ok !== true) return devolver(r.problemas);
       const ctx = await ctxDe(id);
