@@ -127,7 +127,16 @@ const linhasDoRelatorio = (d, nomes) => {
 const CAMPO_DA_PROPOSTA = (/** @type {string} */ k) => k.replace(/_id$/, '').replace(/_/g, ' ');
 const constante = (/** @type {any} */ v) => !ehObjeto(v) || !(v.campo !== undefined || v.texto !== undefined || v.hoje === true);
 /** O que a proposta leva: o que é fixo, com o nome dos cadastros; o que vem do registro, pelo nome do campo. @param {any} a @param {any} c @param {(texto: any) => string} comCampos @returns {Promise<Linha[]>} */
-const linhasDaProposta = async (a, { ctx }, comCampos) => {
+const linhasDaProposta = async (a, { ctx, nomes }, comCampos) => {
+  const noModulo = nomes.operacoes[a.operacao];
+  if (noModulo?.lanca_em) {
+    const escrever = (/** @type {any} */ c, /** @type {any} */ v) => {
+      if (!constante(v)) return v.campo !== undefined ? comCampos(`{${v.campo}}`) : v.texto !== undefined ? comCampos(v.texto) : condicaoEmPalavras({ campo: '', op: '', valor: v }, []).trim();
+      if (typeof v === 'boolean') return v ? 'Sim' : 'Não';
+      return String(c?.opcoes?.find((/** @type {any} */ o) => o.id === v)?.nome ?? v?.rotulo ?? v ?? '');
+    };
+    return Object.entries(ehObjeto(a.corpo) ? a.corpo : {}).map(([k, v]) => ({ rotulo: noModulo.campos[k]?.nome ?? k, valor: escrever(noModulo.campos[k], v) }));
+  }
   const corpo = Object.entries(ehObjeto(a.corpo) ? a.corpo : {});
   const fixo = Object.fromEntries(corpo.filter(([, v]) => constante(v)));
   const vem = corpo.filter(([, v]) => !constante(v)).map(([k, v]) => {

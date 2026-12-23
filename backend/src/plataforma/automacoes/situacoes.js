@@ -37,7 +37,7 @@ const porModulo = (fatos, existe) => {
 /** @typedef {import('../../../../compartilhado/plataforma/automacoes/avaliar.js').Situacao & { modulo?: string, tipos?: string[] }} SituacaoLida */
 /**
  * `dosFatos`: as situações de uma parte dos fatos já lidos, sem voltar ao banco (só na regra que olha o próprio fato).
- * @param {{ doc: any, existe: any, porta: any, pessoa: any, f: { tx: any, empresaId: string, hoje: string, moeda: string }, fatos?: Fato[], hoje?: string, sem_limite?: boolean }} p  `hoje`: outro dia, na simulação ou na rodada atrasada; `sem_limite`: quem chama vai olhar por partes
+ * @param {{ doc: any, existe: any, porta: any, pessoa: any, f: { tx: any, empresaId: string, hoje: string, hora?: number, moeda: string }, fatos?: Fato[], hoje?: string, sem_limite?: boolean }} p  `hoje`: outro dia, na simulação ou na rodada atrasada; `sem_limite`: quem chama vai olhar por partes
  * @returns {Promise<{ situacoes: SituacaoLida[], moeda: string, dosFatos: (fatos: Fato[]) => SituacaoLida[] }>}
  */
 export const lerSituacoes = async ({ doc, existe, porta, pessoa, f, fatos = [], hoje = f.hoje, sem_limite = false }) => {
@@ -49,6 +49,7 @@ export const lerSituacoes = async ({ doc, existe, porta, pessoa, f, fatos = [], 
     return situacoes;
   };
   const tudo = (/** @type {SituacaoLida[]} */ situacoes, moeda = f.moeda) => ({ situacoes, moeda, dosFatos: () => situacoes });
+  if (!olhar && doc.quando?.tipo === 'horario') return tudo(achar([{ _id: `dia:${hoje}:${f.hora ?? ''}`, dia: hoje }]).map((s) => ({ ...s, modulo: 'automacoes', tipos: [], registro_id: null })));
   if (!olhar) {
     const dosFatos = (/** @type {Fato[]} */ lista) => porModulo(lista, existe).flatMap(({ linha, ...m }) => achar([linha]).map((s) => ({ ...s, ...m, registro_id: null })));
     return { moeda: f.moeda, situacoes: dosFatos(fatos), dosFatos };
@@ -69,7 +70,7 @@ export const lerSituacoes = async ({ doc, existe, porta, pessoa, f, fatos = [], 
   const registros = olhar.so_do_fato ? [...new Set(fatos.map((x) => x.entidade_id))] : null;
   if (registros && !registros.length) return tudo([]);
   const linhas = await lerFonte(fonte, {
-    tx: f.tx, clienteId: pessoa.clienteId, empresaId: f.empresaId, hoje, registros, com_id: Boolean(fonte.modelo),
+    tx: f.tx, clienteId: pessoa.clienteId, empresaId: f.empresaId, hoje, registros, com_id: Boolean(fonte.modelo || registros),
     campos: [...camposDaFonteUsados(doc, existe), ...(fonte.chave ?? [])], periodo: olhar.periodo ? { ...porta.periodo(olhar.periodo, hoje), ...(olhar.periodo.campo ? { campo: olhar.periodo.campo } : {}) } : null, recorte: olhar.recorte ?? {},
     condicao: olhar.agrupar ? null : doc.se ?? null,
   });

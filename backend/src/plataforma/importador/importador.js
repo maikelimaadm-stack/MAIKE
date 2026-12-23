@@ -37,35 +37,38 @@ const iso = (/** @type {Date|null} */ d) => d?.toISOString() ?? null;
 export const criarImportador = (porta) => {
   const { importador: base, recusa } = porta;
   const naoAchei = () => recusa('IMPORTACAO_NAO_ENCONTRADA', 'importação não encontrada', null, { especie: 'nao_encontrado' });
-  const pode = (/** @type {any} */ pessoa, /** @type {any} */ d) => pessoa.podeFazer(base.operacao(d));
-  const destinosDe = (/** @type {any} */ pessoa) => [...base.destinos().values()].filter((d) => pode(pessoa, d));
+  /** Os que a pessoa pode importar nesta fazenda, do sistema e os criados. @param {any} contexto @param {any} pessoa @param {string} empresaId @returns {Promise<any[]>} */
+  const destinosDe = (contexto, pessoa, empresaId) => base.destinosDe(contexto, pessoa, empresaId);
 
-  /** @param {any} pessoa @param {string} id */
-  const destinoDe = (pessoa, id) => {
-    const d = base.destinos().get(id);
-    const preparado = d ? null : DESTINOS_PREPARADOS.find((p) => p.id === id);
+  /** @param {any} contexto @param {any} pessoa @param {string} empresaId @param {string} id */
+  const destinoDe = async (contexto, pessoa, empresaId, id) => {
+    const [d] = await base.destinosDe(contexto, pessoa, empresaId, id);
+    if (d?.impede) throw recusa('DESTINO_IMPEDIDO', `ainda não dá para importar para ${d.nome}: ${d.impede}`, 'destino');
+    if (d) return d;
+    const preparado = DESTINOS_PREPARADOS.find((p) => p.id === id);
     if (preparado) throw recusa('DESTINO_AINDA_NAO', `ainda não dá para importar ${preparado.nome.toLowerCase()} por planilha`, 'destino');
-    if (!d) throw recusa('DESTINO_DESCONHECIDO', 'este cadastro não recebe planilha', 'destino');
-    if (!pode(pessoa, d)) throw recusa('SEM_PERMISSAO', `você não pode cadastrar em ${d.nome}`, null, { especie: 'proibido' });
-    return d;
+    const doSistema = base.destinos().get(id);
+    if (doSistema) throw recusa('SEM_PERMISSAO', `você não pode cadastrar em ${doSistema.nome}`, null, { especie: 'proibido' });
+    throw recusa('DESTINO_DESCONHECIDO', 'este cadastro não recebe planilha, ou não está liberado para você', 'destino');
   };
-  /** @param {any} pessoa @param {string} empresaId @param {string} id */
-  const abrir = async (pessoa, empresaId, id) => {
+  /** @param {any} contexto @param {any} pessoa @param {string} empresaId @param {string} id */
+  const abrir = async (contexto, pessoa, empresaId, id) => {
     const i = await base.banco.abrir(pessoa, id);
-    const d = i ? base.destinos().get(i.destino) : null;
-    if (!i || i.empresa_id !== empresaId || !d || !pode(pessoa, d)) throw naoAchei();
+    const [d] = i && i.empresa_id === empresaId ? await base.destinosDe(contexto, pessoa, empresaId, i.destino) : [];
+    // As células são as que a pessoa enviou, com o que a outra não pode ver.
+    if (!d || (d.so_de_quem_enviou && i.criado_por !== pessoa.usuarioId)) throw naoAchei();
     return { i, d };
   };
 
   /** Vencida, só se cancela. @param {any} i */
   const exigirNoPrazo = (i) => { if (aberta(i) && venceEm(i) <= new Date()) throw recusa('IMPORTACAO_VENCIDA', `esta importação tem mais de ${DIAS_ABERTA} dias; cancele e envie a planilha de novo`, null, { especie: 'conflito' }); };
 
-  /** A situação, os totais e o relatório de uma importação. @param {any} i @param {{ por_situacao: Record<string, number>, motivos?: any[] }} [contada] */
-  const publica = async (i, contada) => {
+  /** A situação, os totais e o relatório de uma importação. @param {any} i @param {any} d o destino dela @param {{ por_situacao: Record<string, number>, motivos?: any[] }} [contada] */
+  const publica = async (i, d, contada) => {
     const { por_situacao: n, motivos } = contada ?? await base.banco.contar(i);
     const total = Object.values(n).reduce((t, x) => t + Number(x), 0);
     return {
-      id: i.id, destino: i.destino, destino_nome: base.destinos().get(i.destino)?.nome ?? i.destino, situacao: i.situacao,
+      id: i.id, destino: i.destino, destino_nome: d.nome, ...(d.criado ? { destino_criado: true } : {}), situacao: i.situacao,
       arquivo: { nome: i.arquivo_nome, formato: i.arquivo_formato, bytes: i.arquivo_bytes }, abas: i.abas, avisos: i.avisos,
       aba: i.aba, cabecalho: i.cabecalho, correspondencia: i.correspondencia,
       simulacao: i.simulacao ? { ...i.simulacao, digest: i.simulacao_digest, em: iso(i.simulada_em) } : null,
@@ -101,11 +104,11 @@ export const criarImportador = (porta) => {
 
   return {
     abrir, exigirNoPrazo, publica, destinoDe, destinosDe,
-    destinos: (/** @type {any} */ pessoa) => ({ destinos: destinosDe(pessoa).map((d) => destinoPublico(d)), limites: { bytes: LIMITES.bytes, linhas: LIMITES.linhas, colunas: LIMITES.colunas, abas: LIMITES.abas } }),
+    destinos: async (/** @type {any} */ contexto, /** @type {any} */ pessoa, /** @type {string} */ empresaId) => ({ destinos: (await destinosDe(contexto, pessoa, empresaId)).map((d) => destinoPublico(d)), limites: { bytes: LIMITES.bytes, linhas: LIMITES.linhas, colunas: LIMITES.colunas, abas: LIMITES.abas } }),
 
     /** @param {any} contexto @param {any} pessoa @param {string} empresaId @param {{ destino: string, nome: string, conteudo: string, separador?: string|null, operation_id: string }} p */
     ler: async (contexto, pessoa, empresaId, { destino, nome, conteudo, separador = null, operation_id: operationId }) => {
-      const d = destinoDe(pessoa, destino);
+      const d = await destinoDe(contexto, pessoa, empresaId, destino);
       const bytes = base.bytes(conteudo);
       if (!bytes) throw recusa('ARQUIVO_NAO_LIDO', 'o arquivo chegou incompleto; envie de novo', 'conteudo');
       const lida = lerPlanilha(bytes, nome, { limites: LIMITES, separador, abrirZip: base.abrirZip });
@@ -134,15 +137,15 @@ export const criarImportador = (porta) => {
       const i = await base.banco.abrir(pessoa, id);
       // O recibo é de um envio que já foi cancelado: as linhas não existem mais.
       if (i.situacao === 'CANCELADA') throw recusa('IMPORTACAO_CANCELADA', 'este envio já foi cancelado; envie a planilha de novo', null, { especie: 'conflito' });
-      return { importacao: await publica(i), sugestao: await sugerir(contexto, pessoa, i, d, {}) };
+      return { importacao: await publica(i, d), sugestao: await sugerir(contexto, pessoa, i, d, {}) };
     },
 
     /** @param {any} contexto @param {any} pessoa @param {string} empresaId @param {string} id @param {{ aba?: number, cabecalho?: number }} o */
-    sugestao: async (contexto, pessoa, empresaId, id, o) => { const { i, d } = await abrir(pessoa, empresaId, id); return sugerir(contexto, pessoa, i, d, o); },
+    sugestao: async (contexto, pessoa, empresaId, id, o) => { const { i, d } = await abrir(contexto, pessoa, empresaId, id); return sugerir(contexto, pessoa, i, d, o); },
 
     /** @param {any} contexto @param {any} pessoa @param {string} empresaId @param {string} id @param {{ aba: number, cabecalho: number, colunas: any[], padroes?: Record<string, string>, gravar_parecidas?: boolean }} p */
     corresponder: async (contexto, pessoa, empresaId, id, { aba, cabecalho, ...pedida }) => {
-      const { i, d } = await abrir(pessoa, empresaId, id);
+      const { i, d } = await abrir(contexto, pessoa, empresaId, id);
       exigirNoPrazo(i);
       if (!i.abas[aba]) throw recusa('ABA_DESCONHECIDA', 'esta aba não existe no arquivo', 'aba');
       const linhas = await base.banco.celulas(i, aba);
@@ -150,7 +153,7 @@ export const criarImportador = (porta) => {
       const { problemas, mapa } = conferirCorrespondencia(pedida, { destino: d, colunas: lerColunas(linhas, cabecalho, base.documentos), contexto: await base.contexto(contexto, pessoa, empresaId, d) });
       if (problemas.length) return { ok: false, problemas, importacao: null };
       if (!(await base.banco.mapear(contexto, i, { aba, cabecalho, correspondencia: mapa }))) throw recusa('IMPORTACAO_FECHADA', 'esta importação já começou a gravar ou terminou; a correspondência não muda mais', null, { especie: 'conflito' });
-      return { ok: true, problemas: [], importacao: await publica(await base.banco.abrir(pessoa, id)) };
+      return { ok: true, problemas: [], importacao: await publica(await base.banco.abrir(pessoa, id), d) };
     },
 
     /**
@@ -159,7 +162,7 @@ export const criarImportador = (porta) => {
      * @param {{ validar: (corpo: any) => Array<{ campo: string|null, mensagem: string }>, escreverRota: any }} rota
      */
     simular: async (contexto, pessoa, empresaId, id, { validar, escreverRota }) => {
-      const { i, d } = await abrir(pessoa, empresaId, id);
+      const { i, d } = await abrir(contexto, pessoa, empresaId, id);
       exigirNoPrazo(i);
       if (!['MAPEADA', 'SIMULADA'].includes(i.situacao)) throw recusa(i.situacao === 'LIDA' ? 'FALTA_CORRESPONDENCIA' : 'IMPORTACAO_FECHADA', i.situacao === 'LIDA' ? 'confirme antes a correspondência das colunas' : 'esta importação já começou a gravar ou terminou', null, { especie: 'conflito' });
       const guardadas = await base.banco.celulas(i, i.aba);
@@ -168,7 +171,7 @@ export const criarImportador = (porta) => {
         contexto: await base.contexto(contexto, pessoa, empresaId, d), existentes: await base.existentes(pessoa, empresaId, d),
       });
       const por = new Map(guardadas.map((/** @type {any} */ l) => [l.numero, l]));
-      const ensaio = await ensaiar(linhas.filter((l) => l.situacao === 'PRONTA'), (/** @type {any} */ l) => base.ensaiar(base.operacao(d), { corpo: l.corpo, recibo: por.get(l.numero).recibo, empresaId }, escreverRota), recusa);
+      const ensaio = await ensaiar(linhas.filter((l) => l.situacao === 'PRONTA'), (/** @type {any} */ l) => base.ensaiar(d, { corpo: l.corpo, recibo: por.get(l.numero).recibo, empresaId }, escreverRota), recusa);
       /** @type {Record<string, number>} */
       const contagem = {};
       for (const l of linhas) contagem[l.situacao] = (contagem[l.situacao] ?? 0) + 1;
@@ -177,7 +180,7 @@ export const criarImportador = (porta) => {
       const digest = base.digest({ arquivo: i.arquivo_digest, aba: i.aba, cabecalho: i.cabecalho, correspondencia: i.correspondencia, vez: i.simulacoes + 1, corpos: linhas.map((l) => [l.numero, l.situacao, l.corpo]) });
       const ok = await base.banco.guardarSimulacao(contexto, i, { digest, simulacao, linhas: linhas.map((l) => ({ id: por.get(l.numero).id, situacao: l.situacao, corpo: l.situacao === 'PRONTA' ? l.corpo : null, motivos: l.motivos, avisos: l.avisos })) });
       if (!ok) throw recusa('IMPORTACAO_MUDOU', 'a importação mudou enquanto era conferida; confira de novo', null, { especie: 'conflito' });
-      return { importacao: await publica(await base.banco.abrir(pessoa, id)) };
+      return { importacao: await publica(await base.banco.abrir(pessoa, id), d) };
     },
 
     /**
@@ -187,25 +190,26 @@ export const criarImportador = (porta) => {
      */
     reconferir: async (contexto, pessoa, empresaId, i, d, linhas) => {
       if (!linhas.length) return new Map();
+      const paraComparar = d.paraComparar ?? ((/** @type {any} */ corpo) => corpo);
       const { linhas: agora } = conferirLinhas({ linhas, cabecalho: i.cabecalho, mapa: i.correspondencia, destino: d, contexto: await base.contexto(contexto, pessoa, empresaId, d), existentes: new Map(), validar: () => [] });
-      const mudaram = linhas.map((l, n) => ({ id: l.id, recibo: l.recibo, igual: Boolean(agora[n].corpo) && base.digest(agora[n].corpo) === base.digest(l.corpo), motivos: agora[n].motivos })).filter((x) => !x.igual);
+      const mudaram = linhas.map((l, n) => ({ id: l.id, recibo: l.recibo, igual: Boolean(agora[n].corpo) && base.digest(paraComparar(agora[n].corpo)) === base.digest(paraComparar(l.corpo)), motivos: agora[n].motivos })).filter((x) => !x.igual);
       // A que já está no cadastro (o servidor caiu antes de marcar) só precisa ser reconhecida.
       const jaGravadas = new Set(await base.gravados(pessoa, empresaId, d, mudaram.map((x) => x.recibo)));
       return new Map(mudaram.filter((x) => !jaGravadas.has(x.recibo)).map((x) => /** @type {[string, any[]]} */ ([x.id, x.motivos])));
     },
 
-    /** @param {any} pessoa @param {string} empresaId @param {{ destino?: string, limite?: number, antes?: string }} o */
-    historico: async (pessoa, empresaId, { destino, limite = 30, antes }) => {
-      const destinos = destinosDe(pessoa).map((d) => d.id).filter((x) => !destino || x === destino);
-      const linhas = destinos.length ? await base.banco.listar(pessoa, empresaId, { destinos, limite: limite + 1, antes: antes ?? null }) : [];
+    /** @param {any} contexto @param {any} pessoa @param {string} empresaId @param {{ destino?: string, limite?: number, antes?: string }} o */
+    historico: async (contexto, pessoa, empresaId, { destino, limite = 30, antes }) => {
+      const destinos = new Map((await base.destinosDe(contexto, pessoa, empresaId, destino ?? null)).map((/** @type {any} */ d) => [d.id, d]));
+      const linhas = destinos.size ? await base.banco.listar(pessoa, empresaId, { destinos: [...destinos.keys()], so_minhas: [...destinos.values()].filter((d) => d.so_de_quem_enviou).map((d) => d.id), limite: limite + 1, antes: antes ?? null }) : [];
       const pagina = linhas.slice(0, limite);
       const contadas = await base.banco.contarVarias(pessoa, pagina.map((/** @type {any} */ i) => i.id));
-      return { importacoes: await Promise.all(pagina.map((/** @type {any} */ i) => publica(i, { por_situacao: contadas.get(i.id) }))), proxima: linhas.length > limite ? pagina[pagina.length - 1].id : null };
+      return { importacoes: await Promise.all(pagina.map((/** @type {any} */ i) => publica(i, destinos.get(i.destino), { por_situacao: contadas.get(i.id) }))), proxima: linhas.length > limite ? pagina[pagina.length - 1].id : null };
     },
 
-    /** As linhas com o motivo de cada uma: é o relatório por linha. @param {any} pessoa @param {string} empresaId @param {string} id @param {{ situacao?: string, depois?: number, limite?: number }} o */
-    linhas: async (pessoa, empresaId, id, { situacao, depois = 0, limite = 100 }) => {
-      const { i } = await abrir(pessoa, empresaId, id);
+    /** As linhas com o motivo de cada uma: é o relatório por linha. @param {any} contexto @param {any} pessoa @param {string} empresaId @param {string} id @param {{ situacao?: string, depois?: number, limite?: number }} o */
+    linhas: async (contexto, pessoa, empresaId, id, { situacao, depois = 0, limite = 100 }) => {
+      const { i } = await abrir(contexto, pessoa, empresaId, id);
       const linhas = await base.banco.linhas(i, { situacoes: situacao === 'FORA' ? DE_FORA : situacao ? [situacao] : null, depois, limite: limite + 1 });
       const pagina = linhas.slice(0, limite);
       return {
@@ -216,17 +220,22 @@ export const criarImportador = (porta) => {
 
     /** @param {any} contexto @param {any} pessoa @param {string} empresaId @param {string} id */
     cancelar: async (contexto, pessoa, empresaId, id) => {
-      const { i, d } = await abrir(pessoa, empresaId, id);
+      const { i, d } = await abrir(contexto, pessoa, empresaId, id);
       if (!(await base.banco.cancelar(contexto, i, (tx, recibos) => base.gravados(pessoa, empresaId, d, recibos, tx)))) throw recusa('IMPORTACAO_FECHADA', 'esta importação já terminou, ou está gravando agora; espere alguns segundos e tente de novo', null, { especie: 'conflito' });
-      return { importacao: await publica(await base.banco.abrir(pessoa, id)) };
+      return { importacao: await publica(await base.banco.abrir(pessoa, id), d) };
     },
 
     modelos: {
-      /** @param {any} pessoa @param {string} [destino] */
-      listar: async (pessoa, destino) => ({ modelos: (await base.banco.modelos.listar(pessoa, destinosDe(pessoa).map((d) => d.id).filter((x) => !destino || x === destino))).map(modeloPublico) }),
+      /** @param {any} contexto @param {any} pessoa @param {string} empresaId @param {string} [destino] */
+      listar: async (contexto, pessoa, empresaId, destino) => {
+        const destinos = new Map((await base.destinosDe(contexto, pessoa, empresaId, destino ?? null)).map((/** @type {any} */ d) => [d.id, new Set(d.campos.map((/** @type {any} */ c) => c.id))]));
+        // O valor para todas as linhas de um campo que esta pessoa não vê fica com quem o guardou.
+        const doCampo = (/** @type {any} */ m) => ({ ...m, documento: { ...m.documento, padroes: Object.fromEntries(Object.entries(m.documento.padroes ?? {}).filter(([k]) => destinos.get(m.destino)?.has(k))) } });
+        return { modelos: (await base.banco.modelos.listar(pessoa, [...destinos.keys()])).map((/** @type {any} */ m) => modeloPublico(doCampo(m))) };
+      },
       /** Guarda com nome a correspondência já confirmada desta importação. @param {any} contexto @param {any} pessoa @param {string} empresaId @param {{ importacao_id: string, nome: string }} p */
       salvar: async (contexto, pessoa, empresaId, { importacao_id: id, nome }) => {
-        const { i, d } = await abrir(pessoa, empresaId, id);
+        const { i, d } = await abrir(contexto, pessoa, empresaId, id);
         const limpo = cortar(semSujeira(nome).replace(/\s+/g, ' ').trim(), 80);
         if (!limpo) throw recusa('NOME_INVALIDO', 'dê um nome ao modelo', 'nome');
         if (!i.correspondencia || i.situacao === 'CANCELADA') throw recusa('FALTA_CORRESPONDENCIA', 'confirme antes a correspondência das colunas', null, { especie: 'conflito' });
@@ -234,9 +243,9 @@ export const criarImportador = (porta) => {
         if (documento.colunas.some((/** @type {any} */ c) => !c.titulo)) throw recusa('COLUNA_SEM_TITULO', 'há uma coluna sem título; o modelo acha as colunas pelo título');
         return { modelo: modeloPublico(await base.banco.modelos.salvar(contexto, { destino: d.id, nome: limpo, documento })) };
       },
-      /** @param {any} contexto @param {any} pessoa @param {string} id */
-      excluir: async (contexto, pessoa, id) => {
-        if (!(await base.banco.modelos.excluir(contexto, id, destinosDe(pessoa).map((d) => d.id)))) throw recusa('MODELO_NAO_ENCONTRADO', 'modelo não encontrado', null, { especie: 'nao_encontrado' });
+      /** @param {any} contexto @param {any} pessoa @param {string} empresaId @param {string} id */
+      excluir: async (contexto, pessoa, empresaId, id) => {
+        if (!(await base.banco.modelos.excluir(contexto, id, (await destinosDe(contexto, pessoa, empresaId)).map((d) => d.id)))) throw recusa('MODELO_NAO_ENCONTRADO', 'modelo não encontrado', null, { especie: 'nao_encontrado' });
         return { excluido: true };
       },
     },

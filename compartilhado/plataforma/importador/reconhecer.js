@@ -21,8 +21,8 @@ const ehTelefone = (t) => t.length <= 20 && /[ ()+-]/.test(t) && /^[+(]?[\d ()-]
 /** O título sem a unidade entre parênteses: "Valor (R$)" é "valor". @param {unknown} v */
 const chaveDoTitulo = (v) => { const t = cortar(String(v ?? ''), TITULO_MAXIMO); return chaveDoTexto(t.replace(/\([^()]*\)|\[[^[\]]*\]/g, ' ')) || chaveDoTexto(t); };
 
-/** Os nomes de um campo: rótulo primeiro, depois os sinônimos, na ordem de preferência. @param {Campo} campo */
-const nomesDoCampo = (campo) => [campo.nome, ...(campo.sinonimos ?? [])].map(chaveDoTexto);
+/** Os nomes de um campo: rótulo primeiro (com e sem a unidade entre parênteses), depois os sinônimos, na ordem de preferência. @param {Campo} campo */
+const nomesDoCampo = (campo) => [...new Set([chaveDoTexto(campo.nome), chaveDoTitulo(campo.nome), ...(campo.sinonimos ?? []).map(chaveDoTexto)])];
 
 /**
  * A linha dos títulos: entre as primeiras, a que mais parece uma lista de nomes (texto curto, sem repetir, conhecidos do
@@ -121,7 +121,8 @@ const desconto = (campo, c) => {
 };
 /** O tipo da coluna cabe no campo? @param {Campo} campo @param {ColunaVista} c */
 const combina = (campo, c) => {
-  if (campo.tipo === 'data') return c.tipo === 'data';
+  if (campo.tipo === 'data' || campo.tipo === 'data_hora') return c.tipo === 'data';
+  if (campo.tipo === 'hora') return c.tipo === 'codigo' || c.tipo === 'texto';
   if (['inteiro', 'decimal', 'dinheiro'].includes(campo.tipo)) return c.tipo === 'numero' || c.tipo === 'dinheiro';
   if (campo.tipo === 'documento') return !['data', 'email', 'dinheiro', 'texto', 'telefone'].includes(c.tipo);
   if (campo.tipo === 'email') return c.tipo === 'email' || c.tipo === 'texto';
@@ -135,7 +136,9 @@ const pontuar = (campo, c) => {
   const nomes = nomesDoCampo(campo);
   let nota = 0;
   let motivo = '';
-  const exato = titulo ? nomes.indexOf(titulo) : -1;
+  // Com a unidade escrita igual, "Valor (R$)" é um campo e "Valor (US$)" é outro.
+  const inteiro = titulo ? nomes.indexOf(chaveDoTexto(cortar(c.titulo, TITULO_MAXIMO))) : -1;
+  const exato = inteiro >= 0 || !titulo ? inteiro : nomes.indexOf(titulo);
   if (exato >= 0) { nota = Math.max(75, 100 - exato); motivo = exato ? 'o título é um nome conhecido deste campo' : 'o título é o nome do campo'; } else if (titulo) {
     const palavras = titulo.split(' ');
     // Só nome de duas palavras ou mais vale por conter: "nome" sozinho está em título demais.
@@ -170,7 +173,7 @@ export const sugerirCorrespondencia = (colunas, destino) => {
   }
   return colunas.map((c) => {
     const e = escolhidas.get(c.coluna);
-    const fora = e ? null : destino.fora?.find((f) => f.sinonimos.map(chaveDoTexto).includes(chaveDoTitulo(c.titulo)));
+    const fora = e ? null : destino.fora?.find((f) => f.sinonimos.some((s) => [chaveDoTexto(s), chaveDoTitulo(s)].includes(chaveDoTitulo(c.titulo))));
     return {
       coluna: c.coluna, campo: e?.campo.id ?? null, confianca: e ? confianca(e.nota) : null, motivo: e?.motivo ?? fora?.motivo ?? null,
       alternativas: pares.filter((p) => p.c.coluna === c.coluna && p !== e).map((p) => p.campo.id),

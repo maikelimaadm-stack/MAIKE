@@ -1,6 +1,7 @@
 /** Fontes dos cadastros e do patrimônio. Documento, telefone, e-mail e endereço de pessoas não entram. */
 import { lerPlanosComSituacao } from '../../../modules/manutencao/planoManutencaoService.js';
 import { lerConsumo, lerConsumoPorMaquina } from '../consumoTanqueCheio.js';
+import { lerDepositos } from './depositos.js';
 import { UNIDADE_DO_ESTOQUE } from './estoque.js';
 
 const NATUREZAS_DE_BEM = Object.freeze(['BENFEITORIA', 'MAQUINA', 'VEICULO', 'IMPLEMENTO', 'EQUIPAMENTO', 'OUTRO']);
@@ -36,6 +37,35 @@ export const FONTES_CADASTROS = [
       { id: 'cidade', nome: 'Cidade', tipo: 'texto', caminho: 'cidade' },
       { id: 'estado', nome: 'Estado', tipo: 'texto', caminho: 'estado' },
       { id: 'ativo', nome: 'Ativo', tipo: 'booleano', caminho: 'ativo' },
+    ],
+  },
+  {
+    id: 'cadastros.setores', modulo: 'cadastros', nome: 'Setores', versao: 1, natureza: 'cadastro',
+    descricao: 'Os setores da fazenda, com a área e a capacidade.',
+    modelo: 'Setor', exige: [['SETORES', 'visualizar']],
+    campos: [
+      { id: 'numero', nome: 'Número', tipo: 'texto', caminho: 'numero_setor' },
+      { id: 'nome', nome: 'Setor', tipo: 'texto', caminho: 'nome' },
+      { id: 'sigla', nome: 'Sigla', tipo: 'texto', caminho: 'sigla' },
+      { id: 'tipo', nome: 'Tipo', tipo: 'texto', caminho: 'tipo' },
+      { id: 'cidade', nome: 'Cidade', tipo: 'texto', caminho: 'cidade' },
+      { id: 'estado', nome: 'Estado', tipo: 'texto', caminho: 'estado' },
+      { id: 'hectares', nome: 'Tamanho', tipo: 'decimal', casas: 4, grandeza: 'area', caminho: 'area_total' },
+      { id: 'capacidade', nome: 'Capacidade de animais', tipo: 'inteiro', grandeza: 'cabecas', caminho: 'capacidade_animais' },
+      { id: 'ativo', nome: 'Ativo', tipo: 'booleano', caminho: 'ativo' },
+    ],
+  },
+  {
+    id: 'cadastros.depositos', modulo: 'cadastros', nome: 'Depósitos', versao: 1, natureza: 'cadastro', chave: ['local_id'], por_registro: true,
+    descricao: 'Os depósitos cadastrados. Valem para todas as fazendas.',
+    ler: lerDepositos(), exige: [['LOCAIS', 'visualizar']],
+    campos: [
+      { id: 'local_id', nome: 'Depósito (código interno)', tipo: 'texto', cadastro: 'local_estoque' },
+      { id: 'numero', nome: 'Número', tipo: 'texto' },
+      { id: 'nome', nome: 'Depósito', tipo: 'texto' },
+      { id: 'descricao', nome: 'Descrição', tipo: 'texto' },
+      { id: 'capacidade', nome: 'Capacidade', tipo: 'texto' },
+      { id: 'ativo', nome: 'Ativo', tipo: 'booleano' },
     ],
   },
   {

@@ -27,6 +27,7 @@ export const DESTINO_MAQUINAS = Object.freeze({
   id: 'maquinas',
   nome: 'Máquinas e veículos',
   operacao: 'cadastros.bem.criar',
+  cadastro: 'bem_patrimonial',
   campos: [
     { id: 'nome', nome: 'Nome da máquina', tipo: 'texto', obrigatorio: true, maximo_de_letras: 120, sinonimos: ['Nome', 'Máquina', 'Equipamento', 'Veículo', 'Bem', 'Descrição do bem', 'Descrição', 'Identificação', 'Implemento', 'Machine', 'Name', 'Nombre', 'Máquina/Equipamento'] },
     { id: 'tipo', nome: 'Tipo', tipo: 'opcao', obrigatorio: true, sinonimos: ['Tipo de máquina', 'Tipo de bem', 'Tipo de equipamento', 'Espécie', 'Classe', 'Categoria', 'Type'] },

@@ -18,7 +18,7 @@ export const oQueVe = ({ catalogo, indicadores }, pessoa) => ({
   modulos: pessoa.modulos(),
   fontes: [
     ...[...catalogo.values()].flatMap((f) => { const c = camposPermitidos(f, pessoa.permite); return c ? [{ id: f.id, campos: c.map((x) => x.id) }] : []; }),
-    { id: ORIGEM_FATOS, campos: pessoa.fatos().map((/** @type {any} */ f) => f.tipo) },
+    { id: ORIGEM_FATOS, campos: [...pessoa.fatos(), ...[...catalogo.values()].flatMap((f) => f.fatos ?? [])].map((/** @type {any} */ f) => f.tipo) },
   ],
   indicadores: [...indicadores.values()].filter((i) => indicadorPermitido(i, { indicadores, catalogo, permite: pessoa.permite })).map((i) => `indicador:${i.id}`),
 });

@@ -7,7 +7,7 @@ import { CATALOGO_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/maik
 import { TIPOS_DO_STUDIO, criarCicloDeDefinicoes } from '../../compartilhado/makStudio/definicoes.js';
 import { RecusaDoStudio, criarArmazemEmMemoria, criarServicoDeDefinicoes } from '../../compartilhado/makStudio/servico/index.js';
 import { ErroPlataforma } from '../../compartilhado/plataforma/index.js';
-import { TIPO_DE_DEFINICAO_RELATORIO, conferirRelatorio, montarRelatorio, paraQuemAbre } from '../../compartilhado/plataforma/relatorios/index.js';
+import { TIPO_DE_DEFINICAO_RELATORIO, conferirRelatorio, montarGrafico, montarRelatorio, paraQuemAbre } from '../../compartilhado/plataforma/relatorios/index.js';
 import { FONTE_DO_MODULO, ID_DO_MODULO, linhasDoModulo } from './moduloComoFonte.js';
 import EXISTE from './montadorDasAutomacoes.js';
 
@@ -45,7 +45,7 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
   /** @type {Map<string, any>} */ const meus = new Map();
   /** @type {string[]} */ const gravacoes = [];
   /** @type {any[]} */ const pedidos = [];
-  const cartao = (/** @type {any} */ d) => { const r = conferirRelatorio(d, { existe }); return { nome: d.nome, descricao: d.descricao, fonte: d.fonte, periodo: d.periodo, comparar: d.comparar, abre: r.ok, motivo: r.ok ? null : r.problemas[0].mensagem, escondidas: 0 }; };
+  const cartao = (/** @type {any} */ d) => { const r = conferirRelatorio(d, { existe }); return { nome: d.nome, descricao: d.descricao, fonte: d.fonte, periodo: d.periodo, comparar: d.comparar, painel: d.painel ? { grupo: d.grupos[0]?.campo ?? null, por_tempo: d.grupos.some((/** @type {any} */ g) => existe.fontes[d.fonte]?.campos.find((/** @type {any} */ c) => c.id === g.campo)?.tipo === 'data') } : null, abre: r.ok, motivo: r.ok ? null : r.problemas[0].mensagem, escondidas: 0 }; };
   const recusar = (/** @type {string} */ m) => { throw new RecusaDoStudio('relatorio_invalido', m, {}, 'invalido'); };
   const indicador = (/** @type {string} */ id, /** @type {string|null} */ comparar) => {
     const [valor = null, antes = null, variacao = null, moeda = null, unidade = null, casas = 0] = VALORES[id] ?? [];
@@ -54,7 +54,7 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
   };
   /** O que vale para todos, por definição. @type {Map<string, any>} */ const valendo = new Map();
   const publicar = async (/** @type {string} */ id, /** @type {any} */ c) => { if (c.para === 'todos') valendo.set(id, structuredClone((await defs.abrir(EU, id)).definicao.rascunho)); return defs.publicar(EU, { ...c, id }); };
-  const gerar = (/** @type {any} */ { id = null, documento = valendo.get(id), ajustes = {}, pagina = 1, por_pagina = 100 }) => {
+  const gerar = (/** @type {any} */ { id = null, salvo = null, documento = salvo ? meus.get(salvo)?.documento : valendo.get(id), ajustes = {}, pagina = 1, por_pagina = 100 }) => {
     pedidos.push({ id, documento, ajustes, pagina, por_pagina });
     const inteiro = { ...documento, ...('periodo' in ajustes ? { periodo: ajustes.periodo } : {}), ...('comparar' in ajustes ? { comparar: ajustes.comparar } : {}) };
     const primeira = conferirRelatorio(inteiro, { existe });
@@ -64,7 +64,9 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
     const de = LINHAS[doc.fonte];
     const linhas = outras[doc.fonte] ?? de?.agora() ?? [];
     const pronto = montarRelatorio(doc, { linhas, anteriores: doc.comparar ? de?.antes?.() ?? [] : null }, { existe, hoje: agora.slice(0, 10) });
+    const desenho = doc.grafico ? { grafico: montarGrafico(doc, pronto) } : {};
     return {
+      ...desenho,
       id: null, versao: null, nome: doc.nome, descricao: doc.descricao, dados: existe.fontes[doc.fonte].nome, registros: linhas.length, escondidas, hoje: agora.slice(0, 10), moeda: 'BRL', periodo: doc.periodo ? PERIODO : null, comparacao: doc.comparar ? ANTERIOR : null,
       indicadores: doc.indicadores.map((/** @type {string} */ id) => indicador(id, doc.comparar)), ...pronto, linhas: pronto.linhas.slice((pagina - 1) * por_pagina, pagina * por_pagina), pagina, por_pagina, linhas_no_total: pronto.linhas.length, paginas: Math.max(1, Math.ceil(pronto.linhas.length / por_pagina)),
     };

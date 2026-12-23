@@ -15,10 +15,10 @@ const mesmo = (/** @type {any} */ p) => [
 ];
 
 /**
- * @param {{ unidades?: string[], categorias?: string[], marcas?: string[], cadastrados?: any[], porChamada?: number }} [o]
+ * @param {{ unidades?: string[], categorias?: string[], marcas?: string[], cadastrados?: any[], porChamada?: number, comModulos?: boolean }} [o]
  *   `porChamada`: quantas linhas cada chamada grava, para ver a gravação em pedaços
  */
-export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], categorias = ['Nutrição', 'Combustível', 'Veterinário', 'Cercas'], marcas = ['Boa Safra', 'Rio Verde', 'Campo Bom', 'Forte'], cadastrados = [{ id: 'p12', nome_produto: 'SAL BRANCO', numero: 12 }], porChamada = 100 } = {}) => {
+export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], categorias = ['Nutrição', 'Combustível', 'Veterinário', 'Cercas'], marcas = ['Boa Safra', 'Rio Verde', 'Campo Bom', 'Forte'], cadastrados = [{ id: 'p12', nome_produto: 'SAL BRANCO', numero: 12 }], porChamada = 100, comModulos = false } = {}) => {
   const listas = /** @type {Record<string, any>} */ ({ unidade_medida: nomes(unidades), categoria: nomes(categorias), marca: nomes(marcas) });
   const cadastro = [...cadastrados];
   const DESTINO = /** @type {any} */ ({
@@ -34,6 +34,17 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
     fora: [{ sinonimos: ['Preço', 'Valor'], motivo: 'o preço vem das entradas de estoque, não do cadastro' }],
     chaves: mesmo, montar: (/** @type {any} */ v) => ({ corpo: { ...v } }),
   });
+  /** Um módulo criado no MAK Studio, com os tipos de campo que só ele traz, e um que não aceita planilha. */
+  const MODULO = /** @type {any} */ ({
+    id: 'm_d1', nome: 'Visitas técnicas', operacao: 'studio.registro.criar', criado: true, depois: 'os registros entram abertos, para alguém confirmar', fora: [{ sinonimos: ['Foto'], motivo: 'foto se põe na tela, depois de importar' }],
+    campos: [
+      { id: 'c_quando', nome: 'Quando', tipo: 'data_hora', obrigatorio: true, criado: true }, { id: 'c_saida', nome: 'Saída', tipo: 'hora', criado: true },
+      { id: 'c_lugar', nome: 'Talhão', tipo: 'texto', obrigatorio: true, maximo_de_letras: 255, criado: true }, { id: 'c_nota', nome: 'Nota (0 a 10)', tipo: 'inteiro', minimo: '0', maximo: '10', criado: true },
+    ],
+    chaves: () => [], montar: (/** @type {any} */ v) => ({ corpo: { valores: { ...v } } }),
+  });
+  const IMPEDIDO = /** @type {any} */ ({ ...MODULO, id: 'm_d2', nome: 'Checklists', depois: undefined, impede: '"Fotos" é obrigatório e só se preenche na tela; deixe de ser obrigatório para importar' });
+  const DESTINOS = new Map([DESTINO, ...(comModulos ? [MODULO, IMPEDIDO] : [])].map((d) => [d.id, d]));
   let n = 0;
   const novoId = (/** @type {string} */ p) => `${p}_${(n += 1)}`;
   /** @type {Map<string, any>} */ const importacoes = new Map();
@@ -83,11 +94,11 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
   const porta = {
     recusa: (/** @type {string} */ motivo, /** @type {string} */ m, /** @type {any} */ _campo = null, { especie = 'invalido' } = {}) => new Recusa(motivo, m, especie),
     importador: {
-      destinos: () => new Map([['produtos', DESTINO]]), operacao: () => ({}), banco, documentos: [], abrirZip: () => { throw new Error('os testes da tela usam CSV'); },
+      destinos: () => new Map([['produtos', DESTINO]]), destinosDe: async (/** @type {any} */ _c, /** @type {any} */ _p, /** @type {any} */ _e, /** @type {string|null} */ id = null) => [...DESTINOS.values()].filter((d) => !id || d.id === id), operacao: () => ({}), banco, documentos: [], abrirZip: () => { throw new Error('os testes da tela usam CSV'); },
       bytes: (/** @type {string} */ b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0)), digestDoArquivo: (/** @type {Uint8Array} */ b) => impressao([...b]), digest: impressao,
       contexto: async () => ({ listas, documentos: [], moeda: 'BRL', hoje: new Date().toISOString().slice(0, 10), ultimo_dia: new Date().toISOString().slice(0, 10) }),
       diaNaFazenda: async (/** @type {any} */ _p, /** @type {any} */ _e, /** @type {Date} */ i) => i.toISOString().slice(0, 10),
-      existentes: async () => { const m = new Map(); for (const p of cadastro) for (const k of mesmo(p)) m.set(k.chave, [...(m.get(k.chave) ?? []), { id: p.id, rotulo: `nº ${p.numero}` }]); return m; },
+      existentes: async () => { const m = new Map(); for (const p of cadastro.filter((x) => x.nome_produto)) for (const k of mesmo(p)) m.set(k.chave, [...(m.get(k.chave) ?? []), { id: p.id, rotulo: `nº ${p.numero}` }]); return m; },
       gravados: async () => [], ensaiar: async () => ({ status: 201, mensagem: null, campo: null }), gravarLinha: async (/** @type {any} */ _op, /** @type {any} */ { corpo }) => rota.gravar(corpo),
     },
   };
@@ -101,18 +112,18 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
 
   /** @type {Array<[string, RegExp, (id: string, corpo: any, q: URLSearchParams) => Promise<any>]>} */
   const rotas = [
-    ['GET', /^\/plataforma\/importacoes\/destinos$/, async () => importador.destinos(EU)],
-    ['GET', /^\/plataforma\/importacoes\/modelos$/, async () => importador.modelos.listar(EU)],
+    ['GET', /^\/plataforma\/importacoes\/destinos$/, async () => importador.destinos({}, EU, 'emp-1')],
+    ['GET', /^\/plataforma\/importacoes\/modelos$/, async () => importador.modelos.listar({}, EU, 'emp-1')],
     ['POST', /^\/plataforma\/importacoes\/modelos$/, async (_id, { empresa_id: e, ...p }) => importador.modelos.salvar({}, EU, e, p)],
-    ['GET', /^\/plataforma\/importacoes$/, async (_id, _c, q) => importador.historico(EU, String(q.get('empresa_id')), { limite: numero(q.get('limite')) })],
+    ['GET', /^\/plataforma\/importacoes$/, async (_id, _c, q) => importador.historico({}, EU, String(q.get('empresa_id')), { limite: numero(q.get('limite')) })],
     ['POST', /^\/plataforma\/importacoes$/, async (_id, { empresa_id: e, ...p }) => comRecusa(porta, () => importador.ler({}, EU, e, p))],
-    ['GET', /^\/plataforma\/importacoes\/([^/]+)$/, async (id, _c, q) => ({ importacao: await importador.publica((await importador.abrir(EU, String(q.get('empresa_id')), id)).i) })],
+    ['GET', /^\/plataforma\/importacoes\/([^/]+)$/, async (id, _c, q) => { const { i, d } = await importador.abrir({}, EU, String(q.get('empresa_id')), id); return { importacao: await importador.publica(i, d) }; }],
     ['GET', /^\/plataforma\/importacoes\/([^/]+)\/sugestao$/, async (id, _c, q) => importador.sugestao({}, EU, String(q.get('empresa_id')), id, { aba: numero(q.get('aba')), cabecalho: numero(q.get('cabecalho')) })],
     ['PUT', /^\/plataforma\/importacoes\/([^/]+)\/correspondencia$/, async (id, { empresa_id: e, ...p }) => importador.corresponder({}, EU, e, id, p)],
     ['POST', /^\/plataforma\/importacoes\/([^/]+)\/simular$/, async (id, c) => importador.simular({}, EU, c.empresa_id, id, { validar: () => [], escreverRota: null })],
     ['POST', /^\/plataforma\/importacoes\/([^/]+)\/gravar$/, async (id, c) => gravar({}, EU, c.empresa_id, id, { simulacao: c.simulacao, limite: porChamada, escreverRota: null })],
     ['POST', /^\/plataforma\/importacoes\/([^/]+)\/cancelar$/, async (id, c) => importador.cancelar({}, EU, c.empresa_id, id)],
-    ['GET', /^\/plataforma\/importacoes\/([^/]+)\/linhas$/, async (id, _c, q) => importador.linhas(EU, String(q.get('empresa_id')), id, { situacao: q.get('situacao') ?? undefined, depois: numero(q.get('depois')), limite: numero(q.get('limite')) })],
+    ['GET', /^\/plataforma\/importacoes\/([^/]+)\/linhas$/, async (id, _c, q) => importador.linhas({}, EU, String(q.get('empresa_id')), id, { situacao: q.get('situacao') ?? undefined, depois: numero(q.get('depois')), limite: numero(q.get('limite')) })],
   ];
   /** @param {{ method: string, path: string, body?: any, query?: any }} req `path` sem `/api/native` @returns {Promise<{ status: number, body: any }|null>} */
   const responder = async ({ method, path, body, query }) => {

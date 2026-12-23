@@ -4,7 +4,7 @@
  */
 import { periodoDeComparacao, periodoDeComparacaoAteHoje } from '../../../../compartilhado/plataforma/index.js';
 import { dataDoPeriodo } from '../../../../compartilhado/plataforma/leitura.js';
-import { camposUsados, conferirRelatorio, montarRelatorio, paraQuemAbre } from '../../../../compartilhado/plataforma/relatorios/index.js';
+import { camposUsados, conferirRelatorio, montarGrafico, montarRelatorio, paraQuemAbre } from '../../../../compartilhado/plataforma/relatorios/index.js';
 import { podeExportar } from '../catalogoDados/catalogoDados.js';
 import { lerFonte } from '../catalogoDados/leitorFonte.js';
 import { calcularIndicadores, indicadorExportavel } from '../indicadores/calcularIndicadores.js';
@@ -77,8 +77,10 @@ export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajus
   // A conta fica fora da transação: não segura a conexão do banco enquanto calcula.
   const { linhas, anteriores, ...resto } = lido;
   if (trabalhoDe(doc, linhas.length + (anteriores?.length ?? 0)) > TRABALHO_MAXIMO) throw porta.recusa('RELATORIO_PESADO', `são ${linhas.length} registros para ${doc.colunas.length} colunas; use um período menor, um filtro ou menos colunas`, 'periodo');
+  const pronto = montarRelatorio(doc, { linhas, anteriores }, { existe, hoje: lido.hoje });
   return {
-    nome: doc.nome, descricao: doc.descricao ?? '', dados: fonte.nome, registros: linhas.length, escondidas, ...resto, ...montarRelatorio(doc, { linhas, anteriores }, { existe, hoje: lido.hoje }),
+    nome: doc.nome, descricao: doc.descricao ?? '', dados: fonte.nome, registros: linhas.length, escondidas, ...resto, ...pronto,
+    ...(doc.grafico ? { grafico: montarGrafico(doc, pronto) } : {}),
     ...(para_exportar ? { doc, indicadores_fora: indicadoresFora } : {}),
   };
 };

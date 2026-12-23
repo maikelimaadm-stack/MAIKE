@@ -22,7 +22,8 @@ import { FORMATOS_DE_DATA, FORMATOS_DE_NUMERO, converter, converterPadrao } from
  * @typedef {{ colunas: Array<{ coluna: number, campo: string, formato?: string|null }>, padroes?: Record<string, string>, gravar_parecidas?: boolean }} Correspondencia
  */
 
-const FORMATOS = Object.freeze({ data: FORMATOS_DE_DATA, inteiro: FORMATOS_DE_NUMERO, decimal: FORMATOS_DE_NUMERO, dinheiro: FORMATOS_DE_NUMERO });
+const FORMATOS = Object.freeze({ data: FORMATOS_DE_DATA, data_hora: FORMATOS_DE_DATA, inteiro: FORMATOS_DE_NUMERO, decimal: FORMATOS_DE_NUMERO, dinheiro: FORMATOS_DE_NUMERO });
+const DE_DATA = ['data', 'data_hora'];
 const NAO_CADASTRADOS = 50;
 /** No lugar do nome que parece documento, telefone ou e-mail: o resumo fica guardado, e a linha já diz onde está. */
 const ESCONDIDO = '(documento ou contato: veja nas linhas)';
@@ -54,7 +55,7 @@ export const conferirCorrespondencia = (pedida, { destino, colunas, contexto }) 
     usados.coluna.add(m.coluna);
     const aceitos = Object.hasOwn(FORMATOS, campo.tipo) ? FORMATOS[/** @type {keyof typeof FORMATOS} */ (campo.tipo)] : null;
     if (m.formato && !aceitos?.includes(m.formato)) { falha('FORMATO_INVALIDO', 'este formato não serve para o campo'); continue; }
-    const visto = aceitos ? (campo.tipo === 'data' ? coluna.data : coluna.numero) : null;
+    const visto = aceitos ? (DE_DATA.includes(campo.tipo) ? coluna.data : coluna.numero) : null;
     // Escolha contra o que a coluna prova (a de um modelo salvo, quase sempre) trocaria dia e mês sem ninguém ver.
     if (m.formato && visto?.situacao === 'certo' && visto.formato !== m.formato) {
       falha('FORMATO_CONTRARIO', `o conteúdo da coluna mostra que ${ESCRITAS[/** @type {keyof typeof ESCRITAS} */ (visto.formato)]}, e a escolha diz que ${ESCRITAS[/** @type {keyof typeof ESCRITAS} */ (m.formato)]}; troque a escolha ou corrija a planilha`);
@@ -62,7 +63,7 @@ export const conferirCorrespondencia = (pedida, { destino, colunas, contexto }) 
     }
     const formato = m.formato ?? visto?.formato ?? null;
     if (aceitos && !formato && (visto?.situacao === 'ambiguo' || visto?.situacao === 'misturado')) {
-      const duvida = campo.tipo === 'data' ? 'a data começa pelo dia ou pelo mês' : 'a vírgula separa as casas ou o milhar';
+      const duvida = DE_DATA.includes(campo.tipo) ? 'a data começa pelo dia ou pelo mês' : 'a vírgula separa as casas ou o milhar';
       if (visto.trocadas) falha('FORMATO_MISTURADO', `a coluna mistura textos com datas de verdade, e nas datas de verdade (${visto.trocadas}) o dia e o mês podem ter sido trocados quando o arquivo foi aberto; confira na planilha e escolha se ${duvida}`);
       else falha(visto.situacao === 'ambiguo' ? 'FORMATO_AMBIGUO' : 'FORMATO_MISTURADO', visto.situacao === 'ambiguo' ? `não dá para saber se ${duvida}; escolha` : `a coluna mistura as duas escritas; escolha se ${duvida}, e as linhas da outra viram erro`);
     }

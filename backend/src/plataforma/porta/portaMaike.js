@@ -31,7 +31,7 @@ import { FONTES_CAMPO } from './fontes/campo.js';
 import { FONTES_ESTOQUE } from './fontes/estoque.js';
 import { FONTES_FINANCEIRO } from './fontes/financeiro.js';
 import { emGravacao } from './gravacao.js';
-import { fontesDoStudio } from './leiturasStudio.js';
+import { fontesDaPessoa } from './fontesDaPessoa.js';
 import { portaDoImportador } from './importador.js';
 import { INDICADORES } from './indicadores.js';
 
@@ -46,23 +46,27 @@ export const REFERENCIAS = Object.freeze({
 /** Montado no primeiro uso: a partida do servidor não paga por isto (D-PROD-701). */
 let montado = /** @type {{ catalogo: ReadonlyMap<string, any>, indicadores: ReadonlyMap<string, any> }|null} */ (null);
 /**
- * O que o MAIKE tem, mais os módulos criados no MAK Studio que ESTA pessoa vê (D-PROD-773): eles vêm com ela, lidos do banco
- * a cada pedido, e nunca ficam guardados. @param {{ fontesCriadas?: readonly any[] }} [pessoa]
+ * O que o MAIKE tem, mais o que foi criado no MAK Studio e ESTA pessoa vê (D-PROD-773 e 782): vem com ela, lido do banco a
+ * cada pedido, e nunca fica guardado. Lista do sistema que ganhou coluna entra no lugar da original. @param {{ fontesCriadas?: readonly any[] }} [pessoa]
  */
 const oQueExiste = (pessoa) => {
+  const doSistema = oDoSistema();
+  const criadas = pessoa?.fontesCriadas;
+  return criadas?.length ? { ...doSistema, catalogo: new Map([...doSistema.catalogo, ...criadas.map((f) => /** @type {[string, any]} */ ([f.id, f]))]) } : doSistema;
+};
+const oDoSistema = () => {
   if (!montado) {
     const catalogo = montarCatalogoDeDados([...FONTES_ESTOQUE, ...FONTES_FINANCEIRO, ...FONTES_CAMPO, ...FONTES_CADASTROS], REFERENCIAS);
     montado = { catalogo, indicadores: montarIndicadores(INDICADORES, catalogo) };
   }
-  const criadas = pessoa?.fontesCriadas;
-  return criadas?.length ? { ...montado, catalogo: new Map([...montado.catalogo, ...criadas.map((f) => /** @type {[string, any]} */ ([f.id, f]))]) } : montado;
+  return montado;
 };
 /**
  * A pessoa com os módulos criados que ela vê: os desta fazenda, para ler; sem fazenda, os de qualquer uma, para montar e
  * conferir. Quem não tem o Studio ligado não paga nenhuma consulta.
  * @template {{ usuarioId: string, ativo: boolean }} T @param {T} pessoa @param {any} contexto @param {string|null} empresaId @param {any} [tx] @returns {Promise<T & { fontesCriadas: readonly any[] }>}
  */
-const comModulos = async (pessoa, contexto, empresaId, tx) => ({ ...pessoa, fontesCriadas: pessoa.ativo && studioLigadoPara(pessoa.usuarioId) ? await fontesDoStudio(tx ?? getPrismaClient(), contexto, empresaId) : [] });
+const comModulos = async (pessoa, contexto, empresaId, tx) => ({ ...pessoa, fontesCriadas: pessoa.ativo && studioLigadoPara(pessoa.usuarioId) ? await fontesDaPessoa(tx ?? getPrismaClient(), contexto, empresaId, oDoSistema().catalogo) : [] });
 /** @param {any} contexto @param {string|null} empresaId */
 const pessoaComModulos = async (contexto, empresaId) => comModulos(await lerPessoa(contexto), contexto, empresaId);
 

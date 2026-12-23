@@ -2,10 +2,12 @@
  * Automação — a definição (QUANDO, o que OLHAR, SE, ENTÃO). É um documento de dados: rascunho, versões e publicação são os
  * mesmos de qualquer definição do módulo. Código puro: o que existe e o que a pessoa vê chegam em `contexto`.
  *
- *   quando:  { tipo: 'fato', fatos: ['estoque.saida_confirmada'] } · { tipo: 'horario', hora: 7, dias?: [1, 5] } (1 = segunda)
+ *   quando:  { tipo: 'fato', fatos: ['estoque.saida_confirmada'] } · { tipo: 'horario', hora: 7, mais_horas?: [12, 17], dias?: [1, 5] } (1 = segunda)
+ *            { tipo: 'horario', hora: 7, dias_do_mes: [1, 15] }   o mês que não tem o dia 31 roda no último
  *   olhar:   { fonte, periodo?, recorte?, so_do_fato?, agrupar?: { campos: [], contas: [{ id, nome, conta, campo? }] } }
  *            { indicador, periodo?, recorte? }        campos: valor, anterior, variacao, de, ate
- *            null                                     só o fato: um aviso com o resumo do que aconteceu
+ *            null                                     só o fato: um aviso com o resumo do que aconteceu; no horário, só a hora: o
+ *                                                     lembrete, ou o lançamento de toda segunda
  *   se:      condição do motor comum, sobre os campos do que se olha; null = sempre
  *   entao:   { id, tipo: 'avisar', titulo, texto, categoria, prioridade, juntar, para }
  *            { id, tipo: 'propor', titulo, operacao, corpo }   deixa pronto; só a confirmação de uma pessoa grava
@@ -15,6 +17,7 @@
  */
 import { agregacoesDoTipo, validarCondicao, validarFormula } from '../index.js';
 import { camposDoMotor, conferirLeitura, doMapa, limitaData } from '../leitura.js';
+import { erroDoValor } from './lancamento.js';
 
 export { camposDoMotor, doMapa };
 
@@ -26,7 +29,7 @@ export const CATEGORIAS = Object.freeze([
 ]);
 export const REPETICOES = Object.freeze(['quando_comecar', 'todo_dia']);
 export const DESTINOS = Object.freeze(['quem_ve', 'eu', 'pessoas']);
-export const LIMITES_AUTOMACAO = Object.freeze({ fatos: 20, acoes: 5, grupos: 5, contas: 5, pessoas: 50, nome: 120, titulo: 120, texto: 600, partes: 100, niveis: 5 });
+export const LIMITES_AUTOMACAO = Object.freeze({ fatos: 20, horas: 6, acoes: 5, grupos: 5, contas: 5, pessoas: 50, nome: 120, titulo: 120, texto: 600, partes: 100, niveis: 5 });
 /** Contas que um grupo aceita (média ponderada fica para indicador). */
 export const CONTAS_DO_GRUPO = Object.freeze(['soma', 'media', 'minimo', 'maximo', 'contagem', 'contagem_distinta']);
 /** O servidor escolhe estes: a definição nunca os traz. */
@@ -35,11 +38,11 @@ const ID = /^[a-z][a-z0-9_]{0,39}$/;
 const MARCA = /\{([a-z][a-z0-9_]*)\}/g;
 
 /**
- * @typedef {{ id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, opcoes?: readonly string[], unidade_de?: string, cadastro?: string|null, interno?: boolean, calculado?: boolean, adiante?: boolean, opcoes_da_pessoa?: boolean }} CampoVisto
+ * @typedef {{ id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, opcoes?: readonly string[], unidade_de?: string, cadastro?: string|null, interno?: boolean, calculado?: boolean, adiante?: boolean, opcoes_da_pessoa?: boolean, ligado?: boolean }} CampoVisto
  * @typedef {{ nome: string, modulo: string, natureza: string, data?: string|null, datas?: readonly string[], periodo_livre?: boolean, registro?: string|null, chave?: readonly string[]|null, campos: readonly CampoVisto[] }} FonteVista
- * @typedef {{ nome: string, modulo: string, registro: string, desfaz?: boolean }} FatoVisto
+ * @typedef {{ nome: string, modulo: string, registro: string, desfaz?: boolean, passo?: string, campo?: string, de?: string }} FatoVisto
  * @typedef {{ nome: string, modulo: string, tipo: string, casas?: number, grandeza?: any, com_periodo: boolean, recortes: readonly string[] }} IndicadorVisto
- * @typedef {{ nome: string, modulo: string, campos?: Record<string, { obrigatorio?: boolean }>|null }} OperacaoVista
+ * @typedef {{ nome: string, modulo: string, campos?: Record<string, { obrigatorio?: boolean, especie?: string, nome?: string, alvo?: string, opcoes?: Array<{ id: string, nome: string }> }>|null, lanca_em?: string, impede?: string }} OperacaoVista `lanca_em`: o módulo criado em que ela lança; `impede`: o campo obrigatório que só se preenche na tela
  * @typedef {{ fontes: Record<string, FonteVista>, fatos: Record<string, FatoVisto>, indicadores: Record<string, IndicadorVisto>, operacoes: Record<string, OperacaoVista>, pessoas?: readonly string[]|null }} OQueExiste
  * @typedef {{ codigo: string, caminho: string, mensagem: string, impede: 'rascunho'|'publicacao' }} Problema
  */
@@ -47,6 +50,9 @@ const MARCA = /\{([a-z][a-z0-9_]*)\}/g;
 const ehObjeto = (/** @type {any} */ v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 /** @param {string} [nome] */
 export const automacaoVazia = (nome = '') => ({ formato: FORMATO_AUTOMACAO, tipo: TIPO_AUTOMACAO, nome, descricao: '', quando: null, olhar: null, se: null, entao: [], repetir: 'quando_comecar' });
+
+/** As horas em que ela roda no dia, em ordem. @param {any} quando @returns {number[]} */
+export const horasDo = (quando) => [quando.hora, ...(quando.mais_horas ?? [])].sort((a, b) => a - b);
 
 /** Os campos citados num texto (`{saldo}`). @param {unknown} texto @returns {string[]} */
 export const marcasDoTexto = (texto) => [...new Set([...String(texto ?? '').matchAll(MARCA)].map((m) => m[1]))];
@@ -63,11 +69,12 @@ const DO_INDICADOR = (/** @type {IndicadorVisto} */ i) => /** @type {CampoVisto[
   ] : []),
 ]);
 const DO_FATO = Object.freeze(/** @type {CampoVisto[]} */ ([{ id: 'fatos', nome: 'O que aconteceu', tipo: 'texto' }, { id: 'quantos', nome: 'Quantos fatos', tipo: 'inteiro' }]));
+const DO_HORARIO = Object.freeze(/** @type {CampoVisto[]} */ ([{ id: 'dia', nome: 'Dia', tipo: 'data' }]));
 
 /** Os campos que a condição, os textos e a proposta podem citar. Vazio quando a definição ainda não diz o que olha. @param {any} doc @param {OQueExiste} existe @returns {CampoVisto[]} */
 export const camposDaRegra = (doc, existe) => {
   const { olhar } = doc ?? {};
-  if (olhar === null || olhar === undefined) return doc?.quando?.tipo === 'fato' ? [...DO_FATO] : [];
+  if (olhar === null || olhar === undefined) return doc?.quando?.tipo === 'fato' ? [...DO_FATO] : doc?.quando?.tipo === 'horario' ? [...DO_HORARIO] : [];
   if (olhar.indicador !== undefined) { const i = doMapa(existe.indicadores, olhar.indicador); return i ? DO_INDICADOR(i) : []; }
   const f = doMapa(existe.fontes, olhar.fonte);
   if (!f) return [];
@@ -144,7 +151,13 @@ export const conferirAutomacao = (doc, { existe }) => {
     else if (!quando.fatos.length) falta('falta', 'quando.fatos', 'escolha ao menos um tipo de fato');
     else quando.fatos.forEach((/** @type {any} */ t, /** @type {number} */ i) => { if (!doMapa(existe.fatos, t)) falta('fato_desconhecido', `quando.fatos[${i}]`, `este fato não existe ou você não pode ver: ${t}`); });
   } else if (quando.tipo === 'horario') {
-    so(quando, ['tipo', 'hora', 'dias'], 'quando');
+    so(quando, ['tipo', 'hora', 'mais_horas', 'dias', 'dias_do_mes'], 'quando');
+    const mais = quando.mais_horas;
+    if (mais !== undefined && (!Array.isArray(mais) || !mais.length || mais.length >= lim.horas || new Set(mais).size !== mais.length || mais.some((/** @type {any} */ h) => !Number.isInteger(h) || h > 23 || h <= quando.hora))) barra('formato', 'quando.mais_horas', `até ${lim.horas} horas por dia, sem repetir; a primeira do dia é a \`hora\``);
+    if (quando.dias_do_mes !== undefined) {
+      if (!Array.isArray(quando.dias_do_mes) || !quando.dias_do_mes.length || quando.dias_do_mes.some((/** @type {any} */ d) => !Number.isInteger(d) || d < 1 || d > 31) || new Set(quando.dias_do_mes).size !== quando.dias_do_mes.length) barra('formato', 'quando.dias_do_mes', 'dias do mês de 1 a 31, sem repetir');
+      if (quando.dias !== undefined) barra('formato', 'quando.dias_do_mes', 'escolha dias da semana ou dias do mês');
+    }
     if (!Number.isInteger(quando.hora) || quando.hora < 0 || quando.hora > 23) barra('formato', 'quando.hora', 'a hora vai de 0 a 23');
     if (quando.dias !== undefined && (!Array.isArray(quando.dias) || !quando.dias.length || quando.dias.some((/** @type {any} */ d) => !Number.isInteger(d) || d < 1 || d > 7) || new Set(quando.dias).size !== quando.dias.length)) barra('formato', 'quando.dias', 'dias da semana de 1 (segunda) a 7 (domingo), sem repetir');
   } else barra('formato', 'quando.tipo', 'o gatilho é um fato ou um horário');
@@ -152,9 +165,8 @@ export const conferirAutomacao = (doc, { existe }) => {
   // OLHAR
   const { olhar } = doc;
   const fonte = doMapa(existe.fontes, olhar?.fonte);
-  if (olhar === null || olhar === undefined) {
-    if (quando?.tipo === 'horario') falta('falta', 'olhar', 'com horário marcado, diga que dados ela olha');
-  } else if (!ehObjeto(olhar) || (olhar.fonte === undefined) === (olhar.indicador === undefined)) barra('formato', 'olhar', 'diga uma lista de dados ou um indicador');
+  // Sem dados, ela só faz: avisa do que aconteceu, ou o de sempre naquele horário.
+  if (olhar === null || olhar === undefined) { /* nada a conferir */ } else if (!ehObjeto(olhar) || (olhar.fonte === undefined) === (olhar.indicador === undefined)) barra('formato', 'olhar', 'diga uma lista de dados ou um indicador');
   else {
     const indicador = doMapa(existe.indicadores, olhar.indicador);
     so(olhar, olhar.fonte !== undefined ? ['fonte', 'periodo', 'recorte', 'so_do_fato', 'agrupar'] : ['indicador', 'periodo', 'recorte'], 'olhar');
@@ -239,7 +251,7 @@ export const conferirAutomacao = (doc, { existe }) => {
       marcas(a.titulo, `${onde}.titulo`);
       const op = doMapa(existe.operacoes, a.operacao);
       if (!op) falta('operacao_desconhecida', `${onde}.operacao`, `esta operação não existe ou você não pode fazer: ${a.operacao}`);
-      if (!olhar) falta('falta', 'olhar', 'uma proposta precisa de dados para preencher');
+      if (!olhar && quando?.tipo !== 'horario') falta('falta', 'olhar', 'uma proposta precisa de dados para preencher');
       if (!ehObjeto(a.corpo)) { barra('formato', `${onde}.corpo`, 'faltam os campos da proposta'); return; }
       let partes = 0;
       const andar = (/** @type {any} */ v, /** @type {string} */ caminho, /** @type {number} */ nivel) => {
@@ -253,10 +265,12 @@ export const conferirAutomacao = (doc, { existe }) => {
         if (v.hoje === true) { so(v, ['hoje', 'dias'], caminho); if (v.dias !== undefined && (!Number.isInteger(v.dias) || Math.abs(v.dias) > 3660)) barra('formato', caminho, 'dias deve ser inteiro até 3660'); return; }
         for (const k of chaves) { if (DO_SERVIDOR.has(k)) barra('formato', `${caminho}.${k}`, `"${k}" é preenchido pelo sistema`); andar(v[k], `${caminho}.${k}`, nivel + 1); }
       };
-      andar(a.corpo, `${onde}.corpo`, 0);
+      for (const [k, v] of Object.entries(a.corpo)) { if (DO_SERVIDOR.has(k)) barra('formato', `${onde}.corpo.${k}`, `"${k}" é preenchido pelo sistema`); andar(v, `${onde}.corpo.${k}`, 1); }
+      if (op?.impede) falta('operacao_impedida', `${onde}.operacao`, `"${op.impede}" é obrigatório e só se preenche na tela: a automação não consegue lançar ali`);
       if (op?.campos) {
         for (const k of Object.keys(a.corpo)) if (!DO_SERVIDOR.has(k) && !Object.hasOwn(op.campos, k)) falta('campo_da_operacao', `${onde}.corpo.${k}`, `"${op.nome}" não tem o campo ${k}`);
-        for (const [k, c] of Object.entries(op.campos)) if (c.obrigatorio && !DO_SERVIDOR.has(k) && !Object.hasOwn(a.corpo, k)) falta('campo_da_operacao', `${onde}.corpo.${k}`, `"${op.nome}" pede o campo ${k}`);
+        for (const [k, c] of Object.entries(op.campos)) if (c.obrigatorio && !DO_SERVIDOR.has(k) && !Object.hasOwn(a.corpo, k)) falta('campo_da_operacao', `${onde}.corpo.${k}`, c.nome ? `preencha "${c.nome}"` : `"${op.nome}" pede o campo ${k}`);
+        for (const [k, c] of Object.entries(op.campos)) if (c.especie && conhecidos && Object.hasOwn(a.corpo, k)) { const m = erroDoValor(/** @type {any} */ (c), a.corpo[k], campos, olhar?.fonte ?? null); if (m) falta('campo_da_operacao', `${onde}.corpo.${k}`, m); }
       }
     } else barra('formato', `${onde}.tipo`, 'a ação é avisar ou propor');
   });

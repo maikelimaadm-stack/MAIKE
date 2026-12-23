@@ -16,6 +16,26 @@ export const EVENTOS_DO_STUDIO = Object.freeze({
   pedir_aprovacao: 'studio.registro.aguardando_aprovacao', recusar: 'studio.registro.recusado', cancelar: 'studio.registro.cancelado', excluir: 'studio.registro.excluido',
 });
 
+/**
+ * O que acontece com os registros de um módulo, para uma automação reagir: um fato por passo do registro e um por campo de
+ * escolha que muda (a situação, a etapa, o responsável). O id leva o módulo e, no fim, o passo ou `mudou.<campo>`.
+ * `desfaz`: depois dele o registro não está mais na lista.
+ * @param {string} id @param {any} documento @param {import('./acesso.js').GruposDaPessoa} grupos
+ * @returns {Array<{ tipo: string, nome: string, passo: string, campo?: string, desfaz?: boolean }>}
+ */
+export const fatosDoModulo = (id, documento, grupos) => {
+  const { confirmacao, aprovacao } = documento.fluxo ?? {};
+  const passo = (/** @type {string} */ p, /** @type {string} */ nome, /** @type {object} */ mais = {}) => ({ tipo: `studio.${id}.${p}`, nome, passo: p, ...mais });
+  return [
+    passo('criado', 'novo registro'), passo('alterado', 'registro alterado'),
+    ...(confirmacao === true ? [passo('confirmado', 'registro confirmado'), passo('cancelado', 'registro cancelado')] : []),
+    ...(aprovacao ? [passo('aguardando_aprovacao', 'registro espera aprovação'), passo('recusado', 'registro recusado')] : []),
+    passo('excluido', 'registro excluído', { desfaz: true }),
+    ...camposDeFora(documento, grupos).filter((c) => ['opcao', 'vinculo', 'logico'].includes(String(tipoDe(c.tipo)?.base)))
+      .map((c) => ({ tipo: `studio.${id}.mudou.${c.id}`, nome: `mudou ${c.rotulo}`, passo: 'mudou', campo: c.rotulo })),
+  ];
+};
+
 /** Dado pessoal aparece no formulário para quem pode, mas não entra em relatório, automação nem IA: nem pelo tipo do campo, nem pelo nome dele. */
 const PESSOAIS = new Set(['telefone', 'email']);
 const NOME_PESSOAL = /(^|_)(cpf|cnpj|rg|senha|token|telefone|celular|email|e_mail|endereco|data_nascimento|chassi|renavam|cliente_id|operation_id)($|_)/;
@@ -51,6 +71,31 @@ const temHora = (c) => campoNoMotor(c)?.tipo === 'instante';
 export const dataDoFato = (def, grupos) => camposDeFora(def, grupos).find((c) => tipoDe(c.tipo)?.base === 'data' && c.obrigatorio === true && c.visivel_se === undefined)?.id ?? null;
 
 /**
+ * Os campos criados na forma de colunas. `alvo`: a coluna é o código de um cadastro ou de um registro de outro módulo.
+ * @param {any} documento @param {import('./acesso.js').GruposDaPessoa} grupos @param {readonly string[]} [cadastros] @returns {any[]}
+ */
+export const colunasDosCampos = (documento, grupos, cadastros = []) => {
+  const ids = new Set(camposVivos(documento).map((c) => c.id));
+  return camposDeFora(documento, grupos).flatMap((c) => {
+    const base = { id: c.id, nome: c.rotulo, .../** @type {any} */ (campoNoMotor(c)), ...medida(c), ...(['formula', 'totalizador'].includes(c.tipo) ? { calculado: true } : {}), ...(cadastros.includes(c.alvo) ? { cadastro: c.alvo } : {}), ...(c.opcoes ? DA_PESSOA : {}) };
+    if (temHora(c)) return ids.has(`${c.id}_dia`) ? [base] : [base, { id: `${c.id}_dia`, nome: `${c.rotulo} (dia)`, tipo: 'data' }];
+    if (!temNome(c)) return [base];
+    const nomes = [...new Set((c.opcoes ?? []).map((/** @type {any} */ o) => o.rotulo))];
+    return [{ ...base, nome: `${c.rotulo} (código)`, interno: true, ...(c.alvo ? { alvo: c.alvo, rotulo: c.rotulo } : {}) }, { id: `${c.id}_nome`, nome: c.rotulo, ...(nomes.length ? { tipo: 'opcao', opcoes: nomes, ...DA_PESSOA } : { tipo: 'texto' }) }];
+  });
+};
+/** O dia de um instante guardado; o que não é data não tem dia. @param {any} v @param {(instante: string) => string} diaDe */
+const oDia = (v, diaDe) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? diaDe(v) : null);
+/** Os valores dessas colunas. @param {any} documento @param {Record<string, any>|null|undefined} valores @param {import('./acesso.js').GruposDaPessoa} grupos @param {(instante: string) => string} [diaDe] */
+export const valoresDasColunas = (documento, valores, grupos, diaDe = (v) => v.slice(0, 10)) => {
+  const campos = camposDeFora(documento, grupos);
+  return {
+    ...Object.fromEntries(campos.filter(temHora).map((c) => [`${c.id}_dia`, oDia(valores?.[c.id], diaDe)])), ...valoresNoMotor(campos, valores ?? {}),
+    ...Object.fromEntries(campos.filter(temNome).map((c) => [`${c.id}_nome`, textoDoValor(c, valores?.[c.id]) || null])),
+  };
+};
+
+/**
  * O módulo como fonte, já sem o que a pessoa não vê. `cadastros`: os códigos que o sistema aceita como recorte.
  * O período é livre e pode usar qualquer data (`periodo.campo`): assim, a data que deixa de ser obrigatória no módulo não
  * derruba o que já foi montado. Sem escolha, vale a obrigatória do MÓDULO, a mesma para todos: quem não a vê é recusado, nunca
@@ -60,17 +105,10 @@ export const dataDoFato = (def, grupos) => camposDeFora(def, grupos).find((c) =>
 export const fonteDoModulo = ({ id, versao, documento }, grupos, cadastros = []) => {
   const daData = dataDoFato(documento, null);
   const data = camposDeFora(documento, grupos).some((c) => c.id === daData) ? daData : null;
-  const ids = new Set(camposVivos(documento).map((c) => c.id));
   return {
     id: `studio.${id}`, modulo: 'studio', nome: documento.nome_plural ?? documento.nome, versao, natureza: data ? 'fato' : 'cadastro', ...(data ? { data } : {}), periodo_livre: true, chave: ['registro'],
     descricao: documento.descricao || `Registros do módulo ${documento.nome}, sem os cancelados.`,
-    campos: [...camposDeFora(documento, grupos).flatMap((c) => {
-      const base = { id: c.id, nome: c.rotulo, .../** @type {any} */ (campoNoMotor(c)), ...medida(c), ...(['formula', 'totalizador'].includes(c.tipo) ? { calculado: true } : {}), ...(cadastros.includes(c.alvo) ? { cadastro: c.alvo } : {}), ...(c.opcoes ? DA_PESSOA : {}) };
-      if (temHora(c)) return ids.has(`${c.id}_dia`) ? [base] : [base, { id: `${c.id}_dia`, nome: `${c.rotulo} (dia)`, tipo: 'data' }];
-      if (!temNome(c)) return [base];
-      const nomes = [...new Set((c.opcoes ?? []).map((/** @type {any} */ o) => o.rotulo))];
-      return [{ ...base, nome: `${c.rotulo} (código)`, interno: true }, { id: `${c.id}_nome`, nome: c.rotulo, ...(nomes.length ? { tipo: 'opcao', opcoes: nomes, ...DA_PESSOA } : { tipo: 'texto' }) }];
-    }), ...DO_REGISTRO],
+    campos: [...colunasDosCampos(documento, grupos, cadastros), ...DO_REGISTRO],
   };
 };
 
@@ -86,12 +124,9 @@ export const diaDoRegistro = (documento, registro, campo, diaDe) => {
 };
 /** Uma linha da fonte. @param {any} documento @param {any} registro @param {import('./acesso.js').GruposDaPessoa} grupos @param {(instante: string) => string} [diaDe] o dia de um instante na fazenda */
 export const linhaDaFonte = (documento, registro, grupos, diaDe = (v) => v.slice(0, 10)) => {
-  const campos = camposDeFora(documento, grupos);
-  const dia = (/** @type {any} */ v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? diaDe(v) : null);
-  const doRegistro = (/** @type {string} */ id) => (id === 'registro' ? registro.id : id === 'situacao' ? SITUACAO[registro.situacao] : id.endsWith('_dia') ? dia(registro[id.slice(0, -4)]) : registro[id]) ?? null;
+  const doRegistro = (/** @type {string} */ id) => (id === 'registro' ? registro.id : id === 'situacao' ? SITUACAO[registro.situacao] : id.endsWith('_dia') ? oDia(registro[id.slice(0, -4)], diaDe) : registro[id]) ?? null;
   return {
     ...Object.fromEntries(DO_REGISTRO.map(({ id }) => [id, doRegistro(id)])),
-    ...Object.fromEntries(campos.filter(temHora).map((c) => [`${c.id}_dia`, dia(registro.valores?.[c.id])])), ...valoresNoMotor(campos, registro.valores),
-    ...Object.fromEntries(campos.filter(temNome).map((c) => [`${c.id}_nome`, textoDoValor(c, registro.valores?.[c.id]) || null])),
+    ...valoresDasColunas(documento, registro.valores, grupos, diaDe),
   };
 };

@@ -426,12 +426,14 @@ describe('o módulo visto pelo resto da plataforma', () => {
     assert.deepEqual((await ler({ condicao: { campo: 'c_quantidade', op: 'maior', valor: '5' } })).map((l) => l.registro), [um.id]);
     await assert.rejects(ler({ clienteId: B.c }), /fora do cliente/);
 
-    const fatos = async (o = {}, quem = A.usuario) => fatosDoStudio(prisma(), contexto(quem), { empresa_id: A.empresa.id, modulos: [d.id], atraso_segundos: 0, ...o });
+    const tipo = (passo) => `studio.${d.id}.${passo}`;
+    const PASSOS = ['criado', 'confirmado', 'cancelado', 'alterado'].map(tipo);
+    const fatos = async (o = {}, quem = A.usuario) => fatosDoStudio(prisma(), contexto(quem), { empresa_id: A.empresa.id, tipos: PASSOS, ate: new Date(Date.now() + 1000).toISOString(), ...o });
     const todos = [];
     for (let p = await fatos({ limite: 2 }); p.eventos.length; p = await fatos({ limite: 2, depois: p.proximo })) todos.push(...p.eventos);
     assert.deepEqual(todos.map((e) => [e.tipo.split('.').pop(), e.entidade_id]), [['criado', um.id], ['criado', dois.id], ['criado', tres.id], ['confirmado', tres.id], ['cancelado', tres.id]]);
-    assert.deepEqual((await fatos({ tipos: ['studio.registro.cancelado'] })).eventos.length, 1);
-    assert.deepEqual((await fatos({ atraso_segundos: 90 })).eventos, [], 'o que acabou de acontecer espera a margem');
+    assert.deepEqual((await fatos({ tipos: [tipo('cancelado')] })).eventos.length, 1);
+    assert.deepEqual((await fatos({ ate: new Date(Date.now() - 90_000).toISOString() })).eventos, [], 'o que acabou de acontecer espera a margem');
     const semNada = await A.pessoa([]);
     assert.deepEqual([(await fatos({}, semNada.u)).eventos, await fontesDoStudio(prisma(), contexto(semNada.u), A.empresa.id)], [[], []]);
   });

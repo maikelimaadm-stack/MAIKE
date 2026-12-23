@@ -11,8 +11,10 @@ import { pedidosEmLinhas } from '../../modules/assistente/assistenteLancamentos.
 import { registrarEvento } from '../../modules/auditoria/auditService.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { ORIGENS, comOrigem } from '../../shared/request/origemDaRequisicao.js';
+import { moduloDaOperacao } from '../../../../compartilhado/plataforma/automacoes/index.js';
 import { ErroPlataforma } from '../../../../compartilhado/plataforma/index.js';
 import { EXECUTAVEIS, campoDoRecibo, executarPedido, montarPedido, pedidoConfere } from './executorDeOperacoes.js';
+import { CRIAR_REGISTRO, modulosParaLancar, montarRegistro, podeDecidirRegistro, registroEmLinhas } from './lancarNoModulo.js';
 import { origemVisivel, veOrigem } from './visibilidade.js';
 
 /** Só criar coisa nova: mudar, cancelar ou excluir o que existe pede a pessoa desde o começo. E automação não cria automação. */
@@ -26,8 +28,13 @@ export const camposDaOperacao = (op) => {
   return Object.fromEntries(Object.keys(corpo.properties).filter((k) => !doSistema.has(k)).map((k) => [k, { obrigatorio: Boolean(corpo.required?.includes(k)) }]));
 };
 
-/** @param {string} operacao @param {any} corpo @param {string} empresaId @param {{ podeFazer: (op: any) => boolean }} pessoa */
-export const montarProposta = (operacao, corpo, empresaId, pessoa) => {
+/** @param {any} db @param {string} operacao @param {any} corpo @param {string} empresaId @param {any} pessoa quem publicou, com os módulos que vê */
+export const montarProposta = async (db, operacao, corpo, empresaId, pessoa) => {
+  const modulo = moduloDaOperacao(operacao);
+  if (modulo) {
+    const { url, pedido } = montarPedido(CRIAR_REGISTRO, { corpo: await montarRegistro(db, pessoa, modulo, corpo, empresaId), empresaId, origem: 'automacao' });
+    return { operacao: CRIAR_REGISTRO.id, url, corpo: pedido };
+  }
   const op = PROPONIVEIS.find((x) => x.id === operacao);
   if (!op || !pessoa.podeFazer(op)) throw new ErroPlataforma('REGRA_NAO_VALE', `quem publicou não pode fazer: ${operacao}`);
   const { url, pedido } = montarPedido(op, { corpo, empresaId, origem: 'automacao' });
@@ -57,6 +64,8 @@ const presaDesde = () => new Date(Date.now() - PRESA_MS);
  */
 export const listarPropostas = async (pessoa, visivel, empresaId, { situacao = 'PENDENTE', limite = 50, modulo_id: modulo, registro_id: registro } = {}) => {
   const ops = new Map(PROPONIVEIS.filter((op) => pessoa.podeFazer(op)).map((op) => [op.id, op]));
+  const modulos = modulosParaLancar(pessoa);
+  if (modulos.size) ops.set(CRIAR_REGISTRO.id, CRIAR_REGISTRO);
   if (!ops.size) return [];
   const qual = situacao === 'PENDENTE'
     ? Prisma.sql`((a.situacao = 'PENDENTE' AND a.vence_em > ${new Date()}) OR (a.situacao = 'CONFIRMANDO' AND a.decidida_em < ${presaDesde()}))`
@@ -65,10 +74,11 @@ export const listarPropostas = async (pessoa, visivel, empresaId, { situacao = '
   const deOnde = modulo || registro ? Prisma.sql`AND a.automacao_id IS NULL ${modulo ? Prisma.sql`AND a.fonte = ${`studio.${modulo}`}` : Prisma.empty} ${registro ? Prisma.sql`AND a.origem = ${registro}` : Prisma.empty}` : Prisma.empty;
   const linhas = /** @type {any[]} */ (await getPrismaClient().$queryRaw(Prisma.sql`
     SELECT a.* FROM "PropostaAutomacao" a
-     WHERE a.cliente_id = ${pessoa.clienteId} AND a.empresa_id = ${empresaId} AND a.operacao = ANY(${[...ops.keys()]}::text[]) AND ${qual} AND ${origemVisivel(visivel)} ${deOnde}
-     ORDER BY a."createdAt" DESC, a.id DESC LIMIT ${limite}`));
+     WHERE a.cliente_id = ${pessoa.clienteId} AND a.empresa_id = ${empresaId} AND a.operacao = ANY(${[...ops.keys()]}::text[]) AND (a.operacao <> ${CRIAR_REGISTRO.id} OR a.corpo->>'modulo_id' = ANY(${[...modulos.keys()]}::text[])) AND ${qual} AND ${origemVisivel(visivel)} ${deOnde}
+     ORDER BY a."createdAt" DESC, a.id DESC LIMIT ${limite}`)).filter((p) => p.operacao !== CRIAR_REGISTRO.id || podeDecidirRegistro(p, modulos));
   const publicas = linhas.map((p) => publica(p, ops.get(p.operacao)));
-  const escritas = await pedidosEmLinhas(pessoa.clienteId, empresaId, publicas);
+  const doSistema = await pedidosEmLinhas(pessoa.clienteId, empresaId, publicas.filter((p) => p.operacao !== CRIAR_REGISTRO.id));
+  const escritas = publicas.map((p) => (p.operacao === CRIAR_REGISTRO.id ? registroEmLinhas(p.corpo, modulos) : /** @type {any} */ (doSistema.shift())));
   // Quem confere lê nomes, não códigos.
   return publicas.map((p, i) => ({ ...p, operacao_nome: escritas[i].nome ?? p.operacao_nome, linhas: escritas[i].linhas }));
 };
@@ -76,9 +86,10 @@ export const listarPropostas = async (pessoa, visivel, empresaId, { situacao = '
 /** @param {any} pessoa @param {OQueVe} visivel @param {string} empresaId @param {string} id */
 const abrir = async (pessoa, visivel, empresaId, id) => {
   const p = await getPrismaClient().propostaAutomacao.findUnique({ where: { cliente_id_id: { cliente_id: pessoa.clienteId, id } } });
-  const op = PROPONIVEIS.find((x) => x.id === p?.operacao);
+  const doModulo = p?.operacao === CRIAR_REGISTRO.id;
+  const op = doModulo ? CRIAR_REGISTRO : PROPONIVEIS.find((x) => x.id === p?.operacao);
   // Quem não pode fazer a operação, ou não vê os dados dela, não fica sabendo que a proposta existe.
-  if (!p || p.empresa_id !== empresaId || !op || !pessoa.podeFazer(op) || !veOrigem(visivel, p)) throw recusar('proposta_nao_encontrada', 'proposta não encontrada', 'nao_encontrado');
+  if (!p || p.empresa_id !== empresaId || !op || !(doModulo ? podeDecidirRegistro(p, modulosParaLancar(pessoa)) : pessoa.podeFazer(op)) || !veOrigem(visivel, p)) throw recusar('proposta_nao_encontrada', 'proposta não encontrada', 'nao_encontrado');
   return { p, op };
 };
 const jaDecidida = () => recusar('proposta_decidida', 'esta proposta já foi decidida ou venceu', 'conflito');

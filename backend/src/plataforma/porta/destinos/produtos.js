@@ -14,6 +14,7 @@ export const DESTINO_PRODUTOS = Object.freeze({
   id: 'produtos',
   nome: 'Produtos',
   operacao: 'cadastros.produto.criar',
+  cadastro: 'produto',
   campos: [
     { id: 'nome_produto', nome: 'Nome do produto', tipo: 'texto', obrigatorio: true, maximo_de_letras: 255, sinonimos: ['Produto', 'Nome', 'Item', 'Material', 'Mercadoria', 'Insumo', 'Artigo', 'Descrição do produto', 'Descrição do item', 'Descrição do material', 'Descrição', 'Product', 'Product name', 'Item name', 'Producto', 'Nombre', 'Nombre del producto'] },
     { id: 'unidade_medida', nome: 'Unidade de medida', tipo: 'opcao', obrigatorio: true, sinonimos: ['Unidade', 'Un', 'Und', 'Unid', 'UM', 'Medida', 'Unidade de estoque', 'Unit', 'Unidad'] },

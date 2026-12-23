@@ -18,7 +18,7 @@ const porAcao = (/** @type {any} */ d, /** @type {any} */ dados, /** @type {'avi
 /** @type {Readonly<Record<string, (d: any, a: any) => void>>} */
 export const OPERACOES_DA_AUTOMACAO = Object.freeze({
   quando_acontecer: (d, a) => { d.quando = { tipo: 'fato', fatos: copia(a.fatos ?? []) }; },
-  no_horario: (d, a) => { d.quando = { tipo: 'horario', hora: a.hora, ...queVieram(a, ['dias']) }; if (d.olhar) delete d.olhar.so_do_fato; },
+  no_horario: (d, a) => { d.quando = { tipo: 'horario', hora: a.hora, ...queVieram(a, ['mais_horas', 'dias', 'dias_do_mes']) }; if (d.olhar) delete d.olhar.so_do_fato; },
   olhar_dados: (d, a) => {
     if (d.olhar?.fonte !== a.fonte) d.se = null;
     d.olhar = { fonte: a.fonte, ...queVieram(a, ['periodo', 'recorte', 'so_do_fato']) };
@@ -47,10 +47,10 @@ export const OPERACOES_DA_AUTOMACAO = Object.freeze({
 export const ALTERACOES_DA_AUTOMACAO = Object.freeze([
   { op: 'definir_dados', descricao: 'Muda nome e descrição', exemplo: { dados: { nome: 'Contas que vencem', descricao: 'Avisa três dias antes' } } },
   { op: 'quando_acontecer', descricao: 'Roda a cada fato novo destes tipos', exemplo: { fatos: ['estoque.saida_confirmada'] } },
-  { op: 'no_horario', descricao: 'Roda nesta hora (0 a 23, no fuso da fazenda); dias da semana de 1 (segunda) a 7 (domingo), ou todos', exemplo: { hora: 7, dias: [1, 2, 3, 4, 5] } },
+  { op: 'no_horario', descricao: 'Roda nesta hora (0 a 23, no fuso da fazenda); dias da semana de 1 (segunda) a 7 (domingo), ou todos. `mais_horas`: outras horas do mesmo dia, depois da primeira. `dias_do_mes`: no lugar dos dias da semana, de 1 a 31 (31 é sempre o último)', exemplo: { hora: 7, dias: [1, 2, 3, 4, 5] } },
   { op: 'olhar_dados', descricao: 'Escolhe a lista de dados. Com so_do_fato, olha só o registro que o fato criou ou mudou. Trocar de lista apaga a condição', exemplo: { fonte: 'financeiro.titulos', periodo: { tipo: 'proximos_dias', dias: 3 } } },
   { op: 'olhar_indicador', descricao: 'Escolhe um indicador; a condição usa valor, anterior e variacao (%)', exemplo: { indicador: 'rebanho.mortalidade', periodo: { tipo: 'mes_atual' } } },
-  { op: 'olhar_so_o_fato', descricao: 'Não olha dados: avisa o resumo do que aconteceu', exemplo: {} },
+  { op: 'olhar_so_o_fato', descricao: 'Não olha dados: no fato, avisa o resumo do que aconteceu; no horário, é um lembrete, ou o lançamento que se repete', exemplo: {} },
   { op: 'agrupar', descricao: 'Junta as linhas por campos e faz contas (soma, media, minimo, maximo, contagem, contagem_distinta); campos nulo desfaz', exemplo: { campos: ['produto', 'local', 'unidade'], contas: [{ id: 'saldo_total', nome: 'Saldo', conta: 'soma', campo: 'quantidade' }] } },
   { op: 'definir_condicao', descricao: 'O SE, sobre os campos do que ela olha: regras { campo, op, valor } em grupos e, ou, nao', exemplo: { condicao: { e: [{ campo: 'direcao', op: 'igual', valor: 'PAGAR' }, { campo: 'situacao', op: 'em', valor: ['ABERTO', 'PARCIAL'] }] } } },
   { op: 'avisar', descricao: 'Cria ou muda um aviso interno. {campo} no texto vira o valor. juntar = um aviso só com a lista; para.quem: quem_ve (todos que podem ver os dados), eu ou pessoas', exemplo: { aviso: { titulo: 'Contas que vencem em 3 dias', texto: '{parceiro}: {saldo} em {vencimento}', categoria: 'financeiro', prioridade: 'alta', juntar: true, para: { quem: 'quem_ve' } } } },
