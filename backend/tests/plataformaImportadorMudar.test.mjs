@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 
 import { camposDoProduto } from '../../tests/apoio/definicoesDeTeste.js';
 import { criarApp, encerrar, limparBanco } from './helpers.mjs';
-import { CHAVE, cenarioDoStudio, certo, op, prisma } from './makStudioApoio.mjs';
+import { CHAVE, cenarioDoStudio, certo, linha, op, prisma } from './makStudioApoio.mjs';
 
 let app; let A; let chamar; let criar; let publicar; let tipo;
 const base = '/plataforma/importacoes';
@@ -18,15 +18,16 @@ const enviar = async (destino, linhas, token = A.admin) => { const r = await cha
 const ligar = async ({ importacao, sugestao }, mapa = {}, token = A.admin) => certo(await chamar(token, 'PUT', `${base}/${importacao.id}/correspondencia`, {
   empresa_id: A.empresa.id, aba: sugestao.aba, cabecalho: sugestao.cabecalho, colunas: sugestao.colunas.filter((c) => c.sugestao.campo).map((c) => ({ coluna: c.coluna, campo: c.sugestao.campo })), atualizar: true, ...mapa,
 }));
-const conferir = async (destino, linhas, mapa) => {
-  const e = await enviar(destino, linhas);
-  const c = await ligar(e, mapa);
+const conferir = async (destino, linhas, mapa, token = A.admin) => {
+  const e = await enviar(destino, linhas, token);
+  const c = await ligar(e, mapa, token);
   assert.ok(c.ok, JSON.stringify(c.problemas));
   const { importacao: { id } } = e;
-  const { importacao } = certo(await chamar(A.admin, 'POST', `${base}/${id}/simular`, { empresa_id: A.empresa.id }));
-  return { id, importacao, linhas: certo(await chamar(A.admin, 'GET', `${base}/${id}/linhas?empresa_id=${A.empresa.id}`)).linhas };
+  const { importacao } = certo(await chamar(token, 'POST', `${base}/${id}/simular`, { empresa_id: A.empresa.id }));
+  return { id, importacao, linhas: certo(await chamar(token, 'GET', `${base}/${id}/linhas?empresa_id=${A.empresa.id}`)).linhas };
 };
-const gravar = async ({ id, importacao }) => certo(await chamar(A.admin, 'POST', `${base}/${id}/gravar`, { empresa_id: A.empresa.id, simulacao: importacao.simulacao.digest, confirmo: true }));
+const pedirGravar = ({ id, importacao }, token = A.admin) => chamar(token, 'POST', `${base}/${id}/gravar`, { empresa_id: A.empresa.id, simulacao: importacao.simulacao.digest, confirmo: true });
+const gravar = async (r, token) => certo(await pedirGravar(r, token));
 const resumo = (l) => l.map((x) => [x.numero, x.situacao, [...x.motivos, ...x.avisos][0]?.codigo ?? null]);
 const produto = (dados) => prisma().produto.create({ data: { cliente_id: A.c, empresa_id: A.empresa.id, numero_produto: randomUUID().slice(0, 12), unidade_medida: 'KG', ...dados } });
 
@@ -84,6 +85,33 @@ describe('produtos', () => {
     assert.deepEqual([c.ok, c.problemas[0].codigo, c.problemas[0].mensagem], [false, 'CAMPO_OBRIGATORIO', 'para achar os que já existem, falta dizer qual coluna é "Nome do produto" ou "Código de barras"']);
   });
 
+  test('o valor para todas as linhas é só de quem nasce, e não serve para achar quem já existe', async () => {
+    const [sal, novo] = [nome('SAL'), nome('NOVO')];
+    await prisma().categoria.create({ data: { cliente_id: A.c, numero_categoria: '2', nome: 'Geral' } });
+    const p = await produto({ nome_produto: sal, categoria: 'Nutrição' });
+    const r = await conferir('produtos', ['Produto;Categoria;Observações', `${sal};;mudou`, `${novo};;nasceu`], { padroes: { categoria: 'Geral', unidade_medida: 'KG' } });
+    assert.deepEqual(resumo(r.linhas).map((l) => l[1]), ['PRONTA', 'PRONTA'], JSON.stringify(r.linhas));
+    await gravar(r);
+    const depois = await prisma().produto.findUnique({ where: { id: p.id } });
+    assert.deepEqual([depois.categoria, depois.observacoes], ['Nutrição', 'mudou']);
+    assert.equal((await prisma().produto.findFirst({ where: { cliente_id: A.c, nome_produto: novo } })).categoria, 'Geral');
+    const c = await ligar(await enviar('produtos', ['Categoria', 'Nutrição']), { padroes: { nome_produto: sal } });
+    assert.deepEqual([c.ok, c.problemas[0].codigo], [false, 'CAMPO_OBRIGATORIO']);
+  });
+
+  test('quem só cria não grava a planilha que muda: nada vira cadastro novo', async () => {
+    const velho = nome('VELHO');
+    const codigo = String(7900000000000 + Math.floor(Math.random() * 1e6));
+    await produto({ nome_produto: velho, codigo_barras: codigo });
+    const r = await conferir('produtos', ['Produto;EAN;Unidade', `${nome('CERTO')};${codigo};KG`]);
+    const soCria = await A.pessoa([{ modulo_id: 'suporte-mapa', tela_id: 'sup-produtos', visualizar: true, novo: true }]);
+    const g = await pedirGravar(r, soCria.token);
+    assert.equal(g.status, 403);
+    assert.match(g.corpo.message, /você não pode editá-los/);
+    assert.equal(await prisma().produto.count({ where: { cliente_id: A.c, codigo_barras: codigo } }), 1);
+    assert.equal((await gravar(r)).gravadas, 1);
+  });
+
   test('o cadastro trocou de nome depois da conferência: a linha é recusada, e nada muda', async () => {
     const [a, b] = [nome('AZUL'), nome('BRANCO')];
     const p = await produto({ nome_produto: a, observacoes: 'antes' });
@@ -105,6 +133,21 @@ describe('produtos', () => {
     await gravar(r);
     const { extras } = await prisma().produto.findFirst({ where: { cliente_id: A.c, nome_produto: sal }, select: { extras: true } });
     assert.deepEqual([extras.c_registro, extras.c_dose], ['MA-1', '3.75']);
+    // O campo que só vale às vezes: a conferência diz o que a mudança faz com ele.
+    const x = await conferir('produtos', ['Produto;Cuidado no uso', `${sal};luvas`]);
+    assert.ok(x.linhas[0].avisos.some((a) => /Cuidado no uso: não vale para este registro/.test(a.mensagem)), JSON.stringify(x.linhas));
+  });
+
+  test('campo que a pessoa não vê não impede a mudança dela, e continua guardado', async () => {
+    const sal = nome('SAL');
+    const criado = await chamar(A.admin, 'POST', '/produtos', { id: randomUUID(), empresa_id: A.empresa.id, nome_produto: sal, unidade_medida: 'KG', extras: { c_registro: 'MA-1', c_dose: '2', c_custo: '10' }, extras_versao: 1 });
+    assert.ok(criado.status < 300, JSON.stringify(criado.corpo));
+    const p = await A.pessoa([{ modulo_id: 'suporte-mapa', tela_id: 'sup-produtos', visualizar: true, novo: true, editar: true, salvar: true }]);
+    const r = await conferir('produtos', ['Produto;Dose por hectare', `${sal};3`], {}, p.token);
+    assert.deepEqual([r.linhas[0].situacao, r.importacao.simulacao.ensaio.recusadas], ['PRONTA', 0], JSON.stringify(r.linhas));
+    assert.equal((await gravar(r, p.token)).gravadas, 1);
+    const { extras } = await prisma().produto.findFirst({ where: { cliente_id: A.c, nome_produto: sal }, select: { extras: true } });
+    assert.deepEqual([Number(extras.c_dose), Number(extras.c_custo)], [3, 10]);
   });
 });
 
@@ -118,6 +161,13 @@ describe('os outros cadastros', () => {
     const d = await prisma().fornecedor.findUnique({ where: { id: p.id } });
     assert.deepEqual([d.tipos, d.cidade, d.tipo_pessoa], [['fornecedor', 'cliente'], 'Sinop', 'Física']);
     assert.ok(d.telefone);
+  });
+
+  test('parceiro antigo sem papel vale como fornecedor, e continua sendo', async () => {
+    const ze = nome('ANTIGO');
+    const p = await prisma().fornecedor.create({ data: { cliente_id: A.c, empresa_id: A.empresa.id, numero_cadastro: randomUUID().slice(0, 10), nome: ze, tipo_pessoa: 'Física', tipos: [] } });
+    await gravar(await conferir('parceiros', ['Nome;Papel', `${ze};Cliente`]));
+    assert.deepEqual((await prisma().fornecedor.findUnique({ where: { id: p.id } })).tipos, ['fornecedor', 'cliente']);
   });
 
   test('máquinas: acha pela placa, e o medidor e a compra não mudam por cima', async () => {
@@ -163,5 +213,47 @@ describe('módulo criado', () => {
     const destinos = certo(await chamar(A.admin, 'GET', `${base}/destinos?empresa_id=${A.empresa.id}`)).destinos;
     assert.deepEqual(destinos.find((d) => d.id === destino).muda, { identifica: ['c_nome'] });
     assert.deepEqual(destinos.find((d) => d.id === 'produtos').muda, { identifica: ['nome_produto', 'codigo_barras'] });
+  });
+
+  test('campo escondido, campo que só vale às vezes, registro confirmado e linha que não muda nada', async () => {
+    const m = await paraTodos({
+      formato: 1, tipo: 'modulo', nome: 'Quadra', nome_plural: 'Quadras', categoria: 'operacao', icone: 'patrimonio', titulo: ['c_nome'], grupos_acesso: [{ id: 'g_custo', nome: 'Custos' }], fluxo: { confirmacao: true },
+      campos: [
+        { id: 'c_nome', tipo: 'texto_curto', rotulo: 'Nome', obrigatorio: true }, { id: 'c_irrigado', tipo: 'sim_nao', rotulo: 'Irrigado' },
+        { id: 'c_vazao', tipo: 'inteiro', rotulo: 'Vazão', visivel_se: { campo: 'c_irrigado', op: 'igual', valor: true } }, { id: 'c_custo', tipo: 'monetario', rotulo: 'Custo secreto', grupo_acesso: 'g_custo' },
+      ],
+    });
+    const registro = async (valores) => { const id = randomUUID(); const r = await chamar(A.admin, 'POST', '/studio/registros', { operation_id: op(), modulo_id: m.id, versao_definicao: 1, empresa_id: A.empresa.id, ambiente: 'real', registro_id: id, acao: 'criar', valores }); assert.equal(r.status, 201, JSON.stringify(r.corpo)); return id; };
+    const [um, dois, tres, quatro] = [await registro({ c_nome: 'Um', c_irrigado: true, c_vazao: 30, c_custo: '99' }), await registro({ c_nome: 'Dois', c_irrigado: false }), await registro({ c_nome: 'Três' }), await registro({ c_nome: 'Quatro', c_irrigado: false })];
+    await prisma().registroStudio.update({ where: { cliente_id_id: { cliente_id: A.c, id: tres } }, data: { situacao: 'confirmado' } });
+    const p = await A.pessoa([linha(`studio:${m.id}`, ['visualizar', 'novo', 'importar', 'editar'])]);
+    const r = await conferir(`m_${m.id}`, ['Nome;Irrigado;Vazão', 'Um;Não;', 'Dois;;40', 'Três;Sim;', 'Quatro;Não;'], {}, p.token);
+    assert.deepEqual(r.linhas.map((l) => l.situacao), ['PRONTA', 'PRONTA', 'ERRO', 'PRONTA'], JSON.stringify(r.linhas));
+    const ditos = r.linhas.map((l) => [...l.motivos, ...l.avisos].map((a) => a.mensagem).join(' | '));
+    assert.match(ditos[0], /Vazão: deixa de valer com esta mudança/);
+    assert.match(ditos[1], /Vazão: não vale para este registro/);
+    assert.match(ditos[2], /já foi confirmado e não muda mais/);
+    assert.doesNotMatch(ditos.join(), /Custo secreto/);
+    assert.equal(r.importacao.simulacao.ensaio.recusadas, 0);
+    const g = await gravar(r, p.token);
+    assert.deepEqual([g.gravadas, g.recusadas, g.importacao.relatorio.atualizadas, g.importacao.relatorio.iguais], [3, 0, 3, 1], JSON.stringify(g));
+    const de = async (id) => (await prisma().registroStudio.findUnique({ where: { cliente_id_id: { cliente_id: A.c, id } } }));
+    const primeiro = await de(um);
+    assert.deepEqual([primeiro.valores.c_irrigado, primeiro.valores.c_vazao ?? null, Number(primeiro.valores.c_custo)], [false, null, 99]);
+    assert.deepEqual([(await de(dois)).valores.c_vazao ?? null, (await de(quatro)).versao], [null, 1]);
+  });
+
+  test('o servidor caiu depois de mudar e antes de marcar a linha: repetir reconhece, e não recusa', async () => {
+    const m = await paraTodos({ formato: 1, tipo: 'modulo', nome: 'Rampa', nome_plural: 'Rampas', categoria: 'operacao', icone: 'patrimonio', titulo: ['c_nome'], grupos_acesso: [], campos: [{ id: 'c_nome', tipo: 'texto_curto', rotulo: 'Nome', obrigatorio: true }, { id: 'c_nota', tipo: 'texto_curto', rotulo: 'Nota' }] });
+    const id = randomUUID();
+    assert.equal((await chamar(A.admin, 'POST', '/studio/registros', { operation_id: op(), modulo_id: m.id, versao_definicao: 1, empresa_id: A.empresa.id, ambiente: 'real', registro_id: id, acao: 'criar', valores: { c_nome: 'Rampa 1' } })).status, 201);
+    const r = await conferir(`m_${m.id}`, ['Nome;Nota', 'Rampa 1;nova']);
+    const l = await prisma().importacaoLinha.findFirst({ where: { importacao_id: r.id, situacao: 'PRONTA' } });
+    await gravar(r);
+    await prisma().importacao.updateMany({ where: { id: r.id }, data: { situacao: 'GRAVANDO', concluida_em: null } });
+    await prisma().importacaoLinha.updateMany({ where: { id: l.id }, data: { situacao: 'PRONTA', registro_id: null, gravada_em: null, tentativas: 0, corpo: l.corpo } });
+    const g = await gravar(r);
+    assert.deepEqual([g.gravadas, g.recusadas, g.terminou], [1, 0, true], JSON.stringify(g));
+    assert.equal((await prisma().registroStudio.findUnique({ where: { cliente_id_id: { cliente_id: A.c, id } } })).versao, 2);
   });
 });

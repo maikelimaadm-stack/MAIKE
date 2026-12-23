@@ -60,6 +60,8 @@ export const criarImportador = (porta) => {
     return { i, d };
   };
 
+  /** A correspondência muda cadastros: quem confere ou grava tem de poder editar, senão a linha viraria cadastro novo. @param {any} i @param {any} d */
+  const exigirEditar = (i, d) => { if (i.correspondencia?.atualizar && !d.mudar) throw recusa('SEM_PERMISSAO', 'esta planilha muda cadastros que já existem, e você não pode editá-los', null, { especie: 'proibido' }); };
   /** Vencida, só se cancela. @param {any} i */
   const exigirNoPrazo = (i) => { if (aberta(i) && venceEm(i) <= new Date()) throw recusa('IMPORTACAO_VENCIDA', `esta importação tem mais de ${DIAS_ABERTA} dias; cancele e envie a planilha de novo`, null, { especie: 'conflito' }); };
 
@@ -73,7 +75,7 @@ export const criarImportador = (porta) => {
       arquivo: { nome: i.arquivo_nome, formato: i.arquivo_formato, bytes: i.arquivo_bytes }, abas: i.abas, avisos: i.avisos,
       aba: i.aba, cabecalho: i.cabecalho, correspondencia: i.correspondencia,
       simulacao: i.simulacao ? { ...i.simulacao, digest: i.simulacao_digest, em: iso(i.simulada_em) } : null,
-      relatorio: { linhas: total, gravadas: n.GRAVADA ?? 0, ...(contadas.atualizadas ? { atualizadas: contadas.atualizadas } : {}), repetidas: n.DUPLICADA ?? 0, com_erro: n.ERRO ?? 0, recusadas: n.RECUSADA ?? 0, puladas: n.PULADA ?? 0, por_gravar: n.PRONTA ?? 0, motivos, avisos: i.simulacao?.avisos ?? [] },
+      relatorio: { linhas: total, gravadas: n.GRAVADA ?? 0, ...(contadas.atualizadas ? { atualizadas: contadas.atualizadas, iguais: contadas.iguais } : {}), repetidas: n.DUPLICADA ?? 0, com_erro: n.ERRO ?? 0, recusadas: n.RECUSADA ?? 0, puladas: n.PULADA ?? 0, por_gravar: n.PRONTA ?? 0, motivos, avisos: i.simulacao?.avisos ?? [] },
       vence_em: aberta(i) ? iso(venceEm(i)) : null, vencida: aberta(i) && venceEm(i) <= new Date(),
       criado_por: i.criado_por, criado_em: iso(i.createdAt), confirmado_por: i.confirmado_por, confirmado_em: iso(i.confirmado_em), concluida_em: iso(i.concluida_em),
     };
@@ -104,7 +106,7 @@ export const criarImportador = (porta) => {
   };
 
   return {
-    abrir, exigirNoPrazo, publica, destinoDe, destinosDe,
+    abrir, exigirNoPrazo, exigirEditar, publica, destinoDe, destinosDe,
     destinos: async (/** @type {any} */ contexto, /** @type {any} */ pessoa, /** @type {string} */ empresaId) => ({ destinos: (await destinosDe(contexto, pessoa, empresaId)).map((d) => destinoPublico(d)), limites: { bytes: LIMITES.bytes, linhas: LIMITES.linhas, colunas: LIMITES.colunas, abas: LIMITES.abas } }),
 
     /** @param {any} contexto @param {any} pessoa @param {string} empresaId @param {{ destino: string, nome: string, conteudo: string, separador?: string|null, operation_id: string }} p */
@@ -166,6 +168,7 @@ export const criarImportador = (porta) => {
       const { i, d } = await abrir(contexto, pessoa, empresaId, id);
       exigirNoPrazo(i);
       if (!['MAPEADA', 'SIMULADA'].includes(i.situacao)) throw recusa(i.situacao === 'LIDA' ? 'FALTA_CORRESPONDENCIA' : 'IMPORTACAO_FECHADA', i.situacao === 'LIDA' ? 'confirme antes a correspondência das colunas' : 'esta importação já começou a gravar ou terminou', null, { especie: 'conflito' });
+      exigirEditar(i, d);
       const guardadas = await base.banco.celulas(i, i.aba);
       const { linhas, nao_cadastrados: faltando } = conferirLinhas({
         linhas: guardadas, cabecalho: i.cabecalho, mapa: i.correspondencia, destino: d, validar,

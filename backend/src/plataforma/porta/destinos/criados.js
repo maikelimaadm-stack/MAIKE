@@ -8,8 +8,9 @@ import { chaveDoTexto } from '../../../../../compartilhado/plataforma/importador
 import { agoraDoServidor } from '../../../modules/rebanhoLedger/rebanhoLedgerTempo.js';
 import { lerAcesso } from '../acesso.js';
 import { PREFIXO_DOS_EXTRAS, extensaoEmUso, extrasGuardados } from '../camposExtras.js';
+import { SITUACOES_DA_ACAO } from '../../../../../compartilhado/makStudio/tela.js';
 import { modulosDe } from '../leiturasStudio.js';
-import { CRIAR_REGISTRO, MUDAR_REGISTRO, TETO_DE_REGISTROS, colunasDe, linhaDoStudio, listasDe, valorParaComparar, valoresLidos } from './camposDoStudio.js';
+import { CRIAR_REGISTRO, MUDAR_REGISTRO, TETO_DE_REGISTROS, colunasDe, jaTem, linhaDoStudio, listasDe, mudancaDoStudio, valorParaComparar, valoresLidos } from './camposDoStudio.js';
 import { osQueExistem, porChave } from './comum.js';
 
 /** @typedef {import('../../importador/contratoDestino.js').Destino} Destino */
@@ -36,6 +37,8 @@ const chaveDosDados = (campos, valores, fora) => {
 class JaGravados extends Map {
   /** @param {any[]} campos @param {any[]} registros @param {ReturnType<typeof porChave>} nomes @param {(r: any) => string} rotulo */
   constructor(campos, registros, nomes, rotulo) { super(nomes); Object.assign(this, { campos, registros, rotulo, feitos: new Set() }); }
+  /** Um dos registros lidos, pelo id. @param {string} id */
+  registro(id) { const eu = /** @type {any} */ (this); eu.porId ??= new Map(eu.registros.map((/** @type {any} */ r) => [r.id, r])); return eu.porId.get(id); }
   /** @param {string} chave */
   get(chave) {
     const { campos, registros, rotulo, feitos } = /** @type {any} */ (this);
@@ -51,18 +54,26 @@ class JaGravados extends Map {
 
 /**
  * O registro que já existe, com o que a planilha traz por cima (D-PROD-806): o comando de alterar da tela, na versão em que ele está agora.
- * @param {{ id: string, versao: number, documento: any }} m @param {any[]} campos os que vêm da planilha
+ * @param {{ id: string, versao: number, documento: any }} m @param {any[]} campos os que vêm da planilha @param {{ grupos: any, usuario: any }} pessoa
  */
-const mudarRegistro = ({ id, versao, documento: doc }, campos) => {
+const mudarRegistro = ({ id, versao, documento: doc }, campos, { grupos, usuario }) => {
   const titulo = (doc.titulo ?? []).filter((/** @type {string} */ c) => campos.some((x) => x.id === c));
+  const semOTitulo = (/** @type {Record<string, any>} */ valores) => Object.fromEntries(Object.entries(valores).filter(([c]) => !titulo.includes(c)));
   return {
     op: MUDAR_REGISTRO, identifica: titulo,
+    conferir: (/** @type {any} */ { valores }, /** @type {string} */ alvo, /** @type {any} */ contexto, /** @type {any} */ existentes) => {
+      const atual = existentes.registro(alvo);
+      if (!SITUACOES_DA_ACAO.alterar.includes(atual.situacao)) return { erros: [{ campo: null, codigo: 'NAO_MUDA_MAIS', mensagem: atual.situacao === 'confirmado' ? 'este registro já foi confirmado e não muda mais' : 'este registro espera aprovação e não pode mudar agora' }] };
+      const novos = semOTitulo(valores);
+      return jaTem(doc, novos, atual.valores ?? {}) ? {} : mudancaDoStudio(doc, novos, atual.valores ?? {}, { grupos, usuario, hoje: contexto.hoje, agora: contexto.agora, fuso: contexto.fuso });
+    },
     montar: (/** @type {Record<string, any>} */ v, /** @type {any} */ { fuso }) => { const { valores, erros } = valoresLidos(doc, v, fuso); return { corpo: { modulo_id: id, versao_definicao: versao, valores }, erros }; },
     pedido: async (/** @type {any} */ db, /** @type {any} */ { clienteId, empresaId }, /** @type {any} */ { alvo, corpo, recibo }) => {
       const agora = await db.registroStudio.findFirst({ where: { cliente_id: clienteId, id: alvo, definicao_id: id, empresa_id: empresaId, ambiente: 'real', excluido_em: null }, select: { versao: true, valores: true } });
       if (!agora) return null;
-      const novos = Object.entries(corpo.valores).filter(([c]) => !titulo.includes(c));
-      return novos.length ? { operation_id: recibo, acao: 'alterar', ambiente: 'real', empresa_id: empresaId, modulo_id: id, versao_definicao: corpo.versao_definicao, registro_id: alvo, versao_registro: agora.versao, valores: { ...agora.valores, ...Object.fromEntries(novos) } } : {};
+      // Só o que muda vai no pedido: o resto o comando mantém. Já igual (a queda foi depois de gravar), não há o que mandar.
+      const novos = semOTitulo(corpo.valores);
+      return !jaTem(doc, novos, agora.valores ?? {}) ? { operation_id: recibo, acao: 'alterar', ambiente: 'real', empresa_id: empresaId, modulo_id: id, versao_definicao: corpo.versao_definicao, registro_id: alvo, versao_registro: agora.versao, valores: novos } : {};
     },
   };
 };
@@ -90,12 +101,12 @@ const destinoDoModulo = (m, { acesso, pessoa, empresaId, modulos }) => {
     ...(doc.fluxo?.confirmacao === true ? { depois: 'os registros entram abertos, para alguém confirmar' } : {}),
     listas: (/** @type {any} */ db) => listasDe(db, camposVivos(doc).filter((c) => daPlanilha.has(c.id)), { pessoa, empresaId, modulos }),
     existentes: async (/** @type {any} */ db, /** @type {any} */ _onde, /** @type {ReadonlySet<string>} */ desta = new Set()) => {
-      const registros = (await db.registroStudio.findMany({ where: { cliente_id: pessoa.clienteId, definicao_id: m.id, empresa_id: empresaId, ambiente: 'real', excluido_em: null, situacao: { not: 'cancelado' } }, select: { id: true, numero: true, valores: true }, orderBy: { numero: 'desc' }, take: TETO_DE_REGISTROS })).filter((/** @type {any} */ r) => !desta.has(r.id));
+      const registros = (await db.registroStudio.findMany({ where: { cliente_id: pessoa.clienteId, definicao_id: m.id, empresa_id: empresaId, ambiente: 'real', excluido_em: null, situacao: { not: 'cancelado' } }, select: { id: true, numero: true, situacao: true, valores: true }, orderBy: { numero: 'desc' }, take: TETO_DE_REGISTROS })).filter((/** @type {any} */ r) => !desta.has(r.id));
       return new JaGravados(comparaveis, registros, porChave(registros, peloNome, rotulo), rotulo);
     },
     gravados: (/** @type {any} */ db, /** @type {any} */ onde, /** @type {string[]} */ recibos) => osQueExistem(db.registroStudio, onde, recibos),
     chaves,
-    ...(temNome && acesso.acoesDoModulo(m.id).includes('editar') ? { mudar: mudarRegistro(m, comparaveis) } : {}),
+    ...(temNome && acesso.acoesDoModulo(m.id).includes('editar') ? { mudar: mudarRegistro(m, comparaveis, { grupos, usuario: acesso.usuario }) } : {}),
     montar: (/** @type {Record<string, any>} */ v, /** @type {any} */ contexto) => {
       const { valores, erros, avisos } = linhaDoStudio(doc, v, { grupos, hoje: contexto.hoje, agora: contexto.agora, fuso: contexto.fuso, usuario: acesso.usuario });
       return { corpo: { modulo_id: m.id, versao_definicao: m.versao, valores }, erros, avisos };
@@ -110,6 +121,7 @@ const comCamposCriados = (d, x, { pessoa, empresaId, modulos }) => {
   const doc = x.atual.documento;
   const { campos, fora, impede, escondidos } = colunasDe(doc, x.grupos, DO_CADASTRO);
   const daPlanilha = new Set(campos.map((c) => c.id));
+  const depende = camposVivos(doc).some((c) => c.visivel_se !== undefined);
   /** O que é campo criado e o que é do cadastro. @param {Record<string, any>} v */
   const repartir = (v) => {
     const [criados, doSistema] = [/** @type {Record<string, any>} */ ({}), /** @type {Record<string, any>} */ ({})];
@@ -137,12 +149,14 @@ const comCamposCriados = (d, x, { pessoa, empresaId, modulos }) => {
         const e = valoresLidos(doc, criados, contexto.fuso);
         return { ...r, corpo: { ...r.corpo, ...(Object.keys(e.valores).length ? { extras: e.valores, extras_versao: x.atual.numero } : {}) }, erros: [...(r.erros ?? []), ...e.erros.map((y) => ({ ...y, campo: y.campo && `${DO_CADASTRO}${y.campo}` }))] };
       },
-      // Os outros campos a mais que o cadastro já tem seguem como estão.
-      pedido: async (/** @type {any} */ db, /** @type {any} */ onde, /** @type {any} */ linha) => {
-        const p = await d.mudar.pedido(db, onde, linha);
-        return p?.extras ? { ...p, extras: { ...await extrasGuardados(db, /** @type {any} */ (d.cadastro), onde.clienteId, linha.alvo), ...p.extras } } : p;
-      },
+      ...(depende ? { conferir: (/** @type {any} */ corpo, /** @type {string} */ alvo, /** @type {any} */ contexto, /** @type {any} */ existentes) => {
+        if (!corpo.extras) return {};
+        const r = mudancaDoStudio(doc, corpo.extras, existentes.extras?.get(alvo) ?? {}, { grupos: x.grupos, usuario: x.acesso.usuario, hoje: contexto.dia, agora: contexto.agora, fuso: contexto.fuso });
+        return { ...r, erros: r.erros.map((y) => ({ ...y, campo: y.campo && `${DO_CADASTRO}${y.campo}` })) };
+      } } : {}),
     } } : {}),
+    // Campo que só vale às vezes: para dizer o que a mudança faz, é preciso o que o cadastro já tem.
+    ...(d.mudar && depende ? { existentes: async (/** @type {any} */ db, /** @type {any} */ onde, /** @type {ReadonlySet<string>|undefined} */ desta) => Object.assign(await d.existentes(db, onde, desta), { extras: await extrasGuardados(db, /** @type {any} */ (d.cadastro), onde) }) } : {}),
     campoDaRota: (/** @type {string} */ campo) => `${DO_CADASTRO}${campo}`,
     paraComparar: sem('extras_versao'),
   });

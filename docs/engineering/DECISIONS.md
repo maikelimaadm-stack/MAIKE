@@ -17742,10 +17742,12 @@ Sem migração.
 
 - **O que muda:** a correspondência aceita `atualizar`. A linha que acha o cadastro dela passa a mudá-lo; a que não acha entra como nova, se tiver tudo o que é obrigatório. Sem marcar, nada muda: o que já existe continua de fora.
 - **Quem é quem:** primeiro o código, o documento ou o nome igual; sem nenhum, o único com o mesmo nome a menos de acento e maiúscula. Mais de um cadastro que serve, a linha fica de fora e diz por quê.
-- **Só o que a planilha traz:** coluna que não veio e célula vazia não mexem em nada. O valor padrão de quem é novo (o tipo do setor, o "sem medidor") não entra por cima. O nome só troca quando o cadastro foi achado por outra coisa.
+- **Só o que a planilha traz:** coluna que não veio e célula vazia não mexem em nada. O valor padrão de quem é novo (o tipo do setor, o "sem medidor") não entra por cima, nem o "valor para todas as linhas", que também não serve para achar quem já existe. O nome só troca quando o cadastro foi achado por outra coisa.
 - **O que não se troca:** a leitura do medidor e a compra da máquina, que têm história; o papel do parceiro se soma ao que ele já tem; os campos criados que a planilha não traz ficam.
 - **Como grava:** pela rota de editar da tela, com a permissão, a trilha e as regras dela. Num módulo criado, pelo comando de alterar, na versão em que o registro está.
 - **O que a pessoa viu é o que muda:** o cadastro escolhido entra na impressão da conferência. Se na hora de gravar ele não for mais o mesmo, a linha é recusada.
+- **Num módulo criado, a conferência já diz** o registro que não muda mais (confirmado, ou à espera de aprovação), o valor que não vale para ele e o campo que deixa de valer com a mudança. Só vai no pedido o que muda, e por isso o campo que a pessoa não vê não impede a mudança dela.
+- **Já igual:** a linha que não muda nada conta à parte (`iguais`), e a que gravou antes de o servidor cair é reconhecida assim.
 - **Módulo criado** só entra quando o registro tem nome próprio; num controle por data, dois dias iguais não são o mesmo registro.
-- **R10:** quem não pode editar o cadastro não recebe a opção, e a rota recusaria. **Reversão:** reverter o commit; o que já mudou fica, com o antes na trilha.
+- **R10:** quem não pode editar o cadastro não recebe a opção, e não confere nem grava a planilha que outra pessoa preparou: a linha nunca vira cadastro novo. **Reversão:** reverter o commit; o que já mudou fica, com o antes na trilha.
 - **Testes:** `plataformaImportadorMudar`, contra PostgreSQL.

@@ -76,9 +76,10 @@ export const importacoesNoBanco = Object.freeze({
        WHERE l.cliente_id = ${i.cliente_id} AND l.importacao_id = ${i.id} AND l.aba = ${i.aba} AND l.numero > ${i.cabecalho}
        GROUP BY 1, 2, 3 ORDER BY 4 DESC, 1, 2, 3 LIMIT 30`));
     // A linha nova vira o registro do próprio recibo; a que mudou guarda o do cadastro que já existia.
-    const [{ atualizadas }] = i.correspondencia?.atualizar ? /** @type {any[]} */ (await db.$queryRaw(Prisma.sql`
-      SELECT count(*)::int AS atualizadas FROM "ImportacaoLinha" WHERE cliente_id = ${i.cliente_id} AND importacao_id = ${i.id} AND aba = ${i.aba} AND situacao = 'GRAVADA' AND registro_id IS DISTINCT FROM recibo::text`)) : [{ atualizadas: 0 }];
-    return { por_situacao: Object.fromEntries(grupos.map((g) => [g.situacao, g._count._all])), motivos, atualizadas };
+    const [mudadas] = i.correspondencia?.atualizar ? /** @type {any[]} */ (await db.$queryRaw(Prisma.sql`
+      SELECT count(*)::int AS atualizadas, count(*) FILTER (WHERE avisos @> '[{"codigo":"JA_IGUAL"}]'::jsonb)::int AS iguais
+        FROM "ImportacaoLinha" WHERE cliente_id = ${i.cliente_id} AND importacao_id = ${i.id} AND aba = ${i.aba} AND situacao = 'GRAVADA' AND registro_id IS DISTINCT FROM recibo::text`)) : [{ atualizadas: 0, iguais: 0 }];
+    return { por_situacao: Object.fromEntries(grupos.map((g) => [g.situacao, g._count._all])), motivos, ...mudadas };
   },
 
   /** O mesmo de uma página do histórico, numa consulta só e sem os motivos. @param {{ clienteId: string }} pessoa @param {string[]} ids @returns {Promise<Map<string, Record<string, number>>>} */

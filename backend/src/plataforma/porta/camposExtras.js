@@ -152,8 +152,9 @@ export const extrasParaGravar = async (tx, contexto, alvo, entrada, { id = null,
   }
 };
 
-/** O que o cadastro já guarda nos campos a mais, para somar em vez de trocar. @param {any} db @param {CadastroComExtras} alvo @param {string} clienteId @param {string} id @returns {Promise<Record<string, any>>} */
-export const extrasGuardados = async (db, alvo, clienteId, id) => {
-  const { modelo } = ALVOS[alvo];
-  return (await db[modelo].findFirst({ where: { cliente_id: clienteId, id }, select: { extras: true } }))?.extras ?? {};
+/** O que cada cadastro da fazenda já guarda nos campos a mais, por id. Quem usa decide o que a pessoa pode ver. @param {any} db @param {CadastroComExtras} alvo @param {{ clienteId: string, empresaId: string }} onde @returns {Promise<Map<string, Record<string, any>>>} */
+export const extrasGuardados = async (db, alvo, { clienteId, empresaId }) => {
+  const { modelo, empresa } = ALVOS[alvo];
+  const linhas = await db[modelo].findMany({ where: { cliente_id: clienteId, ...(empresa ? { empresa_id: empresaId } : {}), extras: { not: Prisma.DbNull } }, select: { id: true, extras: true } });
+  return new Map(linhas.map((/** @type {any} */ l) => [l.id, l.extras]));
 };

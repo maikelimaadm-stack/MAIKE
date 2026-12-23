@@ -41,12 +41,17 @@ const pedidoDaLinha = (op, { corpo, recibo, empresaId }) => {
 /** @typedef {{ corpo: any, recibo: string, empresaId: string, clienteId: string, alvo?: string|null }} Linha `alvo`: o cadastro que ela muda, quando não é novo */
 /** O cadastro saiu entre a conferência e a gravação. */
 const SUMIU = Object.freeze({ lancado: false, status: 404, mensagem: 'o cadastro que esta linha mudaria não existe mais', code: null });
+const SEM_EDITAR = Object.freeze({ lancado: false, status: 403, mensagem: 'você não pode editar este cadastro', code: null });
+/** Cada formato de rota sem o que ela exige: na mudança, a versão e a fazenda entram na hora de gravar. @type {WeakMap<object, any>} */
+const semExigir = new WeakMap();
 /**
  * O pedido da linha: criar, ou mudar o que já existe só com o que a planilha traz. `pedido` nulo: o cadastro saiu; vazio: já está igual.
+ * `null`: a linha muda um cadastro, e esta pessoa não pode editar. Nunca vira cadastro novo.
  * @param {import('../importador/contratoDestino.js').Destino} d @param {Linha} linha
  */
 const pedidoDe = async (d, linha) => {
-  if (!linha.alvo || !d.mudar) { const op = portaDoImportador.operacao(d); return { op, ...pedidoDaLinha(op, linha) }; }
+  if (linha.alvo && !d.mudar) return null;
+  if (!linha.alvo) { const op = portaDoImportador.operacao(d); return { op, ...pedidoDaLinha(op, linha) }; }
   const pedido = await d.mudar.pedido(getPrismaClient(), linha, { alvo: linha.alvo, corpo: linha.corpo, recibo: linha.recibo });
   return { op: d.mudar.op, url: urlComId(d.mudar.op.rota.url, linha.alvo), pedido };
 };
@@ -126,12 +131,14 @@ export const portaDoImportador = Object.freeze({
    * Na mudança, o que falta não é erro: o que a rota pede a mais (a versão, a fazenda) entra na hora de gravar.
    */
   validadorDaRota: (request, op, empresaId, { mudar = false } = {}) => {
-    const schema = formatoDaRota(op.rota.metodo, op.rota.url)?.body;
-    if (!schema) return () => [];
+    const daRota = /** @type {any} */ (formatoDaRota(op.rota.metodo, op.rota.url)?.body);
+    if (!daRota) return () => [];
+    if (mudar && !semExigir.has(daRota)) semExigir.set(daRota, Object.fromEntries(Object.entries(daRota).filter(([k]) => !['$id', 'required', 'minProperties'].includes(k))));
+    const schema = mudar ? semExigir.get(daRota) : daRota;
     const validar = /** @type {any} */ (request.compileValidationSchema(schema));
     return (corpo) => {
       const pedido = mudar ? corpo : pedidoDaLinha(op, { corpo, recibo: '00000000-0000-4000-8000-000000000000', empresaId }).pedido;
-      return validar(structuredClone(pedido)) ? [] : (validar.errors ?? []).filter((/** @type {any} */ e) => !mudar || !['required', 'minProperties'].includes(e.keyword)).slice(0, 5).map(emPalavras);
+      return validar(structuredClone(pedido)) ? [] : (validar.errors ?? []).slice(0, 5).map(emPalavras);
     };
   },
 
@@ -142,7 +149,9 @@ export const portaDoImportador = Object.freeze({
    */
   ensaiar: async (d, linha, escreverRota) => {
     try {
-      const { op, url, pedido } = await pedidoDe(d, linha);
+      const p = await pedidoDe(d, linha);
+      if (!p) return { status: SEM_EDITAR.status, mensagem: SEM_EDITAR.mensagem, campo: null };
+      const { op, url, pedido } = p;
       if (!pedido) return { status: SUMIU.status, mensagem: SUMIU.mensagem, campo: null };
       if (!Object.keys(pedido).length) return { status: 200, mensagem: null, campo: null };
       const r = await emEnsaioDesfeito(() => escreverRota(op.rota.metodo, url, pedido), ENSAIO);
@@ -165,9 +174,11 @@ export const portaDoImportador = Object.freeze({
     /** @type {import('./executorDeOperacoes.js').Cota|null} */
     let cota = null;
     try {
-      const { op, url, pedido } = await pedidoDe(d, linha);
+      const p = await pedidoDe(d, linha);
+      if (!p) return { ...SEM_EDITAR, cota };
+      const { op, url, pedido } = p;
       if (!pedido) return { ...SUMIU, cota };
-      if (!Object.keys(pedido).length) return { lancado: true, status: 200, registro: { id: linha.alvo }, cota };
+      if (!Object.keys(pedido).length) return { lancado: true, igual: true, status: 200, registro: { id: linha.alvo }, cota };
       const r = await executarPedido(op, { url, corpo: pedido }, async (...p) => { const x = await escreverRota(...p); cota = x.cota ?? null; return x; });
       return { ...r, ...(linha.alvo && r.lancado ? { registro: { id: linha.alvo } } : {}), cota };
     } catch {

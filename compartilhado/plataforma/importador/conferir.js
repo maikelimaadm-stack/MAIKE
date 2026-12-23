@@ -18,8 +18,9 @@ import { FORMATOS_DE_DATA, FORMATOS_DE_NUMERO, converter, converterPadrao } from
 /**
  * @typedef {{ id: string, nome: string, campos: readonly Campo[], um_destes?: ReadonlyArray<{ campos: readonly string[], mensagem: string }>,
  *   montar: (valores: Record<string, any>, contexto: any, dePadrao?: ReadonlySet<string>) => { corpo: Record<string, any>, erros?: Array<{ campo?: string|null, codigo?: string, mensagem: string }>, avisos?: string[] },
- *   mudar?: { identifica: readonly string[], montar: (valores: Record<string, any>, contexto: any) => { corpo: Record<string, any>, erros?: Array<{ campo?: string|null, codigo?: string, mensagem: string }>, avisos?: string[] } },
- *   chaves: (corpo: Record<string, any>) => ChaveDaLinha[] }} DestinoDaConferencia `mudar`: como a linha muda um cadastro que já existe, só com o que a planilha traz
+ *   mudar?: { identifica: readonly string[], montar: (valores: Record<string, any>, contexto: any) => { corpo: Record<string, any>, erros?: Array<{ campo?: string|null, codigo?: string, mensagem: string }>, avisos?: string[] },
+ *     conferir?: (corpo: Record<string, any>, alvo: string, contexto: any, existentes: Map<string, JaExiste[]>) => { erros?: Array<{ campo?: string|null, codigo?: string, mensagem: string }>, avisos?: string[] } },
+ *   chaves: (corpo: Record<string, any>) => ChaveDaLinha[] }} DestinoDaConferencia `mudar`: como a linha muda um cadastro que já existe, só com o que a planilha traz; `conferir`: o que se diz depois de achar qual é
  * @typedef {{ colunas: Array<{ coluna: number, campo: string, formato?: string|null }>, padroes?: Record<string, string>, gravar_parecidas?: boolean, atualizar?: boolean }} Correspondencia
  */
 
@@ -87,7 +88,7 @@ export const conferirCorrespondencia = (pedida, { destino, colunas, contexto }) 
     // Quem já existe só muda no que a planilha traz: o obrigatório que falta impede a linha nova, na conferência, e não a planilha.
     const identifica = destino.mudar?.identifica ?? [];
     if (!identifica.length) problemas.push({ codigo: 'NAO_ATUALIZA', mensagem: 'este cadastro não aceita mudar os que já existem pela planilha' });
-    else if (!identifica.some(tem)) problemas.push({ codigo: 'CAMPO_OBRIGATORIO', mensagem: `para achar os que já existem, falta dizer qual coluna é ${identifica.map((id) => `"${campos.get(id)?.nome ?? id}"`).join(' ou ')}`, campo: identifica[0] });
+    else if (!identifica.some((id) => usados.campo.has(id))) problemas.push({ codigo: 'CAMPO_OBRIGATORIO', mensagem: `para achar os que já existem, falta dizer qual coluna é ${identifica.map((id) => `"${campos.get(id)?.nome ?? id}"`).join(' ou ')}`, campo: identifica[0] });
   }
   if (!atualizar) for (const c of destino.campos) if (c.obrigatorio && !tem(c.id)) problemas.push({ codigo: 'CAMPO_OBRIGATORIO', mensagem: `falta dizer qual coluna é "${c.nome}", ou um valor para todas as linhas`, campo: c.id });
   if (!atualizar) for (const g of destino.um_destes ?? []) if (!g.campos.some(tem)) problemas.push({ codigo: 'CAMPO_OBRIGATORIO', mensagem: g.mensagem, campo: g.campos[0] });
@@ -148,13 +149,16 @@ export const conferirLinhas = ({ linhas, cabecalho, mapa, destino, contexto, exi
       if (c.valor !== null && c.valor !== undefined && !(Array.isArray(c.valor) && !c.valor.length)) valores[campo.id] = c.valor;
       else if (campo.obrigatorio) (mapa.atualizar ? vazios : r.motivos).push({ codigo: 'VAZIO', mensagem: `${campo.nome}: é obrigatório e está vazio`, campo: campo.id, coluna });
     }
-    const mudando = mapa.atualizar && destino.mudar && !r.motivos.length ? destino.mudar.montar(valores, contexto) : null;
+    // O valor para todas as linhas é de quem nasce: num cadastro que já existe, a célula vazia não mexe em nada.
+    const mudando = mapa.atualizar && destino.mudar && !r.motivos.length ? destino.mudar.montar(Object.fromEntries(Object.entries(valores).filter(([id]) => !dePadrao.has(id))), contexto) : null;
     const achado = mudando ? (escolhidos ? { id: escolhidos.get(l.numero) ?? null, rotulo: '' } : alvoDaLinha(destino.chaves(mudando.corpo), existentes)) : null;
     if (achado === 'varios') { r.situacao = 'DUPLICADA'; r.motivos.push({ codigo: 'VARIOS_CADASTROS', mensagem: 'há mais de um cadastro que serve; não dá para saber qual mudar' }); continue; }
     r.alvo = achado?.id ?? null;
     if (mapa.atualizar && !r.alvo) r.motivos.push(...vazios, ...destino.campos.filter((c) => c.obrigatorio && !usados.includes(c)).map((c) => ({ codigo: 'VAZIO', mensagem: `é novo, e a planilha não traz "${c.nome}"`, campo: c.id, coluna: null })));
     if (!r.motivos.length) {
-      const { corpo, erros = [], avisos = [] } = mudando && r.alvo ? mudando : destino.montar(valores, contexto, dePadrao);
+      const { corpo, erros: daLinha = [], avisos: ditos = [] } = mudando && r.alvo ? mudando : destino.montar(valores, contexto, dePadrao);
+      const doAlvo = r.alvo && !escolhidos && !daLinha.length ? destino.mudar?.conferir?.(corpo, r.alvo, contexto, existentes) : null;
+      const [erros, avisos] = [[...daLinha, ...(doAlvo?.erros ?? [])], [...ditos, ...(doAlvo?.avisos ?? [])]];
       r.avisos.push(...avisos.map((mensagem) => ({ codigo: 'AJUSTADO', mensagem })));
       const daRota = erros.length ? [] : validar(corpo, Boolean(r.alvo));
       for (const e of [...erros, ...daRota]) {

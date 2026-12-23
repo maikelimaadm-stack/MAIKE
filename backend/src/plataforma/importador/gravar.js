@@ -27,11 +27,11 @@ export const SIMULACAO_VALE_MS = 24 * 3_600_000;
 
 /**
  * O que fazer com a resposta da rota. `parar`: a chamada termina aqui e a linha fica para a próxima.
- * @param {{ lancado: boolean, status: number, mensagem?: string, code?: string|null, registro?: { id: string|null }|null }} r @param {{ recibo: string, tentativas: number }} linha
+ * @param {{ lancado: boolean, igual?: boolean, status: number, mensagem?: string, code?: string|null, registro?: { id: string|null }|null }} r @param {{ recibo: string, tentativas: number }} linha
  * @returns {{ dados?: Record<string, any>, parar?: string, conta?: 'gravadas'|'recusadas' }}
  */
 export const oQueFazer = (r, { recibo, tentativas }) => {
-  if (r.lancado) return { conta: 'gravadas', dados: { situacao: 'GRAVADA', registro_id: r.registro?.id ?? recibo, gravada_em: new Date(), motivos: [], tentativas: tentativas + 1 } };
+  if (r.lancado) return { conta: 'gravadas', dados: { situacao: 'GRAVADA', registro_id: r.registro?.id ?? recibo, gravada_em: new Date(), motivos: [], ...(r.igual ? { avisos: [{ codigo: 'JA_IGUAL', mensagem: 'já estava igual; nada mudou' }] } : {}), tentativas: tentativas + 1 } };
   if (r.status === 401 || r.status === 403) return { parar: 'sem_permissao' };
   if (r.status === 429) return { parar: 'limite' };
   const recusada = (/** @type {string} */ codigo, /** @type {string} */ mensagem) => ({ situacao: 'RECUSADA', tentativas: tentativas + 1, motivos: [{ codigo, mensagem, campo: null, coluna: null }] });
@@ -61,6 +61,7 @@ export const criarGravacao = (porta, importador) => {
     if (['LIDA', 'MAPEADA'].includes(i.situacao)) throw recusa('FALTA_SIMULAR', 'confira a planilha antes de gravar', null, conflito);
     // Repetir depois do fim (a última resposta se perdeu) só conta o que houve.
     if (i.situacao === 'CONCLUIDA' && i.simulacao_digest === simulacao) return { gravadas: 0, recusadas: 0, repetidas: 0, terminou: true, parou: null, esperar_s: null, importacao: await importador.publica(i, d) };
+    importador.exigirEditar(i, d);
     if (i.situacao === 'SIMULADA' && !i.simulacao?.por_situacao?.PRONTA) throw recusa('NADA_PARA_GRAVAR', 'nenhuma linha está pronta para gravar; veja os motivos e corrija a planilha', null, conflito);
     if (i.situacao === 'SIMULADA' && i.simulacao_digest === simulacao) {
       if (Date.now() - i.simulada_em.getTime() > SIMULACAO_VALE_MS) throw recusa('SIMULACAO_VENCIDA', 'esta conferência tem mais de um dia; confira de novo antes de gravar', null, conflito);

@@ -65,8 +65,8 @@ export const DESTINO_PARCEIROS = Object.freeze({
   gravados: (db, onde, recibos) => osQueExistem(db.fornecedor, onde, recibos),
   chaves,
   mudar: mudarPelaTela({
-    // Quem já é fornecedor e vem como cliente passa a ser os dois.
-    junta: { le: 'tipos', com: (corpo, agora) => (corpo.papeis ? { ...corpo, papeis: [...new Set([...lerPapeis(agora.tipos).papeis, ...corpo.papeis])] } : corpo) },
+    // Quem já é fornecedor e vem como cliente passa a ser os dois. O cadastro antigo sem papel vale como fornecedor.
+    junta: { le: 'tipos', com: (corpo, agora) => (corpo.papeis ? { ...corpo, papeis: [...new Set([...(agora.tipos?.length ? lerPapeis(agora.tipos).papeis : ['fornecedor']), ...corpo.papeis])] } : corpo) },
     url: '/parceiros', telas: ['PARCEIROS'], tabela: 'fornecedor', nome: 'nome', identifica: ['nome', 'documento', 'cpf', 'cnpj'],
     montar: ({ documento, cpf, cnpj, ...resto }) => ({ corpo: { ...resto, ...(documento ? { [documento.documento]: documento.numero } : {}), ...(cpf ? { cpf: cpf.numero } : {}), ...(cnpj ? { cnpj: cnpj.numero } : {}) } }),
   }),
