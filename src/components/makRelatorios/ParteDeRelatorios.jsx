@@ -64,7 +64,7 @@ export default function ParteDeRelatorios({ barra, empresaId }) {
     </>
   );
   if (vendo === "paineis") return <ParteDosPaineis alto={alto("")} empresaId={empresaId} abrir={parte.abrir} comecarCom={comecarCom} />;
-  if (vendo === "indicadores") return <ListaDeIndicadores alto={alto} empresaId={empresaId} />;
+  if (vendo === "indicadores") return <ListaDeIndicadores alto={alto} empresaId={empresaId} abrirRelatorio={parte.abrir} criar={() => comecarCom({ ...relatorioVazio(t("reports.novoIndicador", "Novo indicador")), indicador: { coluna: "" } })} />;
   return (
     <>
       <ListaDeRelatorios alto={alto("")} empresaId={empresaId} abrir={parte.abrir} comecar={comecar} duplicar={(chave) => void duplicar(chave)} />

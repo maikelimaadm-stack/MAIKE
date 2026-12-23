@@ -17818,6 +17818,16 @@ Sem migração.
 - **Rotas:** `GET /plataforma/indicadores` aceita `empresa_id`, e com ela traz os da pessoa. Sem ela, responde como antes.
 - **Reversão:** reverter o commit; a chave fica no documento e volta a ser recusada só ao montar. **Testes:** `plataformaIndicadorDaPessoa`, contra PostgreSQL.
 
+**A tela (2026-12-23):**
+
+- **Onde se cria:** "Novo", na lista de indicadores, ou a chave "Usar como indicador" na etapa 3 do relatório, com "O total de", "Meta" e "Valor da meta". Guardar e publicar são os do relatório.
+- **Agrupar não perde o indicador:** ele passa para a coluna que mede o mesmo, com a meta. Se nenhuma mede, fica o primeiro total, sem ela.
+- **Lista:** a coluna Meta só existe para quem tem um indicador com meta, e não some no meio de uma busca. Cor só onde o sentido é certo: passou do "não passar de", ou chegou no "chegar a".
+- **Relatório pesado:** os criados são pedidos à parte dos do sistema, de cinco em cinco. O que não responde fica sem valor, com o motivo, e o resto da lista aparece.
+- **Trocar o de todos depois de uma queda:** se a troca já foi guardada e a publicação caiu, tentar de novo segue de onde parou (D-PROD-807).
+- **"Só de um" sem o Estoque:** quem vê o cadastro, mas não o Estoque, escolhe da lista do cadastro. Com um produto escolhido, a lista de depósitos nunca vem inteira, porque só valem os que têm o produto (D-PROD-809).
+- **Testes:** `makIndicadorProprioD840`, `makRelatoriosTelaD738`, `makSoDeUmD809`, e as fotos `mak-relatorios-indicador-meta` e `mak-relatorios-indicador-montar`.
+
 ## D-PROD-808 — Rebanho e Financeiro começam uma automação
 
 **Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-588, D-PROD-731, D-PROD-798

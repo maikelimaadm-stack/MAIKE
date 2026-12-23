@@ -10,6 +10,7 @@ import { relatorioVazio } from '../../compartilhado/plataforma/relatorios/index.
 export { fraseDaRecusa } from './fraseDaRecusa';
 
 const INDICADORES_POR_PEDIDO = 20;
+const PROPRIOS_POR_PEDIDO = 5;
 const LINHAS_POR_PEDIDO = 500;
 /** Mais do que isto não é folha para imprimir: baixa-se a planilha. */
 export const LINHAS_PARA_IMPRIMIR = 2000;
@@ -64,7 +65,8 @@ export const publicarRelatorio = async ({ operacao, empresaId, aberto, documento
   let id = aberto?.definicao?.id ?? null;
   if (!id && noLugarDe) {
     const { definicao } = await porta.abrir(noLugarDe);
-    await guardarDefinicao(porta, { operacao, empresaId, id: noLugarDe, versao: definicao.versao, documento });
+    // Numa tentativa anterior ela pode ter sido guardada, e só a publicação ter caído: segue de onde parou.
+    if (!mesmoDocumento(definicao.rascunho, documento)) await guardarDefinicao(porta, { operacao, empresaId, id: noLugarDe, versao: definicao.versao, documento });
     await publicarParaTodos(porta, { id: noLugarDe, empresaId });
     return `d:${noLugarDe}`;
   }
@@ -84,16 +86,35 @@ export const mudarSituacao = (definicao, situacao, empresaId) => porta.mudarSitu
  * @param {string} empresaId @param {any} periodo nulo = cada um no período dele @param {string|null} comparar @returns {Promise<any[]>}
  */
 export const indicadoresDaFazenda = async (empresaId, periodo, comparar) => {
-  const definicoes = await porta.indicadores();
-  const lotes = Array.from({ length: Math.ceil(definicoes.length / INDICADORES_POR_PEDIDO) }, (_, i) => definicoes.slice(i * INDICADORES_POR_PEDIDO, (i + 1) * INDICADORES_POR_PEDIDO).map((d) => d.id));
-  const valores = new Map((await Promise.all(lotes.map((ids) => porta.valores(empresaId, ids, periodo, comparar)))).flat().map((v) => [v.id, v]));
-  return definicoes.map((d) => ({ ...valores.get(d.id), id: d.id, nome: d.nome, modulo: d.modulo, descricao: d.descricao, exportavel: d.exportavel, periodo_padrao: d.periodo_padrao ?? null, recortes: d.recortes ?? [] }));
+  const definicoes = await porta.indicadores(empresaId);
+  const emLotes = (/** @type {any[]} */ lista, /** @type {number} */ de) => Array.from({ length: Math.ceil(lista.length / de) }, (_, i) => lista.slice(i * de, (i + 1) * de).map((d) => d.id));
+  const pedir = (/** @type {string[]} */ ids) => porta.valores(empresaId, ids, periodo, comparar);
+  // Os que a pessoa criou vão à parte, em grupos menores: um relatório pesado não leva os do sistema junto.
+  const [doSistema, dela] = await Promise.all([
+    Promise.all(emLotes(definicoes.filter((d) => !d.proprio), INDICADORES_POR_PEDIDO).map(pedir)),
+    Promise.all(emLotes(definicoes.filter((d) => d.proprio), PROPRIOS_POR_PEDIDO).map((ids) => pedir(ids).catch(() => ids.map((id) => ({ id, valor: null, motivo: 'CONSULTA_GRANDE_DEMAIS' }))))),
+  ]);
+  const valores = new Map([...doSistema, ...dela].flat().map((v) => [v.id, v]));
+  return definicoes.map((d) => ({ ...valores.get(d.id), id: d.id, nome: d.nome, modulo: d.modulo, descricao: d.descricao, exportavel: d.exportavel, periodo_padrao: d.periodo_padrao ?? null, recortes: d.recortes ?? [], tem_meta: Boolean(d.meta), relatorio: d.relatorio ?? null }));
 };
 const CADASTRO_DE = Object.freeze(/** @type {Record<string, string>} */ ({ bem_id: 'patrimonio.bens', produto_id: 'cadastros.produtos', local_id: 'cadastros.depositos' }));
 /** O nome de quem está escolhido, lido da lista do cadastro. Vazio: ela não vê o cadastro, ou ele saiu de lá. @param {string} empresaId @param {string} campo @param {string} id @returns {Promise<string>} */
 export const nomeNoCadastro = async (empresaId, campo, id) => {
   const documento = { ...relatorioVazio('Nome'), fonte: CADASTRO_DE[campo], recorte: { [campo]: id }, colunas: [{ id: 'nome', campo: 'nome' }] };
   try { return String((await gerarRelatorio(empresaId, { documento }, { por_pagina: 1 })).linhas[0]?.valores?.nome ?? ''); } catch { return ''; }
+};
+/**
+ * Uma página do cadastro, com a permissão dele: para quem vê Produtos ou Depósitos, mas não o Estoque. O cursor é a página seguinte.
+ * @param {string} empresaId @param {string} campo @param {{ q?: string, cursor?: string|null, limit?: number }} [p]
+ */
+export const paginaDoCadastro = async (empresaId, campo, { q, cursor, limit = 50 } = {}) => {
+  const documento = {
+    ...relatorioVazio('Lista'), fonte: CADASTRO_DE[campo], totais: false, colunas: [{ id: 'codigo', campo }, { id: 'nome', campo: 'nome' }], ordenar: [{ coluna: 'nome', sentido: 'cresce' }],
+    ...(q?.trim() ? { se: { campo: 'nome', op: 'contem', valor: q.trim() } } : {}),
+  };
+  const pagina = Number(cursor) || 1;
+  const r = await gerarRelatorio(empresaId, { documento }, { pagina, por_pagina: limit });
+  return { itens: r.linhas.map((/** @type {any} */ l) => ({ id: String(l.valores.codigo), nome: String(l.valores.nome ?? '') })), has_more: pagina < r.paginas, next_cursor: pagina < r.paginas ? String(pagina + 1) : null };
 };
 /** Um só, separado por máquina, produto ou depósito. @param {string} empresaId @param {string} id @param {any} periodo @param {string|null} comparar @param {Record<string, string>} recorte */
 export const valorDoIndicadorDe = async (empresaId, id, periodo, comparar, recorte) => (await porta.valores(empresaId, [id], periodo, comparar, recorte))[0];

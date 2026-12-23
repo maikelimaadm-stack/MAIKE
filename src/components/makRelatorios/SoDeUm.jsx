@@ -4,10 +4,11 @@ import MenuSuspenso from "@/components/common/MenuSuspenso";
 import { useCelular } from "@/components/common/MobileSheet";
 import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginadoGestao";
 import { depositoValeParaProduto } from "@/lib/depositosDoProduto";
+import { lerErroGestao } from "@/lib/gestaoErros";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { listarBensPagina } from "@/services/bemPatrimonialService";
 import { paginaDeDepositosDoEstoque, paginaDeProdutosDoEstoque } from "@/services/estoqueConsultaService";
-import { nomeNoCadastro } from "@/services/makRelatoriosService";
+import { nomeNoCadastro, paginaDoCadastro } from "@/services/makRelatoriosService";
 import { t } from "@/lib/i18n";
 
 const Mais = ICONE_DA_ACAO.novo.web;
@@ -20,9 +21,14 @@ export const separaPor = (campos = []) => Object.keys(DE_QUAL).filter((c) => cam
 
 /** @param {string} campo @param {string} empresaId @param {string|undefined} produtoId @returns {(p: { q?: string, cursor?: string|null, limit?: number }) => Promise<any>} */
 const buscador = (campo, empresaId, produtoId) => async (p) => {
-  if (campo === "produto_id") return paginaDeProdutosDoEstoque(empresaId, p);
   // Com um produto escolhido, só os depósitos que têm aquele produto, mesmo com saldo zero.
-  if (campo === "local_id") return paginaDeDepositosDoEstoque(empresaId, p, produtoId);
+  if (campo === "produto_id" || campo === "local_id") {
+    try { return await (campo === "produto_id" ? paginaDeProdutosDoEstoque(empresaId, p) : paginaDeDepositosDoEstoque(empresaId, p, produtoId)); } catch (e) {
+      // Quem vê Produtos ou Depósitos, mas não o Estoque, escolhe da lista do cadastro.
+      if (lerErroGestao(e).code !== "ACAO_NAO_PERMITIDA" || (campo === "local_id" && produtoId)) throw e;
+      return paginaDoCadastro(empresaId, campo, p);
+    }
+  }
   const r = await listarBensPagina(empresaId, p);
   return { ...r, itens: r.items ?? [] };
 };

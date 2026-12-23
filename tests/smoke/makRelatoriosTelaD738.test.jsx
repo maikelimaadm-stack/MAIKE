@@ -536,6 +536,29 @@ describe('publicar de novo o que é só dela (D-PROD-807)', () => {
     expect(todas.every((d) => d.situacao === 'publicado')).toBe(true);
     expect(servidor.meus.size).toBe(1);
   });
+  it('trocado mas não publicado, por queda da internet: tentar de novo segue de onde parou', async () => {
+    await abrirTela();
+    await comecar('Combustível por máquina');
+    const meu = await guardado();
+    await publicar();
+    cleanup();
+    await abrirTela(`/makstudio${meu}`);
+    await screen.findByTestId('relatorio-detalhe');
+    // Uma mudança, para a troca ter o que gravar.
+    await aba('Montar');
+    await clicar(screen.getAllByRole('switch', { name: /Mostrar no painel/ })[0]);
+    await clicar(await screen.findByTestId('relatorio-publicar'));
+    const janela = within(await screen.findByTestId('relatorio-janela-publicar'));
+    await janela.findByTestId('relatorio-ja-existe');
+    cair = (req) => req.method === 'POST' && req.path.endsWith('/publicar');
+    servidor.gravacoes.length = 0;
+    await clicar(janela.getByTestId('relatorio-confirmar-publicar'));
+    await waitFor(() => expect(cair).toBeNull());
+    await noDialogo('Entendi');
+    await publicar(true);
+    expect(servidor.gravacoes.filter((g) => g.includes('rascunho'))).toHaveLength(1);
+    expect(await servidor.defs.listar(servidor.EU)).toHaveLength(1);
+  });
 });
 
 describe('de uma máquina só (D-PROD-809)', () => {

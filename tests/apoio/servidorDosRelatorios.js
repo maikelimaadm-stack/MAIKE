@@ -82,6 +82,20 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
     meus.set(qual, { id: qual, documento });
     return { id: qual, nome: documento.nome, documento };
   };
+  /** Os que a pessoa criou: o total da coluna escolhida, como o relatório mostra. */
+  const proprios = () => [...[...meus.values()].map((m) => ({ de: 'salvo', id: m.id, doc: m.documento })), ...[...valendo].map(([id, doc]) => ({ de: 'publicado', id, doc }))].filter((x) => x.doc.indicador?.coluna).map((x) => ({
+    ...x, codigo: `proprio.${x.de === 'salvo' ? 's' : 'd'}_${x.id}`, modulo: existe.fontes[x.doc.fonte].modulo,
+  }));
+  const valorProprio = (/** @type {any} */ { codigo, doc }, /** @type {any} */ q) => {
+    const { indicador: { coluna, meta }, ...resto } = doc;
+    const r = gerar({ documento: { ...resto, totais: true, indicadores: [] } });
+    const valor = r.total?.valores[coluna] ?? null;
+    const c = r.colunas.find((/** @type {any} */ x) => x.id === coluna);
+    return {
+      id: codigo, nome: doc.nome, situacao: valor === null ? 'SEM_VALOR' : 'OK', valor, casas: c?.casas ?? 0, unidade: null, moeda: c?.grandeza === 'dinheiro' || c?.grandeza?.dinheiro ? 'BRL' : null, periodo: doc.periodo ? PERIODO : null, comparacao: null, avisos: [], proprio: true,
+      meta: meta && !q.get('periodo') && valor !== null ? { ...meta, percentual: ((Number(valor) / Number(meta.valor)) * 100).toFixed(1), bateu: meta.quando === 'ate' ? Number(valor) <= Number(meta.valor) : Number(valor) >= Number(meta.valor) } : null,
+    };
+  };
   const definicaoDe = (/** @type {string} */ id) => ({ nome: existe.indicadores[id].nome, modulo: id.split('.')[0], descricao: `Conta de teste de ${existe.indicadores[id].nome}.`, exportavel: exportavel(id), periodo_padrao: existe.indicadores[id]?.com_periodo === false ? null : { tipo: 'ultimos_dias', dias: 90 }, recortes: id.startsWith('patrimonio.') ? [{ campo: 'bem_id', cadastro: 'bem_patrimonial' }] : [] });
 
   /** @type {Array<[string, RegExp, (id: string, corpo: any, q: URLSearchParams) => Promise<any>]>} */
@@ -93,8 +107,11 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
     ['POST', /^\/plataforma\/relatorios\/meus$/, (_id, c) => guardar(null, c.documento)],
     ['PUT', /^\/plataforma\/relatorios\/meus\/([^/]+)$/, (id, c) => guardar(id, c.documento)],
     ['DELETE', /^\/plataforma\/relatorios\/meus\/([^/]+)$/, async (id) => { meus.delete(id); return null; }],
-    ['GET', /^\/plataforma\/indicadores$/, async () => ({ indicadores: Object.keys(existe.indicadores).map((id) => ({ id, ...definicaoDe(id) })) })],
-    ['GET', /^\/plataforma\/indicadores\/valores$/, async (_id, _c, q) => ({ indicadores: String(q.get('ids')).split(',').map((id) => indicador(id, q.get('comparar'))) })],
+    ['GET', /^\/plataforma\/indicadores$/, async () => ({ indicadores: [
+      ...Object.keys(existe.indicadores).map((id) => ({ id, ...definicaoDe(id) })),
+      ...proprios().map((x) => ({ id: x.codigo, nome: x.doc.nome, modulo: x.modulo, descricao: x.doc.descricao || `Do relatório "${x.doc.nome}".`, exportavel: true, periodo_padrao: x.doc.periodo, recortes: [], proprio: true, meta: x.doc.indicador.meta ?? null, relatorio: { de: x.de, id: x.id } })),
+    ] })],
+    ['GET', /^\/plataforma\/indicadores\/valores$/, async (_id, _c, q) => ({ indicadores: String(q.get('ids')).split(',').map((id) => { const meu = proprios().find((x) => x.codigo === id); return meu ? valorProprio(meu, q) : indicador(id, q.get('comparar')); }) })],
     ['GET', /^\/studio\/definicoes\/(rel_[^/]+)$/, (id) => defs.abrir(EU, id)],
     ['GET', /^\/studio\/definicoes\/(rel_[^/]+)\/comparar$/, (id, _c, q) => defs.comparar(EU, { id, de: Number(q.get('de')) })],
     ['POST', /^\/studio\/definicoes$/, (_id, c) => defs.criar(EU, c)],
