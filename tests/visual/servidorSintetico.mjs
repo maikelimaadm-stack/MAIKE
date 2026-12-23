@@ -8,6 +8,7 @@
 import { rotearEstoque } from '../smoke/fixtures/estoqueConsultaFake.js';
 import { itensDaLixeira, rotearLixeira } from '../smoke/fixtures/lixeiraFake.js';
 import { aplicarNaAutomacao, automacaoVazia } from '../../compartilhado/plataforma/automacoes/index.js';
+import { criarServidorDoImportador } from '../apoio/servidorDoImportador.js';
 import { aplicarNoRelatorio, relatorioVazio } from '../../compartilhado/plataforma/relatorios/index.js';
 import { criarServidorDasAutomacoes } from '../apoio/servidorDasAutomacoes.js';
 import { criarServidorDosRelatorios } from '../apoio/servidorDosRelatorios.js';
@@ -220,6 +221,20 @@ const semearRelatorios = async () => {
   return servidor;
 };
 
+/** D-PROD-739: as planilhas da imagem aprovada: uma esperando, uma gravada e uma cancelada. */
+const semearImportador = async () => {
+  const servidor = criarServidorDoImportador();
+  const TITULOS = 'Descrição;Und;Grupo;Fabricante;EAN;Mínimo;Preço';
+  const bons = [['Sal mineral 80', 'KG', 'Nutrição', 'Boa Safra', '7891234567895', '300', '4,75'], ['Milho moído', 'KG', 'Nutrição', '', '', '1500,5', '1,20'], ['Diesel S10', 'L', 'Combustível', 'Rio Verde', '', '2000', '6,10'], ['Vermífugo oral', 'L', 'Veterinário', 'Campo Bom', '', '20', '89,90'], ['Arame liso', 'UN', 'Cercas', 'Forte', '', '15', '720,00']];
+  const outros = Array.from({ length: 24 }, (_, i) => [`Parafuso ${i + 1}`, 'UN', 'Cercas', 'Forte', '', '10', '0,50']);
+  const ruins = [['Fio de nylon', 'ROLO', 'Cercas', 'Forte', '', '4', '35,00'], ['Sal branco', 'KG', 'Nutrição', 'Boa Safra', '', '100', '2,10'], ['', 'KG', 'Nutrição', '', '', '', '3,00'], ['Milho moído', 'KG', 'Nutrição', '', '', '', '1,20'], ['Graxa azul', 'KG', 'Combustível', 'Rio Verde', '', 'dois', '28,00']];
+  const csv = (/** @type {string[][]} */ ...linhas) => [TITULOS, ...linhas.map((l) => l.join(';'))].join('\n');
+  await servidor.semear('itens-antigos.csv', csv(...outros.slice(0, 9)), 'cancelada', '2026-11-12T14:30:00.000Z');
+  await servidor.semear('ferragens.csv', csv(...outros.slice(0, 12), ['Sal branco', 'KG', 'Nutrição', '', '', '', '1']), 'gravada', '2026-11-14T13:05:00.000Z');
+  await servidor.semear('produtos-2026.csv', csv(...bons, ...ruins, ...outros.slice(12)), 'enviada', '2026-11-16T12:40:00.000Z');
+  return servidor;
+};
+
 /** D-PROD-744: a Saída de madeira publicada e em uso, com uma carga de cada situação. O módulo é sempre `mod_1`. */
 const semearUsoDoStudio = async () => {
   const cadastro = (/** @type {string} */ id, /** @type {string} */ rotulo, /** @type {Record<string, any>} */ dados = {}) => [id, { id, rotulo, ativo: true, dados, listas: {} }];
@@ -275,6 +290,7 @@ const semearCampos = async () => {
 export const criarServidorSintetico = ({ comStudio = false } = {}) => {
   const automacoes = comStudio === true ? semearAutomacoes() : null;
   const relatorios = comStudio === true ? semearRelatorios() : null;
+  const importador = comStudio === true ? semearImportador() : null;
   const studio = comStudio ? ({ 'em-uso': semearUsoDoStudio, campos: semearCampos }[String(comStudio)] ?? semearStudio)() : null;
   // D-PROD-724: a entrada que já recebeu a mercadoria da compra (com menos milho que a nota).
   const lancamentos = criarEstadoLancamentos({
@@ -326,6 +342,8 @@ export const criarServidorSintetico = ({ comStudio = false } = {}) => {
     if (dasAutomacoes) return dasAutomacoes;
     const dosRelatorios = await (await relatorios)?.responder(req);
     if (dosRelatorios) return dosRelatorios;
+    const doImportador = await (await importador)?.responder(req);
+    if (doImportador) return doImportador;
     const doStudio = await (await studio)?.responder(req);
     if (doStudio) return doStudio;
     const estoque = await rotearEstoque(/** @type {any} */ (req));
