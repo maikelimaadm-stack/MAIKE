@@ -215,7 +215,7 @@ export const conferirAutomacao = (doc, { existe }) => {
   const conhecidos = campos.length > 0;
   if (doc.se !== null && doc.se !== undefined) {
     if (!ehObjeto(doc.se)) barra('formato', 'se', 'condição inválida');
-    else if (conhecidos) for (const e of validarCondicao(doc.se, { campos: camposDoMotor(campos) }).erros) falta(e.codigo.toLowerCase(), e.caminho ? `se.${e.caminho}` : 'se', e.mensagem);
+    else if (conhecidos) for (const e of validarCondicao(doc.se, { campos: camposDoMotor(campos), acusarTrocados: true }).erros) falta(e.codigo.toLowerCase(), e.caminho ? `se.${e.caminho}` : 'se', e.mensagem);
   } else if (olhar && olhar.so_do_fato !== true && !(fonte && olhar.periodo)) falta('falta', 'se', 'diga a condição: sem ela, avisaria de tudo');
 
   // ENTÃO

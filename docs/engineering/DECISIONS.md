@@ -17750,4 +17750,6 @@ Sem migração.
 - **Já igual:** a linha que não muda nada conta à parte (`iguais`), e a que gravou antes de o servidor cair é reconhecida assim.
 - **Módulo criado** só entra quando o registro tem nome próprio; num controle por data, dois dias iguais não são o mesmo registro.
 - **R10:** quem não pode editar o cadastro não recebe a opção, e não confere nem grava a planilha que outra pessoa preparou: a linha nunca vira cadastro novo. **Reversão:** reverter o commit; o que já mudou fica, com o antes na trilha.
+- **Ida e volta da planilha de correção:** o apóstrofo que os nossos arquivos põem antes de "=", "+", "-" ou "@" sai na leitura (o telefone "+55…" não volta com ele), e o relatório por linha diz quais células são número de verdade (`numeros`), para a tela devolver "1.234" sem dúvida.
+- **"Entre" com os valores trocados** é acusado ao montar automação, relatório ou módulo. O que já está publicado assim continua abrindo, e como antes não acontece.
 - **Testes:** `plataformaImportadorMudar`, contra PostgreSQL.

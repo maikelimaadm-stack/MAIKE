@@ -207,7 +207,7 @@ export const conferirRelatorio = (doc, { existe }) => {
   const achar = (/** @type {any} */ id) => fonte?.campos.find((c) => c.id === id);
   if (doc.se !== null && doc.se !== undefined) {
     if (!ehObjeto(doc.se)) barra('formato', 'se', 'condição inválida');
-    else if (fonte) for (const e of validarCondicao(doc.se, { campos: camposDoMotor(fonte.campos) }).erros) falta(e.codigo.toLowerCase(), e.caminho ? `se.${e.caminho}` : 'se', e.mensagem);
+    else if (fonte) for (const e of validarCondicao(doc.se, { campos: camposDoMotor(fonte.campos), acusarTrocados: true }).erros) falta(e.codigo.toLowerCase(), e.caminho ? `se.${e.caminho}` : 'se', e.mensagem);
   }
 
   const ids = new Set();

@@ -32,13 +32,15 @@ export const pareceDeGente = (t) => t.replace(/\D/g, '').length >= 6 || t.includ
 
 /**
  * O texto limpo, ou a célula de erro. Texto que começa com "=" é fórmula: nunca é calculada nem guardada como nome. O
- * `="00123"`, que as planilhas escrevem para não perder o zero, vira o texto de dentro.
+ * `="00123"`, que as planilhas escrevem para não perder o zero, vira o texto de dentro. O apóstrofo antes de "=", "+", "-" ou
+ * "@" é o que os nossos arquivos põem para a planilha não calcular (`semFormula`): na volta ele sai, e não vira parte do telefone.
  * @param {string} bruto @returns {Celula}
  */
 export const celulaDeTexto = (bruto) => {
   const t = semSujeira(bruto).replace(/\r\n?/g, '\n').replace(/\u00A0/g, ' ').trim();
   if (!t) return null;
   if (t.length > LIMITES.texto) return { e: 'TEXTO_GRANDE' };
+  if (/^'[\s\u00a0]*[=+\-@\uff1d\uff0b\uff0d\uff20]/.test(t)) return t.slice(1).trim();
   if (t[0] !== '=') return t;
   const literal = /^="([^"]*)"$/.exec(t);
   return literal ? literal[1].trim() || null : { e: 'FORMULA' };

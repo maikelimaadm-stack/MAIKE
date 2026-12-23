@@ -132,7 +132,7 @@ export const motorDe = (campos, o = {}) => {
     /** @param {any} arvore @returns {ResultadoDaConferencia} */
     conferirFormula: (arvore) => validarFormula(arvore, { campos: mapa }),
     /** @param {any} arvore @returns {ResultadoDaConferencia} */
-    conferirCondicao: (arvore) => validarCondicao(arvore, { campos: mapa }),
+    conferirCondicao: (arvore) => validarCondicao(arvore, { campos: mapa, acusarTrocados: true }),
     /** `valor` nulo sem erro = faltou preencher ou dividiu por zero. @param {any} arvore @param {Record<string, any>} valores @param {number} casas */
     calcular: (arvore, valores, casas) => {
       const r = /** @type {any} */ (avaliarFormula(arvore, valoresNoMotor(campos, valores), { campos: mapa, hoje: o.hoje, casas }));

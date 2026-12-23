@@ -44,12 +44,19 @@ export const operadoresDoTipo = (tipo) => OPERADORES.filter((op) =>
  * @typedef {{ hoje?: string, expressoes?: Expressoes, explicacao?: any[], limites?: Partial<typeof LIMITES_CONDICAO> }} OpcoesCondicao
  */
 
+/** Os dois valores do "entre" vieram trocados? Assim ele nunca acontece. Só se sabe entre dois fixos, ou entre dois "hoje". @param {string} tipo @param {any[]} par */
+const trocados = (tipo, [a, b]) => {
+  if (ehObjeto(a) && ehObjeto(b)) return a.hoje === true && b.hoje === true && (a.dias ?? 0) > (b.dias ?? 0);
+  return !ehObjeto(a) && !ehObjeto(b) && ordemDe(tipo, lerValor(tipo, a), lerValor(tipo, b)) > 0;
+};
+
 /**
  * Confere uma condição contra os campos. Não avalia nada.
- * @param {any} arvore @param {{ campos: import('./campos.js').Campos, expressoes?: Expressoes, limites?: Partial<typeof LIMITES_CONDICAO> }} contexto
+ * @param {any} arvore @param {{ campos: import('./campos.js').Campos, expressoes?: Expressoes, limites?: Partial<typeof LIMITES_CONDICAO>, acusarTrocados?: boolean }} contexto
+ *   `acusarTrocados`: de quem está montando. O que já foi publicado com o "entre" trocado continua abrindo, só não acontece
  * @returns {{ ok: boolean, dependencias: string[], erros: import('./erros.js').Problema[] }}
  */
-export const validarCondicao = (arvore, { campos, expressoes, limites = {} }) => {
+export const validarCondicao = (arvore, { campos, expressoes, limites = {}, acusarTrocados = false }) => {
   const lim = { ...LIMITES_CONDICAO, ...limites };
   /** @type {import('./erros.js').Problema[]} */
   const erros = [];
@@ -127,7 +134,11 @@ export const validarCondicao = (arvore, { campos, expressoes, limites = {} }) =>
       if (no.valor !== undefined) erro('VALOR_INVALIDO', cv, `"${no.op}" não leva valor`);
     } else if (no.op === 'entre') {
       if (!Array.isArray(no.valor) || no.valor.length !== 2) erro('VALOR_INVALIDO', cv, '"entre" leva dois valores');
-      else no.valor.forEach((v, i) => valorDe(v, a, juntar(cv, `[${i}]`)));
+      else {
+        const antes = erros.length;
+        no.valor.forEach((v, i) => valorDe(v, a, juntar(cv, `[${i}]`)));
+        if (acusarTrocados && erros.length === antes && trocados(a.tipo, no.valor)) erro('VALOR_INVALIDO', cv, '"entre" leva primeiro o menor e depois o maior');
+      }
     } else if (DE_LISTA.has(no.op)) {
       if (!Array.isArray(no.valor) || !no.valor.length || no.valor.length > lim.itens) erro('VALOR_INVALIDO', cv, `lista de 1 a ${lim.itens} valores`);
       else no.valor.forEach((v, i) => (ehObjeto(v) ? erro('VALOR_INVALIDO', juntar(cv, `[${i}]`), 'a lista só aceita constantes') : valorDe(v, a, juntar(cv, `[${i}]`))));

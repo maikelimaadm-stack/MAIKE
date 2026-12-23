@@ -31,6 +31,11 @@ const DE_FORA = Object.freeze(['ERRO', 'DUPLICADA', 'RECUSADA']);
 /** Quantas linhas passam pela gravação de verdade, desfeita, na simulação; as outras passam pela conferência de campos. */
 export const LINHAS_ENSAIADAS = 5;
 const TEMPO_DO_ENSAIO_MS = 8000;
+/** Em que colunas a célula é número de verdade, e não texto: só assim a planilha de correção sabe que "1.234" é um e pouco. @param {any[]} celulas */
+const comNumeros = (celulas) => {
+  const numeros = celulas.flatMap((c, n) => (c && typeof c === 'object' && 'n' in c && !c.t ? [n] : []));
+  return numeros.length ? { numeros } : {};
+};
 const iso = (/** @type {Date|null} */ d) => d?.toISOString() ?? null;
 
 /** @param {any} porta */
@@ -217,7 +222,7 @@ export const criarImportador = (porta) => {
       const linhas = await base.banco.linhas(i, { situacoes: situacao === 'FORA' ? DE_FORA : situacao ? [situacao] : null, depois, limite: limite + 1 });
       const pagina = linhas.slice(0, limite);
       return {
-        linhas: pagina.map((/** @type {any} */ l) => ({ numero: l.numero, situacao: l.situacao, celulas: l.celulas.map(textoDaCelula), motivos: l.motivos, avisos: l.avisos, registro_id: l.registro_id, ...(l.alvo ? { muda: l.alvo } : {}) })),
+        linhas: pagina.map((/** @type {any} */ l) => ({ numero: l.numero, situacao: l.situacao, celulas: l.celulas.map(textoDaCelula), ...comNumeros(l.celulas), motivos: l.motivos, avisos: l.avisos, registro_id: l.registro_id, ...(l.alvo ? { muda: l.alvo } : {}) })),
         proxima: linhas.length > limite ? pagina[pagina.length - 1].numero : null,
       };
     },
