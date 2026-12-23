@@ -5,7 +5,7 @@
 
 import { AppError } from '../../shared/errors/AppError.js';
 import { arredondar, dec } from '../financeiro/decimalFinanceiro.js';
-import { carregarServico, dataPura, servicoConcluidoEm, validarOperador } from '../processosArea/servicoComum.js';
+import { carregarServico, dataPura, servicoConcluidoEm, servicoEmVigor, validarOperador } from '../processosArea/servicoComum.js';
 import { comoData } from './patrimonioComum.js';
 
 /** Duas quantidades com até 5% de diferença, no mesmo dia, são "o mesmo abastecimento?". */
@@ -90,6 +90,11 @@ export const resolverVinculos = async (tx, cli, empresaId, e, antes = {}) => {
   const campo = 'maquina_servico_id';
   if (!ms) throw vinculoInvalido(campo, 'maquina_servico_inexistente', 'a atividade desta máquina não foi encontrada');
   if (ms.bem_id !== e.bem_id) throw vinculoInvalido(campo, 'maquina_servico_de_outra_maquina', 'a atividade escolhida é de outra máquina');
+  // Na correção, a atividade que o registro já tinha e foi excluída não manda mais: o setor e a área são os do corpo. A
+  // ligação fica guardada, porque volta com a atividade se ela sair da lixeira (D-PROD-760).
+  if (antes.maquina_servico_id === ms.id && !(await servicoEmVigor(tx, cli, ms.servico_id))) {
+    return { ...comum, maquina_servico_id: ms.id, servico_id: ms.servico_id, ...(await localPedido(tx, cli, empresaId, e)) };
+  }
   if (!ms.ativo && antes.maquina_servico_id !== ms.id) throw vinculoInvalido(campo, 'maquina_fora_do_servico', 'a máquina já saiu desta atividade');
   if (await servicoConcluidoEm(tx, cli, ms.servico_id)) throw vinculoInvalido(campo, 'servico_concluido', 'a atividade já foi concluída');
   const servico = await carregarServico(tx, cli, ms.servico_id, campo);

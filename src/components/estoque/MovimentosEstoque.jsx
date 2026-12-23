@@ -46,6 +46,7 @@ import { usePedidoDeRegistro } from "@/hooks/useVinculosDaTela";
 import { TIPOS_DO_MOVIMENTO, vinculosDoMovimento } from "@/lib/vinculos/vinculosDaLinha";
 import { abrirVinculos, registroAtendido } from "@/lib/vinculos/vinculosBus";
 import { t } from "@/lib/i18n";
+import AreaPermissaoExplicita from "@/components/common/PermissaoExplicita";
 
 const NO_OP = () => {};
 
@@ -410,6 +411,7 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
         recordNavRows: [],
         recordIndex: 0,
         cancelForm: cancelarTela,
+        perguntaAoCancelar: true,
         onViewModeChange: (/** @type {any} */ modo) => {
           if (enviandoTela) return;
           fecharTela();
@@ -449,7 +451,7 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
 
   return (
     // Os botões seguem a regra EXATA do servidor (as ações `entrada`, `saida` e `ajuste`): a heurística de texto do Layout não se aplica.
-    <div data-permissao-explicita="" className="contents">
+    <AreaPermissaoExplicita>
     <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
         permissaoExplicita
@@ -598,6 +600,6 @@ export default function MovimentosEstoque({ empresaId, aba, onAba, podeLancar = 
       />
     ) : null}
     <JanelaAjusteEstoque ajuste={ajusteAberto} empresaId={empresaId} podeAjuste={podeAjuste} onFechar={() => setAjusteAberto(null)} />
-    </div>
+    </AreaPermissaoExplicita>
   );
 }

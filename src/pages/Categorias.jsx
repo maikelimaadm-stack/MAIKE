@@ -128,6 +128,7 @@ export default function Categorias() {
     mutationFn: ({ id, data }) => atualizarCategoria(id, data),
     onSuccess: async (atualizada, { id, data }) => {
       await queryClient.refetchQueries({ queryKey: ["categorias_produto"] });
+      queryClient.invalidateQueries({ queryKey: ["produtos"] }); // o nome novo vai para os produtos que usam
       const merged = {
         ...(controller.editingItem?.id === id ? controller.editingItem : {}),
         id,

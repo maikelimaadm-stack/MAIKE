@@ -157,6 +157,33 @@ describe('BEB-03 — POST exige bebedouro_id de um Bebedouro existente no tenant
   });
 });
 
+describe('valores do lançamento (B-20)', () => {
+  test('custo, quantidade ou escore negativo e data futura → 400, nada gravado; hoje e zero passam', async () => {
+    const c = await adminReal();
+    const beb = await criarBebedouro(c);
+    for (const [extra, field, reason] of [
+      [{ custo: -1 }, 'custo', 'negativo'], [{ quantidade_utilizada: -0.5 }, 'quantidade_utilizada', 'negativo'], [{ escore_agua: -2 }, 'escore_agua', 'negativo'],
+      [{ data_lancamento: '2027-06-16' }, 'data_lancamento', 'data_futura'],
+    ]) {
+      const r = await req('POST', '/bebedouros-historico', c.token, { ...corpoDaTela(c, beb.id), ...extra });
+      assert.deepEqual([r.statusCode, r.json().details?.field ?? r.json().field, r.json().details?.reason ?? r.json().reason], [400, field, reason], r.body);
+    }
+    assert.equal(await prisma().bebedouroHistorico.count({ where: { cliente_id: c.cliente.id } }), 0);
+    const r = await req('POST', '/bebedouros-historico', c.token, { ...corpoDaTela(c, beb.id), data_lancamento: '2027-06-15', custo: 0 });
+    assert.equal(r.statusCode, 201, r.body);
+  });
+
+  test('registro antigo com data futura e custo negativo continua editável nos outros campos', async () => {
+    const c = await adminReal();
+    const beb = await criarBebedouro(c);
+    const h = await semear(c, beb.id, '2027-06-01T10:00:00.000Z');
+    await prisma().bebedouroHistorico.update({ where: { id: h.id }, data: { dados: { ...h.dados, custo: -3, data_lancamento: '2031-01-01' } } });
+    const editar = (dados) => req('PATCH', `/bebedouros-historico/${h.id}`, c.token, dados);
+    assert.equal((await editar({ descricao: 'OK' })).statusCode, 200);
+    assert.equal((await editar({ custo: -4 })).statusCode, 400);
+  });
+});
+
 describe('BEB-02 — DELETE só do lançamento mais recente daquele bebedouro, com Bebedouros "excluir"', () => {
   test('três lançamentos: o antigo e o do meio → 409, nada apagado; o mais recente → 204; depois o novo mais recente → 204', async () => {
     const c = await adminReal();

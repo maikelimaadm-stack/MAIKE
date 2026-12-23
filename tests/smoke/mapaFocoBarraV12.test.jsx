@@ -222,14 +222,16 @@ const A2 = area('a2', -15.02, { tamanho_hectares: 6 });
 const A3 = area('a3', -15.04, { tamanho_hectares: 3 });
 const A4 = area('a4', -15.06);
 const LOTES = [
-  { id: 'l1', empresa_id: 'emp-1', status: 'Ativo', area_atual_id: 'a1', categoria: 'BOI', quantidade_cabecas: 10, peso_medio_kg: 450 },
+  { id: 'l1', empresa_id: 'emp-1', status: 'Ativo', area_atual_id: 'a1', categoria: 'BOI', quantidade_cabecas: 10, peso_medio_kg: 450, data_entrada: diaCivilAtras(21) },
   { id: 'l2', empresa_id: 'emp-1', status: 'Ativo', area_atual_id: 'a4', categoria: 'VACA', quantidade_cabecas: 3, peso_medio_kg: 300 },
 ];
-const MOVIMENTACOES = [
-  { id: 'm1', empresa_id: 'emp-1', tipo: 'Transferência de Área', lote_id: 'l1', area_origem_id: 'a2', area_destino_id: 'a1', data_movimentacao: diaCivilAtras(21) },
+/** O descanso dos pastos que o servidor conta (`/medicoes-forragem/descanso`). */
+const DESCANSOS = [
+  { area_id: 'a1', ocupada: true, ultima_saida: null },
+  { area_id: 'a2', ocupada: false, ultima_saida: diaCivilAtras(21) },
 ];
 /** Chega ao servidor com o mapa já aberto: a saída do A3, há 5 dias. */
-const SAIDA_DO_A3 = { id: 'm2', empresa_id: 'emp-1', tipo: 'Transferência de Área', lote_id: 'l2', area_origem_id: 'a3', area_destino_id: 'a4', data_movimentacao: diaCivilAtras(5) };
+const SAIDA_DO_A3 = { area_id: 'a3', ocupada: false, ultima_saida: diaCivilAtras(5) };
 const PONTOS_SUPL = [
   { id: 'c1', empresa_id: 'emp-1', status: 'Ativo', categoria_ponto: 'COCHO', area_vinculada_ids: ['a1'], coordenadas: { lat: -15.005, lng: -47.005 } },
   { id: 'd1', empresa_id: 'emp-1', status: 'Ativo', categoria_ponto: 'DEPOSITO', nome_ponto: 'DEP. 01', coordenadas: { lat: -15.006, lng: -47.006 } },
@@ -299,7 +301,7 @@ beforeEach(() => {
   sessao.usuario = ADMIN;
   sessao.permissoes = null;
   dados.porEmpresa = {
-    'emp-1': { areas: [A1, A2, A3, A4], lotes: LOTES, movimentacoes: MOVIMENTACOES, pontosSuplementacao: PONTOS_SUPL, tarefas: TAREFAS },
+    'emp-1': { areas: [A1, A2, A3, A4], lotes: LOTES, descansoPastos: DESCANSOS, pontosSuplementacao: PONTOS_SUPL, tarefas: TAREFAS },
   };
   dados.local = {};
   dados.pedidas = [];
@@ -576,28 +578,28 @@ describe('BARRA-3 — MapaGeral real: o que cada foco desenha', () => {
     expect(within(screen.getByRole('dialog', { name: 'Filtros' })).getByRole('switch', { name: 'Lotes' })).toBeInTheDocument();
   });
 
-  it('D-PROD-471: as movimentações (dias de descanso) só são lidas com a cor "Situação do pasto"; a aba Pontos não lê mais', async () => {
+  it('D-PROD-471: o descanso dos pastos só é lido com a cor "Situação do pasto"; a aba Pontos não lê mais', async () => {
     await abrir();
-    expect(dados.pedidas).not.toContain('movimentacoes');
+    expect(dados.pedidas).not.toContain('descansoPastos');
     await atualizarMapa();
-    expect(dados.pedidas, 'foco Lotes: nem a atualização lê').not.toContain('movimentacoes');
+    expect(dados.pedidas, 'foco Lotes: nem a atualização lê').not.toContain('descansoPastos');
     await tocar('Pontos');
     await atualizarMapa();
-    expect(dados.pedidas, 'aba Pontos: também não').not.toContain('movimentacoes');
+    expect(dados.pedidas, 'aba Pontos: também não').not.toContain('descansoPastos');
   });
 
-  it('com a cor "Situação do pasto", a atualização do mapa relê as movimentações no servidor', async () => {
+  it('com a cor "Situação do pasto", a atualização do mapa relê o descanso dos pastos no servidor', async () => {
     salvarFiltrosMapaGeral(ESCOPO, { modoColoracao: 'situacao_pasto' });
     await abrir();
-    await waitFor(() => expect(dados.pedidas).toContain('movimentacoes'));
+    await waitFor(() => expect(dados.pedidas).toContain('descansoPastos'));
     await waitFor(() => expect(rotulo(A2)).toBe('Descanso 21d'));
 
     // Sem `force` a leitura devolveria a cópia local: a atualização tem de
     // ir ao servidor E reler a consulta para o rótulo do A3 mudar.
-    dados.porEmpresa['emp-1'].movimentacoes = [...MOVIMENTACOES, SAIDA_DO_A3];
+    dados.porEmpresa['emp-1'].descansoPastos = [...DESCANSOS, SAIDA_DO_A3];
     dados.forcadas = [];
     await atualizarMapa();
-    expect(dados.forcadas, 'vai ao servidor').toContain('movimentacoes');
+    expect(dados.forcadas, 'vai ao servidor').toContain('descansoPastos');
     await waitFor(() => expect(rotulo(A3), 'e o rótulo usa o dado novo').toBe('Descanso 5d'));
   });
 });

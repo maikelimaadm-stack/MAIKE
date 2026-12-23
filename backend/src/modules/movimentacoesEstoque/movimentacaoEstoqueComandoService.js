@@ -37,6 +37,7 @@ import {
   unidadeNoFingerprint,
 } from '../produtos/unidadeLancamento.js';
 import { unidadeEstoqueEfetiva } from '../produtos/produtoUnidadesConversao.js';
+import { hojeOuReserva } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import {
   ENTIDADE_MOVIMENTO,
   ORIGEM_SUPLEMENTACAO,
@@ -143,6 +144,22 @@ const dataMovimentacaoDeEntrada = (valor) => {
   if (!instante || Number.isNaN(instante.getTime()) || instante.toISOString().slice(0, 10) !== dia) {
     throw new AppError('REQUEST_VALIDATION_FAILED', 'data_movimentacao inválida (use AAAA-MM-DD)', {
       details: { field: 'data_movimentacao', reason: 'format' },
+    });
+  }
+  return instante;
+};
+
+/**
+ * O instante da transferência, que não passa de hoje na fazenda (a mesma recusa da entrada e da saída).
+ * @param {any} tx @param {string} clienteId @param {string} empresaId @param {unknown} valor
+ */
+const instanteDaTransferencia = async (tx, clienteId, empresaId, valor) => {
+  const instante = dataMovimentacaoDeEntrada(valor);
+  if (!valor) return instante;
+  const { hoje, fuso } = await hojeOuReserva(tx, clienteId, empresaId);
+  if (String(valor).slice(0, 10) > hoje) {
+    throw new AppError('REQUEST_VALIDATION_FAILED', `a data da transferência é posterior a hoje (${hoje}) na fazenda; nada foi gravado`, {
+      details: { field: 'data_movimentacao', reason: 'data_futura', hoje, fuso },
     });
   }
   return instante;
@@ -391,7 +408,7 @@ export const comandoTransferenciaEntreLocais = async (contexto, entrada) => {
       fingerprint,
       executar: async () => {
         await exigirEmpresaDoTenant(tx, cli, empresaId);
-        const instante = dataMovimentacaoDeEntrada(entrada.data_movimentacao);
+        const instante = await instanteDaTransferencia(tx, cli, empresaId, entrada.data_movimentacao);
         if (!unidade) kgDeEntrada(entrada.quantidade); // sem conversão, o formato antes das travas, como sempre
         // D-PROD-161: origem e destino num único SELECT … FOR KEY SHARE em ordem
         // de id, antes do produto; destino tem de estar ativo.
@@ -515,7 +532,7 @@ export const comandoTransferenciaVarios = async (contexto, entrada) => {
     fingerprint,
     executar: async () => {
       await exigirEmpresaDoTenant(tx, cli, empresaId);
-      const instante = dataMovimentacaoDeEntrada(entrada.data_movimentacao);
+      const instante = await instanteDaTransferencia(tx, cli, empresaId, entrada.data_movimentacao);
       for (const i of itens) if (!i.unidade) kgDeEntrada(i.corpo.quantidade);
       const locais = await exigirLocaisEstoque(tx, cli, [
         { id: localOrigemId, field: 'local_origem_id', exigirAtivo: false },

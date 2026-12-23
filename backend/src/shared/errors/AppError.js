@@ -252,6 +252,14 @@ export const modeloProcessoDeleteBlocked = () =>
     { details: { motivo: 'processo_area' } }
   );
 
+/** O mapa esconde o lote de pasto inativo: com gado dentro, a área não sai. @param {number} cabecas */
+export const areaPastagemComGado = (cabecas) =>
+  new AppError(
+    'AREA_PASTAGEM_DELETE_BLOCKED',
+    `este pasto tem ${cabecas} ${cabecas === 1 ? 'cabeça' : 'cabeças'} e não pode ser excluído; mova o gado para outro pasto antes`,
+    { details: { motivo: 'animais_no_pasto', cabecas } }
+  );
+
 /** ATIVIDADES-C — a área tem processo (aberto ou cancelado): não sai. */
 export const areaPastagemDeleteBlocked = () =>
   new AppError(

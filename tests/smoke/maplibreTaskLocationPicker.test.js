@@ -1,10 +1,10 @@
+import { areaDaPosicao } from "@/domain/mapa/setorPorPosicao";
 import { describe, expect, it, vi } from "vitest";
 import { parseVertex, toPersistedCoords, isValidLatLng } from "@/lib/geografia";
 import {
   buildSelectedPointCollection,
   buildTaskPickerAreasCollection,
   ensureTaskPickerLayers,
-  findContainingArea,
   normalizarPrioridade,
   parsePickerCoordinate,
   pointInPolygonRing,
@@ -39,7 +39,7 @@ describe("maplibre/taskLocationPicker — geometria", () => {
     { lat: -15.1, lng: -59.0 },
   ];
 
-  it("pointInPolygonRing e findContainingArea (primeira da lista)", () => {
+  it("pointInPolygonRing; área dentro de área: vale a menor, em qualquer ordem da lista (F-11)", () => {
     expect(pointInPolygonRing({ lat: -15.05, lng: -58.95 }, square)).toBe(true);
     expect(pointInPolygonRing({ lat: -14.0, lng: -58.95 }, square)).toBe(false);
 
@@ -55,10 +55,11 @@ describe("maplibre/taskLocationPicker — geometria", () => {
         ],
       },
     };
-    // Ponto no overlap: a1 vem primeiro → a1
-    const hit = findContainingArea({ lat: -15.05, lng: -58.95 }, [a1, a2]);
-    expect(hit?.id).toBe("a1");
-    expect(findContainingArea({ lat: -15.05, lng: -58.95 }, [a2, a1])?.id).toBe("a2");
+    for (const lista of [[a1, a2], [a2, a1]]) {
+      expect(areaDaPosicao({ lat: -15.05, lng: -58.95 }, lista)?.id).toBe("a2");
+      expect(areaDaPosicao({ lat: -15.02, lng: -58.99 }, lista)?.id).toBe("a1");
+      expect(areaDaPosicao({ lat: -14, lng: -58.95 }, lista)).toBeNull();
+    }
   });
 
   it("safeCentroid não usa Google e funciona com anel degenerado", () => {

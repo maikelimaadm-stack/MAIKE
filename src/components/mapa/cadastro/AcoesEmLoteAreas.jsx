@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Check, X } from "lucide-react";
 import { toast } from "sonner";
 import B1Janela from "@/components/cadastro/base1/B1Janela";
@@ -11,6 +11,8 @@ import { buildColorBatchPayload, planRenumeracao } from "@/lib/maplibre/selecaoA
 import { t } from "@/lib/i18n";
 
 const TITULOS = { get setor() { return t("livestock.definirSetor", "Definir setor"); }, get cor() { return t("livestock.definirCorNoMapa", "Definir cor no mapa"); }, get renumerar() { return t("livestock.reatribuirCodigos", "Reatribuir códigos"); } };
+
+const COR_INICIAL = CORES_DISPONIVEIS[4].cor;
 
 const navegadorOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
@@ -32,9 +34,17 @@ const navegadorOffline = () => typeof navigator !== "undefined" && navigator.onL
  */
 export default function AcoesEmLoteAreas({ acao, areas, todasAreas = [], setores, onFechar, onAplicado }) {
   const [setorId, setSetorId] = useState("");
-  const [cor, setCor] = useState(CORES_DISPONIVEIS[4].cor);
+  const [cor, setCor] = useState(COR_INICIAL);
   const [inicio, setInicio] = useState("1");
   const [aplicando, setAplicando] = useState(false);
+
+  // A janela fica montada: a cada abertura começa limpa, sem o setor, a cor e o número da vez anterior.
+  useEffect(() => {
+    if (!acao) return;
+    setSetorId("");
+    setCor(COR_INICIAL);
+    setInicio("1");
+  }, [acao]);
 
   const aplicar = async () => {
     if (!areas.length) {

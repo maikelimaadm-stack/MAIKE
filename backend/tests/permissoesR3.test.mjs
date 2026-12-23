@@ -188,7 +188,7 @@ describe('R3-SOB — sobras do cocho no destino após a transferência (sequênc
 describe('R3-POR — tela cruzada só nos campos do fluxo cruzado', () => {
   test('locais de estoque: renomear o depósito passa; mover/reescrever o ponto → 403', async () => {
     const c = await cenario();
-    const ponto = await req('POST', '/pontos-suplementacao', c.tokAdm, { empresa_id: c.empresa.id, nome_ponto: 'DEP 1', categoria_ponto: 'DEPOSITO', local_estoque_id: 'local-1', local_estoque_nome: 'DEP 1' });
+    const ponto = await req('POST', '/pontos-suplementacao', c.tokAdm, { empresa_id: c.empresa.id, nome_ponto: 'DEP 1', categoria_ponto: 'DEPOSITO', local_estoque: { nome: 'DEP 1' } });
     assert.equal(ponto.statusCode, 201, ponto.body);
     await c.permitir({ modulos_permitidos: ['suporte-mapa'], permissoes_telas: [linha('suporte-mapa', 'sup-locais', { visualizar: true, editar: true, salvar: true })] });
     assert.equal((await req('PATCH', `/pontos-suplementacao/${ponto.json().id}`, c.tokOp, { nome_ponto: 'DEP NOVO', local_estoque_nome: 'DEP NOVO' })).statusCode, 200);

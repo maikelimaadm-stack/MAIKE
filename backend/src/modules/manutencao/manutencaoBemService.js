@@ -518,7 +518,11 @@ export const corrigirManutencao = async (contexto, id, corpoPedido) => {
     if (mudouALeitura || junto.data !== dataPura(m.data) || (junto.data_conclusao || null) !== dataPura(m.data_conclusao)) {
       await conferirSerieDoMedidor(tx, cli, m.empresa_id, m.bem_id, medidor, { data: String(junto.data), conclusao: informado(junto.data_conclusao) ? String(junto.data_conclusao) : null, manutencaoId: m.id });
     }
-    await conferirOficinaEPlano(tx, cli, m.empresa_id, m.bem_id, junto);
+    // O que já estava no registro continua, mesmo com a oficina inativada ou o plano desligado depois: só o novo é conferido.
+    await conferirOficinaEPlano(tx, cli, m.empresa_id, m.bem_id, {
+      oficina_id: junto.oficina_id === m.oficina_id ? null : junto.oficina_id,
+      plano_id: junto.plano_id === m.plano_id ? null : junto.plano_id,
+    });
 
     const vigentes = m.itens ?? [];
     const dataMudou = junto.data !== dataPura(m.data);

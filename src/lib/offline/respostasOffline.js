@@ -16,15 +16,13 @@
  * TESTE 43 a cerca o deixou na 1000 (ver `abrirNaVersaoQueEstiver`).
  */
 import { abrirNaVersaoQueEstiver } from '@/lib/armazenamento/indexedDBNaVersaoQueEstiver';
+import { criarLigacaoComBanco } from '@/lib/armazenamento/ligacaoComBanco';
 
 const BANCO = 'maike_respostas_offline';
 const LOJA = 'respostas';
 const VERSAO = 1;
 /** Teto de entradas por aparelho: as mais antigas saem primeiro. */
 const LIMITE = 3000;
-
-/** @type {Promise<IDBDatabase|null>|null} */
-let abrindo = null;
 
 /** Cria a loja que falta (nunca apaga nada). @param {IDBDatabase} db */
 const criarLojas = (db) => {
@@ -35,18 +33,14 @@ const criarLojas = (db) => {
   }
 };
 
-const abrir = () => {
-  if (abrindo) return abrindo;
-  abrindo = (async () => {
-    try {
-      if (typeof indexedDB === 'undefined' || !indexedDB) return null;
-      return await abrirNaVersaoQueEstiver({ fabrica: indexedDB, nome: BANCO, versaoMinima: VERSAO, lojas: [LOJA], criarLojas });
-    } catch {
-      return null;
-    }
-  })();
-  return abrindo;
-};
+const ligacao = criarLigacaoComBanco(async () => {
+  try {
+    if (typeof indexedDB === 'undefined' || !indexedDB) return null;
+    return await abrirNaVersaoQueEstiver({ fabrica: indexedDB, nome: BANCO, versaoMinima: VERSAO, lojas: [LOJA], criarLojas });
+  } catch {
+    return null;
+  }
+});
 
 const chaveDe = (tenant, caminho) => `${tenant}|${caminho}`;
 
@@ -57,19 +51,22 @@ const chaveDe = (tenant, caminho) => `${tenant}|${caminho}`;
  * @returns {Promise<T|undefined>}
  */
 const comLoja = async (modo, operar) => {
-  const db = await abrir();
-  if (!db) return undefined;
-  return new Promise((resolve) => {
-    try {
-      const tx = db.transaction(LOJA, modo);
-      const pedido = operar(tx.objectStore(LOJA));
-      tx.oncomplete = () => resolve(pedido ? pedido.result : undefined);
-      tx.onerror = () => resolve(undefined);
-      tx.onabort = () => resolve(undefined);
-    } catch {
-      resolve(undefined);
-    }
-  });
+  try {
+    return await ligacao.comTransacao(
+      LOJA,
+      modo,
+      (tx) =>
+        new Promise((resolve, reject) => {
+          const pedido = operar(tx.objectStore(LOJA));
+          tx.oncomplete = () => resolve(pedido ? pedido.result : undefined);
+          tx.onerror = () => reject(tx.error);
+          tx.onabort = () => reject(tx.error);
+        }),
+      () => undefined,
+    );
+  } catch {
+    return undefined;
+  }
 };
 
 /**

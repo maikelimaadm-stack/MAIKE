@@ -86,8 +86,8 @@ export function AbaDetalhes() {
   const plano = dados.plano ?? null;
   const area = /** @type {ModeloDetalhes} */ (modelo).area;
   const status = React.useMemo(
-    () => statusDaArea({ areaId: dados.areaId, cab: area.cab, movimentacoes: dados.movimentacoes, hoje: modelo.ctx?.hoje }),
-    [dados.areaId, dados.movimentacoes, area.cab, modelo.ctx?.hoje],
+    () => statusDaArea({ areaId: dados.areaId, cab: area.cab, descansos: dados.descansos, hoje: modelo.ctx?.hoje }),
+    [dados.areaId, dados.descansos, area.cab, modelo.ctx?.hoje],
   );
   const porChave = Object.fromEntries(area.lotacao.map((c) => [c.chave, c]));
   const uaHa = porChave.uaHa;

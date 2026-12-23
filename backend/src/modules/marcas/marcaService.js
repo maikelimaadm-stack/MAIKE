@@ -8,6 +8,7 @@
 
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
+import { exigirVersaoEsperada, separarVersaoEsperada, travarParaEditar } from '../../shared/sincronizacao/versaoDoRegistro.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { reservarNumero, ESCOPO_TENANT } from '../sequencias/entidadeCodigoService.js';
 import { marcaNotFound, marcaNomeConflito } from '../../shared/errors/AppError.js';
@@ -30,6 +31,7 @@ import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '..
 import { exigirEmpresaDoCadastro, exigirEmpresaSeMudou } from '../gestao/gestaoComum.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
+import { renomearMarcaNosProdutos } from '../produtos/nomesNoProduto.js';
 
 export const ENTIDADE_SEQUENCIA = 'Marca';
 
@@ -207,10 +209,13 @@ export const atualizar = async (contexto, id, entrada) => {
   const prisma = getPrismaClient();
 
   return prisma.$transaction(async (tx) => {
+    const { versaoEsperada, resto } = separarVersaoEsperada(entrada);
+    await travarParaEditar(tx, 'Marca', auth.clienteId, id);
     const anterior = await buscarMarca(auth.clienteId, id, tx);
     if (!anterior) throw marcaNotFound();
 
-    const campos = camposDe(entrada);
+    const campos = camposDe(resto);
+    await exigirVersaoEsperada(tx, { clienteId: auth.clienteId, entidade: 'Marca', registro: anterior, versaoEsperada, rotulo: 'a marca', pedido: campos });
     await exigirEmpresaSeMudou(tx, auth.clienteId, campos.empresa_id, anterior.empresa_id);
     if (campos.nome && campos.nome !== anterior.nome) {
       const empresa = String(campos.empresa_id ?? anterior.empresa_id);
@@ -223,6 +228,10 @@ export const atualizar = async (contexto, id, entrada) => {
     const registro = Object.keys(campos).length
       ? await atualizarMarcaPorId(tx, auth.clienteId, id, campos)
       : anterior;
+    // A marca que mudou de fazenda não leva os produtos da fazenda antiga.
+    if (registro.nome !== anterior.nome && registro.empresa_id === anterior.empresa_id) {
+      await renomearMarcaNosProdutos(tx, contexto, { empresaId: anterior.empresa_id, de: anterior.nome, para: registro.nome });
+    }
 
     const publica = comoMarcaPublica(registro);
 

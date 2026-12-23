@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { painelCalendarioCentralVendas } from "./B1CalendarioDoSistema";
 import { diasAntesDoMes, lerDataDigitada, mascaraDaData, mesEAno, mesesNaTela, modeloDaData, semanaNaTela } from "@/lib/regional/calendario";
 import { diaNaTela } from "@/lib/regional/formato";
+import { notifyWarning } from "@/lib/maikeNotify";
 import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
@@ -36,6 +37,20 @@ export const brToISO = lerDataDigitada;
 
 /** Data dentro do intervalo (`min`/`max` em AAAA-MM-DD; vazio = sem limite). */
 export const dentroDoIntervalo = (iso, min, max) => Boolean(iso) && (!min || iso >= min) && (!max || iso <= max);
+
+/** Diz por que a data digitada não ficou. @param {string|undefined} min @param {string|undefined} max */
+const avisarForaDoIntervalo = (min, max) => {
+  const de = isoToBR(min);
+  const ate = isoToBR(max);
+  notifyWarning(
+    t("common.dataForaDoPeriodo", "Data fora do período aceito"),
+    de && ate
+      ? t("common.dataEntre", "Use uma data de {{de}} a {{ate}}.", { de, ate })
+      : de
+        ? t("common.dataAPartirDe", "Use uma data a partir de {{de}}.", { de })
+        : t("common.dataAte", "Use uma data até {{ate}}.", { ate }),
+  );
+};
 
 /**
  * O que foi digitado ou colado no campo: AAAA-MM-DD colado vira a data na hora; o resto é formatado na
@@ -219,7 +234,10 @@ export function MgDatePicker({
     const iso = brToISO(text);
     if (iso && dentroDoIntervalo(iso, min, max)) {
       if (iso !== value) onChange(iso);
-    } else setText(isoToBR(value));
+      return;
+    }
+    if (iso) avisarForaDoIntervalo(min, max);
+    setText(isoToBR(value));
   };
 
   const onKey = (e) => {
@@ -233,7 +251,8 @@ export function MgDatePicker({
       setOpen(false);
       return;
     }
-    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+    // Com o calendário fechado a seta não mexe na data: a pessoa não veria o que mudou.
+    if (open && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       e.preventDefault();
       const base = sel ?? today;
       const d = new Date(base);

@@ -53,6 +53,7 @@ import {
   salvarRascunho,
 } from "@/services/operacaoFinanceiraService";
 import { t, tn } from "@/lib/i18n";
+import AreaPermissaoExplicita from "@/components/common/PermissaoExplicita";
 
 const QUERY_RAIZ = "lancamentos-financeiros-gestao";
 
@@ -917,7 +918,7 @@ export default function LancamentosFinanceirosTela() {
   return (
     // Botões e diálogos seguem a regra EXATA do servidor (ações extras da tela);
     // a heurística de texto do Layout não se aplica.
-    <div data-permissao-explicita="" className="contents">
+    <AreaPermissaoExplicita>
       <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
         permissaoExplicita
@@ -1255,6 +1256,6 @@ export default function LancamentosFinanceirosTela() {
         />
       ) : null}
       </FiltrosDaTelaContext.Provider>
-    </div>
+    </AreaPermissaoExplicita>
   );
 }

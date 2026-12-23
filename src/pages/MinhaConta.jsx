@@ -210,7 +210,7 @@ export default function MinhaConta() {
       const { tokenTrocado } = await alterarMinhaSenha(dados);
       setEnviandoSenha(false);
       setTela(null);
-      seguirOuEntrarDeNovo(tokenTrocado, "Senha alterada. Os outros aparelhos foram desconectados; este continua conectado.");
+      seguirOuEntrarDeNovo(tokenTrocado, t("settings.senhaAlteradaOutrosAparelhos", "Senha alterada. Os outros aparelhos foram desconectados; este continua conectado."));
     } catch (e) {
       setErroSenha(
         resultadoIncerto(e)
@@ -230,7 +230,7 @@ export default function MinhaConta() {
       setEnviandoSair(false);
       setConfirmarSair(false);
       setTela(null);
-      seguirOuEntrarDeNovo(tokenTrocado, "Os outros aparelhos foram desconectados; este continua conectado.");
+      seguirOuEntrarDeNovo(tokenTrocado, t("settings.outrosAparelhosDesconectados", "Os outros aparelhos foram desconectados; este continua conectado."));
     } catch (e) {
       setErroSair(getApiErrorMessage(e, t("settings.naoFoiPossivelDesconectarOsOutrosAparelhos", "Não foi possível desconectar os outros aparelhos agora. Tente novamente.")));
       setEnviandoSair(false);

@@ -14,6 +14,8 @@
  * Quem chama segura a trava da linha (FOR NO KEY UPDATE) antes de ler o registro.
  * O tenant vem do `auth_context` (R11); toda consulta começa por `cliente_id`.
  */
+import { Prisma } from '@prisma/client';
+
 import { AppError } from '../errors/AppError.js';
 
 /** Nome do campo no corpo da edição. */
@@ -21,6 +23,19 @@ export const CAMPO_VERSAO_ESPERADA = 'versao_esperada';
 
 /** Schema JSON do campo (rotas). */
 export const SCHEMA_VERSAO_ESPERADA = Object.freeze({ type: 'string', minLength: 1, maxLength: 40 });
+
+/** Cadastros que travam a linha por `travarParaEditar` (lista fechada: o nome vai cru no SQL). */
+const TABELAS_COM_TRAVA = Object.freeze(new Set(['Bebedouro', 'LocalEstoque', 'Marca', 'Setor', 'UnidadeMedida']));
+
+/**
+ * Trava a linha do cadastro (FOR NO KEY UPDATE, a força do UPDATE) antes de ler e conferir a versão: duas edições ao
+ * mesmo tempo não conferem a mesma versão. Registro inexistente: nada travado (quem chama dá o 404).
+ * @param {any} tx @param {string} tabela @param {string} clienteId @param {string} id
+ */
+export const travarParaEditar = async (tx, tabela, clienteId, id) => {
+  if (!TABELAS_COM_TRAVA.has(tabela)) throw new Error(`travarParaEditar: tabela fora da lista (${tabela})`);
+  await tx.$queryRaw`SELECT id FROM ${Prisma.raw(`"${tabela}"`)} WHERE cliente_id = ${clienteId} AND id = ${id} FOR NO KEY UPDATE`;
+};
 
 /** @param {unknown} v */
 const iso = (v) => (v instanceof Date ? v.toISOString() : typeof v === 'string' ? new Date(v).toISOString() : null);

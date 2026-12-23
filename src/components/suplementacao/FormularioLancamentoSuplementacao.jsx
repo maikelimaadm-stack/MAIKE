@@ -42,6 +42,7 @@ import { baseDoConsumo, consumoEsperadoPorFormulacao, pesoDeConsumoDoLote, resum
 import { curvaDaProjecaoDePeso } from "@/domain/rebanho/ganhoPelaCurva";
 import { listEmpresas } from "@/services/empresaService";
 import { hojeNoFuso } from "@/lib/diaCivil";
+import { invalidarEstoque } from "@/lib/invalidarEstoque";
 import { createPageUrl } from "@/utils";
 import { QUERY_FORMULACOES_LANCAMENTO, rotuloDoTipo } from "@/services/formulacaoCadastroService";
 import CampoLotes from "@/components/estoque/CampoLotes";
@@ -817,6 +818,12 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
         // `toast.warn` não existe no sonner (D-PROD-201): o lançamento JÁ está gravado.
         toast.warning(t("livestock.falhaAoFecharOPeriodoAnteriorMas", "Falha ao fechar o período anterior, mas o lançamento foi salvo."));
       }
+      // "Devolver ao estoque" num cocho cujo abastecimento anterior não saiu de depósito: o servidor só registra
+      // (`sem_deposito`, D-PROD-443) e a pessoa precisa saber. Sem internet, a mesma conta pelo que o aparelho tem.
+      const devolucaoSemDeposito = campos.sobra_devolvida_estoque_kg > 0 && (resultado.aguardandoEnvio
+        ? !(ultimoEvento?.movimentacao_estoque_id || ultimoEvento?._baixaAguardando)
+        : novoEvento?.devolucao_situacao === "sem_deposito");
+      if (devolucaoSemDeposito) toast.warning(t("livestock.aSobraDevolvidaFicouSoNoRegistro", "A sobra devolvida ficou só no registro: nada voltou ao estoque, porque o abastecimento anterior deste cocho não saiu de um depósito."));
       operacaoRef.current = null;
 
       await updateMapaCachedData('eventosSuplementacao', empresaSelecionadaId, (items) => [novoEvento, ...(items || []).filter((i) => i?.id !== novoEvento?.id)]);
@@ -831,6 +838,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
       queryClient.setQueryData(["ultimo-evento-ponto", empresaSelecionadaId, ponto?.id], novoEvento);
       queryClient.setQueryData(["eventos-recentes-ponto", empresaSelecionadaId, ponto?.id], (current = []) => [novoEvento, ...current].slice(0, 12));
       queryClient.invalidateQueries({ predicate: (query) => Array.isArray(query.queryKey) && (["eventos-ponto", "ultimo-evento-ponto", "eventos-recentes-ponto", "lotes-nota-suplementacao", "mapa-eventos-supl", "movimentacoes", "produtos", "suplementacao-ponto", "saldo-deposito", "movimentacoes-deposito-detalhe", "mapa-eventosSuplementacao"].includes(query.queryKey[0]) || (query.queryKey[0] === "mapa-cache" && query.queryKey[1] === "eventosSuplementacao")) });
+      if (!resultado.aguardandoEnvio) void invalidarEstoque(queryClient);
       window.dispatchEvent(new CustomEvent("atualizar-mapa"));
       setProgresso({ show: true, atual: totalPassos, total: totalPassos, mensagem: t("livestock.concluido", "Concluído!") });
       toast.success(opEmEdicao ? t("livestock.lancamentoCorrigido", "Lançamento corrigido.") : t("livestock.suplementacaoRegistradaComSucesso", "Suplementação registrada com sucesso."));

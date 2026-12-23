@@ -112,6 +112,63 @@ describe("Detalhes do Lote v12: Lista com as colunas da pesagem", () => {
   });
 });
 
+describe("Detalhes do Lote: a pesagem é do gado, a posição é do pasto", () => {
+  const hoje = new Date(2026, 11, 23, 10);
+  const area = { id: "a1", nome: "PASTO A", tamanho_hectares: 50 };
+  const chegouOntem = { ...posicao, data_entrada: "2026-12-22" };
+  const pesagemEm = (dia, peso) => ({ ...pesagem, id: `m-${dia}`, data_movimentacao: dia, linhas: [{ ...pesagem.linhas[0], peso_novo_kg: peso }] });
+  const doLote = (lote, movimentacoes) => montarModeloDetalhes({ area, lotes: [lote], movimentacoes, hoje }).lotes[0];
+
+  it("pesado há 100 dias e mudado de pasto ontem: 100 dias sem pesar e o alerta", () => {
+    const l = doLote({ ...chegouOntem, sem_pesar_desde: { dia: "2026-09-14", pesagem: true } }, []);
+    expect(l.pesagem).toMatchObject({ ultima: "2026-09-14", diasSemPesar: 100, n: 0, pesoPrimeira: null });
+    expect(l.alertas.map((a) => a.tipo)).toEqual(["pesagem"]);
+  });
+
+  it("a pesagem do gado que já saiu do pasto não vale para o que chegou ontem", () => {
+    const antiga = pesagemEm("2026-08-01", 520);
+    const l = doLote(chegouOntem, [antiga]);
+    expect(l.pesagem).toMatchObject({ ultima: null, diasSemPesar: 1, n: 0, pesoPrimeira: null });
+    expect(l.alertas).toEqual([]);
+    const semPesagem = doLote({ ...chegouOntem, sem_pesar_desde: { dia: "2026-12-01", pesagem: false }, projecao_peso: { disponivel: true, ultima_pesagem: { dia: "2026-08-01", percentual_do_previsto: 98 } } }, [antiga]);
+    expect(semPesagem.pesagem).toMatchObject({ ultima: null, diasSemPesar: 22 });
+    expect(semPesagem.valores.pesPrev.texto).toBe("—");
+  });
+
+  it("pesagem e mudança de pasto feitas sem internet já contam", async () => {
+    const { aplicarManejosNoAparelho } = await import("@/domain/rebanho/manejosNoAparelho");
+    const grupo = { ...chegouOntem, id: "g1", categoria_manejo_id: null, sem_pesar_desde: { dia: "2026-09-14", pesagem: true } };
+    const referencia = (op, caminho) => `ref:${op}:${caminho}`;
+    const mover = { operationId: "o1", payload: { comando: "transferencia", corpo: { area_destino_id: "a2", data_movimentacao: "2026-12-23", itens: [{ posicao_id: "g1", quantidade: 20 }] } } };
+    const pesar = { operationId: "o2", payload: { comando: "manejo", corpo: { tipo: "Pesagem", data_movimentacao: "2026-12-23", linhas: [{ lote_id: "g1", peso_medio_kg: 430 }] } } };
+    expect(aplicarManejosNoAparelho([grupo], [mover], { referencia })[0]).toMatchObject({ area_atual_id: "a2", sem_pesar_desde: { dia: "2026-09-14", pesagem: true } });
+    expect(aplicarManejosNoAparelho([grupo], [pesar], { referencia })[0].sem_pesar_desde).toEqual({ dia: "2026-12-23", pesagem: true });
+  });
+});
+
+describe("Detalhes do Lote: os dias contam no dia da fazenda, não no do aparelho", () => {
+  it("na virada da noite, a fazenda de fuso adiantado já está no dia seguinte", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-10T20:00:00Z") });
+    try {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const dias = async (/** @type {string} */ fuso) => {
+        client.setQueryData(["empresas"], [{ id: "emp-1", fuso_horario: fuso }]);
+        render(<QueryClientProvider client={client}><DetalhesLote lotes={[posicao]} onClose={() => {}} permissions={{}} /></QueryClientProvider>);
+        await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+        await act(async () => { fireEvent.click(screen.getByRole("tab", { name: "Detalhes" })); });
+        const rotulo = screen.getAllByText("Dias no pasto")[0];
+        const valor = rotulo.closest("div")?.querySelector("dd")?.textContent;
+        cleanup();
+        return valor;
+      };
+      expect(await dias("America/Sao_Paulo")).toBe("162");
+      expect(await dias("Asia/Tokyo")).toBe("163");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("Manejo com data futura: mensagem clara (não 'Resultado desconhecido')", () => {
   it("REBANHO_DATA_FUTURA e EMPRESA_FUSO_NAO_CONFIGURADO têm mensagem própria", async () => {
     const { mensagemDaTransferenciaLedger } = await import("@/services/manejoRebanhoService");

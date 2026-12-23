@@ -55,9 +55,10 @@ import PermissionAlertDialog from "@/components/common/PermissionAlertDialog";
 import AssistenteFlutuante from "@/components/assistente/AssistenteFlutuante";
 import { assistenteLigado } from "@/components/assistente/assistenteLigado";
 import { DEFAULT_MENU, MODULOS_CRIADOS, PAGINA_DE_MODULO_CRIADO, PAGINA_DO_STUDIO, PAGINAS_SO_ADMINISTRADOR, PERMISSAO_CHAT_MAK_IA, comModulosCriados, ehModuloCriado, flattenMenuPages, findMenuItemByUrl, getAllPages, urlDoCriado } from "@/lib/menuConfig";
-import { ACTION_LABELS, TELA_DA_LIXEIRA, acaoDoRotulo, canAccessModule, canAccessPage, canPerformAction, normalizePermissionRecord } from "@/lib/permissions";
+import { ACTION_LABELS, TELA_DA_LIXEIRA, acaoDoBotaoPermitida, acaoDoRotulo, canAccessModule, canAccessPage, canPerformAction, normalizePermissionRecord } from "@/lib/permissions";
 import { lerPedido, permissaoDoPedido } from "@/domain/mapa/pedidoDoEditor";
 import { deveBloquearCliqueMenu } from "@/lib/menuNavigation";
+import { useSairDoRegistro } from "@/hooks/useSairDoRegistro";
 import { useFilaDeEnvio } from "@/hooks/useFilaDeEnvio";
 import { useCriadosNoMenu } from "@/hooks/useModulosCriados";
 import { avisoDeSairComPendencias, pendentesAoSair } from "@/services/sairComPendencias";
@@ -68,6 +69,7 @@ import MenuDaContaSuspenso from "@/components/navigation/MenuDaContaSuspenso";
 import { esquecerLeiturasDaEmpresa, planoDaTrocaDeEmpresa, avisoDeTrocaEmOutraAba } from "@/lib/empresa/trocarEmpresa";
 import ErroDaTela from "@/components/common/ErroDaTela";
 import { idiomaAtual, t, textoEmPortugues } from "@/lib/i18n";
+import { achaNaPesquisa } from "@/lib/base1/pesquisaDoModelo";
 import { usarFormatoDaEmpresa } from "@/lib/regional/formato";
 
 const PRIMARY_PAGE = "MapaGeral";
@@ -162,13 +164,28 @@ function LayoutShell({ children, currentPageName }) {
   // A versão em teste é outro lugar: clicar no módulo, no menu, sai dela.
   const enderecoNoMenu = criadoAberto ? `${createPageUrl(paginaNoMenu)}${new URLSearchParams(location.search).has("teste") ? "&teste=1" : ""}` : location.pathname;
 
+  // Registro em edição com algo mexido: sair pelo menu, pelo ‹, pelo gesto ou pelo voltar do Android pergunta antes.
+  const { temAlteracao, sair: sairDoRegistro } = useSairDoRegistro(shellMobile.record);
   const aoClicarMenu = (event, pathnameAlvo, aoFechar) => {
     if (deveBloquearCliqueMenu(enderecoNoMenu, pathnameAlvo, menuNavIntentRef.current)) {
       event.preventDefault();
       return;
     }
-    menuNavIntentRef.current = { path: pathnameAlvo, at: Date.now() };
-    if (typeof aoFechar === "function") aoFechar();
+    const ir = () => {
+      menuNavIntentRef.current = { path: pathnameAlvo, at: Date.now() };
+      if (typeof aoFechar === "function") aoFechar();
+    };
+    // Abrir em outra aba não sai desta tela.
+    const outraAba = Boolean(event.ctrlKey || event.metaKey || event.shiftKey);
+    if (!outraAba && temAlteracao()) {
+      event.preventDefault();
+      void sairDoRegistro(() => {
+        ir();
+        navigate(pathnameAlvo);
+      });
+      return;
+    }
+    ir();
   };
 
   const persistirEmpresaSelecionada = React.useCallback((empresaId) => {
@@ -559,7 +576,7 @@ function LayoutShell({ children, currentPageName }) {
       const label = interactive.textContent || interactive.getAttribute("aria-label") || interactive.getAttribute("title") || "";
       const action = acaoDoRotulo(label, idiomaAtual());
       if (!action) return;
-      if (canPerformAction(normalizedPermissions, currentMenuPage.id, currentMenuPage.moduleId, action)) return;
+      if (acaoDoBotaoPermitida(normalizedPermissions, currentMenuPage.id, currentMenuPage.moduleId, action)) return;
 
       event.preventDefault();
       event.stopPropagation();
@@ -576,7 +593,7 @@ function LayoutShell({ children, currentPageName }) {
       if (botao?.closest?.("[data-permissao-explicita]")) return true;
       const action = acaoDoRotulo(rotulo, idiomaAtual());
       if (!action) return true;
-      if (canPerformAction(normalizedPermissions, currentMenuPage.id, currentMenuPage.moduleId, action)) return true;
+      if (acaoDoBotaoPermitida(normalizedPermissions, currentMenuPage.id, currentMenuPage.moduleId, action)) return true;
       openPermissionDialog(t("navigation.acaoBloqueada", "Ação bloqueada"), t("navigation.voceNaoTemPermissaoParaNestaTela", "Você não tem permissão para {{ACTION_LABELS}} nesta tela.", { ACTION_LABELS: ACTION_LABELS[action] }));
       return false;
     };
@@ -592,8 +609,7 @@ function LayoutShell({ children, currentPageName }) {
   const allPages = getAllPages(menuItemsFiltered);
   const filteredPages = searchTerm ?
   allPages.filter((p) =>
-  p.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-  p.categoria.toLowerCase().includes(searchTerm.toLowerCase())
+  achaNaPesquisa(p.title, searchTerm) || achaNaPesquisa(p.categoria, searchTerm)
   ) :
   allPages;
 
@@ -642,7 +658,12 @@ function LayoutShell({ children, currentPageName }) {
     telaPedidaPelosModulos.current = null;
   }, [location.key, enderecoNoMenu]);
 
-  let mobileTitle = telaNoTopo?.title || (naInicio ? t("common.inicio", "Início") : t("navigation.mapaGeral", "Mapa Geral"));
+  const tituloSemMenu = naInicio
+    ? t("common.inicio", "Início")
+    : currentPageName === "PageNotFound" // o endereço que não existe (`AppShell`)
+      ? t("common.paginaNaoEncontrada", "Página não encontrada")
+      : t("navigation.mapaGeral", "Mapa Geral");
+  let mobileTitle = telaNoTopo?.title || tituloSemMenu;
   let mobileSubtitle = empresaNome;
   if (mobileMenuOpen) {
     mobileTitle = moduloAberto?.title || t("common.modulos", "Módulos");
@@ -662,13 +683,18 @@ function LayoutShell({ children, currentPageName }) {
 
   // Voltar: registro → lista; módulo → todos os módulos; tela → telas do módulo dela.
   let mobileBack = null;
+  // A tela que já pergunta ao cancelar (o movimento do estoque) não pergunta duas vezes.
+  const voltarDoRegistro = () => {
+    if (mobileRecord?.perguntaAoCancelar) mobileRecord.onBack?.();
+    else void sairDoRegistro(() => mobileRecord?.onBack?.());
+  };
   if (mobileMenuOpen && mobileModuloId) {
     // D-PROD-565: o nome começa com "Voltar" para o iPhone desenhar o voltar do sistema (só a seta, à esquerda).
     mobileBack = { label: t("navigation.voltarParaTodosOsModulos", "Voltar para todos os módulos"), run: () => setMobileModuloId(null) };
   } else if (mobileMenuOpen) {
     mobileBack = null;
   } else if (mobileRecord) {
-    mobileBack = { label: t("navigation.voltarParaALista", "Voltar para a lista"), run: () => mobileRecord.onBack?.() };
+    mobileBack = { label: t("navigation.voltarParaALista", "Voltar para a lista"), run: voltarDoRegistro };
   } else if (!isRoot) {
     // D-PROD-548: a tela aberta pelos Módulos volta para as telas do módulo; a aberta de outro lugar (menu do
     // usuário, outra tela, uma aba) volta para a tela de onde veio. Sem tela anterior no app, vai para os Módulos.
@@ -733,6 +759,10 @@ function LayoutShell({ children, currentPageName }) {
   // No Mapa Geral não há para onde voltar: o app vai para o fundo.
   useVoltar(() => {
     // D-PROD-654: no tablet e no computador a casca é a de computador; o voltar do Android anda no histórico.
+    if (cascaDeComputador && temAlteracao()) {
+      void sairDoRegistro(() => navigate(-1));
+      return true;
+    }
     if (!mobileBack || cascaDeComputador) return false;
     mobileBack.run();
     return true;
@@ -761,9 +791,9 @@ function LayoutShell({ children, currentPageName }) {
   /** @param {string} id */
   const escolherNaConta = (id) => {
     const escolha = acaoDaEscolha(id);
-    if (escolha.tipo === "minha-conta") navigate(createPageUrl("MinhaConta"));
+    if (escolha.tipo === "minha-conta") void sairDoRegistro(() => navigate(createPageUrl("MinhaConta")));
     // D-PROD-653: a tela de onde a pessoa veio vai junto (ajuda contextual e o "Relatar um problema").
-    else if (escolha.tipo === "configuracoes") navigate(createPageUrl("Configuracoes") + (escolha.valor ? `?categoria=${escolha.valor}` : ""), { state: { telaDeOrigem: telaNoTopo?.title || null, moduloDeOrigem: telaNoTopo?.moduleTitle || telaNoTopo?.moduleId || null } });
+    else if (escolha.tipo === "configuracoes") void sairDoRegistro(() => navigate(createPageUrl("Configuracoes") + (escolha.valor ? `?categoria=${escolha.valor}` : ""), { state: { telaDeOrigem: telaNoTopo?.title || null, moduloDeOrigem: telaNoTopo?.moduleTitle || telaNoTopo?.moduleId || null } }));
     else if (escolha.tipo === "sincronizacao") abrirDadosOffline();
     else if (escolha.tipo === "sair") void handleLogout();
     else if (escolha.tipo === "tema" && escolha.valor) tema.trocar(escolha.valor);
@@ -927,7 +957,7 @@ function LayoutShell({ children, currentPageName }) {
             <span className="mk-topo__tela" data-testid="topo-tela">{t("common.inicio", "Início")}</span> :
             mobileRecord?.migalha ?
             <>
-                  <button type="button" className="mk-topo__tela" data-testid="topo-tela" onClick={() => mobileRecord.onBack?.()}>{telaNoTopo?.title}</button>
+                  <button type="button" className="mk-topo__tela" data-testid="topo-tela" onClick={voltarDoRegistro}>{telaNoTopo?.title}</button>
                   <span className="mk-topo__divisor" aria-hidden="true">/</span>
                   <h1 className="mk-topo__tela" data-testid="topo-migalha">{mobileRecord.migalha}</h1>
                 </> :

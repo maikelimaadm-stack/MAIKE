@@ -107,6 +107,25 @@ const pontoSuplementacaoEditar = async (request) => {
 };
 
 /**
+ * PATCH de um desenho do mapa que não tem DELETE (pasto e linha): `ativo: false` num registro ativo é a EXCLUSÃO e pede
+ * "excluir"; qualquer outro campo pede "editar". Reenviar `ativo: false` no que já está inativo não exclui nada.
+ * @param {'areaPastagem'|'linhaGeografica'} modelo
+ */
+const editarOuDesativarNoMapa = (modelo) => nomearGuarda(async (/** @type {any} */ request) => {
+  const aut = await carregarAutorizacao(request.contexto);
+  if (acessoTotal(aut)) return;
+  const MC = T.MAPA_CADASTRO;
+  const corpo = /** @type {Record<string, unknown>} */ (request.body ?? {});
+  const desativa = corpo.ativo === false;
+  const podeEditar = telaPermite(aut, MC, 'editar');
+  if (!podeEditar && !(desativa && somenteCampos(corpo, ['ativo', 'versao_esperada']))) throw acaoNaoPermitida({ tela: MC.tela, acao: 'editar' });
+  if (!desativa || telaPermite(aut, MC, 'excluir')) return;
+  const auth = exigirAuthContext(request.contexto?.auth);
+  const atual = await /** @type {any} */ (getPrismaClient())[modelo].findFirst({ where: { cliente_id: auth.clienteId, id: request.params?.id }, select: { ativo: true } });
+  if (!podeEditar || atual?.ativo !== false) throw acaoNaoPermitida({ tela: MC.tela, acao: 'excluir' });
+}, 'qualquer', [{ tela: T.MAPA_CADASTRO.tela, acao: 'editar' }, { tela: T.MAPA_CADASTRO.tela, acao: 'excluir', somente_campos: ['ativo'] }]);
+
+/**
  * D-PROD-137 (F6) — LocalEstoque pela tela cruzada do Mapa Cadastro. O único
  * PATCH de local que o Mapa Cadastro faz é renomear o local DO DEPÓSITO que está
  * editando (FormularioPonto: `{ nome, descricao }`); antes, "editar"/"salvar" do
@@ -261,7 +280,9 @@ export const GUARDAS = Object.freeze({
   // D-PROD-600: guardas que eram escritas na própria rota, agora com nome (o catálogo do MAK IA cita a guarda e o
   // ensaio do chat só roda guardas nomeadas). Mesmas regras de antes: pasto novo = Mapa Cadastro "novo"; entrada de
   // lote = Cadastro de Lotes "novo".
-  areaPastagem: { criar: porTela(T.MAPA_CADASTRO, 'novo') },
+  // Excluir pasto ou linha é o mesmo pedido de editar, com `ativo: false`: pede a permissão de excluir.
+  areaPastagem: { criar: porTela(T.MAPA_CADASTRO, 'novo'), editar: editarOuDesativarNoMapa('areaPastagem') },
+  linhaGeografica: { editar: editarOuDesativarNoMapa('linhaGeografica') },
   loteEntrada: { criar: porTela(T.LOTES, 'novo') },
   // ── Cadastros do menu (tela + cadastro rápido) ──
   setor: cadastro(T.SETORES, { criar: LOTES_GRAVAR }),

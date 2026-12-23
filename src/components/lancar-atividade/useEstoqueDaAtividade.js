@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { listarLotesDisponiveis, listarSaldoEstoque } from "@/services/estoqueConsultaService";
+import { todasAsPaginas } from "@/lib/todasAsPaginas";
 import { carregarPermissaoEfetiva, getCurrentUser } from "@/services/sessionService";
 import { canPerformAction } from "@/lib/permissions";
 import { MODULO_LANCAR_ATIVIDADE, MODULO_PLANEJAMENTO, TELA_LANCAR_ATIVIDADE, TELA_PLANEJAMENTO } from "@/components/lancar-atividade/permissaoLancar";
@@ -16,7 +17,7 @@ import { permissoesDaManutencao } from "@/components/manutencao-bem/regrasDaManu
 export function useSaldosDoProduto(fazenda, produtoId) {
   const q = useQuery({
     queryKey: [RAIZ_ATIVIDADES, "saldo", fazenda, produtoId],
-    queryFn: async () => (await listarSaldoEstoque(fazenda, { produtoId, somenteComSaldo: false, limit: 100 }))?.items ?? [],
+    queryFn: () => todasAsPaginas((cursor) => listarSaldoEstoque(fazenda, { produtoId, somenteComSaldo: false, limit: 100, cursor })),
     enabled: Boolean(fazenda && produtoId),
     retry: false,
     staleTime: 30 * 1000,

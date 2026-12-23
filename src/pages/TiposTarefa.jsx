@@ -29,18 +29,20 @@ export default function TiposTarefa() {
   const submitRef = useRef(/** @type {(data: object) => void} */ (() => {}));
   const deleteRef = useRef(/** @type {(ids: string[]) => void} */ (() => {}));
 
-  const { data: grupos = [] } = useQuery({
+  const consultaGrupos = useQuery({
     queryKey: ["grupos-atividades"],
     queryFn: () => listarGruposSimples(),
     initialData: [],
   });
+  const grupos = consultaGrupos.data ?? [];
 
   // ATIVIDADES-A: o "Gera atividade" escolhe entre os tipos de atividade.
-  const { data: tiposAtividade = [] } = useQuery({
+  const consultaTipos = useQuery({
     queryKey: ["tipos-atividade"],
     queryFn: () => listarTiposAtividade(),
     initialData: [],
   });
+  const tiposAtividade = consultaTipos.data ?? [];
 
   const fetchAll = useCallback(() => listarTipos(), []);
 
@@ -167,6 +169,7 @@ export default function TiposTarefa() {
 
   return (
     <CadastroBase1Screen
+      opcoesDoFormulario={[{ campo: t("activities.grupo", "Grupo"), consulta: consultaGrupos }, { campo: t("activities.geraAtividade", "Gera atividade"), consulta: consultaTipos }]}
       vinculos="TipoTarefa"
       workspaceTitle={t("activities.tiposDeTarefa", "Tipos de tarefa")}
       searchPlaceholder={t("activities.buscarTipos", "Buscar tipos…")}

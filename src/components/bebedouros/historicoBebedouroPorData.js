@@ -45,3 +45,26 @@ export function resumoHistoricoBebedouro(historico = []) {
     ultimaInspecao,
   };
 }
+
+const MANUTENCAO = ["Manutenção", "Vazamento", "Troca de boia", "Troca de encanamento"];
+const QUALIDADE_DA_AGUA = ["Contaminação", "Análise da água", "Tratamento da água", "Limpeza", "Aplicação de produto"];
+const assuntoDe = (tipo) => (MANUTENCAO.includes(tipo) ? MANUTENCAO : QUALIDADE_DA_AGUA.includes(tipo) ? QUALIDADE_DA_AGUA : [tipo]);
+
+/**
+ * Os lançamentos pendentes ou emergenciais que ainda valem. Um "Concluído" posterior do mesmo assunto encerra os
+ * anteriores: a manutenção (ou a troca) concluída fecha o vazamento; o tratamento, a limpeza ou a análise fecham a
+ * contaminação; nos outros tipos, só o mesmo tipo.
+ *
+ * @param {any[]} historico
+ * @returns {any[]} do mais recente para o mais antigo
+ */
+export function ocorrenciasEmAberto(historico = []) {
+  const concluidos = new Set();
+  return ordenarHistoricoBebedouroPorData(historico).filter((item) => {
+    if (item.status === "Concluído") {
+      concluidos.add(item.tipo_lancamento);
+      return false;
+    }
+    return !assuntoDe(item.tipo_lancamento).some((tipo) => concluidos.has(tipo));
+  });
+}

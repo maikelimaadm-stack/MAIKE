@@ -8,7 +8,7 @@
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent, act, within } from "@testing-library/react";
-import { CascaDeTeste, modeloV12, movimentacoesV12, AREA_V12 } from "./fixtures/pastoV12.jsx";
+import { CascaDeTeste, modeloV12, AREA_V12 } from "./fixtures/pastoV12.jsx";
 import { esquecerEstadoLotes } from "@/components/mapa/detalhes-lote/useEstadoLotes";
 import { urlSubiconeLote } from "@/assets/icones/lotes";
 import { posicaoNaRegua } from "@/components/mapa/detalhes-lote/AbaDetalhes";
@@ -131,8 +131,8 @@ describe("aba Detalhes", () => {
 
   it("pasto vazio: VAZIO · descanso desde a última saída (mesma regra do mapa), Sem gado, régua sem marcador e o aviso de nenhum lote", () => {
     const modelo = modeloV12({ qtd: 0 });
-    const movs = movimentacoesV12({ qtd: 0, saidaEm: "2026-10-25" });
-    render(<CascaDeTeste modelo={modelo} abaInicial="detalhes" movimentacoes={movs} setorNome="" />);
+    const descansos = [{ area_id: AREA_V12.id, ocupada: false, ultima_saida: "2026-10-25" }];
+    render(<CascaDeTeste modelo={modelo} abaInicial="detalhes" descansos={descansos} setorNome="" />);
     const painel = screen.getByRole("tabpanel");
     const [cartaoArea, cartaoLotacao] = painel.querySelectorAll(".mk-dp-cartao");
     const area = grade(cartaoArea);
@@ -155,7 +155,7 @@ describe("aba Detalhes", () => {
   });
 
   it("vazio sem saída registrada: só VAZIO", () => {
-    render(<CascaDeTeste modelo={modeloV12({ qtd: 0 })} abaInicial="detalhes" movimentacoes={[]} />);
+    render(<CascaDeTeste modelo={modeloV12({ qtd: 0 })} abaInicial="detalhes" descansos={[]} />);
     expect(screen.getByRole("tabpanel").querySelector(".mk-dp-d13-status").textContent).toBe("VAZIO");
   });
 });
@@ -291,10 +291,11 @@ describe("aba Lotes › Lote", () => {
     // v13: a Origem é a etiqueta na linha do título da Pesagem (o nome da seção continua "Pesagem").
     expect(grade(pesagem).Origem).toBeUndefined();
     const secaoPesagem = screen.getByRole("region", { name: "Pesagem" });
-    expect(secaoPesagem.querySelector(".mk-dp-l13__origem").textContent).toBe("Origem: MEDIDO");
-    expect(secaoPesagem.querySelector(".mk-dp-l13__origem").className).toContain("mk-dp-chip--ok");
+    // pesada em outro pasto (25/08), antes de entrar neste (20/09): o peso veio com a mudança
+    expect(secaoPesagem.querySelector(".mk-dp-l13__origem").textContent).toBe("Origem: DERIVADO");
+    expect(secaoPesagem.querySelector(".mk-dp-l13__origem").className).toContain("mk-dp-chip--atencao");
     expect(within(pesagem).queryByText("Peso projetado (kg)")).toBeNull();
-    expect(grade(projecao)).toMatchObject({ "Peso projetado (kg)": "465,9", "@ projetadas": "15,53", "GMD do mês (kg/dia)": "0,200", "Base da projeção": "PESAGEM 25/08", "Peso objetivo (kg)": "480", "Atinge o objetivo": "25/01/2027 (71 d)", "Pesado × previsto": "98,7% do previsto" });
+    expect(grade(projecao)).toMatchObject({ "Peso projetado (kg)": "465,9", "@ projetadas": "15,53", "GMD do mês (kg/dia)": "0,200", "Base da projeção": "PESAGEM 25/08", "Peso objetivo (kg)": "480", "Atinge o objetivo": "25/01/2027 (71 d)", "Pesado × previsto": "—" });
     const mensal = projecao.querySelector(".mk-dp-projecao-mensal");
     expect(within(mensal).getByRole("heading", { name: "Projeção de fim de mês" })).toBeTruthy();
     expect(grade(mensal)).toEqual({ "30/11": "469 kg", "31/12": "475 kg", "31/01": "481 kg" });

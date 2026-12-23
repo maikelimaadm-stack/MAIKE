@@ -3,7 +3,8 @@
  * rede: tudo testável em `tests/smoke`.
  *
  * - `agruparEtapasPendentes`: as etapas em aberto (PENDENTE/EM_ANDAMENTO) de todos os planejamentos ABERTOS, agrupadas em
- *   Atrasadas (primeiro), Hoje e Próximas. A data prevista é a mesma de `datasPrevistasProcessoArea.js`.
+ *   Atrasadas (primeiro), Hoje e Próximas. A data prevista e o atraso são os do Planejamento (`andamentoDoProcesso`, a
+ *   mesma conta do servidor): refeitos aqui para valerem com o dia de hoje também sem internet.
  * - `avisoDoHorimetro`: aviso (não bloqueia) quando a leitura final não passa da inicial, ou quando o uso passa de 24 h
  *   por dia desde a última leitura. O servidor continua sendo quem recusa a leitura errada.
  * - `avisosDeEstoque`: o aviso ANTES de salvar quando um insumo não tem saldo no depósito escolhido.
@@ -13,7 +14,7 @@
  *   quando a unidade da atividade não é hectare).
  */
 
-import { datasPrevistasDasEtapas, diasEntre } from "@/domain/atividades/datasPrevistasProcessoArea";
+import { andamentoDoProcesso, diasEntre } from "@/domain/atividades/datasPrevistasProcessoArea";
 import { decimalNoCampo } from "@/lib/regional/formato";
 import { t } from "@/lib/i18n";
 
@@ -49,13 +50,12 @@ export const quantidadeDoInsumo = (dose, base) => {
  * @param {string} hoje `AAAA-MM-DD` da fazenda
  */
 const itensDoProcesso = (processo, hoje) => {
-  const datas = datasPrevistasDasEtapas(processo.data_inicio, processo.etapas ?? []);
+  const andamento = andamentoDoProcesso(processo.data_inicio, processo.etapas ?? [], hoje);
   return (processo.etapas ?? [])
     .map((etapa, indice) => ({ etapa, indice }))
     .filter(({ etapa }) => SITUACOES_EM_ABERTO.includes(String(etapa.situacao || "PENDENTE")))
     .map(({ etapa, indice }) => {
-      const data = datas[indice] ?? null;
-      const atraso = data && hoje ? diasEntre(data, hoje) : null;
+      const { data_prevista, atraso_dias } = andamento.etapas[indice];
       return {
         chave: `${processo.id}:${etapa.id}`,
         processo_id: processo.id,
@@ -64,8 +64,8 @@ const itensDoProcesso = (processo, hoje) => {
         etapa,
         area_nome: processo.area_nome || "",
         tipo_nome: etapa.tipo_atividade_nome || "",
-        data_prevista: data,
-        dias_atraso: atraso !== null && atraso > 0 ? atraso : 0,
+        data_prevista,
+        dias_atraso: atraso_dias ?? 0,
       };
     });
 };
@@ -226,13 +226,22 @@ export const ultimoLancamentoDaEtapa = (etapa) => {
 };
 
 /**
+ * A ordem do lançamento mais novo para o mais antigo: o dia e, no mesmo dia, a hora em que foi lançado (o que espera
+ * envio neste aparelho é o mais novo). Iguais: 0, fica a ordem da lista.
+ * @param {any} a @param {any} b
+ */
+export const maisNovoPrimeiro = (a, b) =>
+  String(b?.data ?? "").localeCompare(String(a?.data ?? "")) ||
+  Number(Boolean(b?._aguardando)) - Number(Boolean(a?._aguardando)) ||
+  String(b?.created_date ?? "").localeCompare(String(a?.created_date ?? ""));
+
+/**
  * O último lançamento AVULSO do mesmo pasto e do mesmo tipo (o que "Repetir" copia na avulsa).
  * @param {any[]} avulsos @param {string} areaId @param {string} tipoId
  */
 export const ultimoAvulsoDoPastoETipo = (avulsos, areaId, tipoId) => {
   const lista = (Array.isArray(avulsos) ? avulsos : []).filter((a) => a.area_id === areaId && a.tipo_atividade_id === tipoId);
-  if (!lista.length) return null;
-  return [...lista].sort((a, b) => String(a.data).localeCompare(String(b.data)))[lista.length - 1];
+  return lista.sort(maisNovoPrimeiro)[0] ?? null;
 };
 
 /**
@@ -249,6 +258,7 @@ export const historicoDeLancamentos = (processos, avulsos) => {
         origem: "planejamento",
         id: a.id,
         data: a.data,
+        created_date: a.created_date ?? null,
         quantidade: a.quantidade,
         medido_em: a.medido_em,
         concluiu_etapa: a.concluiu_etapa,
@@ -277,6 +287,7 @@ export const historicoDeLancamentos = (processos, avulsos) => {
     origem: "avulsa",
     id: a.id,
     data: a.data,
+    created_date: a.created_date ?? null,
     quantidade: a.quantidade,
     medido_em: a.medido_em,
     concluiu_etapa: false,
@@ -301,7 +312,7 @@ export const historicoDeLancamentos = (processos, avulsos) => {
     // D-PROD-691: feito neste aparelho, sem internet, e ainda não enviado.
     ...(a._aguardando ? { _aguardando: true } : {}),
   }));
-  return [...doPlanejamento, ...dosAvulsos].sort((x, y) => String(y.data).localeCompare(String(x.data)) || String(x.area_nome).localeCompare(String(y.area_nome)));
+  return [...doPlanejamento, ...dosAvulsos].sort((x, y) => String(y.data).localeCompare(String(x.data)) || String(x.area_nome).localeCompare(String(y.area_nome)) || maisNovoPrimeiro(x, y));
 };
 
 /**

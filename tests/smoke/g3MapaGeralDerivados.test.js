@@ -6,6 +6,10 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   bebedouroDoPonto,
   calcularSituacaoPasto,
+  categoriaPrincipal,
+  corDaUaPorHectare,
+  loteNaFaixaDePeso,
+  pesoMedioDosLotes,
   filtrarLotesPorArea,
   filtrarPontosSuplementacaoPorArea,
   filtrarTarefasPorArea,
@@ -111,41 +115,64 @@ describe('ocupação pelos lotes do mapa (69 áreas com lote ativo apareciam "Di
   });
 });
 
-describe('id 57 — situação do pasto', () => {
-  const agora = new Date(2026, 10, 16, 10, 0, 0); // 16/11/2026 local
-  const areas = [{ id: 'P7' }, { id: 'P3' }];
+describe('situação do pasto: as datas do servidor, contadas por todo manejo', () => {
+  const hoje = '2026-12-23';
+  const areas = [{ id: 'P2' }, { id: 'P3' }];
+  const calc = (extra) => calcularSituacaoPasto({ areas, lotes: [], hoje, ...extra });
 
-  it('posição que entrou na fazenda em 01/03 e foi transferida ontem para o PASTO 7: ocupado 1 dia', () => {
-    const lotes = [{ id: 'pos-7', area_atual_id: 'P7', data_entrada: '2026-03-01' }];
-    const movimentacoes = [{
-      tipo: 'Transferência de Área', area_origem_id: 'P3', area_destino_id: 'P7', data_movimentacao: '2026-11-15',
-      lote_id: 'entrada-1', lote_ids: ['pos-3', 'pos-7', 'entrada-1'],
-      linhas: [{ origem_posicao_id: 'pos-3', destino_posicao_id: 'pos-7', area_origem_id: 'P3' }],
-    }];
-    const m = calcularSituacaoPasto({ areas, lotes, movimentacoes, agora });
-    expect(m.P7).toEqual({ tipo: 'ocupado', dias: 1 });
+  it('ocupado desde a data_entrada da posição: 10 cabeças em 01/10, +20 em 10/12 e venda de 10 em 15/12 são 83 dias', () => {
+    const lotes = [{ id: 'pos-2', area_atual_id: 'P2', quantidade_cabecas: 20, data_entrada: '2026-10-01' }];
+    // as transferências do aparelho não mudam a conta: o servidor já olhou todas as saídas e chegadas
+    const movimentacoes = [{ tipo: 'Transferência de Área', area_destino_id: 'P2', data_movimentacao: '2026-12-10', lote_ids: ['pos-2'], linhas: [{ destino_posicao_id: 'pos-2', quantidade: 20 }] }];
+    expect(calc({ lotes, movimentacoes }).P2).toEqual({ tipo: 'ocupado', dias: 83 });
   });
 
-  it('sem transferência para a área: conta da data_entrada', () => {
-    const lotes = [{ id: 'pos-7', area_atual_id: 'P7', data_entrada: '2026-11-06' }];
-    expect(calcularSituacaoPasto({ areas, lotes, movimentacoes: [], agora }).P7).toEqual({ tipo: 'ocupado', dias: 10 });
+  it('com vários grupos vale a chegada mais antiga; sem data, hoje', () => {
+    const grupo = (id, data_entrada) => ({ id, area_atual_id: 'P2', data_entrada });
+    expect(calc({ lotes: [grupo('a', '2026-12-20'), grupo('b', '2026-12-13')] }).P2.dias).toBe(10);
+    expect(calc({ lotes: [grupo('a', null)] }).P2).toEqual({ tipo: 'ocupado', dias: 0 });
   });
 
-  it('transferência de OUTRO grupo para a mesma área não muda a chegada deste', () => {
-    const lotes = [{ id: 'pos-7', area_atual_id: 'P7', data_entrada: '2026-11-06' }];
-    const movimentacoes = [{ tipo: 'Transferência de Área', area_destino_id: 'P7', data_movimentacao: '2026-11-15', lote_ids: ['pos-x'], linhas: [{ destino_posicao_id: 'pos-x' }] }];
-    expect(calcularSituacaoPasto({ areas, lotes, movimentacoes, agora }).P7.dias).toBe(10);
+  it('esvaziado por venda, abate ou morte: descanso desde a última saída da leitura; sem linha, sem histórico', () => {
+    const m = calc({ descansos: [{ area_id: 'P2', ocupada: false, ultima_saida: '2026-12-13' }] });
+    expect(m.P2).toEqual({ tipo: 'descanso', dias: 10 });
+    expect(m.P3).toEqual({ tipo: 'vazia', dias: null });
   });
 
-  it('descanso pela saída mais recente por data, não pela ordem da lista (createdAt desc)', () => {
-    const movimentacoes = [
-      // lançada hoje com data retroativa: vem primeiro na lista
-      { tipo: 'Transferência de Área', area_origem_id: 'P3', area_destino_id: 'P7', data_movimentacao: '2026-09-17' },
-      { tipo: 'Transferência de Área', area_origem_id: 'P3', area_destino_id: 'P7', data_movimentacao: '2026-11-11' },
-    ];
-    const m = calcularSituacaoPasto({ areas, lotes: [], movimentacoes, agora });
-    expect(m.P3).toEqual({ tipo: 'descanso', dias: 5 });
-    expect(m.P7).toEqual({ tipo: 'vazia', dias: null });
+  it('a leitura ainda diz ocupado, mas o gado saiu no aparelho (espera envio): descanso começando agora', () => {
+    expect(calc({ descansos: [{ area_id: 'P2', ocupada: true, ultima_saida: null }] }).P2).toEqual({ tipo: 'descanso', dias: 0 });
+  });
+});
+
+describe('números e cores dos lotes no mapa', () => {
+  const lote = (quantidade_cabecas, peso_medio_kg, categoria = 'Boi') => ({ quantidade_cabecas, peso_medio_kg, categoria });
+
+  it('F-06: o peso médio conta só as cabeças com peso (30 com 400 kg e 20 sem peso são 400 kg)', () => {
+    expect(pesoMedioDosLotes([lote(30, 400), lote(20, null)])).toBe(400);
+    expect(pesoMedioDosLotes([lote(30, 400), lote(10, 200), lote(20, 0)])).toBe(350);
+    expect(pesoMedioDosLotes([lote(20, null)])).toBe(0);
+    expect(pesoMedioDosLotes([])).toBe(0);
+  });
+
+  it('F-07: gado sem peso não é "Sem gado"; as faixas de UA/ha continuam', () => {
+    expect(corDaUaPorHectare({ ua: 0, cabecas: 50 }, 10)).toBe('#94a3b8');
+    expect(corDaUaPorHectare(undefined, 10)).toBe('#d1d5db');
+    expect(corDaUaPorHectare({ ua: 15, cabecas: 20 }, 0)).toBe('#94a3b8');
+    expect([5, 10, 15, 20, 30].map((ua) => corDaUaPorHectare({ ua, cabecas: 20 }, 10))).toEqual(['#86efac', '#22c55e', '#3b82f6', '#f59e0b', '#ef4444']);
+  });
+
+  it('F-08: a categoria do pasto é a que tem mais cabeças, somando os grupos', () => {
+    expect(categoriaPrincipal([lote(5, 80, 'Bezerro'), lote(200, 450, 'Vaca')])).toBe('Vaca');
+    expect(categoriaPrincipal([lote(60, 400, 'Vaca'), lote(40, 300, 'Boi'), lote(30, 300, 'Boi')])).toBe('Boi');
+    expect(categoriaPrincipal([])).toBe('');
+  });
+
+  it('F-09: lote sem peso fica fora com o mínimo e com o máximo; sem filtro, aparece', () => {
+    const semPeso = lote(10, null);
+    expect(loteNaFaixaDePeso(semPeso, { minimo: null, maximo: null })).toBe(true);
+    expect(loteNaFaixaDePeso(semPeso, { minimo: 200, maximo: null })).toBe(false);
+    expect(loteNaFaixaDePeso(semPeso, { minimo: null, maximo: 300 })).toBe(false);
+    expect([250, 300, 301].map((p) => loteNaFaixaDePeso(lote(1, p), { minimo: 250, maximo: 300 }))).toEqual([true, true, false]);
   });
 });
 
@@ -195,49 +222,5 @@ describe('revisão — a marca de geração vale só para as chaves afetadas', (
     await invalidarCachesDoMapa(qc, ['linhas']);
     await invalidarCachesDoMapa(qc, ['areas']);
     expect(consumir().sort()).toEqual(['areas', 'linhas']);
-  });
-});
-
-describe('revisão — situação do pasto com a posição de destino reaproveitada', () => {
-  const agora = new Date(2026, 10, 16, 10, 0, 0);
-  const areas = [{ id: 'A' }, { id: 'B' }];
-  const T = 'Transferência de Área';
-  const ida = (data, area_destino_id, linhas) => ({ tipo: T, data_movimentacao: data, area_destino_id, area_origem_id: linhas[0].area_origem_id, lote_ids: linhas.flatMap((l) => [l.origem_posicao_id, l.destino_posicao_id]), linhas });
-
-  it('parte foi para B e voltou para A (mesma P_A): A segue ocupado desde a primeira chegada (60 dias)', () => {
-    const movimentacoes = [
-      ida('2026-11-16', 'A', [{ origem_posicao_id: 'P_B', destino_posicao_id: 'P_A', area_origem_id: 'B', quantidade: 40 }]),
-      ida('2026-10-27', 'B', [{ origem_posicao_id: 'P_A', destino_posicao_id: 'P_B', area_origem_id: 'A', quantidade: 40 }]),
-      ida('2026-09-17', 'A', [{ origem_posicao_id: 'P_X', destino_posicao_id: 'P_A', area_origem_id: 'X', quantidade: 100 }]),
-    ];
-    const lotes = [{ id: 'P_A', area_atual_id: 'A', quantidade_cabecas: 100, data_entrada: '2026-01-10' }];
-    expect(calcularSituacaoPasto({ areas, lotes, movimentacoes, agora }).A).toEqual({ tipo: 'ocupado', dias: 60 });
-  });
-
-  it('grupo levado em duas viagens: conta da primeira', () => {
-    const movimentacoes = [
-      ida('2026-11-06', 'A', [{ origem_posicao_id: 'P_X', destino_posicao_id: 'P_A', area_origem_id: 'X', quantidade: 50 }]),
-      ida('2026-11-01', 'A', [{ origem_posicao_id: 'P_X', destino_posicao_id: 'P_A', area_origem_id: 'X', quantidade: 50 }]),
-    ];
-    const lotes = [{ id: 'P_A', area_atual_id: 'A', quantidade_cabecas: 100, data_entrada: '2026-01-10' }];
-    expect(calcularSituacaoPasto({ areas, lotes, movimentacoes, agora }).A.dias).toBe(15);
-  });
-
-  it('o pasto esvaziou de todo e o grupo voltou: conta da volta', () => {
-    const movimentacoes = [
-      ida('2026-11-11', 'A', [{ origem_posicao_id: 'P_B', destino_posicao_id: 'P_A', area_origem_id: 'B', quantidade: 100 }]),
-      ida('2026-10-01', 'B', [{ origem_posicao_id: 'P_A', destino_posicao_id: 'P_B', area_origem_id: 'A', quantidade: 100 }]),
-      ida('2026-09-17', 'A', [{ origem_posicao_id: 'P_X', destino_posicao_id: 'P_A', area_origem_id: 'X', quantidade: 100 }]),
-    ];
-    const lotes = [{ id: 'P_A', area_atual_id: 'A', quantidade_cabecas: 100, data_entrada: '2026-01-10' }];
-    expect(calcularSituacaoPasto({ areas, lotes, movimentacoes, agora }).A.dias).toBe(5);
-  });
-
-  it('posição que nasceu na área (entrada direta) e recebeu reforço: conta da data_entrada', () => {
-    const movimentacoes = [
-      ida('2026-11-11', 'A', [{ origem_posicao_id: 'P_X', destino_posicao_id: 'P_A', area_origem_id: 'X', quantidade: 20 }]),
-    ];
-    const lotes = [{ id: 'P_A', area_atual_id: 'A', quantidade_cabecas: 120, data_entrada: '2026-11-01' }];
-    expect(calcularSituacaoPasto({ areas, lotes, movimentacoes, agora }).A.dias).toBe(15);
   });
 });

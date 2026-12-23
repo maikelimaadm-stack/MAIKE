@@ -249,6 +249,7 @@ const normalizarItem = (it, indice, casas = 4) => {
     unidade: it.unidade,
     quantidade: dec(it.quantidade),
     valor_unitario: dec(it.valor_unitario),
+    ...(presente(it.valor_total) ? { valor_total: dinheiro(it.valor_total, 'valor_total', casas, extra) } : {}),
     // D-PROD-672: desconto e acréscimo DA LINHA (mercadoria e serviço, nas duas direções).
     desconto: ajusteDaLinha(it.desconto, 'desconto', casas, extra),
     acrescimo: ajusteDaLinha(it.acrescimo, 'acrescimo', casas, extra),
@@ -552,6 +553,23 @@ export const planejarOperacao = (doc, referencias) => {
   };
 };
 
+/** Meia unidade da 6ª casa: o quanto o unitário arredondado pode se afastar do que o total digitado pede. */
+const MEIA_CASA_DO_UNITARIO = dec('0.0000005');
+/**
+ * D-PROD-828 — o subtotal da linha: o total informado, quando ele cabe no arredondamento do unitário (6 casas); senão,
+ * quantidade × unitário. Um total que não vem do unitário é recusado: a linha diria um preço e cobraria outro.
+ * @param {any} it @param {number} casas @param {any} extra
+ */
+const subtotalDaLinha = (it, casas, extra) => {
+  const conta = it.quantidade.times(it.valor_unitario);
+  if (it.valor_total === undefined || it.valor_total === null) return arredondar(conta, casas);
+  const folga = it.quantidade.times(MEIA_CASA_DO_UNITARIO).plus(dec(1).div(dec(10).pow(casas)).div(2));
+  if (it.valor_total.minus(conta).abs().gt(folga)) {
+    throw valoresInvalidos('o total do item não confere com quantidade × valor unitário', { field: 'valor_total', reason: 'total_do_item_nao_confere', ...extra });
+  }
+  return it.valor_total;
+};
+
 /** Subtotal, fator e kg de uma linha (o custo por kg sai do líquido: `planejarCustoLiquido`). */
 /** @param {any} it @param {number} indice @param {any} referencias @param {number} casas @param {'compra'|'venda'} [uso] */
 const planejarItem = (it, indice, referencias, casas, uso = 'compra') => {
@@ -560,7 +578,7 @@ const planejarItem = (it, indice, referencias, casas, uso = 'compra') => {
   // D-PROD-177 (P1-02, M4): valor unitário negativo é recusado pelo nome (antes
   // caía em `item_valor_zero`, com texto de "zero"). Zero segue em `item_valor_zero`.
   if (dec(it.valor_unitario).lt(0)) throw valoresInvalidos('o valor unitário não pode ser negativo; nada foi gravado', { field: 'valor_unitario', reason: 'valor_negativo', ...extra });
-  const valorTotal = arredondar(it.quantidade.times(it.valor_unitario), casas);
+  const valorTotal = subtotalDaLinha(it, casas, extra);
   if (valorTotal.gt(LIMITE_DINHEIRO)) throw valoresInvalidos('o subtotal do item está acima do limite', { field: 'valor_total', reason: 'valor_excede_limite', ...extra });
   if (!valorTotal.gt(0)) throw valoresInvalidos('o subtotal do item (quantidade × valor unitário) arredondado na moeda é zero', { field: 'valor_unitario', reason: 'item_valor_zero', ...extra });
   if (it.tipo_item !== 'MERCADORIA') return { ...it, valor_total: valorTotal, fator_kg: null, quantidade_estoque: null };

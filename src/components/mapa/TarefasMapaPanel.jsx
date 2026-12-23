@@ -197,7 +197,7 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
       fecharFormulario();
     },
     onError: (err) => {
-      toast.error(t("activities.erroAoAtualizarTarefa", "Erro ao atualizar tarefa: {{message}}", { message: err?.message || t("activities.tenteNovamente", "Tente novamente") }));
+      toast.error(t("activities.erroAoAtualizarTarefa", "Erro ao atualizar tarefa: {{message}}", { message: getApiErrorMessage(err, t("activities.tenteNovamente", "Tente novamente")) }));
     }
   });
 
@@ -229,17 +229,20 @@ export default function TarefasMapaPanel({ areaId, areaNome, loteId, loteNome, p
           // Evitar dupla submissão se mutation já está em andamento
           if (createMutation.isPending || updateMutation.isPending) return;
 
+          // Na edição vale o que está no formulário, mesmo vazio (`null` desliga: o ponto marcado fora dos pastos tira o
+          // pasto antigo); o lugar de onde a lista foi aberta só completa a tarefa nova.
+          const edicao = Boolean(editingTarefa || data.id);
           const payload = {
             ...data,
             prioridade: normalizeTaskPriority(data.prioridade),
-            area_id: data.area_id || areaId,
-            area_nome: data.area_nome || areaNome,
-            posicao_id: data.posicao_id || loteId,
-            ponto_suplementacao_id: data.ponto_suplementacao_id || pontoSuplId,
+            area_id: data.area_id || (edicao ? null : areaId),
+            area_nome: data.area_nome || (edicao ? null : areaNome),
+            posicao_id: data.posicao_id || (edicao ? null : loteId),
+            ponto_suplementacao_id: data.ponto_suplementacao_id || (edicao ? null : pontoSuplId),
             coordenadas: data.coordenadas,
           };
           // D-PROD-324: sem internet, a tarefa vai pela fila e as fotos novas ficam guardadas (sobem depois).
-          if (editingTarefa || data.id) {
+          if (edicao) {
             // D-PROD-387: de volta da marcação do ponto, o "antes" é a tarefa como estava (`_original`), e não o rascunho
             // que já tem o ponto novo: assim o histórico diz "Mudança de Local" e vai a versão que o servidor confere
             updateMutation.mutate({ id: editingTarefa?.id || data.id, data: payload, previous: editingTarefa?._original || editingTarefa || data, pendingImageFiles });

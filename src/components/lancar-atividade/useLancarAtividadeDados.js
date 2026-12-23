@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { notifyError, notifySuccess } from "@/lib/maikeNotify";
+import { invalidarEstoque } from "@/lib/invalidarEstoque";
 import { avisarGuardado, comOsDoAparelho, excluirDoAparelho, soNoAparelho } from "@/services/lancamentosNoAparelhoService";
 import { TIPO_ATIVIDADE } from "@/lib/offline/sincronizacao/tiposDeEnvio";
 import { RAIZ_ATIVIDADES } from "@/components/lancar-atividade/chavesDasAtividades";
@@ -212,6 +213,7 @@ export function useLancarAtividadeDados(fazenda) {
     onSuccess: (resposta) => {
       invalidar();
       if (avisarGuardado(resposta)) return;
+      void invalidarEstoque(queryClient, fazenda);
       notifySuccess(t("common.sucesso", "Sucesso"), t("activities.lancamentoGravado", "Lançamento gravado."));
     },
   });
@@ -220,8 +222,9 @@ export function useLancarAtividadeDados(fazenda) {
     /** @param {any} item */
     mutationFn: (item) =>
       soNoAparelho(item.id) ? excluirDoAparelho(item.id) : item.origem === "planejamento" ? excluirApontamento({ processoId: item.processo.id, apontamentoId: item.id }) : excluirAvulso(item.id),
-    onSuccess: () => {
+    onSuccess: (_resposta, item) => {
       invalidar();
+      if (!soNoAparelho(item.id)) void invalidarEstoque(queryClient, fazenda);
       notifySuccess(t("common.sucesso", "Sucesso"), t("activities.lancamentoExcluido", "Lançamento excluído."));
     },
     onError: (err) => notifyError(t("activities.naoFoiPossivelExcluir", "Não foi possível excluir"), getApiErrorMessage(err, t("activities.tenteDeNovo", "Tente de novo."))),

@@ -295,10 +295,13 @@ describe('Diário da máquina — regras', () => {
     const aberto = await x.ok(x.lancar(x.corpoBase('deslocamento', { hora_inicio: '13:15' })), 201);
     assert.deepEqual([aberto.hora_fim, aberto.horas_deslocamento], [null, null]);
 
-    const antes = await x.req('PATCH', `${URL_DIARIO}/${aberto.id}`, { hora_fim: '13:00' });
-    assert.deepEqual([antes.statusCode, razao(antes)], [422, 'hora_fim_antes_inicio']);
     const fecha = await x.ok(x.req('PATCH', `${URL_DIARIO}/${aberto.id}`, { hora_fim: '14:00' }));
     assert.deepEqual([fecha.hora_fim, fecha.horas_deslocamento], ['14:00', '0.7500']);
+    // Resposta perdida: repetir a mesma chegada responde a que está gravada, sem segundo registro na auditoria.
+    const eventos = () => prisma().auditLog.count({ where: { cliente_id: x.c, entidade_id: aberto.id, acao: 'update' } });
+    const n = await eventos();
+    const mesma = await x.ok(x.req('PATCH', `${URL_DIARIO}/${aberto.id}`, { hora_fim: '14:00' }));
+    assert.deepEqual([mesma.id, mesma.hora_fim, await eventos()], [aberto.id, '14:00', n]);
     const deNovo = await x.req('PATCH', `${URL_DIARIO}/${aberto.id}`, { hora_fim: '15:00' });
     assert.deepEqual([deNovo.statusCode, razao(deNovo)], [422, 'deslocamento_ja_fechado']);
     const dia = await x.ok(x.lancar(x.corpoBase('dia')), 201);
@@ -306,6 +309,54 @@ describe('Diário da máquina — regras', () => {
     assert.deepEqual([outroTipo.statusCode, razao(outroTipo)], [422, 'nao_e_deslocamento']);
     assert.equal((await x.req('PATCH', `${URL_DIARIO}/nao-existe`, { hora_fim: '15:00' })).statusCode, 404);
     assert.equal((await x.req('PATCH', `${URL_DIARIO}/${aberto.id}`, { hora_fim: '15:00', hora_inicio: '01:00' })).statusCode, 400);
+  });
+
+  test('deslocamento que passa da meia-noite: lança, fecha e corrige com a chegada no dia seguinte', async () => {
+    const x = await cenario();
+    const inteiro = await x.ok(x.lancar(x.corpoBase('deslocamento', { hora_inicio: '23:00', hora_fim: '01:00' })), 201);
+    assert.deepEqual([inteiro.hora_inicio, inteiro.hora_fim, inteiro.horas_deslocamento], ['23:00', '01:00', '2.0000']);
+    const aberto = await x.ok(x.lancar(x.corpoBase('deslocamento', { hora_inicio: '22:30' })), 201);
+    const fechado = await x.ok(x.req('PATCH', `${URL_DIARIO}/${aberto.id}`, { hora_fim: '00:45' }));
+    assert.deepEqual([fechado.hora_fim, fechado.horas_deslocamento], ['00:45', '2.2500']);
+    const corrigido = await x.ok(x.req('PATCH', `${URL_DIARIO}/${inteiro.id}/corrigir`, { hora_fim: '02:30' }));
+    assert.equal(corrigido.horas_deslocamento, '3.5000');
+    const dia = await x.lancar(x.corpoBase('dia', { hora_inicio: '23:00', hora_fim: '01:00' }));
+    assert.deepEqual([dia.statusCode, razao(dia)], [422, 'hora_fim_antes_inicio']);
+  });
+
+  test('registro antigo de funcionário que foi inativado: corrige o resto; trocar por um inativo segue recusado', async () => {
+    const x = await cenario();
+    const d = await x.ok(x.lancar(x.corpoBase('dia', { area_feita: '5' })), 201);
+    await prisma().fornecedor.update({ where: { id: x.joao.id }, data: { ativo: false } });
+    // A tela reenvia o mesmo operador junto.
+    const corrigido = await x.ok(x.req('PATCH', `${URL_DIARIO}/${d.id}/corrigir`, { observacao: 'conferido', operador_id: x.joao.id }));
+    assert.deepEqual([corrigido.observacao, corrigido.operador_id, corrigido.operador_nome], ['conferido', x.joao.id, 'João']);
+    const saiu = await prisma().fornecedor.create({
+      data: { cliente_id: x.c, empresa_id: x.e.id, numero_cadastro: `P-${++seq}`, tipo_pessoa: 'Física', nome: 'Pedro', tipos: ['funcionario'], funcionario_tipo: 'MENSALISTA', ativo: false },
+    });
+    const troca = await x.req('PATCH', `${URL_DIARIO}/${d.id}/corrigir`, { operador_id: saiu.id });
+    assert.deepEqual([troca.statusCode, razao(troca)], [422, 'operador_inativo']);
+  });
+});
+
+describe('Diário da máquina — a data da atividade', () => {
+  test('não passa do primeiro registro do diário, do abastecimento nem da conclusão; até eles, muda', async () => {
+    const x = await cenario();
+    const mudar = (data) => x.req('PATCH', `/processos-area/avulsos/${x.servico.id}`, { data });
+    const recusa = async (data, motivo) => {
+      const r = await mudar(data);
+      assert.deepEqual([r.statusCode, razao(r)], [422, motivo], r.body);
+    };
+    const abastecimento = await x.ok(x.lancar(x.corpoBase('abastecimento', { data: '2027-06-08', litros: '10', produto_id: x.diesel.id, local_estoque_id: x.galpao.id })), 201);
+    await recusa('2027-06-09', 'data_depois_do_abastecimento');
+    const d = await x.ok(x.lancar(x.corpoBase('dia', { data: '2027-06-04', area_feita: '5' })), 201);
+    await recusa('2027-06-05', 'data_depois_do_diario');
+    await x.ok(mudar('2027-06-04'));
+    await x.ok(x.req('DELETE', `${URL_DIARIO}/${d.id}`));
+    await x.ok(x.req('DELETE', `${URL_DIARIO}/${abastecimento.id}`));
+    await x.ok(x.req('POST', '/processos-area/servicos-concluidos', { servico_id: x.servico.id, area_id: x.servico.area_id, tipo_atividade_id: x.servico.tipo_atividade_id, data: '2027-06-10' }), 201);
+    await recusa('2027-06-14', 'data_depois_da_conclusao');
+    assert.equal((await x.ok(mudar('2027-06-10'))).data, '2027-06-10');
   });
 });
 
@@ -345,6 +396,10 @@ describe('Diário da máquina — medidor do cadastro (D-PROD-643)', () => {
     await x.ok(x.lancar(k.corpo('abastecimento', { litros: '10', produto_id: x.diesel.id, local_estoque_id: x.galpao.id, leitura: '1020' })), 201);
     const fechado = await x.ok(x.req('PATCH', `${URL_DIARIO}/${aberto.id}`, { horimetro_final: '1050' }));
     assert.deepEqual([fechado.horimetro_final, fechado.hora_fim], ['1050.0000', null]);
+    const mesma = await x.ok(x.req('PATCH', `${URL_DIARIO}/${aberto.id}`, { horimetro_final: '1050' }));
+    assert.equal(mesma.horimetro_final, '1050.0000');
+    const comHora = await x.req('PATCH', `${URL_DIARIO}/${aberto.id}`, { horimetro_final: '1050', hora_fim: '09:00' });
+    assert.deepEqual([comHora.statusCode, razao(comHora)], [422, 'deslocamento_ja_fechado']);
     const deNovo = await x.req('PATCH', `${URL_DIARIO}/${aberto.id}`, { horimetro_final: '1060' });
     assert.deepEqual([deNovo.statusCode, razao(deNovo)], [422, 'deslocamento_ja_fechado']);
 

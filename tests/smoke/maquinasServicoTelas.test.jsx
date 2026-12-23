@@ -4,13 +4,19 @@
  * a lista das máquinas no serviço) e o saldo do tanque. Sem rede. Dados sintéticos.
  */
 import React from "react";
-import { describe, expect, it, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
+import { describe, expect, it, vi, afterEach, beforeEach } from "vitest";
+import { render, screen, fireEvent, cleanup, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 if (!window.matchMedia) {
   window.matchMedia = (query) => ({ matches: false, media: query, onchange: null, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false });
 }
+
+const { lerLeituraDaMaquina } = vi.hoisted(() => ({ lerLeituraDaMaquina: vi.fn() }));
+/** Sem resposta (como sem internet): vale o que o serviço já sabe. */
+const semResposta = () => new Promise(() => {});
+beforeEach(() => void lerLeituraDaMaquina.mockImplementation(semResposta));
+vi.mock("@/services/tarefaCadastroService", async (orig) => ({ ...(await orig()), lerLeituraDaMaquina }));
 
 const {
   TelaLancarDia,
@@ -74,6 +80,26 @@ describe("máquinas do serviço — telas", () => {
     expect(onGravar.mock.calls[0][0]).toMatchObject({
       tipo: "dia", data: HOJE, operador_id: "usuario:u1", operador_nome: "ANA LIMA", horimetro_final: "1208", area_feita: "5,5", parou: false, implemento_bem_id: "i1",
     });
+  });
+
+  it("Lançar o dia: a leitura inicial é a vigente da máquina na data, também a de fora deste serviço; a digitada fica", async () => {
+    lerLeituraDaMaquina.mockImplementation(async (_bem, data) => ({ leitura_inicial: { leitura: data === HOJE ? "1230.0000" : "1190.0000", data } }));
+    const onGravar = vi.fn();
+    comCliente(
+      <TelaLancarDia item={ITEM} ultimoFinal={1200} falta={null} op={OP} cadastro={{ medidor_tipo: "HORIMETRO" }} sub="" hoje={HOJE} enviando={false} erro={null} onGravar={onGravar} onVoltar={() => {}} />,
+    );
+    const inicial = () => /** @type {HTMLInputElement} */ (screen.getByTestId("dia-inicial")).value;
+    await waitFor(() => expect(inicial()).toBe("1230"));
+    expect(lerLeituraDaMaquina).toHaveBeenCalledWith("m1", HOJE, null);
+    fireEvent.change(screen.getByTestId("dia-area"), { target: { value: "5" } });
+    fireEvent.change(screen.getByTestId("dia-final"), { target: { value: "1225" } });
+    fireEvent.click(screen.getByRole("button", { name: "Gravar o dia" }));
+    expect(onGravar).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByTestId("dia-final"), { target: { value: "1238" } });
+    fireEvent.click(screen.getByRole("button", { name: "Gravar o dia" }));
+    expect(onGravar.mock.calls[0][0]).toMatchObject({ horimetro_inicial: "1230", horimetro_final: "1238" });
+    fireEvent.change(screen.getByTestId("dia-inicial"), { target: { value: "1231" } });
+    expect(inicial()).toBe("1231");
   });
 
   it("Lançar o dia: parou sem área pede o que aconteceu", () => {

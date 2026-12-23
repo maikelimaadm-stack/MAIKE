@@ -320,6 +320,12 @@ export default function Permissoes() {
               onCancel={closePermForm}
               initialData={editingUsuario}
               usuarios={usuarios}
+              // G-15: quem já tem permissão abre como edição; em branco, o Salvar trocaria a que existe pela vazia
+              aoEscolherUsuario={(usuario) => {
+                if (!permissaoDoUsuario(permissoes, usuario?.email)) return false;
+                handleEdit(usuario);
+                return true;
+              }}
             />
           ) : null
         }

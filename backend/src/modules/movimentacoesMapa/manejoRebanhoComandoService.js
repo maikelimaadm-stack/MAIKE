@@ -213,7 +213,7 @@ const resolverCategoriaManejo = async (tx, clienteId, empresaId, oficial, idPedi
     candidatas = candidatas.filter((c) => faixaContemIdade(c, /** @type {number} */ (idadeMeses)));
   }
   if (candidatas.length > 1) {
-    throw recusa('MANEJO_CATEGORIA_AMBIGUA', 'há mais de uma categoria de manejo ativa para esta categoria; escolha uma', { categoria: oficial });
+    throw recusa('MANEJO_CATEGORIA_AMBIGUA', 'há mais de uma categoria de manejo ativa para o mesmo sexo e a mesma faixa de idade; inative uma delas em Categorias de Manejo', { categoria: oficial });
   }
   return candidatas[0] ?? null;
 };

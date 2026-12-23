@@ -22,6 +22,7 @@ import { useAcoesTelaGestao, useEmpresaRealSelecionadaId } from "@/hooks/useGest
 import { TELAS_GESTAO } from "@/lib/gestaoPermissions";
 import { ehNaoEncontradoGestao, mensagemErroGestao } from "@/lib/gestaoErros";
 import { t, tn } from "@/lib/i18n";
+import AreaPermissaoExplicita from "@/components/common/PermissaoExplicita";
 
 /** Configuração de cada tela (mesma forma, rótulos e chaves próprios). */
 export const CONFIG_CENTROS = Object.freeze({
@@ -88,7 +89,7 @@ export default function CentrosCadastroTela({ tipo }) {
     exportFileName: cfg.exportFileName,
     exportColumns: CENTROS_COLUNAS,
     getExportFieldValue: getCentroFieldValue,
-    getRecordTitle: (item) => (item?.id ? item.nome || capital(cfg.rotulo) : `Novo ${cfg.rotulo}`),
+    getRecordTitle: (item) => (item?.id ? item.nome || capital(cfg.rotulo) : t("finance.novoRotulo", "Novo {{rotulo}}", { rotulo: cfg.rotulo })),
     getRecordCode: (item) => (item?.numero != null ? String(item.numero) : undefined),
     getSearchHaystack: (c) => [c.nome, c.descricao, c.numero, c.pai_nome].filter((v) => v != null).join(" "),
     mapSearchSuggestion: (c) => ({ id: String(c.id), label: c.nome || capital(cfg.rotulo), secondary: c.pai_nome ? t("finance.emPai", "em {{nome}}", { nome: c.pai_nome }) : undefined }),
@@ -273,7 +274,7 @@ export default function CentrosCadastroTela({ tipo }) {
   const filtrosDaTela = [filtroSituacaoDaTela(situacao, setSituacao)];
 
   return (
-    <div data-permissao-explicita="" className="contents">
+    <AreaPermissaoExplicita>
       <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
         permissaoExplicita
@@ -342,6 +343,6 @@ export default function CentrosCadastroTela({ tipo }) {
         }
       />
       </FiltrosDaTelaContext.Provider>
-    </div>
+    </AreaPermissaoExplicita>
   );
 }

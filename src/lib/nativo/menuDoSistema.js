@@ -7,6 +7,7 @@
  *
  * Este arquivo não pergunta pela plataforma: quem sabe se o app instalado traz o pop-up é `abasNativasIos.js`.
  */
+import { anotarEscolha } from "@/lib/app/camposMexidos";
 import { abrirMenuNativo, fecharMenuNativo, menuDoSistemaDisponivel, novaSessaoNativa } from "./abasNativasIos.js";
 
 /**
@@ -62,7 +63,10 @@ export async function abrirMenuDoSistema(botao, { titulo = "", opcoes }, { sinal
     );
     if (sinal?.aborted) return { cancelou: true };
     if (typeof resposta?.sessao === "string" && resposta.sessao !== sessao) return { cancelou: true };
-    if (resposta && typeof resposta.id === "string") return { id: resposta.id };
+    if (resposta && typeof resposta.id === "string") {
+      anotarEscolha();
+      return { id: resposta.id };
+    }
     return { cancelou: true };
   } catch {
     return sinal?.aborted ? { cancelou: true } : null;

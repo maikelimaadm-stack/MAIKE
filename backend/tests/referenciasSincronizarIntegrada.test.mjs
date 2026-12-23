@@ -364,6 +364,9 @@ describe('Controle positivo, idempotência e auditoria', () => {
     const anterior = await ler.tipo(t.id);
     const patch = await req('PATCH', `/tipos-tarefa/${t.id}`, A.token, { grupo_atividade_id: g2.id });
     assert.equal(patch.statusCode, 200, patch.body);
+    // O próprio PATCH já leva o grupo: sem a sincronização (que a tela chama depois), a tarefa não fica no grupo velho.
+    const jaNoPatch = await ler.tarefa(tar.id);
+    assert.deepEqual([jaNoPatch.grupo_atividade_id, jaNoPatch.grupo_atividade_nome, jaNoPatch.tipo_tarefa_nome], [g2.id, 'CERCAS', 'VACINA']);
     const r = await sincronizar(A.token, 'TipoTarefa', patch.json(), { old_data: { id: t.id, nome_tipo: anterior.nome_tipo, grupo_atividade_id: g1.id, grupo_atividade_nome: 'SANIDADE' } });
     assert.equal(r.statusCode, 200, r.body);
     const d = await ler.tarefa(tar.id);

@@ -177,6 +177,44 @@ describe('D-PROD-760 — a leitura e o abastecimento parecido', () => {
     await x.conferir();
   });
 
+  test('abasteceu no meio do dia: as horas da máquina que começaram antes entram inteiras; o que não pode é repetir horas já lançadas', async () => {
+    const x = await cenario();
+    const g = await x.ok(x.req('POST', '/grupos-atividade', x.token, { nome_grupo: 'Preparo' }), 201);
+    const tipo = await x.ok(x.req('POST', '/tipos-atividade', x.token, { nome: 'Gradagem', grupo_atividade_id: g.id, vale_para: 'AMBOS', medido_em: 'HA', pede_maquina: true }), 201);
+    const horas = (m, data = '2027-06-10') =>
+      x.req('POST', '/processos-area/avulsos', x.token, { empresa_id: x.e1.id, area_id: x.area1.id, tipo_atividade_id: tipo.id, data, operation_id: opId(), maquinas: [{ bem_id: x.trator.id, confirmar_salto: true, ...m }] });
+    const leituras = async (r) => (await x.ok(r, 201)).maquinas.map((m) => [m.leitura_inicial, m.leitura_final])[0].map(Number);
+    const naTela = async (data = '2027-06-10') => (await x.ok(x.req('GET', `/processos-area/opcoes/maquinas/${x.trator.id}/leitura?data=${data}`, x.token))).leitura_inicial.leitura;
+
+    const antes = Number(await naTela());
+    await x.lancarOk({ data_operacional: '2027-06-10', medidor_leitura: String(antes + 5) });
+    assert.equal(Number(await naTela()), antes, 'a leitura do abastecimento do dia não vira o começo das horas');
+    // Automática: parte da última leitura de antes do dia, não da do abastecimento.
+    assert.deepEqual(await leituras(horas({ leitura_final: String(antes + 10) })), [antes, antes + 10]);
+    // Outro lançamento no mesmo dia: segue de onde o primeiro parou, e não repete horas.
+    assert.equal(Number(await naTela()), antes + 10);
+    const repete = await horas({ leitura_inicial: String(antes + 4), leitura_final: String(antes + 12) });
+    assert.deepEqual([repete.statusCode, repete.json().reason ?? repete.json().details?.reason], [422, 'leitura_inicial_menor_que_anterior']);
+    assert.deepEqual(await leituras(horas({ leitura_final: String(antes + 14) })), [antes + 10, antes + 14]);
+    // No dia seguinte tudo o que veio antes conta, o abastecimento também.
+    await x.lancarOk({ data_operacional: '2027-06-10', medidor_leitura: String(antes + 15), quantidade: '10' });
+    assert.equal(Number(await naTela('2027-06-11')), antes + 15);
+    const abaixo = await horas({ leitura_inicial: String(antes + 14), leitura_final: String(antes + 20) }, '2027-06-11');
+    assert.deepEqual([abaixo.statusCode, abaixo.json().reason ?? abaixo.json().details?.reason], [422, 'leitura_inicial_menor_que_anterior']);
+  });
+
+  test('horas digitadas fora de ordem no mesmo dia: a parte da manhã entra depois da parte da tarde, sem se sobrepor', async () => {
+    const x = await cenario();
+    const g = await x.ok(x.req('POST', '/grupos-atividade', x.token, { nome_grupo: 'Preparo' }), 201);
+    const tipo = await x.ok(x.req('POST', '/tipos-atividade', x.token, { nome: 'Gradagem', grupo_atividade_id: g.id, vale_para: 'AMBOS', medido_em: 'HA', pede_maquina: true }), 201);
+    const horas = (inicial, final) =>
+      x.req('POST', '/processos-area/avulsos', x.token, { empresa_id: x.e1.id, area_id: x.area1.id, tipo_atividade_id: tipo.id, data: '2027-06-10', operation_id: opId(), maquinas: [{ bem_id: x.trator.id, leitura_inicial: String(inicial), leitura_final: String(final), confirmar_salto: true }] });
+    const base = Number((await x.ok(x.req('GET', `/processos-area/opcoes/maquinas/${x.trator.id}/leitura?data=2027-06-10`, x.token))).leitura_inicial.leitura);
+    await x.ok(horas(base + 5, base + 9), 201);
+    await x.ok(horas(base, base + 5), 201);
+    assert.equal((await horas(base + 3, base + 6)).statusCode, 422);
+  });
+
   test('o uso acima do salto do tipo e o abastecimento parecido voltam para confirmar', async () => {
     const x = await cenario();
     await prisma().tipoPatrimonial.update({ where: { id: (await prisma().bemPatrimonial.findUnique({ where: { id: x.trator.id } })).tipo_id }, data: { salto_maximo_medidor: '50' } });
@@ -270,6 +308,24 @@ describe('D-PROD-760 — corrigir no próprio registro', () => {
     await x.ok(x.corrigir(b, { bem_id: x.caminhonete.id, produto_id: x.gasolina.id, quantidade: '40', medidor_leitura: '35300' }));
     assert.deepEqual(await abastecimentos('BemPatrimonial', x.caminhonete.id), [1, true, [[a.id, 'CONFIRMADO', 40]]]);
     assert.equal(await abastecimentos('BemPatrimonial', x.trator.id), null, 'a versão guardada não prende mais a máquina que saiu');
+  });
+
+  test('com a atividade excluída, o abastecimento segue corrigível e pode ser cancelado, mesmo se ela já tinha sido concluída', async () => {
+    const x = await cenario();
+    const a = await x.lancarOk({ maquina_servico_id: x.ms.id });
+    await x.ok(x.req('POST', '/processos-area/servicos-concluidos', x.token, { servico_id: x.servico.id, area_id: x.area1.id, tipo_atividade_id: x.tipo.id, data: '2027-06-14' }), 201);
+    assert.equal((await x.req('DELETE', `/processos-area/avulsos/${x.servico.id}`, x.token)).statusCode, 204);
+    const b = await x.ok(x.corrigir(a, { quantidade: '60' }));
+    assert.deepEqual([b.quantidade, b.atividade, b.area.id], ['60.0000', null, x.area1.id]);
+    assert.equal((await x.linha(a.id)).maquina_servico_id, x.ms.id, 'a ligação fica: se a atividade voltar da lixeira, volta com ela');
+    // Sem atividade à vista, o setor e a área são livres de novo.
+    const c = await x.ok(x.corrigir(b, { setor_id: null, area_id: null }));
+    assert.deepEqual([c.setor, c.area], [null, null]);
+    await x.ok(A.cancelar(x.token, a.id, { empresa_id: x.e1.id, versao: c.versao, operation_id: opId(), motivo: 'engano' }));
+    // Ligar a uma atividade excluída segue recusado.
+    const n = await x.lancarOk({ quantidade: '10' });
+    assert.equal((await x.corrigir(n, { maquina_servico_id: x.ms.id })).statusCode, 422);
+    await x.conferir();
   });
 
   test('não corrige: cancelado, posto externo, atividade concluída, e o registro de outra fazenda ou organização', async () => {

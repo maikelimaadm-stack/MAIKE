@@ -149,6 +149,8 @@ export const registrarEnvioDaManutencao = () =>
     independente: true,
     rotulo: (p) => ['Manutenção', p?.tela?.bem_nome, p?.corpo?.descricao].filter(Boolean).join(' · '),
     consultas: ['lancar-atividade'],
+    // O que saiu do depósito: o mapa e o Estoque releem o saldo quando o registro sobe.
+    atualiza: ['movimentacaoEstoque', 'estoqueLotes'],
     enviar: (p, { operationId }) => nativeRequest(MANUTENCOES, { method: 'POST', autenticado: true, body: { ...p.corpo, operation_id: operationId } }, ctx('lancarManutencaoDoBem')),
   });
 registrarEnvioDaManutencao();

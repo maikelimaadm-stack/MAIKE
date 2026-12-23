@@ -24,6 +24,7 @@ import { useAcoesTelaGestao, useEmpresaRealSelecionadaId } from "@/hooks/useGest
 import { TELAS_GESTAO } from "@/lib/gestaoPermissions";
 import { ehNaoEncontradoGestao, mensagemErroGestao } from "@/lib/gestaoErros";
 import { t } from "@/lib/i18n";
+import AreaPermissaoExplicita from "@/components/common/PermissaoExplicita";
 
 const QUERY_RAIZ = "naturezas-financeiras-gestao";
 
@@ -250,7 +251,7 @@ export default function NaturezasFinanceirasTela() {
   return (
     // A visibilidade dos botões já segue a regra EXATA do servidor (editar OU
     // salvar; novo OU salvar) — a heurística de texto do Layout não se aplica.
-    <div data-permissao-explicita="" className="contents">
+    <AreaPermissaoExplicita>
       <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
         permissaoExplicita
@@ -307,6 +308,6 @@ export default function NaturezasFinanceirasTela() {
         }
       />
       </FiltrosDaTelaContext.Provider>
-    </div>
+    </AreaPermissaoExplicita>
   );
 }

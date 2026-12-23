@@ -66,6 +66,13 @@ export const servicoConcluidoEm = async (tx, cli, servicoId) =>
   tx.servicoConcluido.findFirst({ where: { cliente_id: cli, servico_id: servicoId }, select: { id: true, data: true } });
 
 /**
+ * A atividade ainda está em vigor? (a excluída vai para a lixeira e pode voltar)
+ * @param {any} tx @param {string} cli @param {string} servicoId @returns {Promise<boolean>}
+ */
+export const servicoEmVigor = async (tx, cli, servicoId) =>
+  Boolean(await tx.apontamentoAtividade.findFirst({ where: { cliente_id: cli, id: servicoId, excluido_em: null }, select: { id: true } }));
+
+/**
  * O operador é um parceiro com o papel Funcionário, ativo, da fazenda do serviço. Devolve o NOME do cadastro (o nome
  * que vem no corpo é só o que a tela mostrou; o gravado é o do cadastro).
  * @param {any} tx @param {string} cli @param {string} empresaId @param {string} operadorId @param {string} [field]

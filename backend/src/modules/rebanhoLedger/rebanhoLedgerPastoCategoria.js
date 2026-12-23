@@ -71,7 +71,7 @@ import { criarOrigemNascimento } from './rebanhoLedgerOrigemNascimento.js';
 import { reciboDeOrigemDoFato, registrosPosterioresDoMovimento, vinculosCausaisDoMovimento } from './rebanhoLedgerService.js';
 import {
   desfazerPassagensDoMovimento,
-  misturarFatorNaTransferencia,
+  misturarFatoresDoFato,
   sincronizarCochosDasAreas,
   travarCochosDasAreas,
 } from '../suplementacaoEventos/passagensCocho.js';
@@ -252,7 +252,7 @@ const fatoPosteriorNasPosicoes = async (tx, clienteId, posicaoIds, ref, { soment
  * Fecha um manejo do modelo novo: grava `dados.origens`, valida a linha do tempo (posição e origem) e a guarda
  * temporal, cria a ponte de histórico, audita e responde na forma de hoje.
  */
-const concluir = async (tx, contexto, { e, evento, partidas, envolvidas, antes, areas, pedidos, dia, dadosPonte }) => {
+const concluir = async (tx, contexto, { e, evento, partidas, envolvidas, antes, areas, pedidos, dia, dadosPonte, pares = [] }) => {
   const auth = exigirAuthContext(contexto?.auth);
   await gravarOrigensNoEvento(tx, auth.clienteId, evento, partidas);
   await validarEReprojetarPorOrigem(tx, auth.clienteId, envolvidas, 'REBANHO_SALDO_HISTORICO_NEGATIVO', 'o manejo deixaria saldo negativo numa data; nada foi gravado',
@@ -260,6 +260,7 @@ const concluir = async (tx, contexto, { e, evento, partidas, envolvidas, antes, 
   await verificarDependenciasTemporaisModeloNovo(tx, auth.clienteId, envolvidas, dia, { exceto: evento.id });
   // D-PROD-440: cabeças mudaram (baixa, nascimento, mudança de categoria) → as passagens dos cochos do pasto, na mesma
   // transação (ciclo aberto; ciclo fechado que contém o dia: regra 7). Pesagem não mexe em cabeças.
+  await misturarFatoresDoFato(tx, contexto, { pares, antes, eventoId: evento.id }); // só a mudança de categoria tem pares
   if (partidas.length) await sincronizarCochosDasAreas(tx, contexto, { areaIds: [...areas.keys()], dias: [dia], origem: { tipo: 'evento_rebanho', id: evento.id } });
   ponto('apos_validar_manejo');
   const mov = await criarPonteMovimentacao(tx, contexto, {
@@ -439,36 +440,6 @@ export const cancelarEntradaParaExclusaoPastoCategoria = async (tx, contexto, lo
 // ─── Transferência ─────────────────────────────────────────────────────────
 
 /**
- * D-PROD-440 — mistura de fator na transferência, item a item: cada grupo de destino fica com a média dos fatores
- * pelas cabeças (as que já tinha + as que chegaram antes no mesmo fato). Anotada no fato para o cancelamento desfazer.
- * @param {Tx} tx @param {Contexto} contexto
- * @param {{ itens: Array<{posicao_id: string, quantidade: number}>, destinos: Map<string, string>, antes: Map<string, any>, eventoId: string }} p
- */
-const misturarFatoresDaTransferencia = async (tx, contexto, { itens, destinos, antes, eventoId }) => {
-  /** @type {Map<string, { cabecas: number, fator: number|null }>} */
-  const estado = new Map();
-  for (const it of itens) {
-    const destinoId = destinos.get(it.posicao_id);
-    const fonte = antes.get(it.posicao_id);
-    if (!destinoId || !fonte) continue;
-    const d = antes.get(destinoId);
-    const atual = estado.get(destinoId) ?? { cabecas: Math.max(0, Number(d?.quantidade_cabecas ?? 0)), fator: fatorDoGrupo(d) };
-    const item = await misturarFatorNaTransferencia(tx, contexto, {
-      posicaoDestinoId: destinoId,
-      cabecasDestinoAntes: atual.cabecas,
-      fatorDestino: atual.fator,
-      cabecasChegando: it.quantidade,
-      fatorChegando: fatorDoGrupo(fonte),
-      eventoRebanhoId: eventoId,
-    });
-    estado.set(destinoId, { cabecas: atual.cabecas + it.quantidade, fator: item ? item.depois : atual.fator });
-  }
-};
-
-/** Fator de consumo do grupo (null = ainda não aprendeu). @param {any} p */
-const fatorDoGrupo = (p) => (p?.fator_consumo === null || p?.fator_consumo === undefined ? null : Number(Number(p.fator_consumo).toFixed(4)));
-
-/**
  * TRANSFERÊNCIA — par de `executarTransferencia` (entrada já normalizada por `lerEntradaTransferencia`). Em cada
  * item, o proporcional na FONTE (saldo por origem imediatamente antes do fato); o destino é o MESMO grupo
  * (`moldeDoGrupo`) na área de destino, com as MESMAS origens (partidas −q/+q por origem). Peso derivado por destino
@@ -565,7 +536,8 @@ export const executarTransferenciaPastoCategoria = async (tx, contexto, e, ativa
   await verificarDependenciasTemporaisModeloNovo(tx, clienteId, envolvidas, e.dia, { exceto: evento.id });
   // D-PROD-440: o fator anda com o gado — o grupo de destino mistura o fator de quem chegou (média pelas cabeças) — e
   // as passagens dos cochos da origem e do destino mudam na mesma transação.
-  await misturarFatoresDaTransferencia(tx, contexto, { itens: e.itens, destinos, antes, eventoId: evento.id });
+  const pares = e.itens.map((it) => ({ fonteId: it.posicao_id, destinoId: destinos.get(it.posicao_id), quantidade: it.quantidade }));
+  await misturarFatoresDoFato(tx, contexto, { pares, antes, eventoId: evento.id });
   await sincronizarCochosDasAreas(tx, contexto, { areaIds: [...areas.keys()], dias: [e.dia], origem: { tipo: 'evento_rebanho', id: evento.id } });
   ponto('apos_segunda_posicao');
 
@@ -858,6 +830,8 @@ export const mudancaCategoriaPastoCategoria = async (tx, contexto, e, deps, ativ
   const linhasPonte = [];
   const tocadas = new Set();
   const pesosPorDestino = new Map();
+  /** @type {Array<{ fonteId: string, destinoId: string, quantidade: number }>} o fator do cocho vai com o gado */
+  const pares = [];
   for (const linha of e.linhas) {
     const sexoNovo = deps.CATEGORIAS_OFICIAIS[linha.categoria_nova];
     const cm = await deps.resolverCategoriaManejo(tx, auth.clienteId, e.empresaId, linha.categoria_nova, linha.categoria_manejo_id_novo);
@@ -903,6 +877,7 @@ export const mudancaCategoriaPastoCategoria = async (tx, contexto, e, deps, ativ
       tocadas.add(f.id);
       tocadas.add(d.id);
       restante -= q;
+      pares.push({ fonteId: f.id, destinoId: d.id, quantidade: q });
       partes.push({ modo: q === f.quantidade_cabecas ? 'total' : 'parcial', quantidade: q, de_posicao_id: f.id, para_posicao_id: d.id, origens: porOrigem });
     }
     linhasPonte.push({ quantidade: linha.quantidade, categoria_atual: linha.categoria_atual, categoria_nova: linha.categoria_nova, categoria_manejo_nome: cm?.nome ?? null, partes });
@@ -914,7 +889,7 @@ export const mudancaCategoriaPastoCategoria = async (tx, contexto, e, deps, ativ
   const envolvidas = [...tocadas];
   const lista = envolvidas.map((id) => posicoes.get(id));
   const total = e.linhas.reduce((t, l) => t + (l.quantidade ?? 0), 0);
-  return concluir(tx, contexto, { e, evento, partidas, envolvidas, antes: posicoes, areas, pedidos, dia, dadosPonte: ponteDoRebanho(e, area, lista, total, linhasPonte) });
+  return concluir(tx, contexto, { e, evento, partidas, envolvidas, antes: posicoes, areas, pedidos, dia, dadosPonte: ponteDoRebanho(e, area, lista, total, linhasPonte), pares });
 };
 
 /**

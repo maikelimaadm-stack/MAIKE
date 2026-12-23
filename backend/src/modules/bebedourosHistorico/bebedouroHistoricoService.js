@@ -31,6 +31,7 @@ import {
   buscarLancamentoPosterior,
 } from './bebedouroHistoricoRepository.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
+import { hojeOuReserva } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 
 const ENTIDADE = 'BebedouroHistorico';
 const TIPO_OPERACAO_CRIAR = 'bebedouro_historico_criar';
@@ -65,6 +66,26 @@ const exigirBebedouroDoDocumento = async (tx, clienteId, documento) => {
   return /** @type {T} */ ({ ...documento, dados: { ...documento.dados, bebedouro_id: bebedouro.id, bebedouro_nome: bebedouro.nome } });
 };
 
+const CAMPOS_SEM_NEGATIVO = Object.freeze({ custo: 'o custo', quantidade_utilizada: 'a quantidade', escore_agua: 'o escore da água' });
+const valorInvalido = (field, reason, mensagem, extra = {}) =>
+  new AppError('REQUEST_VALIDATION_FAILED', `${mensagem}; nada foi gravado`, { details: { field, reason, ...extra } });
+
+/**
+ * Custo, quantidade e escore não são negativos, e só entra lançamento já feito (até hoje na fazenda). Na edição confere só
+ * o que mudou: o registro antigo continua editável nos outros campos.
+ * @param {any} tx @param {string} clienteId @param {{ empresa_id: string, dados: Record<string, any> }} documento @param {Record<string, any>} [antes]
+ */
+const conferirValores = async (tx, clienteId, { empresa_id, dados }, antes = {}) => {
+  for (const [campo, nome] of Object.entries(CAMPOS_SEM_NEGATIVO)) {
+    if (dados?.[campo] !== antes?.[campo] && Number(dados?.[campo]) < 0) throw valorInvalido(campo, 'negativo', `${nome} não pode ser negativo`);
+  }
+  const diaDe = (/** @type {any} */ v) => String(v ?? '').slice(0, 10);
+  const dia = diaDe(dados?.data_lancamento);
+  if (!dia || dia === diaDe(antes?.data_lancamento)) return;
+  const { hoje } = await hojeOuReserva(tx, clienteId, empresa_id);
+  if (dia > hoje) throw valorInvalido('data_lancamento', 'data_futura', `a data ${dia} é posterior a hoje (${hoje}) na fazenda`, { hoje });
+};
+
 export const listar = async (contexto, filtros = {}) => {
   const auth = exigirAuthContext(contexto?.auth);
   const registros = await listarRegistros(auth.clienteId, filtros);
@@ -76,6 +97,7 @@ const gravarNovo = async (tx, contexto, clienteId, entrada) => {
   const documento = montarDocumento(clienteId, entrada);
   await exigirEmpresaDosDocumentos(tx, clienteId, [documento]);
   const dados = await exigirBebedouroDoDocumento(tx, clienteId, documento);
+  await conferirValores(tx, clienteId, dados);
   const registro = await inserirRegistro(tx, dados);
   await registrarEvento(
     contexto,
@@ -118,6 +140,7 @@ export const criarEmLote = async (contexto, registros) => {
     await exigirEmpresaDosDocumentos(tx, auth.clienteId, documentos);
     for (const documento of documentos) {
       const dados = await exigirBebedouroDoDocumento(tx, auth.clienteId, documento);
+      await conferirValores(tx, auth.clienteId, dados);
       const registro = await inserirRegistro(tx, dados);
       saida.push(registro);
     }
@@ -141,6 +164,7 @@ export const atualizar = async (contexto, id, entrada) => {
     if ('bebedouro_id' in entradaObj || ('empresa_id' in entradaObj && tinhaVinculo)) {
       patch = await exigirBebedouroDoDocumento(tx, auth.clienteId, patch);
     }
+    await conferirValores(tx, auth.clienteId, /** @type {any} */ (patch), /** @type {any} */ (existente.dados) ?? {});
     const registro = await atualizarRegistroPorId(tx, auth.clienteId, id, patch);
     await registrarEvento(
       contexto,

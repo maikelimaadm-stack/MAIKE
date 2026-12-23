@@ -7,7 +7,7 @@
  * Contrato da resposta (a tela não muda):
  *  `{ ativo: true, modo, data_corte, modelo: 'pasto_categoria', itens: [...] }`, cada item =
  *  `comoPosicaoPublicaGrupo(p, { areaNome, origens, data_entrada, sistema_produtivo })` + `projecao_peso` (o mesmo
- *  projetor de hoje), onde:
+ *  projetor de hoje) + `sem_pesar_desde` (`{ dia, pesagem }`: a última pesagem do gado ou a entrada dele), onde:
  *   - só posições de grupo (`["pc",…`) com quantidade > 0 (ou todas com `incluir_vazias=true`), na ordem área →
  *     categoria → identificador (→ sexo → categoria de manejo → id, para ser determinística);
  *   - `nome` é calculado na leitura ("Pasto · Categoria[ · Identificador]"), com o nome ATUAL da área;
@@ -193,6 +193,7 @@ export const listarPosicoesPastoCategoria = async (contexto, query, ativacao) =>
           sistema_produtivo: maior?.sistema_produtivo ?? null,
         }),
         projecao_peso: projetor.resumo(p.id, hoje),
+        sem_pesar_desde: projetor.semPesarDesde(p.id, hoje),
       };
     }),
   };

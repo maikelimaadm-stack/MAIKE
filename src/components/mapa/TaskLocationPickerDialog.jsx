@@ -23,10 +23,10 @@ import {
   buildSelectedPointCollection,
   buildTaskPickerAreasCollection,
   ensureTaskPickerLayers,
-  findContainingArea,
   parsePickerCoordinate,
   safeCentroid,
 } from "@/lib/maplibre/taskLocationPicker.js";
+import { areaDaPosicao } from "@/domain/mapa/setorPorPosicao";
 import { mensagemFalhaMapa } from "@/lib/maplibre/falhaWebGL";
 import { pontaNaCaixa } from "@/lib/maplibre/pontosNoMapa.js";
 import { useMapLibrePronta } from "@/lib/maplibre/carregarMapLibre.js";
@@ -329,17 +329,11 @@ export default function TaskLocationPickerDialog({
       if (!isValidLatLng(lat, lng)) return;
       const coords = { lat, lng };
 
-      const feats = map.queryRenderedFeatures(e.point, { layers: [TASK_PICKER_LAYER_IDS.AREAS_FILL] });
-      if (feats[0]?.properties?.id != null) {
-        const id = String(feats[0].properties.id);
-        const area = (areasRef.current || []).find((a) => String(a.id) === id) || null;
-        emitSelect(coords, area);
-        return;
-      }
-
-      // Fora de fill renderizado ou miss de hit-test: regra de ordem do array
-      const area = findContainingArea(coords, areasRef.current || []);
-      emitSelect(coords, area);
+      // A menor área em que o ponto está (o curral dentro do pasto); na borda, a que o mapa desenhou ali.
+      const areasDoMapa = areasRef.current || [];
+      const id = map.queryRenderedFeatures(e.point, { layers: [TASK_PICKER_LAYER_IDS.AREAS_FILL] })[0]?.properties?.id;
+      const naBorda = id != null ? areasDoMapa.find((a) => String(a.id) === String(id)) : null;
+      emitSelect(coords, areaDaPosicao(coords, areasDoMapa) ?? naBorda ?? null);
     };
 
     map.on("mousemove", onMove);

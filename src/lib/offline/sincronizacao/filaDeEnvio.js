@@ -27,6 +27,7 @@
  */
 import { usaSQLite } from '../../armazenamento/plataforma.js';
 import { armazenamentoPronto } from '../../armazenamento/armazenamentoPronto.js';
+import { criarLigacaoComBanco } from '../../armazenamento/ligacaoComBanco.js';
 import { SEM_PAYLOAD, criarFilaNoSQLite } from '../../armazenamento/filaNoSQLite.js';
 
 export { SEM_PAYLOAD };
@@ -144,34 +145,30 @@ const recusarResumo = (/** @type {any} */ item) => {
   if (item?.[SEM_PAYLOAD]) throw new Error('item da fila sem o payload (veio do resumo): não pode ser gravado');
 };
 
-/** @type {Promise<IDBDatabase|null>|null} */
-let abrindo = null;
-
-const abrir = () => {
-  if (abrindo) return abrindo;
-  abrindo = new Promise((resolve) => {
-    try {
-      if (typeof indexedDB === 'undefined' || !indexedDB) {
-        resolve(null);
-        return;
-      }
-      const pedido = indexedDB.open(BANCO, VERSAO_DO_BANCO);
-      pedido.onupgradeneeded = () => {
-        const db = pedido.result;
-        if (!db.objectStoreNames.contains(LOJA)) {
-          const loja = db.createObjectStore(LOJA, { keyPath: 'id' });
-          loja.createIndex('cliente_id', 'cliente_id', { unique: false });
+const ligacao = criarLigacaoComBanco(
+  () =>
+    new Promise((resolve) => {
+      try {
+        if (typeof indexedDB === 'undefined' || !indexedDB) {
+          resolve(null);
+          return;
         }
-      };
-      pedido.onsuccess = () => resolve(pedido.result);
-      pedido.onerror = () => resolve(null);
-      pedido.onblocked = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
-  return abrindo;
-};
+        const pedido = indexedDB.open(BANCO, VERSAO_DO_BANCO);
+        pedido.onupgradeneeded = () => {
+          const db = pedido.result;
+          if (!db.objectStoreNames.contains(LOJA)) {
+            const loja = db.createObjectStore(LOJA, { keyPath: 'id' });
+            loja.createIndex('cliente_id', 'cliente_id', { unique: false });
+          }
+        };
+        pedido.onsuccess = () => resolve(pedido.result);
+        pedido.onerror = () => resolve(null);
+        pedido.onblocked = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    }),
+);
 
 /**
  * Uma operação numa transação. Ao contrário do cache de leituras, a fila NÃO
@@ -183,17 +180,21 @@ const abrir = () => {
  * @param {(loja: IDBObjectStore) => IDBRequest} operar
  * @returns {Promise<T>}
  */
-const naLoja = async (modo, operar) => {
-  const db = await abrir();
-  if (!db) throw new Error('fila de envio indisponível neste aparelho');
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(LOJA, modo);
-    const pedido = operar(tx.objectStore(LOJA));
-    tx.oncomplete = () => resolve(/** @type {T} */ (pedido.result));
-    tx.onerror = () => reject(tx.error ?? new Error('falha na fila de envio'));
-    tx.onabort = () => reject(tx.error ?? new Error('fila de envio abortada'));
-  });
-};
+const naLoja = (modo, operar) =>
+  ligacao.comTransacao(
+    LOJA,
+    modo,
+    (tx) =>
+      new Promise((resolve, reject) => {
+        const pedido = operar(tx.objectStore(LOJA));
+        tx.oncomplete = () => resolve(/** @type {T} */ (pedido.result));
+        tx.onerror = () => reject(tx.error ?? pedido.error ?? new Error('falha na fila de envio'));
+        tx.onabort = () => reject(tx.error ?? new Error('fila de envio abortada'));
+      }),
+    /** @returns {T} */ () => {
+      throw new Error('fila de envio indisponível neste aparelho');
+    },
+  );
 
 /** A fila durável existe neste aparelho? */
 export const filaDeEnvioDisponivel = () => usaSQLite() || (typeof indexedDB !== 'undefined' && indexedDB !== null);

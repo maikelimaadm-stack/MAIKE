@@ -23,6 +23,7 @@
  * Este arquivo não pergunta pela plataforma: quem sabe se o app instalado traz a lista é `abasNativasIos.js`.
  */
 import { isValidElement, useEffect, useRef, useState } from "react";
+import { anotarEscolha } from "@/lib/app/camposMexidos";
 import {
   abrirListaNativa,
   atualizarListaNativa,
@@ -189,6 +190,7 @@ export function useListaDoSistema(p) {
       aoMarcar: (ids) => {
         if (!vivo) return;
         enviado.current.marcados = JSON.stringify(ids);
+        anotarEscolha();
         agora().aoMarcar?.(ids);
       },
       aoPesquisar: (texto) => {
@@ -198,7 +200,9 @@ export function useListaDoSistema(p) {
         if (vivo) agora().aoPedirMais?.();
       },
       aoChavear: (id, ligado) => {
-        if (vivo) agora().aoChavear?.(id, ligado);
+        if (!vivo) return;
+        anotarEscolha();
+        agora().aoChavear?.(id, ligado);
       },
       sessao,
     })
@@ -212,6 +216,7 @@ export function useListaDoSistema(p) {
       .then((/** @type {any} */ r) => {
         if (!vivo || (typeof r?.sessao === "string" && r.sessao !== sessao)) return;
         const a = agora();
+        if (r?.limpou || r?.ids?.length) anotarEscolha();
         if (r?.limpou) a.aoLimpar?.();
         else if (r?.acao) a.aoAcao?.(String(r.termo || ""));
         else if (!a.multipla && Array.isArray(r?.ids) && r.ids.length) a.aoEscolher?.(String(r.ids[0]));

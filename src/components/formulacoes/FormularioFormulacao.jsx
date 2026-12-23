@@ -86,7 +86,7 @@ export const trocarBaseDoConsumo = (prev, base) =>
 const opcoesDe = (lista, nomeDe, gravados) =>
   (lista || [])
     .filter((x) => x.ativo !== false || gravados.includes(x.id))
-    .map((x) => ({ value: x.id, label: `${nomeDe(x)}${x.ativo === false ? " (INATIVO)" : ""}` }))
+    .map((x) => ({ value: x.id, label: `${nomeDe(x)}${x.ativo === false ? ` (${t("common.inativo", "Inativo").toUpperCase()})` : ""}` }))
     .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
 
 /**

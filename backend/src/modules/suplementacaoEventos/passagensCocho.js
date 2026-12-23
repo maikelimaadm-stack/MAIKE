@@ -747,7 +747,7 @@ export const sincronizarCochosDasAreas = async (tx, contexto, { areaIds, dias, o
  *   fatorChegando: number|null, eventoRebanhoId: string }} p
  * @returns {Promise<{ posicao_id: string, antes: number|null, depois: number|null } | null>} null = nada mudou
  */
-export const misturarFatorNaTransferencia = async (tx, contexto, { posicaoDestinoId, cabecasDestinoAntes, fatorDestino, cabecasChegando, fatorChegando, eventoRebanhoId }) => {
+const misturarFatorNaTransferencia = async (tx, contexto, { posicaoDestinoId, cabecasDestinoAntes, fatorDestino, cabecasChegando, fatorChegando, eventoRebanhoId }) => {
   const clienteId = exigirAuthContext(contexto?.auth).clienteId;
   const cabDestino = Math.max(0, num(cabecasDestinoAntes) ?? 0);
   const cabChegando = Math.max(0, num(cabecasChegando) ?? 0);
@@ -772,6 +772,38 @@ export const misturarFatorNaTransferencia = async (tx, contexto, { posicaoDestin
   const item = { posicao_id: posicaoDestinoId, antes, depois };
   await anotarFatorMisturado(tx, clienteId, eventoRebanhoId, item);
   return item;
+};
+
+/** Fator de consumo do grupo (null = ainda não aprendeu). @param {any} p */
+const fatorDoGrupo = (p) => (p?.fator_consumo === null || p?.fator_consumo === undefined ? null : Number(Number(p.fator_consumo).toFixed(4)));
+
+/**
+ * O fator anda com o gado em todo fato que passa cabeças de um grupo para outro (transferência, lote, categoria e
+ * identificador): par a par, o grupo de destino fica com a média pelas cabeças (as que já tinha + as que chegaram antes
+ * no mesmo fato). Chamar depois da última gravação de `dados` do fato (a anotação fica nele, para o cancelamento
+ * desfazer) e antes de sincronizar os cochos.
+ * @param {any} tx @param {any} contexto
+ * @param {{ pares: Array<{ fonteId: string, destinoId: string, quantidade: number }>, antes: Map<string, any>, eventoId: string }} p
+ *   `antes`: as posições como estavam antes do fato
+ */
+export const misturarFatoresDoFato = async (tx, contexto, { pares, antes, eventoId }) => {
+  /** @type {Map<string, { cabecas: number, fator: number|null }>} */
+  const estado = new Map();
+  for (const { fonteId, destinoId, quantidade } of pares) {
+    const fonte = antes.get(fonteId);
+    if (!destinoId || !fonte) continue;
+    const d = antes.get(destinoId);
+    const atual = estado.get(destinoId) ?? { cabecas: Math.max(0, Number(d?.quantidade_cabecas ?? 0)), fator: fatorDoGrupo(d) };
+    const item = await misturarFatorNaTransferencia(tx, contexto, {
+      posicaoDestinoId: destinoId,
+      cabecasDestinoAntes: atual.cabecas,
+      fatorDestino: atual.fator,
+      cabecasChegando: quantidade,
+      fatorChegando: fatorDoGrupo(fonte),
+      eventoRebanhoId: eventoId,
+    });
+    estado.set(destinoId, { cabecas: atual.cabecas + quantidade, fator: item ? item.depois : atual.fator });
+  }
 };
 
 /**

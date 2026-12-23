@@ -53,16 +53,18 @@ export default function Formulacoes() {
   const fetchAll = useCallback(() => listarFormulacoes(/** @type {string} */ (empresaId)), [empresaId]);
 
   // Opções dos selects: produtos e categorias de manejo da fazenda (a validação final é do servidor).
-  const { data: produtos = [] } = useQuery({
+  const consultaProdutos = useQuery({
     queryKey: ["formulacoes-produtos", empresaId],
     queryFn: () => listarProdutosDaEmpresa(/** @type {string} */ (empresaId)),
     enabled: Boolean(empresaId),
   });
-  const { data: categorias = [] } = useQuery({
+  const consultaCategorias = useQuery({
     queryKey: ["formulacoes-categorias-manejo", empresaId],
     queryFn: () => listarCategoriasManejoDaEmpresa(/** @type {string} */ (empresaId)),
     enabled: Boolean(empresaId),
   });
+  const produtos = consultaProdutos.data ?? [];
+  const categorias = consultaCategorias.data ?? [];
 
   const controller = useCadastroBase1FullListController({
     storageKey: FORMULACOES_STORAGE_KEY,
@@ -229,6 +231,10 @@ export default function Formulacoes() {
 
   return (
     <CadastroBase1Screen
+      opcoesDoFormulario={[
+        { campo: t("inventory.produto", "Produto"), consulta: consultaProdutos },
+        { campo: t("inventory.categoriaDeManejo", "Categoria de Manejo"), consulta: consultaCategorias },
+      ]}
       vinculos="Formulacao"
       workspaceTitle={t("inventory.formulacoes", "Formulações")}
       searchPlaceholder={t("inventory.buscarFormulacoes", "Buscar formulações…")}

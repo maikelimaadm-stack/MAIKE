@@ -157,6 +157,7 @@ const PARCELAS_INVALIDAS = /** @type {Record<string, string>} */ ({
 const VALORES_INVALIDOS = /** @type {Record<string, string>} */ ({
   get valor_excede_limite() { return t("finance.valorAcimaDoLimitePermitidoParaLancamentos", "Valor acima do limite permitido para lançamentos (99.999.999.999.999,9999)."); },
   get valor_excede_limite_estoque() { return t("finance.paraMercadoriaQuantidadeEmKgCustoE", "Para mercadoria, quantidade em kg, custo e valor têm o limite do estoque (9.999.999.999,9999). Divida em mais lançamentos."); },
+  get total_do_item_nao_confere() { return t("finance.oTotalDeUmItemNaoConfere", "O total de um item não confere com quantidade × valor unitário: digite de novo o total ou o unitário."); },
   get item_valor_zero() { return t("finance.haItemComValorTotalZeroConfira", "Há item com valor total zero: confira quantidade e valor unitário."); },
   get total_nao_positivo() { return t("finance.oTotalDoLancamentoPrecisaSerMaior", "O total do lançamento precisa ser maior que zero (confira desconto e acréscimo)."); },
   // D-PROD-721: despesas de aquisição e trava da edição (D-PROD-670).

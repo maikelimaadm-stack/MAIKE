@@ -166,29 +166,31 @@ const comSituacao = async (db, cli, p, hoje) => comoPlanoPublico(p, situacaoDoPl
 
 /**
  * Reprograma o plano pela manutenção em vigor mais recente que o cumpre: a última data é a da conclusão (ou a da
- * manutenção) e a última leitura é a dela (sem leitura, fica a base que estava). Sem nenhuma, o plano volta à base que a
- * pessoa informou; plano antigo, sem base guardada, fica como está.
+ * manutenção) e a última leitura é a dela. Sem leitura nela, vale a maior entre a da última manutenção que tem leitura e a
+ * base que a pessoa informou: a leitura apagada ou excluída deixa de contar. Sem nenhuma manutenção, o plano volta à base;
+ * plano antigo, sem base guardada nem outra leitura, fica como está.
  * @param {any} tx @param {string} cli @param {string|null|undefined} planoId
  */
 export const reprogramarPlano = async (tx, cli, planoId) => {
   if (!planoId) return;
   // Trava o plano antes de ler a manutenção mais recente: duas correções ao mesmo tempo reprogramam uma de cada vez.
   await tx.$queryRaw`SELECT id FROM "PlanoManutencaoBem" WHERE cliente_id = ${cli} AND id = ${planoId} FOR UPDATE`;
-  const m = await tx.manutencaoBem.findFirst({
-    where: { cliente_id: cli, plano_id: planoId, excluido_em: null },
-    orderBy: [{ data: 'desc' }, { createdAt: 'desc' }],
-    select: { data: true, data_conclusao: true, leitura: true },
-  });
+  const emVigor = { cliente_id: cli, plano_id: planoId, excluido_em: null };
+  const orderBy = [{ data: /** @type {const} */ ('desc') }, { createdAt: /** @type {const} */ ('desc') }];
+  const m = await tx.manutencaoBem.findFirst({ where: emVigor, orderBy, select: { data: true, data_conclusao: true, leitura: true } });
   const chave = { cliente_id_id: { cliente_id: cli, id: planoId } };
-  if (!m) {
-    const p = await tx.planoManutencaoBem.findUnique({ where: chave, select: { base_leitura: true, base_data: true } });
-    if (!p?.base_data) return;
-    await tx.planoManutencaoBem.update({ where: chave, data: { ultima_leitura: p.base_leitura, ultima_data: p.base_data }, select: { id: true } });
-    return;
-  }
   /** @type {Record<string, any>} */
-  const campos = { ultima_data: m.data_conclusao ?? m.data };
-  if (m.leitura !== null) campos.ultima_leitura = m.leitura;
+  const campos = m ? { ultima_data: m.data_conclusao ?? m.data } : {};
+  if (m && m.leitura !== null) campos.ultima_leitura = m.leitura;
+  else {
+    const p = await tx.planoManutencaoBem.findUnique({ where: chave, select: { base_leitura: true, base_data: true } });
+    const comLeitura = m ? await tx.manutencaoBem.findFirst({ where: { ...emVigor, NOT: { leitura: null } }, orderBy, select: { leitura: true } }) : null;
+    if (!m && !p?.base_data) return;
+    if (!m) campos.ultima_data = p.base_data;
+    const base = p?.base_leitura ?? null;
+    if (comLeitura) campos.ultima_leitura = base !== null && new Dec(base.toString()).gt(new Dec(comLeitura.leitura.toString())) ? base : comLeitura.leitura;
+    else if (p?.base_data) campos.ultima_leitura = base;
+  }
   await tx.planoManutencaoBem.update({ where: chave, data: campos, select: { id: true } });
 };
 

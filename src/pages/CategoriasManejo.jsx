@@ -7,6 +7,7 @@ import {
   excluirCategoriaManejo,
 } from "@/services/categoriaManejoService";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
+import { aposEscritaNoRebanho } from "@/components/mapa/invalidarCachesMapa";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   notifyError,
@@ -123,6 +124,8 @@ export default function CategoriasManejo() {
       atualizarCategoriaManejo(id, data, { empresaId: empresaSelecionadaId }),
     onSuccess: (updated, { id, data }) => {
       queryClient.invalidateQueries({ queryKey: ["categorias-manejo"] });
+      // O nome vai para os animais do pasto: o mapa e os resumos releem.
+      if (data?.nome !== undefined) aposEscritaNoRebanho(queryClient, empresaSelecionadaId);
       const merged = {
         ...(controller.editingItem?.id === id ? controller.editingItem : {}),
         id,
@@ -196,7 +199,8 @@ export default function CategoriasManejo() {
     [controller.listaQueryError],
   );
 
-  const formInitialData = controller.editingItem?.id
+  // O rascunho do Duplicar não tem id, mas tem os dados.
+  const formInitialData = controller.editingItem
     ? buildFormInitialFromRecord(controller.editingItem)
     : getInitialFormData();
 

@@ -17,6 +17,7 @@ import {
   deleteReposicaoEstoque,
 } from '@/apis/estoque-consulta';
 import { paginaVazia } from './gestaoCadastroComum.js';
+import { todasAsPaginas } from '@/lib/todasAsPaginas';
 
 /** Página padrão das listas. */
 export const POR_PAGINA_ESTOQUE = 100;
@@ -95,39 +96,17 @@ export const detalharMovimentoEstoque = async (empresaId, id) => {
   return getMovimentoEstoque(id, empresaId);
 };
 
-/** D-PROD-567: teto de páginas (de 100) que um filtro de Movimentos lê; protege contra um cursor que não termina. */
-export const MAX_PAGINAS_DO_FILTRO = 100;
-
-/**
- * D-PROD-567 — TODAS as opções de um filtro, página a página (de 100, por nome) seguindo o `next_cursor`: antes o
- * filtro parava nos 100 primeiros e os demais produtos ou depósitos não podiam ser filtrados.
- * @param {(cursor: string|undefined) => Promise<{ itens: any[], has_more: boolean, next_cursor: string|null }>} pagina
- */
-const todasAsOpcoes = async (pagina) => {
-  /** @type {any[]} */
-  const itens = [];
-  /** @type {string|undefined} */
-  let cursor;
-  for (let i = 0; i < MAX_PAGINAS_DO_FILTRO; i += 1) {
-    const r = await pagina(cursor);
-    itens.push(...r.itens);
-    if (!r.has_more || !r.next_cursor || r.next_cursor === cursor) break;
-    cursor = r.next_cursor;
-  }
-  return itens;
-};
-
-/** Produtos da fazenda para o filtro (todos, por nome). @param {string|null} empresaId */
+/** D-PROD-567: produtos da fazenda para o filtro (todos, por nome). @param {string|null} empresaId */
 export const listarProdutosDoFiltro = async (empresaId) => {
   if (!empresaId) return [];
-  const itens = await todasAsOpcoes((cursor) => listOpcoesProdutosEstoque({ empresa_id: empresaId, limit: 100, cursor }));
+  const itens = await todasAsPaginas((cursor) => listOpcoesProdutosEstoque({ empresa_id: empresaId, limit: 100, cursor: cursor ?? undefined }));
   // D-PROD-531: os depósitos com registro do produto (o filtro de depósito acompanha o de produto).
   return itens.map((p) => ({ id: String(p.id), nome: String(p.nome ?? ''), ...(Array.isArray(p.locais_estoque_ids) ? { locais_estoque_ids: p.locais_estoque_ids.map(String) } : {}) }));
 };
 
 /** Depósitos para o filtro (todos, por nome). */
 export const listarDepositosDoFiltro = async () => {
-  const itens = await todasAsOpcoes((cursor) => listOpcoesLocaisEstoque({ limit: 100, cursor }));
+  const itens = await todasAsPaginas((cursor) => listOpcoesLocaisEstoque({ limit: 100, cursor: cursor ?? undefined }));
   return itens.map((l) => ({ id: String(l.id), nome: String(l.nome ?? '') }));
 };
 

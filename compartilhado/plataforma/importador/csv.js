@@ -24,7 +24,7 @@ export const decodificar = (bytes) => {
  * @param {string} texto @param {string} separador @param {(campos: string[], numero: number) => boolean|void} registro devolve `false` para parar
  * @returns {number|null} a linha em que ficou uma aspa aberta
  */
-const percorrer = (texto, separador, registro) => {
+export const percorrer = (texto, separador, registro) => {
   const n = texto.length;
   let i = 0;
   let numero = 1;

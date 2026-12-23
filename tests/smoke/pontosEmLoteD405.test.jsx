@@ -96,7 +96,6 @@ vi.mock("@/components/mapa/SelecaoAreasMapa", () => ({ default: () => null }));
 
 import {
   aplicarTipoATodos,
-  areaQueContem,
   conferirLote,
   conferirPonto,
   dadosDoPonto,
@@ -144,10 +143,14 @@ describe("L1 — D405 regra pura do lote", () => {
   });
 
   it("pasto e depósito do lugar; o ponto novo herda o tipo do anterior (não o nome)", () => {
-    expect(areaQueContem({ lat: -15.005, lng: -46.995 }, [PASTO])?.id).toBe("a1");
-    expect(areaQueContem({ lat: -15.02, lng: -46.995 }, [PASTO])).toBeNull();
+    const pastoDo = (lugar, areas) => novoItemDoLote({ lugar, areas, id: "t", idDoPonto: "p" }).area_vinculada_id;
+    expect(pastoDo({ lat: -15.005, lng: -46.995 }, [PASTO])).toBe("a1");
+    expect(pastoDo({ lat: -15.02, lng: -46.995 }, [PASTO])).toBe("");
     // [lat, lng] com zero não vira "vazio"
-    expect(areaQueContem({ lat: 0.5, lng: 0.5 }, [{ id: "z", coordenadas: { coords: [[0, 0], [0, 1], [1, 1], [1, 0]] } }])?.id).toBe("z");
+    expect(pastoDo({ lat: 0.5, lng: 0.5 }, [{ id: "z", coordenadas: { coords: [[0, 0], [0, 1], [1, 1], [1, 0]] } }])).toBe("z");
+    // F-11: o curral dentro do pasto, mesmo com o pasto antes na lista
+    const curral = { id: "curral", coordenadas: { coords: [[-15.004, -46.996], [-15.004, -46.994], [-15.006, -46.994], [-15.006, -46.996]] } };
+    expect(pastoDo({ lat: -15.005, lng: -46.995 }, [PASTO, curral])).toBe("curral");
     expect(depositoPerto({ lat: -15.00505, lng: -46.995 }, [DEPOSITO])).toBe("d1");
     expect(depositoPerto({ lat: -15.006, lng: -46.995 }, [DEPOSITO])).toBe("");
     const primeiro = novoItemDoLote({ lugar: { lat: -15.005, lng: -46.995 }, areas: [PASTO], depositos: [DEPOSITO], id: "t1", idDoPonto: "p1" });

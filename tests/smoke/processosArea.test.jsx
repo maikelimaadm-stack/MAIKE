@@ -43,7 +43,7 @@ const servicos = vi.hoisted(() => ({
   lerLeituraDaMaquina: async () => null,
   // D-PROD-565: "Lançar etapa" abre a tela cheia de "Lançar atividade" (useLancarAtividadeDados).
   listarTiposAtividade: async () => [],
-  listarAvulsos: async () => [],
+  listarAvulsos: vi.fn(async () => []),
   listarCentrosDeCustoParaProcesso: async () => [],
   lancarAvulso: vi.fn(),
   lancarAvulsoLote: vi.fn(),
@@ -1110,10 +1110,43 @@ describe("ATIVIDADES-F1 — custo (só com a permissão ver_custo, que o servido
   });
 
   it("a janela Custo por pasto lista as áreas e avisa das linhas sem custo", () => {
-    render(<DialogoCustoPorPasto aberto processos={[comCusto()]} onFechar={vi.fn()} />);
+    render(<DialogoCustoPorPasto aberto processos={[comCusto()]} avulsos={[]} onFechar={vi.fn()} />);
     expect(limpo(screen.getByTestId("custo-por-pasto-0-total").textContent)).toBe("R$ 1.860,00");
     expect(limpo(screen.getByTestId("custo-por-pasto-0-por-ha").textContent)).toBe("R$ 46,50");
     expect(screen.getByTestId("custo-por-pasto-aviso")).toBeTruthy();
+  });
+
+  it("a tela soma as atividades sem planejamento no Custo por pasto; sem poder lê-las, a janela diz", async () => {
+    servicos.listarModelosProcesso.mockResolvedValue(MODELOS);
+    servicos.listarAreasDaFazenda.mockResolvedValue([{ id: "so-avulso", nome: "PASTO SÓ AVULSO", tamanho_hectares: 10, ativo: true }]);
+    servicos.listarProcessosArea.mockResolvedValue([comCusto()]);
+    const custo = { produtos: 90000, maquinas: 0, mao_de_obra: 0, total: 90000, linhas_sem_custo: 0 };
+    servicos.listarAvulsos.mockResolvedValueOnce([
+      { id: "s1", area_id: "so-avulso", area_nome: "PASTO SÓ AVULSO", custo },
+      { id: "s2", area_id: null, centro_custo_id: "cc", custo },
+    ]);
+    const abrir = async () => {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(
+        <QueryClientProvider client={client}>
+          <ProcessosArea />
+        </QueryClientProvider>,
+      );
+      await waitFor(() => expect(screen.getAllByText("R$/ha").length).toBeGreaterThan(0));
+      fireEvent.click(screen.getByRole("button", { name: "Mais opções" }));
+      fireEvent.click(screen.getByText("Custo por pasto"));
+      return screen.findByTestId("dialogo-custo-por-pasto");
+    };
+    await abrir();
+    expect(limpo((await screen.findByTestId("custo-por-pasto-0-total")).textContent)).toBe("R$ 90.000,00");
+    expect(limpo(screen.getByTestId("custo-por-pasto-0-por-ha").textContent)).toBe("R$ 9.000,00");
+    expect(screen.getByTestId("custo-por-pasto-0").textContent).toContain("1 atividade sem planejamento");
+    expect(limpo(screen.getByTestId("custo-por-pasto-1-total").textContent)).toBe("R$ 1.860,00");
+    cleanup();
+    servicos.listarAvulsos.mockRejectedValueOnce(new Error("403"));
+    await abrir();
+    expect(await screen.findByText(/não foi possível ler as atividades sem planejamento/)).toBeTruthy();
+    expect(limpo(screen.getByTestId("custo-por-pasto-0-total").textContent)).toBe("R$ 1.860,00");
   });
 
   it("a tela mostra as colunas de custo só quando a lista traz custo", async () => {

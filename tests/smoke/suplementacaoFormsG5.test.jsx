@@ -29,7 +29,7 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock('sonner', () => {
-  const toast = Object.assign(() => {}, { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() });
+  const toast = Object.assign(() => {}, { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn(), custom: vi.fn(), dismiss: vi.fn() });
   h.toastError = toast.error;
   return { toast };
 });
@@ -191,7 +191,8 @@ describe('G5-4 — cache do mapa depois da transferência', () => {
 
     await act(async () => { liberar(); });
     await assentar();
-    expect(ordem).toEqual(['refresh-concluido', 'invalidate', 'onSuccess']);
+    // Duas listas: a do mapa e a do Estoque, Produtos e seletores (`invalidarEstoque`), as duas depois do refresh.
+    expect(ordem).toEqual(['refresh-concluido', 'invalidate', 'invalidate', 'onSuccess']);
     const chaves = [];
     const predicate = invalidar.mock.calls[0][0].predicate;
     for (const k of ['historico-deposito', 'movimentacoes-deposito-detalhe', 'mapa-cache', 'outra']) if (predicate({ queryKey: [k] })) chaves.push(k);

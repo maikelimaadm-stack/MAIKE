@@ -6,7 +6,7 @@ import { EVENTO_PERMISSOES_ATUALIZADAS, carregarPermissaoEfetiva, ehAdministrado
 import { listarBebedourosAtivos } from "@/services/mapaService";
 import { lerChaveDoMapa } from "@/components/mapa/lerChaveDoMapa";
 import {
-  bebedouroDoPonto, calcularSituacaoPasto, filtrarLotesPorArea, filtrarPontosSuplementacaoPorArea,
+  bebedouroDoPonto, calcularSituacaoPasto, categoriaPrincipal, corDaUaPorHectare, loteNaFaixaDePeso, pesoMedioDosLotes, filtrarLotesPorArea, filtrarPontosSuplementacaoPorArea,
   filtrarTarefasPorArea, filtrarTarefasDoMapa, responsaveisDasTarefas, filtroDeAreaAtivo, statusOcupacaoPorArea,
   filtrarPontosReferenciaPorArea, filtrarLinhasPorSetor, prazoDaTarefa, tipoDoPontoNoFiltro, opcoesDeTipoDePonto } from "@/domain/mapa/mapaGeralDerivados";
 import { areaDaPosicao } from "@/domain/mapa/setorPorPosicao";
@@ -794,16 +794,12 @@ export default function MapaGeral({ ativo = true } = {}) {
     return lotes.some((l) => l?.area_atual_id === selectedArea.id);
   }, [selectedArea, lotes]);
 
-  // Movimentações para calcular situação do pasto: só com a cor "Situação do Pasto" (D-PROD-471: a aba Pontos não
-  // mostra mais os dias de descanso). Antes: cor "Situação do Pasto" e os
-  // dias de descanso no rótulo do foco Pastos (D-PROD-218). Chave estável
-  // on/off: trocar a cor ou o foco não abre outra entrada de cache.
-  const precisaMovimentacoes = modoColoracao === 'situacao_pasto';
-  const { data: movimentacoes = [] } = useQuery(createMapaQuery('movimentacoes', { enabled: !!empresaSelecionadaId && precisaMovimentacoes, enabledKey: precisaMovimentacoes ? 'on' : 'off' }));
   // D-PROD-221: medições de forragem só quando o modo "Forragem" está ligado.
   const { data: medicoesForragem = [] } = useQuery(createMapaQuery('medicoesForragem', { enabled: !!empresaSelecionadaId && modoColoracao === 'forragem', enabledKey: modoColoracao }));
-  // D-PROD-223: ocupação e última saída de lote por pasto, para o farol estimado pelos dias de descanso.
-  const { data: descansoPastos = [] } = useQuery(createMapaQuery('descansoPastos', { enabled: !!empresaSelecionadaId && modoColoracao === 'forragem', enabledKey: modoColoracao }));
+  // D-PROD-223: ocupação e última saída de lote por pasto, para o farol estimado pelos dias de descanso e para a cor
+  // "Situação do pasto".
+  const precisaDescanso = modoColoracao === 'forragem' || modoColoracao === 'situacao_pasto';
+  const { data: descansoPastos = [] } = useQuery(createMapaQuery('descansoPastos', { enabled: !!empresaSelecionadaId && precisaDescanso, enabledKey: precisaDescanso ? 'on' : 'off' }));
 
   // ─── Dados derivados ───
   const alertasMapa = useMemo(() => buildMapaAlertasSuplementacao({
@@ -987,9 +983,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     if (showAlertas && !filtroInclui(filtroStatus, lote.alertas.length ? 'com_alerta' : 'sem_alerta')) return false;
     if (showAlertas && !filtroSemRestricao(filtroAlertaTipo) && !lote.alertas.some((alerta) => filtroInclui(filtroAlertaTipo, alerta.tipo))) return false;
     if (!filtroInclui(filtroSistema, lote.sistema_produtivo)) return false;
-    if (filtroPesoMin && (!lote.peso_medio_kg || lote.peso_medio_kg < filtroPesoMin)) return false;
-    if (filtroPesoMax && lote.peso_medio_kg && lote.peso_medio_kg > filtroPesoMax) return false;
-    return true;
+    return loteNaFaixaDePeso(lote, { minimo: filtroPesoMin, maximo: filtroPesoMax });
   }), [lotesComAlerta, filtroAreaAtivo, areaIdsFiltrados, filtrosDeLoteValem, filtroCategoria, filtroIdentificador, filtroStatus, filtroAlertaTipo, filtroSistema, filtroPesoMin, filtroPesoMax, showAlertas]);
 
   // Depósito não tem área: com filtro de setor vale o setor dele (antes todos sumiam).
@@ -1071,12 +1065,10 @@ export default function MapaGeral({ ativo = true } = {}) {
     return area.tamanho_hectares || 0;
   }, []);
 
-  // Situação do pasto: dias desde a chegada do lote NAQUELE pasto (transferência
-  // mais recente para a área; sem ela, a entrada) e descanso pela saída mais
-  // recente por data operacional.
+  // Situação do pasto: dias desde a chegada do lote NAQUELE pasto e descanso desde a última saída, no dia da fazenda.
   const situacaoPastoMap = useMemo(
-    () => calcularSituacaoPasto({ areas, lotes, movimentacoes, agora: new Date() }),
-    [areas, lotes, movimentacoes]
+    () => calcularSituacaoPasto({ areas, lotes, descansos: descansoPastos, hoje }),
+    [areas, lotes, descansoPastos, hoje]
   );
 
   // Ocupação pelos lotes que o próprio mapa mostra na área (o `status_ocupacao`
@@ -1111,22 +1103,9 @@ export default function MapaGeral({ ativo = true } = {}) {
     if (modoColoracao === 'categoria_gado') {
       const lotesNaArea = lotes.filter((l) => l.area_atual_id === area.id);
       if (lotesNaArea.length === 0) return '#d1d5db';
-      const cat = categoriaDoGrupo(lotesNaArea[0]);
-      return categoriasGadoCores[cat] || '#94a3b8';
+      return categoriasGadoCores[categoriaPrincipal(lotesNaArea)] || '#94a3b8';
     }
-    if (modoColoracao === 'ua_ha') {
-      const info = uaPorAreaMap[area.id];
-      const ha = getAreaEfetiva(area); // Usa área efetiva!
-      if (!info || info.ua === 0) return '#d1d5db'; // sem gado
-      if (ha <= 0) return '#94a3b8';
-      const uaHa = info.ua / ha;
-      // Faixas baseadas em Embrapa/Scot (pastagem tropical, ~20% margem)
-      if (uaHa < 0.8) return '#86efac'; // sublotação
-      if (uaHa < 1.2) return '#22c55e'; // moderada
-      if (uaHa < 1.8) return '#3b82f6'; // ideal
-      if (uaHa < 2.4) return '#f59e0b'; // alta (até 20% acima)
-      return '#ef4444'; // superlotação
-    }
+    if (modoColoracao === 'ua_ha') return corDaUaPorHectare(uaPorAreaMap[area.id], getAreaEfetiva(area)); // Usa área efetiva!
     if (modoColoracao === 'situacao_pasto') {
       const info = situacaoPastoMap[area.id];
       if (!info) return '#d1d5db';
@@ -1288,14 +1267,7 @@ export default function MapaGeral({ ativo = true } = {}) {
   }, [areas, mapReady, empresaSelecionadaId]);
 
   // ─── Handlers ───
-  const detectarAreaPorCoordenada = useCallback((coords) => {
-    for (const area of areas) {
-      const pontosArea = area.coordenadas?.coords || [];
-      if (pontosArea.length < 3) continue;
-      if (ptInPoly(coords, parseVertices(pontosArea))) return area;
-    }
-    return null;
-  }, [areas]);
+  const detectarAreaPorCoordenada = useCallback((coords) => areaDaPosicao(coords, areas), [areas]);
 
   const abrirLancamentoTarefa = useCallback((coords = null, draft = {}) => {
     if (!podeUsarTarefasMapa) return;
@@ -1590,10 +1562,8 @@ export default function MapaGeral({ ativo = true } = {}) {
     if (!mapaGeralPermissions.mover_lotes) return;
     // D-PROD-430: arrastou (mapa do Google do app): um lote pego por toque antes fica solto
     setLotePego(null);
-    const orig = allAreas.find((a) => a.id === areaId);
-    if (orig) {if (ptInPoly(newPos, parseVertices(orig.coordenadas?.coords))) {toast.error(t("maps.arrasteParaOutraArea", "Arraste para outra área"));return;}}
-    let dest = null;
-    for (const a of allAreas) {if (a.id === areaId || !a.coordenadas?.coords || a.coordenadas.coords.length < 3) continue;if (ptInPoly(newPos, parseVertices(a.coordenadas.coords))) {dest = a;break;}}
+    const dest = areaDaPosicao(newPos, allAreas);
+    if (dest?.id === areaId) {toast.error(t("maps.arrasteParaOutraArea", "Arraste para outra área"));return;}
     if (dest) abrirMovimentacaoPara(lotesNaArea, dest.id);else
     toast.error(t("maps.solteSobreOutraArea", "Solte sobre outra área"));
   }, [mapaGeralPermissions.mover_lotes, abrirMovimentacaoPara]);
@@ -1604,8 +1574,8 @@ export default function MapaGeral({ ativo = true } = {}) {
   const executarRefreshMapa = useCallback(async (showToast = true, force = false, cacheKeys = null, soEstas = false) => {
     const chaves = new Set(cacheKeys?.length ? cacheKeys : CHAVES_DA_ATUALIZACAO_GERAL);
     if (!soEstas) {
-      if (precisaMovimentacoes) chaves.add('movimentacoes');
-      if (modoColoracao === 'forragem') chaves.add('medicoesForragem').add('descansoPastos');
+      if (modoColoracao === 'forragem') chaves.add('medicoesForragem');
+      if (precisaDescanso) chaves.add('descansoPastos');
       if (podeUsarTarefasMapa && !cacheKeys?.length) chaves.add('tarefas');
     }
     const reler = (/** @type {boolean} */ destas) => queryClient.invalidateQueries({
@@ -1619,7 +1589,7 @@ export default function MapaGeral({ ativo = true } = {}) {
     ]);
     await reler(true);
     if (showToast) toast.success(t("maps.mapaAtualizado", "Mapa atualizado"));
-  }, [empresaSelecionadaId, modoColoracao, precisaMovimentacoes, podeUsarTarefasMapa, queryClient]);
+  }, [empresaSelecionadaId, modoColoracao, precisaDescanso, podeUsarTarefasMapa, queryClient]);
 
   // D-PROD-385: sem botão Atualizar. O mapa já lê o servidor ao abrir (createMapaQuery) e a cada gravação
   // ('atualizar-mapa'); aqui ele relê sozinho ao VOLTAR para a tela: de outro menu (`ativo`) ou com o app/aba de volta
@@ -2052,8 +2022,7 @@ export default function MapaGeral({ ativo = true } = {}) {
 
   // ─── Render ───
   const totalCabecas = lotesFiltrados.reduce((s, l) => s + (l.quantidade_cabecas || 0), 0);
-  const pesoTotalFiltrado = lotesFiltrados.reduce((s, l) => s + (Number(l.peso_medio_kg) || 0) * (Number(l.quantidade_cabecas) || 0), 0);
-  const pesoMedioGeral = totalCabecas > 0 && pesoTotalFiltrado > 0 ? Math.round(pesoTotalFiltrado / totalCabecas) : 0;
+  const pesoMedioGeral = pesoMedioDosLotes(lotesFiltrados);
   const areasOcupadas = new Set(lotesFiltrados.map((l) => l.area_atual_id).filter(Boolean)).size;
   // D-PROD-642: resumo das abas Áreas (áreas, hectares, ocupadas e livres) e Pontos (cochos, depósitos e pontos).
   const hectaresDasAreas = areasFiltradas.reduce((soma, a) => soma + (Number(a.tamanho_hectares) || 0), 0);
@@ -2494,15 +2463,4 @@ export default function MapaGeral({ ativo = true } = {}) {
         </LancLoteDialogo>
     </div>);
 
-}
-
-function ptInPoly(latLng, paths) {
-  let inside = false;
-  const lat = typeof latLng.lat === 'function' ? latLng.lat() : latLng.lat;
-  const lng = typeof latLng.lng === 'function' ? latLng.lng() : latLng.lng;
-  for (let i = 0, j = paths.length - 1; i < paths.length; j = i++) {
-    const xi = paths[i].lat,yi = paths[i].lng,xj = paths[j].lat,yj = paths[j].lng;
-    if (yi > lng !== yj > lng && lat < (xj - xi) * (lng - yi) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
 }

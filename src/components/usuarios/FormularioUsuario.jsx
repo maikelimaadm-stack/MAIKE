@@ -52,7 +52,8 @@ const createInitialFormData = (initialData) => ({
     : RESTRICTED_MAPA_GERAL_PERMISSIONS,
 });
 
-export default function FormularioUsuario({ onSubmit, onCancel, initialData, usuarios }) {
+/** `aoEscolherUsuario(usuario)` responde `true` quando quem chama abriu a ficha da permissão que a pessoa já tem. */
+export default function FormularioUsuario({ onSubmit, onCancel, initialData, usuarios, aoEscolherUsuario }) {
   const [formData, setFormData] = useState(createInitialFormData(initialData));
 
   const modulos = useMemo(modulosDoMenu, []);
@@ -93,6 +94,7 @@ export default function FormularioUsuario({ onSubmit, onCancel, initialData, usu
                 value={formData.user_email}
                 onValueChange={(value) => {
                   const selectedUser = usuariosDisponiveis.find((user) => user.email === value);
+                  if (aoEscolherUsuario?.(selectedUser)) return;
                   setFormData((prev) => ({
                     ...prev,
                     user_email: value,

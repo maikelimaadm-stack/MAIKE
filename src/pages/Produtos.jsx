@@ -48,6 +48,7 @@ import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { comMaisColunas, comMaisValores, useMaisCampos } from "@/hooks/useMaisCampos";
 import { somarEdicao } from "@/lib/offline/somarEdicao";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
+import { alteradoPorOutraPessoa, versaoVista } from "@/lib/offline/versaoVista";
 import { t, tn } from "@/lib/i18n";
 
 const PRODUTOS_STORAGE_KEY = "colunas_produtos_v2";
@@ -71,6 +72,8 @@ export default function Produtos() {
   const [showErrorDialog, setShowErrorDialog] = useState(false);
   const [importErrors, setImportErrors] = useState([]);
   const [validRecordsToImport, setValidRecordsToImport] = useState([]);
+  /** A linha da planilha de cada registro válido, para a recusa do servidor dizer qual foi. */
+  const origensDaImportacao = useRef(/** @type {Array<{ linha: number, dados: string }>} */ ([]));
 
   const fetchProdutosPage = useCallback(
     ({ limit, cursor, q }) =>
@@ -148,7 +151,7 @@ export default function Produtos() {
   const updateMutation = useMutation({
     /** @param {{ id: string, data: object, oldData?: object }} vars */
     mutationFn: ({ id, data, oldData }) =>
-      atualizarProduto({ id, dados: data, oldData, empresaId, produtos: controller.visibleRows }),
+      atualizarProduto({ id, dados: { ...data, ...versaoVista(oldData) }, oldData, empresaId, produtos: controller.visibleRows }),
     onSuccess: (updated, { id, data }) => {
       queryClient.invalidateQueries({ queryKey: ["produtos"] });
       const antes = { ...somarEdicao(controller.editingItem?.id === id ? controller.editingItem : {}, data), id };
@@ -158,7 +161,11 @@ export default function Produtos() {
       controller.setIsEditing(false);
       notifySuccess(t("common.sucesso", "Sucesso"), t("inventory.produtoAtualizado", "Produto atualizado"));
     },
-    onError: (err) => notifyWarning(t("common.atencao", "Atenção"), mensagemErroSalvarProduto(err)),
+    onError: (err) => {
+      // Relê a lista: abrir de novo já traz o que a outra pessoa gravou.
+      if (alteradoPorOutraPessoa(err)) queryClient.invalidateQueries({ queryKey: ["produtos"] });
+      notifyWarning(t("common.atencao", "Atenção"), mensagemErroSalvarProduto(err));
+    },
   });
 
   const deleteMutation = useMutation({
@@ -255,7 +262,7 @@ export default function Produtos() {
     setShowImportProgress(true);
     setImportProgress({ current: 0, total: validRecords.length, errors: 0 });
 
-    const { importados, falhas } = await importarProdutos(validRecords, ({ atual }) => {
+    const { importados, falhas, recusados } = await importarProdutos(validRecords, ({ atual }) => {
       setImportProgress((prev) => ({ ...prev, current: atual }));
     });
 
@@ -265,6 +272,12 @@ export default function Produtos() {
 
     setTimeout(() => {
       setShowImportProgress(false);
+      if (falhas > 0) {
+        // A mesma janela dos erros do arquivo: a linha e o motivo de cada recusa.
+        setImportErrors(recusados.map(({ indice, erro }) => ({ ...origensDaImportacao.current[indice], erro })));
+        setValidRecordsToImport([]);
+        setShowErrorDialog(true);
+      }
       toast.success(falhas > 0 ? t("inventory.importadosErroS", "{{importados}} importados! {{falhas}} erro(s).", { importados, falhas }) : t("inventory.importados", "{{importados}} importados!", { importados }));
     }, 1000);
   };
@@ -276,9 +289,10 @@ export default function Produtos() {
     const reader = new FileReader();
     reader.onload = async (e) => {
       try {
-        const { validos, erros } = parseCsvDeProdutos(String(e.target.result ?? ""), {
+        const { validos, origens, erros } = parseCsvDeProdutos(String(e.target.result ?? ""), {
           empresaId,
         });
+        origensDaImportacao.current = origens;
 
         if (erros.length > 0) {
           setImportErrors(erros);

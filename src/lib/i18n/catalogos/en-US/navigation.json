@@ -28,6 +28,8 @@
   "configuracoes": "Settings",
   "construir": "Build",
   "conta": "Account",
+  "contagemDeTelas_one": "{{count}} screen",
+  "contagemDeTelas_other": "{{count}} screens",
   "culturas": "Crops",
   "curvasDeGanho": "Gain curves",
   "descartar": "Discard",
