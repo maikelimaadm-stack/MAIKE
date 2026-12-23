@@ -38,8 +38,8 @@ export const getAjusteEstoque = async (id, empresaId) => {
 };
 
 /**
- * Saldo atual e custo médio de um produto num depósito. @param {{ empresa_id: string, produto_id: string, local_estoque_id: string }} filtros
- * @returns {Promise<{ produto_id: string, local_estoque_id: string, unidade_estoque: string, saldo: string, custo_medio: string|null }>}
+ * Saldo atual e custo médio de um produto num depósito. @param {{ empresa_id: string, produto_id: string, local_estoque_id: string, lote_fabricante?: string }} filtros
+ * @returns {Promise<{ produto_id: string, local_estoque_id: string, unidade_estoque: string, saldo: string, custo_medio: string|null, controla_lote: boolean, controla_validade: boolean, lote: import('@/lib/estoqueAjustesRegras').LoteDaSobra|null }>}
  */
 export const getSaldoAjusteEstoque = async (filtros) => {
   const contexto = ctx('getSaldoAjusteEstoque');
@@ -53,6 +53,17 @@ export const getSaldoAjusteEstoque = async (filtros) => {
     unidade_estoque: typeof o.unidade_estoque === 'string' && o.unidade_estoque.trim() && o.unidade_estoque.trim().toUpperCase() !== 'SACO' ? o.unidade_estoque.trim().toUpperCase() : 'KG',
     saldo: typeof o.saldo === 'string' ? o.saldo : '0',
     custo_medio: typeof o.custo_medio === 'string' ? o.custo_medio : null,
+    // D-PROD-820: a sobra de produto com lote pede o lote; `lote` diz se ele já entrou neste depósito.
+    controla_lote: o.controla_lote === true,
+    controla_validade: o.controla_validade === true,
+    lote: isObjeto(o.lote)
+      ? {
+          lote_fabricante: String(o.lote.lote_fabricante ?? ''),
+          existe: o.lote.existe === true,
+          custo_unitario: typeof o.lote.custo_unitario === 'string' ? o.lote.custo_unitario : null,
+          data_validade: typeof o.lote.data_validade === 'string' ? o.lote.data_validade : null,
+        }
+      : null,
   };
 };
 

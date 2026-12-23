@@ -158,11 +158,22 @@ const LEITURAS = {
   '/vinculos/Produto/p-glifosato': () => VINCULOS_DO_GLIFOSATO,
   '/lancamentos-tarefa': () => TAREFAS,
   '/usuarios/page': () => pagina(CONTAS),
+  // D-PROD-820: a ficha de uma pessoa comum, com as tarefas liberadas para ver e criar.
+  '/permissoes': () => [{
+    ...comum, id: 'pe-1', user_email: 'vaqueiro', user_nome: 'JOÃO DO CAMPO', is_admin: false, mobile_menu_ids: [], modulos_permitidos: ['mapa', 'gestao-tarefas'],
+    permissoes_telas: [{ modulo_id: 'gestao-tarefas', tela_id: 'gt-lancamentos', visualizar: true, novo: true, salvar: false, editar: false, excluir: false, importar: false, exportar: false }],
+  }],
   '/estoque/relatorio/estoque-atual': () => RELATORIO_DO_ESTOQUE,
   '/estoque/motivos-entrada': () => ({ items: [{ id: 'mot-compra', nome: 'Compra', natureza: 'ENTRADA', ativo: true, padrao: true }] }),
   // D-PROD-724: a saída que gera a conta a receber.
   '/estoque/motivos-saida': () => ({ items: [{ id: 'ms-venda', nome: 'Venda', ativo: true }] }),
-  '/estoque/entradas/opcoes/produtos': () => ({ itens: [{ id: 'pr2', nome: 'Milho moído', codigo: null, unidade_estoque: 'KG', peso_por_saco_kg: null, locais_estoque_ids: ['lo2'] }], has_more: false, next_cursor: null }),
+  '/estoque/entradas/opcoes/produtos': () => ({ itens: [{ id: 'pr2', nome: 'Milho moído', codigo: null, unidade_estoque: 'KG', peso_por_saco_kg: null, locais_estoque_ids: ['lo2'] }, { id: 'pr-vacina', nome: 'Vacina aftosa', codigo: null, unidade_estoque: 'UN', peso_por_saco_kg: null, controla_lote: true, controla_validade: true, locais_estoque_ids: ['lo2'] }], has_more: false, next_cursor: null }),
+  // D-PROD-820: a contagem de um produto que controla lote; nenhum lote consultado entrou antes neste depósito.
+  '/estoque/entradas/opcoes/locais': (q) => (q.get('produto_ids') === 'pr-vacina' ? { itens: [{ id: 'lo2', nome: 'Galpão de insumos' }], has_more: false, next_cursor: null } : []),
+  '/estoque/ajustes/saldo': (/** @type {URLSearchParams} */ q) => ({
+    produto_id: q.get('produto_id'), local_estoque_id: 'lo2', unidade_estoque: 'UN', saldo: '40.0000', custo_medio: '9.0000', controla_lote: true, controla_validade: true,
+    lote: q.get('lote_fabricante') ? { lote_fabricante: q.get('lote_fabricante'), existe: false, custo_unitario: null, data_validade: null } : null,
+  }),
 };
 
 /** D-PROD-743: os módulos criados no MAK Studio, um de cada situação. */

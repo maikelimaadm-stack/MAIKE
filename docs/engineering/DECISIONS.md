@@ -17419,3 +17419,20 @@ Sem migração.
 - **Só o horário:** a automação com hora marcada não precisa mais olhar dados. É o lembrete, ou o registro de toda segunda. Na mesma hora, o que já espera não se repete.
 - **R10:** o módulo, a fazenda e a permissão vêm da sessão de quem publicou e, na confirmação, de quem confirma. **Reversão:** reverter o commit; as propostas pendentes vencem sozinhas em sete dias.
 - **Testes:** `plataformaAutomacoesStudio`, `makLancamentoNoModuloD803`.
+
+## D-PROD-820 — Contagem do estoque: a sobra de produto com lote diz em qual lote entra
+
+- **Data:** 2026-12-23. **Origem:** revisão do sistema pedida pelo proprietário (item A-02).
+- **O que havia:** o servidor exige o lote na sobra de produto que controla lote (D-PROD-282), e a tela não tinha onde informar. A contagem que dava a mais nesses produtos nunca gravava.
+- **Decisão:** com sobra de produto com lote, a linha ganha o campo **Lote**. A tela consulta o depósito (`GET /estoque/ajustes/saldo` com `lote_fabricante`): lote que já entrou traz o custo e a validade; lote novo pede os dois. Enquanto a consulta não responde, a tela não envia. A falta continua saindo do lote que vence primeiro, e a tela diz isso.
+- **Uma regra só:** a consulta e a gravação leem a mesma entrada do lote (`entradaDoLote`). Se outra entrada criar o lote no meio da contagem, o servidor recusa o custo digitado e a mensagem diz para conferir e enviar de novo.
+- **App antigo:** nada muda no que ele envia; as respostas só ganharam campos.
+- **Reversão:** reverter o commit.
+
+## D-PROD-821 — Tarefas liberadas para uma pessoa comum, Setores sem o Excluir que só dava erro, e topo das páginas legais no celular
+
+- **Data:** 2026-12-23. **Origem:** revisão do sistema (itens E-03, G-25 e G-28).
+- **Permissões:** a ficha ganha o módulo **Tarefas**, com ver, novo, editar e excluir. São as ações que o servidor já conferia; nada vem ligado, nem para quem já tem permissão.
+- **Setores:** o botão Excluir sai, porque o servidor nunca deixou excluir setor e o botão só dava erro. Para tirar de uso há Inativo.
+- **Páginas legais:** no celular, o topo respeita a área do relógio e da câmera.
+- **Reversão:** reverter o commit.

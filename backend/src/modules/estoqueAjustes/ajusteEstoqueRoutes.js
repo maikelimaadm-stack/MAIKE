@@ -41,7 +41,7 @@ const LISTAR = {
   },
 };
 const SALDO = {
-  querystring: { type: 'object', required: ['empresa_id', 'produto_id', 'local_estoque_id'], additionalProperties: false, properties: { empresa_id: ID, produto_id: ID, local_estoque_id: ID } },
+  querystring: { type: 'object', required: ['empresa_id', 'produto_id', 'local_estoque_id'], additionalProperties: false, properties: { empresa_id: ID, produto_id: ID, local_estoque_id: ID, lote_fabricante: { type: 'string', minLength: 1, maxLength: 64 } } },
 };
 const DETALHE = { params: PARAMS, querystring: EMPRESA };
 const ITEM = {

@@ -2,6 +2,7 @@
  * Páginas legais públicas (/privacidade, /termos, /suporte): abrem sem login,
  * mostram os marcadores de preenchimento e não puxam a tela de entrada.
  */
+import { readFileSync } from 'node:fs';
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -140,4 +141,9 @@ describe('LEGAL — páginas sem login', () => {
     expect(nav.querySelector('a[href="/excluir-conta"]')?.textContent).toBe('Excluir conta');
     expect(nav.querySelector('a[aria-current="page"]').textContent).toBe('Suporte');
   });
+});
+
+it('LEGAL — o topo reserva a área do relógio e da câmera', () => {
+  // O jsdom não guarda `env()` no estilo: a conferência é no código.
+  expect(readFileSync('src/pages/legais/PaginaLegal.jsx', 'utf8')).toMatch(/<header[^>]*paddingTop: 'env\(safe-area-inset-top, 0px\)'/);
 });

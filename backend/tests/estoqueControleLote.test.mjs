@@ -288,6 +288,13 @@ describe('L7 — ajuste de inventário com lote', () => {
     assert.deepEqual([a1.itens[0].tipo, v4(a1.itens[0].custo_unitario), v4(a1.itens[0].valor_total), a1.itens[0].custo_informado], ['SOBRA', '4.0000', '40.0000', false]);
     const sobra = await prisma().estoqueLoteNota.findFirst({ where: { movimentacao_entrada_id: a1.itens[0].movimentacao_estoque_id } });
     assert.deepEqual([sobra.lote_fabricante, dia(sobra.data_validade)], ['A', '2027-12-31'], 'herda a validade do lote A');
+    // D-PROD-820: a consulta do saldo diz, antes de gravar, se o lote já entrou no depósito (a mesma regra da gravação).
+    const consultar = async (lote) => ok(await H.req('GET', `/estoque/ajustes/saldo?empresa_id=${x.e1.id}&produto_id=${x.sal.id}&local_estoque_id=${x.local.id}${lote ? `&lote_fabricante=${encodeURIComponent(lote)}` : ''}`, x.token));
+    const semLote = await consultar('');
+    assert.deepEqual([semLote.controla_lote, semLote.controla_validade, semLote.lote], [true, true, null]);
+    assert.deepEqual((await consultar(' A ')).lote, { lote_fabricante: 'A', existe: true, custo_unitario: '4.0000', data_validade: '2027-12-31' });
+    assert.deepEqual((await consultar('NOVO')).lote, { lote_fabricante: 'NOVO', existe: false, custo_unitario: null, data_validade: null });
+    erro(await ajustar([{ ...base, quantidade_contada: '205', lote_fabricante: 'A', custo_unitario: '7' }]), 400, undefined, 'custo_do_lote_existente');
     erro(await ajustar([{ ...base, quantidade_contada: '205', lote_fabricante: 'NOVO', data_validade: '2028-05-01' }]), 422, undefined, 'custo_obrigatorio_sem_saldo');
     const a2 = ok(await ajustar([{ ...base, quantidade_contada: '205', lote_fabricante: 'NOVO', data_validade: '2028-05-01', custo_unitario: '7' }]), 201);
     assert.deepEqual([v4(a2.itens[0].valor_total), a2.itens[0].custo_informado], ['35.0000', true]);

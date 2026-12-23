@@ -42,9 +42,15 @@ export const listarAjustesEstoque = async (empresaId, opts = {}) => {
 /** @param {string|null} empresaId @param {string} id */
 export const detalharAjusteEstoque = async (empresaId, id) => getAjusteEstoque(id, exigirEmpresa(empresaId, 'detalharAjusteEstoque', RESOURCE));
 
-/** Saldo atual e custo médio do produto no depósito. @param {string|null} empresaId @param {string} produtoId @param {string} localId */
-export const saldoParaAjuste = async (empresaId, produtoId, localId) =>
-  getSaldoAjusteEstoque({ empresa_id: exigirEmpresa(empresaId, 'saldoParaAjuste', RESOURCE), produto_id: produtoId, local_estoque_id: localId });
+/**
+ * Saldo atual e custo médio do produto no depósito. Com `lote` (produto com lote), a resposta diz também se ele já
+ * entrou neste depósito. @param {string|null} empresaId @param {string} produtoId @param {string} localId @param {string} [lote]
+ */
+export const saldoParaAjuste = async (empresaId, produtoId, localId, lote = '') =>
+  getSaldoAjusteEstoque({
+    empresa_id: exigirEmpresa(empresaId, 'saldoParaAjuste', RESOURCE), produto_id: produtoId, local_estoque_id: localId,
+    ...(lote ? { lote_fabricante: lote } : {}),
+  });
 
 /** Corpo já montado por `montarCorpoAjuste`. @param {Record<string, unknown>} corpo */
 export const criarAjusteEstoque = async (corpo) => createAjusteEstoque(corpo);

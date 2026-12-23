@@ -3,11 +3,10 @@ import {
   listarSetoresPagina,
   criarSetor,
   atualizarSetor,
-  excluirSetor,
 } from "@/services/setorService";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { notifyError, notifySuccess, notifyWarning } from "@/lib/maikeNotify";
+import { notifySuccess, notifyWarning } from "@/lib/maikeNotify";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
 import TabelaSetores, { SETORES_COLUNAS, getSetorFieldValue } from "@/components/setores/TabelaSetores";
 import FormularioSetor, { FORMULARIO_SETOR_ID } from "@/components/setores/FormularioSetor";
@@ -33,7 +32,6 @@ export default function CadastroSetores() {
   const queryClient = useQueryClient();
   const empresaId = useEmpresaSelecionadaId();
   const submitRef = useRef(/** @type {(data: object) => void} */ (() => {}));
-  const deleteRef = useRef(/** @type {(ids: string[]) => void} */ (() => {}));
   const prevEmpresaRef = useRef(empresaId);
 
   // D-PROD-774: os campos que a pessoa criou no MAK Studio entram na ficha, na tabela, nos filtros e na exportação.
@@ -76,7 +74,7 @@ export default function CadastroSetores() {
     getRowId: (s) => String(s.id),
     findRowById: (rows, id) => rows.find((s) => String(s.id) === String(id)),
     onSubmitRecord: (data) => submitRef.current(data),
-    onRequestDeleteMutation: (ids) => deleteRef.current(ids),
+    onRequestDeleteMutation: () => {},
   });
 
   useEffect(() => {
@@ -124,19 +122,6 @@ export default function CadastroSetores() {
       notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("maps.naoFoiPossivelSalvarOSetor", "Não foi possível salvar o setor."))),
   });
 
-  const deleteMutation = useMutation({
-    /** @param {string[]} ids */
-    mutationFn: async (ids) => {
-      for (const id of ids) {
-        await excluirSetor(id);
-      }
-    },
-    onError: (err) => {
-      controller.setDeleteState({ open: false, ids: [] });
-      notifyError(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("maps.exclusaoIndisponivel2", "Exclusão indisponível.")));
-    },
-  });
-
   submitRef.current = (data) => {
     if (controller.editingItem?.id) {
       updateMutation.mutate({
@@ -148,7 +133,6 @@ export default function CadastroSetores() {
       createMutation.mutate(data);
     }
   };
-  deleteRef.current = (ids) => deleteMutation.mutate(ids);
 
   const saving = createMutation.isPending || updateMutation.isPending;
 
@@ -177,13 +161,9 @@ export default function CadastroSetores() {
       controller={screenController}
       listErrorMessage={listErrorMessage}
       recordCode={recordCode}
-      deleteDialog={{
-        title: t("maps.exclusaoIndisponivel", "Exclusão indisponível"),
-        descriptionOne:
-          t("maps.aExclusaoDeSetoresEstaIndisponivelEnquanto2", "A exclusão de setores está indisponível enquanto o cadastro é migrado para o sistema próprio. As áreas, tarefas e movimentações que apontam para o setor ainda vivem na plataforma antiga, e apagá-lo agora deixaria esses vínculos apontando para o vazio."),
-        descriptionMany: (n) =>
-          t("maps.aExclusaoDeSetoresEstaIndisponivelEnquanto", "A exclusão de {{n}} setores está indisponível enquanto o cadastro é migrado para o sistema próprio.", { n }),
-      }}
+      // Setor não se exclui (áreas, tarefas e movimentos apontam para ele): para tirar de uso, Inativo.
+      showDelete={false}
+      deleteDialog={{ title: "", descriptionOne: "", descriptionMany: () => "" }}
       recordForm={
         <FormularioSetor
           key={`${controller.editingItem?.id ?? "setor-nova"}-${controller.formEpoch}`}
@@ -202,7 +182,6 @@ export default function CadastroSetores() {
           mais={mais}
           setores={controller.visibleRows}
           onEdit={(setor) => controller.handleEdit(normalizeSetorForForm(setor))}
-          onDelete={controller.handleRequestDelete}
           isLoading={controller.isLoading}
           showConfigColunas={controller.showConfigColunas}
           setShowConfigColunas={controller.setShowConfigColunas}

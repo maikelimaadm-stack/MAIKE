@@ -112,7 +112,10 @@ const SALDOS_AJUSTE = {
   'p-sal|l-galpao': { saldo: '50.0000', custo_medio: '2.0000' },
   'p-sal|l-tanque': { saldo: '0.0000', custo_medio: null },
   'p-ureia|l-tanque': { saldo: '0.0000', custo_medio: null },
+  // D-PROD-820: vacina controla lote e validade; no galpão só o lote V-1 já entrou.
+  'p-vacina|l-galpao': { saldo: '40.0000', custo_medio: '9.0000', controla_lote: true, controla_validade: true },
 };
+const LOTES_DA_VACINA = { 'V-1': { custo_unitario: '8.0000', data_validade: '2027-06-30' } };
 const AJUSTE = {
   id: 'aj1', empresa_id: 'emp-1', numero: '5', status: 'CONFIRMADA', versao: 1, data_ajuste: '2026-11-14', centro_custo_id: null, centro_custo_nome: null,
   centro_resultado_id: 'cr1', centro_resultado_nome: 'Pecuária', observacao: 'contagem de novembro', valor_sobras: '0.0000', valor_faltas: '30.0000',
@@ -208,7 +211,9 @@ const criarRoteador = () => {
     if (path === '/estoque/ajustes/saldo' && method === 'GET') {
       const chave = `${query.get('produto_id')}|${query.get('local_estoque_id')}`;
       const s = SALDOS_AJUSTE[chave] ?? { saldo: '0.0000', custo_medio: null };
-      return { status: 200, body: { produto_id: query.get('produto_id'), local_estoque_id: query.get('local_estoque_id'), unidade_estoque: 'KG', ...s } };
+      const lote = query.get('lote_fabricante');
+      const loteConsultado = lote ? { lote_fabricante: lote, existe: Boolean(LOTES_DA_VACINA[lote]), custo_unitario: null, data_validade: null, ...LOTES_DA_VACINA[lote] } : null;
+      return { status: 200, body: { produto_id: query.get('produto_id'), local_estoque_id: query.get('local_estoque_id'), unidade_estoque: 'KG', ...s, lote: loteConsultado } };
     }
     if (path === '/estoque/ajustes' && method === 'POST') {
       if (estado.falhaDoAjuste) return estado.falhaDoAjuste;
@@ -252,7 +257,7 @@ const criarRoteador = () => {
         },
       };
     }
-    if (path === '/estoque/entradas/opcoes/produtos') return opcoes([{ id: 'p-ureia', nome: 'Ureia', codigo: null, unidade_estoque: 'KG', peso_por_saco_kg: null }, { id: 'p-sal', nome: 'Sal mineral', codigo: null, unidade_estoque: 'KG', peso_por_saco_kg: '25.0000' }]);
+    if (path === '/estoque/entradas/opcoes/produtos') return opcoes([{ id: 'p-ureia', nome: 'Ureia', codigo: null, unidade_estoque: 'KG', peso_por_saco_kg: null }, { id: 'p-sal', nome: 'Sal mineral', codigo: null, unidade_estoque: 'KG', peso_por_saco_kg: '25.0000' }, { id: 'p-vacina', nome: 'Vacina aftosa', codigo: null, unidade_estoque: 'KG', peso_por_saco_kg: null, controla_lote: true, controla_validade: true }]);
     if (path === '/estoque/entradas/opcoes/locais') return opcoes([{ id: 'l-galpao', nome: 'Galpão insumos' }, { id: 'l-tanque', nome: 'Tanque diesel sede' }]);
     if (path === '/estoque/entradas/opcoes/fornecedores') return opcoes([{ id: 'f1', nome: 'Agro Sul', numero: '1', papeis: ['fornecedor'] }]);
     if (path === '/estoque/entradas/opcoes/centros-custo') return opcoes([{ id: 'cc1', nome: 'Confinamento', numero: '1' }]);
@@ -1084,6 +1089,53 @@ describe('D-PROD-272 — Ajuste: formulário', () => {
     const detalhe = await screen.findByTestId('janela-ajuste-estoque');
     expect(screen.queryByTestId('tela-novo-movimento-estoque')).toBeNull();
     expect(await within(detalhe).findByTestId('ajuste-detalhe-situacao')).toHaveProperty('textContent', 'Confirmado');
+  });
+
+  const contarVacina = async (contado) => {
+    const janela = await abrirAjuste();
+    await escolher(janela, 'ajuste-linha-0-produto', 'Vacina aftosa');
+    await escolher(janela, 'ajuste-linha-0-deposito', 'Galpão insumos');
+    await waitFor(() => expect(within(janela).getByTestId('ajuste-linha-0-saldo').textContent).toBe('40 kg'));
+    digitar(within(janela).getByTestId('ajuste-linha-0-contado'), contado);
+    return janela;
+  };
+  const lancar = async (janela) => act(async () => fireEvent.click(within(janela).getByTestId('movimento-lancar')));
+
+  it('D-PROD-820: a sobra de produto com lote pede o lote; o lote que já entrou traz o custo e a validade', async () => {
+    const janela = await contarVacina('45');
+    await lancar(janela);
+    expect(await within(janela).findByText('Este produto controla lote: informe o lote.')).toBeTruthy();
+    expect(posts('/estoque/ajustes')).toHaveLength(0);
+    digitar(within(janela).getByLabelText(/^Lote/), ' V-1 ');
+    await waitFor(() => expect(within(janela).getByTestId('ajuste-linha-0-aviso-lote').textContent).toContain('com validade 30/06/2027'));
+    expect(within(janela).queryByTestId('ajuste-linha-0-custo')).toBeNull();
+    expect(within(janela).queryByTestId('ajuste-linha-0-validade')).toBeNull();
+    await lancar(janela);
+    await waitFor(() => expect(posts('/estoque/ajustes')).toHaveLength(1));
+    expect(posts('/estoque/ajustes')[0].body.itens).toEqual([
+      { produto_id: 'p-vacina', local_estoque_id: 'l-galpao', unidade: 'KG', quantidade_contada: '45', custo_unitario: null, lote_fabricante: 'V-1' },
+    ]);
+  });
+
+  it('D-PROD-820: lote novo pede o custo e a validade antes de enviar', async () => {
+    const janela = await contarVacina('45');
+    digitar(within(janela).getByLabelText(/^Lote/), 'V-9');
+    // Enviar antes da resposta do depósito não passa: não se sabe se o custo vem do lote.
+    await lancar(janela);
+    expect(posts('/estoque/ajustes')).toHaveLength(0);
+    expect(await within(janela).findByTestId('ajuste-linha-0-custo')).toBeTruthy();
+    await lancar(janela);
+    expect(await within(janela).findByText('Este lote ainda não entrou neste depósito: informe o custo da sobra.')).toBeTruthy();
+    expect(within(janela).getByText('Este produto controla validade: informe a validade.')).toBeTruthy();
+    expect(posts('/estoque/ajustes')).toHaveLength(0);
+  });
+
+  it('D-PROD-820: a falta de produto com lote não pede lote e diz de onde sai', async () => {
+    const janela = await contarVacina('30');
+    expect((await within(janela).findByTestId('ajuste-linha-0-falta-lote')).textContent).toBe('A falta sai dos lotes que vencem primeiro, pelo custo de cada lote.');
+    await lancar(janela);
+    await waitFor(() => expect(posts('/estoque/ajustes')).toHaveLength(1));
+    expect(posts('/estoque/ajustes')[0].body.itens).toEqual([{ produto_id: 'p-vacina', local_estoque_id: 'l-galpao', unidade: 'KG', quantidade_contada: '30', custo_unitario: null }]);
   });
 
   it('`custo_obrigatorio_sem_saldo` do servidor (o saldo mudou) diz a linha e o produto; reenviar reaproveita a operation_id', async () => {
