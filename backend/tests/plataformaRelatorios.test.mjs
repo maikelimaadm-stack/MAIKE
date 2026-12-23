@@ -34,7 +34,7 @@ const meus = (documento, token = s.token) => chamar('POST', '/plataforma/relator
 
 const FINANCEIRO = 'ges-lancamentos-financeiros';
 /** Uma pessoa com estas telas; cada uma com estas ações. */
-const pessoaCom = (telas) => s.conta({ modulos_permitidos: ['gestao-rural', 'suporte-mapa'], permissoes_telas: Object.entries(telas).map(([tela_id, acoes]) => ({ tela_id, ...Object.fromEntries(acoes.map((a) => [a, true])) })) });
+const pessoaCom = (telas) => s.conta({ modulos_permitidos: ['gestao-rural', 'suporte-mapa', ...('mak-studio' in telas ? ['mak-studio'] : [])], permissoes_telas: Object.entries(telas).map(([tela_id, acoes]) => ({ tela_id, ...Object.fromEntries(acoes.map((a) => [a, true])) })) });
 
 before(async () => {
   app = await criarApp();
@@ -225,6 +225,9 @@ describe('para a tela montar (D-PROD-738)', () => {
     const dela = await ok(chamar('GET', '/plataforma/relatorios/montador', null, ve.token));
     assert.deepEqual([dela.pode, Boolean(dela.existe.fontes['financeiro.titulos']), dela.existe.fontes['estoque.camadas'], dela.existe.indicadores['estoque.valor']], [{ ver: false, montar: false, publicar: false }, true, undefined, undefined]);
     assert.equal(conferirRelatorio(LOTES, { existe: dela.existe }).ok, false);
+    // Publicar não pede montar: é a mesma regra da rota que publica.
+    const soPublica = await pessoaCom({ [FINANCEIRO]: ['visualizar'], 'mak-studio': ['visualizar', 'publicar'] });
+    assert.deepEqual((await ok(chamar('GET', '/plataforma/relatorios/montador', null, soPublica.token))).pode, { ver: true, montar: false, publicar: true });
     process.env.MAK_STUDIO_LIGADO_PARA = outro.adm.usuario.id;
     try { await recusa(chamar('GET', '/plataforma/relatorios/montador'), 403, 'modulo_desligado'); } finally { process.env.MAK_STUDIO_LIGADO_PARA = '*'; }
   });

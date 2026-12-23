@@ -32,7 +32,7 @@ const publicados = async (pessoa, empresaId, ambiente, id) => {
 };
 
 /** O que a pessoa pode com o que é de todos: ver o que está em rascunho, montar e publicar. @param {any} pessoa */
-const poderes = (pessoa) => { const tem = pessoa.acoesDe(TELAS.MAK_STUDIO, ACOES_DO_CONSTRUTOR); return { ver: tem.includes('visualizar'), montar: tem.includes('configurar'), publicar: tem.includes('configurar') && tem.includes('publicar') }; };
+const poderes = (pessoa) => { const tem = pessoa.acoesDe(TELAS.MAK_STUDIO, ACOES_DO_CONSTRUTOR); return { ver: tem.includes('visualizar'), montar: tem.includes('configurar'), publicar: tem.includes('publicar') }; };
 /**
  * Tudo o que foi montado para dividir e vale nesta fazenda, do rascunho ao que está fora do ar; arquivado, não. Só para quem monta.
  * @param {any} pessoa @param {string} empresaId @returns {Promise<any[]>}
