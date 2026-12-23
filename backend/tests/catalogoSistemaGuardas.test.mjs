@@ -75,7 +75,7 @@ describe('Catálogo do sistema × guardas reais (PostgreSQL)', () => {
       for (const op of CATALOGO.operacoes) {
         if (!op.permissao.guarda) {
           // D-PROD-752: rota aberta a quem entra na conta; o catálogo só lista para quem vê a tela.
-          assert.equal(listadas.has(op.id), op.permissao.exige.some(([tela]) => nome.includes('bebedouro') && tela === 'BEBEDOUROS') || permissao?.is_admin === true, `${nome} · ${op.id}`);
+          assert.equal(listadas.has(op.id), op.permissao.exige.some(([tela]) => (nome.includes('bebedouro') && tela === 'BEBEDOUROS') || (nome.startsWith('mapa ') && !nome.includes('sem ver') && tela === 'MAPA_GERAL')) || permissao?.is_admin === true, `${nome} · ${op.id}`);
           continue;
         }
         const [recurso, acao] = op.permissao.guarda;

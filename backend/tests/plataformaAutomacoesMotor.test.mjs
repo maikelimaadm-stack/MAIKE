@@ -99,6 +99,13 @@ describe('conferência', () => {
     assert.deepEqual(codigos({ ...doFato('financeiro.criado'), quando: { tipo: 'fato', fatos: ['financeiro.criado', 'financeiro.cancelado'] } }, comCancelar), [], 'junto de um que acha, continua valendo');
   });
 
+  test('D-PROD-808: o "entre" trocado é de quem monta; a que já está publicada segue rodando', () => {
+    const trocada = { ...contas(), se: { e: [contas().se, { campo: 'saldo', op: 'entre', valor: ['10', '1'] }] } };
+    assert.deepEqual(codigos(trocada), ['valor_invalido']);
+    assert.deepEqual(codigos(trocada, { existe, publicado: true }), []);
+    assert.equal(conferirAutomacao({ ...trocada, sql: 'x' }, { existe, publicado: true }).guardavel, false, 'o resto continua conferido');
+  });
+
   test('D-PROD-777: o período por outra data da lista, e a lista que aceita ficar sem período', () => {
     const comDatas = (mais) => ({ existe: { ...existe, fontes: { ...existe.fontes, 'financeiro.titulos': { ...TITULOS, campos: [...TITULOS.campos, { id: 'emissao', nome: 'Emissão', tipo: 'data' }], datas: ['vencimento', 'emissao'], ...mais } } } });
     const por = (campo) => ({ ...contas(), olhar: { fonte: 'financeiro.titulos', periodo: { tipo: 'mes_atual', campo } } });

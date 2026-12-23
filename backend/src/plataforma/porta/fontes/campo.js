@@ -1,10 +1,12 @@
 /** Fontes do rebanho, dos pastos, das tarefas e das atividades. */
+import { lerAcontecimentosDoRebanho } from '../rebanhoAcontecimentos.js';
 import { lerRebanhoPorDia } from '../rebanhoPorDia.js';
 
 const MAPA = /** @type {Array<[string, string]>} */ ([['MAPA_GERAL', 'visualizar'], ['LOTES', 'visualizar']]);
 const PASTOS = /** @type {Array<[string, string]>} */ ([['MAPA_CADASTRO', 'visualizar'], ['MAPA_GERAL', 'visualizar']]);
 /** 1 UA = 450 kg de peso vivo: a regra única do sistema (`shared/pecuaria/unidadeAnimal.js`). */
 const KG_POR_UA = '450';
+const TIPOS_DO_REBANHO = Object.freeze(['SALDO_ABERTURA', 'ENTRADA', 'TRANSFERENCIA', 'MORTE', 'ABATE', 'NASCIMENTO', 'PESAGEM', 'MUDANCA_CATEGORIA', 'JUNCAO']);
 
 export const FONTES_CAMPO = [
   {
@@ -41,12 +43,33 @@ export const FONTES_CAMPO = [
       { id: 'data', nome: 'Data', tipo: 'data', caminho: 'data_operacional' },
       {
         id: 'tipo', nome: 'Movimento', tipo: 'opcao', caminho: 'evento.tipo',
-        opcoes: ['SALDO_ABERTURA', 'ENTRADA', 'TRANSFERENCIA', 'MORTE', 'ABATE', 'NASCIMENTO', 'PESAGEM', 'MUDANCA_CATEGORIA', 'JUNCAO'],
+        opcoes: TIPOS_DO_REBANHO,
       },
       { id: 'pasto', nome: 'Pasto', tipo: 'texto', caminho: 'posicao.area.nome' },
       { id: 'categoria', nome: 'Categoria', tipo: 'texto', caminho: 'posicao.categoria_manejo_nome' },
       { id: 'categoria_oficial', nome: 'Categoria oficial', tipo: 'texto', caminho: 'posicao.categoria' },
       { id: 'cabecas', nome: 'Cabeças (+/−)', tipo: 'inteiro', grandeza: 'cabecas', caminho: 'delta' },
+    ],
+  },
+  {
+    id: 'rebanho.acontecimentos', modulo: 'rebanho', nome: 'Acontecimentos do rebanho', versao: 1, natureza: 'fato', data: 'data',
+    descricao: 'Cada morte, abate, nascimento, pesagem, mudança de categoria, transferência e entrada, por grupo de animais. A transferência aparece duas vezes: saiu de um pasto e entrou no outro.',
+    ler: lerAcontecimentosDoRebanho, por_registro: true, registro: 'EventoRebanho', chave: ['evento_id', 'grupo_id'], exige: MAPA,
+    campos: [
+      { id: 'data', nome: 'Data', tipo: 'data' },
+      { id: 'tipo', nome: 'O que aconteceu', tipo: 'opcao', opcoes: TIPOS_DO_REBANHO },
+      { id: 'pasto', nome: 'Pasto', tipo: 'texto' },
+      { id: 'setor', nome: 'Setor', tipo: 'texto' },
+      { id: 'categoria', nome: 'Categoria', tipo: 'texto' },
+      { id: 'categoria_oficial', nome: 'Categoria oficial', tipo: 'texto' },
+      { id: 'sexo', nome: 'Sexo', tipo: 'texto' },
+      { id: 'cabecas', nome: 'Cabeças', tipo: 'inteiro', grandeza: 'cabecas' },
+      { id: 'sentido', nome: 'Entrou ou saiu', tipo: 'opcao', opcoes: ['ENTROU', 'SAIU'] },
+      { id: 'peso_medio', nome: 'Peso médio do grupo', tipo: 'decimal', casas: 4, grandeza: { massa: 1, cabecas: -1 } },
+      { id: 'causa', nome: 'Causa da morte', tipo: 'texto' },
+      { id: 'destino', nome: 'Destino do abate', tipo: 'texto' },
+      { id: 'evento_id', nome: 'Acontecimento (código interno)', tipo: 'texto', interno: true },
+      { id: 'grupo_id', nome: 'Grupo (código interno)', tipo: 'texto', interno: true },
     ],
   },
   {

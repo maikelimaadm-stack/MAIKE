@@ -45,6 +45,19 @@ describe('central de eventos — sem banco (D-PROD-588)', () => {
     reprova((m) => { m.eventos.push({ ...m.eventos[0], id: 'estoque.copia' }); m.operacoes.find((o) => o.id === m.eventos[0].origem).emite.push('estoque.copia'); }, 'mesma entidade e ação');
   });
 
+  test('D-PROD-808: um tipo da entidade é um fato; o sem tipo e o campo que não existe reprovam', () => {
+    const rebanho = CATALOGO.modulos.findIndex((m) => m.id === 'rebanho');
+    const com = (mexer) => { const c = structuredClone({ modulos: CATALOGO.modulos }); mexer(c.modulos[rebanho]); return { modulos: c.modulos, operacoes: c.modulos.flatMap((m) => m.operacoes.map((op) => ({ ...op, modulo: m.id }))) }; };
+    const erra = (mexer, trecho) => assert.throws(() => montarFontes(com(mexer)), (e) => e instanceof Error && e.message.includes(trecho));
+    assert.equal(FONTES.filter((f) => f.entidade === 'EventoRebanho').length, 6);
+    erra((m) => { delete m.eventos[0].onde; }, 'mesma entidade e ação');
+    erra((m) => { delete m.eventos.at(-1).onde; }, 'mesma entidade e ação');
+    erra((m) => { m.eventos[1].onde = { ...m.eventos[0].onde }; }, 'mesma entidade e ação');
+    erra((m) => { m.eventos[0].onde.campo = 'nao_existe'; }, 'sem o campo de texto');
+    erra((m) => { m.eventos[0].onde.campo = 'dados'; }, 'sem o campo de texto');
+    erra((m) => { m.eventos[0].registro = { entidade: 'Inexistente', em: 'x' }; }, 'registro de entidade inexistente');
+  });
+
   test('cursor: ida e volta; texto estranho é 400', () => {
     const c = codificarCursor({ t: '2026-12-16T10:00:00.000Z', i: 'abc' });
     assert.deepEqual(decodificarCursor(c), { t: new Date('2026-12-16T10:00:00.000Z'), i: 'abc' });

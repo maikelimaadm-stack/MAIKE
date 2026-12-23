@@ -15,6 +15,8 @@
  *  - Cursor estável `(createdAt, id)` e ATRASO DE SEGURANÇA: `createdAt` é o início da transação; uma transação
  *    longa pode confirmar depois de outra mais nova. Só sai evento com `createdAt <= agora(banco) - atraso`
  *    (padrão 90 s, acima do limite de 60 s da função), para quem lê pelo cursor não pular nenhum.
+ *  - Um evento pode ser só um dos tipos da entidade (`onde`: a morte é um `EventoRebanho` com tipo MORTE) e pode apontar para
+ *    outro registro que a mesma operação criou (`registro`: a baixa de um título), lido da própria linha da auditoria (D-PROD-808).
  *  - Sem dados do lançamento: o evento leva tipo, entidade, id, empresa, quem e quando. Quem precisa de mais
  *    lê pela operação de leitura do catálogo, com a guarda dela.
  */
@@ -38,7 +40,7 @@ const delegadoDe = (entidade) => entidade.charAt(0).toLowerCase() + entidade.sli
 /**
  * Mapa fechado dos tipos de evento a partir do catálogo. Fail-closed: evento cuja operação de origem não
  * existe, não o emite, não tem exatamente UMA ação de auditoria, ou cuja entidade não é um modelo com
- * `cliente_id`, `id` e `empresa_id` reprova a central inteira.
+ * `cliente_id`, `id` e `empresa_id` reprova a central inteira. A chave única é entidade + ação + o tipo, quando há.
  * @param {any} catalogo
  */
 export const montarFontes = (catalogo = CATALOGO) => {
@@ -60,10 +62,15 @@ export const montarFontes = (catalogo = CATALOGO) => {
       const modelo = MODELOS.get(ev.entidade);
       const campos = new Set((modelo?.fields ?? []).map((f) => f.name));
       if (!modelo || !['cliente_id', 'id', 'empresa_id'].every((c) => campos.has(c))) problemas.push(`${ev.id}: entidade ${ev.entidade} sem cliente_id, id e empresa_id`);
-      const chave = `${ev.entidade}|${acoes[0]}`;
-      if (chaves.has(chave)) problemas.push(`${ev.id}: mesma entidade e ação de ${chaves.get(chave)}`);
+      if (ev.onde && modelo?.fields.find((f) => f.name === ev.onde.campo)?.type !== 'String') problemas.push(`${ev.id}: ${ev.entidade} sem o campo de texto ${ev.onde.campo}`);
+      if (ev.registro && !MODELOS.has(ev.registro.entidade)) problemas.push(`${ev.id}: registro de entidade inexistente ${ev.registro.entidade}`);
+      const par = `${ev.entidade}|${acoes[0]}`;
+      const chave = `${par}|${ev.onde ? `${ev.onde.campo}=${ev.onde.valor}` : ''}`;
+      // O fato sem tipo levaria junto todos os que têm: os dois não convivem no mesmo par.
+      const igual = chaves.get(chave) ?? [...chaves].find(([c]) => c.startsWith(`${par}|`) && (!ev.onde || c === `${par}|`))?.[1];
+      if (igual) problemas.push(`${ev.id}: mesma entidade e ação de ${igual}`);
       chaves.set(chave, ev.id);
-      fontes.push(Object.freeze({ tipo: ev.id, modulo: m.id, descricao: ev.descricao, entidade: ev.entidade, acao: acoes[0], origem: origem.id, leituras: Object.freeze(leituras) }));
+      fontes.push(Object.freeze({ tipo: ev.id, modulo: m.id, descricao: ev.descricao, entidade: ev.entidade, acao: acoes[0], ...(ev.onde ? { onde: Object.freeze({ ...ev.onde }) } : {}), ...(ev.registro ? { registro: Object.freeze({ ...ev.registro }) } : {}), origem: origem.id, leituras: Object.freeze(leituras) }));
     }
   }
   if (problemas.length) throw new Error(`Central de eventos inválida:\n - ${problemas.join('\n - ')}`);
@@ -137,27 +144,30 @@ export const lerEventos = async (contexto, filtro, opcoes = {}) => {
     },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     take: limite,
-    select: { id: true, acao: true, entidade: true, entidade_id: true, usuario_id: true, createdAt: true },
+    select: { id: true, acao: true, entidade: true, entidade_id: true, usuario_id: true, createdAt: true, ...(permitidas.some((f) => f.registro) ? { dados_novos: true } : {}) },
   });
 
-  const empresaDe = new Map();
+  const origemDe = new Map();
   const porEntidade = new Map();
   for (const l of linhas) if (l.entidade_id) porEntidade.set(l.entidade, [...(porEntidade.get(l.entidade) ?? []), l.entidade_id]);
   for (const [entidade, ids] of porEntidade) {
+    const dosTipos = permitidas.flatMap((f) => (f.entidade === entidade && f.onde ? [[f.onde.campo, true]] : []));
     const regs = await /** @type {any} */ (prisma)[delegadoDe(entidade)].findMany({
       where: { cliente_id: auth.clienteId, id: { in: [...new Set(ids)] } },
-      select: { id: true, empresa_id: true },
+      select: { id: true, empresa_id: true, ...Object.fromEntries(dosTipos) },
     });
-    for (const r of regs) empresaDe.set(`${entidade}|${r.id}`, r.empresa_id);
+    for (const r of regs) origemDe.set(`${entidade}|${r.id}`, r);
   }
 
-  const fonteDe = new Map(permitidas.map((f) => [`${f.entidade}|${f.acao}`, f]));
   const eventos = [];
   for (const l of linhas) {
-    const f = fonteDe.get(`${l.entidade}|${l.acao}`);
-    if (!f || !l.entidade_id || empresaDe.get(`${l.entidade}|${l.entidade_id}`) !== empresaId) continue;
+    const r = l.entidade_id ? origemDe.get(`${l.entidade}|${l.entidade_id}`) : null;
+    if (r?.empresa_id !== empresaId) continue;
+    const f = permitidas.find((x) => x.entidade === l.entidade && x.acao === l.acao && (!x.onde || r[x.onde.campo] === x.onde.valor));
+    const registro = f?.registro ? /** @type {any} */ (l).dados_novos?.[f.registro.em] : l.entidade_id;
+    if (!f || !registro) continue;
     eventos.push({
-      id: l.id, tipo: f.tipo, modulo: f.modulo, entidade: f.entidade, entidade_id: l.entidade_id,
+      id: l.id, tipo: f.tipo, modulo: f.modulo, entidade: f.registro?.entidade ?? f.entidade, entidade_id: registro,
       empresa_id: empresaId, usuario_id: l.usuario_id ?? null, ocorrido_em: l.createdAt.toISOString(), operacao: f.origem,
     });
   }

@@ -168,9 +168,9 @@ export const agrupado = (doc) => lista(doc?.grupos).length > 0 || lista(doc?.col
 /**
  * Todos os problemas de uma vez. `impede: 'rascunho'` = o documento não tem a forma certa; `'publicacao'` = falta algo, ou
  * cita o que não existe ou a pessoa não vê.
- * @param {any} doc @param {{ existe: OQueExiste }} contexto @returns {{ ok: boolean, guardavel: boolean, problemas: Problema[] }}
+ * @param {any} doc @param {{ existe: OQueExiste, publicado?: boolean }} contexto  `publicado`: o que já foi publicado segue abrindo, mesmo com o "entre" trocado, que hoje se acusa em quem monta @returns {{ ok: boolean, guardavel: boolean, problemas: Problema[] }}
  */
-export const conferirRelatorio = (doc, { existe }) => {
+export const conferirRelatorio = (doc, { existe, publicado = false }) => {
   const lim = LIMITES_RELATORIO;
   /** @type {Problema[]} */
   const problemas = [];
@@ -207,7 +207,7 @@ export const conferirRelatorio = (doc, { existe }) => {
   const achar = (/** @type {any} */ id) => fonte?.campos.find((c) => c.id === id);
   if (doc.se !== null && doc.se !== undefined) {
     if (!ehObjeto(doc.se)) barra('formato', 'se', 'condição inválida');
-    else if (fonte) for (const e of validarCondicao(doc.se, { campos: camposDoMotor(fonte.campos), acusarTrocados: true }).erros) falta(e.codigo.toLowerCase(), e.caminho ? `se.${e.caminho}` : 'se', e.mensagem);
+    else if (fonte) for (const e of validarCondicao(doc.se, { campos: camposDoMotor(fonte.campos), acusarTrocados: !publicado }).erros) falta(e.codigo.toLowerCase(), e.caminho ? `se.${e.caminho}` : 'se', e.mensagem);
   }
 
   const ids = new Set();

@@ -43,17 +43,17 @@ export const MODULO_FINANCEIRO = Object.freeze({
     {
       id: 'financeiro.confirmar', tipo: 'confirmacao', descricao: 'Confirma o rascunho: gera os títulos e, se tiver produto, a entrada ou saída do estoque. Pede a versão lida no detalhe.',
       rota: { metodo: 'POST', url: '/operacoes-financeiras/:id/confirmar' }, permissao: perm('confirmar', 'confirmar'), previa: 'financeiro.previa',
-      recibo: recibo(TIPO_CONFIRMAR), auditoria: ['operacao_financeira.confirmar'],
+      recibo: recibo(TIPO_CONFIRMAR), auditoria: ['operacao_financeira.confirmar'], emite: ['financeiro.confirmado'],
     },
     {
       id: 'financeiro.cancelar', tipo: 'cancelamento', descricao: 'Cancela um lançamento confirmado, com motivo, desfazendo títulos e estoque.',
       rota: { metodo: 'POST', url: '/operacoes-financeiras/:id/cancelar' }, permissao: perm('cancelar', 'cancelar'),
-      recibo: recibo(TIPO_CANCELAR), auditoria: ['operacao_financeira.cancelar'],
+      recibo: recibo(TIPO_CANCELAR), auditoria: ['operacao_financeira.cancelar'], emite: ['financeiro.cancelado'],
     },
     {
       id: 'financeiro.liquidar', tipo: 'confirmacao', descricao: 'Dá baixa (paga ou recebe) num título, total ou parcial: valor, data e forma de pagamento.',
       rota: { metodo: 'POST', url: '/titulos-financeiros/:id/liquidacoes' }, permissao: perm('liquidar', 'liquidar'),
-      recibo: recibo(TIPO_LIQUIDAR), auditoria: ['titulo_financeiro.liquidar'],
+      recibo: recibo(TIPO_LIQUIDAR), auditoria: ['titulo_financeiro.liquidar'], emite: ['financeiro.baixado'],
     },
     {
       id: 'financeiro.estornar_liquidacao', tipo: 'cancelamento', descricao: 'Estorna uma baixa de título, com motivo; o título volta a ficar em aberto.',
@@ -68,7 +68,12 @@ export const MODULO_FINANCEIRO = Object.freeze({
     { id: 'financeiro.opcoes_produtos.consultar', tipo: 'leitura', descricao: 'Produtos que podem entrar num lançamento, com id.', rota: { metodo: 'GET', url: '/operacoes-financeiras-opcoes/produtos' }, permissao: ver },
     { id: 'financeiro.opcoes_locais.consultar', tipo: 'leitura', descricao: 'Depósitos (locais de estoque) ativos, com id; busca por nome ou número em q.', rota: { metodo: 'GET', url: '/operacoes-financeiras-opcoes/locais' }, permissao: ver },
   ],
-  eventos: [],
+  eventos: [
+    { id: 'financeiro.confirmado', descricao: 'Um lançamento financeiro foi confirmado.', entidade: ENTIDADE, origem: 'financeiro.confirmar' },
+    { id: 'financeiro.cancelado', descricao: 'Um lançamento financeiro foi cancelado.', entidade: ENTIDADE, origem: 'financeiro.cancelar' },
+    // D-PROD-808: a auditoria da baixa é do lançamento; o fato é a baixa, que ela cita.
+    { id: 'financeiro.baixado', descricao: 'Uma conta foi paga ou recebida.', entidade: ENTIDADE, origem: 'financeiro.liquidar', registro: { entidade: 'LiquidacaoFinanceira', em: 'liquidacao_id' } },
+  ],
   // D-PROD-753: como a conversa conhece este módulo. Tipo, obrigatório e limites dos campos vêm do schema da rota.
   conversa: {
     nomes: { 'pt-BR': 'Financeiro', en: 'Finance' },

@@ -44,6 +44,12 @@ const t = (parceiro, valor, extra = {}) => ({ parceiro, valor, moeda: 'BRL', dir
 const col = (r, id) => r.linhas.map((l) => l.valores[id]);
 
 describe('conferência', () => {
+  test('D-PROD-808: o "entre" trocado é de quem monta; o relatório já publicado segue abrindo', () => {
+    const trocado = doc({ colunas: [{ id: 'valor', campo: 'valor' }], se: { campo: 'valor', op: 'entre', valor: ['10', '1'] } });
+    assert.ok(codigos(trocado).some((c) => c.endsWith(':valor_invalido')), codigos(trocado).join());
+    assert.deepEqual(codigos(trocado, { existe, publicado: true }), []);
+  });
+
   test('vazio não publica, mas guarda; o que não tem a forma certa nem guarda', () => {
     const vazio = conferirRelatorio(relatorioVazio(''), ctx);
     assert.deepEqual([vazio.ok, vazio.guardavel], [false, true]);

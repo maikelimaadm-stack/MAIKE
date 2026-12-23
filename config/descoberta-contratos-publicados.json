@@ -1384,7 +1384,9 @@
         "corpo.motivo",
         "corpo.operation_id"
       ],
-      "eventos": [],
+      "eventos": [
+        "financeiro.cancelado"
+      ],
       "tipos_aceitos": []
     },
     "financeiro.confirmar": {
@@ -1408,7 +1410,9 @@
         "corpo.operation_id",
         "corpo.versao"
       ],
-      "eventos": [],
+      "eventos": [
+        "financeiro.confirmado"
+      ],
       "tipos_aceitos": []
     },
     "financeiro.consultar": {
@@ -1534,7 +1538,9 @@
         "corpo.operation_id",
         "corpo.valor"
       ],
-      "eventos": [],
+      "eventos": [
+        "financeiro.baixado"
+      ],
       "tipos_aceitos": []
     },
     "financeiro.opcoes_centros_custo.consultar": {
@@ -1881,11 +1887,35 @@
         "corpo.operation_id",
         "corpo.tipo"
       ],
-      "eventos": [],
+      "eventos": [
+        "rebanho.abate_registrado"
+      ],
       "tipos_aceitos": [
         "tipo=Abate",
         "tipo=Morte"
       ]
+    },
+    "rebanho.grupos.consultar": {
+      "rota": "GET /rebanho/posicoes",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": null,
+      "exige": [
+        [
+          "MAPA_GERAL",
+          "visualizar"
+        ],
+        [
+          "LOTES",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
     },
     "rebanho.morte.confirmar": {
       "rota": "POST /movimentacoes-mapa/comandos/baixa-rebanho",
@@ -1912,7 +1942,9 @@
         "corpo.operation_id",
         "corpo.tipo"
       ],
-      "eventos": [],
+      "eventos": [
+        "rebanho.morte_registrada"
+      ],
       "tipos_aceitos": [
         "tipo=Abate",
         "tipo=Morte"
@@ -1943,7 +1975,9 @@
         "corpo.operation_id",
         "corpo.tipo"
       ],
-      "eventos": [],
+      "eventos": [
+        "rebanho.categoria_mudada"
+      ],
       "tipos_aceitos": [
         "tipo=Mudança de Categoria",
         "tipo=Nascimento",
@@ -1975,7 +2009,9 @@
         "corpo.operation_id",
         "corpo.tipo"
       ],
-      "eventos": [],
+      "eventos": [
+        "rebanho.nascido"
+      ],
       "tipos_aceitos": [
         "tipo=Mudança de Categoria",
         "tipo=Nascimento",
@@ -2007,7 +2043,9 @@
         "corpo.operation_id",
         "corpo.tipo"
       ],
-      "eventos": [],
+      "eventos": [
+        "rebanho.pesado"
+      ],
       "tipos_aceitos": [
         "tipo=Mudança de Categoria",
         "tipo=Nascimento",
@@ -2036,7 +2074,9 @@
         "corpo.itens",
         "corpo.operation_id"
       ],
-      "eventos": [],
+      "eventos": [
+        "rebanho.transferido"
+      ],
       "tipos_aceitos": []
     }
   }

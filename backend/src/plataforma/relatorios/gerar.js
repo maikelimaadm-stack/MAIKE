@@ -26,11 +26,11 @@ export const trabalhoDe = (doc, registros) => registros * doc.colunas.reduce((/*
 export const prepararRelatorio = (porta, pessoa, documento, ajustes = {}) => {
   const existe = porta.existePara(pessoa);
   const pedido = { ...documento, ...Object.fromEntries(AJUSTES.filter((k) => ajustes[k] !== undefined).map((k) => [k, ajustes[k]])) };
-  const primeira = conferirRelatorio(pedido, { existe });
+  const primeira = conferirRelatorio(pedido, { existe, publicado: true });
   // Sem a forma certa, nem se tenta tirar o que ela não vê.
   if (!primeira.guardavel || primeira.ok) return { existe, doc: pedido, escondidas: 0, ...primeira };
   const { doc, escondidas } = paraQuemAbre(pedido, existe);
-  return { existe, doc, escondidas, ...conferirRelatorio(doc, { existe }) };
+  return { existe, doc, escondidas, ...conferirRelatorio(doc, { existe, publicado: true }) };
 };
 /** @param {any} porta @param {ReturnType<typeof prepararRelatorio>} p */
 export const exigirQueAbra = (porta, { ok, problemas }) => {
