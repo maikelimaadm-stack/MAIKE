@@ -23,6 +23,11 @@ export const DIAS_ABERTA = 7;
 const venceEm = (/** @type {any} */ i) => new Date(i.createdAt.getTime() + DIAS_ABERTA * 86_400_000);
 const aberta = (/** @type {any} */ i) => ['LIDA', 'MAPEADA', 'SIMULADA'].includes(i.situacao);
 export const LINHAS_DA_PREVIA = 10;
+/** Entre quais linhas a pessoa escolhe a dos títulos, e quantas células mostram cada uma. */
+const LINHAS_DE_TITULO = 20;
+const CELULAS_DO_TITULO = 4;
+/** O que não entra no cadastro, para ver junto. Linha vazia não é erro de ninguém e fica fora daqui. */
+const DE_FORA = Object.freeze(['ERRO', 'DUPLICADA', 'RECUSADA']);
 /** Quantas linhas passam pela gravação de verdade, desfeita, na simulação; as outras passam pela conferência de campos. */
 export const LINHAS_ENSAIADAS = 5;
 const TEMPO_DO_ENSAIO_MS = 8000;
@@ -72,9 +77,9 @@ export const criarImportador = (porta) => {
 
   /**
    * As colunas, a sugestão e a prévia de uma aba. Só sugere: quem confirma é a pessoa, em `corresponder`.
-   * @param {any} pessoa @param {any} i @param {any} d @param {{ aba?: number, cabecalho?: number }} o
+   * @param {any} contexto @param {any} pessoa @param {any} i @param {any} d @param {{ aba?: number, cabecalho?: number }} o
    */
-  const sugerir = async (pessoa, i, d, { aba, cabecalho }) => {
+  const sugerir = async (contexto, pessoa, i, d, { aba, cabecalho }) => {
     const qual = aba ?? i.aba ?? abaSugerida(i.abas);
     if (!i.abas[qual]) throw recusa('ABA_DESCONHECIDA', 'esta aba não existe no arquivo', 'aba');
     const linhas = await base.banco.celulas(i, qual);
@@ -87,14 +92,16 @@ export const criarImportador = (porta) => {
     return {
       aba: qual, cabecalho: linha, cabecalho_confianca: linha === achado?.linha ? achado.confianca : null,
       colunas: colunas.map((c) => ({ ...c, sugestao: sugestao.get(c.coluna) })), modelo,
-      previa: linhas.filter((l) => l.numero > linha).slice(0, LINHAS_DA_PREVIA).map((l) => ({ numero: l.numero, celulas: l.celulas.map(textoDaCelula) })),
-      destino: destinoPublico(d),
+      linhas: linhas.filter((/** @type {any} */ l) => l.numero > linha).length,
+      primeiras: linhas.slice(0, LINHAS_DE_TITULO).map((/** @type {any} */ l) => ({ numero: l.numero, celulas: l.celulas.map(textoDaCelula).filter(Boolean).slice(0, CELULAS_DO_TITULO) })),
+      previa: linhas.filter((/** @type {any} */ l) => l.numero > linha).slice(0, LINHAS_DA_PREVIA).map((/** @type {any} */ l) => ({ numero: l.numero, celulas: l.celulas.map(textoDaCelula) })),
+      destino: destinoPublico(d, (await base.contexto(contexto, pessoa, i.empresa_id, d)).listas),
     };
   };
 
   return {
     abrir, exigirNoPrazo, publica, destinoDe, destinosDe,
-    destinos: (/** @type {any} */ pessoa) => ({ destinos: destinosDe(pessoa).map(destinoPublico), limites: { bytes: LIMITES.bytes, linhas: LIMITES.linhas, colunas: LIMITES.colunas, abas: LIMITES.abas } }),
+    destinos: (/** @type {any} */ pessoa) => ({ destinos: destinosDe(pessoa).map((d) => destinoPublico(d)), limites: { bytes: LIMITES.bytes, linhas: LIMITES.linhas, colunas: LIMITES.colunas, abas: LIMITES.abas } }),
 
     /** @param {any} contexto @param {any} pessoa @param {string} empresaId @param {{ destino: string, nome: string, conteudo: string, separador?: string|null, operation_id: string }} p */
     ler: async (contexto, pessoa, empresaId, { destino, nome, conteudo, separador = null, operation_id: operationId }) => {
@@ -118,7 +125,7 @@ export const criarImportador = (porta) => {
           avisos: [
             ...lida.avisos,
             ...lida.abas.filter((a) => a.ocultas?.length).map((a) => `a aba "${a.nome}" tem linhas ocultas na planilha, e elas entram na importação: ${numeros(a.ocultas ?? [])}`),
-            ...antes.map((x) => `${variasAbas ? `a aba "${nomeDaAba(x.aba)}" deste mesmo arquivo já foi importada` : 'este mesmo arquivo já foi importado'} em ${iso(x.confirmado_em)?.slice(0, 10)}`),
+            ...antes.map((x) => `${variasAbas ? `a aba "${nomeDaAba(x.aba)}" deste mesmo arquivo já foi importada` : 'este mesmo arquivo já foi importado'} em ${iso(x.confirmado_em)?.slice(0, 10).split('-').reverse().join('/')}`),
           ],
         },
         linhas: lida.abas.flatMap((a, aba) => a.linhas.map((l) => ({ aba, numero: l.numero, celulas: l.celulas }))),
@@ -126,11 +133,11 @@ export const criarImportador = (porta) => {
       const i = await base.banco.abrir(pessoa, id);
       // O recibo é de um envio que já foi cancelado: as linhas não existem mais.
       if (i.situacao === 'CANCELADA') throw recusa('IMPORTACAO_CANCELADA', 'este envio já foi cancelado; envie a planilha de novo', null, { especie: 'conflito' });
-      return { importacao: await publica(i), sugestao: await sugerir(pessoa, i, d, {}) };
+      return { importacao: await publica(i), sugestao: await sugerir(contexto, pessoa, i, d, {}) };
     },
 
-    /** @param {any} pessoa @param {string} empresaId @param {string} id @param {{ aba?: number, cabecalho?: number }} o */
-    sugestao: async (pessoa, empresaId, id, o) => { const { i, d } = await abrir(pessoa, empresaId, id); return sugerir(pessoa, i, d, o); },
+    /** @param {any} contexto @param {any} pessoa @param {string} empresaId @param {string} id @param {{ aba?: number, cabecalho?: number }} o */
+    sugestao: async (contexto, pessoa, empresaId, id, o) => { const { i, d } = await abrir(pessoa, empresaId, id); return sugerir(contexto, pessoa, i, d, o); },
 
     /** @param {any} contexto @param {any} pessoa @param {string} empresaId @param {string} id @param {{ aba: number, cabecalho: number, colunas: any[], padroes?: Record<string, string>, gravar_parecidas?: boolean }} p */
     corresponder: async (contexto, pessoa, empresaId, id, { aba, cabecalho, ...pedida }) => {
@@ -198,7 +205,7 @@ export const criarImportador = (porta) => {
     /** As linhas com o motivo de cada uma: é o relatório por linha. @param {any} pessoa @param {string} empresaId @param {string} id @param {{ situacao?: string, depois?: number, limite?: number }} o */
     linhas: async (pessoa, empresaId, id, { situacao, depois = 0, limite = 100 }) => {
       const { i } = await abrir(pessoa, empresaId, id);
-      const linhas = await base.banco.linhas(i, { situacao, depois, limite: limite + 1 });
+      const linhas = await base.banco.linhas(i, { situacao: situacao === 'FORA' ? { in: DE_FORA } : situacao, depois, limite: limite + 1 });
       const pagina = linhas.slice(0, limite);
       return {
         linhas: pagina.map((/** @type {any} */ l) => ({ numero: l.numero, situacao: l.situacao, celulas: l.celulas.map(textoDaCelula), motivos: l.motivos, avisos: l.avisos, registro_id: l.registro_id })),

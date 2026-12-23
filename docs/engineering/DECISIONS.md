@@ -17080,4 +17080,15 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 
 Sem migração.
 
+## D-PROD-739 — Importar planilha dentro do MAK Studio
+
+**Data:** 2026-12-22 · **Pedido do proprietário:** importar planilha no MAK Studio; desenho aprovado em 22/12 (21h19). Parte 1, o servidor (a tela vem em PR própria, com fotos).
+
+1. **O que vem de lista se escolhe em lista.** A sugestão traz, em cada campo de escolha, os nomes que o cadastro da fazenda aceita (até 500), para o valor igual em todas as linhas.
+2. **A linha dos títulos se escolhe vendo.** A sugestão traz as vinte primeiras linhas com texto e quantas linhas de dados há abaixo da escolhida.
+3. **O que não entra se vê junto.** `situacao=FORA` nas linhas junta as com erro, as repetidas e as recusadas pelo cadastro. Linha vazia fica de fora dessa lista: não é erro de ninguém.
+4. **A data do arquivo repetido sai como a pessoa lê**, dia/mês/ano.
+
+Sem migração.
+
 <!-- Próxima decisão: D-PROD-657 -->

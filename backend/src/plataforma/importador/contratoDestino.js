@@ -44,8 +44,13 @@ export const montarDestinos = (destinos, operacoes) => {
   return mapa;
 };
 
-/** Como a tela vê o destino: os campos, sem as funções. @param {Destino} d */
-export const destinoPublico = (d) => ({
+/** Mais do que isto não é lista para escolher; a planilha continua valendo com qualquer um dos cadastrados. */
+const OPCOES_NA_TELA = 500;
+/**
+ * Como a tela vê o destino: os campos, sem as funções. Com as listas do cadastro, cada campo de escolha leva os nomes que ele aceita.
+ * @param {Destino} d @param {Record<string, import('../../../../compartilhado/plataforma/importador/valores.js').ListaDeNomes>|null} [listas]
+ */
+export const destinoPublico = (d, listas = null) => ({
   id: d.id, nome: d.nome, operacao: d.operacao,
-  campos: d.campos.map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, obrigatorio: c.obrigatorio === true, varios: c.varios === true })),
+  campos: d.campos.map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, obrigatorio: c.obrigatorio === true, varios: c.varios === true, ...(listas && c.tipo === 'opcao' ? { opcoes: (listas[c.id]?.opcoes ?? []).slice(0, OPCOES_NA_TELA) } : {}) })),
 });

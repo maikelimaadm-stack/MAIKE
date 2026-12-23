@@ -54,9 +54,9 @@ export const importacoesNoBanco = Object.freeze({
 
   /** As células de uma aba, na ordem da planilha. @param {any} i @param {number} aba @returns {Promise<any[]>} */
   celulas: (i, aba) => getPrismaClient().importacaoLinha.findMany({ where: { ...daImportacao(i), aba }, orderBy: { numero: 'asc' }, select: { id: true, numero: true, celulas: true, recibo: true } }),
-  /** @param {any} i @param {{ situacao?: string|null, depois?: number, limite: number }} o @returns {Promise<any[]>} */
+  /** @param {any} i @param {{ situacao?: string|{ in: readonly string[] }|null, depois?: number, limite: number }} o @returns {Promise<any[]>} */
   linhas: (i, { situacao = null, depois = 0, limite }) => getPrismaClient().importacaoLinha.findMany({
-    where: { ...daImportacao(i), aba: i.aba ?? 0, numero: { gt: Math.max(depois, i.cabecalho ?? 0) }, ...(situacao ? { situacao } : {}) },
+    where: { ...daImportacao(i), aba: i.aba ?? 0, numero: { gt: Math.max(depois, i.cabecalho ?? 0) }, ...(situacao ? { situacao: /** @type {any} */ (situacao) } : {}) },
     orderBy: { numero: 'asc' }, take: limite, select: { id: true, numero: true, situacao: true, celulas: true, corpo: true, motivos: true, avisos: true, recibo: true, registro_id: true, tentativas: true },
   }),
   /** Quantas linhas em cada situação, e os motivos que mais aparecem. @param {any} i */

@@ -96,6 +96,11 @@ describe('os três destinos, do arquivo ao cadastro', () => {
     assert.deepEqual([sugestao.aba, sugestao.cabecalho, sugestao.cabecalho_confianca], [1, 4, 'alta']);
     assert.deepEqual(sugestao.colunas.map((c) => c.sugestao.campo), [null, 'nome_produto', 'unidade_medida', 'categoria', 'marca', 'estoque_minimo', null, 'controla_lote']);
     assert.match(sugestao.colunas[6].sugestao.motivo, /preço/);
+    // O que a tela mostra para escolher: as linhas que podem ser a dos títulos e os nomes de cada lista do cadastro.
+    assert.deepEqual([sugestao.linhas, sugestao.primeiras[0], sugestao.primeiras[1]], [6, { numero: 1, celulas: ['Fazenda Teste'] }, { numero: 4, celulas: ['Código', 'Material', 'Un', 'Grupo'] }]);
+    const opcoes = Object.fromEntries(sugestao.destino.campos.map((c) => [c.id, c.opcoes]));
+    assert.deepEqual([opcoes.categoria, opcoes.marca, opcoes.nome_produto], [['Nutrição'], ['MARCA TESTE'], undefined]);
+    assert.ok(['KG', 'L', 'SC'].every((u) => opcoes.unidade_medida.includes(u)));
     assert.equal(sugestao.previa[0].celulas[5], '12.5');
     await recusado(simular(importacao.id), 409, 'falta_correspondencia');
     assert.equal(await prisma().produto.count({ where: { cliente_id: s.c, nome_produto: { in: [a, b] } } }), 0);
@@ -108,6 +113,7 @@ describe('os três destinos, do arquivo ao cadastro', () => {
     assert.deepEqual(i.simulacao.ensaio, { ensaiadas: 2, recusadas: 0 });
     assert.deepEqual(i.simulacao.nao_cadastrados, [{ campo: 'categoria', valor: 'Vacinas', linhas: 1 }]);
     const porLinha = await linhas(importacao.id);
+    assert.deepEqual((await linhas(importacao.id, '&situacao=FORA')).map((l) => l.numero), porLinha.filter((l) => l.situacao !== 'PRONTA').map((l) => l.numero));
     assert.deepEqual(porLinha.map((l) => [l.numero, l.situacao, l.motivos[0]?.codigo ?? null]), [[5, 'PRONTA', null], [6, 'PRONTA', null], [7, 'DUPLICADA', 'REPETIDA_NO_ARQUIVO'], [8, 'ERRO', 'NAO_CADASTRADO'], [9, 'ERRO', 'VAZIO'], [10, 'DUPLICADA', 'JA_CADASTRADA']]);
     assert.equal(porLinha[3].motivos[0].coluna, 3);
 
@@ -417,7 +423,7 @@ describe('o que muda entre a leitura, a simulação e a gravação', () => {
     const { simulacao } = (await ok(simular(importacao.id))).importacao;
     assert.deepEqual([simulacao.avisos.length, /"Fevereiro" \(3 linhas\)/.test(simulacao.avisos[0]), /"Cor"/.test(simulacao.avisos[1])], [2, true, true]);
     assert.deepEqual((await ok(gravar(importacao.id, simulacao.digest))).importacao.relatorio.avisos, simulacao.avisos);
-    assert.match((await enviar(x, { nome: 'a.xlsx' })).importacao.avisos.join(), /^a aba "Janeiro" deste mesmo arquivo já foi importada em \d{4}-\d\d-\d\d$/);
+    assert.match((await enviar(x, { nome: 'a.xlsx' })).importacao.avisos.join(), /^a aba "Janeiro" deste mesmo arquivo já foi importada em \d\d\/\d\d\/\d{4}$/);
     const oculta = montarXlsx([{ nome: 'A', linhas: [['x']] }], { trocar: { 'xl/worksheets/sheet1.xml': `<worksheet><sheetData><row r="1"><c r="A1" t="str"><v>Produto</v></c><c r="B1" t="str"><v>Un</v></c></row><row r="2" hidden="1"><c r="A2" t="str"><v>${nomeNovo('O')}</v></c><c r="B2" t="str"><v>KG</v></c></row></sheetData></worksheet>` } });
     const o = await ateSimular(oculta, { nome: 'a.xlsx' });
     assert.match(o.importacao.avisos[0], /ocultas.*linha 2$/);
