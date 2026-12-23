@@ -174,6 +174,7 @@ const COMO_ESCREVER_RELATORIO = Object.freeze({
   filtro: '{ "campo": "direcao", "op": "igual", "valor": "PAGAR" }; junta com { "e": [ … ] } ou { "ou": [ … ] }. Opção se escreve como veio no campo; número vai em texto.',
   periodo: 'lista com campo_do_periodo pede periodo: { "tipo": "mes_atual" }, { "tipo": "ultimos_dias", "dias": 30 } ou { "tipo": "intervalo", "de": "2026-01-01", "ate": "2026-06-30" }.',
   grafico: 'só em relatório agrupado: colunas, barras, linha (ao longo do tempo: agrupe a data por mes ou dia) ou pizza (parte de um total). "Um gráfico de…" é um relatório com definir_grafico; para aparecer no painel, mostrar com painel: true.',
+  indicador: 'número que a pessoa quer acompanhar ("quanto gasto de diesel por mês", "minha meta é 5 mil"): um relatório com definir_indicador, na coluna do total; a meta é opcional. Publicado, serve também para automação: valor maior que o campo meta.',
 });
 const EXEMPLO_RELATORIO = Object.freeze([
   { op: 'definir_dados', dados: { nome: 'Gastos por fornecedor' } }, { op: 'escolher_dados', fonte: 'financeiro.titulos' }, { op: 'definir_periodo', periodo: { tipo: 'mes_atual' } },
@@ -198,7 +199,7 @@ export const CONSTRUTOR_RELATORIO = ligarConstrutor({
   descricao: 'relatório montado do jeito da pessoa sobre os dados do sistema e dos módulos criados: filtros, grupos, somas, contas, gráfico, comparação com outro período; abre na tela e sai em planilha.',
   ...comum(RELATORIO, contexto), copiar, completar, normalizar: normalizarRelatorio,
   resumir: async (d, ctx) => linhasDoRelatorio(d, await contexto(ctx)),
-  mudancas: mudancasCom(linhasDoRelatorio, compararRelatorios, { nome: ['Nome'], descricao: ['Descrição'], fonte: ['Dados'], periodo: ['Dados'], comparar: ['Compara'], recorte: ['Só de'], se: ['Filtro'], grupos: ['Agrupa'], subtotais: ['Agrupa'], colunas: ['Coluna'], ordenar: ['Ordem'], totais: ['Total'], limite: ['Mostra'], grafico: ['Gráfico'], painel: ['Painel'], indicadores: ['No alto'] }),
+  mudancas: mudancasCom(linhasDoRelatorio, compararRelatorios, { nome: ['Nome'], descricao: ['Descrição'], fonte: ['Dados'], periodo: ['Dados'], comparar: ['Compara'], recorte: ['Só de'], se: ['Filtro'], grupos: ['Agrupa'], subtotais: ['Agrupa'], colunas: ['Coluna'], ordenar: ['Ordem'], totais: ['Total'], limite: ['Mostra'], grafico: ['Gráfico'], painel: ['Painel'], indicador: ['Indicador'], indicadores: ['No alto'] }),
   simular: async (d, ctx) => {
     const { linhas, avisos } = await simularRelatorio({ ...(await paraLer(ctx)), documento: d });
     return { linhas: [...linhas, comoFica('rascunho no MAK Studio, em Relatórios: só quem monta vê, até você publicar')], avisos };

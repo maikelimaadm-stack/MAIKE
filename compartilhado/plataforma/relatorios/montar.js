@@ -116,7 +116,7 @@ export const montarRelatorio = (doc, { linhas, anteriores = null }, { existe, ho
     const total = comTotal.length ? nova('total') : null;
     for (const c of total ? comTotal : []) {
       // Contar uma coluna é contar as linhas em que ela está preenchida.
-      if (c.total === 'contagem') { total.valores[c.id] = String(prontas.filter((l) => l.valores[c.id] !== null).length); continue; }
+      if (c.total === 'contagem') { total.valores[c.id] = String(prontas.filter((l) => (l.valores[c.id] ?? '') !== '').length); continue; }
       const pronta = /** @type {ColunaPronta} */ (daColuna.get(c.id));
       const casas = pronta.tipo === 'decimal' ? pronta.casas ?? 4 : pronta.tipo === 'inteiro' && c.total === 'media' ? CASAS_DA_MEDIA : 0;
       const r = compilarFormula(contaDasLinhas(c.total, c.formula ?? { campo: c.campo }), dasLinhas, { hoje, casas })({ linhas });

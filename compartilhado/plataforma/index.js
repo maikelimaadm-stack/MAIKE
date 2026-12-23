@@ -10,5 +10,5 @@ export { TIPOS, ehNumerico, ehVazio, lerValor } from './campos.js';
 export { LIMITES_CONDICAO, OPERADORES, avaliarCondicao, compilarCondicao, operadoresDoTipo, validarCondicao } from './condicoes.js';
 export { LIMITES_FORMULA, OPERACOES, PREFIXO_INDICADOR, VERSAO_MOTOR, avaliarFormula, compilarFormula, validarFormula } from './formulas.js';
 export { AGREGACOES, agregacoesDoTipo, criarAcumulador } from './agregacoes.js';
-export { TIPOS_COMPARACAO, TIPOS_PERIODO, diasEntre, ehDia, periodoDeComparacao, periodoDeComparacaoAteHoje, resolverPeriodo, somarDias } from './periodos.js';
+export { TIPOS_COMPARACAO, TIPOS_PERIODO, diasEntre, ehDia, mesmoPeriodo, periodoDeComparacao, periodoDeComparacaoAteHoje, resolverPeriodo, somarDias } from './periodos.js';
 export { ordenarDependencias } from './dependencias.js';

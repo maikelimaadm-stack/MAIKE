@@ -15,7 +15,7 @@
  *
  * Não há ação que grave sozinha nem que mande para fora do sistema.
  */
-import { agregacoesDoTipo, validarCondicao, validarFormula } from '../index.js';
+import { agregacoesDoTipo, mesmoPeriodo, validarCondicao, validarFormula } from '../index.js';
 import { camposDoMotor, conferirLeitura, doMapa, limitaData } from '../leitura.js';
 import { erroDoValor } from './lancamento.js';
 
@@ -41,7 +41,7 @@ const MARCA = /\{([a-z][a-z0-9_]*)\}/g;
  * @typedef {{ id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, opcoes?: readonly string[], unidade_de?: string, cadastro?: string|null, interno?: boolean, calculado?: boolean, adiante?: boolean, opcoes_da_pessoa?: boolean, ligado?: boolean }} CampoVisto
  * @typedef {{ nome: string, modulo: string, natureza: string, data?: string|null, datas?: readonly string[], periodo_livre?: boolean, registro?: string|null, chave?: readonly string[]|null, campos: readonly CampoVisto[] }} FonteVista
  * @typedef {{ nome: string, modulo: string, registro: string, desfaz?: boolean, passo?: string, campo?: string, de?: string }} FatoVisto
- * @typedef {{ nome: string, modulo: string, tipo: string, casas?: number, grandeza?: any, com_periodo: boolean, recortes: readonly string[] }} IndicadorVisto
+ * @typedef {{ nome: string, modulo: string, tipo: string, casas?: number, grandeza?: any, com_periodo: boolean, recortes: readonly string[], proprio?: boolean, periodo_padrao?: any, meta?: { valor: string, quando: string } }} IndicadorVisto
  * @typedef {{ nome: string, modulo: string, campos?: Record<string, { obrigatorio?: boolean, especie?: string, nome?: string, alvo?: string, opcoes?: Array<{ id: string, nome: string }> }>|null, lanca_em?: string, impede?: string }} OperacaoVista `lanca_em`: o módulo criado em que ela lança; `impede`: o campo obrigatório que só se preenche na tela
  * @typedef {{ fontes: Record<string, FonteVista>, fatos: Record<string, FatoVisto>, indicadores: Record<string, IndicadorVisto>, operacoes: Record<string, OperacaoVista>, pessoas?: readonly string[]|null }} OQueExiste
  * @typedef {{ codigo: string, caminho: string, mensagem: string, impede: 'rascunho'|'publicacao' }} Problema
@@ -62,6 +62,8 @@ export const formulaDaConta = (c) => (c.conta === 'contagem' ? { agregar: 'conta
 
 const DO_INDICADOR = (/** @type {IndicadorVisto} */ i) => /** @type {CampoVisto[]} */ ([
   { id: 'valor', nome: i.nome, tipo: i.tipo, casas: i.casas ?? 4, grandeza: i.grandeza },
+  // De quantos se conta inteiro, mas a meta pode ser 1,5: as casas dela são as que a pessoa escreveu.
+  ...(i.meta ? [{ id: 'meta', nome: 'Meta', tipo: 'decimal', casas: Math.max(i.casas ?? 4, i.meta.valor.split('.')[1]?.length ?? 0), grandeza: i.grandeza }] : []),
   ...(i.com_periodo ? [
     { id: 'anterior', nome: 'No período anterior', tipo: i.tipo, casas: i.casas ?? 4, grandeza: i.grandeza },
     { id: 'variacao', nome: 'Variação (%)', tipo: 'decimal', casas: 1 },
@@ -94,10 +96,8 @@ export const camposDaRegra = (doc, existe) => {
   return [...grupos, ...contas];
 };
 
-/** Campos da FONTE que a regra usa (condição, textos, grupos, contas): é o que decide quem pode ver o aviso. @param {any} doc @param {OQueExiste} existe @param {any} [acao] @returns {string[]} */
-export const camposDaFonteUsados = (doc, existe, acao) => {
-  const f = doMapa(existe.fontes, doc?.olhar?.fonte);
-  if (!f) return [];
+/** O que a condição, os textos e a proposta citam. @param {any} doc @param {any} [acao] só esta ação, além da condição */
+const citados = (doc, acao) => {
   /** @type {Set<string>} */
   const usados = new Set();
   const andar = (/** @type {any} */ no) => {
@@ -107,7 +107,17 @@ export const camposDaFonteUsados = (doc, existe, acao) => {
     Object.values(no).forEach(andar);
   };
   andar(doc.se);
-  for (const a of acao ? [acao] : doc.entao ?? []) { [a.titulo, a.texto].forEach((t) => marcasDoTexto(t).forEach((m) => usados.add(m))); andar(a.corpo); }
+  for (const a of acao ? [acao] : Array.isArray(doc.entao) ? doc.entao : []) { [a?.titulo, a?.texto].forEach((t) => marcasDoTexto(t).forEach((m) => usados.add(m))); andar(a?.corpo); }
+  return usados;
+};
+/** A regra compara com a meta do indicador, ou a escreve no aviso? @param {any} doc */
+export const citaAMeta = (doc) => doc?.olhar?.indicador !== undefined && citados(doc).has('meta');
+
+/** Campos da FONTE que a regra usa (condição, textos, grupos, contas): é o que decide quem pode ver o aviso. @param {any} doc @param {OQueExiste} existe @param {any} [acao] @returns {string[]} */
+export const camposDaFonteUsados = (doc, existe, acao) => {
+  const f = doMapa(existe.fontes, doc?.olhar?.fonte);
+  if (!f) return [];
+  const usados = citados(doc, acao);
   const { agrupar } = doc.olhar;
   if (agrupar) { agrupar.campos?.forEach((/** @type {string} */ c) => usados.add(c)); agrupar.contas?.forEach((/** @type {any} */ c) => { usados.delete(c.id); if (c.campo) usados.add(c.campo); }); }
   // A data que filtrou também conta o que há por trás dela: quem não a vê não recebe.
@@ -172,6 +182,8 @@ export const conferirAutomacao = (doc, { existe, publicado = false }) => {
     so(olhar, olhar.fonte !== undefined ? ['fonte', 'periodo', 'recorte', 'so_do_fato', 'agrupar'] : ['indicador', 'periodo', 'recorte'], 'olhar');
     if (olhar.fonte !== undefined ? !fonte : !indicador) falta('dados_desconhecidos', 'olhar', `estes dados não existem ou você não pode ver: ${olhar.fonte ?? olhar.indicador}`);
     conferirLeitura(olhar, { fonte, indicador, caminho: 'olhar.' }, { barra, falta });
+    // A meta é do número inteiro do relatório, no período dele: contra outro número, o aviso sairia errado.
+    if (indicador?.meta && citaAMeta(doc) && (Object.keys(olhar.recorte ?? {}).length || (olhar.periodo && indicador.periodo_padrao && !mesmoPeriodo(olhar.periodo, indicador.periodo_padrao)))) falta('meta', 'olhar.periodo', `a meta de "${indicador.nome}" vale no período do relatório, sem separar "só de um": volte a ele, ou tire a meta da regra`);
     if (olhar.so_do_fato !== undefined && typeof olhar.so_do_fato !== 'boolean') barra('formato', 'olhar.so_do_fato', 'verdadeiro ou falso');
     if (olhar.so_do_fato === true) {
       if (quando?.tipo !== 'fato') falta('so_do_fato', 'olhar.so_do_fato', 'olhar só o registro do fato pede um gatilho de fato');

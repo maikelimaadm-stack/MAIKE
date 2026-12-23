@@ -14,6 +14,7 @@ import { casasDaMoeda } from '../../modules/financeiro/financeiroCatalogo.js';
 import { exigirEmpresaDoTenant } from '../../modules/gestao/gestaoComum.js';
 import { montarCatalogoDeDados } from '../catalogoDados/catalogoDados.js';
 import { montarIndicadores } from '../indicadores/contratoIndicador.js';
+import { indicadoresDosRelatorios } from '../indicadores/indicadorDaPessoa.js';
 import { ErroPlataforma, resolverPeriodo } from '../../../../compartilhado/plataforma/index.js';
 import { diaDaEmpresa, horaDaEmpresa, lerAcesso, lerPessoa, nomesDasPessoas, nomesDosQueNaoVeem, pessoasAtivas } from './acesso.js';
 import { agendador, rodaNoDia } from './agendador.js';
@@ -21,10 +22,10 @@ import { regrasDaFazenda } from './regrasDaFazenda.js';
 import { criarAvisosNoBanco } from './avisos.js';
 import { existePara } from './existePara.js';
 import { criarFormatador, regionalDaFazenda, formatadorDaFazenda } from './formatador.js';
-import { relatoriosNoBanco } from './relatorios.js';
+import { relatoriosComIndicador, relatoriosNoBanco } from './relatorios.js';
 import { fazerZip } from './fazerZip.js';
 import { studioLigadoPara } from './studioLigado.js';
-import { ORIGEM_FATOS, oQueVe, veOrigem } from './visibilidade.js';
+import { ORIGEM_FATOS, oQueVe, origemDoIndicador, veOrigem } from './visibilidade.js';
 import { confirmarProposta, listarPropostas, recusarProposta } from './propostas.js';
 import { FONTES_CADASTROS } from './fontes/cadastros.js';
 import { FONTES_CAMPO } from './fontes/campo.js';
@@ -47,12 +48,13 @@ export const REFERENCIAS = Object.freeze({
 let montado = /** @type {{ catalogo: ReadonlyMap<string, any>, indicadores: ReadonlyMap<string, any> }|null} */ (null);
 /**
  * O que o MAIKE tem, mais o que foi criado no MAK Studio e ESTA pessoa vê (D-PROD-773 e 782): vem com ela, lido do banco a
- * cada pedido, e nunca fica guardado. Lista do sistema que ganhou coluna entra no lugar da original. @param {{ fontesCriadas?: readonly any[] }} [pessoa]
+ * cada pedido, e nunca fica guardado. Lista do sistema que ganhou coluna entra no lugar da original. @param {{ fontesCriadas?: readonly any[], indicadoresCriados?: ReadonlyMap<string, any> }} [pessoa]
  */
 const oQueExiste = (pessoa) => {
   const doSistema = oDoSistema();
   const criadas = pessoa?.fontesCriadas;
-  return criadas?.length ? { ...doSistema, catalogo: new Map([...doSistema.catalogo, ...criadas.map((f) => /** @type {[string, any]} */ ([f.id, f]))]) } : doSistema;
+  const comFontes = criadas?.length ? { ...doSistema, catalogo: new Map([...doSistema.catalogo, ...criadas.map((f) => /** @type {[string, any]} */ ([f.id, f]))]) } : doSistema;
+  return pessoa?.indicadoresCriados?.size ? { ...comFontes, indicadores: new Map([...comFontes.indicadores, ...pessoa.indicadoresCriados]) } : comFontes;
 };
 const oDoSistema = () => {
   if (!montado) {
@@ -64,9 +66,26 @@ const oDoSistema = () => {
 /**
  * A pessoa com os módulos criados que ela vê: os desta fazenda, para ler; sem fazenda, os de qualquer uma, para montar e
  * conferir. Quem não tem o Studio ligado não paga nenhuma consulta.
- * @template {{ usuarioId: string, ativo: boolean }} T @param {T} pessoa @param {any} contexto @param {string|null} empresaId @param {any} [tx] @returns {Promise<T & { fontesCriadas: readonly any[] }>}
+ * @template {{ usuarioId: string, ativo: boolean }} T @param {T} pessoa @param {any} contexto @param {string|null} empresaId @param {any} [tx] @returns {Promise<T & { fontesCriadas: readonly any[], indicadoresCriados: ReadonlyMap<string, any> }>}
  */
-const comModulos = async (pessoa, contexto, empresaId, tx) => ({ ...pessoa, fontesCriadas: pessoa.ativo && studioLigadoPara(pessoa.usuarioId) ? await fontesDaPessoa(tx ?? getPrismaClient(), contexto, empresaId, oDoSistema().catalogo) : [] });
+const comModulos = async (pessoa, contexto, empresaId, tx) => {
+  if (!pessoa.ativo || !studioLigadoPara(pessoa.usuarioId)) return { ...pessoa, fontesCriadas: [], indicadoresCriados: new Map() };
+  const db = tx ?? getPrismaClient();
+  const vista = { ...pessoa, fontesCriadas: await fontesDaPessoa(db, contexto, empresaId, oDoSistema().catalogo) };
+  return { ...vista, indicadoresCriados: deRelatorios(await relatoriosComIndicador(db, vista, empresaId), 'publicado', vista) };
+};
+/** Os indicadores que saem destes relatórios, para quem os vê. @param {ReadonlyArray<{ id: string, documento: any }>} relatorios @param {'publicado'|'salvo'} de @param {any} pessoa */
+const deRelatorios = (relatorios, de, pessoa) => {
+  if (!relatorios.some((r) => r.documento?.indicador)) return new Map();
+  const { catalogo, indicadores } = oQueExiste(pessoa);
+  return indicadoresDosRelatorios(relatorios, de, { existe: existePara({ catalogo, indicadores }, pessoa), catalogo });
+};
+/** A pessoa com os indicadores que ela guardou só para ela também: na lista de indicadores, e em mais nenhum lugar. @param {any} contexto @param {string} empresaId */
+const pessoaComOsMeus = async (contexto, empresaId) => {
+  const pessoa = await pessoaComModulos(contexto, empresaId);
+  if (!pessoa.ativo || !studioLigadoPara(pessoa.usuarioId)) return pessoa;
+  return { ...pessoa, indicadoresCriados: new Map([...pessoa.indicadoresCriados, ...deRelatorios(await relatoriosNoBanco.salvos.listar(pessoa), 'salvo', pessoa)]) };
+};
 /** @param {any} contexto @param {string|null} empresaId */
 const pessoaComModulos = async (contexto, empresaId) => comModulos(await lerPessoa(contexto), contexto, empresaId);
 
@@ -91,6 +110,7 @@ export const portaMaike = Object.freeze({
   /** Quem pede e o que pode, relido do banco: `pessoa` para ler, `acesso` com o nome e as fazendas. */
   pessoa: lerPessoa,
   pessoaComModulos,
+  pessoaComOsMeus,
   comModulos,
   acesso: lerAcesso,
 
@@ -151,6 +171,7 @@ export const portaMaike = Object.freeze({
     recusar: (/** @type {any} */ contexto, /** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {string} */ id) => recusarProposta(contexto, pessoa, oQueVe(oQueExiste(pessoa), pessoa), empresaId, id),
   }),
   ORIGEM_FATOS,
+  origemDoIndicador,
   /** Das pessoas escolhidas, o nome das que não veem estes dados (e por isso não receberiam). @param {any} pessoa @param {string} empresaId @param {string[]} ids @param {{ fonte: string, campos: string[] }} origem @returns {Promise<string[]>} */
   quemNaoVe: (pessoa, empresaId, ids, origem) => nomesDosQueNaoVeem(pessoa.clienteId, ids, (/** @type {any} */ p) => veOrigem(oQueVe(oQueExiste(p), p), origem), (contexto) => pessoaComModulos(contexto, empresaId)),
   /** O erro como a pessoa pode ler: o que é nosso sai como está; o do banco ou do código, não. @param {unknown} erro */

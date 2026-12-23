@@ -17802,6 +17802,22 @@ Sem migração.
 - **"Entre" com os valores trocados** é acusado ao montar automação, relatório ou módulo. O que já está publicado assim continua abrindo, e como antes não acontece.
 - **Testes:** `plataformaImportadorMudar`, contra PostgreSQL.
 
+## D-PROD-840 — O indicador que a pessoa cria
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração (a tela vem depois) · **Base:** D-PROD-732, D-PROD-738, D-PROD-800
+
+- **Decisão, sem definição nova:** um indicador próprio é um relatório com a chave `indicador: { coluna, meta? }`, como o painel é um relatório com `painel: true`. O número é o total daquela coluna, com o filtro, o recorte e o período do relatório, e nunca discorda dele. Publicar, versionar e dar permissão são os do relatório.
+- **Que coluna serve:** a que tem um total: conta (soma, média, quantos), conta entre colunas, ou coluna da lista com total. Parte do total, acumulado, variação e conta com "se" entre colunas não servem, e a conferência diz.
+- **Quem vê:** o publicado vale para quem abre o relatório naquela fazenda e entra na lista, no alto dos relatórios e nas automações. O guardado só para a pessoa aparece só na lista dela.
+- **Meta:** `ate` (não passar) ou `a_partir` (chegar lá), no período do próprio indicador. Com outro período escolhido, separado por uma máquina, produto ou depósito, ou em outra moeda, a meta não se mostra. Meta zero ou negativa não tem porcentagem. A automação ganha o campo Meta ("valor maior que a meta"), e quem o cita fica no período do relatório: publicar com outro é recusado, e a que já roda para com o motivo.
+- **Unidades:** quilo com litro não dá um número. Quem recusa é o motor, como no relatório: o zero e a contagem não contam como outra unidade. O cálculo só acha a unidade a mostrar.
+- **Comparação:** a mesma do relatório: o mês que ainda corre compara com o mesmo trecho de antes, a não ser que já haja registro para a frente. Litro contra quilo não se compara. O relatório cujo período não tem anterior (começa no ano 1026) fica sem comparação, e não derruba os outros da lista.
+- **Limite aceito:** quem monta uma automação vê os indicadores de qualquer fazenda do cliente, como já é com os módulos. Se o relatório não chega à fazenda em que ela roda, ela para e diz por quê.
+- **Aviso antigo não muda de dono:** o relatório pode trocar de lista sem mudar de código. O aviso e a proposta guardam, junto do código do indicador, a marca dos dados que a conta usou; se os dados mudam, os avisos de antes deixam de aparecer, em vez de abrir com a permissão dos dados novos.
+- **Meta com casas:** vale também para o que se conta inteiro ("1,5").
+- **Rotas:** `GET /plataforma/indicadores` aceita `empresa_id`, e com ela traz os da pessoa. Sem ela, responde como antes.
+- **Reversão:** reverter o commit; a chave fica no documento e volta a ser recusada só ao montar. **Testes:** `plataformaIndicadorDaPessoa`, contra PostgreSQL.
+
 ## D-PROD-808 — Rebanho e Financeiro começam uma automação
 
 **Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-588, D-PROD-731, D-PROD-798
