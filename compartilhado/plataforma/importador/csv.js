@@ -77,14 +77,19 @@ export const acharSeparador = (texto) => {
     const tamanhos = new Map();
     let vistas = 0;
     let soltas = 0;
+    let primeira = 0;
     percorrer(texto, separador, (campos) => {
+      primeira = primeira || campos.length;
       // Título solto no alto da planilha ainda não diz nada: a contagem começa na primeira linha dividida.
       if (campos.length === 1 && (!campos[0].trim() || !vistas)) { soltas += 1; return soltas < AMOSTRA; }
       vistas += 1;
       tamanhos.set(campos.length, (tamanhos.get(campos.length) ?? 0) + 1);
       return vistas < AMOSTRA;
     });
-    const umaSo = (tamanhos.get(1) ?? 0) * 2 >= vistas || (soltas > 0 && vistas === 1) || (soltas > TITULOS_SOLTOS && vistas <= soltas);
+    // O cabeçalho dividido vale mais que muitas linhas sem o último campo, que veio vazio. A vírgula também é parte de
+    // nome: ela só vale com outra linha igual ao cabeçalho.
+    const comCabecalho = primeira > 1 && (separador !== ',' || (tamanhos.get(primeira) ?? 0) > 1);
+    const umaSo = comCabecalho ? false : (tamanhos.get(1) ?? 0) * 2 >= vistas || (soltas > 0 && vistas === 1) || (soltas > TITULOS_SOLTOS && vistas <= soltas);
     if (vistas && umaSo) continue;
     for (const [campos, vezes] of tamanhos) {
       if (campos < 2) continue;

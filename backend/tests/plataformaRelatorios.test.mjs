@@ -89,7 +89,7 @@ describe('gerar', () => {
     assert.deepEqual((await ok(gerar(LOTES, { ajustes: { recorte: { produto_id: outro.diesel.id } } }))).linhas, [], 'o produto de outro cliente não traz nada');
   });
 
-  test('D-PROD-776: o período por outra data, e o mês que ainda corre compara com o mesmo trecho de antes', async () => {
+  test('D-PROD-777: o período por outra data, e o mês que ainda corre compara com o mesmo trecho de antes', async () => {
     const quantas = async (periodo) => (await ok(gerar({ ...LISTA, periodo }))).registros;
     assert.deepEqual([await quantas({ ...JULHO, campo: 'emissao' }), await quantas({ tipo: 'mes_atual', campo: 'emissao' })], [0, await quantas(JULHO)], 'emitidas em junho, vencem em julho');
     const r = await recusa(gerar({ ...LISTA, periodo: { ...JULHO, campo: 'valor' } }), 400, 'relatorio_nao_abre');

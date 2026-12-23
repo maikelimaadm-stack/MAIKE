@@ -128,7 +128,7 @@ describe('os valores', () => {
   });
 });
 
-it('o arquivo, o aviso e a tela dão o mesmo nome à opção gravada em código (D-PROD-776)', () => {
+it('o arquivo, o aviso e a tela dão o mesmo nome à opção gravada em código (D-PROD-777)', () => {
   const codigos = new Set([...OPCOES_COM_NOME, 'NAO_MAPEADA', 'KG', ...Object.values(existe.fontes).flatMap((f) => f.campos.flatMap((c) => c.opcoes ?? []))]);
   for (const c of codigos) expect([c, nomeNoServidor(c)]).toEqual([c, nomeDaOpcao(c)]);
 });

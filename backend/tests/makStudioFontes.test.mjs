@@ -73,7 +73,7 @@ describe('relatórios', () => {
     assert.deepEqual(lista.linhas.map((l) => l.valores.s), ['Aberto', 'Aberto'], 'a situação sai em palavras');
   });
 
-  test('D-PROD-776: o registro nasce num dia da fazenda, e a data deixar de ser obrigatória não derruba o que já foi montado', async () => {
+  test('D-PROD-777: o registro nasce num dia da fazenda, e a data deixar de ser obrigatória não derruba o que já foi montado', async () => {
     await prisma().empresa.update({ where: { cliente_id_id: { cliente_id: A.c, id: outra.id } }, data: { fuso_horario: 'America/Cuiaba' } });
     const doc = documento();
     doc.nome = 'Visitas';
@@ -103,7 +103,7 @@ describe('relatórios', () => {
     assert.deepEqual([(await gerar(antes, A.admin, outra.id)).status, (await gerar(sem, A.admin, outra.id)).status, (await gerar(por(), A.admin, outra.id)).status], [200, 200, 400], 'sem dizer a data, recusa: nunca troca por outra');
   });
 
-  test('D-PROD-776: a data que filtra é a mesma para todos, e quem não a vê não recebe o resultado por outra', async () => {
+  test('D-PROD-777: a data que filtra é a mesma para todos, e quem não a vê não recebe o resultado por outra', async () => {
     const doc = {
       formato: 1, tipo: 'modulo', nome: 'Contratos', categoria: 'operacao', titulo: ['c_nome'], grupos_acesso: [{ id: 'g_valores', nome: 'Valores' }],
       campos: [

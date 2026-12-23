@@ -1,4 +1,4 @@
-# MAK Studio: correções das quatro abas, parte do servidor (D-PROD-776)
+# MAK Studio: correções das quatro abas, parte do servidor (D-PROD-777)
 
 **Branch:** `claude/studio-correcoes` · **Data:** 2026-12-23 · Sem migração, sem mudança de visual.
 

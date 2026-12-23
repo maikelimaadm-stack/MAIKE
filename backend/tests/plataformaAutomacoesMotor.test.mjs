@@ -91,7 +91,7 @@ describe('conferência', () => {
     const doFato = (fato) => montar({ op: 'quando_acontecer', fatos: [fato] }, { op: 'olhar_dados', fonte: 'financeiro.titulos', so_do_fato: true }, { op: 'definir_condicao', condicao: { campo: 'saldo', op: 'maior', valor: '1000' } }, { op: 'avisar', aviso: AVISO });
     assert.deepEqual(codigos(doFato('financeiro.criado')), []);
     assert.deepEqual(codigos(doFato('estoque.saida')), ['so_do_fato']);
-    // D-PROD-776: o registro cancelado já não está na lista; olhar só ele nunca acharia nada.
+    // D-PROD-777: o registro cancelado já não está na lista; olhar só ele nunca acharia nada.
     const comCancelar = { existe: { ...existe, fatos: { ...existe.fatos, 'financeiro.cancelado': { nome: 'Uma conta foi cancelada.', modulo: 'financeiro', registro: 'TituloFinanceiro', desfaz: true } } } };
     const { problemas } = conferirAutomacao(doFato('financeiro.cancelado'), comCancelar);
     assert.deepEqual(problemas.map((p) => p.codigo), ['so_do_fato']);
@@ -99,7 +99,7 @@ describe('conferência', () => {
     assert.deepEqual(codigos({ ...doFato('financeiro.criado'), quando: { tipo: 'fato', fatos: ['financeiro.criado', 'financeiro.cancelado'] } }, comCancelar), [], 'junto de um que acha, continua valendo');
   });
 
-  test('D-PROD-776: o período por outra data da lista, e a lista que aceita ficar sem período', () => {
+  test('D-PROD-777: o período por outra data da lista, e a lista que aceita ficar sem período', () => {
     const comDatas = (mais) => ({ existe: { ...existe, fontes: { ...existe.fontes, 'financeiro.titulos': { ...TITULOS, campos: [...TITULOS.campos, { id: 'emissao', nome: 'Emissão', tipo: 'data' }], datas: ['vencimento', 'emissao'], ...mais } } } });
     const por = (campo) => ({ ...contas(), olhar: { fonte: 'financeiro.titulos', periodo: { tipo: 'mes_atual', campo } } });
     assert.deepEqual(codigos(por('emissao'), comDatas()), []);

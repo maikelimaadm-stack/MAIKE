@@ -17192,11 +17192,11 @@ Sem migração.
 - **Reversão:** esvaziar a chave; o que já estava pronto continua na lista até alguém decidir ou vencer (90 dias).
 - **Testes:** `makStudioEfeitoNoEstoque`, contra PostgreSQL e pelas rotas reais; `makStudioEfeitoD775`, as telas com o serviço real do Studio.
 
-## D-PROD-776 — Revisão das quatro abas do MAK Studio: o que dava resultado errado, no servidor
+## D-PROD-777 — Revisão das quatro abas do MAK Studio: o que dava resultado errado, no servidor
 
 **Data:** 2026-12-23 · **Tipo:** servidor e regra compartilhada, sem migração e sem mudança de visual · **Base:** D-PROD-731, D-PROD-732, D-PROD-733, D-PROD-773
 
-- **Contexto:** o proprietário pediu para procurar erros no Studio. Três revisões das abas Automações, Relatórios, Indicadores e Importar planilha acharam 42; estes são os que dependem do servidor. Relatório: [`MAIKE-STUDIO-CORRECOES-D776-REPORT.md`](./MAIKE-STUDIO-CORRECOES-D776-REPORT.md).
+- **Contexto:** o proprietário pediu para procurar erros no Studio. Três revisões das abas Automações, Relatórios, Indicadores e Importar planilha acharam 42; estes são os que dependem do servidor. Relatório: [`MAIKE-STUDIO-CORRECOES-D777-REPORT.md`](./MAIKE-STUDIO-CORRECOES-D777-REPORT.md).
 - **O período escolhe a data.** `periodo.campo` diz por qual data da lista ele vale (emissão no lugar do vencimento, por exemplo). Sem ele, vale a data de sempre; documento antigo não muda.
 - **No módulo criado, o período é livre e usa qualquer data**, até a do dia em que o registro foi criado. Deixar de obrigar a data não derruba mais o que foi montado com a data dita. Sem dizer, vale a obrigatória do módulo, a mesma para todos: quem não a vê é recusado, nunca recebe o resultado por outra data em silêncio. Quem não vê a data que filtrou também não recebe o aviso. Data com hora também vem como o dia da fazenda (`_dia`): é por dia que se filtra e se agrupa.
 - **Fato que desfaz** (cancelar, excluir), sozinho, não aceita "só o registro do fato": a lista já não traz esse registro, e a automação nunca acharia nada. Avisar só o que aconteceu continua valendo.

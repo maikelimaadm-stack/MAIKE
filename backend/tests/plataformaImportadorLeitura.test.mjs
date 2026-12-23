@@ -425,7 +425,7 @@ describe('correspondência e conferência', () => {
   });
 });
 
-describe('planilhas de verdade da fazenda (D-PROD-776)', () => {
+describe('planilhas de verdade da fazenda (D-PROD-777)', () => {
   const maquinas = destino('maquinas');
   const contexto = { listas: { unidade_medida: listaDeNomes([{ valor: 'KG', nomes: ['KG'] }]), tipo: listaDeNomes([{ valor: { id: 't', natureza: 'MAQUINA' }, nomes: ['Trator'] }, { valor: { id: 'b', natureza: 'BENFEITORIA' }, nomes: ['Galpão'] }]), medidor: listaDeNomes([{ valor: 'HORIMETRO', nomes: ['Horímetro'] }]) }, documentos: [], moeda: 'BRL', hoje: '2027-06-15', ultimo_dia: '2027-06-15' };
   const conferir = (d, texto, pedida) => {
@@ -474,6 +474,10 @@ describe('planilhas de verdade da fazenda (D-PROD-776)', () => {
     assert.deepEqual(celulas(csv('Produto\nSal\nUreia\nVacina, aftosa 50 ml\nMilho')).map((l) => l[0]), ['Produto', 'Sal', 'Ureia', 'Vacina, aftosa 50 ml', 'Milho']);
     assert.equal(csv('FAZENDA BOA VISTA\nNome;Un\nSal;KG\nMilho;KG').separador, ';');
     for (const s of ['\t', ',', ';']) assert.equal(csv(`FAZENDA BOA VISTA\nRelatório\nJunho\n${['Nome', 'Un'].join(s)}\n${['Sal', 'KG'].join(s)}`).separador, s, 'três títulos soltos e uma linha só');
+  });
+  test('muitas linhas sem o último campo não escondem o separador', () => {
+    assert.deepEqual(celulas(csv('Nome,Observação\nSal,Conferido\nUreia\nMilho\nFarelo')), [['Nome', 'Observação'], ['Sal', 'Conferido'], ['Ureia'], ['Milho'], ['Farelo']]);
+    for (const s of ['\t', ';', '|']) assert.equal(csv(`Nome${s}Observação\nUreia\nMilho\nFarelo`).separador, s);
   });
   test('nome de arquivo sem extensão: o conteúdo decide; extensão contrária e arquivo que não é planilha, não', () => {
     const xlsx = montarXlsx([{ nome: 'A', linhas: [['Nome'], ['Sal']] }]);

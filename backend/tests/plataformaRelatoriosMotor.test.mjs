@@ -326,7 +326,7 @@ describe('alterações e construtor', () => {
     }
   });
 
-  test('D-PROD-776: a data do período é da lista; trocar de lista a tira', () => {
+  test('D-PROD-777: a data do período é da lista; trocar de lista a tira', () => {
     const r = aplicarNoRelatorio({ ...doc(), periodo: { ...MES, campo: 'emissao' } }, [{ op: 'escolher_dados', fonte: 'saidas' }]);
     assert.deepEqual(r.definicao.periodo, MES);
   });
@@ -370,7 +370,7 @@ describe('os arquivos', () => {
     assert.equal(escreverCsv(tabela, { locale: 'en-US' }).split('\r\n')[1], '"A; ""B""",06/10/2027,1234.50');
   });
 
-  test('D-PROD-776: a opção gravada em código sai com o nome dela', () => {
+  test('D-PROD-777: a opção gravada em código sai com o nome dela', () => {
     const tabela = lista([t('A', '1')], [{ id: 'd', campo: 'direcao' }, { id: 'p', campo: 'parceiro' }]);
     assert.deepEqual(tabela.linhas[0].celulas, [{ t: 's', v: 'A pagar' }, { t: 's', v: 'A' }]);
     assert.deepEqual([nomeDaOpcao('NAO_MAPEADA'), nomeDaOpcao('KG'), nomeDaOpcao('Teca')], ['Nao mapeada', 'KG', 'Teca']);
