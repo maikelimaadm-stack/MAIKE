@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import B1Janela from "@/components/cadastro/base1/B1Janela";
+import { B1Switch } from "@/components/cadastro/base1/Base1Ui";
 import CadastroWorkspace from "@/components/cadastro/CadastroWorkspace";
 import { BASE1_WORKSPACE_LIST_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import MenuSuspenso from "@/components/common/MenuSuspenso";
@@ -14,8 +15,8 @@ import { SeloDoRelatorio } from "./PecasDoRelatorio";
 import { CHAVE_DOS_RELATORIOS, semInternet } from "./useMesaDoRelatorio";
 import useChatDaTela from "@/hooks/useChatDaTela";
 import { ROTULO_DA_SITUACAO } from "@/domain/makRelatorios/palavras";
-import { situacaoDo } from "@/domain/makRelatorios/lista";
-import { excluirGuardado, fraseDaRecusa, mudarSituacao, voltarParaVersao } from "@/services/makRelatoriosService";
+import { lerChave, oDeTodosIgual, situacaoDo } from "@/domain/makRelatorios/lista";
+import { excluirGuardado, fraseDaRecusa, listarRelatorios, mudarSituacao, voltarParaVersao } from "@/services/makRelatoriosService";
 import { ICONE_DA_ACAO, sfDaAcao } from "@/lib/icones/iconesDoSistema";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 import { avisar, confirmar } from "@/lib/maikeConfirmar";
@@ -45,6 +46,10 @@ export default function DetalheDoRelatorio({ mesa, empresaId, aoVoltar, aoSair }
   const situacao = definicao ? situacaoDo(definicao) : guardado ? "so_eu" : "rascunho";
   const nome = String(mesa.doc.nome || t("reports.semNomeAinda", "Relatório sem nome"));
   const ocupada = Boolean(mesa.ocupada);
+  // Publicar de novo o que é só dela criaria outro de todos com o mesmo nome: oferece trocar o que já existe.
+  const lista = useQuery({ queryKey: [CHAVE_DOS_RELATORIOS, "linhas", empresaId], queryFn: () => listarRelatorios(empresaId), enabled: publicando && !definicao });
+  const igual = definicao ? null : oDeTodosIgual(lista.data ?? [], mesa.doc);
+  const [trocar, setTrocar] = useState(true);
   usePublishMobileShell({ editing: false, pendente: mesa.pendente && Boolean(mesa.gravado || mesa.doc.fonte), migalha: nome, subtitle: situacao === "todos" || situacao === "so_eu" ? t("reports.quemAbreValor", "Quem abre: {{quem}}", { quem: ROTULO_DA_SITUACAO[situacao].toLowerCase() }) : ROTULO_DA_SITUACAO[situacao], onBack: aoVoltar });
   const abas = [
     { id: "ver", rotulo: t("automation.ver", "Ver") }, { id: "montar", rotulo: t("automation.montar", "Montar") },
@@ -63,7 +68,7 @@ export default function DetalheDoRelatorio({ mesa, empresaId, aoVoltar, aoSair }
     if (r.ok) notifySuccess(t("reports.guardado", "Guardado só para você")); else await avisar(t("automation.naoSalvou", "Não foi salvo"), r.mensagem ?? "");
   };
   const publicar = async () => {
-    const r = await mesa.publicar();
+    const r = await mesa.publicar(igual && trocar ? lerChave(igual.id).id : null);
     setPublicando(false);
     if (r.ok) notifySuccess(t("reports.publicado", "Publicado para todos")); else await avisar(t("automation.naoPublicou", "Não foi publicada"), r.mensagem ?? "");
   };
@@ -126,7 +131,7 @@ export default function DetalheDoRelatorio({ mesa, empresaId, aoVoltar, aoSair }
           {aba === "montar" ? <div className="mk-aut__mesa"><div className="mk-aut__etapas" {...paradoEnquanto(mesa.gravando)}><EtapaDados mesa={mesa} /><EtapaMostrar mesa={mesa} /><EtapaOrdem mesa={mesa} /></div><PainelDoRelatorio mesa={mesa} empresaId={empresaId} /></div> : null}
           {aba === "versoes" && definicao ? (
             <VersoesDaDefinicao
-              gravada={mesa.gravado} pendente={mesa.pendente} travada={ocupada} testId="relatorio-versoes" aoArquivar={aoSair} aoMudar={() => cliente.invalidateQueries({ queryKey: [CHAVE_DOS_RELATORIOS] })}
+              gravada={mesa.gravado} pendente={mesa.pendente} travada={ocupada} testId="relatorio-versoes" empresaId={empresaId} pode={mesa.pode} aoArquivar={aoSair} aoMudar={() => cliente.invalidateQueries({ queryKey: [CHAVE_DOS_RELATORIOS] })}
               porta={{ voltar: (d, numero) => voltarParaVersao(d, numero, empresaId), situacao: (d, s) => mudarSituacao(d, s, empresaId), frase: (e) => fraseDaRecusa(e, semInternet()) }}
               textos={{
                 voltar: (numero) => t("reports.voltarNota", "O rascunho passa a ser o da versão {{numero}}. O que todos abrem não muda até você publicar.", { numero }),
@@ -144,12 +149,18 @@ export default function DetalheDoRelatorio({ mesa, empresaId, aoVoltar, aoSair }
           rodape={(
             <>
               <button type="button" className="tb-btn tb-btn-gray" onClick={() => setPublicando(false)} disabled={ocupada}>{t("common.cancelar", "Cancelar")}</button>
-              <button type="button" className="tb-btn tb-btn-green" onClick={() => void publicar()} disabled={ocupada} data-testid="relatorio-confirmar-publicar">{ocupada ? t("automation.publicando", "Publicando…") : t("automation.publicar", "Publicar")}</button>
+              <button type="button" className="tb-btn tb-btn-green" onClick={() => void publicar()} disabled={ocupada || lista.isLoading} data-testid="relatorio-confirmar-publicar">{ocupada ? t("automation.publicando", "Publicando…") : t("automation.publicar", "Publicar")}</button>
             </>
           )}
         >
           <b className="mk-aut__nome">{nome}</b>
           <EmPalavras mesa={mesa} />
+          {igual ? (
+            <div className="mk-aut__ligar" data-testid="relatorio-ja-existe">
+              <span><b>{t("reports.trocarOQueExiste", "Trocar o que já existe")}</b><small>{trocar ? t("reports.trocarNota", "Já há um de todos com este nome: ele passa a ser este.") : t("reports.ficamDoisNota", "Ficam dois de todos com o mesmo nome.")}</small></span>
+              <B1Switch checked={trocar} onChange={setTrocar} disabled={ocupada} ariaLabel={t("reports.trocarOQueExiste", "Trocar o que já existe")} />
+            </div>
+          ) : null}
           <p className="mk-studio__nota">{t("reports.cadaUmVeOSeu", "Quem abre vê só os dados que já pode ver. Quem não vê esses dados não vê o relatório.")}</p>
         </B1Janela>
       ) : null}

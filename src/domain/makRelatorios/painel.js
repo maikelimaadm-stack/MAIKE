@@ -4,6 +4,7 @@
  * pelo mesmo campo. Cada cartão é um relatório comum: quem abre vê com a própria permissão.
  */
 import { t } from '@/lib/i18n';
+import { periodoNaTela } from './palavras';
 import { comData } from '@/domain/makStudio/documento';
 import { ehNumerico } from '../../../compartilhado/plataforma/index.js';
 import { datasDoPeriodo } from '../../../compartilhado/plataforma/leitura.js';
@@ -76,10 +77,12 @@ export const painelPronto = (fonte, existe) => {
     ],
   };
 };
+/** O que olha para a frente (as contas da semana que vem) não troca pelo período do painel, que olha para trás. @param {any} p */
+const paraAFrente = (p) => p?.tipo === 'proximos_dias' || p?.tipo === 'intervalo';
 /** Os da pessoa na frente; os prontos completam. @param {readonly LinhaDoRelatorio[]} dela já só os deste painel @param {readonly CartaoDoPainel[]} prontos @returns {CartaoDoPainel[]} */
 export const cartoesDoPainel = (dela, prontos) => {
   const usados = new Set(dela.map((l) => l.painel?.grupo));
-  const meus = dela.map((l) => ({ id: l.id, chave: l.id, grupo: l.painel?.grupo ?? null, titulo: l.nome, por_tempo: l.painel?.por_tempo === true, periodo: l.periodo }));
+  const meus = dela.map((l) => ({ id: l.id, chave: l.id, grupo: l.painel?.grupo ?? null, titulo: paraAFrente(l.periodo) ? `${l.nome} · ${periodoNaTela(l.periodo)}` : l.nome, por_tempo: l.painel?.por_tempo === true, periodo: l.periodo }));
   return [...meus, ...prontos.filter((p) => !usados.has(p.grupo)).slice(0, Math.max(0, CARTOES - meus.length))];
 };
 /**
@@ -89,7 +92,7 @@ export const cartoesDoPainel = (dela, prontos) => {
 export const pedidoDoCartao = (c, periodo) => {
   const seu = c.documento ? c.documento.periodo : c.periodo;
   const { campo: _outra, ...limpo } = periodo ?? {};
-  const ajustes = seu && periodo && !c.por_tempo ? { ajustes: { periodo: { ...limpo, ...(seu.campo ? { campo: seu.campo } : {}) } } } : {};
+  const ajustes = seu && periodo && !c.por_tempo && !(c.chave && paraAFrente(seu)) ? { ajustes: { periodo: { ...limpo, ...(seu.campo ? { campo: seu.campo } : {}) } } } : {};
   if (c.documento) return { documento: c.documento, ...ajustes };
   const [onde, id] = [String(c.chave)[0], String(c.chave).slice(2)];
   return { ...(onde === 'g' ? { salvo: id } : { id }), ...ajustes };

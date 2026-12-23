@@ -75,7 +75,8 @@ export function useMesaDoRelatorio({ chave, novo, empresaId, aoGuardar }) {
     tentarDeNovo: () => { void montador.refetch(); if (chave) void aberto.refetch(); },
     mudar,
     guardar: () => gravar("guardar", () => comOperacao("meu", (p) => guardarParaMim({ ...p, empresaId, chave }))),
-    publicar: () => gravar("publicar", (aoCriar) => comOperacao("todos", (p) => publicarRelatorio({ ...p, empresaId, aberto: base, pendente, aoCriar }))),
+    /** @param {string|null} [noLugarDe] */
+    publicar: (noLugarDe = null) => gravar("publicar", (aoCriar) => comOperacao(noLugarDe ? "troca" : "todos", (p) => publicarRelatorio({ ...p, empresaId, aberto: base, pendente, aoCriar, noLugarDe }))),
     descartar: rascunho.descartar, manter: rascunho.manter,
   };
 }

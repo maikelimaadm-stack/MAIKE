@@ -135,7 +135,7 @@ export default function DetalheDaAutomacao({ mesa, empresaId, aoVoltar, aoArquiv
               <PainelDaAutomacao mesa={mesa} />
             </div>
           ) : null}
-          {aba === "historico" ? <AbaHistorico andamentoId={linha?.andamento_id ?? null} empresaId={empresaId} /> : null}
+          {aba === "historico" ? <AbaHistorico andamentoId={linha?.andamento_id ?? null} empresaId={empresaId} daLista={linha ? null : linhas} /> : null}
           {aba === "versoes" ? <AbaVersoesDaAutomacao mesa={mesa} empresaId={empresaId} aoArquivar={aoArquivar} /> : null}
         </div>
       </div>

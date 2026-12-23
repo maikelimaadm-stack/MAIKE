@@ -17780,3 +17780,16 @@ Sem migração.
 - **De fora:** a compra de animais e a leitura de cocho, que ainda não têm fato próprio; a tarefa concluída, cuja trilha não a separa de outra mudança.
 - **Reversão:** reverter o commit. Regra publicada com um fato novo para de rodar e avisa quem cuida dela.
 - **Testes:** `automacoesDoRebanho`, contra PostgreSQL e pelas rotas do Mapa Geral.
+
+## D-PROD-807 — Simulação, indicadores, painéis e versões: o que a segunda revisão achou
+
+**Data:** 2026-12-23 · **Tipo:** tela, sem migração · **Base:** D-PROD-734, 737, 738 e 800
+
+- **A simulação diz o que sabe:** por acontecimento, quem olha outros dados ou só deixa pronto lê quantas vezes teria rodado, e não "não teria avisado"; quem olha só o que acabou de acontecer lê os casos dos últimos dias, e não "se rodasse agora".
+- **Cada indicador no período dele:** a lista abre assim (natalidade em doze meses, litros por hora em noventa dias), e uma coluna diz o período. Escolher um período vale para todos. "Últimos dias" já vem com quantos.
+- **Painel:** o guardado e o publicado com o mesmo nome aparecem uma vez, o da pessoa. O que olha para a frente, ou entre duas datas, fica no período dele, escrito no título. Enquanto refaz as contas, o número antigo aparece apagado. Erro tem "Tentar novamente", e a escolha da lista continua no alto.
+- **Publicar de novo o que é só dela** oferece trocar o de todos com o mesmo nome e os mesmos dados, como versão nova. Desligado, ficam os dois.
+- **A hora é a da fazenda** na lista, no histórico e nas versões das automações e dos relatórios.
+- **Histórico:** sem a lista carregada, não diz mais que nunca rodou; com cem, diz que há mais.
+- **Quem só vê** não ganha Voltar, Tirar de uso nem Arquivar (R10: o servidor já recusava).
+- **Reversão:** reverter o commit. **Testes:** `makSegundaRevisaoD807` e `makRelatoriosTelaD738`.

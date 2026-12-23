@@ -97,6 +97,7 @@ const DO_INDICADOR = Object.freeze(/** @type {Record<string, (a: any) => string>
 const SEM_VALOR = Object.freeze(/** @type {Record<string, () => string>} */ ({
   UNIDADES_MISTURADAS: () => t('reports.avisoUnidades', 'Há unidades diferentes, que não se somam.'), MOEDAS_MISTURADAS: () => t('reports.avisoMoedas', 'Há moedas diferentes, que não se somam.'),
   CONSULTA_GRANDE_DEMAIS: () => t('reports.avisoGrande', 'São dados demais. Escolha um período menor.'), PERIODO_FUTURO: () => t('reports.avisoFuturo', 'Este período ainda não começou.'),
+  SEM_DADOS: () => t('reports.avisoSemDados', 'Não há registros neste período.'), VALOR_AUSENTE: () => t('reports.avisoFaltaValor', 'Falta um valor para fazer esta conta.'), DIVISAO_POR_ZERO: () => t('reports.avisoSemBase', 'Não há com o que comparar: a base desta conta é zero.'),
 }));
 /** Por que o indicador está vazio, ou com que cuidado se lê. @param {any} i como o servidor o devolve @returns {string[]} */
 export const avisosDoIndicador = (i) => {

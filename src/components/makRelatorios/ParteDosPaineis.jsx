@@ -27,7 +27,7 @@ export default function ParteDosPaineis({ alto, empresaId, abrir, comecarCom }) 
       <div className="mk-studio mk-rel">
         <PainelDaFonte
           key={`${empresaId}.${fonte}`} fonte={fonte} empresaId={empresaId}
-          alto={<Pilula rotulo={t("reports.painelDe", "Painel de")} valor={nome} itens={opcoes.map((o) => ({ id: o.value, titulo: o.label, marcado: o.value === fonte }))} aoEscolher={escolher} testId="painel-dados" />}
+          alto={<Pilula rotulo={t("reports.painelDe", "Painel de")} valor={nome || t("reports.escolha", "Escolha")} itens={opcoes.map((o) => ({ id: o.value, titulo: o.label, marcado: o.value === fonte }))} aoEscolher={escolher} testId="painel-dados" />}
           ajustar={(c) => (c.chave ? abrir(c.chave) : comecarCom({ ...c.documento, painel: true }))}
         />
       </div>

@@ -73,10 +73,14 @@ export const periodoDo = (doc, existe) => {
   const datas = f ? datasDoPeriodo(f).map((id) => /** @type {CampoVisto} */ (f.campos.find((/** @type {any} */ c) => c.id === id))) : [];
   return { tem: datas.length > 0 || Boolean(doc?.periodo), livre: f?.natureza !== 'fato' || f.periodo_livre === true || !datas.length || limitaData(doc?.se, String(f.data)), datas };
 };
-/** A data por onde ele vale continua a mesma. @param {string} tipo @param {any} [atual] @param {string} [hoje] */
-export const periodoDoTipo = (tipo, atual = null, hoje = '') => (!tipo ? null : {
-  tipo, ...(COM_DIAS.includes(tipo) ? { dias: atual?.dias ?? 30 } : tipo === 'intervalo' ? { de: atual?.de ?? hoje, ate: atual?.ate ?? hoje } : {}), ...(atual?.campo ? { campo: atual.campo } : {}),
-});
+/** A data por onde ele vale continua a mesma. @param {string} escolha o tipo, com os dias quando a escolha já os traz ("ultimos_dias:90") @param {any} [atual] @param {string} [hoje] */
+export const periodoDoTipo = (escolha, atual = null, hoje = '') => {
+  if (!escolha) return null;
+  const [tipo, dias] = escolha.split(':');
+  return {
+    tipo, ...(COM_DIAS.includes(tipo) ? { dias: Number(dias) || (atual?.dias ?? 30) } : tipo === 'intervalo' ? { de: atual?.de ?? hoje, ate: atual?.ate ?? hoje } : {}), ...(atual?.campo ? { campo: atual.campo } : {}),
+  };
+};
 /** Na lista, a conta própria cita os campos dos dados, e não as outras colunas: tirar uma não tira a outra. @param {any[]} colunas @param {Set<string>} fora @param {boolean} [deGrupos] */
 const semDependentes = (colunas, fora, deGrupos = true) => {
   for (const c of colunas) if (DERIVADAS.some((k) => fora.has(c[k])) || (deGrupos && c.formula && [...citados(c.formula)].some((x) => fora.has(x)))) fora.add(c.id);

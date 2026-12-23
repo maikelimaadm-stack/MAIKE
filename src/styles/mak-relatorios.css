@@ -101,6 +101,7 @@
 .mk-pnl { display: grid; gap: 12px; }
 .mk-pnl__cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; }
 .mk-pnl__cartao { position: relative; display: grid; min-width: 0; }
+.mk-pnl [aria-busy="true"] { opacity: .55; }
 .mk-pnl__ajustar { position: absolute; z-index: 1; top: 6px; right: 6px; }
 @media (max-width: 767px) {
   .mk-pnl :is(.mk-graf h4, .mk-graf figcaption) { min-height: 44px; }
