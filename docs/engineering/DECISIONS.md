@@ -17177,3 +17177,17 @@ Sem migração.
 - **Guias com número** em Máquinas e Parceiros, como em Produtos. Em Parceiros o número acompanha os papéis: a guia Funcionário entra e as seguintes andam.
 - **Uma ligação só:** `useCadastroComMaisCampos` e `useGradeComMaisCampos` guardam o que se repetia em cada tela; o próximo cadastro usa os mesmos dois.
 - **Sem campo criado, nada muda** além do número nas guias.
+
+## D-PROD-775 — Um registro do MAK Studio deixa a saída de estoque pronta, e uma pessoa confirma (desligado)
+
+**Data:** 2026-12-23 · **Tipo:** configuração e tela, sem migração, desligado por padrão · **Base:** D-PROD-731, D-PROD-741, D-PROD-750, D-PROD-773
+
+- **Contexto:** o que um módulo criado pede a outro módulo ("dar saída no Estoque") era só simulado. O proprietário pediu em 22/12 a "conexão com outras coisas".
+- **Decisão:** (1) ao confirmar o registro, nasce um lançamento pronto na mesma lista que as automações usam (`PropostaAutomacao`, sem automação). Nada muda no estoque. (2) Quem grava é a rota real da saída, com a sessão, a permissão e o recibo de quem confirmou; dois toques gravam uma vez. (3) Só vê e decide quem pode dar saída no Estoque e vê os campos citados. (4) Cancelar o registro encerra o lançamento que ninguém confirmou; se a saída já está no Estoque, o cancelamento é recusado e diz qual saída excluir antes. (5) A unidade é a do campo, e a rota diz se o produto a aceita; campo sem medida usa a unidade do produto. (6) O motivo é o que o módulo disser, ou "Consumo interno"; motivo que o Estoque não tem impede confirmar, com a explicação. (7) Registro de teste é sempre simulado.
+- **Chave:** `MAK_STUDIO_EFEITOS_LIGADOS=estoque.saida`. Vazia, tudo é simulado e um módulo com efeito não é publicado para todos, como antes. Ligar pede o sim escrito do proprietário.
+- **Tela:** com a chave ligada, a aba Regras oferece "Saída no Estoque": uma janela diz de que campo sai cada informação, só com campos que servem, e liga a confirmação do módulo junto. O registro confirmado diz se a saída está pronta, lançada, recusada ou vencida, com Conferir; a lista do módulo avisa quantas esperam. A janela de conferir é a mesma das automações. Com a chave vazia, nada disso aparece, e a ligação que já existia continua dita como simulada.
+- **Alternativa recusada:** lançar no estoque ao confirmar o registro. Quem lança no campo pode não ter a permissão do Estoque, e um erro no módulo mexeria no saldo sem ninguém ver.
+- **Fora:** Financeiro (vem depois, um destino por vez).
+- **R14/R15/R16:** a mesma tela no site, no Android e no iPhone, com os componentes que já existem; servidor antigo não manda a lista de destinos, e a tela fica como antes. Sem build obrigatório.
+- **Reversão:** esvaziar a chave; o que já estava pronto continua na lista até alguém decidir ou vencer (90 dias).
+- **Testes:** `makStudioEfeitoNoEstoque`, contra PostgreSQL e pelas rotas reais; `makStudioEfeitoD775`, as telas com o serviço real do Studio.

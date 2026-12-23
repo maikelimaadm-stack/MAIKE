@@ -48,6 +48,8 @@ export const operacoesDoStudio = Object.freeze({
   foto: ({ registro_id, arquivo_id, ...o }) => pedir(`/studio/registros/${encodeURIComponent(registro_id)}/arquivos/${encodeURIComponent(arquivo_id)}?${consulta(o)}`, {}, 'fotoStudio'),
   /** @param {any} comando */
   executar: (comando) => pedir('/studio/registros', { method: 'POST', body: comando }, 'executarStudio'),
+  /** O que o registro fez em outros módulos, agora. @param {OndeNoModulo & { registro_id: string }} o @returns {Promise<Array<{ chave: string, tipo: string, modo: string, estado: string }>>} */
+  efeitos: async ({ registro_id, ...o }) => (await pedir(`/studio/registros/${encodeURIComponent(registro_id)}?${consulta(o)}`, { somenteRede: true }, 'efeitosDoRegistroStudio')).efeitos,
   /** Sempre o de agora, nunca o da cópia. @param {OndeNoModulo & { registro_id: string }} o */
   registro: async ({ registro_id, modulo_id, empresa_id, ambiente }) =>
     (await pedir(`/studio/registros/${encodeURIComponent(registro_id)}?${consulta({ modulo_id, empresa_id, ambiente })}`, { somenteRede: true }, 'registroStudio')).registro,

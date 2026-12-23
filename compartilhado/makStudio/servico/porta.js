@@ -31,7 +31,7 @@
  * @typedef {{ definicao_id: string, ambiente: string, empresa_id: string }} Escopo
  * @typedef {Escopo & { nenhum: boolean, mexido_desde: string|null, pendentes: string[], criado_por: string|null, maximo: number }} Recorte  o que o aparelho guarda: o mexido desde a data, mais o pendente de qualquer data, até `maximo`
  * @typedef {{ id: string, rotulo: string, ativo?: boolean, dados: Record<string, any>, listas?: Record<string, string[]> }} ItemDeCadastro
- * @typedef {{ chave: string, registro_id: string, integracao_id: string, tipo: string, modo: 'simulado', estado: 'simulado'|'desfeito', pedido: any, criado_em: string }} LinhaDoEfeito
+ * @typedef {{ chave: string, registro_id: string, integracao_id: string, tipo: string, modo: 'simulado'|'proposta', estado: 'simulado'|'proposto'|'lancado'|'recusado'|'vencido'|'desfeito', pedido: any, criado_em: string }} LinhaDoEfeito
  *
  * @typedef {{
  *   lerDefinicao: (id: string) => Promise<LinhaDaDefinicao|null>, listarDefinicoes: () => Promise<ResumoDaDefinicao[]>,
@@ -58,12 +58,15 @@
  *   umaVezSo: (tipo: string, operationId: string, conteudo: any, fazer: () => Promise<any>) => Promise<{ repetido: boolean, resposta: any }>,
  *   anotar: (evento: { acao: string, entidade: string, id: string, antes?: any, depois?: any }) => Promise<void>,
  *   contexto?: () => Promise<Record<string, any>>,
+ *   proporEfeito?: (e: { chave: string, tipo: string, pedido: any, unidades: Record<string, string>, campos: string[], registro: LinhaDoRegistro, modulo: { id: string, nome: string, documento: any }, hoje: string }) => Promise<void>,
+ *   desfazerProposta?: (e: LinhaDoEfeito) => Promise<{ impede: string|null }>,
  * }} Armazem  sempre preso a UM cliente e dentro de UMA transação. `lerCadastro` respeita a permissão da tela de origem; com `so_nome`, basta existir, e só volta o nome. `contexto`: o que a conferência de outros tipos precisa saber desta pessoa
  *
  * @typedef {{
  *   catalogo: import('../catalogo.js').CatalogoDoHospedeiro,
  *   ciclo?: ReturnType<typeof import('../definicoes.js').criarCicloDeDefinicoes>,
  *   agora: () => string, novoId: () => string,
+ *   efeitoLigado?: (tipo: string) => boolean,
  *   transacao: <T>(quem: any, fazer: (a: Armazem, acesso: Acesso) => Promise<T>) => Promise<T>,
  * }} PortaDoSistema  `quem`: o que o sistema usa para saber quem pede (no MAIKE, a sessão); o serviço só repassa
  */

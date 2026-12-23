@@ -9,15 +9,28 @@ import { confirmarProposta, fraseDaRecusa, listarPropostas, recusarProposta } fr
 import { notifySuccess } from "@/lib/maikeNotify";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { dataNaTela } from "@/lib/regional/formato";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { t } from "@/lib/i18n";
 
-/** Os lançamentos que as automações deixaram prontos nesta fazenda. @param {string} empresaId */
-export const usePropostas = (empresaId) => useQuery({ queryKey: [CHAVE_DAS_AUTOMACOES, "propostas", empresaId], queryFn: () => listarPropostas(empresaId) });
+const Pronto = ICONE_DA_ACAO.camposDaLista.web;
 
-/** Confere e decide um por um: confirmar grava o lançamento, com o nome de quem confirmou. @param {{ empresaId: string, aoFechar: () => void }} props */
-export default function JanelaDePropostas({ empresaId, aoFechar }) {
+/** @typedef {{ modulo_id?: string, registro_id?: string }} DeOnde só os deste módulo criado, ou deste registro dele */
+/** Os lançamentos prontos nesta fazenda que a pessoa pode decidir. @param {string} empresaId @param {DeOnde} [de] */
+export const usePropostas = (empresaId, de) => useQuery({ queryKey: [CHAVE_DAS_AUTOMACOES, "propostas", empresaId, de ?? null], queryFn: () => listarPropostas(empresaId, de), ...(de ? { retry: false } : {}) });
+
+/** O aviso de que há lançamento esperando, com o caminho para conferir. @param {{ quantos: number, aoVer: () => void }} props */
+export const LancamentosEsperando = ({ quantos, aoVer }) => (
+  <div className="mk-aut__esperando" role="status" data-testid="automacao-esperando">
+    <Pronto className="h-5 w-5" aria-hidden />
+    <span>{t("automation.esperamVoce", { one: "{{count}} lançamento pronto espera a sua confirmação.", other: "{{count}} lançamentos prontos esperam a sua confirmação." }, { count: quantos })}</span>
+    <Botao rotulo={t("automation.ver", "Ver")} onClick={aoVer} />
+  </div>
+);
+
+/** Confere e decide um por um: confirmar grava o lançamento, com o nome de quem confirmou. @param {{ empresaId: string, de?: DeOnde, aoFechar: () => void }} props */
+export default function JanelaDePropostas({ empresaId, de, aoFechar }) {
   const cliente = useQueryClient();
-  const lista = usePropostas(empresaId);
+  const lista = usePropostas(empresaId, de);
   const [ocupada, setOcupada] = useState(/** @type {string|null} */ (null));
   const [recusas, setRecusas] = useState(/** @type {Record<string, string>} */ ({}));
   const decidir = async (/** @type {any} */ p, /** @type {"confirmar"|"recusar"} */ como) => {

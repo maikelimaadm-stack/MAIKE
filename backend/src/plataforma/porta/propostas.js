@@ -53,17 +53,19 @@ const presaDesde = () => new Date(Date.now() - PRESA_MS);
 /** @typedef {import('./visibilidade.js').OQueVe} OQueVe */
 /**
  * As propostas que a pessoa pode decidir: das operações que ela pode fazer e feitas com dados que ela pode ver.
- * @param {any} pessoa @param {OQueVe} visivel @param {string} empresaId @param {{ situacao?: string, limite?: number }} o
+ * @param {any} pessoa @param {OQueVe} visivel @param {string} empresaId @param {{ situacao?: string, limite?: number, modulo_id?: string, registro_id?: string }} o `modulo_id`, `registro_id`: só o que saiu deste módulo criado, ou deste registro dele
  */
-export const listarPropostas = async (pessoa, visivel, empresaId, { situacao = 'PENDENTE', limite = 50 } = {}) => {
+export const listarPropostas = async (pessoa, visivel, empresaId, { situacao = 'PENDENTE', limite = 50, modulo_id: modulo, registro_id: registro } = {}) => {
   const ops = new Map(PROPONIVEIS.filter((op) => pessoa.podeFazer(op)).map((op) => [op.id, op]));
   if (!ops.size) return [];
   const qual = situacao === 'PENDENTE'
     ? Prisma.sql`((a.situacao = 'PENDENTE' AND a.vence_em > ${new Date()}) OR (a.situacao = 'CONFIRMANDO' AND a.decidida_em < ${presaDesde()}))`
     : Prisma.sql`a.situacao = ${situacao}`;
+  // Dentro da consulta, antes do limite: com muitos esperando, os de um registro não podem sumir atrás dos outros.
+  const deOnde = modulo || registro ? Prisma.sql`AND a.automacao_id IS NULL ${modulo ? Prisma.sql`AND a.fonte = ${`studio.${modulo}`}` : Prisma.empty} ${registro ? Prisma.sql`AND a.origem = ${registro}` : Prisma.empty}` : Prisma.empty;
   const linhas = /** @type {any[]} */ (await getPrismaClient().$queryRaw(Prisma.sql`
     SELECT a.* FROM "PropostaAutomacao" a
-     WHERE a.cliente_id = ${pessoa.clienteId} AND a.empresa_id = ${empresaId} AND a.operacao = ANY(${[...ops.keys()]}::text[]) AND ${qual} AND ${origemVisivel(visivel)}
+     WHERE a.cliente_id = ${pessoa.clienteId} AND a.empresa_id = ${empresaId} AND a.operacao = ANY(${[...ops.keys()]}::text[]) AND ${qual} AND ${origemVisivel(visivel)} ${deOnde}
      ORDER BY a."createdAt" DESC, a.id DESC LIMIT ${limite}`));
   const publicas = linhas.map((p) => publica(p, ops.get(p.operacao)));
   const escritas = await pedidosEmLinhas(pessoa.clienteId, empresaId, publicas);

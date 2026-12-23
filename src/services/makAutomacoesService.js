@@ -42,8 +42,8 @@ export const voltarParaVersao = (definicao, numero, empresaId) => porta.voltar({
 /** @param {any} definicao @param {'publicado'|'desativado'|'arquivado'} situacao @param {string} empresaId */
 export const mudarSituacao = (definicao, situacao, empresaId) => porta.mudarSituacao({ operation_id: novoIdDoAparelho(), empresa_id: empresaId, id: definicao.id, versao: definicao.versao, situacao });
 
-/** @param {string} empresaId */
-export const listarPropostas = (empresaId) => porta.propostas(empresaId);
+/** @param {string} empresaId @param {{ modulo_id?: string, registro_id?: string }} [de] só as deste módulo criado, ou deste registro dele */
+export const listarPropostas = (empresaId, de) => porta.propostas(empresaId, de);
 /** @param {string} id @param {string} empresaId */
 export const confirmarProposta = (id, empresaId) => porta.confirmar(id, empresaId);
 /** @param {string} id @param {string} empresaId */

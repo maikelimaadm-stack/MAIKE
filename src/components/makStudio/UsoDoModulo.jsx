@@ -2,12 +2,15 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useQueryClient } from "@tanstack/react-query";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
 import { PillBtn } from "@/components/cadastro/base1/Base1Ui";
+import { EsperandoDoModulo } from "./EfeitosDoRegistro";
 import JanelaDoMotivo from "./JanelaDoMotivo";
 import RegistroDoModulo, { AvisoDeTeste } from "./RegistroDoModulo";
 import TabelaDoModulo, { colunasDaTabela, textoDaCelula } from "./TabelaDoModulo";
 import { useCelular } from "@/components/common/MobileSheet";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useFilaDeEnvio } from "@/hooks/useFilaDeEnvio";
+import { CHAVE_DAS_AUTOMACOES } from "@/domain/makStudio/chaves";
+import { efeitosLigados } from "@/domain/makStudio/textosDoStudio";
 import { avisoSemInternet, nomeDesteRegistro, envioParado, nomesDoRegistro, semAUnidade, soNesteAparelho, valorNoRegistro } from "@/domain/makStudio/usoNaTela";
 import { CHAVE_DO_USO, usoDoStudio } from "@/services/usoDoStudioService";
 import { ICONE_DA_ACAO, ICONE_DO_STATUS, sfDaAcao } from "@/lib/icones/iconesDoSistema";
@@ -70,7 +73,9 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
 
   // Deixa no aparelho o que o módulo usa sem internet.
   useEffect(() => { if (online && politica.consultar) void Promise.resolve(usoDoStudio.preparar?.({ empresa_id: quem.empresa_id, ambiente: quem.ambiente })).catch(() => {}); }, [online, politica, quem.empresa_id, quem.ambiente]);
-  const recarregar = useCallback(() => cliente.invalidateQueries({ queryKey: chave }), [cliente, chave]);
+  const comEfeito = quem.ambiente === "real" && efeitosLigados(def).length > 0;
+  // Confirmar ou cancelar também muda o que ficou pronto em outro módulo.
+  const recarregar = useCallback(() => Promise.all([chave, ...(comEfeito ? [[CHAVE_DAS_AUTOMACOES]] : [])].map((queryKey) => cliente.invalidateQueries({ queryKey }))), [cliente, chave, comEfeito]);
   // Um envio que subiu, voltou ou parou muda a lista.
   const fila = useFilaDeEnvio();
   const antes = useRef({ itens: fila.itens, online });
@@ -202,11 +207,13 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
 
   const recado = pagina?.parcial && online ? t("studio.listaParcial", "Não deu para falar com o servidor. Aqui está só o que ficou guardado neste aparelho.")
     : pagina?.cortada ? t("studio.listaCortada", "Aqui estão os {{quantidade}} registros mais novos. Para achar os outros, use a busca.", { quantidade: numeroNaTela(linhas.length) }) : null;
-  const aviso = online && !recado && quem.ambiente !== "teste" ? null : (
+  const esperando = comEfeito && online && !c.showForm;
+  const aviso = online && !recado && !esperando && quem.ambiente !== "teste" ? null : (
     <>
       {quem.ambiente === "teste" ? <AvisoDeTeste acao={acaoDoTeste} /> : null}
       {online ? null : <p className="mk-uso__faixa" role="status" data-testid="uso-sem-internet"><SemInternet className="h-4 w-4" aria-hidden /> <span>{avisoSemInternet(def, guardados, politica.criar === true && podeCriar)}</span></p>}
       {recado ? <p className="mk-uso__faixa" role="status" data-testid="uso-recado"><span>{recado}</span></p> : null}
+      {esperando ? <EsperandoDoModulo moduloId={modulo.id} empresaId={quem.empresa_id} /> : null}
     </>
   );
   return (

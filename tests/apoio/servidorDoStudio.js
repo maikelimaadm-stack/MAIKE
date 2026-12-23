@@ -11,14 +11,29 @@ const SITUACAO_HTTP = { invalido: [400, 'REQUEST_VALIDATION_FAILED'], proibido: 
 const TODAS = ['visualizar', 'novo', 'editar', 'excluir', 'confirmar', 'cancelar', 'aprovar'];
 const EU = { clienteId: 'cli-1', usuario: { id: 'u1', rotulo: 'Dono' }, construtor: ['visualizar', 'configurar', 'publicar'], podeNaEmpresa: () => true, acoesDoModulo: () => TODAS, acoesDoCadastro: () => ['visualizar', 'novo', 'editar'], fazendaPadrao: () => 'emp-1', gruposDoModulo: () => null, hoje: (/** @type {string} */ _e, /** @type {string} */ i) => i.slice(0, 10) };
 
-/** @param {{ agora?: string, cadastros?: Record<string, Record<string, any>> }} [o] `cadastros`: alvo → id → cadastro da fazenda de mentira */
-export const criarServidorDoStudio = ({ agora = '2026-11-16T13:00:00.000Z', cadastros = {} } = {}) => {
+/** @param {{ agora?: string, cadastros?: Record<string, Record<string, any>>, efeitosLigados?: string[] }} [o] `cadastros`: alvo → id → cadastro da fazenda de mentira; `efeitosLigados`: os destinos que recebem o lançamento pronto (D-PROD-775) */
+export const criarServidorDoStudio = ({ agora = '2026-11-16T13:00:00.000Z', cadastros = {}, efeitosLigados = [] } = {}) => {
   const armazem = criarArmazemEmMemoria({ cadastros });
   let n = 0;
   let operacao = 0;
   /** O que o armazém em memória não guarda: quando mudou e quantos registros há. @type {Map<string, { alterado_em: string, registros: number }>} */
   const detalhes = new Map();
-  const sistema = /** @type {any} */ ({ catalogo: CATALOGO_DO_MAIKE, agora: () => agora, novoId: () => `mod_${(n += 1)}`, transacao: (/** @type {any} */ _q, /** @type {any} */ fazer) => armazem.transacao(/** @type {any} */ (EU), fazer) });
+  /** Os lançamentos prontos: no servidor de verdade, linhas da mesma lista das automações. @type {any[]} */
+  const propostas = [];
+  const comPropostas = (/** @type {any} */ a) => ({
+    efeitosDoRegistro: async (/** @type {string} */ id) => [...await a.efeitosDoRegistro(id), ...propostas.filter((p) => p.registro_id === id).map(({ titulo: _t, linhas: _l, fonte: _f, ...e }) => e)],
+    proporEfeito: async (/** @type {any} */ e) => {
+      const campos = CATALOGO_DO_MAIKE.integracoes[e.tipo].parametros;
+      const nome = (/** @type {any} */ v, /** @type {string} */ k) => (v?.rotulo ?? (campos[k].alvo ? cadastros[campos[k].alvo]?.[v?.id ?? v]?.rotulo : undefined) ?? (campos[k].base === 'data' ? String(v).split('-').reverse().join('/') : `${String(v).replace('.', ',')}${e.unidades?.[k] ? ` ${e.unidades[k]}` : ''}`));
+      propostas.push({
+        chave: e.chave, registro_id: e.registro.id, integracao_id: e.chave.split(':')[1], tipo: e.tipo, modo: 'proposta', estado: 'proposto', pedido: e.pedido, criado_em: agora,
+        fonte: `studio.${e.modulo.id}`, titulo: `${e.modulo.nome} nº ${e.registro.numero}`, linhas: Object.keys(campos).filter((k) => e.pedido[k]).map((k) => ({ rotulo: campos[k].nome, valor: nome(e.pedido[k], k) })),
+      });
+    },
+    desfazerProposta: async (/** @type {any} */ e) => { const p = propostas.find((x) => x.chave === e.chave); if (p.estado === 'lancado') return { impede: 'exclua antes a saída no Estoque' }; p.estado = 'desfeito'; return { impede: null }; },
+  });
+  const decidir = (/** @type {string} */ id, /** @type {string} */ estado) => { const p = propostas.find((x) => x.chave === decodeURIComponent(id) && x.estado === 'proposto'); if (p) p.estado = estado; return Boolean(p); };
+  const sistema = /** @type {any} */ ({ catalogo: CATALOGO_DO_MAIKE, agora: () => agora, novoId: () => `mod_${(n += 1)}`, efeitoLigado: (/** @type {string} */ tipo) => efeitosLigados.includes(tipo), transacao: (/** @type {any} */ _q, /** @type {any} */ fazer) => armazem.transacao(/** @type {any} */ (EU), (/** @type {any} */ a, /** @type {any} */ acesso) => fazer({ ...a, ...comPropostas(a) }, acesso)) });
   const defs = criarServicoDeDefinicoes(sistema);
   const registros = criarServicoDeRegistros(sistema);
   /** @type {string[]} */ const gravacoes = [];
@@ -37,7 +52,7 @@ export const criarServidorDoStudio = ({ agora = '2026-11-16T13:00:00.000Z', cada
         if (v > 1) await defs.alterar(EU, { operation_id: `semente-${(operacao += 1)}`, id, versao: await versao(), alteracoes: [{ op: 'definir_dados', dados: { descricao: `Ajuste ${v}` } }] });
         // Publicar para todos pede as integrações simuladas desligadas.
         const { definicao } = await defs.abrir(EU, id);
-        const ligadas = ate === 'todos' ? (definicao.rascunho.integracoes ?? []).filter((/** @type {any} */ i) => i.ativa !== false) : [];
+        const ligadas = ate === 'todos' ? (definicao.rascunho.integracoes ?? []).filter((/** @type {any} */ i) => i.ativa !== false && !efeitosLigados.includes(i.tipo)) : [];
         if (ligadas.length) await defs.alterar(EU, { operation_id: `semente-${(operacao += 1)}`, id, versao: await versao(), alteracoes: ligadas.map((/** @type {any} */ i) => ({ op: 'definir_integracao', item: { ...i, ativa: false } })) });
         await defs.publicar(EU, { operation_id: `semente-${(operacao += 1)}`, id, versao: await versao(), para: 'teste' });
       }
@@ -104,6 +119,12 @@ export const criarServidorDoStudio = ({ agora = '2026-11-16T13:00:00.000Z', cada
     ['GET', /^\/studio\/registros\/([^/]+)\/arquivos\/([^/]+)$/, (id, _c, q, arquivo) => registros.arquivo(EU, { ...onde(q), registro_id: id, arquivo_id: arquivo })],
     ['GET', /^\/studio\/aparelho\/([^/]+)\/([^/]+)\/([^/]+)\/[^/]+\/registros$/, async (empresa_id, _c, _q, ambiente, modulo_id) => (await registros.mudancas(EU, /** @type {any} */ ({ empresa_id, ambiente, modulo_id, tudo: true }))).itens],
   ];
+  // Sem destino ligado, a lista de lançamentos prontos é só das automações, que têm servidor próprio.
+  if (efeitosLigados.length) rotas.push(
+    ['GET', /^\/plataforma\/propostas$/, async (_id, _c, q) => ({ propostas: propostas.filter((p) => p.estado === 'proposto' && (!q.has('modulo_id') || p.fonte === `studio.${q.get('modulo_id')}`) && (!q.has('registro_id') || p.registro_id === q.get('registro_id'))).map((p) => ({ id: p.chave, titulo: p.titulo, operacao_nome: 'Saída de estoque', vence_em: '2027-02-14T13:00:00.000Z', linhas: p.linhas })) })],
+    ['POST', /^\/plataforma\/propostas\/([^/]+)\/confirmar$/, async (id) => ({ confirmada: decidir(id, 'lancado') })],
+    ['POST', /^\/plataforma\/propostas\/([^/]+)\/recusar$/, async (id) => ({ recusada: decidir(id, 'recusado') })],
+  );
   /**
    * @param {{ method: string, path: string, query: URLSearchParams, body?: any }} req `path` sem `/api/native`
    * @returns {Promise<{ status: number, body: any }|null>} nulo quando a rota não é do Studio
@@ -124,5 +145,5 @@ export const criarServidorDoStudio = ({ agora = '2026-11-16T13:00:00.000Z', cada
     }
     return null;
   };
-  return { responder, semear, semearExtensao, cadastroComExtras, doModelo, gravacoes, defs, registros, EU };
+  return { responder, semear, semearExtensao, cadastroComExtras, doModelo, gravacoes, propostas, defs, registros, EU };
 };
