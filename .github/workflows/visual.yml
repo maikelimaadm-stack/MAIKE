@@ -14,8 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { nome: produtos, ref: 030bf962e79088775ad09afdf13a45eab9974643 }
-          - { nome: quatro, ref: 382a7bd4a8df1f0d223ff87e5d278032b4b7dedf }
+          - { nome: produtos, ref: 98a9d8ed4a0cb8a8ea96daaf25561b4fb74bee7d }
+          - { nome: quatro, ref: 10d15f55a711ec1d771f6195f81ecae7351018d2 }
     container:
       image: mcr.microsoft.com/playwright:v1.66.1-noble
     steps:
