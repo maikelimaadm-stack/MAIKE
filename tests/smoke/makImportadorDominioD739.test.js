@@ -1,6 +1,6 @@
 /** D-PROD-739 — qual coluna é qual campo, o que falta e o que se diz de cada importação e de cada linha. */
 import { describe, expect, it } from 'vitest';
-import { campoDoNome, comModelo, duvidaDaColuna, igualParaTodas, lerComo, ligar, modelosQueServem, oQueEntra, oQueFalta, paraConferir, rascunhoDa, valorDaCelula } from '@/domain/makImportador/colunas';
+import { campoDoNome, comModelo, duvidaDaColuna, igualParaTodas, lerComo, ligar, modelosQueServem, oQueEntra, oQueFalta, paraConferir, planilhaDeFora, rascunhoDa, valorDaCelula } from '@/domain/makImportador/colunas';
 import { contado, linhaDaImportacao, motivoDaLinha, situacaoDa, situacaoDaLinha } from '@/domain/makImportador/palavras';
 
 const DESTINO = { id: 'parceiros', nome: 'Parceiros', campos: [{ id: 'papeis', nome: 'Papel', tipo: 'opcao', obrigatorio: true }, { id: 'nome', nome: 'Nome', tipo: 'texto', obrigatorio: true }, { id: 'nascimento', nome: 'Nascimento', tipo: 'data' }, { id: 'limite', nome: 'Limite', tipo: 'dinheiro' }] };
@@ -48,6 +48,23 @@ describe('o rascunho das colunas', () => {
     expect(entra.map((e) => e.campo.nome)).toEqual(['Papel', 'Nome', 'Nascimento', 'Limite']);
     expect(campoDoNome(entra).campo.id).toBe('nome');
     expect([valorDaCelula(entra[0], ['ANA']), valorDaCelula(entra[1], ['ANA']), valorDaCelula(null, ['ANA'])]).toEqual(['Cliente', 'ANA', '']);
+  });
+});
+
+describe('a planilha das linhas de fora', () => {
+  it('volta sem dúvida: número de verdade em campo de número, código como veio e telefone sem apóstrofo', () => {
+    const sugestao = { colunas: ['Nome', 'Peso', 'Código', 'Telefone'].map((titulo, coluna) => ({ titulo, coluna })) };
+    const entra = /** @type {any[]} */ ([{ campo: { id: 'peso', tipo: 'decimal' }, coluna: 1 }, { campo: { id: 'codigo', tipo: 'texto' }, coluna: 2 }]);
+    const linhas = [
+      { celulas: ['A', '1.234', '1.234', '+55 65 99999-0000'], numeros: [1, 2], motivos: [], situacao: 'ERRO' },
+      { celulas: ['B', '1500.5', '7', "d'água"], numeros: [1], motivos: [], situacao: 'ERRO' },
+      { celulas: ['C', '1.234', '8', ''], motivos: [], situacao: 'ERRO' },
+    ];
+    const csv = planilhaDeFora(sugestao, linhas, ';', entra);
+    expect(csv.split('\r\n').slice(1, 4).map((l) => l.split(';').slice(0, 4))).toEqual([
+      ['A', '1,2340', '1.234', "'+55 65 99999-0000"], ['B', '1500,5', '7', "d'água"], ['C', '1.234', '8', ''],
+    ]);
+    expect(planilhaDeFora(sugestao, linhas, ',', entra).split('\r\n')[1]).toMatch(/^A,1\.2340,1\.234,/);
   });
 });
 

@@ -110,14 +110,23 @@ export const planilhaModelo = (destino, separador) => emCsv([destino.campos.map(
 const SO_NUMERO = /^[-+]?[\d.,\s]+%?$/;
 /** Texto que a planilha leria como conta sai com apóstrofo na frente; número com sinal continua número. @param {string} v */
 const semConta = (v) => (SO_NUMERO.test(v) ? v : semFormula(v));
+/** O que o importador lê de dois jeitos: "1.234" é mil e tantos ou um e pouco. */
+const DOIS_JEITOS = /^-?[1-9]\d{0,2}[.,]\d{3}$/;
+/** Número de verdade, com o decimal de quem baixa; em dúvida, um zero a mais no fim decide. @param {string} v @param {string} decimal */
+const numeroSemDuvida = (v, decimal) => { const n = v.replace('.', decimal); return DOIS_JEITOS.test(n) ? `${n}0` : n; };
 /**
  * As linhas que ficaram de fora, com os títulos da planilha enviada e o motivo na última coluna: corrige e envia de novo, porque a
- * coluna do motivo não se liga a nenhum campo. @param {any} sugestao @param {any[]} linhas @param {string} separador @returns {string}
+ * coluna do motivo não se liga a nenhum campo. O número volta igual só onde a coluna entra em campo de número: um código fica como veio.
+ * @param {any} sugestao @param {any[]} linhas @param {string} separador @param {ReturnType<typeof oQueEntra>} [entra] @returns {string}
  */
-export const planilhaDeFora = (sugestao, linhas, separador) => emCsv([
-  [...sugestao.colunas.map(tituloDaColuna), t('importer.oQueCorrigir', 'O que corrigir')],
-  ...linhas.map((l) => [...sugestao.colunas.map((/** @type {any} */ c) => l.celulas[c.coluna] ?? ''), motivoDaLinha(l)]),
-].map((l) => l.map(semConta)), separador);
+export const planilhaDeFora = (sugestao, linhas, separador, entra = []) => {
+  const deNumero = new Set(entra.filter((e) => leituraDo(e.campo) === 'numero').map((e) => e.coluna));
+  const celula = (/** @type {any} */ l, /** @type {number} */ n) => (deNumero.has(n) && l.numeros?.includes(n) ? numeroSemDuvida(l.celulas[n], separador === ';' ? ',' : '.') : l.celulas[n] ?? '');
+  return emCsv([
+    [...sugestao.colunas.map(tituloDaColuna), t('importer.oQueCorrigir', 'O que corrigir')],
+    ...linhas.map((l) => [...sugestao.colunas.map((/** @type {any} */ c) => celula(l, c.coluna)), motivoDaLinha(l)]),
+  ].map((l) => l.map(semConta)), separador);
+};
 
 /** Os modelos que servem nesta planilha, com as colunas já achadas. @param {any[]} modelos @param {any} sugestao @returns {any[]} */
 export const modelosQueServem = (modelos, sugestao) => modelos.map((m) => acharModelo([m], sugestao.colunas, sugestao.destino)).filter(Boolean);

@@ -52,7 +52,7 @@ function Linhas({ mesa, empresaId, quais, total }) {
   const baixarDeFora = async () => {
     setBaixando(true);
     try {
-      baixarArquivo(`${importacao.arquivo.nome.replace(/\.[^.]+$/, "")} - ${t("importer.corrigir", "corrigir")}.csv`, "text/csv;charset=utf-8", planilhaDeFora(sugestao, await linhasDeFora(empresaId, id), sinalDecimal() === "," ? ";" : ","));
+      baixarArquivo(`${importacao.arquivo.nome.replace(/\.[^.]+$/, "")} - ${t("importer.corrigir", "corrigir")}.csv`, "text/csv;charset=utf-8", planilhaDeFora(sugestao, await linhasDeFora(empresaId, id), sinalDecimal() === "," ? ";" : ",", entra));
     } catch (e) {
       await avisar(t("importer.naoBaixou", "Não deu para baixar"), fraseDaRecusa(e, semInternet()));
     } finally {
