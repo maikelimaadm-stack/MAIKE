@@ -11,6 +11,7 @@
 import { ErroPlataforma, TIPOS_COMPARACAO, TIPOS_PERIODO } from '../../../compartilhado/plataforma/index.js';
 import { catalogoVisivel } from './catalogoDados/catalogoDados.js';
 import { calcularIndicadores, listarIndicadores } from './indicadores/calcularIndicadores.js';
+import { DA_PESSOA } from './indicadores/indicadorDaPessoa.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
 const DIA = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' };
@@ -52,18 +53,21 @@ export const registrarRotas = async (app, porta) => {
     return { fontes: catalogoVisivel(porta.oQueExiste(pessoa).catalogo, pessoa.permite) };
   });
 
-  app.get('/plataforma/indicadores', { ...comSessao, schema: NADA }, async (request) => {
-    const { permite } = await porta.pessoa(request.contexto);
-    return { indicadores: listarIndicadores({ ...porta.oQueExiste(), permite }) };
+  // Com a fazenda, vêm também os que a pessoa criou, de relatórios.
+  app.get('/plataforma/indicadores', { ...comSessao, schema: { querystring: { type: 'object', additionalProperties: false, properties: { empresa_id: ID } } } }, async (request) => {
+    const { empresa_id: empresa } = /** @type {any} */ (request.query);
+    const pessoa = empresa ? await porta.pessoaComOsMeus(request.contexto, empresa) : await porta.pessoa(request.contexto);
+    if (empresa) await porta.empresa(pessoa, empresa);
+    return { indicadores: listarIndicadores({ ...porta.oQueExiste(pessoa), permite: pessoa.permite }) };
   });
 
   app.get('/plataforma/indicadores/valores', { ...comSessao, schema: VALORES }, async (request) => {
     const q = /** @type {any} */ (request.query);
-    const pessoa = await porta.pessoa(request.contexto);
+    const pessoa = q.ids.includes(`${DA_PESSOA}.`) ? await porta.pessoaComOsMeus(request.contexto, q.empresa_id) : await porta.pessoa(request.contexto);
     const periodo = q.periodo ? { tipo: q.periodo, ...so(q, ['dias', 'de', 'ate']) } : null;
     if (!periodo && (q.dias || q.de || q.ate)) throw porta.recusa('PERIODO_INVALIDO', 'diga o tipo do período', 'periodo');
     return comRecusa(porta, () => porta.emLeitura(pessoa, q.empresa_id, (f) => calcularIndicadores({
-      ...f, ...porta.oQueExiste(), clienteId: pessoa.clienteId, permite: pessoa.permite, casasDaMoeda: porta.casasDaMoeda,
+      ...f, ...porta.oQueExiste(pessoa), clienteId: pessoa.clienteId, permite: pessoa.permite, casasDaMoeda: porta.casasDaMoeda,
       ids: [...new Set(q.ids.split(','))], periodo, comparar: q.comparar ?? null, recorte: so(q, RECORTES), parametros: so(q, PARAMETROS),
     })));
   });

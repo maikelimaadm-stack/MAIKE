@@ -3,6 +3,7 @@ export { FORMATO_RELATORIO, LIMITES_RELATORIO, TIPO_RELATORIO, camposUsados, col
 export { ALTERACOES_DO_RELATORIO, OPERACOES_DO_RELATORIO, aplicarNoRelatorio } from './alteracoes.js';
 export { montarRelatorio } from './montar.js';
 export { LIMITES_DO_GRAFICO, OUTROS, TIPOS_DE_GRAFICO, medidaDaColuna, montarGrafico, seSomaNoGrafico } from './grafico.js';
+export { METAS, colunasDoIndicador } from './indicador.js';
 export { tabelaDoRelatorio } from './tabela.js';
 export { escreverCsv, semFormula } from './csv.js';
 export { partesDoXlsx } from './xlsx.js';

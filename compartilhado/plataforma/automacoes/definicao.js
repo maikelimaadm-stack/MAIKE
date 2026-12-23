@@ -41,7 +41,7 @@ const MARCA = /\{([a-z][a-z0-9_]*)\}/g;
  * @typedef {{ id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, opcoes?: readonly string[], unidade_de?: string, cadastro?: string|null, interno?: boolean, calculado?: boolean, adiante?: boolean, opcoes_da_pessoa?: boolean, ligado?: boolean }} CampoVisto
  * @typedef {{ nome: string, modulo: string, natureza: string, data?: string|null, datas?: readonly string[], periodo_livre?: boolean, registro?: string|null, chave?: readonly string[]|null, campos: readonly CampoVisto[] }} FonteVista
  * @typedef {{ nome: string, modulo: string, registro: string, desfaz?: boolean, passo?: string, campo?: string, de?: string }} FatoVisto
- * @typedef {{ nome: string, modulo: string, tipo: string, casas?: number, grandeza?: any, com_periodo: boolean, recortes: readonly string[] }} IndicadorVisto
+ * @typedef {{ nome: string, modulo: string, tipo: string, casas?: number, grandeza?: any, com_periodo: boolean, recortes: readonly string[], proprio?: boolean, periodo_padrao?: any, meta?: { valor: string, quando: string } }} IndicadorVisto
  * @typedef {{ nome: string, modulo: string, campos?: Record<string, { obrigatorio?: boolean, especie?: string, nome?: string, alvo?: string, opcoes?: Array<{ id: string, nome: string }> }>|null, lanca_em?: string, impede?: string }} OperacaoVista `lanca_em`: o módulo criado em que ela lança; `impede`: o campo obrigatório que só se preenche na tela
  * @typedef {{ fontes: Record<string, FonteVista>, fatos: Record<string, FatoVisto>, indicadores: Record<string, IndicadorVisto>, operacoes: Record<string, OperacaoVista>, pessoas?: readonly string[]|null }} OQueExiste
  * @typedef {{ codigo: string, caminho: string, mensagem: string, impede: 'rascunho'|'publicacao' }} Problema
@@ -62,6 +62,7 @@ export const formulaDaConta = (c) => (c.conta === 'contagem' ? { agregar: 'conta
 
 const DO_INDICADOR = (/** @type {IndicadorVisto} */ i) => /** @type {CampoVisto[]} */ ([
   { id: 'valor', nome: i.nome, tipo: i.tipo, casas: i.casas ?? 4, grandeza: i.grandeza },
+  ...(i.meta ? [{ id: 'meta', nome: 'Meta', tipo: i.tipo, casas: i.casas ?? 4, grandeza: i.grandeza }] : []),
   ...(i.com_periodo ? [
     { id: 'anterior', nome: 'No período anterior', tipo: i.tipo, casas: i.casas ?? 4, grandeza: i.grandeza },
     { id: 'variacao', nome: 'Variação (%)', tipo: 'decimal', casas: 1 },

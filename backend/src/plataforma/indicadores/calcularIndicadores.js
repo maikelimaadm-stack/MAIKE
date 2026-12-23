@@ -21,7 +21,7 @@ export const MAXIMO_POR_CHAMADA = 20;
 
 /** Campos que as contas de um indicador usam em cada tabela. @param {IndicadorPronto} i @returns {Record<string, Set<string>>} */
 const camposPorTabela = (i) => {
-  const r = Object.fromEntries(Object.entries(i.tabelas).map(([nome, t]) => [nome, new Set(citadosPor(t.onde))]));
+  const r = Object.fromEntries(Object.entries(i.tabelas).map(([nome, t]) => [nome, new Set([...citadosPor(t.onde), ...Object.keys(t.recorte ?? {}), ...(t.data ? [t.data] : []), ...(i.unidades?.somados.map((u) => u.unidade_de) ?? [])])]));
   const andar = (no) => {
     if (!no || typeof no !== 'object') return;
     if (typeof no.tabela === 'string') { [no.valor, no.peso, no.onde].flatMap(citadosPor).forEach((c) => r[no.tabela].add(c)); return; }
@@ -34,7 +34,9 @@ const camposPorTabela = (i) => {
 
 /** Os cadastros por onde o indicador inteiro pode ser recortado (o mesmo campo em todas as fontes). @param {IndicadorPronto} i @param {ReadonlyMap<string, any>} catalogo */
 export const recortesDo = (i, catalogo) => {
-  const [primeira, ...outras] = i.fontes.map((f) => catalogo.get(f).campos.filter((c) => c.cadastro));
+  // Pelo que já vem escolhido na definição não se separa de novo.
+  const fixos = new Set(Object.values(i.tabelas).flatMap((t) => Object.keys(t.recorte ?? {})));
+  const [primeira, ...outras] = i.fontes.map((f) => catalogo.get(f).campos.filter((c) => c.cadastro && !fixos.has(c.id)));
   return primeira.filter((c) => outras.every((o) => o.some((x) => x.id === c.id && x.cadastro === c.cadastro))).map((c) => ({ campo: c.id, cadastro: c.cadastro }));
 };
 
@@ -57,8 +59,25 @@ export const indicadorExportavel = (id, { indicadores, catalogo, permite }) => i
 export const listarIndicadores = ({ indicadores, catalogo, permite }) => [...indicadores.values()].filter((i) => indicadorPermitido(i, { indicadores, catalogo, permite })).map((i) => ({
   id: i.id, modulo: i.modulo, nome: i.nome, descricao: i.descricao, versao: i.versao, unidade: i.unidade ?? (unidadeCanonica(i.grandeza) || null), casas: i.casas,
   periodo_padrao: i.periodo?.padrao ?? null, recortes: recortesDo(i, catalogo), exportavel: indicadorExportavel(i.id, { indicadores, catalogo, permite }),
+  ...(i.proprio ? { proprio: true, meta: i.meta ?? null, relatorio: i.relatorio } : {}),
   parametros: Object.entries(i.parametros ?? {}).map(([id, p]) => ({ id, nome: p.nome, padrao: p.padrao, minimo: p.minimo, maximo: p.maximo })),
 }));
+
+const iguais = (/** @type {any} */ a, /** @type {any} */ b) => ['tipo', 'dias', 'de', 'ate'].every((k) => (a[k] ?? null) === (b[k] ?? null));
+const DA_META = Object.freeze({ campos: { valor: { tipo: 'decimal' }, meta: { tipo: 'decimal' } }, casas: 1 });
+/**
+ * Como o valor está em relação à meta. A meta do mês não se compara com o valor do dia, nem a em reais com o que saiu em dólar.
+ * @param {IndicadorPronto} i @param {string|null} valor @param {{ pedido?: any, moeda: string, moedaDaFazenda: string }} o
+ */
+const metaDe = (i, valor, { pedido, moeda, moedaDaFazenda }) => {
+  if (!i.meta || (pedido && i.periodo && !iguais(pedido, i.periodo.padrao)) || moeda !== moedaDaFazenda) return null;
+  if (valor === null) return { ...i.meta, percentual: null, bateu: null };
+  const contas = { valor, meta: i.meta.valor };
+  const op = i.meta.quando === 'ate' ? 'menor_igual' : 'maior_igual';
+  const bateu = avaliarFormula({ op: 'se', condicao: { campo: 'valor', op, valor: { campo: 'meta' } }, args: [{ valor: '1' }, { valor: '0' }] }, contas, DA_META);
+  const parte = avaliarFormula({ op: 'percentual', args: [{ campo: 'valor' }, { campo: 'meta' }] }, contas, DA_META);
+  return { ...i.meta, percentual: parte.ok ? parte.valor : null, bateu: bateu.ok ? Number(bateu.valor) === 1 : null };
+};
 
 /**
  * Calcula indicadores.
@@ -78,10 +97,11 @@ export const calcularIndicadores = async (p) => {
   const ler = (/** @type {IndicadorPronto} */ i, nome, usados, periodo) => {
     const t = i.tabelas[nome];
     const fonte = catalogo.get(t.fonte);
-    const corte = fonte.natureza !== 'fato' || t.ler === 'tudo' ? null : { de: t.ler === 'ate_o_fim' ? null : periodo.de, ate: periodo.ate };
+    const corte = (fonte.natureza !== 'fato' && !t.data) || t.ler === 'tudo' ? null : { de: t.ler === 'ate_o_fim' ? null : periodo.de, ate: periodo.ate, ...(t.data ? { campo: t.data } : {}) };
+    const de = { ...recorte, ...t.recorte };
     const campos = [...usados].sort();
-    const chave = JSON.stringify([t.fonte, campos, t.onde ?? null, corte]);
-    if (!lidas.has(chave)) lidas.set(chave, lerFonte(fonte, { tx, clienteId, empresaId, campos, periodo: corte, recorte, condicao: t.onde, hoje, limite: p.limite }));
+    const chave = JSON.stringify([t.fonte, campos, t.onde ?? null, corte, de]);
+    if (!lidas.has(chave)) lidas.set(chave, lerFonte(fonte, { tx, clienteId, empresaId, campos, periodo: corte, recorte: de, condicao: t.onde, hoje, limite: p.limite }));
     return /** @type {Promise<any[]>} */ (lidas.get(chave));
   };
 
@@ -91,6 +111,17 @@ export const calcularIndicadores = async (p) => {
     if (!fora.ok || fora.valor !== '1') throw new ErroPlataforma('PARAMETRO_INVALIDO', `${def.nome}: de ${def.minimo} a ${def.maximo}`, id);
     return [id, texto];
   }));
+
+  /** Há registro dele para a frente (vencimento, prazo)? O resto do período também já está escrito. @param {IndicadorPronto} i */
+  const temAdiante = async (i, periodo) => {
+    const usados = camposPorTabela(i);
+    for (const [nome, t] of Object.entries(i.tabelas)) {
+      if (!t.data) continue;
+      if (catalogo.get(t.fonte).campos.find((c) => c.id === t.data)?.adiante) return true;
+      if ((await ler(i, nome, usados[nome], periodo)).some((l) => l[/** @type {string} */ (t.data)] > hoje)) return true;
+    }
+    return false;
+  };
 
   /** Um indicador num período. `casas` nulo = exato, para entrar na conta de outro. */
   const calcular = async (/** @type {IndicadorPronto} */ i, periodo, casas) => {
@@ -110,6 +141,13 @@ export const calcularIndicadores = async (p) => {
       const campoDoDia = nome === i.comeca_em ? [catalogo.get(i.tabelas[nome].fonte).data] : [];
       valores[nome] = await ler(i, nome, new Set([...usados[nome], ...campoDoDia]), periodo);
     }
+    /** @type {string|null} */
+    let unidade = null;
+    for (const { campo, unidade_de } of i.unidades?.somados ?? []) {
+      const vistas = new Set(Object.values(valores).flat().filter((l) => l[campo] !== null && l[campo] !== undefined).map((l) => l[unidade_de] ?? ''));
+      if (vistas.size > 1) return { valor: null, motivo: 'UNIDADES_MISTURADAS', moeda: null, avisos };
+      if (unidade_de === i.unidades?.mostra) unidade = [...vistas][0] || null;
+    }
     let efetivo = periodo;
     if (i.comeca_em) {
       const dia = catalogo.get(i.tabelas[i.comeca_em].fonte).data;
@@ -128,7 +166,7 @@ export const calcularIndicadores = async (p) => {
       const alt = fazer(i.alternativa);
       if (alt.valor !== null) { r = alt; avisos.push({ codigo: 'ESTIMADO' }); }
     }
-    return { valor: r.valor, motivo: r.motivo, moeda: r.moeda, avisos: [...avisos, ...r.avisos] };
+    return { valor: r.valor, motivo: r.motivo, moeda: r.moeda, unidade, avisos: [...avisos, ...r.avisos] };
   };
 
   const itens = [];
@@ -160,7 +198,8 @@ export const calcularIndicadores = async (p) => {
     const moeda = dinheiro ? r.moeda ?? p.moeda : null;
     let comparacao = null;
     if (p.comparar && periodo && periodo.de <= periodo.ate) {
-      const antes = pedido && i.periodo?.ate_hoje ? periodoDeComparacaoAteHoje(pedido, hoje, p.comparar) : periodoDeComparacao(periodo, p.comparar);
+      const ateHoje = i.periodo?.ate_hoje || (i.periodo?.comparar_ate_hoje && r.motivo !== 'CONSULTA_GRANDE_DEMAIS' && (p.periodo ?? i.periodo.padrao).tipo !== 'proximos_dias' && !(await temAdiante(i, periodo)));
+      const antes = pedido && ateHoje ? periodoDeComparacaoAteHoje(pedido, hoje, p.comparar) : periodoDeComparacao(periodo, p.comparar);
       const a = await comLimite(antes, casas);
       const mesmaMoeda = !dinheiro || (a.moeda ?? p.moeda) === moeda;
       const v = r.valor !== null && a.valor !== null && mesmaMoeda
@@ -168,8 +207,8 @@ export const calcularIndicadores = async (p) => {
       comparacao = { periodo: antes, valor: a.valor, motivo: a.motivo, avisos: a.avisos, variacao_percentual: v?.valor ?? null };
     }
     itens.push({
-      ...base, situacao: r.valor === null ? 'SEM_VALOR' : 'OK', valor: r.valor, motivo: r.motivo, casas, unidade: i.unidade ?? (unidadeCanonica(i.grandeza) || null), moeda,
-      periodo, comparacao, avisos: r.avisos,
+      ...base, situacao: r.valor === null ? 'SEM_VALOR' : 'OK', valor: r.valor, motivo: r.motivo, casas, unidade: i.unidade ?? (unidadeCanonica(i.grandeza) || r.unidade || null), moeda,
+      periodo, comparacao, avisos: r.avisos, ...(i.proprio ? { proprio: true, meta: metaDe(i, r.valor, { pedido: p.periodo, moeda: moeda ?? p.moeda, moedaDaFazenda: p.moeda }) } : {}),
     });
   }
   return { empresa_id: empresaId, hoje, versao_motor: VERSAO_MOTOR, recorte, indicadores: itens };

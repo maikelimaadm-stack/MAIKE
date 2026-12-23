@@ -1,0 +1,139 @@
+/**
+ * D-PROD-831 — o indicador que a pessoa cria de um relatório, contra PostgreSQL e pelas rotas reais: o número é o do relatório,
+ * com a permissão de quem abre, e serve para a automação. "Hoje" da fazenda = 2027-06-15.
+ */
+import { test, describe, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+
+import { aplicarNaAutomacao, automacaoVazia, conferirAutomacao } from '../../compartilhado/plataforma/automacoes/index.js';
+import { aplicarNoRelatorio, colunasDoIndicador, conferirRelatorio, relatorioVazio, resumirRelatorio } from '../../compartilhado/plataforma/relatorios/index.js';
+import { lerSituacoes } from '../src/plataforma/automacoes/situacoes.js';
+import { portaMaike } from '../src/plataforma/porta/portaMaike.js';
+import { criarApp, encerrar, limparBanco } from './helpers.mjs';
+import { montarAbastecimento, prisma } from './patrimonioP1AbastecimentoCenario.mjs';
+
+const ligadoAntes = process.env.MAK_STUDIO_LIGADO_PARA;
+let app;
+let s;
+let outro;
+const chamar = async (method, url, payload, token = s.token) => { const r = await app.inject({ method, url, headers: { authorization: `Bearer ${token}` }, ...(payload ? { payload } : {}) }); return { status: r.statusCode, corpo: r.body ? r.json() : null }; };
+const ok = async (p, status = 200) => { const r = await p; assert.equal(r.status, status, JSON.stringify(r.corpo)); return r.corpo; };
+const JULHO = { tipo: 'intervalo', de: '2027-07-01', ate: '2027-07-31' };
+const CONTAS = { ...relatorioVazio('Contas do mês'), fonte: 'financeiro.titulos', periodo: JULHO, grupos: [{ campo: 'parceiro' }], colunas: [
+  { id: 'total', nome: 'Total', conta: 'soma', campo: 'valor' }, { id: 'n', nome: 'Quantas', conta: 'contagem' }, { id: 'media', nome: 'Por conta', formula: { op: 'dividir', args: [{ campo: 'total' }, { campo: 'n' }] } },
+  { id: 'parte', percentual: 'total' }, { id: 'soma', acumulado: 'total' }] };
+const com = (doc, coluna, meta) => ({ ...doc, indicador: { coluna, ...(meta ? { meta } : {}) } });
+const listar = (token) => ok(chamar('GET', `/plataforma/indicadores?empresa_id=${s.e1.id}`, null, token)).then((r) => r.indicadores);
+const valores = (ids, q = '', token = s.token) => ok(chamar('GET', `/plataforma/indicadores/valores?empresa_id=${s.e1.id}&ids=${ids}${q}`, null, token)).then((r) => r.indicadores);
+const totalDe = async (documento, coluna) => (await ok(chamar('POST', '/plataforma/relatorios/gerar', { empresa_id: s.e1.id, documento }))).total.valores[coluna];
+const guardar = async (documento, token) => (await ok(chamar('POST', '/plataforma/relatorios/meus', { documento }, token), 201)).relatorio ?? null;
+const pessoaCom = (telas) => s.conta({ modulos_permitidos: ['gestao-rural', 'suporte-mapa'], permissoes_telas: telas.map((tela_id) => ({ tela_id, visualizar: true })) });
+const publicar = async (documento, nome) => {
+  const def = (method, url, corpo, status) => ok(chamar(method, url, { operation_id: `op-${randomUUID()}`, ...corpo }), status);
+  let { definicao: d } = await def('POST', '/studio/definicoes', { documento: { ...documento, nome } }, 201);
+  ({ definicao: d } = await def('POST', `/studio/definicoes/${d.id}/publicar`, { versao: d.versao, para: 'teste' }));
+  ({ definicao: d } = await def('POST', `/studio/definicoes/${d.id}/publicar`, { versao: d.versao, para: 'todos' }));
+  return d;
+};
+
+before(async () => {
+  app = await criarApp();
+  await app.ready();
+  await limparBanco();
+  s = await montarAbastecimento(app);
+  outro = await montarAbastecimento(app);
+  await s.compraP3(s.e1, s.diesel, s.local2, { quantidade: '10', preco: '7.33' });
+  await s.compraP3(s.e1, s.diesel, s.local2, { quantidade: '3', preco: '10.01' });
+  process.env.MAK_STUDIO_LIGADO_PARA = '*';
+});
+after(async () => {
+  if (ligadoAntes === undefined) delete process.env.MAK_STUDIO_LIGADO_PARA; else process.env.MAK_STUDIO_LIGADO_PARA = ligadoAntes;
+  await limparBanco();
+  await app.close();
+  await encerrar();
+});
+
+describe('a definição', () => {
+  const existe = () => portaMaike.existePara();
+  const problemas = (doc) => conferirRelatorio(doc, { existe: existe() }).problemas.map((p) => [p.caminho, p.impede]);
+  test('só vira indicador a coluna que tem um total; a conta entre colunas vai junto', () => {
+    assert.deepEqual(colunasDoIndicador(CONTAS, existe()).map((c) => c.id), ['total', 'n', 'media']);
+    assert.deepEqual(problemas(com(CONTAS, 'media')), []);
+    assert.deepEqual(problemas(com(CONTAS, 'parte')), [['indicador.coluna', 'publicacao']]);
+    assert.deepEqual(problemas(com(CONTAS, 'nada')), [['indicador.coluna', 'publicacao']]);
+    const lista = { ...CONTAS, grupos: [], colunas: [{ id: 'valor', campo: 'valor', total: 'soma' }, { id: 'quem', campo: 'parceiro', total: 'contagem' }, { id: 'venc', campo: 'vencimento' }] };
+    assert.deepEqual(colunasDoIndicador(lista, existe()).map((c) => c.id), ['valor', 'quem'], 'sem total não há um número só');
+    const seEntre = { ...CONTAS, colunas: [...CONTAS.colunas, { id: 'se', nome: 'Se', formula: { op: 'se', condicao: { campo: 'n', op: 'maior', valor: '1' }, args: [{ campo: 'total' }, { campo: 'total' }] } }] };
+    assert.deepEqual(conferirRelatorio(seEntre, { existe: existe() }).problemas, []);
+    assert.ok(!colunasDoIndicador(seEntre, existe()).some((c) => c.id === 'se'));
+  });
+  test('a forma é fechada, e tirar a coluna tira o indicador', () => {
+    for (const [doc, onde] of [[{ ...CONTAS, indicador: 'total' }, 'indicador'], [{ ...CONTAS, indicador: { coluna: 'total', x: 1 } }, 'indicador'], [com(CONTAS, 'total', { valor: '5,5', quando: 'ate' }), 'indicador.meta'], [com(CONTAS, 'total', { valor: '5', quando: 'talvez' }), 'indicador.meta']]) assert.deepEqual(problemas(doc), [[onde, 'rascunho']]);
+    const aplicar = (doc, ...a) => { const r = aplicarNoRelatorio(doc, a); assert.ok(r.ok, JSON.stringify(r)); return r.definicao; };
+    const d = aplicar(CONTAS, { op: 'definir_indicador', indicador: { coluna: 'n', meta: { valor: '10', quando: 'ate' } } });
+    assert.equal(resumirRelatorio(d, existe()).find((x) => x.rotulo === 'Indicador').valor, 'o total de Quantas, com meta: até 10');
+    assert.equal('indicador' in aplicar(d, { op: 'remover_coluna', id: 'n' }), false);
+    assert.equal('indicador' in aplicar(d, { op: 'definir_indicador', indicador: null }), false);
+    assert.equal('indicador' in aplicar(d, { op: 'escolher_dados', fonte: 'estoque.camadas' }), false);
+  });
+});
+
+describe('o valor', () => {
+  test('é o total do relatório, com o período dele e a meta; outro período não se compara com a meta', async () => {
+    await guardar({ ...com(CONTAS, 'total', { valor: '100', quando: 'ate' }) });
+    await guardar({ ...com(CONTAS, 'media'), nome: 'Conta média' });
+    const meus = (await listar()).filter((i) => i.proprio);
+    assert.deepEqual(meus.map((i) => [i.nome, i.modulo, i.periodo_padrao, i.relatorio.de, i.meta]).sort(), [['Conta média', 'financeiro', JULHO, 'salvo', null], ['Contas do mês', 'financeiro', JULHO, 'salvo', { valor: '100', quando: 'ate' }]]);
+    const [total, media] = await valores([...meus].sort((a, b) => b.nome.length - a.nome.length).map((i) => i.id).join(','));
+    const doRelatorio = await totalDe(CONTAS, 'total');
+    assert.deepEqual([total.situacao, Number(total.valor), total.casas, total.moeda, total.periodo], ['OK', Number(doRelatorio), 2, 'BRL', { de: '2027-07-01', ate: '2027-07-31' }]);
+    assert.ok(Math.abs(Number(media.valor) - Number(await totalDe(CONTAS, 'media'))) < 0.01);
+    assert.deepEqual(total.meta, { valor: '100', quando: 'ate', percentual: Number(doRelatorio).toFixed(1), bateu: Number(doRelatorio) <= 100 });
+    const [agosto] = await valores(total.id, '&periodo=intervalo&de=2027-08-01&ate=2027-08-31&comparar=periodo_anterior');
+    assert.deepEqual([agosto.meta, Number(agosto.comparacao.valor)], [null, Number(doRelatorio)], 'o vencimento já está escrito: compara com julho inteiro');
+  });
+  test('o filtro, o recorte e a lista sem período também; pelo que já vem escolhido não se separa', async () => {
+    const lotes = { ...relatorioVazio('Diesel em estoque'), fonte: 'estoque.camadas', recorte: { produto_id: s.diesel.id }, se: { campo: 'quantidade', op: 'maior', valor: '0' }, grupos: [{ campo: 'unidade' }], colunas: [{ id: 'saldo', nome: 'Saldo', conta: 'soma', campo: 'quantidade' }] };
+    await guardar(com(lotes, 'saldo'));
+    const i = (await listar()).find((x) => x.nome === 'Diesel em estoque');
+    assert.deepEqual([i.periodo_padrao, i.recortes.map((r) => r.campo)], [null, ['local_id']]);
+    const [r] = await valores(i.id);
+    const [certo] = await prisma().$queryRaw`SELECT sum(quantidade_disponivel)::text AS q FROM "EstoqueLoteNota" WHERE cliente_id = ${s.c} AND empresa_id = ${s.e1.id} AND produto_id = ${s.diesel.id} AND quantidade_disponivel > 0`;
+    assert.deepEqual([Number(r.valor), r.unidade, r.periodo], [Number(certo.q), 'L', null]);
+    await guardar({ ...com(lotes, 'saldo'), nome: 'Tudo', recorte: {} });
+    const [tudo] = await valores((await listar()).find((x) => x.nome === 'Tudo').id);
+    assert.deepEqual([tudo.situacao, tudo.motivo], ['SEM_VALOR', 'UNIDADES_MISTURADAS'], 'litro com quilo não dá um número');
+    const [so] = await valores(i.id, `&local_id=${s.local2.id}`);
+    assert.ok(Number(so.valor) <= Number(r.valor));
+    assert.equal((await chamar('GET', `/plataforma/indicadores/valores?empresa_id=${s.e1.id}&ids=${i.id}&produto_id=${s.diesel.id}`)).status, 400);
+  });
+  test('o de todos chega a quem vê os dados; o só meu, a mais ninguém', async () => {
+    const d = await publicar(com(CONTAS, 'n'), 'Contas da casa');
+    const id = `proprio.d_${d.id}`;
+    const doFinanceiro = await pessoaCom(['ges-lancamentos-financeiros']);
+    const doEstoque = await pessoaCom(['ges-estoque']);
+    assert.deepEqual((await listar(doFinanceiro.token)).filter((i) => i.proprio).map((i) => i.id), [id]);
+    assert.deepEqual((await listar(doEstoque.token)).filter((i) => i.proprio), []);
+    assert.equal((await valores(id, '', doFinanceiro.token))[0].situacao, 'OK');
+    assert.equal((await chamar('GET', `/plataforma/indicadores/valores?empresa_id=${s.e1.id}&ids=${id}`, null, doEstoque.token)).status, 400);
+    const alheio = await chamar('GET', `/plataforma/indicadores?empresa_id=${outro.e1.id}`, null, outro.token);
+    assert.deepEqual(alheio.corpo.indicadores.filter((i) => i.proprio), []);
+    assert.equal((await chamar('GET', `/plataforma/indicadores?empresa_id=${outro.e1.id}`)).status, 404);
+    assert.ok((await ok(chamar('GET', '/plataforma/indicadores'))).indicadores.every((i) => !i.proprio), 'sem a fazenda, só os do sistema');
+    const { existe } = await ok(chamar('GET', '/plataforma/relatorios/montador'));
+    assert.deepEqual(Object.keys(existe.indicadores).filter((k) => k.startsWith('proprio.')), [id], 'o só meu não entra em automação nem no relatório de todos');
+  });
+  test('a automação avisa quando passa da meta', async () => {
+    const d = await publicar(com(CONTAS, 'total', { valor: '50', quando: 'ate' }), 'Gasto com meta');
+    const contexto = { requestId: 'req-1', aparelhoId: null, auth: { clienteId: s.c, usuarioId: s.adm.usuario.id, login: s.adm.usuario.login } };
+    const pessoa = await portaMaike.pessoaComModulos(contexto, s.e1.id);
+    const existe = portaMaike.existePara(pessoa);
+    const r = aplicarNaAutomacao(automacaoVazia('Passou'), [{ op: 'no_horario', hora: 7 }, { op: 'olhar_indicador', indicador: `proprio.d_${d.id}`, periodo: JULHO }, { op: 'definir_condicao', condicao: { campo: 'valor', op: 'maior', valor: { campo: 'meta' } } }, { op: 'avisar', aviso: { categoria: 'financeiro', prioridade: 'normal', titulo: 'Passou da meta', texto: '{valor} de {meta}' } }]);
+    assert.ok(r.ok, JSON.stringify(r));
+    assert.deepEqual(conferirAutomacao(r.definicao, { existe }).problemas, []);
+    const ler = (doc) => portaMaike.emLeitura(pessoa, s.e1.id, (f) => lerSituacoes({ doc, existe, porta: portaMaike, pessoa, f }));
+    assert.equal((await ler(r.definicao)).situacoes.length, 1);
+    assert.equal((await ler({ ...r.definicao, se: { campo: 'valor', op: 'menor', valor: { campo: 'meta' } } })).situacoes.length, 0);
+  });
+});

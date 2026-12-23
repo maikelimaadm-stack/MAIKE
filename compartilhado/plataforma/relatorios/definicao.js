@@ -14,6 +14,7 @@
  *   subtotais (do primeiro grupo), totais, limite (só as primeiras linhas; o total continua sendo de tudo)
  *   indicadores: até 6 oficiais, no mesmo período, no alto do relatório
  *   grafico?: { tipo, colunas }   o mesmo resultado desenhado (`grafico.js`)
+ *   indicador?: { coluna, meta? }   o total desta coluna entra na lista de indicadores (`indicador.js`)
  *   painel?: true   aparece no painel dessa lista de dados, para quem pode abrir
  *
  * Quem abre vê com a própria permissão: a coluna que ela não vê sai, e o relatório que filtra ou agrupa por ela é recusado.
@@ -22,6 +23,7 @@ import { AGREGACOES, TIPOS_COMPARACAO, agregacoesDoTipo, ehNumerico, validarCond
 import { camposDoMotor, conferirLeitura, doMapa, limitaData, nomeDoRecorte } from '../leitura.js';
 import { grandezaDoCampo } from '../campos.js';
 import { conferirGrafico } from './grafico.js';
+import { conferirIndicador } from './indicador.js';
 
 export const FORMATO_RELATORIO = 1;
 export const TIPO_RELATORIO = 'relatorio';
@@ -181,7 +183,7 @@ export const conferirRelatorio = (doc, { existe, publicado = false }) => {
 
   if (!ehObjeto(doc) || doc.tipo !== TIPO_RELATORIO || doc.formato !== FORMATO_RELATORIO) { barra('formato', '', 'não é um relatório deste formato'); return fim(); }
   if (fundoDemais(doc)) { barra('limite', '', 'o relatório tem partes dentro de partes demais'); return fim(); }
-  so(doc, [...Object.keys(relatorioVazio()), 'icone', 'categoria', 'grafico', 'painel'], '');
+  so(doc, [...Object.keys(relatorioVazio()), 'icone', 'categoria', 'grafico', 'painel', 'indicador'], '');
   for (const k of ['icone', 'categoria']) if (doc[k] !== undefined && (typeof doc[k] !== 'string' || doc[k].length > lim.titulo)) barra('formato', k, `${k}: um texto de até ${lim.titulo} letras`);
   if (typeof doc.nome !== 'string') barra('formato', 'nome', 'o nome deve ser texto');
   else if (!doc.nome.trim()) falta('falta', 'nome', 'falta o nome');
@@ -292,6 +294,7 @@ export const conferirRelatorio = (doc, { existe, publicado = false }) => {
     else if (soDepois.has(o.coluna)) falta('ordenar', `ordenar[${i}]`, 'o acumulado depende da ordem: ordene por outra coluna');
   });
   if (doc.grafico !== undefined && doc.grafico !== null) conferirGrafico(doc.grafico, doc, colunasDoRelatorio(doc, existe), { barra, falta });
+  if (doc.indicador !== undefined && doc.indicador !== null) conferirIndicador(doc, existe, { barra, falta });
   if (doc.subtotais === true && doc.grupos.length < 2) falta('grupo', 'subtotais', 'subtotal pede dois grupos ou mais');
   doc.indicadores.forEach((/** @type {any} */ id, /** @type {number} */ i) => {
     if (typeof id !== 'string') barra('formato', `indicadores[${i}]`, 'o indicador é um código');
@@ -333,5 +336,6 @@ export const paraQuemAbre = (doc, existe) => {
   // O gráfico segue as colunas que ficaram; sem nenhuma, sobra a tabela.
   const desenha = lista(doc.grafico?.colunas).filter((id) => !fora.has(id));
   const grafico = doc.grafico ? { grafico: desenha.length ? { ...doc.grafico, colunas: desenha } : null } : {};
-  return { doc: escondidas ? { ...doc, colunas, indicadores, ...grafico, ordenar: lista(doc.ordenar).filter((o) => doc.limite || !fora.has(o?.coluna)) } : doc, escondidas };
+  const proprio = doc.indicador && fora.has(doc.indicador.coluna) ? { indicador: null } : {};
+  return { doc: escondidas ? { ...doc, colunas, indicadores, ...grafico, ...proprio, ordenar: lista(doc.ordenar).filter((o) => doc.limite || !fora.has(o?.coluna)) } : doc, escondidas };
 };

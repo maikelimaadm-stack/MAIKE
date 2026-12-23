@@ -62,7 +62,7 @@ export const lerSituacoes = async ({ doc, existe, porta, pessoa, f, fatos = [], 
     if (i.situacao === 'SEM_PERMISSAO') throw new ErroPlataforma('REGRA_NAO_VALE', `sem permissão para ver "${i.nome}"`);
     if (i.situacao !== 'OK' && i.motivo !== 'SEM_DADOS' && i.motivo !== 'VALOR_AUSENTE' && i.motivo !== 'DIVISAO_POR_ZERO') throw new ErroPlataforma(i.motivo, `"${i.nome}" não pôde ser calculado`);
     return tudo(
-      achar([{ _id: 'indicador', valor: i.valor, anterior: i.comparacao?.valor ?? null, variacao: i.comparacao?.variacao_percentual ?? null, de: i.periodo?.de ?? null, ate: i.periodo?.ate ?? null }]).map((s) => ({ ...s, registro_id: null })),
+      achar([{ _id: 'indicador', valor: i.valor, anterior: i.comparacao?.valor ?? null, variacao: i.comparacao?.variacao_percentual ?? null, de: i.periodo?.de ?? null, ate: i.periodo?.ate ?? null, meta: indicadores.get(olhar.indicador)?.meta?.valor ?? null }]).map((s) => ({ ...s, registro_id: null })),
       i.moeda ?? f.moeda,
     );
   }

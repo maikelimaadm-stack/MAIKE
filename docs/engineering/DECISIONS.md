@@ -17787,6 +17787,19 @@ Sem migração.
 - **"Entre" com os valores trocados** é acusado ao montar automação, relatório ou módulo. O que já está publicado assim continua abrindo, e como antes não acontece.
 - **Testes:** `plataformaImportadorMudar`, contra PostgreSQL.
 
+## D-PROD-831 — O indicador que a pessoa cria
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração (a tela vem depois) · **Base:** D-PROD-732, D-PROD-738, D-PROD-800
+
+- **Decisão, sem definição nova:** um indicador próprio é um relatório com a chave `indicador: { coluna, meta? }`, como o painel é um relatório com `painel: true`. O número é o total daquela coluna, com o filtro, o recorte e o período do relatório, e nunca discorda dele. Publicar, versionar e dar permissão são os do relatório.
+- **Que coluna serve:** a que tem um total: conta (soma, média, quantos), conta entre colunas, ou coluna da lista com total. Parte do total, acumulado, variação e conta com "se" entre colunas não servem, e a conferência diz.
+- **Quem vê:** o publicado vale para quem abre o relatório naquela fazenda e entra na lista, no alto dos relatórios e nas automações. O guardado só para a pessoa aparece só na lista dela.
+- **Meta:** `ate` (não passar) ou `a_partir` (chegar lá), no período do próprio indicador. Com outro período escolhido, ou em outra moeda, a meta não se mostra. A automação ganha o campo Meta: "valor maior que a meta".
+- **Unidades:** quilo com litro não dá um número. Como o motor só confere a moeda, o cálculo confere a coluna da unidade de cada campo somado, e diz o motivo.
+- **Comparação:** a mesma do relatório: o mês que ainda corre compara com o mesmo trecho de antes, a não ser que já haja registro para a frente.
+- **Rotas:** `GET /plataforma/indicadores` aceita `empresa_id`, e com ela traz os da pessoa. Sem ela, responde como antes.
+- **Reversão:** reverter o commit; a chave fica no documento e volta a ser recusada só ao montar. **Testes:** `plataformaIndicadorDaPessoa`, contra PostgreSQL.
+
 ## D-PROD-808 — Rebanho e Financeiro começam uma automação
 
 **Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-588, D-PROD-731, D-PROD-798
