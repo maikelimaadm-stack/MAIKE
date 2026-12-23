@@ -9,7 +9,7 @@ export const FONTES_FINANCEIRO = [
     modelo: 'TituloFinanceiro', exige: VER,
     filtro_base: { status: { in: ['ABERTO', 'PARCIAL', 'QUITADO'] }, operacao: { is: { status: 'CONFIRMADO', excluido_em: null, retificado_em: null } } },
     campos: [
-      { id: 'vencimento', nome: 'Vencimento', tipo: 'data', caminho: 'vencimento' },
+      { id: 'vencimento', nome: 'Vencimento', tipo: 'data', adiante: true, caminho: 'vencimento' },
       { id: 'direcao', nome: 'Pagar ou receber', tipo: 'opcao', opcoes: DIRECOES, caminho: 'direcao' },
       { id: 'situacao', nome: 'Situação', tipo: 'opcao', opcoes: ['ABERTO', 'PARCIAL', 'QUITADO'], caminho: 'status' },
       { id: 'lancamento', nome: 'Número do lançamento', tipo: 'texto', caminho: 'operacao.numero' },

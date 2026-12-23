@@ -98,7 +98,7 @@ const tituloPadrao = (c, especie, de) => {
   return especie === 'acumulado' ? `${de} (acumulado)` : especie === 'anterior' ? `${de} (antes)` : de ?? c.id;
 };
 
-const doCampo = (/** @type {CampoVisto} */ c) => Object.fromEntries(['tipo', 'casas', 'grandeza', 'unidade', 'unidade_de'].flatMap((k) => (/** @type {any} */ (c)[k] === undefined || /** @type {any} */ (c)[k] === null ? [] : [[k, /** @type {any} */ (c)[k]]])));
+const doCampo = (/** @type {CampoVisto} */ c) => Object.fromEntries(['tipo', 'casas', 'grandeza', 'unidade', 'unidade_de', 'opcoes_da_pessoa'].flatMap((k) => (/** @type {any} */ (c)[k] === undefined || /** @type {any} */ (c)[k] === null ? [] : [[k, /** @type {any} */ (c)[k]]])));
 
 /**
  * As colunas prontas para calcular e mostrar, na ordem da tela: primeiro os grupos, depois as colunas. O que não se
@@ -155,6 +155,7 @@ export const camposUsados = (doc, achar) => {
   lista(doc.grupos).forEach((g) => usados.add(g.campo));
   for (const c of lista(doc.colunas)) { if (c.campo) usados.add(c.campo); if (c.peso) usados.add(c.peso); if (c.formula && !emGrupo) citados(c.formula, usados); }
   Object.keys(doc.recorte ?? {}).forEach((k) => usados.add(k));
+  if (doc.periodo?.campo) usados.add(doc.periodo.campo);
   for (const id of [...usados]) { const u = achar(id)?.unidade_de; if (u) usados.add(u); }
   return [...usados].filter((id) => achar(id)).sort();
 };
@@ -194,7 +195,7 @@ export const conferirRelatorio = (doc, { existe }) => {
   else if (typeof doc.fonte !== 'string') barra('formato', 'fonte', 'a lista de dados é um código');
   else if (!fonte) falta('dados_desconhecidos', 'fonte', `estes dados não existem ou você não pode ver: ${doc.fonte}`);
   conferirLeitura({ periodo: doc.periodo ?? undefined, recorte: doc.recorte ?? undefined }, { fonte }, { barra, falta });
-  if (fonte?.natureza === 'fato' && !doc.periodo && !limitaData(doc.se, String(fonte.data))) falta('periodo', 'periodo', `"${fonte.nome}" precisa de um período`);
+  if (fonte?.natureza === 'fato' && !fonte.periodo_livre && !doc.periodo && !limitaData(doc.se, String(fonte.data))) falta('periodo', 'periodo', `"${fonte.nome}" precisa de um período`);
   if (doc.comparar !== null && doc.comparar !== undefined) {
     if (!TIPOS_COMPARACAO.includes(doc.comparar)) barra('formato', 'comparar', `comparar com: ${TIPOS_COMPARACAO.join(' ou ')}`);
     else if (!doc.periodo) falta('periodo', 'comparar', 'comparar pede um período');

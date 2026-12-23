@@ -17192,6 +17192,21 @@ Sem migração.
 - **Reversão:** esvaziar a chave; o que já estava pronto continua na lista até alguém decidir ou vencer (90 dias).
 - **Testes:** `makStudioEfeitoNoEstoque`, contra PostgreSQL e pelas rotas reais; `makStudioEfeitoD775`, as telas com o serviço real do Studio.
 
+## D-PROD-777 — Revisão das quatro abas do MAK Studio: o que dava resultado errado, no servidor
+
+**Data:** 2026-12-23 · **Tipo:** servidor e regra compartilhada, sem migração e sem mudança de visual · **Base:** D-PROD-731, D-PROD-732, D-PROD-733, D-PROD-773
+
+- **Contexto:** o proprietário pediu para procurar erros no Studio. Três revisões das abas Automações, Relatórios, Indicadores e Importar planilha acharam 42; estes são os que dependem do servidor. Relatório: [`MAIKE-STUDIO-CORRECOES-D777-REPORT.md`](./MAIKE-STUDIO-CORRECOES-D777-REPORT.md).
+- **O período escolhe a data.** `periodo.campo` diz por qual data da lista ele vale (emissão no lugar do vencimento, por exemplo). Sem ele, vale a data de sempre; documento antigo não muda.
+- **No módulo criado, o período é livre e usa qualquer data**, até a do dia em que o registro foi criado. Deixar de obrigar a data não derruba mais o que foi montado com a data dita. Sem dizer, vale a obrigatória do módulo, a mesma para todos: quem não a vê é recusado, nunca recebe o resultado por outra data em silêncio. Quem não vê a data que filtrou também não recebe o aviso. Data com hora também vem como o dia da fazenda (`_dia`): é por dia que se filtra e se agrupa.
+- **Fato que desfaz** (cancelar, excluir), sozinho, não aceita "só o registro do fato": a lista já não traz esse registro, e a automação nunca acharia nada. Avisar só o que aconteceu continua valendo.
+- **Período que ainda corre compara com o mesmo trecho de antes**, no relatório e no indicador: "este ano" em 15/06 compara com 01/01 a 15/06 do ano passado. Vencimento, prazo e validade (`adiante`), e lista que já traz registro para a frente, comparam inteiros.
+- **A simulação avisa** quando a regra roda de manhã e olha só "hoje".
+- **Opção gravada em código sai com o nome dela** no arquivo, no aviso e no resumo (`A pagar`, não `PAGAR`). O nome é um só, igual ao da tela, e um teste confere. A opção que a pessoa escreveu num módulo dela fica como está (`opcoes_da_pessoa`).
+- **Planilhas de verdade:** fórmula de texto vazia, "R$ -", arquivo sem extensão, separador que só aparece no meio do texto, medidor vazio com valor igual para todas e valor padrão ambíguo deixam de reprovar linhas boas.
+- **Reversão:** reverter o commit. Relatório ou regra que já use `periodo.campo` pede para escolher o período de novo.
+- **Testes:** `plataformaAutomacoes`, `plataformaRelatorios`, `plataformaImportador`, `makStudioFontes`, contra PostgreSQL.
+
 ## D-PROD-780 — Relatório, automação com condição e campos novos num cadastro, criados pela conversa do MAK IA
 
 **Data:** 2026-12-23 · **Tipo:** servidor, sem tela e sem migração · **Base:** D-PROD-731, D-PROD-732, D-PROD-748, D-PROD-751, D-PROD-762, D-PROD-775

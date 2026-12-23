@@ -10,6 +10,7 @@ import {
   ALTERACOES_DO_RELATORIO, TIPO_DE_DEFINICAO_RELATORIO, aplicarNoRelatorio, camposUsados, compararRelatorios, conferirRelatorio, criarConstrutorDoRelatorio, escreverCsv, montarRelatorio, paraQuemAbre, partesDoXlsx,
   relatorioVazio, resumirRelatorio, semFormula, tabelaDoRelatorio,
 } from '../../compartilhado/plataforma/relatorios/index.js';
+import { nomeDaOpcao } from '../../compartilhado/plataforma/opcoes.js';
 import { fazerZip } from '../src/plataforma/porta/fazerZip.js';
 import { abrirZip } from '../src/plataforma/porta/zipSeguro.js';
 
@@ -325,6 +326,11 @@ describe('alterações e construtor', () => {
     }
   });
 
+  test('D-PROD-777: a data do período é da lista; trocar de lista a tira', () => {
+    const r = aplicarNoRelatorio({ ...doc(), periodo: { ...MES, campo: 'emissao' } }, [{ op: 'escolher_dados', fonte: 'saidas' }]);
+    assert.deepEqual(r.definicao.periodo, MES);
+  });
+
   test('do vazio ao publicável; trocar de dados limpa o que dependia deles; tudo ou nada', () => {
     const passos = [
       { op: 'escolher_dados', fonte: 'titulos' }, { op: 'definir_periodo', periodo: MES }, { op: 'agrupar', grupos: [{ campo: 'parceiro' }] },
@@ -344,7 +350,7 @@ describe('alterações e construtor', () => {
   test('o resumo é para gente, e a comparação diz o que muda', () => {
     const d = doc({ nome: 'Gastos', comparar: 'periodo_anterior', se: { campo: 'direcao', op: 'igual', valor: 'PAGAR' }, grupos: [{ campo: 'parceiro' }], colunas: [{ id: 's', nome: 'Total', conta: 'soma', campo: 'valor' }], ordenar: [{ coluna: 's', sentido: 'decresce' }], limite: 5 });
     assert.deepEqual(resumirRelatorio(d, existe).map((l) => `${l.rotulo}: ${l.valor}`), [
-      'Nome: Gastos', 'Dados: Contas, este mês', 'Compara com: o período anterior', 'Filtro: Pagar ou receber é PAGAR', 'Agrupa por: Parceiro', 'Colunas: Total', 'Ordem: Total, do maior para o menor', 'Mostra: só as 5 primeiras linhas; o total é de tudo',
+      'Nome: Gastos', 'Dados: Contas, este mês', 'Compara com: o período anterior', 'Filtro: Pagar ou receber é A pagar', 'Agrupa por: Parceiro', 'Colunas: Total', 'Ordem: Total, do maior para o menor', 'Mostra: só as 5 primeiras linhas; o total é de tudo',
     ]);
     assert.deepEqual(compararRelatorios(d, { ...d, nome: 'Outro', limite: null }).map((m) => [m.nivel, m.codigo]), [['livre', 'nome'], ['atencao', 'limite']]);
     const c = criarConstrutorDoRelatorio({ nomes: () => existe });
@@ -362,6 +368,12 @@ describe('os arquivos', () => {
     const tabela = lista([t('A; "B"', '1234.5'), t('C', '0.0345')]);
     assert.equal(escreverCsv(tabela, { locale: 'pt-BR' }), '\ufeffParceiro;Vencimento;Valor (BRL)\r\n"A; ""B""";10/06/2027;1234,50\r\nC;10/06/2027;0,0345\r\nTotal;;1234,5345\r\n');
     assert.equal(escreverCsv(tabela, { locale: 'en-US' }).split('\r\n')[1], '"A; ""B""",06/10/2027,1234.50');
+  });
+
+  test('D-PROD-777: a opção gravada em código sai com o nome dela', () => {
+    const tabela = lista([t('A', '1')], [{ id: 'd', campo: 'direcao' }, { id: 'p', campo: 'parceiro' }]);
+    assert.deepEqual(tabela.linhas[0].celulas, [{ t: 's', v: 'A pagar' }, { t: 's', v: 'A' }]);
+    assert.deepEqual([nomeDaOpcao('NAO_MAPEADA'), nomeDaOpcao('KG'), nomeDaOpcao('Teca')], ['Nao mapeada', 'KG', 'Teca']);
   });
 
   test('mês no jeito do idioma; contagem não finge ser dinheiro', () => {

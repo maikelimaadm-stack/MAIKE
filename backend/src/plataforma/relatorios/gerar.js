@@ -2,7 +2,8 @@
  * Relatório — do banco à tela. Só leitura, numa fotografia só da fazenda, com a permissão de quem ABRE relida a cada vez: o
  * relatório que outra pessoa montou nunca mostra mais do que esta pode ver.
  */
-import { periodoDeComparacao } from '../../../../compartilhado/plataforma/index.js';
+import { periodoDeComparacao, periodoDeComparacaoAteHoje } from '../../../../compartilhado/plataforma/index.js';
+import { dataDoPeriodo } from '../../../../compartilhado/plataforma/leitura.js';
 import { camposUsados, conferirRelatorio, montarRelatorio, paraQuemAbre } from '../../../../compartilhado/plataforma/relatorios/index.js';
 import { podeExportar } from '../catalogoDados/catalogoDados.js';
 import { lerFonte } from '../catalogoDados/leitorFonte.js';
@@ -59,9 +60,13 @@ export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajus
 
   const lido = await porta.emLeitura(pessoa, empresaId, async (/** @type {any} */ f) => {
     const periodo = doc.periodo ? porta.periodo(doc.periodo, f.hoje) : null;
-    const comparacao = periodo && doc.comparar ? periodoDeComparacao(periodo, doc.comparar) : null;
-    const ler = (/** @type {any} */ per) => lerFonte(fonte, { tx: f.tx, clienteId: pessoa.clienteId, empresaId: f.empresaId, hoje: f.hoje, campos, periodo: per, recorte: doc.recorte ?? {}, condicao: doc.se ?? null });
+    const ler = (/** @type {any} */ per) => lerFonte(fonte, { tx: f.tx, clienteId: pessoa.clienteId, empresaId: f.empresaId, hoje: f.hoje, campos, periodo: per && { ...per, ...(doc.periodo.campo ? { campo: doc.periodo.campo } : {}) }, recorte: doc.recorte ?? {}, condicao: doc.se ?? null });
     const linhas = await ler(periodo);
+    // Período que ainda corre compara com o mesmo trecho de antes, como os indicadores. O que já traz registro para a frente
+    // (vencimento, prazo) compara inteiro: o resto do período também já está escrito.
+    const data = dataDoPeriodo(fonte, doc.periodo);
+    const inteiro = doc.periodo?.tipo === 'proximos_dias' || Boolean(data?.adiante) || linhas.some((/** @type {any} */ l) => l[data?.id] > f.hoje);
+    const comparacao = periodo && doc.comparar ? (inteiro ? periodoDeComparacao(periodo, doc.comparar) : periodoDeComparacaoAteHoje(periodo, f.hoje, doc.comparar)) : null;
     const anteriores = comparacao ? await ler(comparacao) : null;
     const oficiais = doc.indicadores.length ? (await calcularIndicadores({
       ...f, catalogo, indicadores, clienteId: pessoa.clienteId, permite: pessoa.permite, casasDaMoeda: porta.casasDaMoeda,

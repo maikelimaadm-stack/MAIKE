@@ -70,7 +70,7 @@ export const lerSituacoes = async ({ doc, existe, porta, pessoa, f, fatos = [], 
   if (registros && !registros.length) return tudo([]);
   const linhas = await lerFonte(fonte, {
     tx: f.tx, clienteId: pessoa.clienteId, empresaId: f.empresaId, hoje, registros, com_id: Boolean(fonte.modelo),
-    campos: [...camposDaFonteUsados(doc, existe), ...(fonte.chave ?? [])], periodo: olhar.periodo ? porta.periodo(olhar.periodo, hoje) : null, recorte: olhar.recorte ?? {},
+    campos: [...camposDaFonteUsados(doc, existe), ...(fonte.chave ?? [])], periodo: olhar.periodo ? { ...porta.periodo(olhar.periodo, hoje), ...(olhar.periodo.campo ? { campo: olhar.periodo.campo } : {}) } : null, recorte: olhar.recorte ?? {},
     condicao: olhar.agrupar ? null : doc.se ?? null,
   });
   if (!registros) return tudo(achar(linhas));

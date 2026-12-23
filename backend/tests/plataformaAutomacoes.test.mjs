@@ -510,6 +510,7 @@ describe('montar e acompanhar', () => {
       { op: 'avisar', aviso: { ...AVISO, titulo: 'Abastecimentos do dia', texto: '{bem}: {quantidade}' } },
     ));
     assert.equal(typeof comPassado.simulacao.historico.avisos, 'number');
+    assert.ok(comPassado.simulacao.avisos.some((a) => a.includes('às 7h o dia mal começou')), 'de manhã, "hoje" ainda está quase vazio (D-PROD-777)');
     const errada = await simular({ ...saldoAbaixo(1), se: { campo: 'nao_ha', op: 'igual', valor: '1' } });
     assert.deepEqual([errada.ok, errada.simulacao], [false, null]);
     assert.deepEqual([await prisma().automacao.count(), await prisma().avisoInterno.count()], [0, 0]);

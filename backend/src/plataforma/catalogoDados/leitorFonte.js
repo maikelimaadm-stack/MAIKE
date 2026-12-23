@@ -6,7 +6,7 @@
  * Passou do teto de linhas → recusa com o motivo; nunca um total pela metade.
  */
 import { ErroPlataforma, compilarCondicao, compilarFormula, ehNumerico, somarDias } from '../../../../compartilhado/plataforma/index.js';
-import { camposDoMotor, citadosPor } from './catalogoDados.js';
+import { camposDoMotor, citadosPor, datasDaFonte } from './catalogoDados.js';
 
 export const LIMITE_LINHAS = 50_000;
 const PAGINA = 2_000;
@@ -72,9 +72,9 @@ const cortesDoBanco = (condicao, campos, hoje) => {
  * Lê as linhas de uma fonte.
  * @param {Fonte} fonte
  * @param {{
- *   tx: any, clienteId: string, empresaId: string, campos: Iterable<string>, periodo?: { de: string|null, ate: string }|null,
+ *   tx: any, clienteId: string, empresaId: string, campos: Iterable<string>, periodo?: { de: string|null, ate: string, campo?: string }|null,
  *   recorte?: Record<string, string>, condicao?: any, hoje?: string, limite?: number, registros?: string[]|null, com_id?: boolean,
- * }} pedido  `periodo.de` nulo = desde o começo; `registros`: só estes; `com_id`: a linha leva `_id`, o id do registro
+ * }} pedido  `periodo.de` nulo = desde o começo; `periodo.campo`: outra data da fonte; `registros`: só estes; `com_id`: a linha leva `_id`, o id do registro
  * @returns {Promise<Array<Record<string, any>>>}
  */
 export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, periodo = null, recorte = {}, condicao = null, hoje, limite = LIMITE_LINHAS, registros = null, com_id = false }) => {
@@ -85,7 +85,8 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
     if (!c) throw new ErroPlataforma('CAMPO_DESCONHECIDO', `campo desconhecido em ${fonte.id}: ${id}`);
     return c;
   };
-  if (periodo && !fonte.data) throw new ErroPlataforma('PERIODO_INVALIDO', `${fonte.id} não tem período`);
+  const dataDoPeriodo = periodo?.campo ?? fonte.data;
+  if (periodo && (!dataDoPeriodo || !datasDaFonte(fonte).includes(dataDoPeriodo))) throw new ErroPlataforma('PERIODO_INVALIDO', `${fonte.id} não tem período${periodo.campo ? ` por ${periodo.campo}` : ''}`);
   if (registros && fonte.ler) throw new ErroPlataforma('REGISTRO_NAO_ACEITO', `${fonte.id} não tem registros próprios`);
   for (const id of Object.keys(recorte)) if (!exigir(id).cadastro) throw new ErroPlataforma('CAMPO_DESCONHECIDO', `${fonte.id} não recorta por ${id}`);
 
@@ -99,7 +100,7 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
     if (c.busca) incluir(c.busca.por);
     if (c.conta) citadosPor(c.conta).forEach(incluir);
   };
-  for (const id of [...campos, ...citadosPor(condicao), ...Object.keys(recorte), ...(fonte.data ? [fonte.data] : [])]) incluir(id);
+  for (const id of [...campos, ...citadosPor(condicao), ...Object.keys(recorte), ...(dataDoPeriodo ? [dataDoPeriodo] : [])]) incluir(id);
   const lidos = [...ler].map(exigir);
   const doMotor = camposDoMotor(fonte.campos);
   // Conta inteira, sem arredondar linha a linha: `casas` é de quem mostra, e o total bate com o da tela oficial.
@@ -134,7 +135,7 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
   const naLinha = (r, partes) => partes.reduce((o, p) => o?.[p], r);
   const deBusca = lidos.filter((c) => c.busca).map((c) => ({ campo: c, ...(/** @type {NonNullable<CampoDaFonte['busca']>} */ (c.busca)), achados: new Map() }));
 
-  const colunaDoPeriodo = fonte.data ? /** @type {string} */ (exigir(fonte.data).caminho) : '';
+  const colunaDoPeriodo = dataDoPeriodo ? /** @type {string} */ (exigir(dataDoPeriodo).caminho) : '';
   const where = {
     AND: [
       { cliente_id: clienteId, empresa_id: empresaId, ...(registros ? { id: { in: registros } } : {}) },

@@ -164,7 +164,7 @@ describe('automação com condição', () => {
     const l = linhas(acao);
     assert.equal(l.Quando, 'todo dia, às 07h');
     assert.match(l['O que olha'], /Contas a pagar e a receber.*próximos 3 dias/);
-    assert.match(l.Se, /PAGAR.*maior que 100/);
+    assert.match(l.Se, /A pagar.*maior que 100/);
     assert.match(l.Avisa, /Contas que vencem, para quem pode ver os dados.*prioridade alta/);
     assert.match(l['Texto do aviso'], /^\[.+\]: \[.+\]$/);
     assert.ok(l['Se rodasse agora'], JSON.stringify(l));

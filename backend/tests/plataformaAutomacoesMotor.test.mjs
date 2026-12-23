@@ -91,6 +91,24 @@ describe('conferência', () => {
     const doFato = (fato) => montar({ op: 'quando_acontecer', fatos: [fato] }, { op: 'olhar_dados', fonte: 'financeiro.titulos', so_do_fato: true }, { op: 'definir_condicao', condicao: { campo: 'saldo', op: 'maior', valor: '1000' } }, { op: 'avisar', aviso: AVISO });
     assert.deepEqual(codigos(doFato('financeiro.criado')), []);
     assert.deepEqual(codigos(doFato('estoque.saida')), ['so_do_fato']);
+    // D-PROD-777: o registro cancelado já não está na lista; olhar só ele nunca acharia nada.
+    const comCancelar = { existe: { ...existe, fatos: { ...existe.fatos, 'financeiro.cancelado': { nome: 'Uma conta foi cancelada.', modulo: 'financeiro', registro: 'TituloFinanceiro', desfaz: true } } } };
+    const { problemas } = conferirAutomacao(doFato('financeiro.cancelado'), comCancelar);
+    assert.deepEqual(problemas.map((p) => p.codigo), ['so_do_fato']);
+    assert.match(problemas[0].mensagem, /sai de "Contas"/);
+    assert.deepEqual(codigos({ ...doFato('financeiro.criado'), quando: { tipo: 'fato', fatos: ['financeiro.criado', 'financeiro.cancelado'] } }, comCancelar), [], 'junto de um que acha, continua valendo');
+  });
+
+  test('D-PROD-777: o período por outra data da lista, e a lista que aceita ficar sem período', () => {
+    const comDatas = (mais) => ({ existe: { ...existe, fontes: { ...existe.fontes, 'financeiro.titulos': { ...TITULOS, campos: [...TITULOS.campos, { id: 'emissao', nome: 'Emissão', tipo: 'data' }], datas: ['vencimento', 'emissao'], ...mais } } } });
+    const por = (campo) => ({ ...contas(), olhar: { fonte: 'financeiro.titulos', periodo: { tipo: 'mes_atual', campo } } });
+    assert.deepEqual(codigos(por('emissao'), comDatas()), []);
+    assert.deepEqual(conferirAutomacao(por('saldo'), comDatas()).problemas.map((p) => p.caminho), ['olhar.periodo.campo']);
+    assert.equal(conferirAutomacao(por(7), comDatas()).guardavel, false);
+    assert.ok(resumirAutomacao(por('emissao'), comDatas().existe).some((l) => l.valor === 'Contas, este mês, por Emissão'));
+    const semPeriodo = { ...contas(), olhar: { fonte: 'financeiro.titulos' } };
+    assert.deepEqual([codigos(semPeriodo, comDatas()), codigos(semPeriodo, comDatas({ periodo_livre: true }))], [['periodo'], []]);
+    assert.deepEqual(codigos({ ...por(undefined), se: null }, comDatas({ natureza: 'cadastro', periodo_livre: true })), [], 'com período, a condição é livre');
   });
 
   test('proposta: campos da operação conferidos, sem aceitar o que não existe', () => {
@@ -219,7 +237,7 @@ describe('para quem monta', () => {
     const r = Object.fromEntries(resumirAutomacao(doc, existe).map((l) => [l.rotulo, l.valor]));
     assert.equal(r.Quando, 'segunda e sexta, às 07h');
     assert.equal(r['O que olha'], 'Contas, próximos 3 dias');
-    assert.equal(r.Se, 'Pagar ou receber é PAGAR e (Falta pagar maior que 100 ou Vencimento menor que hoje mais 3 dias)');
+    assert.equal(r.Se, 'Pagar ou receber é A pagar e (Falta pagar maior que 100 ou Vencimento menor que hoje mais 3 dias)');
     assert.equal(r.Repete, 'uma vez; de novo só se parar e voltar');
     for (const d of [saldoBaixo(), automacaoVazia('x')]) assert.ok(resumirAutomacao(d, existe).every((l) => typeof l.valor === 'string' && !l.valor.includes('undefined')));
   });

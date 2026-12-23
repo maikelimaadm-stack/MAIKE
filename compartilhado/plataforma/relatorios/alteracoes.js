@@ -13,6 +13,8 @@ const semColuna = (/** @type {any} */ d, /** @type {string[]} */ ids) => { d.ord
 export const OPERACOES_DO_RELATORIO = Object.freeze({
   escolher_dados: (d, a) => {
     if (d.fonte !== a.fonte) Object.assign(d, { se: null, recorte: {}, grupos: [], colunas: [], ordenar: [], subtotais: false });
+    // A data escolhida era da outra lista.
+    if (d.fonte !== a.fonte && d.periodo?.campo) { const { campo: _sai, ...periodo } = d.periodo; d.periodo = periodo; }
     d.fonte = a.fonte;
   },
   definir_periodo: (d, a) => { d.periodo = a.periodo ?? null; d.comparar = a.comparar ?? null; },
@@ -49,7 +51,7 @@ export const OPERACOES_DO_RELATORIO = Object.freeze({
 export const ALTERACOES_DO_RELATORIO = Object.freeze([
   { op: 'definir_dados', descricao: 'Muda nome e descrição', exemplo: { dados: { nome: 'Gastos por fornecedor', descricao: 'O que foi pago no mês' } } },
   { op: 'escolher_dados', descricao: 'Escolhe a lista de dados. Trocar de lista apaga filtro, grupos, colunas e ordem', exemplo: { fonte: 'financeiro.titulos' } },
-  { op: 'definir_periodo', descricao: 'O período (nulo tira) e, se quiser, com que período comparar: periodo_anterior ou mesmo_periodo_ano_anterior', exemplo: { periodo: { tipo: 'mes_ate_hoje' }, comparar: 'periodo_anterior' } },
+  { op: 'definir_periodo', descricao: 'O período (nulo tira; `campo` escolhe outra data da lista, como a emissão no lugar do vencimento) e, se quiser, com que período comparar: periodo_anterior ou mesmo_periodo_ano_anterior', exemplo: { periodo: { tipo: 'mes_ate_hoje' }, comparar: 'periodo_anterior' } },
   { op: 'recortar', descricao: 'Só os registros de um cadastro (o id dele)', exemplo: { recorte: { bem_id: 'id-do-bem' } } },
   { op: 'definir_condicao', descricao: 'O filtro: regras { campo, op, valor } em grupos e, ou, nao; nulo tira', exemplo: { condicao: { campo: 'direcao', op: 'igual', valor: 'PAGAR' } } },
   { op: 'agrupar', descricao: 'Uma linha por grupo; data aceita por dia, mes ou ano. Lista vazia volta a uma linha por registro', exemplo: { grupos: [{ campo: 'parceiro' }, { campo: 'vencimento', por: 'mes' }] } },

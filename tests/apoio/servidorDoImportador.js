@@ -86,6 +86,7 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
       destinos: () => new Map([['produtos', DESTINO]]), operacao: () => ({}), banco, documentos: [], abrirZip: () => { throw new Error('os testes da tela usam CSV'); },
       bytes: (/** @type {string} */ b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0)), digestDoArquivo: (/** @type {Uint8Array} */ b) => impressao([...b]), digest: impressao,
       contexto: async () => ({ listas, documentos: [], moeda: 'BRL', hoje: new Date().toISOString().slice(0, 10), ultimo_dia: new Date().toISOString().slice(0, 10) }),
+      diaNaFazenda: async (/** @type {any} */ _p, /** @type {any} */ _e, /** @type {Date} */ i) => i.toISOString().slice(0, 10),
       existentes: async () => { const m = new Map(); for (const p of cadastro) for (const k of mesmo(p)) m.set(k.chave, [...(m.get(k.chave) ?? []), { id: p.id, rotulo: `nº ${p.numero}` }]); return m; },
       gravados: async () => [], ensaiar: async () => ({ status: 201, mensagem: null, campo: null }), gravarLinha: async (/** @type {any} */ _op, /** @type {any} */ { corpo }) => rota.gravar(corpo),
     },

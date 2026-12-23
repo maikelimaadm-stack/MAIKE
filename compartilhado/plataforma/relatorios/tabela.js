@@ -5,6 +5,7 @@
 import { ehNumerico } from '../index.js';
 import { grandezaDoCampo } from '../campos.js';
 import { unidadeCanonica } from '../grandezas.js';
+import { nomeDaOpcao } from '../opcoes.js';
 
 /** @typedef {{ t: 'n', v: string, casas: number } | { t: 'd', v: string } | { t: 's', v: string } | null} Celula */
 /** @typedef {{ cabecalho: string[], linhas: Array<{ destaque: boolean, celulas: Celula[] }> }} Tabela */
@@ -55,7 +56,7 @@ export const tabelaDoRelatorio = ({ colunas, linhas, total }, { casasDaMoeda, mo
     if (c.tipo === 'data' && String(v).length === 10) return /** @type {Celula} */ ({ t: 'd', v });
     if (c.tipo === 'data') return texto(String(v).length === 7 ? mes.format(new Date(`${v}-01T00:00:00Z`)) : String(v));
     if (c.tipo === 'booleano') return texto(v ? 'sim' : 'não');
-    return texto(c.tipo === 'instante' ? instante(v) : String(v));
+    return texto(c.tipo === 'instante' ? instante(v) : c.tipo === 'opcao' ? nomeDaOpcao(v, /** @type {any} */ (c)) : String(v));
   };
   const NOME = { linha: null, subtotal: 'Subtotal', total: 'Total' };
   return {

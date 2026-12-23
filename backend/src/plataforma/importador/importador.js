@@ -113,6 +113,7 @@ export const criarImportador = (porta) => {
       const nomeDaAba = (/** @type {number|null} */ n) => lida.abas[n ?? 0]?.nome ?? '';
       const variasAbas = lida.abas.filter((a) => a.linhas.length).length > 1;
       const antes = await base.banco.jaImportado(pessoa, { empresa_id: empresaId, destino: d.id, arquivo_digest: digest });
+      const diasDeAntes = await Promise.all(antes.map((x) => (x.confirmado_em ? base.diaNaFazenda(pessoa, empresaId, x.confirmado_em) : null)));
       const id = await base.banco.criar(contexto, {
         operationId, separador,
         limite: {
@@ -125,7 +126,7 @@ export const criarImportador = (porta) => {
           avisos: [
             ...lida.avisos,
             ...lida.abas.filter((a) => a.ocultas?.length).map((a) => `a aba "${a.nome}" tem linhas ocultas na planilha, e elas entram na importação: ${numeros(a.ocultas ?? [])}`),
-            ...antes.map((x) => `${variasAbas ? `a aba "${nomeDaAba(x.aba)}" deste mesmo arquivo já foi importada` : 'este mesmo arquivo já foi importado'} em ${iso(x.confirmado_em)?.slice(0, 10).split('-').reverse().join('/')}`),
+            ...antes.map((x, n) => `${variasAbas ? `a aba "${nomeDaAba(x.aba)}" deste mesmo arquivo já foi importada` : 'este mesmo arquivo já foi importado'} em ${diasDeAntes[n]?.split('-').reverse().join('/')}`),
           ],
         },
         linhas: lida.abas.flatMap((a, aba) => a.linhas.map((l) => ({ aba, numero: l.numero, celulas: l.celulas }))),
@@ -175,7 +176,7 @@ export const criarImportador = (porta) => {
       const simulacao = { por_situacao: contagem, nao_cadastrados: faltando, ensaio, avisos };
       const digest = base.digest({ arquivo: i.arquivo_digest, aba: i.aba, cabecalho: i.cabecalho, correspondencia: i.correspondencia, vez: i.simulacoes + 1, corpos: linhas.map((l) => [l.numero, l.situacao, l.corpo]) });
       const ok = await base.banco.guardarSimulacao(contexto, i, { digest, simulacao, linhas: linhas.map((l) => ({ id: por.get(l.numero).id, situacao: l.situacao, corpo: l.situacao === 'PRONTA' ? l.corpo : null, motivos: l.motivos, avisos: l.avisos })) });
-      if (!ok) throw recusa('IMPORTACAO_MUDOU', 'a importação mudou enquanto era conferida; simule de novo', null, { especie: 'conflito' });
+      if (!ok) throw recusa('IMPORTACAO_MUDOU', 'a importação mudou enquanto era conferida; confira de novo', null, { especie: 'conflito' });
       return { importacao: await publica(await base.banco.abrir(pessoa, id)) };
     },
 

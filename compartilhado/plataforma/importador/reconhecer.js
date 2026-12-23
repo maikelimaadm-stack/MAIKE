@@ -89,7 +89,7 @@ export const descreverColuna = (celulas, documentos = []) => {
     tipo, cheias, exemplos, distintos: distintos.size,
     // Só "1" repetido pode ser número de lote; "1" e "0" são sim e não.
     sim_ou_nao: cheias > 0 && logicas / cheias >= 0.8 && !(tipo === 'numero' && distintos.size === 1),
-    data: tipo === 'data' ? formatoDaColuna(celulas, pistaDaData) : null,
+    data: tipos.data ? formatoDaColuna(celulas, pistaDaData) : null,
     numero: numerico ? formatoDaColuna(celulas, pistaDoNumero) : null,
   };
 };

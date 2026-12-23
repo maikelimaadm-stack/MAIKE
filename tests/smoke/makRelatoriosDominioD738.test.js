@@ -5,6 +5,8 @@ import { agruparPor, camposDeColuna, contasDa, daParaComparar, escolherDados, gr
 import { PRONTOS, documentoPronto, prontosQueServem } from '@/domain/makRelatorios/prontos';
 import { linhasDosRelatorios } from '@/domain/makRelatorios/lista';
 import { celulaNaTela, colunasNaTela, indicadorNaTela, sentidoDaVariacao, valorNaTela } from '@/domain/makRelatorios/valores';
+import { nomeDaOpcao } from '@/domain/makAutomacoes/palavras';
+import { OPCOES_COM_NOME, nomeDaOpcao as nomeNoServidor } from '../../compartilhado/plataforma/opcoes.js';
 import { aplicarNoRelatorio, conferirRelatorio, montarRelatorio, relatorioVazio } from '../../compartilhado/plataforma/relatorios/index.js';
 
 const existe = /** @type {any} */ (EXISTE);
@@ -124,4 +126,9 @@ describe('os valores', () => {
     expect([indicadorNaTela({ valor: '0.40', unidade: '%', casas: 2 }), indicadorNaTela({ valor: '38', unidade: 'cab', casas: 0 }), indicadorNaTela({ valor: null })]).toEqual(['0,4%', '38', '']);
     expect([sentidoDaVariacao('patrimonio.custo_combustivel', '2.0'), sentidoDaVariacao('rebanho.nascimentos', '2.0'), sentidoDaVariacao('financeiro.pago', '2.0'), sentidoDaVariacao('rebanho.mortes', '0')]).toEqual(['ruim', 'bom', null, null]);
   });
+});
+
+it('o arquivo, o aviso e a tela dão o mesmo nome à opção gravada em código (D-PROD-777)', () => {
+  const codigos = new Set([...OPCOES_COM_NOME, 'NAO_MAPEADA', 'KG', ...Object.values(existe.fontes).flatMap((f) => f.campos.flatMap((c) => c.opcoes ?? []))]);
+  for (const c of codigos) expect([c, nomeNoServidor(c)]).toEqual([c, nomeDaOpcao(c)]);
 });

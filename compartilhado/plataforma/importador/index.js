@@ -14,6 +14,8 @@ export { FORMATOS_DE_DATA, FORMATOS_DE_NUMERO, TIPOS_DE_CAMPO, listaDeNomes } fr
 export { acharCabecalho, acharModelo, lerColunas, paraModelo, sugerirCorrespondencia } from './reconhecer.js';
 export { avisosDaSimulacao, conferirCorrespondencia, conferirLinhas, repeticoes, semForca } from './conferir.js';
 
+/** Texto de verdade: sem os caracteres de controle que todo arquivo binário tem, e que não é PDF. @param {Uint8Array} b */
+const soTexto = (b) => !comeca(b, [0x25, 0x50, 0x44, 0x46]) && (comeca(b, [0xff, 0xfe]) || comeca(b, [0xfe, 0xff]) || !b.subarray(0, 4096).some((x) => x < 9 || (x > 13 && x < 32)));
 const comeca = (/** @type {Uint8Array} */ b, /** @type {number[]} */ marca) => marca.every((x, i) => b[i] === x);
 /** @typedef {{ limites: typeof LIMITES, separador?: string|null, abrirZip: (bytes: Uint8Array) => (nome: string) => string|null }} ComoLer */
 /** @type {ReadonlyArray<{ id: string, extensoes: readonly string[], reconhece: (b: Uint8Array) => boolean, ler: (b: Uint8Array, o: ComoLer) => { abas: import('./xlsx.js').Aba[], avisos: string[], separador?: string } }>} */
@@ -29,7 +31,9 @@ export const lerPlanilha = (bytes, nome, o) => {
   if (comeca(bytes, [0xd0, 0xcf, 0x11, 0xe0])) throw new ErroPlataforma('ARQUIVO_NAO_LIDO', 'a planilha é do formato antigo (.xls) ou tem senha; salve como .xlsx, sem senha', 'arquivo');
   const extensao = /\.([a-z0-9]{1,5})$/i.exec(nome.trim())?.[1].toLowerCase() ?? '';
   const formato = FORMATOS.find((f) => f.reconhece(bytes));
-  if (!formato?.extensoes.includes(extensao)) throw new ErroPlataforma('ARQUIVO_NAO_LIDO', `envie uma planilha ${FORMATOS.map((f) => f.id.toUpperCase()).join(' ou ')}; o conteúdo e a extensão do arquivo precisam combinar`, 'arquivo');
+  // Nome sem extensão ("planilha", "a.xlsx (1)") é comum no que chega pelo celular: aí só o conteúdo decide.
+  const serve = extensao ? formato?.extensoes.includes(extensao) : formato && (formato.id !== 'csv' || soTexto(bytes));
+  if (!formato || !serve) throw new ErroPlataforma('ARQUIVO_NAO_LIDO', `envie uma planilha ${FORMATOS.map((f) => f.id.toUpperCase()).join(' ou ')}; o conteúdo e a extensão do arquivo precisam combinar`, 'arquivo');
   const lido = formato.ler(bytes, o);
   if (!lido.abas.some((a) => a.linhas.length)) throw new ErroPlataforma('ARQUIVO_VAZIO', 'a planilha não tem nenhuma linha preenchida', 'arquivo');
   return { formato: formato.id, abas: lido.abas, avisos: lido.avisos, separador: lido.separador ?? null };

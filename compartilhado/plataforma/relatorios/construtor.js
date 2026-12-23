@@ -21,7 +21,7 @@ export const resumirRelatorio = (d, nomes) => {
   const recorte = Object.keys(d.recorte ?? {}).map((k) => fonte?.campos.find((c) => c.id === k)?.nome ?? k);
   return [
     { rotulo: 'Nome', valor: String(d.nome ?? '') },
-    { rotulo: 'Dados', valor: [fonte?.nome ?? d.fonte ?? 'ainda não escolhidos', periodoEmPalavras(d.periodo)].filter(Boolean).join(', ') },
+    { rotulo: 'Dados', valor: [fonte?.nome ?? d.fonte ?? 'ainda não escolhidos', periodoEmPalavras(d.periodo, fonte)].filter(Boolean).join(', ') },
     ...(d.comparar ? [{ rotulo: 'Compara com', valor: d.comparar === 'periodo_anterior' ? 'o período anterior' : 'o mesmo período do ano anterior' }] : []),
     ...(recorte.length ? [{ rotulo: 'Só de', valor: lista(recorte) }] : []),
     ...(d.se ? [{ rotulo: 'Filtro', valor: condicaoEmPalavras(d.se, fonte?.campos ?? []) }] : []),
@@ -35,7 +35,7 @@ export const resumirRelatorio = (d, nomes) => {
 
 /** O que esta pessoa pode citar. @param {{ existe: OQueExiste }} contexto */
 export const vocabularioDoRelatorio = ({ existe }) => ({
-  dados: dadosParaMontar(existe).map((f) => ({ ...f, pede_periodo: existe.fontes[f.id].natureza === 'fato' })),
+  dados: dadosParaMontar(existe).map((f) => ({ ...f, pede_periodo: existe.fontes[f.id].natureza === 'fato' && !existe.fontes[f.id].periodo_livre })),
   indicadores: indicadoresParaMontar(existe),
   operadores: operadoresParaMontar(),
   contas: Object.fromEntries(['texto', 'inteiro', 'decimal', 'data'].map((t) => [t, agregacoesDoTipo(t)])),

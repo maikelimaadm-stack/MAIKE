@@ -3,9 +3,10 @@
  * de fatos. A lista é montada por pessoa, com a permissão dela no módulo e nos campos, relida a cada vez; só entram a
  * versão publicada para todos e os registros reais, nunca os de teste. SOMENTE LEITURA.
  */
-import { EVENTOS_DO_STUDIO, assinaturaDoIndice, fonteDoModulo, indiceDoRegistro, linhaDaFonte } from '../../../../compartilhado/makStudio/index.js';
+import { EVENTOS_DO_STUDIO, assinaturaDoIndice, diaDoRegistro, fonteDoModulo, indiceDoRegistro, linhaDaFonte } from '../../../../compartilhado/makStudio/index.js';
 import { ENTIDADE_DO_REGISTRO, recebe } from '../../../../compartilhado/makStudio/servico/index.js';
 import { somarDias } from '../../../../compartilhado/plataforma/index.js';
+import { normalizarFusoIana } from '../../modules/rebanhoLedger/rebanhoLedgerTempo.js';
 import { CATALOGO } from '../../catalogoSistema/catalogoSistema.js';
 import { ATRASO_PADRAO_SEGUNDOS, LIMITE_MAXIMO, LIMITE_PADRAO, codificarCursor, decodificarCursor } from '../../centralEventos/centralEventos.js';
 import { lerAcesso } from './acesso.js';
@@ -52,12 +53,16 @@ export const fontesDoStudio = async (tx, contexto, empresaId) => {
   return modulos.map((/** @type {any} */ m) => {
     const grupos = acesso.gruposDoModulo(m.id);
     const fonte = /** @type {any} */ (fonteDoModulo(m, grupos, CADASTROS));
-    const daData = fonte.data;
-    const noIndice = daData && m.documento.campos.some((/** @type {any} */ c) => c.id === daData && (c.filtro === true || c.ordenavel === true));
     /** @param {import('../catalogoDados/contratoFonte.js').PedidoDeLeitura} pedido */
     const ler = async ({ tx: db, clienteId, empresaId: fazenda, periodo, recorte, limite }) => {
       if (clienteId !== acesso.clienteId || fazenda !== empresaId) throw new Error('fonte do MAK Studio lida fora do cliente ou da fazenda em que foi montada');
+      const daData = periodo?.campo ?? fonte.data;
+      const noIndice = m.documento.campos.some((/** @type {any} */ c) => c.id === daData && c.tipo === 'data' && (c.filtro === true || c.ordenavel === true));
       const ate = periodo && somarDias(periodo.ate, 1);
+      const fuso = normalizarFusoIana((await db.empresa.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: fazenda } }, select: { fuso_horario: true } }))?.fuso_horario) || 'UTC';
+      // Um formatador só para a leitura inteira: criar um por linha custa mais que o banco.
+      const relogio = new Intl.DateTimeFormat('en-CA', { timeZone: fuso, numberingSystem: 'latn', calendar: 'gregory', year: 'numeric', month: '2-digit', day: '2-digit' });
+      const diaDe = (/** @type {string} */ v) => relogio.format(new Date(v));
       const recortes = Object.entries(recorte);
       // Enquanto o índice de uma versão nova não fica pronto, quem confere é o próprio registro: mais lento, mas não falta nenhum.
       const semIndice = ((periodo && noIndice) || recortes.length > 0) && (await indiceAtrasado(db, clienteId, m));
@@ -75,13 +80,13 @@ export const fontesDoStudio = async (tx, contexto, empresaId) => {
           where, select: { id: true, numero: true, situacao: true, valores: true, criado_em: true, alterado_em: true }, orderBy: { id: 'asc' }, take: PAGINA, ...(depois ? { cursor: { id: depois }, skip: 1 } : {}),
         });
         for (const r of pagina) {
-          const dia = daData ? r.valores[daData] : null;
+          const dia = periodo ? diaDoRegistro(m.documento, r, daData, diaDe) : null;
           if (periodo && (!dia || dia >= ate || (periodo.de && dia < periodo.de))) continue;
           if (semIndice && recortes.length) {
             const doRegistro = indiceDoRegistro(m.documento, r.valores);
             if (!recortes.every(([campo_id, codigo]) => doRegistro.some((l) => l.campo_id === campo_id && l.codigo === codigo))) continue;
           }
-          linhas.push(linhaDaFonte(m.documento, { ...r, criado_em: r.criado_em.toISOString(), alterado_em: r.alterado_em.toISOString() }, grupos));
+          linhas.push(linhaDaFonte(m.documento, { ...r, criado_em: r.criado_em.toISOString(), alterado_em: r.alterado_em.toISOString() }, grupos, diaDe));
           if (linhas.length >= limite) return linhas;
         }
         if (pagina.length < PAGINA) return linhas;
