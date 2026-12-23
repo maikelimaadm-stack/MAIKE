@@ -118,7 +118,7 @@ export const criarExecutorConstrutor = (contexto, empresaId, { chamarRota = null
     lidas.set(operacao, achada);
     return achada;
   };
-  const ctxDe = async (/** @type {string | null} */ id = null, /** @type {{ dados?: string[], atual?: any }} */ extra = {}) => ({ contexto, empresaId, autorizacao: await aut(), id, ler, ...extra });
+  const ctxDe = async (/** @type {string | null} */ id = null, /** @type {{ dados?: string[], atual?: any, antes?: any }} */ extra = {}) => ({ contexto, empresaId, autorizacao: await aut(), id, ler, ...extra });
 
   /** @param {import('./contratoConstrutor.js').Construtor} c @param {boolean} alterando */
   const exigirPermissao = async (c, alterando) => {
@@ -194,7 +194,7 @@ export const criarExecutorConstrutor = (contexto, empresaId, { chamarRota = null
       if (naoServem) return devolver(naoServem);
       const r = alteracoes.length ? c.aplicar(partida, alteracoes, registro) : { ok: /** @type {const} */ (true), definicao: partida };
       if (r.ok !== true) return devolver(r.problemas);
-      const ctx = await ctxDe(id);
+      const ctx = await ctxDe(id, { antes: gravada ?? original });
       const { problemas } = await c.conferir(r.definicao, ctx);
       const barram = problemas.filter((p) => p.impede !== 'publicacao');
       if (barram.length) return devolver(barram);

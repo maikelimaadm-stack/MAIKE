@@ -15,6 +15,9 @@ import {
 } from '../../../../../compartilhado/makStudio/index.js';
 import { CATALOGO_DO_MAIKE } from '../../../../../compartilhado/makStudio/hospedeiro/maike.js';
 import { efeitoDeVerdade } from '../../../plataforma/porta/efeitosDoStudio.js';
+import { portaMaike } from '../../../plataforma/porta/portaMaike.js';
+import { NO_MODULO } from './cadastrosCitados.js';
+import { LEVA_NO_STUDIO, semSumirNada } from './oQueCadaUmaLeva.js';
 import { ligarConstrutor, mudancasDoResumo } from './contratoConstrutor.js';
 import { COMO_ESCREVER, COMO_ESCREVER_DO_MODULO, COMO_ESCREVER_O_APLICATIVO, EXTENSIVEIS, completarCom, normalizar } from './escritaDoStudio.js';
 import { campoEmPalavras, mudancasDoModulo, mudancasDosCampos, resumirModulo, semInternetNoAplicativo } from './studioEmPalavras.js';
@@ -121,7 +124,7 @@ export const comum = (peca, lerContexto = contexto) => {
   };
 };
 /** O mesmo, para quem tem campos, listas ou itens: acerta também o que depende da definição. @param {any} peca */
-const comCompletar = (peca) => { const c = comum(peca); return { ...c, completar: completarCom(c.aplicar) }; };
+const comCompletar = (peca) => { const c = comum(semSumirNada(peca, LEVA_NO_STUDIO)); return { ...c, completar: completarCom(c.aplicar) }; };
 const ONDE = Object.freeze(/** @type {Record<string, string>} */ ({ web: 'site', android: 'Android', ios: 'iPhone' }));
 /** Com o nome dos módulos e das telas no lugar dos códigos. @param {any} d @param {{ modulos: ReadonlyMap<string, { nome: string }> }} c @returns {Linha[]} */
 const resumirAplicativo = (d, { modulos }) => {
@@ -159,6 +162,18 @@ const semRepetirOsItens = (/** @type {readonly any[]} */ lista) => {
 const MODULO = Object.freeze({ ...CONSTRUTOR_DO_MODULO, alteracoes: semRepetirOsItens(CONSTRUTOR_DO_MODULO.alteracoes), vazia: () => CONSTRUTOR_DO_MODULO.vazia(''), conferir: conferirCom(CONSTRUTOR_DO_MODULO), vocabulario: vocabularioCom(CONSTRUTOR_DO_MODULO, true), simular: simularCom(CONSTRUTOR_DO_MODULO) });
 const APLICATIVO = Object.freeze({ ...CONSTRUTOR_DO_APLICATIVO, vazia: () => CONSTRUTOR_DO_APLICATIVO.vazia(''), conferir: conferirCom(CONSTRUTOR_DO_APLICATIVO), vocabulario: vocabularioCom(CONSTRUTOR_DO_APLICATIVO, false), simular: simularCom(CONSTRUTOR_DO_APLICATIVO) });
 
+/** @param {import('./contratoConstrutor.js').ContextoDoConstrutor} ctx */
+const quemLe = async (ctx) => ({ pessoa: await portaMaike.pessoaComModulos(ctx.contexto, ctx.empresaId), empresaId: ctx.empresaId });
+/** O cadastro que a definição cita aparece pelo nome, e tem de existir (D-PROD-831). @param {import('./contratoConstrutor.js').Construtor} c @returns {import('./contratoConstrutor.js').Construtor} */
+const lendoOsCadastros = (c) => Object.freeze({
+  ...c,
+  conferir: async (d, ctx) => {
+    const { problemas } = await c.conferir(d, ctx);
+    return { problemas: problemas.some((p) => p.impede !== 'publicacao') ? problemas : [...await NO_MODULO.naoAchados(d, await quemLe(ctx), ctx.antes), ...problemas] };
+  },
+  resumir: async (d, ctx) => c.resumir(await NO_MODULO.comOsNomes(d, await quemLe(ctx)), ctx),
+  ...(c.mudancas ? { mudancas: async (antes, depois, ctx) => { const quem = await quemLe(ctx); return /** @type {any} */ (c).mudancas(await NO_MODULO.comOsNomes(antes, quem), await NO_MODULO.comOsNomes(depois, quem), ctx); } } : {}),
+});
 /** Copiar é o mesmo que na tela (D-PROD-811). O campo que aponta para o próprio controle fica de fora: a cópia ainda não existe para ele apontar. @param {any} d @param {string} id */
 const copiarModulo = (d, id) => {
   const pecas = pecasDaCopia([{ chave: 'copia', id, documento: d }], copiaDe(d.nome));
@@ -166,10 +181,10 @@ const copiarModulo = (d, id) => {
   return { definicao: documento, fora: sobras.map((x) => x.nome), fica: 'o original não muda, e os lançamentos dele não vêm' };
 };
 /** @type {import('./contratoConstrutor.js').Construtor} */
-export const CONSTRUTOR_MODULO = ligarConstrutor(MODULO, {
+export const CONSTRUTOR_MODULO = lendoOsCadastros(ligarConstrutor(MODULO, {
   descricao: 'controle, cadastro, ficha ou checklist novo, com os campos, as contas e as regras que a pessoa quiser; funciona no computador e no celular, também sem internet.',
   ...comCompletar(CONSTRUTOR_DO_MODULO), resumir: resumirModulo, mudancas: mudancasDoModulo, atual: atualDoModulo, copiar: copiarModulo,
-});
+}));
 /** @type {import('./contratoConstrutor.js').Construtor} */
 export const CONSTRUTOR_APLICATIVO = ligarConstrutor(APLICATIVO, {
   descricao: 'junta módulos criados e telas do sistema num menu próprio, com atalhos.',
@@ -226,7 +241,7 @@ const EXTENSAO = Object.freeze({
   resumir: (/** @type {any} */ d) => [{ rotulo: 'Cadastro', valor: nomeDoCadastro(d.alvo) }, ...camposVivos(d).map((c) => ({ rotulo: String(c.rotulo ?? c.id), valor: campoEmPalavras(c, d.campos, d.grupos_acesso) }))],
 });
 /** @type {import('./contratoConstrutor.js').Construtor} */
-export const CONSTRUTOR_CAMPOS = ligarConstrutor(EXTENSAO, {
+export const CONSTRUTOR_CAMPOS = lendoOsCadastros(ligarConstrutor(EXTENSAO, {
   descricao: `campos novos num cadastro que o sistema já tem (${EXTENSIVEIS.map((c) => c.nome).join(', ')}), que passam a aparecer na ficha, na tabela e nos filtros.`,
   ...comCompletar(EXTENSAO),
   // Só há uma por cadastro: pedir campo em Produtos, com Produtos já aberto, é mudar a que existe.
@@ -236,4 +251,4 @@ export const CONSTRUTOR_CAMPOS = ligarConstrutor(EXTENSAO, {
   },
   mudancas: (antes, depois) => [...mudancasDosCampos(antes, depois), ...compararExtensoes(antes, depois).filter((m) => m.campo === null).map((m) => ({ rotulo: 'Também', valor: m.mensagem }))],
   atual: (d) => ({ cadastro: d.alvo, campos: d.campos }),
-});
+}));

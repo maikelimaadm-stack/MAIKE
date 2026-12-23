@@ -12,6 +12,8 @@ const PERIODOS = Object.freeze(/** @type {Record<string, string>} */ ({ hoje: 'h
 export const lista = (/** @type {any[]} */ v) => (v.length < 2 ? String(v[0] ?? '') : `${v.slice(0, -1).join(', ')} e ${v[v.length - 1]}`);
 
 const diaEmPalavras = (/** @type {any} */ d) => String(d).split('-').reverse().join('/');
+/** O dia e as casas de um valor, como se escreve; num texto, fica o que a pessoa pôs. */
+const comoSeEscreve = (/** @type {string} */ t, /** @type {string|undefined} */ tipo) => (/^\d{4}-\d{2}-\d{2}$/.test(t) ? diaEmPalavras(t) : /^-?\d+\.\d+$/.test(t) && !/^texto/.test(String(tipo)) ? t.replace('.', ',') : t);
 /** @param {any} p @param {OQueExiste['fontes'][string]|null} [fonte]  para dizer por qual data, quando a pessoa escolheu uma */
 export const periodoEmPalavras = (p, fonte = null) => (!p ? '' : p.campo ? `${periodoEmPalavras({ ...p, campo: undefined })}, por ${fonte?.campos.find((c) => c.id === p.campo)?.nome ?? p.campo}` : p.tipo === 'ultimos_dias' ? `últimos ${p.dias} dias` : p.tipo === 'proximos_dias' ? `próximos ${p.dias} dias` : p.tipo === 'intervalo' ? `de ${diaEmPalavras(p.de)} a ${diaEmPalavras(p.ate)}` : PERIODOS[p.tipo] ?? p.tipo);
 
@@ -30,7 +32,7 @@ export const condicaoEmPalavras = (c, campos, dentro = false) => {
   const nome = (/** @type {string} */ id) => campos.find((x) => x.id === id)?.nome ?? emTexto(id);
   const valor = (/** @type {any} */ v) => {
     if (v?.hoje) return !v.dias ? 'hoje' : v.dias > 0 ? `hoje mais ${v.dias} dias` : `hoje menos ${-v.dias} dias`;
-    return v?.campo ? nome(v.campo) : typeof v === 'boolean' ? (v ? 'sim' : 'não') : doCampo?.tipo === 'opcao' ? nomeDaOpcao(emTexto(v), doCampo) : emTexto(v);
+    return v?.campo ? nome(v.campo) : typeof v === 'boolean' ? (v ? 'sim' : 'não') : doCampo?.tipo === 'opcao' ? nomeDaOpcao(emTexto(v), doCampo) : comoSeEscreve(emTexto(v), doCampo?.tipo);
   };
   return [nome(c.campo), OPS[emTexto(c.op)] ?? emTexto(c.op), c.valor === undefined ? '' : Array.isArray(c.valor) ? lista(c.valor.map(valor)) : valor(c.valor)].filter(Boolean).join(' ');
 };
