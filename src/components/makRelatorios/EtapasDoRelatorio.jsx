@@ -1,0 +1,218 @@
+import React, { useState } from "react";
+import { DragDropContext, Draggable, Droppable } from "@hello-pangea/dnd";
+import B1ChaveRow from "@/components/cadastro/base1/B1ChaveRow";
+import B1Janela from "@/components/cadastro/base1/B1Janela";
+import B1Linha from "@/components/cadastro/base1/B1Linha";
+import { B1LinhaAcao } from "@/components/cadastro/base1/B1Linhas";
+import MenuSuspenso from "@/components/common/MenuSuspenso";
+import { useCelular } from "@/components/common/MobileSheet";
+import { CampoTexto } from "@/components/gestao/GestaoFormParts";
+import { NumeroDaRegra } from "@/components/makAutomacoes/CamposDaRegra";
+import { useCondicoes } from "@/components/makAutomacoes/Condicoes";
+import { Campos, Escolha, Etapa } from "@/components/makAutomacoes/PecasDaAutomacao";
+import { COMPARACOES, DatasDoPeriodo, Marca, opcoesDePeriodo } from "./PecasDoRelatorio";
+import { QUANTOS, REGISTRO, agruparPor, camposDeColuna, camposDeGrupo, contasDa, daParaComparar, escolherDados, grupoNovo, gruposVistos, incluirColuna, indicadoresQueCabem, moverColuna, mudarPeriodo, opcoesDeDados, opcoesDeOrdem, periodoDo, periodoDoTipo, renomearColuna, tirarColuna, trocarConta, verColuna } from "@/domain/makRelatorios/editor";
+import { nomeDaComparacao, nomeDaConta } from "@/domain/makRelatorios/palavras";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
+import { hojeNoFuso } from "@/lib/diaCivil";
+import { confirmar } from "@/lib/maikeConfirmar";
+import { t } from "@/lib/i18n";
+import { ehNumerico } from "../../../compartilhado/plataforma/index.js";
+import { LIMITES_RELATORIO, colunasDoRelatorio } from "../../../compartilhado/plataforma/relatorios/index.js";
+
+const Mais = ICONE_DA_ACAO.novo.web;
+const Tirar = ICONE_DA_ACAO.fechar.web;
+const Arrastar = ICONE_DO_CONTROLE.arrastar.web;
+const Seta = ICONE_DO_CONTROLE.setaAbaixo.web;
+/** @typedef {{ mesa: import("./useMesaDoRelatorio").MesaDoRelatorio }} PropsDaEtapa */
+/** @typedef {{ value: string, label: string }} Opcao */
+
+/** Uma escolha vazia também tem nome, e aparece com ele. */
+const NENHUM = "#nenhum";
+
+/** "+ alguma coisa", com a lista do que cabe. @param {{ rotulo: string, opcoes: readonly Opcao[], aoEscolher: (v: string) => void, testId: string }} props */
+const Incluir = ({ rotulo, opcoes, aoEscolher, testId }) => (
+  <MenuSuspenso className="mk-aut__mais" rotulo={rotulo} titulo={rotulo} alinhar="start" testId={testId} icone={<><Mais className="h-4 w-4" aria-hidden /> {rotulo}</>} menu={{ itens: opcoes.map((o) => ({ id: o.value, titulo: o.label })), aoEscolher }} />
+);
+
+/** De onde vêm as linhas. @param {PropsDaEtapa} props */
+export function EtapaDados({ mesa }) {
+  const { doc, existe, campos, mudar } = mesa;
+  const periodo = periodoDo(doc, existe);
+  const tipo = doc.periodo?.tipo ?? "";
+  const comDias = tipo === "ultimos_dias" || tipo === "proximos_dias";
+  const { naGrade, depois, janela } = useCondicoes({ condicao: doc.se, campos, onChange: (condicao) => mudar([{ op: "definir_condicao", condicao }]), testId: "relatorio-condicao" });
+  const recortes = Object.keys(doc.recorte ?? {});
+  const soDe = recortes.length ? <div className="mk-rel__grupos">{recortes.map((k) => <Marca key={k} nome={t("reports.soDeUm", "Só de um: {{nome}}", { nome: String(campos.find((c) => c.id === k)?.nome ?? k) })} tirar={() => mudar([{ op: "recortar", recorte: Object.fromEntries(Object.entries(doc.recorte).filter(([x]) => x !== k)) }])} />)}</div> : null;
+  const porPeriodo = (/** @type {any} */ p) => mudar(mudarPeriodo(doc, p, doc.comparar));
+  return (
+    <>
+      <Etapa numero={1} titulo={t("reports.dados", "Dados")} nota={t("reports.deOndeVem", "de onde vem")} testId="relatorio-dados" depois={<>{soDe}{depois}</>}>
+        <CampoTexto label={t("common.nome", "Nome")} value={doc.nome ?? ""} onChange={(nome) => mudar([{ op: "definir_dados", dados: { nome } }])} required keepCase maxLength={LIMITES_RELATORIO.nome} span={12} testId="relatorio-nome" />
+        <Escolha label={t("automation.olhar", "Olhar")} value={doc.fonte ?? ""} onChange={(v) => mudar(escolherDados(doc, existe, v))} required span={periodo.tem ? 4 : 12} options={[...(doc.fonte ? [] : [{ value: "", label: t("reports.escolha", "Escolha") }]), ...opcoesDeDados(existe)]} />
+        {periodo.tem ? <Escolha label={t("automation.periodo", "Período")} value={tipo || NENHUM} onChange={(v) => porPeriodo(periodoDoTipo(v === NENHUM ? "" : v, doc.periodo, hojeNoFuso(undefined)))} span={4} options={[...(periodo.livre ? [{ value: NENHUM, label: t("automation.semPeriodo", "Sem período") }] : []), ...opcoesDePeriodo(doc.periodo)]} /> : null}
+        {doc.periodo && daParaComparar(doc, existe) ? <Escolha label={t("reports.compararCom", "Comparar com")} value={doc.comparar ?? NENHUM} onChange={(v) => mudar(mudarPeriodo(doc, doc.periodo, v === NENHUM ? null : v))} span={4} options={[{ value: NENHUM, label: nomeDaComparacao(null) }, ...COMPARACOES.map((c) => ({ value: c, label: nomeDaComparacao(c) }))]} /> : null}
+        {comDias ? <NumeroDaRegra label={t("automation.dias", "Dias")} valor={String(doc.periodo.dias ?? "")} span={4} onChange={(v) => { if (Number(v) > 0) porPeriodo({ tipo, dias: Math.min(Number(v), 3660) }); }} /> : null}
+        {tipo === "intervalo" ? <DatasDoPeriodo periodo={doc.periodo} onChange={porPeriodo} span={4} /> : null}
+        {naGrade}
+      </Etapa>
+      {janela}
+    </>
+  );
+}
+
+const PARTES = /** @type {const} */ (["dia", "mes", "ano"]);
+const nomeDaParte = (/** @type {string} */ p) => ({ dia: () => t("reports.porDia", "por dia"), mes: () => t("reports.porMes", "por mês"), ano: () => t("reports.porAno", "por ano") })[p]?.() ?? p;
+
+/** Uma coluna no celular: o nome, a conta e o lugar. @param {{ mesa: PropsDaEtapa["mesa"], id: string, tirar: (id: string) => Promise<boolean>, aoFechar: () => void }} props */
+function JanelaDaColuna({ mesa, id, tirar, aoFechar }) {
+  const celular = useCelular();
+  const { doc, existe, mudar } = mesa;
+  const i = doc.colunas.findIndex((/** @type {any} */ c) => c.id === id);
+  const c = doc.colunas[i];
+  if (!c) return null;
+  const v = verColuna(doc, existe, c);
+  const mover = (/** @type {number} */ para) => <button type="button" className="tb-btn tb-btn-gray" disabled={!moverColuna(doc, id, para).length || para < 0 || para >= doc.colunas.length} onClick={() => mudar(moverColuna(doc, id, para))}>{para < i ? t("reports.subir", "Subir") : t("reports.descer", "Descer")}</button>;
+  return (
+    <B1Janela
+      aberto onFechar={aoFechar} titulo={v.campo} testId="relatorio-janela-coluna"
+      rodape={(
+        <>
+          <button type="button" className="tb-btn tb-btn-gray" onClick={() => void tirar(id).then((ok) => { if (ok) aoFechar(); })}>{t("automation.tirar", "Tirar")}</button>
+          <button type="button" className="tb-btn tb-btn-green" onClick={aoFechar}>{t("automation.pronto", "Pronto")}</button>
+        </>
+      )}
+    >
+      <Campos>
+        {v.editavel ? <Escolha label={t("reports.conta", "Conta")} value={v.conta || NENHUM} onChange={(x) => mudar(trocarConta(doc, existe, id, x === NENHUM ? "" : x))} span={12} options={contasDa(doc, existe, c).map((x) => ({ value: x || NENHUM, label: nomeDaConta(x) }))} /> : null}
+        <CampoTexto label={t("reports.tituloDaColuna", "Título")} value={c.nome ?? v.nome} onChange={(x) => mudar(renomearColuna(doc, id, x))} keepCase maxLength={LIMITES_RELATORIO.titulo} span={12} testId="relatorio-coluna-titulo" />
+      </Campos>
+      {celular ? <div className="mk-rel__mover">{mover(i - 1)}{mover(i + 1)}</div> : null}
+    </B1Janela>
+  );
+}
+
+/** As linhas e as colunas. @param {PropsDaEtapa} props */
+export function EtapaMostrar({ mesa }) {
+  const celular = useCelular();
+  const { doc, existe, mudar } = mesa;
+  const [aberta, setAberta] = useState(/** @type {string|null} */ (null));
+  const grupos = gruposVistos(doc, existe);
+  const paraJuntar = camposDeGrupo(doc, existe);
+  const nomeDoCampo = (/** @type {string} */ id) => mesa.campos.find((c) => c.id === id)?.nome ?? id;
+  const ehData = (/** @type {string} */ id) => mesa.campos.find((c) => c.id === id)?.tipo === "data";
+  const porGrupos = (/** @type {any[]} */ g) => mudar(agruparPor(doc, existe, g));
+  const porParte = (/** @type {number} */ i, /** @type {string} */ por) => porGrupos(grupos.map((g, n) => (n === i ? { campo: g.campo, por } : g)));
+  const paraIncluir = [...camposDeColuna(doc, existe), ...(doc.grupos.length ? [{ value: QUANTOS, label: t("reports.quantosRegistros", "Quantos registros") }] : [])];
+  const tirar = async (/** @type {string} */ id) => {
+    const { alteracoes, juntas } = tirarColuna(doc, existe, id);
+    if (juntas.length && !(await confirmar({ titulo: t("reports.tirarColunaPergunta", "Tirar esta coluna?"), descricao: t("reports.tirarColunaNota", "Saem junto as que dependem dela: {{nomes}}.", { nomes: juntas.join(", ") }), textoConfirmar: t("automation.tirar", "Tirar") }))) return false;
+    mudar(alteracoes);
+    return true;
+  };
+  const nota = t("reports.linhasEColunas", "as linhas e as colunas");
+  const titulo = t("reports.mostrar", "Mostrar");
+  const umaLinha = t("reports.umaLinhaPara", "Uma linha para cada");
+  const juntarMais = t("reports.juntarPorMais", "Juntar por mais um");
+  const coluna = t("reports.coluna", "Coluna");
+  if (!doc.fonte) return null;
+  if (celular) {
+    return (
+      <>
+        <Etapa numero={2} titulo={titulo} testId="relatorio-mostrar">
+          {grupos.length ? null : <Escolha label={umaLinha} value={REGISTRO} onChange={(v) => porGrupos([grupoNovo(doc, existe, v)])} span={12} options={[{ value: REGISTRO, label: t("reports.registro", "Registro") }, ...paraJuntar]} />}
+          {grupos.map((g, i) => (
+            <React.Fragment key={g.campo}>
+              <Escolha label={i ? t("reports.eParaCada", "E para cada") : umaLinha} value={g.campo} span={12} onChange={(v) => porGrupos(v === REGISTRO ? grupos.filter((_, n) => n !== i) : grupos.map((x, n) => (n === i ? grupoNovo(doc, existe, v) : x)))} options={[{ value: REGISTRO, label: grupos.length > 1 ? t("automation.tirar", "Tirar") : t("reports.registro", "Registro") }, { value: g.campo, label: nomeDoCampo(g.campo) }, ...paraJuntar]} />
+              {ehData(g.campo) ? <Escolha label={t("reports.juntarDatas", "Juntar as datas")} value={g.por ?? "dia"} span={12} onChange={(v) => porParte(i, v)} options={PARTES.map((p) => ({ value: p, label: nomeDaParte(p) }))} /> : null}
+            </React.Fragment>
+          ))}
+          {doc.colunas.map((/** @type {any} */ c) => { const v = verColuna(doc, existe, c); return <B1Linha key={c.id} rotulo={v.campo} valor={v.conta ? nomeDaConta(v.conta) : " "} seta="abrir" aoTocar={() => setAberta(c.id)} testId="relatorio-coluna" />; })}
+        </Etapa>
+        <div className="mk-aut__depois mk-rel__incluir">
+          {paraIncluir.length ? <Incluir rotulo={coluna} opcoes={paraIncluir} aoEscolher={(v) => mudar(incluirColuna(doc, existe, v))} testId="relatorio-mais-coluna" /> : null}
+          {grupos.length && paraJuntar.length ? <Incluir rotulo={juntarMais} opcoes={paraJuntar} aoEscolher={(v) => porGrupos([...grupos, grupoNovo(doc, existe, v)])} testId="relatorio-mais-grupo" /> : null}
+        </div>
+        {aberta ? <JanelaDaColuna mesa={mesa} id={aberta} tirar={tirar} aoFechar={() => setAberta(null)} /> : null}
+      </>
+    );
+  }
+  return (
+    <section className="mk-studio__cartao" data-testid="relatorio-mostrar">
+      <div className="mk-studio__cab"><h3 className="mk-aut__titulo"><span className="mk-aut__numero" aria-hidden>2</span><span>{titulo}</span><small>{nota}</small></h3></div>
+      <div className="mk-rel__grupos">
+        <span>{umaLinha}</span>
+        {grupos.length ? grupos.map((g, i) => (
+          <Marca key={g.campo} nome={nomeDoCampo(g.campo)} tirar={() => porGrupos(grupos.filter((_, n) => n !== i))}>
+            {ehData(g.campo) ? <MenuSuspenso rotulo={t("reports.juntarDatas", "Juntar as datas")} alinhar="start" icone={<>{nomeDaParte(g.por ?? "dia")} <Seta size={12} aria-hidden /></>} menu={{ itens: PARTES.map((p) => ({ id: p, titulo: nomeDaParte(p), marcado: (g.por ?? "dia") === p })), aoEscolher: (p) => porParte(i, p) }} /> : null}
+          </Marca>
+        )) : <b>{t("reports.registroMinusculo", "registro")}</b>}
+        {paraJuntar.length ? <Incluir rotulo={grupos.length ? juntarMais : t("reports.juntarPor", "Juntar por")} opcoes={paraJuntar} aoEscolher={(v) => porGrupos([...grupos, grupoNovo(doc, existe, v)])} testId="relatorio-mais-grupo" /> : null}
+      </div>
+      <DragDropContext dragHandleUsageInstructions={t("settings.pressioneEspacoParaLevantarAColuna", "Pressione Espaço para levantar a coluna, use as setas para mover e Espaço para soltar. Escape cancela o arraste.")} onDragEnd={({ source, destination }) => { if (destination && destination.index !== source.index) mudar(moverColuna(doc, doc.colunas[source.index].id, destination.index)); }}>
+        <Droppable droppableId="relatorio-colunas">
+          {(solta) => (
+            <ul ref={solta.innerRef} {...solta.droppableProps} className="mk-rel__colunas">
+              {doc.colunas.map((/** @type {any} */ c, /** @type {number} */ i) => {
+                const v = verColuna(doc, existe, c);
+                const contas = v.editavel ? contasDa(doc, existe, c) : [];
+                return (
+                  <Draggable key={c.id} draggableId={c.id} index={i}>
+                    {(arraste) => (
+                      <li ref={arraste.innerRef} {...arraste.draggableProps} data-testid="relatorio-coluna">
+                        <span {...arraste.dragHandleProps} className="mk-rel__pega" aria-label={t("settings.arrastarColuna", "Arrastar coluna {{label}}", { label: v.nome })}><Arrastar className="h-4 w-4" aria-hidden /></span>
+                        <button type="button" className="mk-rel__coluna" title={t("reports.mudarTitulo", "Mudar o título")} onClick={() => setAberta(c.id)}>{c.nome && c.nome !== v.campo ? <>{c.nome} <small>{v.campo}</small></> : v.campo}</button>
+                        {contas.length > 1 && v.temConta ? <Pilha valor={v.conta} contas={contas} nome={v.nome} aoEscolher={(x) => mudar(trocarConta(doc, existe, c.id, x))} /> : <small>{v.conta ? nomeDaConta(v.conta) : ""}</small>}
+                        <button type="button" className="tb-btn tb-btn-icon mk-aut__tirar" aria-label={t("reports.tirarNome", "Tirar {{nome}}", { nome: v.nome })} onClick={() => void tirar(c.id)}><Tirar className="h-4 w-4" aria-hidden /></button>
+                      </li>
+                    )}
+                  </Draggable>
+                );
+              })}
+              {solta.placeholder}
+            </ul>
+          )}
+        </Droppable>
+      </DragDropContext>
+      {paraIncluir.length ? <Incluir rotulo={coluna} opcoes={paraIncluir} aoEscolher={(v) => mudar(incluirColuna(doc, existe, v))} testId="relatorio-mais-coluna" /> : null}
+      {aberta ? <JanelaDaColuna mesa={mesa} id={aberta} tirar={tirar} aoFechar={() => setAberta(null)} /> : null}
+    </section>
+  );
+}
+/** A conta de uma coluna. @param {{ valor: string, contas: string[], nome: string, aoEscolher: (c: string) => void }} props */
+const Pilha = ({ valor, contas, nome, aoEscolher }) => (
+  <MenuSuspenso className="mk-rel__conta" rotulo={t("reports.contaDe", "Conta de {{nome}}: {{conta}}", { nome, conta: nomeDaConta(valor) })} titulo={nome} testId="relatorio-conta" icone={<>{nomeDaConta(valor)} <Seta size={14} aria-hidden /></>} menu={{ itens: contas.map((c) => ({ id: c, titulo: nomeDaConta(c), marcado: c === valor })), aoEscolher }} />
+);
+
+/** A ordem, os totais e o que vai no alto. @param {PropsDaEtapa} props */
+export function EtapaOrdem({ mesa }) {
+  const celular = useCelular();
+  const { doc, existe, mudar } = mesa;
+  const [ordem, ...resto] = doc.ordenar;
+  const opcoes = opcoesDeOrdem(doc, existe);
+  const cabem = indicadoresQueCabem(doc, existe);
+  const tipoDaOrdem = colunasDoRelatorio(doc, existe).find((c) => c.id === ordem?.coluna);
+  const sentidos = !tipoDaOrdem || tipoDaOrdem.porcento || ehNumerico(tipoDaOrdem.tipo) ? [t("reports.maiorPrimeiro", "Maior primeiro"), t("reports.menorPrimeiro", "Menor primeiro")]
+    : ["data", "instante"].includes(tipoDaOrdem.tipo) ? [t("reports.maisNovoPrimeiro", "Mais novo primeiro"), t("reports.maisAntigoPrimeiro", "Mais antigo primeiro")] : [t("reports.deZaA", "De Z a A"), t("reports.deAaZ", "De A a Z")];
+  /** Texto começa de A a Z; número e data, do maior ou mais novo. */
+  const sentidoInicial = (/** @type {string} */ id) => { const c = colunasDoRelatorio(doc, existe).find((x) => x.id === id); return c && !c.porcento && !ehNumerico(c.tipo) && !["data", "instante"].includes(c.tipo) ? "cresce" : "decresce"; };
+  const nomeDoIndicador = (/** @type {string} */ id) => existe.indicadores[id]?.nome ?? id;
+  if (!doc.fonte) return null;
+  const indicador = t("reports.indicador", "Indicador");
+  const alto = doc.limite || doc.indicadores.length || cabem.length ? (
+    <div className="mk-rel__grupos">
+      {doc.limite ? <Marca nome={t("reports.soAsPrimeiras", "Só as {{n}} primeiras linhas", { n: doc.limite })} tirar={() => mudar([{ op: "mostrar", limite: null }])} /> : null}
+      <span>{t("reports.noAlto", "No alto:")}</span>
+      {doc.indicadores.map((/** @type {string} */ id) => <Marca key={id} nome={nomeDoIndicador(id)} tirar={() => mudar([{ op: "escolher_indicadores", ids: doc.indicadores.filter((/** @type {string} */ x) => x !== id) }])} />)}
+      {cabem.length && doc.indicadores.length < LIMITES_RELATORIO.indicadores ? <Incluir rotulo={indicador} opcoes={cabem} aoEscolher={(v) => mudar([{ op: "escolher_indicadores", ids: [...doc.indicadores, v] }])} testId="relatorio-mais-indicador" /> : null}
+    </div>
+  ) : null;
+  return (
+    <Etapa numero={3} titulo={t("reports.ordemETotal", "Ordem e total")} testId="relatorio-ordem" depois={alto}>
+      <Escolha label={t("reports.ordenarPor", "Ordenar por")} value={ordem?.coluna ?? NENHUM} onChange={(coluna) => mudar([{ op: "ordenar", por: coluna !== NENHUM ? [{ coluna, sentido: sentidoInicial(coluna) }, ...resto.filter((/** @type {any} */ o) => o.coluna !== coluna)] : [] }])} span={4} options={[{ value: NENHUM, label: t("reports.semOrdem", "Como vier") }, ...opcoes]} />
+      {ordem ? <Escolha label={t("reports.sentido", "Sentido")} value={ordem.sentido} onChange={(sentido) => mudar([{ op: "ordenar", por: [{ ...ordem, sentido }, ...resto] }])} span={4} options={[{ value: "decresce", label: sentidos[0] }, { value: "cresce", label: sentidos[1] }]} /> : null}
+      <B1ChaveRow label={t("reports.totalNoFim", "Total no fim")} checked={doc.totais !== false} span={celular ? 12 : 4} onChange={(/** @type {boolean} */ totais) => mudar([{ op: "mostrar", totais }])} />
+      {doc.grupos.length > 1 && gruposVistos(doc, existe).length > 1 ? <B1ChaveRow label={t("reports.subtotais", "Subtotal de cada {{nome}}", { nome: String(mesa.campos.find((c) => c.id === doc.grupos[0].campo)?.nome ?? "").toLowerCase() })} checked={doc.subtotais === true} span={celular ? 12 : 6} onChange={(/** @type {boolean} */ subtotais) => mudar([{ op: "mostrar", subtotais }])} /> : null}
+    </Etapa>
+  );
+}

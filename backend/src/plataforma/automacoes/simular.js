@@ -16,9 +16,12 @@ export const AVISOS_DEMAIS_POR_DIA = 10;
 const PASSADA_MS = 300_000;
 const EXEMPLOS = 3;
 
+/** O primeiro aviso, escrito como a pessoa vai receber. @param {any} a */
+const comoChega = (a) => ({ titulo: a.titulo, texto: a.texto });
+
 /**
  * @param {{ doc: any, porta: any, pessoa: any, contexto: any, empresaId: string }} p
- * @returns {Promise<{ agora: { total: number, exemplos: string[] }|null, historico: { dias: number, fatos: number|null, avisos: number, cortado: boolean }|null, avisos: string[] }>}
+ * @returns {Promise<{ agora: { total: number, exemplos: string[], aviso: { titulo: string, texto: string }|null }|null, historico: { dias: number, fatos: number|null, avisos: number, cortado: boolean }|null, avisos: string[] }>}
  */
 export const simularAutomacao = async ({ doc, porta, pessoa, contexto, empresaId }) => {
   const existe = porta.existePara(pessoa);
@@ -33,7 +36,7 @@ export const simularAutomacao = async ({ doc, porta, pessoa, contexto, empresaId
   return porta.emLeitura(pessoa, empresaId, async (/** @type {any} */ f) => {
     const formatar = await porta.formatador(f, f.moeda);
     const texto = (/** @type {any} */ s) => escrever(avisar?.texto || avisar?.titulo || doc.entao[0]?.titulo, s.valores, campos, formatar);
-    const resumo = (/** @type {any[]} */ situacoes) => ({ total: situacoes.length, exemplos: situacoes.slice(0, EXEMPLOS).map(texto) });
+    const resumo = (/** @type {any[]} */ situacoes) => ({ total: situacoes.length, exemplos: situacoes.slice(0, EXEMPLOS).map(texto), aviso: avisar && situacoes.length ? comoChega(montarAvisos(avisar, situacoes, { campos, formatar })[0]) : null });
     let historico = null;
     let agora = null;
     const doFato = !doc.olhar || doc.olhar.so_do_fato === true;

@@ -49,3 +49,6 @@ export function Linha({ nome, detalhe = null, lado = null, itens = [], rotuloDoM
 export const Linhas = ({ children }) => <ul className="mk-studio__linhas">{children}</ul>;
 /** @param {{ children: React.ReactNode }} props */
 export const Nota = ({ children }) => <p className="mk-studio__nota">{children}</p>;
+
+/** O que não aceita toque nem tecla enquanto algo é gravado. @param {boolean} sim @returns {any} */
+export const paradoEnquanto = (sim) => (sim ? { inert: "", "aria-busy": true } : {});

@@ -13,6 +13,7 @@ import GerenciarTiposDialog from "@/components/patrimonio/GerenciarTiposDialog";
 import { AvisoGestao, ativoDoFiltro, filtroSituacaoDaTela } from "@/components/gestao/GestaoFormParts";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useAcoesTelaPatrimonio, useEmpresaRealSelecionadaId } from "@/hooks/usePatrimonioSessao";
+import { comMaisColunas, comMaisValores, useMaisCampos } from "@/hooks/useMaisCampos";
 import { TELAS_PATRIMONIO } from "@/lib/patrimonioPermissions";
 import { NATUREZAS_PATRIMONIO, ROTULO_NATUREZA } from "@/lib/patrimonioDominio";
 import { ehConflitoDeVersaoPatrimonio, ehNaoEncontradoPatrimonio, mensagemErroPatrimonio } from "@/lib/patrimonioErros";
@@ -81,6 +82,10 @@ export default function BensPatrimoniaisTela() {
   const permissoesDaAtividade = usePermissoesDeAtividade();
   const submitRef = useRef(/** @type {(forma: Record<string, any>) => void} */ (() => {}));
   const podeGravar = Boolean(empresaId);
+  // D-PROD-773: os campos que a pessoa criou no MAK Studio entram na ficha, na tabela, nos filtros e na exportação.
+  const { pronto: colunasProntas, mais } = useMaisCampos("bem_patrimonial");
+  const colunas = useMemo(() => comMaisColunas(/** @type {any[]} */ (GRADE_BENS.colunas), mais), [mais]);
+  const valorDaColuna = useMemo(() => comMaisValores(GRADE_BENS.getFieldValue, mais), [mais]);
 
   const fetchPage = useCallback(
     ({ limit, cursor, q }) =>
@@ -134,8 +139,8 @@ export default function BensPatrimoniaisTela() {
     duplicateLabelField: "nome",
     searchPlaceholder: t("machinery.buscarBens", "Buscar bens…"),
     exportFileName: "bens-patrimoniais.csv",
-    exportColumns: GRADE_BENS.colunas,
-    getExportFieldValue: GRADE_BENS.getFieldValue,
+    exportColumns: colunas,
+    getExportFieldValue: valorDaColuna,
     getRecordTitle: (item) => (item?.id ? item.nome || t("machinery.bemPatrimonial2", "Bem patrimonial") : t("inventory.novoBemPatrimonial", "Novo bem patrimonial")),
     getRecordCode: (item) => (item?.id && item?.numero != null ? String(item.numero) : undefined),
     getSearchHaystack: (b) => [b.numero, b.codigo_frota, b.nome, b.tipo?.nome].filter((v) => v != null).join(" "),
@@ -416,6 +421,7 @@ export default function BensPatrimoniaisTela() {
           acoesCatalogo={{ criarCatalogo: acoes.criarCatalogo, produtosDoTanque: acoes.produtosDoTanque }}
           produtoRecusado={produtoRecusado}
           onRetirarRecusado={() => setProdutoRecusado(null)}
+          mais={mais}
         />
       );
     }
@@ -457,7 +463,7 @@ export default function BensPatrimoniaisTela() {
         workspaceTitle={t("machinery.bensPatrimoniais", "Bens Patrimoniais")}
         searchPlaceholder={t("machinery.buscarBens", "Buscar bens…")}
         formId={FORMULARIO_BEM_ID}
-        columnsForCardsToolbar={GRADE_BENS.colunas}
+        columnsForCardsToolbar={colunas}
         controller={{ ...controller, saving, handleDuplicateSelected: duplicar, cancelForm: cancelarEdicao }}
         listErrorMessage={listErrorMessage}
         recordCode={registroAtual?.numero != null ? String(registroAtual.numero) : undefined}
@@ -474,9 +480,10 @@ export default function BensPatrimoniaisTela() {
           descriptionMany: (n) => t("machinery.excluirBensDeVezSoSaemOs", "Excluir {{n}} bens de vez? Só saem os que nunca foram usados; os outros continuam e podem ser inativados.", { n }),
         }}
         recordForm={conteudoRegistro}
-        listSlot={
+        listSlot={colunasProntas ? (
           <GradePatrimonio
             definicao={GRADE_BENS}
+            mais={mais}
             rows={controller.visibleRows}
             onEdit={controller.handleEdit}
             isLoading={controller.isLoading}
@@ -492,7 +499,7 @@ export default function BensPatrimoniaisTela() {
             cardsPerRow={controller.cardsPrefs.cardsPerRow}
             configureColumnsAnchorRef={controller.configureColumnsAnchorRef}
           />
-        }
+        ) : null}
       />
       {gerenciarAberto ? (
         <GerenciarTiposDialog

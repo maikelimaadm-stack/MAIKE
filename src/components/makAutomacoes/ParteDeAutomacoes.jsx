@@ -1,0 +1,49 @@
+import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import "@/styles/mak-studio.css";
+import "@/styles/mak-automacoes.css";
+import DetalheDaAutomacao, { AutomacaoFechada } from "./DetalheDaAutomacao";
+import JanelaDeProntas from "./JanelaDeProntas";
+import ListaDeAutomacoes from "./ListaDeAutomacoes";
+import { useMesaDaAutomacao } from "./useMesaDaAutomacao";
+import { useParteAberta } from "@/components/makStudio/useParteAberta";
+import useChatDaTela from "@/hooks/useChatDaTela";
+import { confirmar } from "@/lib/maikeConfirmar";
+import { t } from "@/lib/i18n";
+import { automacaoVazia } from "../../../compartilhado/plataforma/automacoes/index.js";
+
+const querSair = () => confirmar({ titulo: t("automation.sairSemSalvar", "Sair sem salvar?"), descricao: t("automation.sairSemSalvarNota", "As mudanças que ainda não foram salvas se perdem."), textoConfirmar: t("common.sair", "Sair"), perigo: true });
+
+/** A automação do endereço, com a mesa dela. @param {{ id: string|null, nova: any, empresaId: string, aoGuardar: (id: string) => void, aoVoltar: () => void, aoArquivar: () => void, pendente: React.MutableRefObject<boolean> }} props */
+function Aberta({ id, nova, empresaId, aoGuardar, aoVoltar, aoArquivar, pendente }) {
+  const mesa = useMesaDaAutomacao({ id, nova, empresaId, aoGuardar });
+  pendente.current = mesa.pendente && Boolean(mesa.gravada || mesa.doc?.quando);
+  if (mesa.carregando || !mesa.doc || !mesa.existe) return <AutomacaoFechada erro={mesa.erro} aoVoltar={aoVoltar} tentar={mesa.tentarDeNovo} />;
+  return <DetalheDaAutomacao mesa={mesa} empresaId={empresaId} aoVoltar={aoVoltar} aoArquivar={aoArquivar} />;
+}
+
+/**
+ * D-PROD-737 — as automações dentro do MAK Studio, uma por vez ou a lista (`&automacao=<id>` ou `&nova=1`).
+ * @param {{ barra: React.ReactNode, empresaId: string|null }} props `barra`: a troca de parte do Studio, que fica no alto da lista
+ */
+export default function ParteDeAutomacoes({ barra, empresaId }) {
+  const navegar = useNavigate();
+  const parte = useParteAberta({ chave: "automacao", querSair });
+  const chat = useChatDaTela();
+  const [prontas, setProntas] = useState(false);
+  const comecarCom = (/** @type {any} */ documento) => { setProntas(false); parte.comecarCom(documento); };
+  const comecar = (/** @type {"conversa"|"pronta"|"branco"} */ como) => {
+    if (como === "conversa") chat.abrir();
+    else if (como === "pronta") setProntas(true);
+    else comecarCom({ ...automacaoVazia(t("automation.novaAutomacao", "Nova automação")), quando: { tipo: "horario", hora: 7 } });
+  };
+
+  if (!empresaId) return <AutomacaoFechada erro={null} aoVoltar={() => navegar(-1)} tentar={() => {}} />;
+  if (!parte.naLista) return <Aberta key={`${empresaId}.${parte.id ?? "nova"}`} id={parte.id} nova={parte.nova} empresaId={empresaId} pendente={parte.pendente} aoGuardar={parte.guardou} aoVoltar={() => void parte.voltar()} aoArquivar={parte.paraALista} />;
+  return (
+    <>
+      <ListaDeAutomacoes barra={barra} empresaId={empresaId} abrir={parte.abrir} comecar={comecar} />
+      {prontas ? <JanelaDeProntas comecar={comecarCom} aoFechar={() => setProntas(false)} /> : null}
+    </>
+  );
+}

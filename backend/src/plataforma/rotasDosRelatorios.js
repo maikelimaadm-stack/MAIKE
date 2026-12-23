@@ -1,7 +1,8 @@
 /**
  * Rotas dos relatórios (D-PROD-732). Só com o módulo ligado para a pessoa, e sempre com a permissão de quem abre.
  *
- *  GET    /plataforma/relatorios               os publicados que ela pode abrir e os que ela guardou
+ *  GET    /plataforma/relatorios               os publicados que ela pode abrir, os que ela guardou e, para quem monta, os rascunhos
+ *  GET    /plataforma/relatorios/montador      o que ela pode citar e fazer, para a tela conferir na hora
  *  GET    /plataforma/relatorios/vocabulario   o que dá para usar num relatório
  *  POST   /plataforma/relatorios/gerar         as linhas, por página, com subtotais, total e indicadores
  *  POST   /plataforma/relatorios/simular       o que ele mostraria, em poucas linhas, para a conversa
@@ -78,7 +79,13 @@ export const registrarRotasDosRelatorios = async (app, porta) => {
     return {
       publicados: [...reais, ...novas].filter((r) => r.abre),
       meus: (await porta.relatorios.salvos.listar(pessoa)).map((/** @type {any} */ r) => ({ id: r.id, alterado_em: r.updatedAt.toISOString(), ...cartao(pessoa, r.documento) })),
+      montados: (await porta.relatorios.montados(pessoa, empresaId)).map((/** @type {any} */ d) => ({ id: d.id, situacao: d.situacao, versao: d.versao, versao_teste: d.versao_teste, versao_real: d.versao_real, alterado_em: d.updatedAt.toISOString(), ...cartao(pessoa, d.rascunho) })),
     };
+  });
+  app.get('/plataforma/relatorios/montador', { ...comSessao, schema: { querystring: objeto({}) } }, async (request) => {
+    const { pessoa } = await entrar(request);
+    const { fontes, indicadores } = porta.existePara(pessoa);
+    return { existe: { fontes, indicadores }, pode: porta.relatorios.poderes(pessoa) };
   });
   app.get('/plataforma/relatorios/vocabulario', { ...comSessao, schema: { querystring: objeto({}) } }, async (request) => {
     const { pessoa } = await entrar(request);

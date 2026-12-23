@@ -5,6 +5,7 @@
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 
 import { aplicarNaAutomacao, automacaoVazia, conferirAutomacao } from '../../compartilhado/plataforma/automacoes/index.js';
 import { codificarCursor } from '../src/centralEventos/centralEventos.js';
@@ -19,6 +20,7 @@ import { TELAS } from '../src/shared/auth/autorizacaoTela.js';
 import { criarApp, encerrar, limparBanco } from './helpers.mjs';
 import { corpoAbastecimento, montarAbastecimento, prisma } from './patrimonioP1AbastecimentoCenario.mjs';
 
+const COPIA_DO_MONTADOR = new URL('../../tests/apoio/montadorDasAutomacoes.js', import.meta.url);
 const recibo = () => `op-${randomUUID()}`;
 let app;
 let s;
@@ -323,6 +325,9 @@ describe('propostas', () => {
     assert.equal(propostas.length, 1);
     assert.match(propostas[0].titulo, /Diesel/);
     assert.ok(!('operation_id' in propostas[0].corpo) && !('empresa_id' in propostas[0].corpo));
+    assert.deepEqual(propostas[0].linhas.map((l) => l.rotulo).sort(), ['Data', 'Descrição', 'Máquina', 'Tipo'], 'quem confere lê nomes, não códigos');
+    assert.ok(!JSON.stringify(propostas[0].linhas).includes(s.trator.id));
+    assert.notEqual(propostas[0].operacao_nome, propostas[0].operacao);
     const url = `/plataforma/propostas/${propostas[0].id}/confirmar`;
     const [a, b] = await Promise.all([1, 2].map(() => chamar('POST', url, s.token, { empresa_id: s.e1.id })));
     const certa = [a, b].find((x) => x.status === 200);
@@ -489,6 +494,8 @@ describe('montar e acompanhar', () => {
     assert.equal(agora.ok, true, JSON.stringify(agora));
     assert.ok(agora.simulacao.agora.total > 0);
     assert.match(agora.simulacao.agora.exemplos[0], /: [\d.,]+ (L|KG)$/);
+    assert.equal(agora.simulacao.agora.aviso.titulo, 'Saldo baixo');
+    assert.ok(agora.simulacao.agora.aviso.texto.split('\n').includes(agora.simulacao.agora.exemplos[0]), 'o aviso como vai chegar');
     await s.abastecer({ quantidade: '12' });
     await s.abastecer({ quantidade: '40' });
     await envelhecer();
@@ -575,6 +582,62 @@ describe('de ponta a ponta, pela base de definições', () => {
     assert.equal((await daFazenda()).ativo, false);
     ({ definicao: d } = await definir('PUT', `/studio/definicoes/${d.id}/situacao`, { versao: d.versao, situacao: 'desativado' }));
     assert.equal((await rodar()).rodadas, 0);
+  });
+
+  test('a tela: rascunho na lista, ligar logo depois de publicar, e o que ela precisa para montar', async () => {
+    usarRegras(null);
+    const definir = async (url, corpo, espera = 200) => { const r = await chamar('POST', url, s.token, { operation_id: recibo(), ...corpo }); assert.equal(r.status, espera, JSON.stringify(r.corpo)); return r.corpo.definicao; };
+    const ligar = (corpo) => chamar('POST', '/plataforma/automacoes/ligar', s.token, { empresa_id: s.e1.id, operation_id: recibo(), ativo: true, ...corpo });
+    const lista = async (empresa = s.e1.id) => (await chamar('GET', `/plataforma/automacoes?empresa_id=${empresa}`, s.token)).corpo;
+    const doc = saldoAbaixo(10);
+    let d = await definir('/studio/definicoes', { documento: { ...doc, nome: 'Diesel no fim' } }, 201);
+    const daLista = async () => (await lista()).definicoes.find((x) => x.id === d.id);
+    let l = await daLista();
+    assert.deepEqual([l.nome, l.situacao, l.versao_real, l.quando, l.faz], ['Diesel no fim', 'rascunho', null, { tipo: 'horario', hora: 7 }, ['avisar']]);
+    assert.ok(l.resumo.some((x) => x.rotulo === 'Se') && !('rascunho' in l) && !('acesso' in l));
+    assert.deepEqual([(await ligar({ definicao_id: d.id })).corpo.details?.motivo, (await ligar({ definicao_id: 'nao-ha' })).status], ['automacao_nao_publicada', 409]);
+
+    d = await definir(`/studio/definicoes/${d.id}/publicar`, { versao: d.versao, para: 'teste' });
+    assert.equal((await ligar({ definicao_id: d.id })).status, 409, 'só em teste, não liga');
+    d = await definir(`/studio/definicoes/${d.id}/publicar`, { versao: d.versao, para: 'todos' });
+    const operation_id = recibo();
+    const [a, b] = [await ligar({ definicao_id: d.id, operation_id }), await ligar({ definicao_id: d.id, operation_id })];
+    assert.deepEqual([a.status, a.corpo.ativo, a.corpo.definicao_id, a.corpo.versao], [200, true, d.id, 1], JSON.stringify(a.corpo));
+    assert.deepEqual(b.corpo, a.corpo, 'repetir o mesmo pedido');
+    assert.ok(a.corpo.proxima_em, 'já diz quando roda');
+    const { automacoes } = await lista();
+    assert.deepEqual([automacoes.length, automacoes[0].ativo, automacoes[0].quando.hora, automacoes[0].faz], [1, true, 7, ['avisar']]);
+    assert.equal((await ligar({ definicao_id: d.id, ativo: false })).corpo.ativo, false);
+    assert.equal(await prisma().automacao.count({ where: { empresa_id: s.e2.id, ativo: true } }), 0, 'a outra fazenda não liga junto');
+
+    // Publicar a versão nova e ligar troca a regra na hora.
+    const mudou = await chamar('PATCH', `/studio/definicoes/${d.id}`, s.token, { operation_id: recibo(), versao: d.versao, alteracoes: [{ op: 'no_horario', hora: 9 }] });
+    d = mudou.corpo.definicao;
+    d = await definir(`/studio/definicoes/${d.id}/publicar`, { versao: d.versao, para: 'teste' });
+    d = await definir(`/studio/definicoes/${d.id}/publicar`, { versao: d.versao, para: 'todos' });
+    assert.equal((await ligar({ definicao_id: d.id })).corpo.versao, 2);
+
+    // Só na outra fazenda: daqui some, e não liga.
+    const r = await chamar('PUT', `/studio/definicoes/${d.id}/acesso`, s.token, { operation_id: recibo(), versao: d.versao, empresas: [s.e2.id], testadores: [] });
+    assert.equal(r.status, 200, JSON.stringify(r.corpo));
+    assert.equal(await daLista(), undefined);
+    assert.equal((await ligar({ definicao_id: d.id })).status, 409);
+    assert.ok((await lista(s.e2.id)).definicoes.some((x) => x.id === d.id));
+
+    // O aparelho de quem usa não recebe a regra.
+    const { definicoes } = (await chamar('GET', `/studio/disponiveis?empresa_id=${s.e2.id}`, s.token)).corpo;
+    assert.deepEqual(definicoes, []);
+
+    const { existe, pessoas } = (await chamar('GET', '/plataforma/automacoes/montador', s.token)).corpo;
+    assert.deepEqual(conferirAutomacao(doc, { existe }), { ok: true, guardavel: true, problemas: [] }, 'a tela confere com as mesmas regras do servidor');
+    assert.ok(pessoas.some((p) => p.id === s.usuario.id && p.nome) && existe.pessoas.includes(s.usuario.id));
+    // Os testes da tela usam uma cópia do que esta rota manda; mudou de propósito, `ATUALIZAR_MONTADOR=1` regrava.
+    const cita = { ...existe };
+    delete cita.pessoas;
+    if (process.env.ATUALIZAR_MONTADOR === '1') writeFileSync(COPIA_DO_MONTADOR, `/** Gerado: o que \`GET /plataforma/automacoes/montador\` manda. Regrave com \`ATUALIZAR_MONTADOR=1\` em plataformaAutomacoes.test.mjs. */\nexport default {\n${Object.entries(cita).map(([k, g]) => ` ${JSON.stringify(k)}: {\n${Object.entries(g).map(([i, v]) => `  ${JSON.stringify(i)}: ${JSON.stringify(v)}`).join(',\n')}\n }`).join(',\n')}\n};\n`);
+    assert.deepEqual(cita, (await import(COPIA_DO_MONTADOR.href)).default, 'tests/apoio/montadorDasAutomacoes.js ficou para trás: rode este teste com ATUALIZAR_MONTADOR=1');
+    const comum = await pessoaCom([{ tela_id: 'sup-estoque', visualizar: true }]);
+    assert.ok(pessoas.length && !Object.hasOwn(pessoas[0], 'login') && comum.u.id);
   });
 
   test('quem publica não passa da própria permissão; com o módulo desligado, nada roda', async () => {

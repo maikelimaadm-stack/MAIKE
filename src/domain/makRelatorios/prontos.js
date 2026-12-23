@@ -1,0 +1,61 @@
+/** Relatórios prontos para começar (D-PROD-738). São pontos de partida: nada é guardado antes de a pessoa guardar ou publicar. */
+import { t } from '@/lib/i18n';
+import { aplicarNoRelatorio, conferirRelatorio, relatorioVazio } from '../../../compartilhado/plataforma/relatorios/index.js';
+
+const dados = (/** @type {string} */ fonte, /** @type {any} */ periodo = null, /** @type {string|null} */ comparar = null) => [{ op: 'escolher_dados', fonte }, { op: 'definir_periodo', periodo, comparar }];
+const maior = (/** @type {string} */ coluna) => ({ op: 'ordenar', por: [{ coluna, sentido: 'decresce' }] });
+const soma = (/** @type {string} */ campo, /** @type {string} */ nome) => ({ id: `total_${campo}`, nome, conta: 'soma', campo });
+
+/** @type {ReadonlyArray<{ id: string, nome: string, descricao: string, alteracoes: () => any[] }>} */
+export const PRONTOS = Object.freeze([
+  {
+    id: 'combustivel', get nome() { return t('reports.prontoCombustivel', 'Combustível por máquina'); }, get descricao() { return t('reports.prontoCombustivelNota', 'Litros, custo e quanto mudou desde o período anterior.'); },
+    alteracoes: () => [
+      ...dados('patrimonio.abastecimentos', { tipo: 'mes_ate_hoje' }, 'periodo_anterior'), { op: 'agrupar', grupos: [{ campo: 'bem' }, { campo: 'unidade' }] },
+      { op: 'definir_colunas', colunas: [soma('quantidade', t('reports.quantidade', 'Quantidade')), soma('custo', t('reports.custo', 'Custo')), { id: 'parte', percentual: 'total_custo' }, { id: 'antes', anterior: 'total_custo' }, { id: 'mudou', variacao: 'total_custo' }] },
+      maior('total_custo'), { op: 'escolher_indicadores', ids: ['patrimonio.custo_combustivel', 'patrimonio.litros_por_hora', 'patrimonio.km_por_litro'] },
+    ],
+  },
+  {
+    id: 'contas-da-semana', get nome() { return t('reports.prontoContas', 'Contas a pagar da semana'); }, get descricao() { return t('reports.prontoContasNota', 'O que vence nos próximos 7 dias, com o total.'); },
+    alteracoes: () => [
+      ...dados('financeiro.titulos', { tipo: 'proximos_dias', dias: 7 }), { op: 'definir_condicao', condicao: { e: [{ campo: 'direcao', op: 'igual', valor: 'PAGAR' }, { campo: 'situacao', op: 'em', valor: ['ABERTO', 'PARCIAL'] }] } },
+      { op: 'definir_colunas', colunas: [{ id: 'vencimento', campo: 'vencimento' }, { id: 'parceiro', campo: 'parceiro' }, { id: 'descricao', campo: 'descricao' }, { id: 'saldo', campo: 'saldo', total: 'soma' }] }, { op: 'ordenar', por: [{ coluna: 'vencimento', sentido: 'cresce' }] },
+    ],
+  },
+  {
+    id: 'gastos-por-fornecedor', get nome() { return t('reports.prontoGastos', 'Gastos por fornecedor'); }, get descricao() { return t('reports.prontoGastosNota', 'O que foi pago no mês passado, do maior para o menor.'); },
+    alteracoes: () => [
+      ...dados('financeiro.baixas', { tipo: 'mes_anterior' }, 'periodo_anterior'), { op: 'definir_condicao', condicao: { campo: 'direcao', op: 'igual', valor: 'PAGAR' } }, { op: 'agrupar', grupos: [{ campo: 'parceiro' }] },
+      { op: 'definir_colunas', colunas: [soma('valor', t('reports.valor', 'Valor')), { id: 'parte', percentual: 'total_valor' }, { id: 'antes', anterior: 'total_valor' }, { id: 'mudou', variacao: 'total_valor' }] }, maior('total_valor'),
+    ],
+  },
+  {
+    id: 'saldo-por-deposito', get nome() { return t('reports.prontoSaldo', 'Estoque por depósito'); }, get descricao() { return t('reports.prontoSaldoNota', 'O valor e a quantidade de cada produto, com subtotal por depósito.'); },
+    alteracoes: () => [
+      ...dados('estoque.camadas'), { op: 'agrupar', grupos: [{ campo: 'local' }, { campo: 'produto' }, { campo: 'unidade' }] },
+      { op: 'definir_colunas', colunas: [soma('quantidade', t('reports.quantidade', 'Quantidade')), soma('valor', t('reports.valor', 'Valor'))] }, { op: 'mostrar', subtotais: true }, maior('total_valor'), { op: 'escolher_indicadores', ids: ['estoque.valor'] },
+    ],
+  },
+  {
+    id: 'rebanho-por-pasto', get nome() { return t('reports.prontoRebanho', 'Rebanho por pasto e categoria'); }, get descricao() { return t('reports.prontoRebanhoNota', 'Quantas cabeças e quantas unidades animais em cada pasto, agora.'); },
+    alteracoes: () => [
+      ...dados('rebanho.grupos'), { op: 'agrupar', grupos: [{ campo: 'pasto' }, { campo: 'categoria' }] },
+      { op: 'definir_colunas', colunas: [soma('cabecas', t('reports.cabecas', 'Cabeças')), soma('ua', t('reports.unidadesAnimais', 'Unidades animais'))] }, { op: 'mostrar', subtotais: true }, { op: 'ordenar', por: [{ coluna: 'pasto', sentido: 'cresce' }] },
+    ],
+  },
+  {
+    id: 'tarefas-por-responsavel', get nome() { return t('reports.prontoTarefas', 'Tarefas por responsável'); }, get descricao() { return t('reports.prontoTarefasNota', 'Quantas estão em cada situação.'); },
+    alteracoes: () => [...dados('tarefas.lancamentos'), { op: 'agrupar', grupos: [{ campo: 'responsavel' }, { campo: 'situacao' }] }, { op: 'definir_colunas', colunas: [{ id: 'quantos', conta: 'contagem' }] }, { op: 'mostrar', subtotais: true }, maior('quantos')],
+  },
+]);
+
+/** @param {string} id @returns {any} o documento, ou nulo */
+export const documentoPronto = (id) => {
+  const p = PRONTOS.find((x) => x.id === id);
+  if (!p) return null;
+  const r = /** @type {any} */ (aplicarNoRelatorio({ ...relatorioVazio(p.nome), descricao: p.descricao }, p.alteracoes()));
+  return r.ok ? r.definicao : null;
+};
+/** Só os que esta pessoa pode abrir. @param {any} existe */
+export const prontosQueServem = (existe) => PRONTOS.filter((p) => conferirRelatorio(documentoPronto(p.id), { existe }).ok);

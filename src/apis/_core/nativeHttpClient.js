@@ -296,6 +296,9 @@ const lerCorpo = async (resposta) => {
   }
 };
 
+/** O arquivo da resposta: os bytes e o tipo. Sem sucesso, a resposta é o erro em JSON, como nas outras. */
+const lerArquivo = async (resposta) => (resposta.ok ? { tipo: resposta.headers.get('content-type') ?? '', bytes: await resposta.arrayBuffer() } : lerCorpo(resposta));
+
 /**
  * Executa uma requisição contra o backend nativo.
  *
@@ -314,7 +317,9 @@ const lerCorpo = async (resposta) => {
  * sessão (`nativeSessionApi`) e nunca vai para o armazenamento. Exclusivo com
  * `autenticado`.
  *
- * @param {{method?: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE', body?: object|null, autenticado?: boolean, tokenDeEtapa?: string, timeoutMs?: number, signal?: AbortSignal}} opcoes
+ * `arquivo` (D-PROD-738): a resposta é um arquivo e volta em bytes; só em gravação ou POST, que nunca usa cópia guardada.
+ *
+ * @param {{method?: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE', body?: object|null, autenticado?: boolean, tokenDeEtapa?: string, timeoutMs?: number, signal?: AbortSignal, arquivo?: boolean}} opcoes
  * @param {{operation: string, resource: string, details?: object}} contexto
  * @returns {Promise<unknown>}
  */
@@ -391,7 +396,7 @@ const requisitarNaRedeSemDividir = async (caminho, opcoes, contexto) => {
 
   let corpo;
   try {
-    corpo = await lerCorpo(resposta);
+    corpo = opcoes.arquivo ? await lerArquivo(resposta) : await lerCorpo(resposta);
   } catch (erro) {
     // D-PROD-307: a conexão caiu no meio da resposta (o servidor pode ter gravado): é falta de
     // rede, não recusa. Antes saía como erro sem código e o motor dava o registro como recusado.
@@ -454,7 +459,7 @@ const copiaDoCorpo = (corpo) => {
 /**
  * `requisitarNaRede` com as leituras iguais divididas (ver acima).
  * @param {string} caminho
- * @param {{method?: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE', body?: object|null, autenticado?: boolean, tokenDeEtapa?: string, timeoutMs?: number, signal?: AbortSignal}} opcoes
+ * @param {{method?: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE', body?: object|null, autenticado?: boolean, tokenDeEtapa?: string, timeoutMs?: number, signal?: AbortSignal, arquivo?: boolean}} opcoes
  * @param {{operation: string, resource: string, details?: object}} contexto
  * @returns {Promise<unknown>}
  */
@@ -549,7 +554,7 @@ const daCopia = (guardada, tenant, caminho) => {
  * como sempre (indisponibilidade).
  *
  * @param {string} caminho
- * @param {{method?: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE', body?: object|null, autenticado?: boolean, tokenDeEtapa?: string, timeoutMs?: number, signal?: AbortSignal, somenteRede?: boolean}} opcoes
+ * @param {{method?: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE', body?: object|null, autenticado?: boolean, tokenDeEtapa?: string, timeoutMs?: number, signal?: AbortSignal, somenteRede?: boolean, arquivo?: boolean}} opcoes
  * @param {{operation: string, resource: string, details?: object}} contexto
  * @returns {Promise<unknown>}
  */

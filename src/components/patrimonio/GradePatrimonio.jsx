@@ -1,6 +1,8 @@
-import React from "react";
+import React, { useMemo } from "react";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
+import { useCelular } from "@/components/common/MobileSheet";
+import { comMaisColunas, comMaisValores } from "@/hooks/useMaisCampos";
 
 /**
  * @typedef {{
@@ -18,9 +20,15 @@ import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1V
  * composição de `TabelaNaturezas`, com as colunas da definição de cada tela.
  * Código em fonte mono e nome com `data-testid` estável (`<prefixo>-nome-<id>`).
  *
- * @param {{ definicao: DefinicaoGradePatrimonio } & Record<string, any>} props
+ * D-PROD-773: `mais` são os campos criados no MAK Studio (só em Bens); viram colunas no fim e, no celular, abrem o detalhe
+ * da linha, porque no fim ela corta antes deles.
+ *
+ * @param {{ definicao: DefinicaoGradePatrimonio, mais?: import("@/components/makStudio/maisCampos").MaisCamposDoCadastro|null } & Record<string, any>} props
  */
-export default function GradePatrimonio({ definicao, ...props }) {
+export default function GradePatrimonio({ definicao, mais = null, ...props }) {
+  const celular = useCelular();
+  const colunas = useMemo(() => comMaisColunas(/** @type {any[]} */ (definicao.colunas), mais), [definicao, mais]);
+  const valor = useMemo(() => comMaisValores(definicao.getFieldValue, mais), [definicao, mais]);
   const renderCell = (item, colId) => {
     if (colId === "codigo" || colId === "numero") {
       return (
@@ -36,17 +44,20 @@ export default function GradePatrimonio({ definicao, ...props }) {
         </span>
       );
     }
-    return definicao.getFieldValue(item, colId) || "–";
+    return valor(item, colId) || "–";
   };
 
   return (
     <CadastroBase1Grade
+      key={mais ? `v${mais.extensao.versao}` : ""}
       rows={props.rows}
-      columns={/** @type {any[]} */ (definicao.colunas)}
+      columns={colunas}
       storageKey={definicao.storageKey}
       droppableId={definicao.droppableId}
-      getFieldValue={definicao.getFieldValue}
+      getFieldValue={valor}
       renderCell={renderCell}
+      compararParaOrdenar={mais?.comparar}
+      cardsSubtitle={celular && mais ? (item) => mais.naLinha(item).join(" · ") : undefined}
       defaultSortKey={definicao.defaultSortKey ?? "nome"}
       emptyText={props.emptyText}
       isLoading={props.isLoading}

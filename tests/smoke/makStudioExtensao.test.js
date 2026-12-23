@@ -109,6 +109,13 @@ describe('no serviço', () => {
     const [semGrupo] = await defs.disponiveis(acesso({ gruposDoModulo: () => ({}) }), { empresa_id: 'e1', ambiente: 'real' });
     expect(semGrupo.documento.campos.filter((c) => c.oculto).map((c) => c.id)).toEqual(['c_custo', 'c_gasto']);
   });
+  it('vai para o aparelho junto dos módulos; automação e relatório continuam só no servidor', async () => {
+    await publicada();
+    const base = await armazem.transacao(dono, async (a) => (await a.listarDefinicoes())[0]);
+    const comOutras = (/** @type {any} */ a) => ({ ...a, listarDefinicoes: async () => [...await a.listarDefinicoes(), { ...base, id: 'aut', tipo: 'automacao' }, { ...base, id: 'rel', tipo: 'relatorio' }] });
+    const porta = { catalogo, agora: () => agora, novoId: () => 'x', transacao: (quem, f) => armazem.transacao(quem, (a, ac) => f(comOutras(a), ac)) };
+    expect((await criarServicoDeDefinicoes(porta).disponiveis(dono, { empresa_id: 'e1', ambiente: 'real' })).map((x) => x.tipo)).toEqual(['extensao']);
+  });
   it('grava só o que veio, relê o cadastro citado, calcula e deixa o resto como estava', async () => {
     await publicada();
     const um = await gravar(dono, { c_registro: '123', c_fornecedor: { id: 'f1', rotulo: 'mentira' }, c_custo: '10', c_dose: '2.5' });

@@ -1,0 +1,74 @@
+import React from "react";
+import B1Field, { B1_FIELD_CTL_CLS } from "@/components/cadastro/base1/B1Field";
+import B1MultiSelecao from "@/components/cadastro/base1/B1MultiSelecao";
+import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
+import { CampoTexto } from "@/components/gestao/GestaoFormParts";
+import { CampoNumero } from "@/components/financeiroGestao/CamposLancamento";
+import { DE_LISTA, SEM_VALOR, camposParaEscolher, operadoresDaTela, regraNova, trocarOperador } from "@/domain/makAutomacoes/editor";
+import { Escolha } from "./PecasDaAutomacao";
+import { nomeDaOpcao, nomeDoOperador } from "@/domain/makAutomacoes/palavras";
+import { hojeNoFuso } from "@/lib/diaCivil";
+import { lerNumeroLocal, paraTextoDeEdicao } from "@/lib/dinheiroDecimal";
+import { t } from "@/lib/i18n";
+
+/**
+ * Um número: guarda o que se digita e entrega o valor como a automação o guarda.
+ * @param {{ label: string, valor: string, casas?: number, span?: number, testId?: string, onChange: (v: string) => void }} props
+ */
+export function NumeroDaRegra({ label, valor, casas = 0, span = 4, testId = undefined, onChange }) {
+  const deFora = /^\d+(\.\d+)?$/.test(valor) ? paraTextoDeEdicao(valor, undefined, { casasMin: 0, casasMax: casas }) : valor;
+  const [digitado, setDigitado] = React.useState(/** @type {string|null} */ (null));
+  const limites = { casas, inteiros: 12 };
+  return (
+    <CampoNumero
+      label={label} span={span} testId={testId} locale={/** @type {any} */ (undefined)} limites={limites} value={digitado ?? deFora}
+      onChange={(v) => { setDigitado(v); const r = lerNumeroLocal(v, undefined, limites); onChange(r.ok ? r.valor : ""); }}
+      onSair={() => setDigitado(null)}
+    />
+  );
+}
+
+const QUANDO = Object.freeze({
+  hoje: () => t("automation.hoje", "Hoje"), daqui: () => t("automation.daquiAAlgunsDias", "Daqui a alguns dias"), ha: () => t("automation.haAlgunsDias", "Alguns dias atrás"), dia: () => t("automation.umaData", "Uma data"),
+});
+/** Data que anda com o calendário, ou um dia fixo. @param {{ valor: any, onChange: (v: any) => void }} props */
+function DataDaRegra({ valor, onChange }) {
+  const modo = typeof valor === "string" ? "dia" : !valor?.dias ? "hoje" : valor.dias > 0 ? "daqui" : "ha";
+  const sinal = modo === "ha" ? -1 : 1;
+  const escolher = (/** @type {string} */ m) => onChange(m === "dia" ? hojeNoFuso(undefined) : m === "hoje" ? { hoje: true } : { hoje: true, dias: m === "ha" ? -7 : 7 });
+  return (
+    <>
+      <Escolha label={t("automation.valor", "Valor")} value={modo} onChange={escolher} span={modo === "hoje" ? 5 : 3} options={Object.entries(QUANDO).map(([value, nome]) => ({ value, label: nome() }))} />
+      {modo === "dia" ? <B1Field label={t("common.data", "Data")} span={2}><B1DatePicker value={valor} onChange={(/** @type {string} */ v) => { if (v) onChange(v); }} className={B1_FIELD_CTL_CLS} /></B1Field> : null}
+      {modo === "daqui" || modo === "ha" ? <NumeroDaRegra label={t("automation.dias", "Dias")} valor={String(Math.abs(valor.dias))} span={2} onChange={(v) => onChange(Number(v) > 0 && Number(v) <= 3660 ? { hoje: true, dias: Number(v) * sinal } : { hoje: true, dias: sinal })} /> : null}
+    </>
+  );
+}
+
+/**
+ * Uma condição: o campo, a comparação e o valor, com o controle que serve ao tipo do campo.
+ * @param {{ regra: any, campos: readonly any[], onChange: (regra: any) => void }} props
+ */
+export default function CamposDaRegra({ regra, campos, onChange }) {
+  const escolhas = camposParaEscolher(campos);
+  const campo = escolhas.find((c) => c.id === regra.campo);
+  const rotulo = t("automation.valor", "Valor");
+  const por = (/** @type {any} */ valor) => onChange({ ...regra, valor });
+  const opcoes = (campo?.opcoes ?? []).map((/** @type {string} */ o) => ({ value: o, label: nomeDaOpcao(o) }));
+  const valor = () => {
+    if (!campo || SEM_VALOR.includes(regra.op)) return null;
+    if (campo.tipo === "booleano") return <Escolha label={rotulo} value={regra.valor === false ? "nao" : "sim"} onChange={(v) => por(v === "sim")} span={5} options={[{ value: "sim", label: t("common.sim", "Sim") }, { value: "nao", label: t("common.nao", "Não") }]} />;
+    if (campo.tipo === "data") return <DataDaRegra valor={regra.valor} onChange={por} />;
+    if (DE_LISTA.includes(regra.op)) return <B1Field label={rotulo} span={5} hasValue={Boolean(regra.valor?.length)}><B1MultiSelecao maiusculas={false} rotulo={rotulo} opcoes={opcoes} valor={regra.valor ?? []} onChange={por} /></B1Field>;
+    if (campo.tipo === "opcao") return <Escolha label={rotulo} value={regra.valor ?? ""} onChange={por} span={5} options={opcoes} />;
+    if (campo.tipo === "inteiro" || campo.tipo === "decimal") return <NumeroDaRegra label={rotulo} valor={String(regra.valor ?? "")} casas={campo.tipo === "inteiro" ? 0 : Math.min(campo.casas ?? 2, 4)} span={5} onChange={por} testId="automacao-valor" />;
+    return <CampoTexto label={rotulo} value={String(regra.valor ?? "")} onChange={por} span={5} keepCase maxLength={120} testId="automacao-valor" />;
+  };
+  return (
+    <>
+      <Escolha label={t("automation.campo", "Campo")} value={regra.campo ?? ""} onChange={(id) => onChange(regraNova(/** @type {any} */ (escolhas.find((c) => c.id === id))))} span={4} options={escolhas.map((c) => ({ value: c.id, label: c.nome }))} />
+      <Escolha label={t("automation.comparacao", "Comparação")} value={regra.op ?? ""} onChange={(op) => onChange(trocarOperador(regra, op))} span={3} options={operadoresDaTela(campo?.tipo ?? "texto").map((op) => ({ value: op, label: nomeDoOperador(op, campo?.tipo ?? "texto") }))} />
+      {valor()}
+    </>
+  );
+}

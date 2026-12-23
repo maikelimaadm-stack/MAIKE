@@ -7,6 +7,7 @@ import { Prisma } from '@prisma/client';
 import { CAMPO_RECIBO } from '../../catalogoSistema/contratoCatalogo.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { formatoDaRota } from '../../modules/assistente/assistenteEnsaio.js';
+import { pedidosEmLinhas } from '../../modules/assistente/assistenteLancamentos.js';
 import { registrarEvento } from '../../modules/auditoria/auditService.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { ORIGENS, comOrigem } from '../../shared/request/origemDaRequisicao.js';
@@ -64,7 +65,10 @@ export const listarPropostas = async (pessoa, visivel, empresaId, { situacao = '
     SELECT a.* FROM "PropostaAutomacao" a
      WHERE a.cliente_id = ${pessoa.clienteId} AND a.empresa_id = ${empresaId} AND a.operacao = ANY(${[...ops.keys()]}::text[]) AND ${qual} AND ${origemVisivel(visivel)}
      ORDER BY a."createdAt" DESC, a.id DESC LIMIT ${limite}`));
-  return linhas.map((p) => publica(p, ops.get(p.operacao)));
+  const publicas = linhas.map((p) => publica(p, ops.get(p.operacao)));
+  const escritas = await pedidosEmLinhas(pessoa.clienteId, empresaId, publicas);
+  // Quem confere lê nomes, não códigos.
+  return publicas.map((p, i) => ({ ...p, operacao_nome: escritas[i].nome ?? p.operacao_nome, linhas: escritas[i].linhas }));
 };
 
 /** @param {any} pessoa @param {OQueVe} visivel @param {string} empresaId @param {string} id */
