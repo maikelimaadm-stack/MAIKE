@@ -9,7 +9,7 @@
 | Automações | Compra de animais e leitura de cocho não começavam nada | As duas começam uma regra, com condição sobre o que foi lançado |
 | Relatórios | Não havia lista de compras de animais, cochos ou bebedouros | Quatro listas novas, com custo por cabeça e por arroba |
 
-Os nomes na tela e as automações prontas vêm na PR da tela.
+Os nomes dos valores nos três idiomas entram junto, porque o arquivo e o aviso já os escrevem. As automações prontas vêm na PR da tela.
 
 ## Riscos olhados
 

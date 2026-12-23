@@ -21,6 +21,8 @@ const FATOS = Object.freeze({
   'rebanho.pesado': () => t('automation.quandoPesar', 'Quando pesarem um grupo'),
   'rebanho.categoria_mudada': () => t('automation.quandoMudarCategoria', 'Quando mudarem a categoria'),
   'rebanho.transferido': () => t('automation.quandoMudarDePasto', 'Quando mudarem animais de pasto'),
+  'cadastros.animais_entraram': () => t('automation.quandoEntrarAnimais', 'Quando entrarem animais na fazenda'),
+  'cadastros.cocho_lido': () => t('automation.quandoLerCocho', 'Quando lerem um cocho'),
   'financeiro.confirmado': () => t('automation.quandoConfirmarLancamento', 'Quando confirmarem um lançamento financeiro'),
   'financeiro.cancelado': () => t('automation.quandoCancelarLancamento', 'Quando cancelarem um lançamento financeiro'),
   'financeiro.baixado': () => t('automation.quandoPagar', 'Quando pagarem ou receberem uma conta'),
@@ -58,6 +60,11 @@ const OPCOES = Object.freeze({
   PREVENTIVA: () => t('automation.preventiva', 'Preventiva'), CORRETIVA: () => t('automation.corretiva', 'Corretiva'),
   ABERTA: () => t('automation.aberta', 'Aberta'), CONCLUIDA: () => t('automation.concluida', 'Concluída'),
   ENTROU: () => t('automation.entrou', 'Entrou'), SAIU: () => t('automation.saiu', 'Saiu'),
+  VAZIO: () => t('automation.vazio', 'Vazio'), ADEQUADO: () => t('automation.adequado', 'Adequado'), CHEIO: () => t('automation.cheio', 'Cheio'),
+  BOA: () => t('automation.boa', 'Boa'), REPARO: () => t('automation.reparo', 'Precisa de reparo'), QUEBRADA: () => t('automation.quebrada', 'Quebrada'),
+  NADA: () => t('automation.nada', 'Nada'), LIMPAR: () => t('automation.limpar', 'Limpar'), CONSERTAR: () => t('automation.consertar', 'Consertar'),
+  MAIS_ANIMAIS: () => t('automation.maisAnimais', 'Mais animais'), PASTO_FRACO: () => t('automation.pastoFraco', 'Pasto fraco'), PERDA: () => t('automation.perda', 'Perda'), AGUA_LONGE: () => t('automation.aguaLonge', 'Água longe'),
+  PASTO_BOM: () => t('automation.pastoBom', 'Pasto bom'), COCHO_RUIM: () => t('automation.cochoRuim', 'Cocho ruim'), GADO_SAIU: () => t('automation.gadoSaiu', 'O gado saiu'),
   EM_DIA: () => t('automation.emDia', 'Em dia'), PROXIMO: () => t('automation.proximo', 'Perto de vencer'), VENCIDO: () => t('automation.vencido', 'Vencido'),
 });
 /** Só para mostrar: o que se guarda e se compara é o valor gravado. A opção que a pessoa escreveu fica como ela escreveu. @param {unknown} v @param {{ opcoes_da_pessoa?: boolean }|null} [campo] @returns {string} */
