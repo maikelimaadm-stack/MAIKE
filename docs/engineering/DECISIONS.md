@@ -17704,3 +17704,5 @@ Sem migração.
 - **Baixar para corrigir:** as linhas de fora saem numa planilha com os mesmos títulos e o motivo na última coluna. Texto que a planilha leria como conta sai com apóstrofo na frente.
 - **R10:** nada muda no servidor nem nas permissões: a cópia e a planilha saem do que a pessoa já via. **Reversão:** reverter o commit.
 - **Testes:** `makContaPropriaD804`, `makRelatoriosTelaD738`, `makAutomacoesD737`, `makImportadorTelaD739`.
+- **Dentro do módulo:** quem usa um módulo criado troca a lista pelo painel dele, só com internet e só com registros de verdade; e quem monta no MAK Studio vai dali à planilha com o módulo já escolhido.
+- **Etapas (D-PROD-785):** passar de etapa dispara a automação que espera aquele campo mudar. A etapa não vem da planilha nem do registro que a automação deixa pronto: todo registro começa na primeira.

@@ -387,3 +387,9 @@ describe('o painel do módulo (D-PROD-800)', () => {
     expect(screen.queryByRole('tab', { name: 'Painel' })).toBeNull();
   });
 });
+it('Importar planilha leva ao MAK Studio com este módulo escolhido', async () => {
+  const id = await semear();
+  await abrirUso(id);
+  await clicar((await screen.findAllByRole('button', { name: /Mais opções/ }))[0]);
+  expect(await screen.findByText('Importar planilha')).toBeInTheDocument();
+});

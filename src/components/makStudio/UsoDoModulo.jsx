@@ -71,10 +71,10 @@ class RecusaDaLista extends Error {}
 
 /**
  * Usar um módulo criado no MAK Studio: a lista do que foi lançado e o registro aberto, com e sem internet.
- * @param {{ modulo: Disponivel, quem: Quem, lancar?: boolean, aoAbrirLancamento?: () => void, acaoDoTeste?: React.ReactNode }} props `lancar`: já abre um
- *   lançamento novo; `acaoDoTeste`: o botão ao lado do aviso de teste
+ * @param {{ modulo: Disponivel, quem: Quem, lancar?: boolean, aoAbrirLancamento?: () => void, acaoDoTeste?: React.ReactNode, aoImportar?: () => void }} props `lancar`: já abre um
+ *   lançamento novo; `acaoDoTeste`: o botão ao lado do aviso de teste; `aoImportar`: leva à planilha deste módulo, para quem a abre
  */
-export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLancamento = () => {}, acaoDoTeste = null }) {
+export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLancamento = () => {}, acaoDoTeste = null, aoImportar }) {
   const def = modulo.documento;
   const cliente = useQueryClient();
   const online = useOnline();
@@ -418,7 +418,7 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
           <PillBtn key={key} tone="gray" className="mg-act-ic mg-toolbar__action--wide" onClick={onSelect} disabled={salvando} aria-label={label} title={label} data-testid={`uso-${key}`}><Icone className="h-4 w-4" aria-hidden /></PillBtn>
         )) : null}
         extraToolbarNoFlutuante={(salvando ? [] : acoes).map(({ key, label, Icone, onSelect }) => ({ key, label, icon: <Icone />, onSelect }))}
-        additionalMoreActions={um && pode(um, "cancelar") ? [{ key: "cancelar-registro", disabled: salvando, label: t("studio.cancelarEste", "Cancelar {{nome}}", { nome: nomeDesteRegistro(def, um) }), simbolo: sfDaAcao("fechar"), icon: <Recusar className="h-4 w-4" />, onSelect: () => setPedindoMotivo({ acao: "cancelar", registros: [um] }) }] : []}
+        additionalMoreActions={[...(aoImportar && podeCriar && online ? [{ key: "importar-planilha", label: t("importer.importarPlanilha", "Importar planilha"), simbolo: sfDaAcao("importar"), onSelect: aoImportar }] : []), ...(um && pode(um, "cancelar") ? [{ key: "cancelar-registro", disabled: salvando, label: t("studio.cancelarEste", "Cancelar {{nome}}", { nome: nomeDesteRegistro(def, um) }), simbolo: sfDaAcao("fechar"), icon: <Recusar className="h-4 w-4" />, onSelect: () => setPedindoMotivo({ acao: "cancelar", registros: [um] }) }] : [])]}
         deleteDialog={{
           title: t("studio.excluirPergunta", "Excluir?"), descriptionOne: um ? t("studio.excluirUm", "{{nome}} sai da lista.", { nome: nomeDesteRegistro(def, um) }) : "",
           descriptionMany: (n) => t("studio.excluirVarios", { one: "{{count}} registro sai da lista.", other: "{{count}} registros saem da lista." }, { count: n }),

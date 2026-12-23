@@ -584,6 +584,14 @@ describe('o que foi criado no MAK Studio (D-PROD-796)', () => {
     expect(endereco()).toMatch(/ModuloCriado\?m=d1$/i);
   });
 
+  it('quem vem do módulo chega com ele escolhido, e fechar não abre a janela de novo', async () => {
+    await abrirTela('/makstudio?parte=importar&para=m_d1');
+    const janela = await screen.findByTestId('importacao-janela-nova');
+    await waitFor(() => expect(texto(within(janela).getByRole('combobox', { name: 'Cadastro' }))).toBe('Visitas técnicas'));
+    await act(async () => { fireEvent.change(within(janela).getByTestId('importacao-arquivo'), { target: { files: [new File([VISITAS], 'visitas.csv', { type: 'text/csv' })] } }); });
+    await aberta();
+    expect(endereco()).not.toContain('para=');
+  });
   it('data com hora igual para todas vai pelo campo do sistema e aparece como a pessoa lê', async () => {
     await abrirTela();
     const janela = await escolher('Visitas técnicas');

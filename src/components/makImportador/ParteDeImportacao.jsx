@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import "@/styles/mak-studio.css";
 import "@/styles/mak-automacoes.css";
 import "@/styles/mak-relatorios.css";
@@ -26,19 +26,23 @@ function Aberta({ id, empresaId, aoVoltar, pendente }) {
 }
 
 /**
- * D-PROD-739 — importar planilha dentro do MAK Studio: o que já foi enviado e uma planilha aberta (`&importacao=<id>`).
+ * D-PROD-739 — importar planilha dentro do MAK Studio: o que já foi enviado e uma planilha aberta (`&importacao=<id>`); `&para=<cadastro>` já abre a janela de enviar nele.
  * @param {{ barra: React.ReactNode, empresaId: string|null }} props `barra`: a troca de parte do Studio, que fica no alto da lista
  */
 export default function ParteDeImportacao({ barra, empresaId }) {
   const navegar = useNavigate();
   const parte = useParteAberta({ chave: "importacao", querSair });
-  const [nova, setNova] = useState(false);
+  const { search } = useLocation();
+  // Quem vem de um módulo criado já chega com o cadastro escolhido.
+  const [para] = useState(() => new URLSearchParams(search).get("para") ?? "");
+  const [nova, setNova] = useState(Boolean(para));
+  const fechar = () => { setNova(false); if (new URLSearchParams(search).has("para")) navegar("?parte=importar", { replace: true }); };
   if (!empresaId) return <AutomacaoFechada erro={null} aoVoltar={() => navegar(-1)} tentar={() => {}} />;
   if (parte.id) return <Aberta key={`${empresaId}.${parte.id}`} id={parte.id} empresaId={empresaId} pendente={parte.pendente} aoVoltar={(o) => void parte.voltar(o)} />;
   return (
     <>
       <ListaDeImportacoes alto={barra} empresaId={empresaId} abrir={parte.abrir} comecar={() => setNova(true)} />
-      {nova ? <JanelaDaPlanilha empresaId={empresaId} aoFechar={() => setNova(false)} aoEnviar={(id) => { setNova(false); parte.abrir(id); }} /> : null}
+      {nova ? <JanelaDaPlanilha empresaId={empresaId} para={para} aoFechar={fechar} aoEnviar={(id) => { setNova(false); if (para) navegar(`?parte=importar&importacao=${encodeURIComponent(id)}`, { replace: true }); else parte.abrir(id); }} /> : null}
     </>
   );
 }

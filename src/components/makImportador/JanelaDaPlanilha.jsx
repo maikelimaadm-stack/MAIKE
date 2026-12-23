@@ -19,11 +19,11 @@ const Baixar = ICONE_DA_ACAO.exportar.web;
 const ACEITA = ".xlsx,.xlsm,.csv,.tsv,.txt,text/csv,text/comma-separated-values,text/plain,text/tab-separated-values,application/vnd.ms-excel,application/vnd.ms-excel.sheet.macroEnabled.12,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const MEGA = 1024 * 1024;
 
-/** Para qual cadastro e qual arquivo. Enviar só lê a planilha. @param {{ empresaId: string, aoEnviar: (id: string) => void, aoFechar: () => void }} props */
-export default function JanelaDaPlanilha({ empresaId, aoEnviar, aoFechar }) {
+/** Para qual cadastro e qual arquivo. Enviar só lê a planilha. @param {{ empresaId: string, para?: string, aoEnviar: (id: string) => void, aoFechar: () => void }} props */
+export default function JanelaDaPlanilha({ empresaId, para = "", aoEnviar, aoFechar }) {
   const cliente = useQueryClient();
   const entrada = useRef(/** @type {HTMLInputElement|null} */ (null));
-  const destinos = useQuery({ queryKey: [CHAVE_DO_IMPORTADOR, "destinos", empresaId], queryFn: () => lerDestinos(empresaId), staleTime: 5 * 60 * 1000 });
+  const destinos = useQuery({ queryKey: [CHAVE_DO_IMPORTADOR, "destinos", empresaId], queryFn: () => lerDestinos(empresaId), staleTime: 5 * 60 * 1000, ...(para ? { refetchOnMount: /** @type {const} */ ("always") } : {}) });
   const [escolhido, setEscolhido] = useState("");
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState("");
@@ -31,7 +31,7 @@ export default function JanelaDaPlanilha({ empresaId, aoEnviar, aoFechar }) {
   const operacao = useRef({ de: "", codigo: "" });
   const lista = destinos.data?.destinos ?? [];
   const limites = destinos.data?.limites;
-  const destino = escolhido || lista[0]?.id || "";
+  const destino = escolhido || (lista.some((d) => d.id === para) ? para : lista[0]?.id) || "";
   const qual = lista.find((d) => d.id === destino) ?? null;
   const impede = qual?.impede ? t("importer.aindaNaoDa", "Ainda não dá para importar: {{motivo}}.", { motivo: qual.impede }) : "";
 

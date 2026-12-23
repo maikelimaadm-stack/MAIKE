@@ -36,6 +36,8 @@ export const contado = (destino, count) => CONTADOS[destino]?.(count) ?? t('impo
 /** @type {Readonly<Record<string, string>>} */
 const TELA_DO_CADASTRO = Object.freeze({ produtos: 'Produtos', parceiros: 'Parceiros', maquinas: 'BensPatrimoniais', setores: 'CadastroSetores', depositos: 'LocaisEstoque' });
 const DE_MODULO = 'm_';
+/** O módulo criado como cadastro que recebe planilha. @param {string} id */
+export const destinoDoModulo = (id) => `${DE_MODULO}${id}`;
 /** A tela onde o que entrou está: a do cadastro, ou a do módulo criado. @param {string} destino @returns {string|null} */
 export const telaDoDestino = (destino) => TELA_DO_CADASTRO[destino] ?? (destino.startsWith(DE_MODULO) ? urlDoModuloCriado(destino.slice(DE_MODULO.length)) : null);
 
