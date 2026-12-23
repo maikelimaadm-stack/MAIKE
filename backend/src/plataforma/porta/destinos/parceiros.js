@@ -21,6 +21,7 @@ export const DESTINO_PARCEIROS = Object.freeze({
   id: 'parceiros',
   nome: 'Parceiros',
   operacao: 'cadastros.parceiro.criar',
+  cadastro: 'parceiro',
   campos: [
     { id: 'nome', nome: 'Nome', tipo: 'texto', obrigatorio: true, maximo_de_letras: 255, sinonimos: ['Nome fantasia', 'Fantasia', 'Nome completo', 'Parceiro', 'Fornecedor', 'Cliente', 'Funcionário', 'Nome do fornecedor', 'Nome do cliente', 'Nome do parceiro', 'Empresa', 'Name', 'Nombre', 'Proveedor', 'Supplier', 'Customer'] },
     { id: 'papeis', nome: 'Papel', tipo: 'opcao', varios: true, obrigatorio: true, sinonimos: ['Papéis', 'Tipo de parceiro', 'Tipo de cadastro', 'Relação', 'Classificação', 'Tipo', 'Role'] },

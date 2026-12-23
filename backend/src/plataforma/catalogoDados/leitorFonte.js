@@ -41,7 +41,7 @@ const cortesDoBanco = (condicao, campos, hoje) => {
   if (!condicao) return [];
   if (Array.isArray(condicao.e)) return condicao.e.flatMap((c) => cortesDoBanco(c, campos, hoje));
   const campo = typeof condicao.campo === 'string' ? campos.get(condicao.campo) : null;
-  if (!campo?.caminho) return [];
+  if (!campo?.caminho || campo.ler) return [];
   const { valor } = condicao;
   if (campo.tipo === 'booleano') return condicao.op === 'igual' && typeof valor === 'boolean' ? [aninhar(campo.caminho, { equals: valor })] : [];
   if (campo.tipo === 'opcao' && !campo.converte) {
@@ -87,7 +87,7 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
   };
   const dataDoPeriodo = periodo?.campo ?? fonte.data;
   if (periodo && (!dataDoPeriodo || !datasDaFonte(fonte).includes(dataDoPeriodo))) throw new ErroPlataforma('PERIODO_INVALIDO', `${fonte.id} não tem período${periodo.campo ? ` por ${periodo.campo}` : ''}`);
-  if (registros && fonte.ler) throw new ErroPlataforma('REGISTRO_NAO_ACEITO', `${fonte.id} não tem registros próprios`);
+  if (registros && fonte.ler && !fonte.por_registro) throw new ErroPlataforma('REGISTRO_NAO_ACEITO', `${fonte.id} não tem registros próprios`);
   for (const id of Object.keys(recorte)) if (!exigir(id).cadastro) throw new ErroPlataforma('CAMPO_DESCONHECIDO', `${fonte.id} não recorta por ${id}`);
 
   // O que ler: o pedido, mais o que as contas, as unidades, as buscas e a condição usam.
@@ -98,6 +98,7 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
     ler.add(id);
     if (c.unidade_de) incluir(c.unidade_de);
     if (c.busca) incluir(c.busca.por);
+    if (c.liga) incluir(c.liga.por);
     if (c.conta) citadosPor(c.conta).forEach(incluir);
   };
   for (const id of [...campos, ...citadosPor(condicao), ...Object.keys(recorte), ...(dataDoPeriodo ? [dataDoPeriodo] : [])]) incluir(id);
@@ -117,9 +118,31 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
     if (serve(linha)) linhas.push(linha);
   };
 
+  // De outra fonte, por registro: uma leitura por ligação e por lote de linhas, com o que já veio guardado.
+  /** @type {Array<{ por: string, fonte: Fonte, campos: Array<{ id: string, campo: string }>, achados: Map<string, any> }>} */
+  const ligacoes = [];
+  for (const { id, liga } of lidos) {
+    if (!liga) continue;
+    let l = ligacoes.find((x) => x.por === liga.por && x.fonte === liga.fonte);
+    if (!l) ligacoes.push(l = { por: liga.por, fonte: liga.fonte, campos: [], achados: new Map() });
+    l.campos.push({ id, campo: liga.campo });
+  }
+  const trazerLigados = async (/** @type {Array<Record<string, any>>} */ lote) => {
+    for (const l of ligacoes) {
+      const faltam = [...new Set(lote.map((x) => x[l.por]).filter((id) => id && !l.achados.has(id)))];
+      if (faltam.length) for (const r of await lerFonte(l.fonte, { tx, clienteId, empresaId, campos: l.campos.map((c) => c.campo), hoje, registros: faltam, com_id: true })) l.achados.set(r._id, r);
+      for (const x of lote) for (const c of l.campos) x[c.id] = l.achados.get(x[l.por])?.[c.campo] ?? null;
+    }
+  };
+
   if (fonte.ler) {
-    const brutas = await fonte.ler({ tx, clienteId, empresaId, periodo: /** @type {any} */ (periodo), recorte, hoje: /** @type {string} */ (hoje), limite: limite + 1 });
-    for (const r of brutas) receber(Object.fromEntries(lidos.filter((c) => !c.conta).map((c) => [c.id, valorDoBanco(c, r[c.id])])));
+    const brutas = await fonte.ler({ tx, clienteId, empresaId, periodo: /** @type {any} */ (periodo), recorte, hoje: /** @type {string} */ (hoje), limite: limite + 1, ...(registros ? { registros } : {}) });
+    const proprios = lidos.filter((c) => !c.conta && !c.liga);
+    for (let i = 0; i < brutas.length; i += PAGINA) {
+      const lote = brutas.slice(i, i + PAGINA).map((r) => Object.fromEntries([...(com_id ? [['_id', r._id]] : []), ...proprios.map((c) => [c.id, c.ler ? c.ler(r[/** @type {string} */ (c.caminho)]) : valorDoBanco(c, r[c.id])])]));
+      if (ligacoes.length) await trazerLigados(lote);
+      lote.forEach(receber);
+    }
     return linhas;
   }
 
@@ -141,7 +164,7 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
       { cliente_id: clienteId, empresa_id: empresaId, ...(registros ? { id: { in: registros } } : {}) },
       ...(fonte.filtro_base ? [structuredClone(fonte.filtro_base)] : []),
       ...(periodo ? [aninhar(colunaDoPeriodo, { ...(periodo.de ? { gte: meiaNoite(periodo.de) } : {}), lt: meiaNoite(somarDias(periodo.ate, 1)) })] : []),
-      ...Object.entries(recorte).map(([id, v]) => ({ [/** @type {string} */ (exigir(id).caminho)]: v })),
+      ...Object.entries(recorte).map(([id, v]) => aninhar(/** @type {string} */ (exigir(id).caminho), v)),
       ...cortesDoBanco(condicao, todos, hoje),
     ],
   };
@@ -149,7 +172,7 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
 
   for (let depois = null; ;) {
     const pagina = await tabela(fonte.modelo).findMany({ where, select, orderBy: { id: 'asc' }, take: PAGINA, ...(depois ? { cursor: { id: depois }, skip: 1 } : {}) });
-    const prontas = pagina.map((r) => Object.fromEntries([...(com_id ? [['_id', r.id]] : []), ...deColuna.map(({ campo, partes }) => [campo.id, valorDoBanco(campo, naLinha(r, partes) ?? (campo.senao ? naLinha(r, campo.senao.split('.')) : null))])]));
+    const prontas = pagina.map((r) => Object.fromEntries([...(com_id ? [['_id', r.id]] : []), ...deColuna.map(({ campo, partes }) => [campo.id, campo.ler ? campo.ler(naLinha(r, partes)) : valorDoBanco(campo, naLinha(r, partes) ?? (campo.senao ? naLinha(r, campo.senao.split('.')) : null))])]));
     for (const b of deBusca) {
       const faltam = [...new Set(prontas.map((l) => l[b.por]).filter((id) => id && !b.achados.has(id)))];
       if (faltam.length) {
@@ -158,6 +181,7 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
       }
       for (const l of prontas) l[b.campo.id] = b.achados.get(l[b.por]) ?? null;
     }
+    if (ligacoes.length) await trazerLigados(prontas);
     prontas.forEach(receber);
     if (pagina.length < PAGINA) return linhas;
     depois = pagina[pagina.length - 1].id;

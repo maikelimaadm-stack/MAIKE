@@ -14,7 +14,9 @@ import { construirAuthContext } from '../../shared/auth/authContext.js';
 import { PAPEL_ADMIN_TENANT } from '../../shared/auth/exigirAdminTenant.js';
 import { ORIGENS } from '../../shared/request/origemDaRequisicao.js';
 import { ErroPlataforma, ehDia } from '../../../../compartilhado/plataforma/index.js';
+import { horasDo } from '../../../../compartilhado/plataforma/automacoes/index.js';
 import { REGRAS } from './regrasPublicadas.js';
+import { DO_STUDIO, fatosDoStudio } from './leiturasStudio.js';
 import { encerrarPropostas, montarProposta, vencerPropostas } from './propostas.js';
 
 const PAGINAS = 5;
@@ -26,15 +28,22 @@ const cortar = (/** @type {any} */ v, /** @type {number} */ n) => String(v ?? ''
 
 /** Dia da semana de um dia civil: 1 = segunda, 7 = domingo. @param {string} dia */
 export const diaDaSemana = (dia) => { if (!ehDia(dia)) throw new ErroPlataforma('DATA_INVALIDA', 'dia inválido'); return new Date(`${dia}T00:00:00Z`).getUTCDay() || 7; };
-/** A regra roda neste dia? @param {{ dias?: number[] }} quando @param {string} dia */
-export const rodaNoDia = (quando, dia) => !quando.dias?.length || quando.dias.includes(diaDaSemana(dia));
+/** O último dia do mês de um dia civil. @param {string} dia */
+const fimDoMes = (dia) => new Date(Date.UTC(Number(dia.slice(0, 4)), Number(dia.slice(5, 7)), 0)).getUTCDate();
+/** A regra roda neste dia? O dia que o mês não tem vale no último. @param {{ dias?: number[], dias_do_mes?: number[] }} quando @param {string} dia */
+export const rodaNoDia = (quando, dia) => {
+  if (!quando.dias_do_mes?.length) return !quando.dias?.length || quando.dias.includes(diaDaSemana(dia));
+  const [hoje, ultimo] = [Number(dia.slice(8, 10)), fimDoMes(dia)];
+  return quando.dias_do_mes.some((d) => Math.min(d, ultimo) === hoje);
+};
 
 /** Próxima vez de uma regra. A de fato roda a cada passada. @param {any} quando @param {Date} agora @param {string} fuso */
 export const proximaVez = (quando, agora, fuso) => {
   if (quando.tipo === 'fato') return agora;
-  let c = proximaHora(agora, quando.hora, fuso);
+  const seguinte = (/** @type {Date} */ de) => new Date(Math.min(...horasDo(quando).map((h) => proximaHora(de, h, fuso).getTime())));
+  let c = seguinte(agora);
   const dia = (/** @type {Date} */ d) => new Intl.DateTimeFormat('en-CA', { timeZone: fuso, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
-  while (!rodaNoDia(quando, dia(c))) c = proximaHora(c, quando.hora, fuso);
+  while (!rodaNoDia(quando, dia(c))) c = seguinte(c);
   return c;
 };
 const fusoDe = async (/** @type {any} */ db, /** @type {string} */ clienteId, /** @type {string} */ empresaId) =>
@@ -59,13 +68,37 @@ export const recomeco = async (db, l, quando, agora) => ({
 });
 const agoraDoBanco = async (/** @type {any} */ db) => /** @type {any[]} */ (await db.$queryRaw`SELECT now() AS agora`)[0].agora;
 
+/**
+ * Uma página de fatos do sistema e dos módulos criados, em ordem, com um cursor só: os dois saem da mesma trilha. Os dois
+ * leem até o mesmo instante; se um deles parou antes, o outro para junto, e o que passou disso fica para a próxima.
+ * @param {any} contexto @param {{ empresaId: string, tipos: string[], depois: string|null }} p
+ */
+const lerPagina = async (contexto, { empresaId, tipos, depois }) => {
+  const [criados, doSistema] = [tipos.filter((t) => t.startsWith(DO_STUDIO)), tipos.filter((t) => !t.startsWith(DO_STUDIO))];
+  /** @type {any} */
+  const um = doSistema.length ? await lerEventos(contexto, { empresa_id: empresaId, depois, tipos: doSistema, limite: LIMITE_MAXIMO }) : null;
+  if (!criados.length) return um;
+  const prisma = getPrismaClient();
+  const ate = um?.ate ?? new Date((await agoraDoBanco(prisma)).getTime() - ATRASO_PADRAO_SEGUNDOS * 1000).toISOString();
+  const dois = await fatosDoStudio(prisma, contexto, { empresa_id: empresaId, tipos: criados, depois, ate });
+  if (!um) return dois;
+  const ordem = (/** @type {{ t: Date, i: string }} */ a, /** @type {{ t: Date, i: string }} */ b) => a.t.getTime() - b.t.getTime() || (a.i < b.i ? -1 : a.i > b.i ? 1 : 0);
+  const posicoes = [um, dois].map((r) => ({ completo: r.completo !== false, c: decodificarCursor(r.proximo) })).filter((x) => x.c !== null);
+  const pararam = posicoes.filter((x) => !x.completo).map((x) => /** @type {any} */ (x.c)).sort(ordem);
+  const fim = pararam[0] ?? posicoes.map((x) => /** @type {any} */ (x.c)).sort(ordem).at(-1) ?? null;
+  const dentro = (/** @type {any} */ e) => fim !== null && ordem({ t: new Date(e.ocorrido_em), i: e.id }, fim) <= 0;
+  return {
+    eventos: [...um.eventos, ...dois.eventos].filter(dentro).sort((a, b) => ordem({ t: new Date(a.ocorrido_em), i: a.id }, { t: new Date(b.ocorrido_em), i: b.id })),
+    proximo: fim ? codificarCursor({ t: fim.t.toISOString(), i: fim.i }) : depois, completo: !pararam.length,
+  };
+};
 /** @param {any} contexto @param {{ empresaId: string, tipos: string[], depois: string|null }} p */
 const lerPaginas = async (contexto, { empresaId, tipos, depois }) => {
   /** @type {any[]} */
   let fatos = [];
   let cursor = depois;
   for (let n = 0; n < PAGINAS; n += 1) {
-    const r = await lerEventos(contexto, { empresa_id: empresaId, depois: cursor, tipos, limite: LIMITE_MAXIMO });
+    const r = await lerPagina(contexto, { empresaId, tipos, depois: cursor });
     fatos = fatos.concat(r.eventos);
     cursor = r.proximo ?? cursor;
     if (r.completo !== false) return { fatos, cursor, cortado: false };
@@ -158,7 +191,7 @@ export const agendador = Object.freeze({
         }],
       })).count,
       propor: async (/** @type {any} */ p) => (await tx.propostaAutomacao.createMany({
-        skipDuplicates: true, data: [{ ...base, versao: linha.definicao_versao, titulo: cortar(p.titulo, 160), vence_em: p.vence_em, chave: chaveDe(p.chave), origem: p.origem, fonte: p.fonte, campos: p.campos, ...montarProposta(p.operacao, p.corpo, linha.empresa_id, p.pessoa) }],
+        skipDuplicates: true, data: [{ ...base, versao: linha.definicao_versao, titulo: cortar(p.titulo, 160), vence_em: p.vence_em, chave: chaveDe(p.chave), origem: p.origem, fonte: p.fonte, campos: p.campos, ...await montarProposta(tx, p.operacao, p.corpo, linha.empresa_id, p.pessoa) }],
       })).count,
       avisosDesde: (/** @type {Date} */ desde) => tx.avisoInterno.count({ where: { ...base, createdAt: { gte: desde } } }),
       /** Aviso em aberto cujas situações acabaram todas: resolvido. @param {string[]} valendo */

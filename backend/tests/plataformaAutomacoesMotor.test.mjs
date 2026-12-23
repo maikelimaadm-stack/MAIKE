@@ -111,6 +111,18 @@ describe('conferência', () => {
     assert.deepEqual(codigos({ ...por(undefined), se: null }, comDatas({ natureza: 'cadastro', periodo_livre: true })), [], 'com período, a condição é livre');
   });
 
+  test('D-PROD-802: várias horas e dias do mês, conferidos e em palavras', () => {
+    const com = (quando) => ({ ...contas(), quando: { tipo: 'horario', hora: 7, ...quando } });
+    const caminhos = (quando) => conferirAutomacao(com(quando), ctx).problemas.map((p) => p.caminho);
+    for (const bom of [{ mais_horas: [12, 17] }, { dias_do_mes: [1, 31] }, { mais_horas: [23], dias: [1] }]) assert.deepEqual(caminhos(bom), []);
+    for (const ruim of [[], [7], [6], [12, 12], [24], [8, 9, 10, 11, 12, 13], '12']) assert.deepEqual(caminhos({ mais_horas: ruim }), ['quando.mais_horas']);
+    for (const ruim of [[], [0], [32], [5, 5], 5]) assert.deepEqual(caminhos({ dias_do_mes: ruim }), ['quando.dias_do_mes']);
+    assert.deepEqual(caminhos({ dias_do_mes: [5], dias: [1] }), ['quando.dias_do_mes'], 'um ou outro');
+    const quando = (q) => resumirAutomacao(com(q), existe).find((l) => l.rotulo === 'Quando').valor;
+    assert.deepEqual([quando({ mais_horas: [17, 12] }), quando({ dias_do_mes: [20, 5] })], ['todo dia, às 07h, 12h e 17h', 'dia 5 e 20 de cada mês, às 07h']);
+    assert.deepEqual(aplicarNaAutomacao(contas(), [{ op: 'no_horario', hora: 6, mais_horas: [18], dias_do_mes: [1] }]).definicao.quando, { tipo: 'horario', hora: 6, mais_horas: [18], dias_do_mes: [1] });
+  });
+
   test('proposta: campos da operação conferidos, sem aceitar o que não existe', () => {
     const p = (corpo) => montar({ op: 'no_horario', hora: 7 }, { op: 'olhar_dados', fonte: 'financeiro.titulos', periodo: { tipo: 'hoje' } }, { op: 'propor', proposta: { titulo: 'Manutenção', operacao: 'manutencao.confirmar', corpo } });
     assert.deepEqual(codigos(p({ bem_id: 'b1', descricao: { texto: 'Revisão {parceiro}' }, data: { hoje: true, dias: 2 } })), []);

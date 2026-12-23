@@ -6,7 +6,7 @@
 import { TIPOS_COMPARACAO, agregacoesDoTipo } from '../index.js';
 import { condicaoEmPalavras, criarComparar, dadosParaMontar, indicadoresParaMontar, lista, operadoresParaMontar, periodoEmPalavras } from '../palavras.js';
 import { ALTERACOES_DA_AUTOMACAO, OPERACOES_DA_AUTOMACAO, aplicarNaAutomacao } from './alteracoes.js';
-import { CATEGORIAS, CONTAS_DO_GRUPO, DESTINOS, PRIORIDADES, REPETICOES, TIPO_AUTOMACAO, automacaoVazia, camposDaRegra, conferirAutomacao, doMapa } from './definicao.js';
+import { CATEGORIAS, CONTAS_DO_GRUPO, DESTINOS, PRIORIDADES, REPETICOES, TIPO_AUTOMACAO, automacaoVazia, camposDaRegra, conferirAutomacao, doMapa, horasDo } from './definicao.js';
 
 /** @typedef {import('./definicao.js').OQueExiste} OQueExiste @typedef {{ rotulo: string, valor: string }} Linha */
 
@@ -23,7 +23,7 @@ export const resumirAutomacao = (d, nomes) => {
     ...(!quando ? [] : [{
       rotulo: 'Quando',
       valor: quando.tipo === 'horario'
-        ? `${quando.dias ? lista([...quando.dias].sort().map((/** @type {number} */ x) => DIAS[x - 1])) : 'todo dia'}, às ${String(quando.hora).padStart(2, '0')}h`
+        ? `${quando.dias_do_mes ? `dia ${lista([...quando.dias_do_mes].sort((/** @type {number} */ a, /** @type {number} */ b) => a - b))} de cada mês` : quando.dias ? lista([...quando.dias].sort().map((/** @type {number} */ x) => DIAS[x - 1])) : 'todo dia'}, às ${lista(horasDo(quando).map((h) => `${String(h).padStart(2, '0')}h`))}`
         : lista((quando.fatos ?? []).map((/** @type {string} */ t) => doMapa(nomes.fatos, t)?.nome ?? t)),
     }]),
     ...(!olhar ? [] : [{ rotulo: 'O que olha', valor: [daFonte?.nome ?? doMapa(nomes.indicadores, olhar.indicador)?.nome ?? olhar.fonte ?? olhar.indicador, olhar.so_do_fato ? 'só o registro do fato' : '', periodoEmPalavras(olhar.periodo, daFonte)].filter(Boolean).join(', ') }]),
@@ -41,7 +41,7 @@ export const vocabularioDaAutomacao = ({ existe }) => ({
   fatos: Object.entries(existe.fatos).map(([id, f]) => ({ id, nome: f.nome, registro_de: Object.entries(existe.fontes).filter(([, x]) => x.registro === f.registro).map(([k]) => k) })),
   dados: dadosParaMontar(existe).map((f) => ({ ...f, so_agrupada: !existe.fontes[f.id].registro && !existe.fontes[f.id].chave?.length })),
   indicadores: indicadoresParaMontar(existe),
-  operacoes: Object.entries(existe.operacoes).map(([id, o]) => ({ id, nome: o.nome, campos: o.campos ? Object.entries(o.campos).map(([k, c]) => (c.obrigatorio ? `${k}*` : k)) : null })),
+  operacoes: Object.entries(existe.operacoes).map(([id, o]) => ({ id, nome: o.nome, campos: o.campos ? Object.entries(o.campos).map(([k, c]) => `${k}${c.obrigatorio ? '*' : ''}${c.nome ? `: ${c.nome} (${c.especie}${c.alvo ? ` ${c.alvo}` : ''}${c.opcoes ? `: ${c.opcoes.map((/** @type {any} */ o) => `${o.id}=${o.nome}`).join(', ')}` : ''})` : ''}`) : null, ...(o.impede ? { impede: o.impede } : {}) })),
   operadores: operadoresParaMontar(),
   contas: Object.fromEntries(['texto', 'inteiro', 'decimal', 'data'].map((t) => [t, agregacoesDoTipo(t).filter((a) => CONTAS_DO_GRUPO.includes(a))])),
   comparacoes: TIPOS_COMPARACAO, categorias: CATEGORIAS, prioridades: PRIORIDADES, destinos: DESTINOS, repeticoes: REPETICOES,

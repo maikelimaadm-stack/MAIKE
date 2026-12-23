@@ -36,6 +36,12 @@ const QUAL = {
     recorte: { type: 'object', maxProperties: 5, additionalProperties: ID },
   }, []),
 };
+/** O que o painel precisa saber antes de pedir as linhas: por que campo ele separa, e se é uma linha do tempo, que tem o período dela. @param {any} doc @param {any} existe */
+const noPainel = (doc, existe) => {
+  if (doc.painel !== true) return null;
+  const grupos = Array.isArray(doc.grupos) ? doc.grupos : [];
+  return { grupo: grupos[0]?.campo ?? null, por_tempo: grupos.some((/** @type {any} */ g) => existe.fontes[doc.fonte]?.campos.find((/** @type {any} */ c) => c.id === g?.campo)?.tipo === 'data') };
+};
 /** Texto que o banco não guarda em JSON (caractere nulo, meio emoji). */
 const IMPOSSIVEL = /\\u(0000|d[89a-f][0-9a-f]{2})/i;
 
@@ -66,8 +72,8 @@ export const registrarRotasDosRelatorios = async (app, porta) => {
   };
   /** O que a lista mostra de cada um. @param {any} pessoa @param {any} documento */
   const cartao = (pessoa, documento) => {
-    const { doc, ok, problemas, escondidas } = prepararRelatorio(porta, pessoa, documento);
-    return { nome: String(doc.nome ?? ''), descricao: doc.descricao ?? '', fonte: doc.fonte ?? null, periodo: doc.periodo ?? null, comparar: doc.comparar ?? null, abre: ok, motivo: ok ? null : problemas[0].mensagem, escondidas };
+    const { existe, doc, ok, problemas, escondidas } = prepararRelatorio(porta, pessoa, documento);
+    return { nome: String(doc.nome ?? ''), descricao: doc.descricao ?? '', fonte: doc.fonte ?? null, periodo: doc.periodo ?? null, comparar: doc.comparar ?? null, painel: noPainel(doc, existe), abre: ok, motivo: ok ? null : problemas[0].mensagem, escondidas };
   };
 
   app.get('/plataforma/relatorios', { ...comSessao, schema: { querystring: FAZENDA } }, async (request) => {

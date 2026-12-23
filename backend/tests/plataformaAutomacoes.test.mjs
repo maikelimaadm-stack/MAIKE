@@ -113,6 +113,19 @@ describe('sem banco', () => {
     assert.equal(proximaVez({ tipo: 'horario', hora: 23, dias: [7] }, agora, 'America/Cuiaba').toISOString(), '2027-06-21T03:00:00.000Z');
     assert.equal(proximaVez({ tipo: 'fato' }, agora, 'America/Cuiaba'), agora);
   });
+  test('D-PROD-802: várias horas por dia, e dias do mês; o que o mês não tem é o último', () => {
+    const vez = (quando, agora) => proximaVez({ tipo: 'horario', ...quando }, new Date(agora), 'America/Cuiaba').toISOString();
+    const varias = { hora: 7, mais_horas: [17, 12] };
+    assert.equal(vez(varias, '2027-06-15T10:00:00Z'), '2027-06-15T11:00:00.000Z');
+    assert.equal(vez(varias, '2027-06-15T11:00:00Z'), '2027-06-15T16:00:00.000Z', 'rodou às 7h: a próxima é ao meio-dia');
+    assert.equal(vez(varias, '2027-06-15T21:30:00Z'), '2027-06-16T11:00:00.000Z', 'depois da última, a primeira de amanhã');
+    assert.equal(vez({ ...varias, dias: [1] }, '2027-06-14T21:30:00Z'), '2027-06-21T11:00:00.000Z');
+    assert.equal(vez({ hora: 7, dias_do_mes: [1, 15] }, '2027-06-15T11:30:00Z'), '2027-07-01T11:00:00.000Z');
+    assert.equal(vez({ hora: 7, dias_do_mes: [31] }, '2027-02-01T11:30:00Z'), '2027-02-28T11:00:00.000Z');
+    assert.equal(vez({ hora: 7, dias_do_mes: [31] }, '2028-02-28T11:30:00Z'), '2028-02-29T11:00:00.000Z');
+    assert.equal(vez({ hora: 23, dias_do_mes: [31] }, '2027-06-30T12:00:00Z'), '2027-07-01T03:00:00.000Z', 'vale o dia da fazenda');
+    assert.equal(diaDaRodada({ tipo: 'horario', ...varias }, { hoje: '2027-06-15', hora: 8 }), '2027-06-15');
+  });
   test('espera cresce até seis horas; silêncio que vira a noite', () => {
     assert.deepEqual([1, 2, 3, 7, 20].map(esperaDepoisDaFalha), [5, 10, 20, 320, 360]);
     const p = { silencio_de: 22, silencio_ate: 6 };

@@ -7,11 +7,17 @@ import { copia, criarAplicar, ehObjeto, recusar } from '../alteracoes.js';
 /** Uma lista de objetos, ou a recusa: o resto da lista de alterações conta com isso. @param {any} v @param {string} oque */
 const listaDe = (v, oque) => { if (!Array.isArray(v) || !v.every(ehObjeto)) recusar(`${oque}: envie uma lista`); return v; };
 const colunasDe = (/** @type {any} */ d) => (Array.isArray(d.colunas) ? d.colunas : []);
-const semColuna = (/** @type {any} */ d, /** @type {string[]} */ ids) => { d.ordenar = (d.ordenar ?? []).filter((/** @type {any} */ o) => !ids.includes(o?.coluna)); };
+const semColuna = (/** @type {any} */ d, /** @type {string[]} */ ids) => {
+  d.ordenar = (d.ordenar ?? []).filter((/** @type {any} */ o) => !ids.includes(o?.coluna));
+  if (!Array.isArray(d.grafico?.colunas)) return;
+  const colunas = d.grafico.colunas.filter((/** @type {string} */ x) => !ids.includes(x));
+  if (colunas.length) d.grafico = { ...d.grafico, colunas }; else delete d.grafico;
+};
 
 /** @type {Readonly<Record<string, (d: any, a: any) => void>>} */
 export const OPERACOES_DO_RELATORIO = Object.freeze({
   escolher_dados: (d, a) => {
+    if (d.fonte !== a.fonte) delete d.grafico;
     if (d.fonte !== a.fonte) Object.assign(d, { se: null, recorte: {}, grupos: [], colunas: [], ordenar: [], subtotais: false });
     // A data escolhida era da outra lista.
     if (d.fonte !== a.fonte && d.periodo?.campo) { const { campo: _sai, ...periodo } = d.periodo; d.periodo = periodo; }
@@ -20,7 +26,7 @@ export const OPERACOES_DO_RELATORIO = Object.freeze({
   definir_periodo: (d, a) => { d.periodo = a.periodo ?? null; d.comparar = a.comparar ?? null; },
   recortar: (d, a) => { d.recorte = a.recorte ?? {}; },
   definir_condicao: (d, a) => { d.se = a.condicao ?? null; },
-  agrupar: (d, a) => { d.grupos = listaDe(a.grupos ?? [], 'grupos'); if (d.grupos.length < 2) d.subtotais = false; },
+  agrupar: (d, a) => { d.grupos = listaDe(a.grupos ?? [], 'grupos'); if (d.grupos.length < 2) d.subtotais = false; if (!d.grupos.length) delete d.grafico; },
   definir_colunas: (d, a) => {
     listaDe(a.colunas, 'colunas');
     const ficam = new Set(a.colunas.map((/** @type {any} */ c) => c?.id));
@@ -43,7 +49,8 @@ export const OPERACOES_DO_RELATORIO = Object.freeze({
     semColuna(d, [a.id]);
   },
   ordenar: (d, a) => { d.ordenar = listaDe(a.por ?? [], 'por'); },
-  mostrar: (d, a) => { for (const k of ['totais', 'subtotais', 'limite']) if (a[k] !== undefined) d[k] = a[k]; },
+  mostrar: (d, a) => { for (const k of ['totais', 'subtotais', 'limite']) if (a[k] !== undefined) d[k] = a[k]; if (a.painel === true) d.painel = true; else if (a.painel !== undefined) delete d.painel; },
+  definir_grafico: (d, a) => { if (a.grafico === null || a.grafico === undefined) delete d.grafico; else d.grafico = copia(a.grafico); },
   escolher_indicadores: (d, a) => { if (!Array.isArray(a.ids ?? [])) recusar('ids: envie uma lista'); d.indicadores = a.ids ?? []; },
 });
 
@@ -59,7 +66,8 @@ export const ALTERACOES_DO_RELATORIO = Object.freeze([
   { op: 'coluna', descricao: 'Cria ou troca uma coluna, no mesmo lugar ou antes de outra', exemplo: { coluna: { id: 'quantos', nome: 'Títulos', conta: 'contagem' }, antes_de: 'total' } },
   { op: 'remover_coluna', descricao: 'Tira uma coluna', exemplo: { id: 'parte' } },
   { op: 'ordenar', descricao: 'A ordem das linhas: coluna ou campo de grupo, cresce ou decresce', exemplo: { por: [{ coluna: 'total', sentido: 'decresce' }] } },
-  { op: 'mostrar', descricao: 'Total no fim, subtotal do primeiro grupo e só as primeiras linhas (nulo = todas; o total continua sendo de tudo)', exemplo: { totais: true, subtotais: false, limite: 20 } },
+  { op: 'mostrar', descricao: 'Total no fim, subtotal do primeiro grupo e só as primeiras linhas (nulo = todas; o total continua sendo de tudo). `painel`: aparece no painel dessa lista de dados', exemplo: { totais: true, subtotais: false, limite: 20, painel: true } },
+  { op: 'definir_grafico', descricao: 'Desenha o relatório agrupado: colunas, barras, linha (para datas) ou pizza (uma coluna que se soma). O primeiro grupo é o eixo; com dois, o segundo separa as cores de uma coluna só. Nulo tira', exemplo: { grafico: { tipo: 'colunas', colunas: ['total'] } } },
   { op: 'escolher_indicadores', descricao: 'Até 6 indicadores oficiais no alto, no mesmo período', exemplo: { ids: ['estoque.valor'] } },
 ]);
 

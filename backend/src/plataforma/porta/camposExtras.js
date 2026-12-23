@@ -5,12 +5,13 @@
  *  - ler: a rota chama `comExtras` com o que o cadastro já devolveu, e cada linha ganha `extras`, só com o que a pessoa vê;
  *  - gravar: o cadastro chama `extrasParaGravar` DENTRO da transação dele e junta `dados` ao que ia gravar. Assim a versão,
  *    a data de alteração e o histórico são os do próprio cadastro, e uma recusa desfaz tudo.
+ *  - relatório: `colunasDosExtras` dá as colunas e quem as preenche; o catálogo de dados só traz a coluna para elas.
  *
  * Quem não usa o Studio, cadastro sem campo criado e pedido sem `extras` seguem exatamente como antes.
  */
 import { Prisma } from '@prisma/client';
 
-import { TIPO_EXTENSAO, chaveDaExtensao } from '../../../../compartilhado/makStudio/index.js';
+import { TIPO_EXTENSAO, chaveDaExtensao, colunasDosCampos, valoresDasColunas } from '../../../../compartilhado/makStudio/index.js';
 import { RecusaDoStudio, abrirExtensao, lerExtras, prepararExtras, valeEm } from '../../../../compartilhado/makStudio/servico/index.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
@@ -67,6 +68,41 @@ const abrir = async (contexto, alvo, db) => {
   const hoje = (/** @type {string} */ empresaId, /** @type {string} */ agora) => { try { return daPessoa.hoje(empresaId, agora); } catch { return agora.slice(0, 10); } };
   const x = await abrirExtensao(armazem, { ...daPessoa, hoje }, alvo);
   return x && { x, armazem, clienteId };
+};
+
+/**
+ * A extensão deste cadastro em uso nesta fazenda, para quem monta uma tela ou lê uma planilha; `null` se não há.
+ * @param {any} contexto @param {string} alvo @param {any} db @param {string} empresaId
+ */
+export const extensaoEmUso = async (contexto, alvo, db, empresaId) => {
+  const { empresa } = ALVOS[/** @type {CadastroComExtras} */ (alvo)];
+  const aberta = await abrir(contexto, /** @type {CadastroComExtras} */ (alvo), db);
+  return aberta && valeEm(aberta.x, empresa ? empresaId : null) ? aberta.x : null;
+};
+
+/** O começo do id de um campo criado, nas colunas de um relatório e nas de uma planilha: o do sistema nunca se confunde com ele. */
+export const PREFIXO_DOS_EXTRAS = 'x_';
+/**
+ * Os campos criados de cada cadastro como colunas do catálogo de dados: só o que a pessoa vê, e o valor sai já no formato do
+ * motor. Sem fazenda (montar ou publicar, que valem para todas), basta estar publicado.
+ * @param {any} contexto @param {any} db @param {string|null} empresaId @param {(instante: string) => string} [diaDe] @returns {Promise<Map<string, any[]>>}
+ */
+export const colunasDosExtras = async (contexto, db, empresaId, diaDe) => {
+  const { clienteId, usuarioId } = exigirAuthContext(contexto?.auth);
+  const achados = new Map();
+  if (!studioLigadoPara(usuarioId) || !(await pronto(db))) return achados;
+  if (!(await db.definicao.findFirst({ where: { cliente_id: clienteId, tipo: TIPO_EXTENSAO, versao_real: { not: null }, situacao: 'publicado' }, select: { id: true } }))) return achados;
+  for (const alvo of /** @type {CadastroComExtras[]} */ (Object.keys(ALVOS))) {
+    const x = (await abrir(contexto, alvo, db))?.x;
+    if (!x || !valeEm(x, ALVOS[alvo].empresa ? empresaId : null) || !x.acesso.acoesDoCadastro(alvo).includes('visualizar')) continue;
+    const { documento } = x.atual;
+    // Uma conta só por linha, mesmo com dez colunas: o banco entrega o mesmo objeto a todas elas.
+    const prontos = new WeakMap();
+    const doRegistro = (/** @type {any} */ extras) => { if (!prontos.has(extras)) prontos.set(extras, valoresDasColunas(documento, extras, x.grupos, diaDe)); return prontos.get(extras); };
+    const colunas = colunasDosCampos(documento, x.grupos).map((c) => ({ ...c, id: `${PREFIXO_DOS_EXTRAS}${c.id}`, caminho: 'extras', ler: (/** @type {any} */ extras) => (extras && typeof extras === 'object' ? doRegistro(extras)[c.id] ?? null : null) }));
+    if (colunas.length) achados.set(alvo, colunas);
+  }
+  return achados;
 };
 
 /**
