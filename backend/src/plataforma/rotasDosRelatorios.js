@@ -31,7 +31,7 @@ const DOCUMENTO = { type: 'object', additionalProperties: true, examples: [relat
 const QUAL = {
   empresa_id: ID, id: ID, ambiente: { type: 'string', enum: ['real', 'teste'] }, salvo: ID, documento: DOCUMENTO,
   ajustes: objeto({
-    periodo: { ...objeto({ tipo: { type: 'string', enum: [...TIPOS_PERIODO] }, dias: { type: 'integer', minimum: 1, maximum: 3660 }, de: DIA, ate: DIA }, ['tipo']), type: ['object', 'null'] },
+    periodo: { ...objeto({ tipo: { type: 'string', enum: [...TIPOS_PERIODO] }, dias: { type: 'integer', minimum: 1, maximum: 3660 }, de: DIA, ate: DIA, campo: ID }, ['tipo']), type: ['object', 'null'] },
     comparar: { type: ['string', 'null'], enum: [...TIPOS_COMPARACAO, null] },
     recorte: { type: 'object', maxProperties: 5, additionalProperties: ID },
   }, []),

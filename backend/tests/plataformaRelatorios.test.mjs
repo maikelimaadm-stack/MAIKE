@@ -84,6 +84,8 @@ describe('gerar', () => {
     const r = await ok(gerar(TITULOS, { ajustes: { periodo: { tipo: 'intervalo', de: '2027-08-01', ate: '2027-08-31' }, comparar: 'periodo_anterior' } }));
     assert.deepEqual([r.registros, r.comparacao, r.linhas.length > 0], [0, { de: '2027-07-01', ate: '2027-07-31' }, true], 'os de julho aparecem com zero');
     assert.equal((await gerar(TITULOS, { ajustes: { fonte: 'estoque.camadas' } })).status, 400);
+    const porEmissao = await ok(gerar(TITULOS, { ajustes: { periodo: { tipo: 'intervalo', de: '2027-01-01', ate: '2027-12-31', campo: 'emissao' } } }));
+    assert.ok(porEmissao.registros > 0, 'a tela troca o período sem perder por qual data ele vale');
     const so = await ok(gerar(LOTES, { ajustes: { recorte: { produto_id: s.diesel.id } } }));
     assert.deepEqual(so.linhas.map((l) => l.valores.produto), ['Diesel S10 (L)']);
     assert.deepEqual((await ok(gerar(LOTES, { ajustes: { recorte: { produto_id: outro.diesel.id } } }))).linhas, [], 'o produto de outro cliente não traz nada');

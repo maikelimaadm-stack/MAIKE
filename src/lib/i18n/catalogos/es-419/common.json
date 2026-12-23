@@ -697,5 +697,7 @@
   "voltar": "Volver",
   "voltarAoInicio": "Volver al inicio",
   "voltarSetaAntiga": "Volver (flecha antigua)",
-  "zerado": "en cero"
+  "zerado": "en cero",
+  "muitosPedidos": "Demasiadas solicitudes en poco tiempo. Espere un minuto e intente de nuevo.",
+  "ficarComAMinha": "Quedarme con la mía"
 }

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import B1Linha from "@/components/cadastro/base1/B1Linha";
 import B1Select from "@/components/cadastro/base1/B1Select";
@@ -6,14 +6,17 @@ import { B1_FIELD_CTL_CLS } from "@/components/cadastro/base1/B1Field";
 import MenuSuspenso from "@/components/common/MenuSuspenso";
 import { useCelular } from "@/components/common/MobileSheet";
 import { CampoTexto } from "@/components/gestao/GestaoFormParts";
+import { CampoNumero } from "@/components/financeiroGestao/CamposLancamento";
 import { Campos, Escolha, Resumo } from "@/components/makAutomacoes/PecasDaAutomacao";
 import { Cartao, paradoEnquanto } from "@/components/makStudio/PecasDoStudio";
 import { Olhe } from "./PecasDaImportacao";
 import { CHAVE_DO_IMPORTADOR } from "./useMesaDaImportacao";
-import { duvidaDaColuna, igualParaTodas, lerComo, ligar, modelosQueServem, valorDaCelula } from "@/domain/makImportador/colunas";
-import { COMO_LER, contado, frase } from "@/domain/makImportador/palavras";
+import { duvidaDaColuna, igualParaTodas, lerComo, ligar, modelosQueServem, numeroEscrito, numeroParaGuardar, tituloDaColuna, valorDaCelula } from "@/domain/makImportador/colunas";
+import { COMO_LER, contado, faltaEmPalavras, frase } from "@/domain/makImportador/palavras";
 import { listarModelos } from "@/services/makImportadorService";
 import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
+import { hojeNoFuso } from "@/lib/diaCivil";
+import { lerNumeroLocal } from "@/lib/dinheiroDecimal";
 import { t } from "@/lib/i18n";
 
 const Mais = ICONE_DA_ACAO.novo.web;
@@ -25,9 +28,8 @@ const CTL = B1_FIELD_CTL_CLS.replace(" uppercase", " normal-case");
 const NAO = "#nao";
 const LINHAS_DA_PREVIA = 5;
 const COLUNAS_DA_PREVIA = 4;
+const DE_NUMERO = ["inteiro", "decimal", "dinheiro"];
 /** @typedef {{ mesa: import("./useMesaDaImportacao").MesaDaImportacao }} PropsDoPasso */
-
-const tituloDa = (/** @type {any} */ c) => c.titulo || t("importer.colunaSemTitulo", "Coluna {{numero}}", { numero: c.coluna + 1 });
 
 /** No celular: o título e o cartão do modelo de linhas. @param {{ titulo: string, acao?: React.ReactNode, testId: string, children: React.ReactNode }} props */
 const Grupo = ({ titulo, acao = null, testId, children }) => (
@@ -46,8 +48,8 @@ function QualPlanilha({ mesa }) {
   const campos = (
     <>
         <CampoTexto label={t("importer.cadastro", "Cadastro")} value={importacao.destino_nome} onChange={() => {}} readOnly keepCase span={4} />
-        <Escolha label={t("importer.aba", "Aba")} value={String(rascunho?.aba)} onChange={(v) => mesa.trocarLugar({ aba: Number(v) })} span={4} options={comLinhas} />
-        <Escolha label={t("importer.linhaDosTitulos", "Linha dos títulos")} value={String(rascunho?.cabecalho)} onChange={(v) => mesa.trocarLugar({ aba: Number(rascunho?.aba), cabecalho: Number(v) })} span={4} options={linhas.map((/** @type {any} */ l) => ({ value: String(l.numero), label: [l.numero, l.celulas.join(", ")].filter(Boolean).join(": ") }))} />
+        <Escolha label={t("importer.aba", "Aba")} value={String(rascunho?.aba)} onChange={(v) => void mesa.trocarLugar({ aba: Number(v) })} span={4} options={comLinhas} />
+        <Escolha label={t("importer.linhaDosTitulos", "Linha dos títulos")} value={String(rascunho?.cabecalho)} onChange={(v) => void mesa.trocarLugar({ aba: Number(rascunho?.aba), cabecalho: Number(v) })} span={4} options={linhas.map((/** @type {any} */ l) => ({ value: String(l.numero), label: [l.numero, l.celulas.join(", ")].filter(Boolean).join(": ") }))} />
     </>
   );
   const titulo = t("importer.planilha", "Planilha");
@@ -62,7 +64,7 @@ function LinhaDaColuna({ mesa, c }) {
   const ligada = rascunho?.colunas[c.coluna] ?? null;
   const campo = campos.find((/** @type {any} */ x) => x.id === ligada?.campo) ?? null;
   const duvida = duvidaDaColuna(c, campo);
-  const titulo = tituloDa(c);
+  const titulo = tituloDaColuna(c);
   const exemplos = c.exemplos.join(", ");
   const detalhe = (!ligada && c.sugestao.motivo && !c.sugestao.campo ? frase(c.sugestao.motivo) : exemplos) || t("importer.semDados", "sem dados");
   const rotulo = t("importer.campoDaColuna", "Campo de {{coluna}}", { coluna: titulo });
@@ -95,16 +97,38 @@ function LinhaDaColuna({ mesa, c }) {
   );
 }
 
+/** Um número do jeito que a fazenda escreve. O que não dá para ler fica à vista, com o aviso, e não vai. @param {{ campo: any, valor: string, onChange: (v: string) => void }} props */
+function NumeroIgual({ campo, valor, onChange }) {
+  const [digitado, setDigitado] = useState(/** @type {string|null} */ (null));
+  const limites = { casas: campo.tipo === "inteiro" ? 0 : campo.casas ?? 4, inteiros: 14 };
+  const ler = (/** @type {string} */ v) => lerNumeroLocal(v, undefined, limites);
+  const errado = Boolean(digitado?.trim()) && !ler(digitado ?? "").ok;
+  // O valor mudou por outro caminho (um modelo escolhido): o que estava digitado não é mais o que vai.
+  const enviado = useRef(valor);
+  useEffect(() => { if (valor !== enviado.current) { enviado.current = valor; setDigitado(null); } }, [valor]);
+  return (
+    <CampoNumero
+      label={campo.nome} span={12} required={campo.obrigatorio} locale={/** @type {any} */ (undefined)} limites={limites} value={digitado ?? numeroEscrito(valor)} testId="importacao-igual-numero"
+      error={errado ? t("importer.soNumero", "Digite só o número.") : null}
+      onChange={(v) => { const r = ler(v); setDigitado(v); enviado.current = r.ok ? numeroParaGuardar(r.valor ?? "") : ""; onChange(enviado.current); }}
+      onSair={() => { if (!errado) setDigitado(null); }}
+    />
+  );
+}
+
 /** O valor igual para todas as linhas, para o que a planilha não traz. @param {PropsDoPasso & { campo: any, valor: string }} props */
 function IgualParaTodas({ mesa, campo, valor }) {
   const por = (/** @type {string} */ v) => mesa.mudar((r) => igualParaTodas(r, campo.id, v));
   const opcoes = campo.tipo === "booleano" ? [{ value: "Sim", label: t("common.sim", "Sim") }, { value: "Não", label: t("common.nao", "Não") }] : (campo.opcoes ?? []).map((/** @type {string} */ o) => ({ value: o, label: frase(o) }));
+  // O valor de um modelo pode ser um nome que a lista escreve de outro jeito.
+  if (opcoes.length && valor && !opcoes.some((/** @type {any} */ o) => o.value === valor)) opcoes.push({ value: valor, label: valor });
   return (
     <div className="mk-aut__regra" data-testid="importacao-igual">
       <Campos>
         {opcoes.length
           ? <Escolha label={campo.nome} value={valor} onChange={por} required={campo.obrigatorio} span={12} options={[...(valor ? [] : [{ value: "", label: t("common.selecione", "Selecione") }]), ...opcoes]} />
-          : <CampoTexto label={campo.nome} value={valor} onChange={por} required={campo.obrigatorio} keepCase maxLength={255} span={12} />}
+          : DE_NUMERO.includes(campo.tipo) ? <NumeroIgual campo={campo} valor={valor} onChange={por} />
+            : <CampoTexto label={campo.nome} value={valor} onChange={por} required={campo.obrigatorio} type={campo.tipo === "data" ? "date" : "text"} max={campo.ate_hoje ? hojeNoFuso(undefined) : undefined} keepCase maxLength={255} span={12} testId="importacao-igual-valor" />}
       </Campos>
       <button type="button" className="tb-btn tb-btn-icon mk-aut__tirar" aria-label={t("importer.tirarValor", "Tirar o valor de {{campo}}", { campo: campo.nome })} onClick={() => mesa.mudar((r) => igualParaTodas(r, campo.id, null))}><Tirar className="h-4 w-4" aria-hidden /></button>
     </div>
@@ -160,9 +184,7 @@ function Painel({ mesa }) {
   const fora = sugestao.colunas.filter((/** @type {any} */ c) => c.cheias && !rascunho?.colunas[c.coluna]);
   const lista = (/** @type {string[]} */ l) => l.join(", ") || "–";
   const frases = [
-    ...falta.semColuna.map((campo) => t("importer.faltaCampo", "{{campo}}: escolha a coluna ou ponha um valor igual para todas as linhas.", { campo })),
-    ...falta.comoLer.map((coluna) => t("importer.faltaComoLer", "{{coluna}}: escolha como ler.", { coluna })),
-    ...problemas, ...importacao.avisos.map(frase),
+    ...faltaEmPalavras(falta), ...problemas, ...importacao.avisos.map(frase),
   ];
   const naPrevia = entra.slice(0, COLUNAS_DA_PREVIA);
   return (
@@ -171,7 +193,7 @@ function Painel({ mesa }) {
         <Resumo linhas={[
           { rotulo: t("importer.cadastra", "Cadastra"), valor: t("importer.ate", "Até {{quantos}}", { quantos: contado(importacao.destino, sugestao.linhas) }) },
           { rotulo: t("importer.traz", "Traz"), valor: lista(entra.map((e) => e.campo.nome)) },
-          ...(fora.length ? [{ rotulo: t("importer.ficaFora", "Fora"), valor: lista(fora.map(tituloDa)) }] : []),
+          ...(fora.length ? [{ rotulo: t("importer.ficaFora", "Fora"), valor: lista(fora.map(tituloDaColuna)) }] : []),
         ]} />
         <Olhe frases={frases} testId="importacao-falta" />
       </Cartao>

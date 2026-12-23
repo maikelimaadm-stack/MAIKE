@@ -7,10 +7,46 @@
  *   `colunas`: pela posição na planilha, só as que entram; `padroes`: o valor igual para todas as linhas, por campo (vazio enquanto a pessoa não escolhe)
  */
 import { acharModelo } from '../../../compartilhado/plataforma/importador/reconhecer.js';
+import { chaveDoTexto } from '../../../compartilhado/plataforma/importador/celulas.js';
+import { converterPadrao } from '../../../compartilhado/plataforma/importador/valores.js';
+import { paraTextoDeEdicao } from '@/lib/dinheiroDecimal';
+import { t } from '@/lib/i18n';
+import { diaNaTela } from '@/lib/regional/formato';
 
 const DE_NUMERO = Object.freeze(['inteiro', 'decimal', 'dinheiro']);
-/** @param {any[]} lista @returns {Record<number, Ligada>} */
-const ligadas = (lista) => Object.fromEntries(lista.map((c) => [c.coluna, { campo: c.campo, formato: c.formato ?? null }]));
+/** O que a coluna precisa provar para este campo. @param {any} campo @returns {'data'|'numero'|null} */
+const leituraDo = (campo) => (campo?.tipo === 'data' ? 'data' : DE_NUMERO.includes(campo?.tipo) ? 'numero' : null);
+/**
+ * O jeito de ler que veio de um modelo só vale onde esta planilha não prova o dela: a coluna pode ter chegado escrita de outro jeito.
+ * @param {any[]} lista @param {any} destino @param {any[]} colunas as da planilha @returns {Record<number, Ligada>}
+ */
+const ligadas = (lista, destino, colunas) => Object.fromEntries(lista.map((c) => {
+  const leitura = leituraDo(destino.campos.find((/** @type {any} */ x) => x.id === c.campo));
+  const provado = leitura && colunas.find((x) => x.coluna === c.coluna)?.[leitura]?.situacao === 'certo';
+  return [c.coluna, { campo: c.campo, formato: provado ? null : c.formato ?? null }];
+}));
+
+// ── O valor igual para todas as linhas ──
+// Fica guardado de um jeito que o servidor lê sem dúvida: dia AAAA-MM-DD e número com vírgula nas casas e sem milhar.
+
+const NUMERO_GUARDADO = /^\d+(,\d+)?$/;
+/** @param {string} canonico "1500.5" */
+export const numeroParaGuardar = (canonico) => canonico.replace('.', ',');
+/** O número guardado, como a fazenda escreve; o que não é número volta igual. @param {string} valor */
+export const numeroEscrito = (valor) => (NUMERO_GUARDADO.test(valor) ? paraTextoDeEdicao(valor.replace(',', '.'), undefined, { casasMin: 0, casasMax: 4 }) : valor);
+/** O valor como a pessoa lê. @param {any} campo @param {string} valor */
+const valorEscrito = (campo, valor) => (leituraDo(campo) === 'numero' ? numeroEscrito(valor) : campo.tipo === 'data' && /^\d{4}-\d{2}-\d{2}$/.test(valor) ? diaNaTela(valor) : valor);
+/** O que veio guardado ("05/12/2026", "1.500,50", "kg"), do jeito que o campo da tela mostra. @param {any} campo @param {string} texto @returns {string} */
+const valorGuardado = (campo, texto) => {
+  if (campo?.tipo === 'opcao') return (campo.opcoes ?? []).find((/** @type {string} */ o) => o === texto) ?? (campo.opcoes ?? []).find((/** @type {string} */ o) => chaveDoTexto(o) === chaveDoTexto(texto)) ?? texto;
+  if (campo?.tipo !== 'booleano' && !leituraDo(campo)) return texto;
+  const { valor, erro } = converterPadrao(campo, texto, {});
+  if (erro || valor === null) return texto;
+  if (campo.tipo === 'booleano') return valor ? 'Sim' : 'Não';
+  return campo.tipo === 'data' ? valor : numeroParaGuardar(valor);
+};
+/** @param {Record<string, string>|undefined} padroes @param {any} destino */
+const valoresGuardados = (padroes, destino) => Object.fromEntries(Object.entries(padroes ?? {}).map(([id, v]) => [id, valorGuardado(destino.campos.find((/** @type {any} */ c) => c.id === id), v)]));
 
 /** Obrigatório sem coluna já aparece com o lugar do valor igual para todas. @param {Rascunho} r @param {any} destino @returns {Rascunho} */
 const comOsObrigatorios = (r, destino) => {
@@ -24,7 +60,7 @@ export const rascunhoDa = (sugestao, importacao) => {
   const { aba, cabecalho, colunas, modelo, destino } = sugestao;
   const confirmada = importacao.aba === aba && importacao.cabecalho === cabecalho ? importacao.correspondencia : null;
   const de = confirmada ?? modelo ?? { colunas: colunas.filter((/** @type {any} */ c) => c.sugestao.campo).map((/** @type {any} */ c) => ({ coluna: c.coluna, campo: c.sugestao.campo })) };
-  return comOsObrigatorios({ aba, cabecalho, colunas: ligadas(de.colunas), padroes: { ...(de.padroes ?? {}) }, parecidas: confirmada?.gravar_parecidas === true }, destino);
+  return comOsObrigatorios({ aba, cabecalho, colunas: ligadas(de.colunas, destino, colunas), padroes: valoresGuardados(de.padroes, destino), parecidas: confirmada?.gravar_parecidas === true }, destino);
 };
 
 /** Liga a coluna ao campo, ou deixa de trazer. O campo sai de onde estava: cada um vem de um lugar só. @param {Rascunho} r @param {number} coluna @param {string} campo vazio = não trazer @returns {Rascunho} */
@@ -44,24 +80,31 @@ export const igualParaTodas = (r, campo, valor) => {
 
 /** A escolha de como ler que a coluna pede: `null` se o conteúdo já prova. @param {any} coluna a do servidor @param {any} campo @returns {'data'|'numero'|null} */
 export const duvidaDaColuna = (coluna, campo) => {
-  const tipo = campo?.tipo === 'data' ? 'data' : DE_NUMERO.includes(campo?.tipo) ? 'numero' : null;
+  const tipo = leituraDo(campo);
   return tipo && ['ambiguo', 'misturado'].includes(coluna[tipo]?.situacao) ? tipo : null;
 };
 
 /** Os modelos que servem nesta planilha, com as colunas já achadas. @param {any[]} modelos @param {any} sugestao @returns {any[]} */
 export const modelosQueServem = (modelos, sugestao) => modelos.map((m) => acharModelo([m], sugestao.colunas, sugestao.destino)).filter(Boolean);
-/** @param {Rascunho} r @param {any} modelo @param {any} destino @returns {Rascunho} */
-export const comModelo = (r, modelo, destino) => comOsObrigatorios({ ...r, colunas: ligadas(modelo.colunas), padroes: { ...modelo.padroes } }, destino);
+/** @param {Rascunho} r @param {any} modelo @param {any} destino @param {any[]} [colunas] as da planilha @returns {Rascunho} */
+export const comModelo = (r, modelo, destino, colunas = []) => comOsObrigatorios({ ...r, colunas: ligadas(modelo.colunas, destino, colunas), padroes: valoresGuardados(modelo.padroes, destino) }, destino);
 
+/** @param {{ titulo: string, coluna: number }} c */
+export const tituloDaColuna = (c) => c.titulo || t('importer.colunaSemTitulo', 'Coluna {{numero}}', { numero: c.coluna + 1 });
 /** O que ainda falta para conferir, antes de perguntar ao servidor. @param {Rascunho} r @param {any} sugestao @returns {{ semColuna: string[], comoLer: string[] }} os nomes dos campos e os títulos das colunas */
 export const oQueFalta = (r, sugestao) => {
   const { campos } = sugestao.destino;
   const usados = new Set(Object.values(r.colunas).map((c) => c.campo));
   return {
     semColuna: campos.filter((/** @type {any} */ c) => c.obrigatorio && !usados.has(c.id) && !r.padroes[c.id]?.trim()).map((/** @type {any} */ c) => c.nome),
-    comoLer: sugestao.colunas.filter((/** @type {any} */ c) => { const l = r.colunas[c.coluna]; return l && !l.formato && duvidaDaColuna(c, campos.find((/** @type {any} */ x) => x.id === l.campo)); }).map((/** @type {any} */ c) => c.titulo || `${c.coluna + 1}`),
+    comoLer: sugestao.colunas.filter((/** @type {any} */ c) => { const l = r.colunas[c.coluna]; return l && !l.formato && duvidaDaColuna(c, campos.find((/** @type {any} */ x) => x.id === l.campo)); }).map(tituloDaColuna),
   };
 };
+/** O que o servidor recusaria ou deixaria de fora sem dizer. @param {Rascunho} r @param {any} sugestao @returns {{ emBranco: string[], nenhumaColuna: boolean }} `emBranco`: campos que a pessoa pôs para receber um valor e deixou vazios */
+export const oQueFaltaDosValores = (r, sugestao) => ({
+  emBranco: sugestao.destino.campos.filter((/** @type {any} */ c) => !c.obrigatorio && c.id in r.padroes && !r.padroes[c.id].trim()).map((/** @type {any} */ c) => c.nome),
+  nenhumaColuna: !Object.keys(r.colunas).length,
+});
 
 /** @param {Rascunho} r o que vai para o servidor */
 export const paraConferir = (r) => ({
@@ -70,10 +113,10 @@ export const paraConferir = (r) => ({
   padroes: Object.fromEntries(Object.entries(r.padroes).filter(([, v]) => v.trim())),
 });
 
-/** Os campos que entram, na ordem do cadastro, com a coluna de cada um. @param {Rascunho} r @param {any} destino @returns {Array<{ campo: any, coluna: number|null, igual: string }>} */
+/** Os campos que entram, na ordem do cadastro, com a coluna de cada um. @param {Rascunho} r @param {any} destino @returns {Array<{ campo: any, coluna: number|null, igual: string }>} `igual`: como a pessoa lê */
 export const oQueEntra = (r, destino) => {
   const onde = new Map(Object.entries(r.colunas).map(([n, c]) => [c.campo, Number(n)]));
-  return destino.campos.filter((/** @type {any} */ c) => onde.has(c.id) || r.padroes[c.id]?.trim()).map((/** @type {any} */ campo) => ({ campo, coluna: onde.get(campo.id) ?? null, igual: r.padroes[campo.id] ?? '' }));
+  return destino.campos.filter((/** @type {any} */ c) => onde.has(c.id) || r.padroes[c.id]?.trim()).map((/** @type {any} */ campo) => ({ campo, coluna: onde.get(campo.id) ?? null, igual: valorEscrito(campo, r.padroes[campo.id] ?? '') }));
 };
 /** O campo que dá nome à linha: o primeiro texto obrigatório. @param {ReturnType<typeof oQueEntra>} entra */
 export const campoDoNome = (entra) => entra.find((e) => e.campo.obrigatorio && e.campo.tipo === 'texto' && e.coluna !== null) ?? entra.find((e) => e.coluna !== null) ?? null;

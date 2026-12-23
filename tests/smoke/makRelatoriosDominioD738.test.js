@@ -1,10 +1,12 @@
 /** D-PROD-738 — montar um relatório pelos toques da tela: cada escolha deixa um documento que o servidor aceita. */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import EXISTE from '../apoio/montadorDasAutomacoes.js';
-import { agruparPor, camposDeColuna, contasDa, daParaComparar, escolherDados, gruposVistos, incluirColuna, moverColuna, mudarPeriodo, opcoesDeOrdem, QUANTOS, tirarColuna, trocarConta, verColuna } from '@/domain/makRelatorios/editor';
+import { agruparPor, camposDeColuna, comDataEscrita, contasDa, daParaComparar, escolherDados, gruposVistos, incluirColuna, indicadoresQueCabem, mostrarTotal, moverColuna, mudarPeriodo, opcoesDeOrdem, periodoDo, periodoDoTipo, QUANTOS, tirarColuna, totalDo, trocarConta, verColuna } from '@/domain/makRelatorios/editor';
+import { comData, mesmoDocumento } from '@/domain/makStudio/documento';
 import { PRONTOS, documentoPronto, prontosQueServem } from '@/domain/makRelatorios/prontos';
 import { linhasDosRelatorios } from '@/domain/makRelatorios/lista';
-import { celulaNaTela, colunasNaTela, indicadorNaTela, sentidoDaVariacao, valorNaTela } from '@/domain/makRelatorios/valores';
+import { avisosDoIndicador, celulaNaTela, colunasNaTela, indicadorNaTela, notasDoRelatorio, sentidoDaVariacao, valorNaTela } from '@/domain/makRelatorios/valores';
+import { exportCadastroCsv } from '@/components/cadastro/base1/cadastroExportCsv';
 import { nomeDaOpcao } from '@/domain/makAutomacoes/palavras';
 import { OPCOES_COM_NOME, nomeDaOpcao as nomeNoServidor } from '../../compartilhado/plataforma/opcoes.js';
 import { aplicarNoRelatorio, conferirRelatorio, montarRelatorio, relatorioVazio } from '../../compartilhado/plataforma/relatorios/index.js';
@@ -125,6 +127,142 @@ describe('os valores', () => {
     expect(valorNaTela({ id: 'm', nome: 'Mês', tipo: 'data' }, '2026-12', undefined)).toBe('12/2026');
     expect([indicadorNaTela({ valor: '0.40', unidade: '%', casas: 2 }), indicadorNaTela({ valor: '38', unidade: 'cab', casas: 0 }), indicadorNaTela({ valor: null })]).toEqual(['0,4%', '38', '']);
     expect([sentidoDaVariacao('patrimonio.custo_combustivel', '2.0'), sentidoDaVariacao('rebanho.nascimentos', '2.0'), sentidoDaVariacao('financeiro.pago', '2.0'), sentidoDaVariacao('rebanho.mortes', '0')]).toEqual(['ruim', 'bom', null, null]);
+  });
+});
+
+describe('por qual data o período vale', () => {
+  const campos = [{ id: 'c_data', nome: 'Data', tipo: 'data' }, { id: 'criado_em_dia', nome: 'Criado em', tipo: 'data' }, { id: 'c_quantidade', nome: 'Quantidade', tipo: 'decimal' }];
+  const modulo = { nome: 'Cargas', modulo: 'studio', natureza: 'fato', data: 'c_data', datas: ['c_data', 'criado_em_dia'], periodo_livre: true, registro: null, chave: ['registro'], campos };
+  const com = (f) => ({ ...existe, fontes: { ...existe.fontes, 'studio.cargas': f } });
+  const dos = (d, e) => conferirRelatorio(d, { existe: e }).problemas.map((p) => p.mensagem);
+  const carga = () => { const v = relatorioVazio('Teste'); return fazer(v, escolherDados(v, com(modulo), 'studio.cargas')); };
+
+  it('escolher de novo a mesma lista não apaga nada', () => {
+    const d = porMaquina();
+    expect(escolherDados(d, existe, d.fonte)).toEqual([]);
+  });
+  it('trocar de lista tira a data que a nova não tem', () => {
+    const d = fazer(de('financeiro.titulos'), [{ op: 'definir_periodo', periodo: { tipo: 'mes_atual', campo: 'emissao' }, comparar: null }]);
+    const novo = fazer(d, escolherDados(d, existe, 'patrimonio.abastecimentos'));
+    expect([novo.periodo, problemas(novo)]).toEqual([{ tipo: 'mes_atual' }, []]);
+  });
+  it('num módulo criado, a data vai sempre escrita: ele perde a data obrigatória e o relatório continua o mesmo', () => {
+    const d = carga();
+    expect(d.periodo).toEqual({ tipo: 'mes_ate_hoje', campo: 'c_data' });
+    const semObrigatoria = com({ ...modulo, natureza: 'cadastro', data: null });
+    expect(dos(d, semObrigatoria)).toEqual([]);
+    expect(comDataEscrita({ ...d, periodo: { tipo: 'hoje' } }, com(modulo)).periodo).toEqual({ tipo: 'hoje', campo: 'c_data' });
+  });
+  it('trocar o período não perde a data; a lista sem data principal ganha uma', () => {
+    expect(periodoDoTipo('ultimos_dias', { tipo: 'hoje', campo: 'emissao' })).toEqual({ tipo: 'ultimos_dias', dias: 30, campo: 'emissao' });
+    expect(periodoDoTipo('hoje', { tipo: 'intervalo', de: '2026-01-01', ate: '2026-01-02', campo: 'emissao' })).toEqual({ tipo: 'hoje', campo: 'emissao' });
+    const d = de('tarefas.lancamentos');
+    expect(periodoDo(d, existe)).toMatchObject({ tem: true, livre: true });
+    const comPeriodo = fazer(d, mudarPeriodo(d, comData(existe.fontes[d.fonte], { tipo: 'hoje' }), null));
+    expect([comPeriodo.periodo, problemas(comPeriodo)]).toEqual([{ tipo: 'hoje', campo: 'pedido' }, []]);
+  });
+  it('o módulo ficou sem data nenhuma: o período aparece e dá para tirar', () => {
+    const semData = com({ ...modulo, natureza: 'cadastro', data: null, datas: [], campos: campos.slice(2) });
+    const d = { ...carga(), colunas: [{ id: 'c_quantidade', campo: 'c_quantidade' }], ordenar: [] };
+    expect(dos(d, semData)).not.toEqual([]);
+    expect(periodoDo(d, semData)).toEqual({ tem: true, livre: true, datas: [] });
+    expect(dos(fazer(d, mudarPeriodo(d, null, null)), semData)).toEqual([]);
+    expect(periodoDo({ ...d, periodo: null }, semData).tem).toBe(false);
+    expect(periodoDo(carga(), com(modulo)).livre).toBe(true);
+    expect(periodoDo(de('financeiro.baixas'), existe).livre).toBe(false);
+  });
+  it('sem período, o indicador que precisa de um não é oferecido', () => {
+    const e = com({ ...modulo, natureza: 'cadastro', data: null });
+    const d = carga();
+    const ids = (x) => indicadoresQueCabem(x, e).map((o) => o.value);
+    expect(ids(d)).toContain('patrimonio.custo_combustivel');
+    expect(ids({ ...d, periodo: null })).not.toContain('patrimonio.custo_combustivel');
+    expect(ids({ ...d, periodo: null })).toContain('estoque.valor');
+  });
+});
+
+describe('grupos, subtotal e total', () => {
+  it('juntar só pela unidade: o grupo aparece na tela, na ordem e na tabela', () => {
+    const d = de('patrimonio.abastecimentos');
+    const g = fazer(d, agruparPor(d, existe, [{ campo: 'unidade' }]));
+    expect([gruposVistos(g, existe), problemas(g)]).toEqual([[{ campo: 'unidade' }], []]);
+    expect(opcoesDeOrdem(g, existe).map((o) => o.value)).toContain('unidade');
+    const r = montarRelatorio(g, { linhas: [{ unidade: 'L', quantidade: '10', custo: '5' }, { unidade: 'KG', quantidade: '3', custo: '9' }] }, { existe, hoje: '2026-12-22' });
+    expect(colunasNaTela(r.colunas).map((c) => c.id)).toContain('unidade');
+    // Com outro grupo, ela volta a acompanhar sozinha, depois dele.
+    const m = fazer(g, agruparPor(g, existe, [{ campo: 'unidade' }, { campo: 'bem' }]));
+    expect([m.grupos, gruposVistos(m, existe)]).toEqual([[{ campo: 'bem' }, { campo: 'unidade' }], [{ campo: 'bem' }]]);
+  });
+  it('sem o segundo grupo o subtotal sai junto, também quando a unidade entra por causa de uma coluna', () => {
+    const d = documentoPronto('saldo-por-deposito');
+    expect(d.subtotais).toBe(true);
+    const s = fazer(d, agruparPor(d, existe, [{ campo: 'local' }]));
+    expect([s.subtotais, s.grupos, problemas(s)]).toEqual([false, [{ campo: 'local' }, { campo: 'unidade' }], []]);
+    const c = { ...d, grupos: [{ campo: 'local' }, { campo: 'unidade' }], colunas: [{ id: 'quantos', conta: 'contagem' }], ordenar: [] };
+    expect(fazer(c, incluirColuna(c, existe, 'quantidade')).subtotais).toBe(false);
+    expect(fazer(d, agruparPor(d, existe, [{ campo: 'local' }, { campo: 'categoria' }])).subtotais).toBe(true);
+  });
+  it('a lista já nasce com a soma do que se soma, e ligar o total põe a soma numa que não tem', () => {
+    const d = de('financeiro.titulos');
+    const daColuna = (x, campo) => x.colunas.find((c) => c.campo === campo)?.total;
+    expect(daColuna(d, 'valor')).toBe('soma');
+    expect(daColuna(d, 'vencimento')).toBeUndefined();
+    const r = montarRelatorio(d, { linhas: [{ valor: '10', moeda: 'BRL' }, { valor: '5.5', moeda: 'BRL' }] }, { existe, hoje: '2026-12-22' });
+    expect(celulaNaTela(r.colunas.find((c) => c.campo === 'valor'), r.total).replace(/\u00a0/g, ' ')).toBe('R$ 15,50');
+    const antiga = { ...d, colunas: d.colunas.map(({ total: _t, ...c }) => c) };
+    expect(totalDo(antiga, existe)).toEqual({ ligado: false, cabe: true });
+    expect(daColuna(fazer(antiga, mostrarTotal(antiga, existe, true)), 'valor')).toBe('soma');
+    expect(totalDo({ ...antiga, colunas: [{ id: 'parceiro', campo: 'parceiro' }] }, existe)).toEqual({ ligado: false, cabe: false });
+    expect(fazer(d, mostrarTotal(d, existe, false)).totais).toBe(false);
+  });
+  it('o mesmo relatório com as chaves em outra ordem é o mesmo', () => {
+    const d = porMaquina();
+    const doBanco = Object.fromEntries(Object.entries(d).reverse());
+    expect(JSON.stringify(doBanco)).not.toBe(JSON.stringify(d));
+    expect(mesmoDocumento(d, doBanco)).toBe(true);
+    expect(mesmoDocumento(d, { ...d, nome: 'Outro' })).toBe(false);
+  });
+});
+
+describe('o que a pessoa precisa saber dos números', () => {
+  it('embaixo da tabela: sem valor, moedas e unidades misturadas; nada quando está tudo certo', () => {
+    const d = fazer(relatorioVazio('T'), [{ op: 'escolher_dados', fonte: 'financeiro.titulos' }, { op: 'definir_periodo', periodo: { tipo: 'hoje' } }, { op: 'definir_colunas', colunas: [{ id: 'parceiro', campo: 'parceiro' }, { id: 'valor', campo: 'valor', total: 'soma' }] }]);
+    const notas = (linhas) => notasDoRelatorio(montarRelatorio(d, { linhas }, { existe, hoje: '2026-12-22' }));
+    expect(notas([{ parceiro: 'A', valor: '1', moeda: 'BRL' }])).toEqual([]);
+    expect(notas([{ parceiro: 'A', valor: '1', moeda: 'BRL' }, { parceiro: 'B', valor: null, moeda: 'BRL' }])).toEqual(['Registros sem valor ficaram fora da conta: Valor (1).']);
+    expect(notas([{ parceiro: 'A', valor: '1', moeda: 'BRL' }, { parceiro: 'B', valor: '2', moeda: 'USD' }])).toEqual(['Moedas diferentes não se somam: Valor. Junte ou filtre por uma só.']);
+    const [linha, colunas] = [{ tipo: 'linha', valores: {}, unidades: {}, motivos: { q: 'UNIDADES_MISTURADAS' }, vazios: { v: 2 } }, [{ id: 'q', nome: 'Quantidade', tipo: 'decimal' }, { id: 'v', nome: 'Custo', tipo: 'decimal' }]];
+    expect(notasDoRelatorio(/** @type {any} */ ({ colunas, linhas: [linha], total: null }))).toEqual(['Unidades diferentes não se somam: Quantidade. Junte ou filtre por uma só.', 'Registros sem valor ficaram fora da conta: Custo.']);
+  });
+  it('em cada indicador: estimado, dados que começam depois, sem valor; vazio diz por quê', () => {
+    expect(avisosDoIndicador({ valor: '1', avisos: [] })).toEqual([]);
+    expect(avisosDoIndicador({ valor: '1', avisos: [{ codigo: 'ESTIMADO' }, { codigo: 'PERIODO_COMECA_EM', desde: '2026-11-03' }, { codigo: 'VALORES_VAZIOS_IGNORADOS', quantidade: 2 }, { codigo: 'VALORES_VAZIOS_IGNORADOS', quantidade: 1 }] })).toEqual(['Valor estimado.', 'Só há dados a partir de 03/11/2026.', 'Registros sem valor ficaram fora da conta.']);
+    expect(avisosDoIndicador({ valor: null, motivo: 'MOEDAS_MISTURADAS', avisos: [] })).toEqual(['Há moedas diferentes, que não se somam.']);
+    expect(avisosDoIndicador({ valor: '1', avisos: [], comparacao: { valor: '2', avisos: [{ codigo: 'ESTIMADO' }] } })).toEqual(['O valor de antes é estimado.']);
+  });
+  it('a opção que a pessoa escreveu fica como ela escreveu', () => {
+    const c = { id: 's', nome: 'S', tipo: 'opcao' };
+    expect(valorNaTela(c, 'ABERTA', undefined)).toBe('Aberta');
+    expect(valorNaTela(/** @type {any} */ ({ ...c, opcoes_da_pessoa: true }), 'ABERTA', undefined)).toBe('ABERTA');
+    expect(valorNaTela(/** @type {any} */ ({ ...c, opcoes_da_pessoa: true }), 'PAGAR', undefined)).toBe('PAGAR');
+  });
+});
+
+describe('o arquivo de uma lista', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+  it('nome que a planilha leria como fórmula vai com apóstrofo; número com sinal continua número', async () => {
+    let blob = /** @type {any} */ (null);
+    Object.assign(URL, { createObjectURL: (/** @type {any} */ b) => { blob = b; return 'blob:x'; }, revokeObjectURL: () => {} });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const celulas = async (/** @type {string[]} */ valores) => {
+      exportCadastroCsv('x.csv', [{ id: 'v', label: 'Valor' }], valores.map((v) => ({ v })), (/** @type {any} */ l) => l.v);
+      const texto = await new Promise((ok) => { const l = new FileReader(); l.onload = () => ok(String(l.result)); l.readAsText(blob); });
+      return texto.split('\n').slice(1).map((x) => x.slice(1, -1));
+    };
+    const perigo = ['=HYPERLINK("http://x")', '+55 65 99999-0000', '-1+cmd|x', '@SUM(A1)', '\t=1+1', '-A1'];
+    expect(await celulas(perigo)).toEqual(perigo.map((v) => `'${v.replace(/"/g, '""')}`));
+    const certo = ['-1.234,50', '-R$\u00a010,00', '-5', '+2,0%', '-4,1%', '-12,5 kg', '-Bs 10,00', '-¥10', '-10 °C', '-', 'TRATOR-01', ''];
+    expect(await celulas(certo)).toEqual(certo);
   });
 });
 

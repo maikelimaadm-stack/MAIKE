@@ -11,7 +11,7 @@ import React from "react";
  *
  * D-PROD-491: a lista também publica o menu "⋯" dela; o `Layout` o põe no cabeçalho (no iPhone, o menu do sistema).
  *
- * @typedef {{ editing: boolean, title?: string, subtitle?: string, onBack?: () => void, formId?: string, saving?: boolean, permissaoExplicita?: boolean, acoes?: MobileShellAcao[], migalha?: string, semInternet?: boolean }} MobileShellRecord
+ * @typedef {{ editing: boolean, title?: string, subtitle?: string, onBack?: (o?: { descartar?: boolean }) => void, formId?: string, saving?: boolean, permissaoExplicita?: boolean, pendente?: boolean, acoes?: MobileShellAcao[], migalha?: string, semInternet?: boolean }} MobileShellRecord
  * @typedef {{ key: string, label: string, icon?: React.ReactNode, disabled?: boolean, onSelect: () => void }} MobileShellAcao
  * @typedef {import("@/lib/nativo/topoNativoIos").ItemDeMenu} ItemDeMenu
  * @typedef {{ itens: ItemDeMenu[], aoEscolher: (id: string) => void, iconeDe?: (id: string) => React.ReactNode }} MobileShellMenu
@@ -54,9 +54,11 @@ export function useMobileShellState() {
  * `migalha` (D-PROD-743): o nome do que está aberto, para a tela que não é um registro da lista do motor. No computador
  * entra no topo depois do nome da tela (que vira o caminho de volta); no celular é o título do cabeçalho.
  *
+ * `pendente` (D-PROD-778): há o que se perder, numa tela que não troca o cabeçalho pelo de edição. Trocar de fazenda pergunta antes.
+ *
  * `semInternet` (D-PROD-744): o subtítulo do celular fica azul, com a nuvem cortada.
  *
- * @param {{ editing: boolean, title?: string, subtitle?: string, onBack?: () => void, formId?: string, saving?: boolean, permissaoExplicita?: boolean, acoes?: MobileShellAcao[], migalha?: string, semInternet?: boolean } | null} record
+ * @param {{ editing: boolean, title?: string, subtitle?: string, onBack?: (o?: { descartar?: boolean }) => void, formId?: string, saving?: boolean, permissaoExplicita?: boolean, pendente?: boolean, acoes?: MobileShellAcao[], migalha?: string, semInternet?: boolean } | null} record
  */
 export function usePublishMobileShell(record) {
   const { publish } = React.useContext(MobileShellContext);
@@ -71,6 +73,7 @@ export function usePublishMobileShell(record) {
   const migalha = record?.migalha ?? "";
   const semInternet = Boolean(record?.semInternet);
   const saving = Boolean(record?.saving);
+  const pendente = Boolean(record?.pendente);
   // A tela já mostra o ✓ só a quem o servidor aceita: o Layout não reaplica a leitura do texto.
   const permissaoExplicita = Boolean(record?.permissaoExplicita);
   // Ações ao lado do ✓ (ex.: Anexos): o array muda a cada render; publica só
@@ -94,9 +97,10 @@ export function usePublishMobileShell(record) {
             formId,
             saving,
             permissaoExplicita,
+            ...(pendente ? { pendente } : {}),
             ...(migalha ? { migalha } : {}),
             ...(semInternet ? { semInternet } : {}),
-            onBack: () => backRef.current?.(),
+            onBack: (o) => backRef.current?.(o),
             acoes: acoesRef.current.map((a) => ({
               ...a,
               onSelect: () => acoesRef.current.find((atual) => atual.key === a.key)?.onSelect(),
@@ -104,7 +108,7 @@ export function usePublishMobileShell(record) {
           }
         : null,
     });
-  }, [publish, open, editing, title, subtitle, formId, saving, permissaoExplicita, migalha, semInternet, chavesAcoes]);
+  }, [publish, open, editing, title, subtitle, formId, saving, permissaoExplicita, pendente, migalha, semInternet, chavesAcoes]);
 }
 
 /**

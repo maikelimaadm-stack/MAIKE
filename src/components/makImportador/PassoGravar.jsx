@@ -18,7 +18,7 @@ export default function PassoGravar({ mesa }) {
     : esperando ? t("importer.esperando", "Continua sozinho em {{segundos}} segundos, para não travar as outras telas.", { segundos: esperando })
       : ocupada === "gravar" ? t("importer.fiqueNaTela", "Deixe esta tela aberta até terminar. Se sair, dá para continuar depois de onde parou.")
         : situacao === "faltou" ? t("importer.continuarNota", "Parou no meio. Continuar segue de onde parou, sem repetir o que já entrou.")
-          : fora ? t("importer.foraContinuam", { one: "A linha que ficou de fora continua em Conferir, com o motivo. Corrija na planilha e envie de novo: as já gravadas não repetem.", other: "As {{count}} que ficaram de fora continuam em Conferir, com o motivo. Corrija na planilha e envie de novo: as já gravadas não repetem." }, { count: fora })
+          : situacao !== "concluida" ? "" : fora ? t("importer.foraContinuam", { one: "A linha que ficou de fora continua em Conferir, com o motivo. Corrija na planilha e envie de novo: as já gravadas não repetem.", other: "As {{count}} que ficaram de fora continuam em Conferir, com o motivo. Corrija na planilha e envie de novo: as já gravadas não repetem." }, { count: fora })
             : t("importer.tudoEntrou", "Todas as linhas entraram no cadastro.");
   return (
     <div className="mk-rel__ver">
@@ -34,7 +34,7 @@ export default function PassoGravar({ mesa }) {
           { rotulo: t("importer.gravadas", "Gravadas"), valor: gravadas, tom: "bom" }, { rotulo: celular ? t("importer.repetidas", "Repetidas") : t("importer.jaExistiam", "Já existiam ou repetidas"), valor: repetidas }, { rotulo: t("importer.comErro", "Com erro"), valor: erros + recusadas, tom: "ruim" },
         ]} />
       )}
-      <Nota>{nota}</Nota>
+      {nota ? <Nota>{nota}</Nota> : null}
     </div>
   );
 }

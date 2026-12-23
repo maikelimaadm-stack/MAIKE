@@ -11,13 +11,15 @@ import { NumeroDaRegra } from "@/components/makAutomacoes/CamposDaRegra";
 import { useCondicoes } from "@/components/makAutomacoes/Condicoes";
 import { Campos, Escolha, Etapa } from "@/components/makAutomacoes/PecasDaAutomacao";
 import { COMPARACOES, DatasDoPeriodo, Marca, opcoesDePeriodo } from "./PecasDoRelatorio";
-import { QUANTOS, REGISTRO, agruparPor, camposDeColuna, camposDeGrupo, contasDa, daParaComparar, escolherDados, grupoNovo, gruposVistos, incluirColuna, indicadoresQueCabem, moverColuna, mudarPeriodo, opcoesDeDados, opcoesDeOrdem, periodoDo, periodoDoTipo, renomearColuna, tirarColuna, trocarConta, verColuna } from "@/domain/makRelatorios/editor";
-import { nomeDaComparacao, nomeDaConta } from "@/domain/makRelatorios/palavras";
+import { QUANTOS, REGISTRO, agruparPor, camposDeColuna, camposDeGrupo, contasDa, daParaComparar, escolherDados, fonteDo, grupoNovo, gruposVistos, incluirColuna, indicadoresQueCabem, mostrarTotal, moverColuna, mudarPeriodo, opcoesDeDados, opcoesDeOrdem, periodoDo, periodoDoTipo, renomearColuna, tirarColuna, totalDo, trocarConta, verColuna } from "@/domain/makRelatorios/editor";
+import { comData } from "@/domain/makStudio/documento";
+import { nomeDaComparacao, nomeDaConta, periodoNaTela } from "@/domain/makRelatorios/palavras";
 import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { hojeNoFuso } from "@/lib/diaCivil";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { t } from "@/lib/i18n";
 import { ehNumerico } from "../../../compartilhado/plataforma/index.js";
+import { dataDoPeriodo } from "../../../compartilhado/plataforma/leitura.js";
 import { LIMITES_RELATORIO, colunasDoRelatorio } from "../../../compartilhado/plataforma/relatorios/index.js";
 
 const Mais = ICONE_DA_ACAO.novo.web;
@@ -40,20 +42,27 @@ export function EtapaDados({ mesa }) {
   const { doc, existe, campos, mudar } = mesa;
   const periodo = periodoDo(doc, existe);
   const tipo = doc.periodo?.tipo ?? "";
-  const comDias = tipo === "ultimos_dias" || tipo === "proximos_dias";
+  const comDatas = periodo.datas.length > 0;
+  const comDias = comDatas && (tipo === "ultimos_dias" || tipo === "proximos_dias");
   const { naGrade, depois, janela } = useCondicoes({ condicao: doc.se, campos, onChange: (condicao) => mudar([{ op: "definir_condicao", condicao }]), testId: "relatorio-condicao" });
   const recortes = Object.keys(doc.recorte ?? {});
   const soDe = recortes.length ? <div className="mk-rel__grupos">{recortes.map((k) => <Marca key={k} nome={t("reports.soDeUm", "Só de um: {{nome}}", { nome: String(campos.find((c) => c.id === k)?.nome ?? k) })} tirar={() => mudar([{ op: "recortar", recorte: Object.fromEntries(Object.entries(doc.recorte).filter(([x]) => x !== k)) }])} />)}</div> : null;
-  const porPeriodo = (/** @type {any} */ p) => mudar(mudarPeriodo(doc, p, doc.comparar));
+  const fonte = fonteDo(doc, existe);
+  const porPeriodo = (/** @type {any} */ p) => mudar(mudarPeriodo(doc, comData(fonte, p), doc.comparar));
+  const porData = doc.periodo ? dataDoPeriodo(fonte, doc.periodo) : null;
+  const rotuloDoPeriodo = porData && periodo.datas.length > 1 ? t("reports.periodoPor", "Período, por {{data}}", { data: porData.nome }) : t("automation.periodo", "Período");
+  // Sem data para escolher, o período que ficou só dá para tirar.
+  const periodos = comDatas ? opcoesDePeriodo(doc.periodo) : [{ value: tipo, label: periodoNaTela(doc.periodo) }];
   return (
     <>
       <Etapa numero={1} titulo={t("reports.dados", "Dados")} nota={t("reports.deOndeVem", "de onde vem")} testId="relatorio-dados" depois={<>{soDe}{depois}</>}>
         <CampoTexto label={t("common.nome", "Nome")} value={doc.nome ?? ""} onChange={(nome) => mudar([{ op: "definir_dados", dados: { nome } }])} required keepCase maxLength={LIMITES_RELATORIO.nome} span={12} testId="relatorio-nome" />
-        <Escolha label={t("automation.olhar", "Olhar")} value={doc.fonte ?? ""} onChange={(v) => mudar(escolherDados(doc, existe, v))} required span={periodo.tem ? 4 : 12} options={[...(doc.fonte ? [] : [{ value: "", label: t("reports.escolha", "Escolha") }]), ...opcoesDeDados(existe)]} />
-        {periodo.tem ? <Escolha label={t("automation.periodo", "Período")} value={tipo || NENHUM} onChange={(v) => porPeriodo(periodoDoTipo(v === NENHUM ? "" : v, doc.periodo, hojeNoFuso(undefined)))} span={4} options={[...(periodo.livre ? [{ value: NENHUM, label: t("automation.semPeriodo", "Sem período") }] : []), ...opcoesDePeriodo(doc.periodo)]} /> : null}
+        <Escolha label={t("automation.olhar", "Olhar")} value={doc.fonte ?? ""} onChange={(v) => mudar(escolherDados(doc, existe, v))} required span={periodo.tem ? 4 : 12} options={[...(!doc.fonte ? [{ value: "", label: t("reports.escolha", "Escolha") }] : fonte ? [] : [{ value: doc.fonte, label: t("reports.dadosQueNaoVe", "Dados que você não vê mais") }]), ...opcoesDeDados(existe)]} />
+        {periodo.tem ? <Escolha label={rotuloDoPeriodo} value={tipo || NENHUM} onChange={(v) => porPeriodo(periodoDoTipo(v === NENHUM ? "" : v, doc.periodo, hojeNoFuso(undefined)))} span={4} options={[...(periodo.livre || !doc.periodo ? [{ value: NENHUM, label: t("automation.semPeriodo", "Sem período") }] : []), ...periodos]} /> : null}
+        {doc.periodo && periodo.datas.length > 1 ? <Escolha label={t("reports.porQualData", "Por qual data")} value={porData?.id ?? ""} onChange={(campo) => mudar(mudarPeriodo(doc, { ...doc.periodo, campo }, doc.comparar))} span={4} options={periodo.datas.map((c) => ({ value: c.id, label: c.nome }))} /> : null}
         {doc.periodo && daParaComparar(doc, existe) ? <Escolha label={t("reports.compararCom", "Comparar com")} value={doc.comparar ?? NENHUM} onChange={(v) => mudar(mudarPeriodo(doc, doc.periodo, v === NENHUM ? null : v))} span={4} options={[{ value: NENHUM, label: nomeDaComparacao(null) }, ...COMPARACOES.map((c) => ({ value: c, label: nomeDaComparacao(c) }))]} /> : null}
-        {comDias ? <NumeroDaRegra label={t("automation.dias", "Dias")} valor={String(doc.periodo.dias ?? "")} span={4} onChange={(v) => { if (Number(v) > 0) porPeriodo({ tipo, dias: Math.min(Number(v), 3660) }); }} /> : null}
-        {tipo === "intervalo" ? <DatasDoPeriodo periodo={doc.periodo} onChange={porPeriodo} span={4} /> : null}
+        {comDias ? <NumeroDaRegra label={t("automation.dias", "Dias")} valor={String(doc.periodo.dias ?? "")} span={4} onChange={(v) => { if (Number(v) > 0) porPeriodo({ ...doc.periodo, dias: Math.min(Number(v), 3660) }); }} /> : null}
+        {comDatas && tipo === "intervalo" ? <DatasDoPeriodo periodo={doc.periodo} onChange={porPeriodo} span={4} /> : null}
         {naGrade}
       </Etapa>
       {janela}
@@ -85,7 +94,7 @@ function JanelaDaColuna({ mesa, id, tirar, aoFechar }) {
     >
       <Campos>
         {v.editavel ? <Escolha label={t("reports.conta", "Conta")} value={v.conta || NENHUM} onChange={(x) => mudar(trocarConta(doc, existe, id, x === NENHUM ? "" : x))} span={12} options={contasDa(doc, existe, c).map((x) => ({ value: x || NENHUM, label: nomeDaConta(x) }))} /> : null}
-        <CampoTexto label={t("reports.tituloDaColuna", "Título")} value={c.nome ?? v.nome} onChange={(x) => mudar(renomearColuna(doc, id, x))} keepCase maxLength={LIMITES_RELATORIO.titulo} span={12} testId="relatorio-coluna-titulo" />
+        <CampoTexto label={t("reports.tituloDaColuna", "Título")} value={c.nome ?? ""} placeholder={v.nome} onChange={(x) => mudar(renomearColuna(doc, id, x))} keepCase maxLength={LIMITES_RELATORIO.titulo} span={12} testId="relatorio-coluna-titulo" />
       </Campos>
       {celular ? <div className="mk-rel__mover">{mover(i - 1)}{mover(i + 1)}</div> : null}
     </B1Janela>
@@ -98,12 +107,12 @@ export function EtapaMostrar({ mesa }) {
   const { doc, existe, mudar } = mesa;
   const [aberta, setAberta] = useState(/** @type {string|null} */ (null));
   const grupos = gruposVistos(doc, existe);
-  const paraJuntar = camposDeGrupo(doc, existe);
+  const paraJuntar = doc.grupos.length < LIMITES_RELATORIO.grupos ? camposDeGrupo(doc, existe) : [];
   const nomeDoCampo = (/** @type {string} */ id) => mesa.campos.find((c) => c.id === id)?.nome ?? id;
   const ehData = (/** @type {string} */ id) => mesa.campos.find((c) => c.id === id)?.tipo === "data";
   const porGrupos = (/** @type {any[]} */ g) => mudar(agruparPor(doc, existe, g));
   const porParte = (/** @type {number} */ i, /** @type {string} */ por) => porGrupos(grupos.map((g, n) => (n === i ? { campo: g.campo, por } : g)));
-  const paraIncluir = [...camposDeColuna(doc, existe), ...(doc.grupos.length ? [{ value: QUANTOS, label: t("reports.quantosRegistros", "Quantos registros") }] : [])];
+  const paraIncluir = doc.colunas.length < LIMITES_RELATORIO.colunas ? [...camposDeColuna(doc, existe), ...(doc.grupos.length ? [{ value: QUANTOS, label: t("reports.quantosRegistros", "Quantos registros") }] : [])] : [];
   const tirar = async (/** @type {string} */ id) => {
     const { alteracoes, juntas } = tirarColuna(doc, existe, id);
     if (juntas.length && !(await confirmar({ titulo: t("reports.tirarColunaPergunta", "Tirar esta coluna?"), descricao: t("reports.tirarColunaNota", "Saem junto as que dependem dela: {{nomes}}.", { nomes: juntas.join(", ") }), textoConfirmar: t("automation.tirar", "Tirar") }))) return false;
@@ -191,6 +200,7 @@ export function EtapaOrdem({ mesa }) {
   const [ordem, ...resto] = doc.ordenar;
   const opcoes = opcoesDeOrdem(doc, existe);
   const cabem = indicadoresQueCabem(doc, existe);
+  const total = totalDo(doc, existe);
   const tipoDaOrdem = colunasDoRelatorio(doc, existe).find((c) => c.id === ordem?.coluna);
   const sentidos = !tipoDaOrdem || tipoDaOrdem.porcento || ehNumerico(tipoDaOrdem.tipo) ? [t("reports.maiorPrimeiro", "Maior primeiro"), t("reports.menorPrimeiro", "Menor primeiro")]
     : ["data", "instante"].includes(tipoDaOrdem.tipo) ? [t("reports.maisNovoPrimeiro", "Mais novo primeiro"), t("reports.maisAntigoPrimeiro", "Mais antigo primeiro")] : [t("reports.deZaA", "De Z a A"), t("reports.deAaZ", "De A a Z")];
@@ -211,8 +221,8 @@ export function EtapaOrdem({ mesa }) {
     <Etapa numero={3} titulo={t("reports.ordemETotal", "Ordem e total")} testId="relatorio-ordem" depois={alto}>
       <Escolha label={t("reports.ordenarPor", "Ordenar por")} value={ordem?.coluna ?? NENHUM} onChange={(coluna) => mudar([{ op: "ordenar", por: coluna !== NENHUM ? [{ coluna, sentido: sentidoInicial(coluna) }, ...resto.filter((/** @type {any} */ o) => o.coluna !== coluna)] : [] }])} span={4} options={[{ value: NENHUM, label: t("reports.semOrdem", "Como vier") }, ...opcoes]} />
       {ordem ? <Escolha label={t("reports.sentido", "Sentido")} value={ordem.sentido} onChange={(sentido) => mudar([{ op: "ordenar", por: [{ ...ordem, sentido }, ...resto] }])} span={4} options={[{ value: "decresce", label: sentidos[0] }, { value: "cresce", label: sentidos[1] }]} /> : null}
-      <B1ChaveRow label={t("reports.totalNoFim", "Total no fim")} checked={doc.totais !== false} span={celular ? 12 : 4} onChange={(/** @type {boolean} */ totais) => mudar([{ op: "mostrar", totais }])} />
-      {doc.grupos.length > 1 && gruposVistos(doc, existe).length > 1 ? <B1ChaveRow label={t("reports.subtotais", "Subtotal de cada {{nome}}", { nome: String(mesa.campos.find((c) => c.id === doc.grupos[0].campo)?.nome ?? "").toLowerCase() })} checked={doc.subtotais === true} span={celular ? 12 : 6} onChange={(/** @type {boolean} */ subtotais) => mudar([{ op: "mostrar", subtotais }])} /> : null}
+      {total.cabe ? <B1ChaveRow label={t("reports.totalNoFim", "Total no fim")} checked={total.ligado} span={celular ? 12 : 4} onChange={(/** @type {boolean} */ totais) => mudar(mostrarTotal(doc, existe, totais))} /> : null}
+      {doc.subtotais === true || gruposVistos(doc, existe).length > 1 ? <B1ChaveRow label={t("reports.subtotais", "Subtotal de cada {{nome}}", { nome: String(mesa.campos.find((c) => c.id === doc.grupos[0]?.campo)?.nome ?? "").toLowerCase() })} checked={doc.subtotais === true} span={celular ? 12 : 6} onChange={(/** @type {boolean} */ subtotais) => mudar([{ op: "mostrar", subtotais }])} /> : null}
     </Etapa>
   );
 }

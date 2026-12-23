@@ -697,5 +697,7 @@
   "voltar": "Back",
   "voltarAoInicio": "Back to home",
   "voltarSetaAntiga": "Back (old arrow)",
-  "zerado": "at zero"
+  "zerado": "at zero",
+  "muitosPedidos": "Too many requests in a short time. Wait a minute and try again.",
+  "ficarComAMinha": "Keep mine"
 }
