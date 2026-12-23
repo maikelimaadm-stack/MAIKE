@@ -1,5 +1,5 @@
 /**
- * D-PROD-831 — o indicador que a pessoa cria de um relatório, contra PostgreSQL e pelas rotas reais: o número é o do relatório,
+ * D-PROD-840 — o indicador que a pessoa cria de um relatório, contra PostgreSQL e pelas rotas reais: o número é o do relatório,
  * com a permissão de quem abre, e serve para a automação. "Hoje" da fazenda = 2027-06-15.
  */
 import { test, describe, before, after } from 'node:test';

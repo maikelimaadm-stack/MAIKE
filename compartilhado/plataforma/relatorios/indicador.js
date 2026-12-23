@@ -1,5 +1,5 @@
 /**
- * O número de um relatório que vira indicador (D-PROD-831). Não há conta nova: é o total de uma coluna, com o filtro, o
+ * O número de um relatório que vira indicador (D-PROD-840). Não há conta nova: é o total de uma coluna, com o filtro, o
  * recorte e o período do próprio relatório. Chave opcional do documento:
  *
  *   indicador?: { coluna, meta?: { valor: '5000', quando: 'ate' | 'a_partir' } }

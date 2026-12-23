@@ -17787,7 +17787,7 @@ Sem migração.
 - **"Entre" com os valores trocados** é acusado ao montar automação, relatório ou módulo. O que já está publicado assim continua abrindo, e como antes não acontece.
 - **Testes:** `plataformaImportadorMudar`, contra PostgreSQL.
 
-## D-PROD-831 — O indicador que a pessoa cria
+## D-PROD-840 — O indicador que a pessoa cria
 
 **Data:** 2026-12-23 · **Tipo:** servidor, sem migração (a tela vem depois) · **Base:** D-PROD-732, D-PROD-738, D-PROD-800
 

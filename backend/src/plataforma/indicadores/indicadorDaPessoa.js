@@ -1,5 +1,5 @@
 /**
- * O indicador que a pessoa criou (D-PROD-831): um relatório com `indicador`, lido no contrato dos indicadores do sistema. A
+ * O indicador que a pessoa criou (D-PROD-840): um relatório com `indicador`, lido no contrato dos indicadores do sistema. A
  * conta, a permissão, a comparação e o recorte são os mesmos; só a definição nasce do documento, a cada pedido.
  */
 import { dataDoPeriodo } from '../../../../compartilhado/plataforma/leitura.js';
