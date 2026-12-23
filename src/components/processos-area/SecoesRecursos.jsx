@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import EntradaDecimal from "@/components/common/EntradaDecimal";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import B1Field, { B1_FIELD_CTL_CLS } from "@/components/cadastro/base1/B1Field";
 import { parseDecimalPtBR } from "@/domain/numeroPtBR";
 import { BOTAO_TOQUE } from "@/components/processos-area/opcoesProcessoArea";
 import SimNao from "@/components/common/SimNao";
 import { B1BotaoDeApoio } from "@/components/cadastro/base1/B1Linha";
-import { decimalNoCampo, soDecimal } from "@/lib/regional/formato";
+import { decimalNoCampo } from "@/lib/regional/formato";
 import { t, tn } from "@/lib/i18n";
 
 /**
@@ -315,11 +316,9 @@ export function SecaoMaquinas({ linhas, setLinhas, maquinas, implementos, leitur
                   disabled={enviando}
                   error={invalidos.includes(`maquinas.${k}.inicial`) ? t("activities.informeALeituraInicial", "Informe a leitura inicial") : undefined}
                 >
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={l.leitura_inicial}
-                    onChange={(e) => mudar(k, { leitura_inicial: soDecimal(e.target.value), confirmar_salto: false })}
+                  <EntradaDecimal
+                    valor={l.leitura_inicial}
+                    onMudar={(v) => mudar(k, { leitura_inicial: v, confirmar_salto: false })}
                     className={CTL_NUMERO}
                     disabled={enviando}
                     autoComplete="off"
@@ -341,11 +340,9 @@ export function SecaoMaquinas({ linhas, setLinhas, maquinas, implementos, leitur
                 disabled={enviando}
                 error={invalidos.includes(`maquinas.${k}.final`) ? t("activities.maiorQueAInicial", "Maior que a inicial") : undefined}
               >
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  value={l.leitura_final}
-                  onChange={(e) => mudar(k, { leitura_final: soDecimal(e.target.value), confirmar_salto: false })}
+                <EntradaDecimal
+                  valor={l.leitura_final}
+                  onMudar={(v) => mudar(k, { leitura_final: v, confirmar_salto: false })}
                   className={CTL_NUMERO}
                   disabled={enviando}
                   autoComplete="off"
@@ -477,11 +474,9 @@ export function SecaoMaoDeObra({ linhas, setLinhas, funcionarios, podeIncluir, e
               disabled={enviando}
               error={invalidos.includes(`mao_de_obra.${k}.quantidade`) ? (l.unidade === "DIARIA" ? t("activities.de0A", "De 0 a {{maximo}}", { maximo: DIARIAS_MAX }) : t("activities.maiorQueZero", "Maior que zero")) : undefined}
             >
-              <input
-                type="text"
-                inputMode="decimal"
-                value={l.quantidade}
-                onChange={(e) => mudar(k, { quantidade: soDecimal(e.target.value) })}
+              <EntradaDecimal
+                valor={l.quantidade}
+                onMudar={(v) => mudar(k, { quantidade: v })}
                 className={CTL_NUMERO}
                 disabled={enviando}
                 autoComplete="off"

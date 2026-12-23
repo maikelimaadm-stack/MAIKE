@@ -11,7 +11,7 @@ import { diasEntre } from "@/domain/atividades/datasPrevistasProcessoArea";
 import { conversoesOferecidas, rotuloDoEstoque, unidadeDeEstoqueDoProduto } from "@/lib/unidadeLancamentoRegras";
 import { depositosDoProduto as depositosDaRegra, idsComRegistro } from "@/lib/depositosDoProduto";
 import { mesesNaTela } from "@/lib/regional/calendario";
-import { decimalNoCampo, diaEMesNaTela, juntarData, numeroNaTela, sinalDecimal } from "@/lib/regional/formato";
+import { decimalNoCampo, diaEMesNaTela, juntarData, numeroNaTela } from "@/lib/regional/formato";
 import { t } from "@/lib/i18n";
 
 /** Número com até 4 casas, sem ruído de ponto flutuante. @param {number} n */
@@ -29,14 +29,6 @@ export const numeroNoCampo = (n) => {
   if (n === null || n === undefined || n === "") return "";
   const v = Number(n);
   return Number.isFinite(v) ? decimalNoCampo(q4(v)) : "";
-};
-
-/** Só dígitos e um sinal decimal, o da empresa (no Brasil o ponto vira vírgula). @param {string} v */
-export const soDecimal = (v) => {
-  const sinal = sinalDecimal();
-  const limpo = String(v ?? "").replace(/[.,]/g, sinal).replace(/[^\d.,]/g, "");
-  const i = limpo.indexOf(sinal);
-  return i < 0 ? limpo : limpo.slice(0, i + 1) + limpo.slice(i + 1).split(sinal).join("");
 };
 
 /** AAAA-MM-DD → dd/mm. @param {string|null|undefined} dia */

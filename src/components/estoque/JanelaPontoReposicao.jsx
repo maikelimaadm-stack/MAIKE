@@ -10,7 +10,7 @@ import BotaoVoltar from "@/components/common/BotaoVoltar";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { lerNumeroLocal, comparar } from "@/lib/dinheiroDecimal";
 import { lerErroGestao } from "@/lib/gestaoErros";
-import { LIMITES_ENTRADA, LOCALE_ENTRADA } from "@/lib/estoqueEntradasRegras";
+import { LIMITES_ENTRADA, LOCALE_ENTRADA, paraCampo as canonicoNoCampo } from "@/lib/estoqueEntradasRegras";
 import { depositoValeParaProduto } from "@/lib/depositosDoProduto";
 import { gravarReposicaoEstoque } from "@/services/estoqueConsultaService";
 import { textoProdutoSemDeposito, listarDepositosDaSaida, listarProdutosDaEntrada } from "@/services/estoqueEntradasService";
@@ -18,12 +18,7 @@ import { textoProdutoSemDeposito, listarDepositosDaSaida, listarProdutosDaEntrad
 import { B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
 import { t } from "@/lib/i18n";
 /** Número gravado ("12.5000") → texto do campo ("12,5"). @param {unknown} v */
-const paraCampo = (v) => {
-  if (v === null || v === undefined || v === "") return "";
-  const [inteiro, fracao = ""] = String(v).split(".");
-  const casas = fracao.replace(/0+$/, "");
-  return casas ? `${inteiro},${casas}` : inteiro;
-};
+const paraCampo = (v) => (v === null || v === undefined || v === "" ? "" : canonicoNoCampo(String(v)));
 const ler = (/** @type {string} */ t) => lerNumeroLocal(t, LOCALE_ENTRADA, LIMITES_ENTRADA);
 
 /** @param {any} o */

@@ -15,7 +15,8 @@
  * mostrando o saldo atual (somente leitura).
  */
 
-import { parseDecimalPtBR } from '@/domain/numeroPtBR';
+import { lerDigitado, parseDecimalPtBR } from '@/domain/numeroPtBR';
+import { decimalNoCampo } from '@/lib/regional/formato';
 import { t } from '@/lib/i18n';
 
 /** Ordem das colunas. É o contrato do template e da importação. */
@@ -47,6 +48,13 @@ const estoqueVazioOuZero = (valor) => {
   if (!texto) return true;
   return parseDecimalPtBR(texto) === 0;
 };
+
+/**
+ * O número da célula, lido como o que a pessoa digita: "1.500" é mil e quinhentos no Brasil. Por isso a exportação
+ * escreve no mesmo formato, sem milhar ("1,125"; "1500"), e a planilha volta igual ao que saiu.
+ * @param {unknown} valor
+ */
+const numeroDaCelula = (valor) => lerDigitado(valor) ?? parseDecimalPtBR(valor) ?? 0;
 
 const maiusculoOuIndefinido = (valor) => {
   const texto = String(valor ?? '').trim();
@@ -80,10 +88,10 @@ export const montarCsvDeProdutos = (produtos, mais = null) =>
         p.categoria || '',
         p.descricao || '',
         p.unidade_medida,
-        p.preco_custo || 0,
-        p.preco_venda || 0,
-        p.estoque_atual || 0,
-        p.estoque_minimo || 0,
+        decimalNoCampo(p.preco_custo || 0),
+        decimalNoCampo(p.preco_venda || 0),
+        decimalNoCampo(p.estoque_atual || 0),
+        decimalNoCampo(p.estoque_minimo || 0),
         p.observacoes || '',
         ...(mais?.colunas ?? []).map((c) => emUmaLinha(mais?.valor(p, c.id))),
       ])
@@ -130,9 +138,9 @@ export const parseCsvDeProdutos = (texto, { empresaId }) => {
       categoria: maiusculoOuIndefinido(valores[3]),
       descricao: maiusculoOuIndefinido(valores[4]),
       unidade_medida: maiusculoOuIndefinido(valores[5]) || 'UN',
-      preco_custo: parseDecimalPtBR(valores[6]) ?? 0,
-      preco_venda: parseDecimalPtBR(valores[7]) ?? 0,
-      estoque_minimo: parseDecimalPtBR(valores[9]) ?? 0,
+      preco_custo: numeroDaCelula(valores[6]),
+      preco_venda: numeroDaCelula(valores[7]),
+      estoque_minimo: numeroDaCelula(valores[9]),
       observacoes: maiusculoOuIndefinido(valores[10]),
     };
 

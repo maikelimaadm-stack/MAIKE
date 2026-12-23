@@ -160,7 +160,8 @@ export function getSexoAnteriorFromObs(observacoes) {
  *
  * D-PROD-311: antes TODO ponto era apagado — "12.5" virava 125 e "12.00" virava 1200 (campo
  * numérico da transferência, "aproveitar sobra" e a troca kg↔sacos do cocho). O ponto só é
- * separador de milhar quando há vírgula decimal no texto.
+ * separador de milhar quando há vírgula decimal no texto. Serve para valor calculado ou gravado; o que a pessoa digita
+ * num campo ("1.000" = mil) é `lerDigitado`, de `@/domain/numeroPtBR`.
  */
 export function parseNumber(value) {
   if (typeof value === "number") return Number.isFinite(value) ? value : 0;

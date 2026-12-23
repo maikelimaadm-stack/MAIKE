@@ -40,7 +40,7 @@ import LinhasDaEntrada from "./LinhasDaEntrada.jsx";
 import ContasDaCompra from "./ContasDaCompra.jsx";
 import { configuracaoDeTelaComNomesNovos } from "@/domain/rebanho/nomesDaEntrada";
 import { B1BotaoDeApoio } from "@/components/cadastro/base1/B1Linha";
-import { casasDaEmpresa, numeroNaTela, simboloDaEmpresa } from "@/lib/regional/formato";
+import { casasDaEmpresa, decimalNoCampo, numeroNaTela, simboloDaEmpresa } from "@/lib/regional/formato";
 import { t, tn } from "@/lib/i18n";
 import { mostrarGravado } from "@/lib/i18n/gravados";
 export const FORMULARIO_LOTE_ID = "formulario-lote-base1";
@@ -142,8 +142,15 @@ const parseSistemasProdutivos = (valor) => {
   filter(Boolean);
 };
 
-/** @param {unknown} v */
-const textoDoNumero = (v) => (v === null || v === undefined ? "" : String(v));
+/**
+ * Número gravado → texto do campo, no formato da empresa e sem milhar (o campo é lido como texto digitado: "12.500" do
+ * banco, posto cru, viraria 12500). @param {unknown} v
+ */
+const textoDoNumero = (v) => {
+  if (v === null || v === undefined || v === "") return "";
+  const n = Number(v);
+  return Number.isFinite(n) ? decimalNoCampo(n) : String(v);
+};
 
 /**
  * Etapa 2: as linhas com que o formulário abre. Entrada nova: uma linha vazia. Duplicar: as linhas da entrada de
@@ -262,12 +269,13 @@ export default function FormularioLote({
     // `categoria_manejo_id` nem `peso_medio_kg`; sem isto, a correção salvaria a classificação e o peso vazios.
     categoria_manejo_id: data.categoria_manejo_entrada_id ?? data.categoria_manejo_id ?? "",
     categoria: data.categoria_entrada ?? data.categoria ?? "",
-    peso_medio_kg: data.peso_entrada_kg ?? data.peso_medio_kg ?? "",
+    peso_medio_kg: textoDoNumero(data.peso_entrada_kg ?? data.peso_medio_kg),
     sistema_produtivo: parseSistemasProdutivos(data.sistema_produtivo),
     data_entrada: carregarDataEntrada(data.data_entrada),
     // Etapa 2: a compra (texto no campo; vazio = sem valor).
     preco_forma: data.preco_forma ?? "",
     preco_valor: textoDoNumero(data.preco_valor),
+    valor_frete: textoDoNumero(data.valor_frete),
     valor_comissao: textoDoNumero(data.valor_comissao),
     valor_outras_despesas: textoDoNumero(data.valor_outras_despesas),
     divisor_arroba: textoDoNumero(data.divisor_arroba ?? (data._isDuplicate ? DIVISOR_ARROBA_PADRAO : "")),
@@ -663,7 +671,7 @@ export default function FormularioLote({
       peso_entrada_kg: peso,
       valor_total_compra: parseFloat(formData.valor_total_compra) || 0,
       valor_por_cabeca: parseFloat(formData.valor_por_cabeca) || 0,
-      valor_frete: parseFloat(formData.valor_frete) || 0,
+      valor_frete: valorDigitado(formData.valor_frete) || 0,
       categoria_entrada: formData.categoria || "",
       categoria_manejo_entrada_id: formData.categoria_manejo_id || "",
       categoria_manejo_entrada_nome: categoriaManejo?.nome || ""

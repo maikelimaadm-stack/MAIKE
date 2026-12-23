@@ -21,7 +21,7 @@ import { corpoDasDespesas, despesasDaEntrada, ratearDespesasPrevia, validarDespe
 import { formatarDia, formatarQtd, formatarReais } from '@/lib/estoqueConsultaRegras';
 import { mensagemRecusaRecalculo } from '@/lib/estoqueRecalculoExclusao';
 import { mensagemDoDocumentoLigado } from '@/lib/vinculoEstoqueRegras';
-import { comSimbolo, numeroNaTela } from '@/lib/regional/formato';
+import { comSimbolo, numeroNaTela, sinalDecimal } from '@/lib/regional/formato';
 import { t } from '@/lib/i18n';
 
 export const LOCALE_ENTRADA = undefined; // D-PROD-711: sem formato fixo, vale o da empresa aberta
@@ -202,11 +202,11 @@ const ehDiaIso = (/** @type {string} */ v) => /^\d{4}-\d{2}-\d{2}$/.test(String(
 /** a ÷ b com `casas` decimais (HALF_UP); mora em `dinheiroDecimal` e segue exportado daqui. */
 export { dividirArredondar };
 
-/** Formata um canônico para o campo de edição (vírgula decimal, sem zeros à direita). @param {string} canonico */
+/** Formata um canônico para o campo de edição (o decimal da empresa, sem milhar e sem zeros à direita). @param {string} canonico */
 export const paraCampo = (canonico) => {
   const [i, f = ''] = String(canonico).split('.');
   const fracao = f.replace(/0+$/, '');
-  return fracao ? `${i},${fracao}` : i;
+  return fracao ? `${i}${sinalDecimal()}${fracao}` : i;
 };
 
 /** Os dois textos são o mesmo número (o campo só foi reescrito no formato do locale ao sair dele)? */

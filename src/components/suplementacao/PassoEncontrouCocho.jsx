@@ -5,7 +5,7 @@ import B1Select from "@/components/cadastro/base1/B1Select";
 import { LancLoteGrade, LancLoteSegmento, LL_CTL } from "@/components/lotes/LancamentoLoteUi";
 import { Cartao } from "@/components/lotes/LancLotePadrao";
 import { cn } from "@/lib/utils";
-import { parseDecimalPtBR } from "@/domain/numeroPtBR";
+import { lerDigitado } from "@/domain/numeroPtBR";
 import {
   COCHO_PRECISA,
   DESTINO_SOBRA,
@@ -76,7 +76,7 @@ export function ContadorDias({ rotulo, valor, onChange, min, max, testId }) {
  * @param {{ valores: ValoresPasso1, onMudar: (patch: Partial<ValoresPasso1>) => void, erroCampo?: string|null }} props
  */
 export default function PassoEncontrouCocho({ valores, onMudar, erroCampo = null }) {
-  const sobraLida = parseDecimalPtBR(valores.sobraKg);
+  const sobraLida = lerDigitado(valores.sobraKg);
   const temSobra = sobraLida !== null && sobraLida > 0;
   const acabou = sobraLida === 0;
 

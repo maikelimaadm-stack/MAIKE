@@ -131,17 +131,35 @@ export const decimalNoCampo = (v) => String(v).replace('.', sinalDecimal());
 /**
  * O texto digitado, escrito com vírgula decimal e sem milhar, para os leitores de número que já existem. Onde o
  * decimal é vírgula o texto passa como está. Onde é ponto, a vírgula é milhar ("1,234.5" → "1234,5"); uma vírgula
- * sozinha e fora do lugar de milhar é o teclado do aparelho ("12,5"). Número canônico ("12.5000") também serve.
+ * sozinha e fora do lugar de milhar é o teclado do aparelho ("12,5"; "0,300"). Número canônico ("12.5000") também
+ * serve. Para ler o que a pessoa DIGITOU, prefira `lerDigitado` (src/domain/numeroPtBR.js).
  * @param {string} texto
  */
 export const digitadoComVirgula = (texto) => {
   if (sinalDecimal() !== '.') return texto;
-  const semMilhar = texto.includes('.') || /^-?\d{1,3}(,\d{3})+$/.test(texto) ? texto.replace(/,/g, '') : texto;
+  const semMilhar = texto.includes('.') || /^-?[1-9]\d{0,2}(,\d{3})+$/.test(texto) ? texto.replace(/,/g, '') : texto;
   return semMilhar.replace('.', ',');
 };
 
-/** Deixa no campo só os dígitos e o sinal decimal da empresa. @param {string} texto */
-export const soDecimal = (texto) => texto.replace(sinalDecimal() === '.' ? /[^\d.]/g : /[^\d,]/g, '');
+/**
+ * O que a pessoa digitou num campo de número → o texto que vai para o estado da tela: só dígitos e UM sinal decimal, o
+ * da empresa, SEM milhar. No Brasil "1.250" → "1250", "1.250,50" → "1250,50", "12.5" → "12,5", "0.300" → "0,300"; na
+ * empresa com ponto decimal, o espelho. Assim nenhum leitor adiante confunde milhar com decimal. O campo continua
+ * mostrando o que foi digitado (`useTextoDecimal`).
+ *
+ * Com o milhar completo antes, o último sinal é o decimal ("1.250." e "1.250.5" ainda são mil duzentos e cinquenta).
+ * @param {unknown} texto
+ */
+export const soDecimal = (texto) => {
+  const sinal = sinalDecimal() === '.' ? '.' : ',';
+  const grupo = sinal === '.' ? ',' : '.';
+  const limpo = String(texto ?? '').replace(/[^\d.,]/g, '');
+  const milhar = (/** @type {string} */ s) => /^[1-9]\d{0,2}([.,])\d{3}(\1\d{3})*$/.test(s);
+  if (limpo.includes(grupo) && !limpo.includes(sinal) && milhar(limpo)) return limpo.replace(/\D/g, '');
+  const ultimo = Math.max(limpo.lastIndexOf('.'), limpo.lastIndexOf(','));
+  const corte = ultimo > 0 && milhar(limpo.slice(0, ultimo)) ? ultimo : limpo.search(/[.,]/);
+  return corte < 0 ? limpo : `${limpo.slice(0, corte).replace(/\D/g, '')}${sinal}${limpo.slice(corte + 1).replace(/\D/g, '')}`;
+};
 
 // ── Datas ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 

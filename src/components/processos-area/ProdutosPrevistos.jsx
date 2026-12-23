@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
+import EntradaDecimal from "@/components/common/EntradaDecimal";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import B1Janela from "@/components/cadastro/base1/B1Janela";
 import B1Field, { B1_FIELD_CTL_CLS, DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
@@ -7,7 +8,7 @@ import { useCelular } from "@/components/common/MobileSheet";
 import { BOTAO_TOQUE, formatarHectares } from "@/components/processos-area/opcoesProcessoArea";
 import { opcoesDeUnidadeDoProduto, trocarUnidade, unidadeDaDose, unidadeInicialDoProduto } from "@/components/processos-area/unidadesDoProcesso";
 import { B1BotaoDeApoio } from "@/components/cadastro/base1/B1Linha";
-import { digitadoComVirgula, numeroNaTela, soDecimal } from "@/lib/regional/formato";
+import { decimalNoCampo, digitadoComVirgula, numeroNaTela } from "@/lib/regional/formato";
 import { t, tn } from "@/lib/i18n";
 
 /**
@@ -69,7 +70,8 @@ export const linhasDosPrevistos = (previstos) =>
     produto_id: String(p?.produto_id ?? ""),
     produto_nome: p?.produto_nome || "",
     unidade: p?.unidade || "KG",
-    dose: numeroPrevisto(p?.dose_por_ha).replace(/\./g, ""),
+    // O campo leva o decimal da empresa, sem milhar: apagar o ponto do número formatado fazia 2.5 virar 25 (EUA).
+    dose: numeroPrevisto(p?.dose_por_ha) === "" ? "" : decimalNoCampo(Number(Number(p?.dose_por_ha).toFixed(4))),
   }));
 
 /**
@@ -192,11 +194,9 @@ export function EditorProdutosPrevistos({
                   disabled={enviando}
                   error={invalidos.includes(`${prefixo}.${k}.dose`) ? t("activities.maiorQueZeroAte4Casas", "Maior que zero, até 4 casas") : undefined}
                 >
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={l.dose}
-                    onChange={(e) => mudar(k, { dose: soDecimal(e.target.value) })}
+                  <EntradaDecimal
+                    valor={l.dose}
+                    onMudar={(v) => mudar(k, { dose: v })}
                     className={CTL_NUMERO}
                     disabled={enviando}
                     autoComplete="off"

@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo } from "react";
 import ToggleSwitch from "@/components/common/ToggleSwitch";
 import { useCelular } from "@/components/common/MobileSheet";
+import EntradaDecimal from "@/components/common/EntradaDecimal";
+import { useTextoDecimal } from "@/hooks/useTextoDecimal";
 import { ICONE_DO_STATUS } from "@/lib/icones/iconesDoSistema";
 import { B1Linha, B1LinhaAcao, B1LinhaTexto } from "@/components/cadastro/base1/B1Linhas";
 import { LancLoteAdicionar, LancLoteAviso } from "@/components/lotes/LancamentoLoteUi";
@@ -24,7 +26,6 @@ import {
   numeroNoCampo,
   q4,
   quantidadeDaLinha,
-  soDecimal,
   textosDoMedidor,
   unidadeDoEstoque,
   unidadesDoProduto,
@@ -52,11 +53,12 @@ const Lock = ICONE_DO_STATUS.travado.web;
 export function CampoNumero({ rotulo, valor, onMudar, placeholder = "", erro = false, testId, obrigatorio = false }) {
   const id = React.useId();
   const celular = useCelular();
-  if (celular) return <B1LinhaTexto rotulo={rotulo} obrigatorio={obrigatorio} valor={valor} onMudar={(v) => onMudar(soDecimal(v))} placeholder={placeholder} erro={erro} modo="decimal" testId={testId} />;
+  const { texto, digitar } = useTextoDecimal(valor, onMudar);
+  if (celular) return <B1LinhaTexto rotulo={rotulo} obrigatorio={obrigatorio} valor={texto} onMudar={digitar} placeholder={placeholder} erro={erro} modo="decimal" testId={testId} />;
   return (
     <label htmlFor={id} className={`mk-mv__campo mk-ati__entrada${erro ? " mk-ati__campo--erro" : ""}`}>
       <span className="mk-mv__rotulo">{rotulo}{obrigatorio ? <> <span className="req">*</span></> : null}</span>
-      <input id={id} type="text" inputMode="decimal" autoComplete="off" value={valor} placeholder={placeholder} aria-invalid={erro || undefined} onChange={(e) => onMudar(soDecimal(e.target.value))} data-testid={testId} />
+      <input id={id} type="text" inputMode="decimal" autoComplete="off" value={texto} placeholder={placeholder} aria-invalid={erro || undefined} onChange={(e) => digitar(e.target.value)} data-testid={testId} />
     </label>
   );
 }
@@ -339,17 +341,12 @@ export function LoteDoProduto({ fazenda, produtoId, localId, total, un, escolha,
               total={numeroBr(l.quantidade_disponivel)}
               totalRotulo={t("inventory.saldoDoLote", "saldo do lote {{saldo}}", { saldo: numeroBr(l.quantidade_disponivel) })}
             >
-              <input
-                type="text"
-                inputMode="decimal"
+              <EntradaDecimal
                 className="mk-mv__qtd-ed"
                 aria-label={t("inventory.quantidadeDoLoteN", "Quantidade do lote {{lote}}", { lote: l.lote_fabricante || "" }).trim()}
-                value={f?.quantidade ?? ""}
+                valor={f?.quantidade ?? ""}
                 placeholder="0"
-                onChange={(e) => {
-                  const v = soDecimal(e.target.value);
-                  onEscolha((escolha ?? []).map((x) => (x.id === String(l.id) ? { ...x, quantidade: v } : x)));
-                }}
+                onMudar={(v) => onEscolha((escolha ?? []).map((x) => (x.id === String(l.id) ? { ...x, quantidade: v } : x)))}
               />
             </LinhaItem>
           );

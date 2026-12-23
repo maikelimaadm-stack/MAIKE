@@ -6,6 +6,7 @@
  * (lote, evento, partida, peso e posição). O navegador só calcula O QUE mudou
  * em relação à entrada lida; a elegibilidade é sempre do servidor.
  */
+import { lerDigitado } from "@/domain/numeroPtBR";
 import { digitadoComVirgula } from "@/lib/regional/formato";
 import { t } from "@/lib/i18n";
 
@@ -68,8 +69,8 @@ export const inteiroPositivoDigitado = (v) => {
 };
 
 /**
- * R3: peso DIGITADO — vazio = null (política: sem peso); número decimal com
- * ponto ou vírgula; qualquer sufixo/lixo ("300abc", "1.2.3") → NaN (inválido,
+ * R3: peso ou valor DIGITADO — vazio = null (política: sem peso); número com
+ * vírgula ou ponto, com ou sem milhar ("3.200" = 3200); qualquer sufixo/lixo ("300abc", "1.2.3") → NaN (inválido,
  * nunca vira null em silêncio).
  * @param {unknown} v
  * @returns {number|null} número ≥ 0, null (vazio) ou NaN (inválido)
@@ -77,9 +78,8 @@ export const inteiroPositivoDigitado = (v) => {
 export const pesoDigitado = (v) => {
   if (vazio(v)) return null;
   if (typeof v === 'number') return Number.isFinite(v) && v >= 0 ? v : NaN;
-  const t = digitadoComVirgula(String(v).trim());
-  if (!/^\d+([.,]\d+)?$/.test(t)) return NaN;
-  return Number(t.replace(',', '.'));
+  const n = lerDigitado(v);
+  return n !== null && n >= 0 ? n : NaN;
 };
 
 /**
@@ -184,6 +184,9 @@ export const CAMPOS_ADMINISTRATIVOS_DA_ENTRADA = Object.freeze({
   valor_comissao: 'numero', valor_outras_despesas: 'numero', divisor_arroba: 'numero',
 });
 
+/** O valor numérico do FORMULÁRIO: texto digitado ("3.200" = 3200) ou número; vazio ou ilegível = sem valor. */
+const doFormulario = (v) => (vazio(v) ? null : lerDigitado(v));
+
 const canonico = (tipo, v) => {
   if (tipo === 'json') return v && typeof v === 'object' ? JSON.stringify(v) : '{}';
   if (tipo === 'numero') return numero(v);
@@ -203,7 +206,7 @@ export const camposAdministrativosAlterados = (lote, dados, form = {}) => {
     if (!Object.prototype.hasOwnProperty.call(dados ?? {}, campo)) continue;
     // Numérico: sempre o valor CRU do formulário (ausente/vazio = sem valor), nunca o 0 de preenchimento.
     const bruto = tipo === 'numero' ? form?.[campo] : dados[campo];
-    const novo = canonico(tipo, bruto);
+    const novo = tipo === 'numero' ? doFormulario(bruto) : canonico(tipo, bruto);
     if (JSON.stringify(novo) !== JSON.stringify(canonico(tipo, lote?.[campo]))) {
       saida[campo] = tipo === 'json' ? (bruto && typeof bruto === 'object' ? bruto : {}) : novo;
     }

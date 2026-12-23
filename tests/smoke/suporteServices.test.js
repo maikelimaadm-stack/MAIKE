@@ -309,7 +309,8 @@ describe('CSV — importação e exportação de produtos', () => {
     const { validos, erros } = csv.parseCsvDeProdutos(csv.montarTemplateCsv(), { empresaId: EMPRESA });
     expect([validos.length, erros.length]).toEqual([1, 0]);
     const exportado = csv.montarCsvDeProdutos([{ nome_produto: 'SAL', unidade_medida: 'KG', estoque_atual: 42.5 }]);
-    expect(exportado.split('\n')[1].split(';')[8]).toBe('42.5');
+    // no formato da empresa, como a importação lê (o "1.125" com ponto voltaria como 1125)
+    expect(exportado.split('\n')[1].split(';')[8]).toBe('42,5');
   });
 
   it('CSV3 — não atribui numero_produto no parse (SSOT backend)', () => {

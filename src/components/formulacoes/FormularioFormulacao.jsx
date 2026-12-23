@@ -19,6 +19,7 @@ import {
   validarFormulacao,
 } from "@/services/formulacaoCadastroService";
 import { B1BotaoDeApoio, B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
+import { decimalNoCampo } from "@/lib/regional/formato";
 import { t, tn } from "@/lib/i18n";
 
 export const FORMULARIO_FORMULACAO_ID = "formulario-formulacao-base1";
@@ -32,7 +33,7 @@ const CTL_NUMERO = B1_FIELD_CTL_CLS.replace(" uppercase", " normal-case tabular-
  */
 
 /** Número da API → texto do campo ("0,15"). */
-const textoDe = (/** @type {unknown} */ v) => (typeof v === "number" ? formatarNumero(v, { casasMax: 4 }).replace(/\./g, "") : "");
+const textoDe = (/** @type {unknown} */ v) => (typeof v === "number" && Number.isFinite(v) ? decimalNoCampo(Number(v.toFixed(4))) : "");
 
 /** Registro da API (ou nada) → estado do formulário. @param {any} r @returns {FormulacaoForm} */
 export const formularioDoRegistro = (r) => ({

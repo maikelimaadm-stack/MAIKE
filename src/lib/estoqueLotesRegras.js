@@ -6,7 +6,7 @@
 // Só imports relativos e sem efeitos de tela: as regras de abastecimento e de atividade (que o backend também carrega,
 // nos testes de contrato da tela) importam este módulo direto pelo Node, sem o alias `@/`.
 import { dividirArredondar, lerNumeroLocal, multiplicarArredondar } from './dinheiroDecimal.js';
-import { decimalNoCampo, diaEMesNaTela, juntarData, sinalDecimal } from './regional/formato.js';
+import { decimalNoCampo, diaEMesNaTela, juntarData, soDecimal } from './regional/formato.js';
 import { t } from './i18n/estado.js';
 
 /** Locale e limites das quantidades de lote: os mesmos da Entrada (`estoqueEntradasRegras`: pt-BR, 10 inteiros e 4 casas). */
@@ -16,18 +16,11 @@ const LIMITES_ENTRADA = Object.freeze({ inteiros: 10, casas: 4 });
 /**
  * D-PROD-567 — o texto digitado na quantidade manual de um lote, no formato das quantidades de lote (pt-BR, vírgula
  * decimal). O teclado do aparelho pode mandar ponto ou vírgula como decimal: os dois valem ("1.5" e "1,5" → "1,5"),
- * e o ponto nunca some (antes "1.5" virava "15"). Com vírgula no texto, o ponto é o separador de milhar e sai
- * ("1.234,5" → "1234,5"); só com pontos, um ponto é o decimal e dois ou mais são milhar ("1.234.567" → "1234567").
- * Fora dígitos, ponto e vírgula, nada fica.
+ * e o ponto nunca some (antes "1.5" virava "15"). O ponto que separa grupos de 3 é milhar e sai ("1.234,5" → "1234,5";
+ * "1.250" → "1250"). É o filtro de todos os campos de número digitado (`soDecimal`).
  * @param {unknown} digitado @returns {string}
  */
-export const textoDaQuantidadeDoLote = (digitado) => {
-  const limpo = String(digitado ?? '').replace(/[^0-9.,]/g, '');
-  const decimal = sinalDecimal();
-  const milhar = decimal === ',' ? '.' : ',';
-  const pedacos = limpo.split(milhar);
-  return pedacos.length === 2 && !limpo.includes(decimal) ? pedacos.join(decimal) : pedacos.join('');
-};
+export const textoDaQuantidadeDoLote = (digitado) => soDecimal(digitado);
 
 /** Dias de antecedência do aviso "vence em N dias" (o mesmo do servidor). */
 export const DIAS_AVISO_VENCIMENTO = 30;
