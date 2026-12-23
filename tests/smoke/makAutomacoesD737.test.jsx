@@ -9,6 +9,8 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { API_FAKE, escolherOpcao, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
 import { criarServidorDasAutomacoes } from '../apoio/servidorDasAutomacoes.js';
+import EXISTE from '../apoio/montadorDasAutomacoes.js';
+import { acertarAcoes } from '@/domain/makAutomacoes/editor';
 import { documentoPronto } from '@/domain/makAutomacoes/prontas';
 
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ clienteId: 'cli-1', user: { id: 'u1', nome: 'DONO' } }) }));
@@ -16,7 +18,7 @@ vi.mock('@/services/sessionService', async (importOriginal) => ({ ...(await impo
 
 const SIMULACAO = { agora: { total: 2, exemplos: ['Diesel: 40 L', 'Milho: 0 kg'], aviso: { titulo: 'Produtos para repor', texto: 'Diesel: 40 L\nMilho: 0 kg' } }, historico: { dias: 7, fatos: null, avisos: 3, cortado: false }, avisos: [] };
 const PROPOSTA = { id: 'prop-1', titulo: 'Revisão de Trator 02', operacao_nome: 'Manutenção de máquina', vence_em: '2026-11-23T13:00:00.000Z', linhas: [{ rotulo: 'Máquina', valor: 'Trator 02' }, { rotulo: 'Tipo', valor: 'PREVENTIVA' }] };
-let servidor; let backend; let cair;
+let servidor; let backend; let cair; let segurar;
 const ligarServidor = (o) => { servidor = criarServidorDasAutomacoes(o); };
 beforeEach(async () => {
   vi.stubEnv('VITE_MAIKE_API_URL', API_FAKE);
@@ -28,9 +30,11 @@ beforeEach(async () => {
   (await import('@/lib/auth/nativeTokenStorage')).setNativeToken('jwt.teste');
   ligarServidor({ simulacao: SIMULACAO });
   cair = null;
+  segurar = null;
   backend = instalarBackendFake(async (req) => {
     if (req.path === '/empresas') return { status: 200, body: [{ id: 'emp-1', nome: 'FAZENDA BOA VISTA', ativo: true }] };
     const r = await servidor.responder(req);
+    await segurar?.(req);
     if (cair?.(req)) { cair = null; throw new TypeError('Failed to fetch'); }
     return r ?? undefined;
   });
@@ -126,7 +130,7 @@ describe('montar', () => {
     expect(screen.queryByTestId('automacao-janela-publicar')).toBeNull();
     await escolherOpcao(screen.getByRole('combobox', { name: /Olhar/ }), 'Saldo do estoque por lote');
     await digitar(screen.getByTestId('automacao-nome'), 'Saldo alto');
-    await clicar(screen.getByTestId('automacao-mais-condicao'));
+    await clicar(screen.getByTestId('automacao-condicao-mais'));
     await escolherOpcao(screen.getByRole('combobox', { name: /Campo/ }), 'Saldo');
     await escolherOpcao(screen.getByRole('combobox', { name: /Comparação/ }), 'maior que');
     await digitar(within(screen.getByTestId('automacao-condicao')).getByRole('textbox'), '10,5');
@@ -136,6 +140,32 @@ describe('montar', () => {
     const { rascunho, situacao } = (await servidor.defs.abrir(servidor.EU, 'aut_1')).definicao;
     expect(situacao).toBe('rascunho');
     expect(rascunho).toMatchObject({ nome: 'Saldo alto', quando: { tipo: 'horario', hora: 7 }, olhar: { fonte: 'estoque.camadas' }, se: { campo: 'quantidade', op: 'maior', valor: '10.5' }, entao: [{ tipo: 'avisar', titulo: 'Saldo alto', texto: '{produto}: {quantidade}, {validade}' }] });
+  });
+
+  it('enquanto salva, nada muda; o que foi salvo é o que fica', async () => {
+    await abrirTela();
+    await comecar('Tarefa atrasada');
+    let soltar = () => {};
+    segurar = (req) => (req.method === 'POST' && req.path === '/studio/definicoes' ? new Promise((r) => { soltar = r; }) : null);
+    await digitar(screen.getByTestId('automacao-nome'), 'Nome um');
+    await clicar(screen.getByTestId('automacao-salvar'));
+    await waitFor(() => expect(screen.getByTestId('automacao-nome').closest('[inert]')).not.toBeNull());
+    await digitar(screen.getByTestId('automacao-nome'), 'Nome dois');
+    await act(async () => { soltar(); });
+    await waitFor(() => expect(endereco()).toContain('automacao=aut_1'));
+    await waitFor(() => expect(screen.getByTestId('automacao-nome').closest('[inert]')).toBeNull());
+    expect(screen.getByTestId('automacao-nome')).toHaveValue('Nome um');
+    await digitar(screen.getByTestId('automacao-nome'), 'Nome dois');
+    expect(screen.getByTestId('automacao-nome')).toHaveValue('Nome dois');
+  });
+
+  it('o lançamento que veio da conversa, com a máquina escolhida, não some ao trocar o que ela olha', () => {
+    const existe = EXISTE;
+    const proposta = { id: 'p1', tipo: 'propor', titulo: 'Olhar o tanque', operacao: 'manutencao.confirmar', corpo: { bem_id: 'maq-1', tipo: 'CORRETIVA', descricao: 'Olhar o tanque', data: { hoje: true } } };
+    const doc = { ...documentoPronto('tarefa-atrasada'), olhar: { fonte: 'estoque.camadas' }, se: null, entao: [proposta] };
+    expect(acertarAcoes(doc, existe)).toEqual([]);
+    const cita = { ...proposta, corpo: { ...proposta.corpo, descricao: { texto: 'Olhar {nao_existe}' } } };
+    expect(acertarAcoes({ ...doc, entao: [cita] }, existe).map((a) => a.op)).toEqual(['remover_acao', 'avisar']);
   });
 
   it('a internet cai depois de guardar: publicar de novo não cria duas', async () => {

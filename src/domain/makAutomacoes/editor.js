@@ -7,7 +7,7 @@
  */
 import { t } from '@/lib/i18n';
 import { decimalNoCampo, diaNaTela } from '@/lib/regional/formato';
-import { camposDaRegra, marcasDoTexto } from '../../../compartilhado/plataforma/automacoes/index.js';
+import { camposDaRegra, conferirAutomacao, marcasDoTexto } from '../../../compartilhado/plataforma/automacoes/index.js';
 import { condicaoEmPalavras } from '../../../compartilhado/plataforma/palavras.js';
 import { nomeDaOpcao, nomeDoFato } from './palavras.js';
 
@@ -138,6 +138,8 @@ export const textoSugerido = (campos) => {
 };
 /** As marcas do texto que os dados de agora não têm. @param {any} acao @param {readonly CampoVisto[]} campos */
 const citaOQueNaoTem = (acao, campos) => [acao.titulo, acao.texto].some((x) => marcasDoTexto(x).some((m) => !campos.some((c) => c.id === m)));
+/** Com os dados de agora, falta algo nesta ação? @param {any} doc @param {OQueExiste} existe @param {any} acao */
+const temProblema = (doc, existe, acao) => conferirAutomacao(doc, { existe }).problemas.some((p) => String(p.caminho).startsWith(`entao[${doc.entao.indexOf(acao)}]`));
 /**
  * Depois de trocar o que ela olha: nasce o aviso, ou o que já existe ganha um texto que serve; o lançamento que não dá mais
  * para preencher vira aviso.
@@ -149,7 +151,8 @@ export const acertarAcoes = (doc, existe) => {
   if (!doc.entao?.length) return [{ op: 'avisar', aviso: avisoNovo(doc, existe) }];
   return doc.entao.flatMap((/** @type {any} */ a) => {
     if (a.tipo === 'avisar') return !a.texto || citaOQueNaoTem(a, campos) ? [{ op: 'avisar', aviso: { id: a.id, titulo: citaOQueNaoTem({ titulo: a.titulo }, campos) ? doc.nome : a.titulo, texto: textoSugerido(campos), categoria: categoriaDoAviso(doc, existe) } }] : [];
-    return daParaPropor(doc, existe) ? [] : [{ op: 'remover_acao', id: a.id }, { op: 'avisar', aviso: avisoNovo(doc, existe) }];
+    // O que veio da conversa pode ter a máquina fixa: só sai o que não dá mais para preencher.
+    return daParaPropor(doc, existe) || !temProblema(doc, existe, a) ? [] : [{ op: 'remover_acao', id: a.id }, { op: 'avisar', aviso: avisoNovo(doc, existe) }];
   });
 };
 /** @param {any} doc @param {OQueExiste} existe */
@@ -204,7 +207,7 @@ const escrito = (tipo, v) => {
   if (tipo === 'data') return diaNaTela(v) || v;
   return tipo === 'decimal' || tipo === 'inteiro' ? decimalNoCampo(v) : v;
 };
-const comValoresEscritos = (/** @type {any} */ no, /** @type {readonly CampoVisto[]} */ campos) => {
+export const comValoresEscritos = (/** @type {any} */ no, /** @type {readonly CampoVisto[]} */ campos) => {
   if (!no || typeof no !== 'object') return no;
   for (const g of ['e', 'ou']) if (Array.isArray(no[g])) return { [g]: no[g].map((/** @type {any} */ x) => comValoresEscritos(x, campos)) };
   if (no.nao) return { nao: comValoresEscritos(no.nao, campos) };

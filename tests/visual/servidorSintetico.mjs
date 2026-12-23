@@ -8,7 +8,9 @@
 import { rotearEstoque } from '../smoke/fixtures/estoqueConsultaFake.js';
 import { itensDaLixeira, rotearLixeira } from '../smoke/fixtures/lixeiraFake.js';
 import { aplicarNaAutomacao, automacaoVazia } from '../../compartilhado/plataforma/automacoes/index.js';
+import { aplicarNoRelatorio, relatorioVazio } from '../../compartilhado/plataforma/relatorios/index.js';
 import { criarServidorDasAutomacoes } from '../apoio/servidorDasAutomacoes.js';
+import { criarServidorDosRelatorios } from '../apoio/servidorDosRelatorios.js';
 import { criarServidorDoStudio } from '../apoio/servidorDoStudio.js';
 import { criarEstadoLancamentos, rotearLancamentos, semearDocumento } from '../smoke/fixtures/lancamentosFakeCore.js';
 
@@ -199,6 +201,25 @@ const semearAutomacoes = async () => {
   return servidor;
 };
 
+/** D-PROD-738: os relatórios da imagem aprovada. */
+const semearRelatorios = async () => {
+  const servidor = criarServidorDosRelatorios({ agora: AGORA });
+  const montar = (/** @type {string} */ nome, /** @type {string} */ fonte, /** @type {any} */ periodo, /** @type {string|null} */ comparar, /** @type {any[]} */ ...alteracoes) => /** @type {any} */ (aplicarNoRelatorio(relatorioVazio(nome), [{ op: 'escolher_dados', fonte }, { op: 'definir_periodo', periodo, comparar }, ...alteracoes])).definicao;
+  const soma = (/** @type {string} */ campo, /** @type {string} */ nome) => ({ id: `total_${campo}`, nome, conta: 'soma', campo });
+  const por = (/** @type {string} */ campo, /** @type {any[]} */ ...colunas) => [{ op: 'agrupar', grupos: [{ campo }] }, { op: 'definir_colunas', colunas }];
+  const mes = { tipo: 'mes_ate_hoje' };
+  await servidor.semear(montar(
+    'Combustível por máquina', 'patrimonio.abastecimentos', mes, 'periodo_anterior', { op: 'agrupar', grupos: [{ campo: 'bem' }, { campo: 'unidade' }] },
+    { op: 'definir_colunas', colunas: [soma('quantidade', 'Quantidade'), soma('custo', 'Custo'), { id: 'parte', percentual: 'total_custo' }, { id: 'antes', anterior: 'total_custo' }, { id: 'mudou', variacao: 'total_custo' }] },
+    { op: 'ordenar', por: [{ coluna: 'total_custo', sentido: 'decresce' }] }, { op: 'escolher_indicadores', ids: ['patrimonio.custo_combustivel', 'patrimonio.litros_por_hora', 'patrimonio.km_por_litro'] },
+  ), 'todos');
+  await servidor.semear(montar('Contas a pagar da semana', 'financeiro.titulos', { tipo: 'proximos_dias', dias: 7 }, null, { op: 'definir_colunas', colunas: [{ id: 'vencimento', campo: 'vencimento' }, { id: 'parceiro', campo: 'parceiro' }, { id: 'saldo', campo: 'saldo', total: 'soma' }] }), 'todos');
+  await servidor.semear(montar('Entradas de estoque por fornecedor', 'estoque.movimentos', { tipo: 'mes_anterior' }, 'mesmo_periodo_ano_anterior', ...por('fornecedor', soma('valor', 'Valor'))), 'todos');
+  await servidor.semear(montar('Rebanho por pasto e categoria', 'rebanho.grupos', null, null, ...por('pasto', soma('cabecas', 'Cabeças'))));
+  await servidor.semear(montar('Tarefas por responsável', 'tarefas.lancamentos', null, null, ...por('responsavel', { id: 'quantos', conta: 'contagem' })), 'so_eu');
+  return servidor;
+};
+
 /** D-PROD-744: a Saída de madeira publicada e em uso, com uma carga de cada situação. O módulo é sempre `mod_1`. */
 const semearUsoDoStudio = async () => {
   const cadastro = (/** @type {string} */ id, /** @type {string} */ rotulo, /** @type {Record<string, any>} */ dados = {}) => [id, { id, rotulo, ativo: true, dados, listas: {} }];
@@ -231,6 +252,7 @@ const semearUsoDoStudio = async () => {
  */
 export const criarServidorSintetico = ({ comStudio = false } = {}) => {
   const automacoes = comStudio === true ? semearAutomacoes() : null;
+  const relatorios = comStudio === true ? semearRelatorios() : null;
   const studio = comStudio ? (comStudio === 'em-uso' ? semearUsoDoStudio() : semearStudio()) : null;
   // D-PROD-724: a entrada que já recebeu a mercadoria da compra (com menos milho que a nota).
   const lancamentos = criarEstadoLancamentos({
@@ -280,6 +302,8 @@ export const criarServidorSintetico = ({ comStudio = false } = {}) => {
     if (lixeira) return lixeira;
     const dasAutomacoes = await (await automacoes)?.responder(req);
     if (dasAutomacoes) return dasAutomacoes;
+    const dosRelatorios = await (await relatorios)?.responder(req);
+    if (dosRelatorios) return dosRelatorios;
     const doStudio = await (await studio)?.responder(req);
     if (doStudio) return doStudio;
     const estoque = await rotearEstoque(/** @type {any} */ (req));

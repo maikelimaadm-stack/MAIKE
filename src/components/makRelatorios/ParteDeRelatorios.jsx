@@ -1,0 +1,64 @@
+import React, { useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import "@/styles/mak-studio.css";
+import "@/styles/mak-automacoes.css";
+import "@/styles/mak-relatorios.css";
+import { AutomacaoFechada } from "@/components/makAutomacoes/DetalheDaAutomacao";
+import { Segmento } from "@/components/makAutomacoes/PecasDaAutomacao";
+import { useParteAberta } from "@/components/makStudio/useParteAberta";
+import DetalheDoRelatorio from "./DetalheDoRelatorio";
+import JanelaDeProntos from "./JanelaDeProntos";
+import ListaDeIndicadores from "./ListaDeIndicadores";
+import ListaDeRelatorios from "./ListaDeRelatorios";
+import { useMesaDoRelatorio } from "./useMesaDoRelatorio";
+import useChatDaTela from "@/hooks/useChatDaTela";
+import { confirmar } from "@/lib/maikeConfirmar";
+import { t } from "@/lib/i18n";
+import { relatorioVazio } from "../../../compartilhado/plataforma/relatorios/index.js";
+
+const querSair = () => confirmar({ titulo: t("reports.sairSemGuardar", "Sair sem guardar?"), descricao: t("reports.sairSemGuardarNota", "As mudanças que ainda não foram guardadas se perdem."), textoConfirmar: t("common.sair", "Sair"), perigo: true });
+
+/** O relatório do endereço, com a mesa dele. @param {{ chave: string|null, novo: any, empresaId: string, aoGuardar: (chave: string) => void, aoVoltar: () => void, aoSair: () => void, pendente: React.MutableRefObject<boolean> }} props */
+function Aberto({ chave, novo, empresaId, aoGuardar, aoVoltar, aoSair, pendente }) {
+  const mesa = useMesaDoRelatorio({ chave, novo, empresaId, aoGuardar });
+  pendente.current = mesa.pendente && Boolean(mesa.gravado || mesa.doc?.fonte);
+  if (mesa.carregando || !mesa.doc || !mesa.existe) return <AutomacaoFechada erro={mesa.erro} aoVoltar={aoVoltar} tentar={mesa.tentarDeNovo} />;
+  return <DetalheDoRelatorio mesa={mesa} empresaId={empresaId} aoVoltar={aoVoltar} aoSair={aoSair} />;
+}
+
+/**
+ * D-PROD-738 — relatórios e indicadores dentro do MAK Studio: a lista, um relatório (`&relatorio=<chave>` ou `&nova=1`) ou os
+ * indicadores (`&ver=indicadores`).
+ * @param {{ barra: React.ReactNode, empresaId: string|null }} props `barra`: a troca de parte do Studio, que fica no alto da lista
+ */
+export default function ParteDeRelatorios({ barra, empresaId }) {
+  const navegar = useNavigate();
+  const { search } = useLocation();
+  const parte = useParteAberta({ chave: "relatorio", querSair });
+  const chat = useChatDaTela();
+  const [prontos, setProntos] = useState(false);
+  const comecarCom = (/** @type {any} */ documento) => { setProntos(false); parte.comecarCom(documento); };
+  const comecar = (/** @type {"conversa"|"pronto"|"branco"} */ como) => {
+    if (como === "conversa") chat.abrir();
+    else if (como === "pronto") setProntos(true);
+    else comecarCom(relatorioVazio(t("reports.novoRelatorio", "Novo relatório")));
+  };
+
+  if (!empresaId) return <AutomacaoFechada erro={null} aoVoltar={() => navegar(-1)} tentar={() => {}} />;
+  if (!parte.naLista) return <Aberto key={`${empresaId}.${parte.id ?? "novo"}`} chave={parte.id} novo={parte.nova} empresaId={empresaId} pendente={parte.pendente} aoGuardar={parte.guardou} aoVoltar={() => void parte.voltar()} aoSair={parte.paraALista} />;
+  const vendo = new URLSearchParams(search).get("ver") === "indicadores" ? "indicadores" : "relatorios";
+  const trocar = (/** @type {string} */ v) => navegar(v === "indicadores" ? "?parte=relatorios&ver=indicadores" : "?parte=relatorios");
+  const alto = (/** @type {string} */ nota) => (
+    <>
+      {barra}
+      <div className="mk-rel__troca"><Segmento rotulo={t("reports.relatoriosOuIndicadores", "Relatórios ou indicadores")} value={vendo} onChange={trocar} testId="relatorios-troca" opcoes={[{ value: "relatorios", label: t("reports.relatorios", "Relatórios") }, { value: "indicadores", label: t("reports.indicadores", "Indicadores") }]} />{nota ? <small data-testid="indicadores-periodo">{nota}</small> : null}</div>
+    </>
+  );
+  if (vendo === "indicadores") return <ListaDeIndicadores alto={alto} empresaId={empresaId} />;
+  return (
+    <>
+      <ListaDeRelatorios alto={alto("")} empresaId={empresaId} abrir={parte.abrir} comecar={comecar} />
+      {prontos ? <JanelaDeProntos comecar={comecarCom} aoFechar={() => setProntos(false)} /> : null}
+    </>
+  );
+}
