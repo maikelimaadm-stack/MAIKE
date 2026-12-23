@@ -94,7 +94,7 @@ export const FONTES_CAMPO = [
       { id: 'cabecas', nome: 'Cabeças', tipo: 'inteiro', grandeza: 'cabecas' },
       { id: 'peso_pago', nome: 'Peso na origem', tipo: 'decimal', casas: 4, grandeza: 'massa', descricao: 'O peso que se pagou; sem ele, o da chegada.' },
       { id: 'peso_chegada', nome: 'Peso na chegada', tipo: 'decimal', casas: 4, grandeza: 'massa' },
-      { id: 'quebra', nome: 'Quebra de peso', tipo: 'decimal', casas: 4, grandeza: 'massa', conta: { op: 'subtrair', args: [{ campo: 'peso_pago' }, { campo: 'peso_chegada' }] } },
+      { id: 'quebra', nome: 'Quebra de peso', tipo: 'decimal', casas: 4, grandeza: 'massa', descricao: 'O que se perdeu na viagem. Sem o peso da origem, fica vazia.' },
       { id: 'arrobas', nome: 'Arrobas', tipo: 'decimal', casas: 4 },
       { id: 'valor', nome: 'Valor dos animais', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', exige: LOTES },
       { id: 'frete', nome: 'Frete', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', exige: LOTES },

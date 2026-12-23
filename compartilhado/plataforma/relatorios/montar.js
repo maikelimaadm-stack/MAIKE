@@ -9,7 +9,7 @@ import { ErroPlataforma, compilarFormula, ehNumerico } from '../index.js';
 import { ZERO, comparar, ehZero, escreverDecimal, lerDecimal, somar } from '../decimal.js';
 import { grandezaDoCampo } from '../campos.js';
 import { camposDoMotor, doMapa } from '../leitura.js';
-import { montarCruzado } from './cruzar.js';
+import { montarCruzado, planoDoCruzado } from './cruzar.js';
 import { CASAS_DA_MEDIA, agrupado, camposDasColunas, citados, colunasDoRelatorio, comMoeda, contaDasLinhas, depoisDaOrdem, especieDa, formulaDaColuna, idDoGrupo } from './definicao.js';
 
 /** @typedef {import('./definicao.js').ColunaPronta} ColunaPronta @typedef {import('./definicao.js').OQueExiste} OQueExiste */
@@ -67,6 +67,8 @@ const PERCENTUAL = entreDois('percentual');
  * @returns {RelatorioPronto}
  */
 export const montarRelatorio = (doc, dados, o) => (doc.cruzar ? montarCruzado(doc, dados, o, montarPlano) : montarPlano(doc, dados, o));
+/** O que o gráfico desenha deste relatório pronto. @param {any} doc @param {{ linhas: Linhas, anteriores?: Linhas|null }} dados @param {{ existe: OQueExiste, hoje: string }} o @param {RelatorioPronto} pronto */
+export const planoDoGrafico = (doc, dados, o, pronto) => (doc.cruzar ? planoDoCruzado(doc, dados, o, pronto, montarPlano) : pronto);
 /** @type {typeof montarRelatorio} */
 const montarPlano = (doc, { linhas, anteriores = null }, { existe, hoje }) => {
   const colunas = colunasDoRelatorio(doc, existe);

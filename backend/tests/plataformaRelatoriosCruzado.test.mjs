@@ -2,7 +2,9 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { aplicarNoRelatorio, conferirRelatorio, montarGrafico, montarRelatorio, relatorioVazio, resumirRelatorio, tabelaDoRelatorio } from '../../compartilhado/plataforma/relatorios/index.js';
+import { aplicarNoRelatorio, conferirRelatorio, montarGrafico, montarRelatorio, planoDoGrafico, relatorioVazio, resumirRelatorio, tabelaDoRelatorio } from '../../compartilhado/plataforma/relatorios/index.js';
+import { simularRelatorio } from '../src/plataforma/relatorios/simular.js';
+import { exportarRelatorio } from '../src/plataforma/relatorios/exportar.js';
 import { trabalhoDe } from '../src/plataforma/relatorios/gerar.js';
 
 const campos = [{ id: 'dia', nome: 'Data', tipo: 'data' }, { id: 'bem', nome: 'Máquina', tipo: 'texto' }, { id: 'tipo', nome: 'Tipo', tipo: 'opcao', opcoes: ['PROPRIO', 'TERCEIRO'] }, { id: 'custo', nome: 'Custo', tipo: 'decimal', casas: 2, grandeza: 'dinheiro', unidade_de: 'moeda' },
@@ -71,13 +73,42 @@ describe('sair do sistema e o gráfico', () => {
     assert.deepEqual(saida(montar(DOC)).cabecalho, ['Máquina', '01/2027 (BRL)', '02/2027 (BRL)', 'Sem data (BRL)', 'Total (BRL)']);
     assert.deepEqual(saida(montar({ ...DOC, colunas: [...DOC.colunas, { id: 'n', conta: 'contagem' }] }, LINHAS.slice(0, 1))).cabecalho, ['Máquina', '01/2027: Custo (BRL)', '01/2027: Quantos', 'Total: Custo (BRL)', 'Total: Quantos']);
   });
+  test('"as 2 primeiras" são linhas, e não células: o gráfico desenha as mesmas da tabela, com todos os meses', () => {
+    const linhas = ['A', 'B', 'C'].flatMap((bem, b) => ['01', '02', '03'].map((m, i) => l(`2027-${m}-05`, bem, String([99, 58, 1][b] - i))));
+    const doc = { ...DOC, ordenar: [{ coluna: 'c', sentido: 'decresce' }], limite: 2, grafico: { tipo: 'colunas', colunas: ['c'] } };
+    const r = montar(doc, linhas);
+    const g = montarGrafico(doc, planoDoGrafico(doc, { linhas, anteriores: null }, { existe, hoje: '2027-06-15' }, r));
+    assert.deepEqual(g.pontos.map((p) => [p.valor, Object.values(p.valores)]), [['A', ['99.00', '98.00', '97.00']], ['B', ['58.00', '57.00', '56.00']]]);
+    // Um mês em dólar muda a conta de uma célula, e não derruba o relatório.
+    const comDolar = [...linhas.filter((x) => x.bem !== 'C'), l('2027-04-05', 'A', '5', { moeda: 'USD' })];
+    assert.ok(planoDoGrafico(doc, { linhas: comDolar }, { existe, hoje: '2027-06-15' }, montar({ ...doc, limite: 5 }, comDolar)).linhas.length);
+  });
+  test('no cartão da conversa, cada linha diz o total dela; sem total, cada valor diz o mês', async () => {
+    const fonte = { id: 'f', nome: 'Abastecimentos', modulo: 'x', natureza: 'fato', data: 'dia', datas: ['dia'], exige: [['A', 'visualizar']], campos, ler: async () => LINHAS };
+    const porta = {
+      existePara: () => existe, oQueExiste: () => ({ catalogo: new Map([['f', fonte]]), indicadores: new Map() }), recusa: (c, m) => new Error(`${c} ${m}`), periodo: () => ({ de: '2027-01-01', ate: '2027-06-15' }),
+      emLeitura: (_p, _e, fn) => fn({ tx: {}, empresaId: 'e', hoje: '2027-06-15', moeda: 'BRL' }), regional: async () => ({ formatar: (_c, v) => String(v) }),
+    };
+    const simular = async (documento) => (await simularRelatorio({ porta, pessoa: { clienteId: 'c', permite: () => true }, empresaId: 'e', documento })).linhas.map((x) => x.valor).slice(1);
+    assert.deepEqual(await simular(DOC), ['Pá, Custo 15.00; Trator, Custo 180.00', 'Custo 195.00']);
+    assert.deepEqual(await simular({ ...DOC, totais: false }), ['Pá, 02/2027: Custo 10.00, sem data: Custo 5.00; Trator, 01/2027: Custo 150.00, 02/2027: Custo 30.00']);
+  });
   test('o gráfico é o de sempre: o primeiro grupo no eixo, o segundo nas cores', () => {
     const doc = { ...DOC, grafico: { tipo: 'colunas', colunas: ['c'] } };
     assert.deepEqual(conferirRelatorio(doc, { existe }).problemas, []);
-    const g = montarGrafico(doc, montarRelatorio({ ...doc, cruzar: undefined }, { linhas: LINHAS }, { existe, hoje: '2027-06-15' }));
+    const g = montarGrafico(doc, planoDoGrafico(doc, { linhas: LINHAS }, { existe, hoje: '2027-06-15' }, montar(doc)));
     assert.equal(g.separa, 'dia_mes');
     assert.equal(trabalhoDe(doc, 10), 4 * trabalhoDe({ ...doc, cruzar: undefined }, 10));
   });
+});
+
+test('na planilha, a folha "Sobre" conta uma vez só o que ficou sem valor', () => {
+  const linhas = [...LINHAS, l('2027-01-08', 'Pá', null), l('2027-02-08', 'Pá', null)];
+  const r = { nome: 'Custo', doc: DOC, moeda: 'BRL', hoje: '2027-06-15', registros: linhas.length, indicadores: [], regional: { nome: 'Fazenda', locale: 'pt-BR', formatar: (_c, v) => String(v) }, ...montar(DOC, linhas) };
+  let folhas = null;
+  exportarRelatorio({ porta: { casasDaMoeda: () => 2, recusa: (c) => new Error(c), fazerZip: (partes) => { folhas = JSON.stringify(partes); return Buffer.from('x'); } }, r, existe, formato: 'xlsx' });
+  assert.equal(folhas.match(/Sem valor em/g)?.length, 1);
+  assert.match(folhas, /2 registros ficaram fora/);
 });
 
 describe('a forma', () => {

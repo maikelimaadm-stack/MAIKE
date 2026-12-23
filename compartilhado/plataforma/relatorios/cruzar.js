@@ -17,6 +17,23 @@ const semCaixa = (/** @type {any} */ v) => (typeof v === 'string' ? v.toLocaleLo
 export const idCruzado = (medida, valor) => `${medida}::${JSON.stringify(semCaixa(valor))}`;
 
 /**
+ * As linhas que o gráfico desenha: sem cruzar, com a coluna de volta como grupo. "As 2 primeiras" vale para as linhas da
+ * tabela, e não para cada célula: ficam só as que a tabela mostra, na ordem dela.
+ * @param {any} doc @param {any} dados @param {any} o @param {RelatorioPronto} pronto o cruzado
+ * @param {(doc: any, dados: any, o: any) => RelatorioPronto} montar @returns {RelatorioPronto}
+ */
+export const planoDoCruzado = (doc, dados, o, pronto, montar) => {
+  const plano = montar({ ...doc, cruzar: undefined, limite: null, subtotais: false }, dados, o);
+  const ids = doc.grupos.map(idDoGrupo).filter((/** @type {string} */ id) => id !== doc.cruzar);
+  const chave = (/** @type {LinhaPronta} */ l) => JSON.stringify(ids.map((/** @type {string} */ id) => semCaixa(l.valores[id])));
+  const lugar = new Map(pronto.linhas.map((l, i) => [chave(l), i]));
+  const onde = (/** @type {LinhaPronta} */ l) => /** @type {number} */ (lugar.get(chave(l)));
+  return { ...plano, linhas: plano.linhas.filter((l) => lugar.has(chave(l))).sort((a, b) => onde(a) - onde(b)), cortadas: pronto.cortadas };
+};
+/** A coluna conta por si (o total, ou a de um relatório sem cruzar)? A célula de um mês já está dentro do total dela. @param {{ cruza?: { total?: boolean } }} c */
+export const contaPorSi = (c) => !c.cruza || c.cruza.total === true;
+
+/**
  * @param {any} doc com `cruzar` conferido @param {any} dados @param {any} o
  * @param {(doc: any, dados: any, o: any) => RelatorioPronto} montar o montador de sempre
  * @returns {RelatorioPronto}

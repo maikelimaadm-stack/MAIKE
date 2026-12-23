@@ -25,7 +25,7 @@ export const entradasDeAnimais = (tx, { clienteId, empresaId, de = null, ate = n
            CASE WHEN x.tipo = ANY(${[...TIPOS_DE_ENTRADA]}::text[]) THEN x.tipo ELSE 'Outros' END AS motivo,
            NULLIF(COALESCE(f.nome, x.fornecedor_nome), '') AS fornecedor, NULLIF(x.cidade_origem, '') AS cidade, NULLIF(x.estado_origem, '') AS estado,
            COALESCE(a.nome, x.area_destino_nome) AS pasto, COALESCE(a.setor_nome, x.setor_nome) AS setor,
-           p.origem AS peso_pago, p.chegada AS peso_chegada, p.origem / COALESCE(NULLIF(x.divisor_arroba, 0), ${DIVISOR_ARROBA_PADRAO}::numeric) AS arrobas,
+           p.origem AS peso_pago, p.chegada AS peso_chegada, p.pesado - p.chegada AS quebra, p.origem / COALESCE(NULLIF(x.divisor_arroba, 0), ${DIVISOR_ARROBA_PADRAO}::numeric) AS arrobas,
            x.valor_total_compra AS valor, x.valor_frete AS frete, x.valor_comissao AS comissao, x.valor_outras_despesas AS outras,
            x.valor_total_compra + COALESCE(x.valor_frete, 0) + COALESCE(x.valor_comissao, 0) + COALESCE(x.valor_outras_despesas, 0) AS custo
     FROM "CADANIMAIS" x
@@ -36,7 +36,7 @@ export const entradasDeAnimais = (tx, { clienteId, empresaId, de = null, ate = n
       FROM "CADANIMAISLINHA" i WHERE i.cliente_id = x.cliente_id AND i.entrada_id = x.id
     ) l ON true
     CROSS JOIN LATERAL (
-      SELECT COALESCE(x.peso_chegada_total_kg, l.chegada) AS chegada, COALESCE(x.peso_origem_total_kg, l.origem, x.peso_chegada_total_kg, l.chegada) AS origem
+      SELECT COALESCE(x.peso_chegada_total_kg, l.chegada) AS chegada, COALESCE(x.peso_origem_total_kg, l.origem) AS pesado, COALESCE(x.peso_origem_total_kg, l.origem, x.peso_chegada_total_kg, l.chegada) AS origem
     ) p
     LEFT JOIN "EventoRebanho" e ON e.cliente_id = x.cliente_id AND e.empresa_id = x.empresa_id AND e.tipo = 'ENTRADA' AND e.situacao = 'ativo' AND e.dados->>'lote_id' = x.id
     LEFT JOIN "AreaPastagem" a ON a.cliente_id = x.cliente_id AND a.id = x.area_destino_id

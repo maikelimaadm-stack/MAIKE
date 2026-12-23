@@ -4,7 +4,7 @@
  */
 import { periodoDeComparacao, periodoDeComparacaoAteHoje } from '../../../../compartilhado/plataforma/index.js';
 import { dataDoPeriodo } from '../../../../compartilhado/plataforma/leitura.js';
-import { camposUsados, conferirRelatorio, montarGrafico, montarRelatorio, paraQuemAbre } from '../../../../compartilhado/plataforma/relatorios/index.js';
+import { camposUsados, conferirRelatorio, montarGrafico, montarRelatorio, paraQuemAbre, planoDoGrafico } from '../../../../compartilhado/plataforma/relatorios/index.js';
 import { podeExportar } from '../catalogoDados/catalogoDados.js';
 import { lerFonte } from '../catalogoDados/leitorFonte.js';
 import { calcularIndicadores, indicadorExportavel } from '../indicadores/calcularIndicadores.js';
@@ -82,7 +82,7 @@ export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajus
   const pronto = montarRelatorio(doc, { linhas, anteriores }, { existe, hoje: lido.hoje });
   return {
     nome: doc.nome, descricao: doc.descricao ?? '', dados: fonte.nome, registros: linhas.length, escondidas, ...resto, ...pronto,
-    ...(doc.grafico ? { grafico: montarGrafico(doc, doc.cruzar ? montarRelatorio({ ...doc, cruzar: undefined }, { linhas, anteriores }, { existe, hoje: lido.hoje }) : pronto) } : {}),
+    ...(doc.grafico ? { grafico: montarGrafico(doc, planoDoGrafico(doc, { linhas, anteriores }, { existe, hoje: lido.hoje }, pronto)) } : {}),
     ...(para_exportar ? { doc, indicadores_fora: indicadoresFora } : {}),
   };
 };

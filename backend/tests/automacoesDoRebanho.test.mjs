@@ -164,6 +164,7 @@ describe('rebanho', () => {
     const [compra, veio] = linhas;
     assert.deepEqual(['peso_pago', 'peso_chegada', 'quebra', 'arrobas', 'valor', 'custo', 'custo_por_cabeca', 'custo_por_arroba'].map((k) => Number(compra[k])), [6000, 5880, 120, 200, 50000, 51000, 2550, 255]);
     assert.deepEqual([veio.valor, veio.custo, veio.custo_por_cabeca], [null, null, null], 'sem preço não é zero');
+    assert.deepEqual([Number(veio.peso_chegada), veio.quebra], [1200, null], 'sem o peso da origem não se sabe a quebra, e ela não é zero');
     const avisos = await avisosDa(adm, c.empresa.id, montar(
       { op: 'quando_acontecer', fatos: ['cadastros.animais_entraram'] }, { op: 'olhar_dados', fonte: 'rebanho.entradas', so_do_fato: true },
       { op: 'definir_condicao', condicao: { campo: 'motivo', op: 'igual', valor: 'Compra' } }, avisar('Compra de {fornecedor}', '{cabecas} por {custo_por_cabeca}'),
