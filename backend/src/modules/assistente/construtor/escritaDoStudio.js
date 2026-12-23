@@ -3,12 +3,12 @@
  * escreve. Puro.
  *
  * A IA erra pouco no pedido e muito no formato: opção como texto solto, número no lugar de texto, campo sem a caixa em
- * volta, item sem id. `normalizar` acerta só isso, o que não deixa dúvida, sem olhar a definição. `completar` olha: junta
- * o pedaço da lista que ela mandou com o que já existia, marca o filtro que o total pede e troca o nome da opção pelo id.
+ * volta. `normalizar` acerta só isso, o que não deixa dúvida, sem olhar a definição. `completar` olha: dá id livre ao item
+ * que veio sem, junta o pedaço da lista com o que já existia, marca o filtro que o total pede e troca o nome da opção pelo id.
  * O resto volta como problema, com o motivo.
  */
 import {
-  cadastrosExtensiveis, campoDe, campoIndexado, ehObjeto, novoIdDe, semAcento, tipoDe,
+  cadastrosExtensiveis, campoDe, campoIndexado, ehObjeto, iguais, novoIdDe, semAcento, tipoDe,
 } from '../../../../../compartilhado/makStudio/index.js';
 import { CATALOGO_DO_MAIKE } from '../../../../../compartilhado/makStudio/hospedeiro/maike.js';
 
@@ -91,11 +91,6 @@ const acertarLiga = (liga) => (ehObjeto(liga) ? Object.fromEntries(Object.entrie
 /** Cada alteração leva os dados numa caixa (`campo`, `dados`, `item`); a IA às vezes os escreve soltos ao lado do `op`. */
 const CAIXA = Object.freeze({ definir_dados: 'dados', adicionar_campo: 'campo', definir_regra: 'item', definir_integracao: 'item', definir_grupo: 'item', definir_item: 'item', definir_acao_rapida: 'item', definir_fluxo: 'fluxo', definir_offline: 'offline', definir_telas: 'telas' });
 const FORA_DA_CAIXA = new Set(['op', 'antes_de', 'secao']);
-/** De onde nasce o id do item que veio sem ele. @type {Readonly<Record<string, [string, (item: any) => unknown]>>} */
-const ID_DO_ITEM = Object.freeze({
-  definir_regra: ['r', (x) => x.mensagem], definir_grupo: ['g', (x) => x.nome], definir_integracao: ['i', (x) => x.tipo],
-  definir_item: ['a', (x) => x.rotulo ?? x.tela ?? x.modulo], definir_acao_rapida: ['q', (x) => x.rotulo ?? `${x.acao ?? ''} ${x.item ?? ''}`],
-});
 /** @param {any} bruta */
 const normalizarUma = (bruta) => {
   if (!ehObjeto(bruta)) return bruta;
@@ -118,14 +113,7 @@ const normalizarUma = (bruta) => {
   return a;
 };
 /** @param {any[]} alteracoes */
-export const normalizar = (alteracoes) => {
-  const lista = alteracoes.map(normalizarUma);
-  for (const [op, [prefixo, nome]] of Object.entries(ID_DO_ITEM)) {
-    const onde = lista.flatMap((a, i) => (a?.op === op ? [i] : []));
-    comIds(onde.map((i) => lista[i].item), prefixo, nome).forEach((item, n) => { lista[onde[n]] = { ...lista[onde[n]], item }; });
-  }
-  return lista;
-};
+export const normalizar = (alteracoes) => alteracoes.map(normalizarUma);
 
 // ─── o que só se acerta olhando a definição ──────────────────────────────────
 
@@ -164,23 +152,49 @@ const marcasDaLista = (d, listagem) => {
 const juntar = (antes, novo) => Object.fromEntries(Object.entries({ ...(antes ?? {}), ...novo }).filter(([, v]) => v !== null));
 
 /**
- * As alterações prontas para aplicar e gravar, já com a definição de cada passo na mão. O que não der certo segue como
- * veio, para a recusa dizer o motivo.
- * @param {(definicao: any, alteracoes: any[], registro?: any) => any} aplicar
+ * O item de lista que veio sem id: em que lista mora, de onde nasce o id e quando ele é o mesmo que já existe.
+ * @type {Readonly<Record<string, { lista: string, prefixo: string, nome: (x: any) => unknown, mesmo?: (a: any, b: any) => boolean }>>}
  */
-export const completarCom = (aplicar) => (/** @type {any} */ partida, /** @type {any[]} */ alteracoes, /** @type {any} */ registro) => {
+const ITENS = Object.freeze({
+  definir_regra: { lista: 'regras', prefixo: 'r', nome: (x) => x.mensagem },
+  definir_grupo: { lista: 'grupos_acesso', prefixo: 'g', nome: (x) => x.nome, mesmo: (a, b) => semAcento(a.nome) === semAcento(b.nome) },
+  definir_integracao: { lista: 'integracoes', prefixo: 'i', nome: (x) => x.tipo },
+  definir_item: { lista: 'itens', prefixo: 'a', nome: (x) => x.rotulo ?? x.tela ?? x.modulo, mesmo: (a, b) => (a.modulo ?? null) === (b.modulo ?? null) && (a.tela ?? null) === (b.tela ?? null) },
+  definir_acao_rapida: { lista: 'acoes_rapidas', prefixo: 'q', nome: (x) => x.rotulo ?? `${x.acao ?? ''} ${x.item ?? ''}`, mesmo: (a, b) => a.item === b.item && a.acao === b.acao },
+});
+/** Sem id é item NOVO: ganha um id livre, e nunca toma o lugar de outro que só tem o nome parecido. Repetir o mesmo não duplica. @param {any} d @param {any} a */
+const comId = (d, a) => {
+  const { lista, prefixo, nome, mesmo } = ITENS[a.op];
+  if (!ehObjeto(a.item) || a.item.id !== undefined || !nome(a.item)) return a;
+  const ha = Array.isArray(d[lista]) ? d[lista] : [];
+  const igual = ha.find((/** @type {any} */ x) => iguais({ ...x, id: null }, { ...a.item, id: null }) || mesmo?.(x, a.item));
+  return { ...a, item: { ...a.item, id: igual?.id ?? novoIdDe(String(nome(a.item)), ha.map((/** @type {any} */ x) => x.id), prefixo) } };
+};
+
+/**
+ * As alterações prontas para gravar, já com a definição de cada passo na mão, ou o motivo da primeira que não serve, no
+ * lugar em que a IA a escreveu.
+ * @param {(definicao: any, alteracoes: any[], registro?: any) => any} aplicar
+ * @returns {(partida: any, alteracoes: any[], registro?: any) => { alteracoes: any[], problemas?: any[] }}
+ */
+export const completarCom = (aplicar) => (partida, alteracoes, registro) => {
   let d = partida;
   // Quem monta na ordem que quer cita o campo antes de criá-lo: as opções são as de todos, os de agora inclusive.
-  const novos = alteracoes.flatMap((a) => (a?.op === 'adicionar_campo' && ehObjeto(a.campo) ? [a.campo] : []));
-  return alteracoes.flatMap((a) => {
-    const passo = completarUma(d, a, [...(d.campos ?? []), ...novos.map((c) => ({ ...c, id: c.id ?? novoIdDe(String(c.rotulo ?? 'campo'), []) }))]);
+  const novos = alteracoes.flatMap((a) => (a?.op === 'adicionar_campo' && ehObjeto(a.campo) ? [{ ...a.campo, id: a.campo.id ?? novoIdDe(String(a.campo.rotulo ?? 'campo'), []) }] : []));
+  /** @type {any[]} */
+  const prontas = [];
+  for (const [indice, a] of alteracoes.entries()) {
+    const passo = completarUma(d, a, [...(d.campos ?? []), ...novos]);
     const r = aplicar(d, passo, registro);
-    if (r.ok === true) d = r.definicao;
-    return passo;
-  });
+    if (r.ok !== true) return { alteracoes: prontas, problemas: r.problemas.map((/** @type {any} */ p) => ({ ...p, indice })) };
+    d = r.definicao;
+    prontas.push(...passo);
+  }
+  return { alteracoes: prontas };
 };
-/** @param {any} d @param {any} a @param {any[]} campos @returns {any[]} */
-const completarUma = (d, a, campos) => {
+/** @param {any} d @param {any} bruta @param {any[]} campos @returns {any[]} */
+const completarUma = (d, bruta, campos) => {
+  const a = Object.hasOwn(ITENS, String(bruta?.op)) ? comId(d, bruta) : bruta;
   switch (a?.op) {
     case 'adicionar_campo': return [{ ...a, campo: campoPeloId(a.campo, campos) }];
     case 'substituir_campo': return [{ ...a, por: campoPeloId(a.por, campos) }];

@@ -115,7 +115,7 @@ export const comum = (peca, lerContexto = contexto) => {
     },
   };
 };
-/** O mesmo, para quem tem campos e lista: acerta também o que depende da definição. @param {any} peca */
+/** O mesmo, para quem tem campos, listas ou itens: acerta também o que depende da definição. @param {any} peca */
 const comCompletar = (peca) => { const c = comum(peca); return { ...c, completar: completarCom(c.aplicar) }; };
 const ONDE = Object.freeze(/** @type {Record<string, string>} */ ({ web: 'site', android: 'Android', ios: 'iPhone' }));
 /** Com o nome dos módulos e das telas no lugar dos códigos. @param {any} d @param {{ modulos: ReadonlyMap<string, { nome: string }> }} c @returns {Linha[]} */
@@ -157,7 +157,7 @@ export const CONSTRUTOR_MODULO = ligarConstrutor(MODULO, {
 /** @type {import('./contratoConstrutor.js').Construtor} */
 export const CONSTRUTOR_APLICATIVO = ligarConstrutor(APLICATIVO, {
   descricao: 'junta módulos criados e telas do sistema num menu próprio, com atalhos.',
-  ...comum(CONSTRUTOR_DO_APLICATIVO),
+  ...comCompletar(CONSTRUTOR_DO_APLICATIVO),
   atual: (d) => Object.fromEntries(Object.entries(d).filter(([k]) => k !== 'formato' && k !== 'tipo')),
   resumir: async (d, ctx) => resumirAplicativo(d, await contexto(ctx)),
   mudancas: async (antes, depois, ctx) => {

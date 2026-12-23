@@ -164,13 +164,10 @@ export const criarExecutorConstrutor = (contexto, empresaId, { chamarRota = null
         problemas: problemas.slice(0, MAX_PROBLEMAS),
         observacao: 'Nada foi mostrado à pessoa. Corrija e mande a lista inteira de novo; se a correção depender dela, pergunte.',
       });
-      const alteracoes = c.completar ? c.completar(partida, pedidas, registro) : pedidas;
+      const { alteracoes, problemas: naoServem } = c.completar ? c.completar(partida, pedidas, registro) : { alteracoes: pedidas };
+      if (naoServem) return devolver(naoServem);
       const r = c.aplicar(partida, alteracoes, registro);
-      if (r.ok !== true) {
-        // O índice do problema é o da lista que a IA mandou, e não o da completada.
-        const comoVeio = c.aplicar(partida, pedidas, registro);
-        return devolver(comoVeio.ok === true ? r.problemas : comoVeio.problemas);
-      }
+      if (r.ok !== true) return devolver(r.problemas);
       const ctx = await ctxDe(id);
       const { problemas } = await c.conferir(r.definicao, ctx);
       const barram = problemas.filter((p) => p.impede !== 'publicacao');

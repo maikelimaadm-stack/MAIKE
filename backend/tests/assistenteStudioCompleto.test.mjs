@@ -218,11 +218,19 @@ describe('nada entra sem aparecer no cartão', () => {
       assert.ok(min === 1 ? frase !== 'C_0' : frase.includes('C_1'), `${op}: ${frase}`);
     }
   });
-  test('o exemplo de cada alteração do Studio passa pelo acerto sem mudar de sentido', () => {
-    const completar = completarCom((d, a) => CONSTRUTOR_DO_MODULO.aplicar(d, a, { publicados: [] }));
-    const exemplos = CONSTRUTOR_DO_MODULO.alteracoes.map((a) => ({ op: a.op, ...a.exemplo }));
-    const base = CONSTRUTOR_DO_MODULO.vazia('X');
-    assert.deepEqual(completar(base, normalizar(exemplos)).filter((a) => a.op !== 'definir_telas').length >= exemplos.length - 1, true);
-    assert.deepEqual(conferirModulo({ ...base, campos: [campo] }, { catalogo: CATALOGO_DO_MAIKE }).problemas, []);
+  test('item sem id é novo: nunca toma o lugar de outro com o mesmo nome, e repetir o mesmo não duplica', () => {
+    const aplicar = (d, a) => CONSTRUTOR_DO_MODULO.aplicar(d, a, { publicados: [] });
+    const completar = completarCom(aplicar);
+    const regra = (op, valor) => ({ op: 'definir_regra', item: { quando: { campo: 'c_a', op, valor }, entao: 'recusar', mensagem: 'Valor inválido' } });
+    const grupo = (nome) => ({ op: 'definir_grupo', item: { nome } });
+    const passar = (d, lista) => { const r = completar(d, normalizar(lista)); assert.equal(r.problemas, undefined); return aplicar(d, r.alteracoes).definicao; };
+    const antes = passar({ ...CONSTRUTOR_DO_MODULO.vazia('X'), campos: [campo] }, [regra('menor', '0'), grupo('Valores')]);
+    const depois = passar(antes, [regra('maior', '100'), regra('menor', 0), grupo('valores'), grupo('Chefia')]);
+    assert.deepEqual(depois.regras.map((r) => [r.id, r.quando.op]), [['r_valor_invalido', 'menor'], ['r_valor_invalido_2', 'maior']]);
+    assert.deepEqual(depois.grupos_acesso.map((g) => g.id), ['g_valores', 'g_chefia']);
+    const trocada = passar(depois, [{ ...regra('maior', '200'), item: { ...regra('maior', '200').item, id: 'r_valor_invalido_2' } }]);
+    assert.deepEqual(trocada.regras.map((r) => r.quando.valor), ['0', '200'], 'com id, muda a que existe');
+    assert.deepEqual(completar(antes, normalizar([grupo('A'), { op: 'definir_telas', telas: { listagem: { ordem: 'c_a' } } }, { op: 'remover_campo', campo: 'c_nada' }])).problemas.map((p) => p.indice), [2], 'o índice é o do que a IA mandou');
+    assert.deepEqual(conferirModulo(depois, { catalogo: CATALOGO_DO_MAIKE }).problemas, []);
   });
 });
