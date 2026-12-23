@@ -159,6 +159,7 @@ export default function FormularioUsuario({ onSubmit, onCancel, initialData, usu
               <p className={CAIXA_NORMAL}>
                 {t("inventory.importanteNovosUsuariosComecamComTudoBloqueado", "IMPORTANTE: NOVOS USUÁRIOS COMEÇAM COM TUDO BLOQUEADO.")}
               </p>
+              {" "}
               <p className={CAIXA_NORMAL}>
                 {t("inventory.depoisVoceLiberaModulosTelasAcoesE", "DEPOIS VOCÊ LIBERA MÓDULOS, TELAS, AÇÕES E BOTÕES DO MENU MOBILE CONFORME PRECISAR.")}
               </p>

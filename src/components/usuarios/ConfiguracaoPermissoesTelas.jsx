@@ -204,7 +204,7 @@ export default function ConfiguracaoPermissoesTelas({ formData, onChange, module
         <section key={module.id} className="mk-fm__secao" aria-label={module.title}>
           <div className="mk-fm__titulo flex items-center justify-between gap-2">
             <div>{module.title}</div>
-            <Badge variant="outline">{tn("settings.telas", "{{nPages}} TELAS", { nPages: module.pages.length })}</Badge>
+            <Badge variant="outline">{tn("settings.telasDoModulo", { one: "{{nPages}} TELA", other: "{{nPages}} TELAS" }, { count: module.pages.length, nPages: module.pages.length })}</Badge>
           </div>
 
           {module.pages.map((page) => {
