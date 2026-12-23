@@ -15,6 +15,7 @@
 | Automações | Só deixava pronta uma manutenção | Deixa pronto um registro em qualquer módulo criado, com os campos ligados sozinhos |
 | Automações | Precisava olhar dados | Também só pelo horário: lembrete, ou o registro de toda segunda |
 | Relatórios | Conta entre colunas só pela conversa | Também pela tela, com o motivo quando não serve; e só as primeiras linhas |
+| Automações | Os avisos só apareciam no sino da conversa | Tela de avisos: abrir o registro, adiar, arquivar, e escolher o que avisa e em que horas |
 | Relatórios e automações | Não dava para copiar | Duplicar, no menu da lista |
 | Importar planilha | Os erros só na tela | Baixa as linhas de fora, com o motivo, para corrigir e enviar de novo |
 | Condições | Um campo com um valor | Também "entre", "começa com", um campo com outro e condições juntas |

@@ -65,3 +65,17 @@ test('automações: deixar pronto um registro em outro módulo', async ({ page }
   await esperarMovimento(page);
   await expect(page).toHaveScreenshot('mak-automacoes-registro-pronto.png');
 });
+
+test('automações: os avisos e o que me avisa', async ({ page }) => {
+  await abrir(page);
+  await page.getByTestId('automacao-avisos-novos').getByRole('button').click();
+  await esperarTela(page, page.getByTestId('automacao-aviso').first());
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-automacoes-avisos.png');
+  await page.getByRole('button', { name: 'O que me avisa' }).click();
+  await esperarTela(page, page.getByTestId('automacao-janela-preferencias').getByRole('switch').first());
+  await page.getByRole('switch', { name: 'Horário de silêncio' }).click();
+  await page.getByRole('switch', { name: 'Horário de silêncio' }).scrollIntoViewIfNeeded();
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-automacoes-preferencias.png');
+});

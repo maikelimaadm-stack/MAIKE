@@ -17706,3 +17706,15 @@ Sem migração.
 - **Testes:** `makContaPropriaD804`, `makRelatoriosTelaD738`, `makAutomacoesD737`, `makImportadorTelaD739`.
 - **Dentro do módulo:** quem usa um módulo criado troca a lista pelo painel dele, só com internet e só com registros de verdade; e quem monta no MAK Studio vai dali à planilha com o módulo já escolhido.
 - **Etapas (D-PROD-785):** passar de etapa dispara a automação que espera aquele campo mudar. A etapa não vem da planilha nem do registro que a automação deixa pronto: todo registro começa na primeira.
+
+## D-PROD-805 — Os avisos das automações têm tela
+
+**Data:** 2026-12-23 · **Tipo:** tela, sem migração · **Base:** D-PROD-737 (a central de avisos do servidor, que não tinha tela)
+
+- **O que faltava:** o servidor já guardava, por pessoa, aviso lido, adiado e arquivado, os assuntos desligados e o horário de silêncio. Só o sino da conversa mostrava os últimos vinte, sem nada para fazer com eles.
+- **Onde fica:** em Automações. A faixa diz quantos são novos e quantos são críticos; "Avisos" também está no menu, com ou sem novos.
+- **Abrir:** leva ao registro do módulo criado, ao registro do sistema quando a tela dele sabe abrir (o mesmo caminho dos Vínculos), ou aos lançamentos prontos. Sem registro, o aviso só informa.
+- **Adiar:** amanhã, 3, 7 ou 30 dias; volta às 6h e conta como novo outra vez.
+- **O que me avisa:** um interruptor por assunto e o horário de silêncio. O crítico aparece sempre. Vale para a pessoa em todas as fazendas dela.
+- **R10:** nada muda no servidor: a cada consulta ele relê o que a pessoa pode ver. **Reversão:** reverter o commit.
+- **Testes:** `makAvisosD805`; o servidor, em `plataformaAutomacoes`.

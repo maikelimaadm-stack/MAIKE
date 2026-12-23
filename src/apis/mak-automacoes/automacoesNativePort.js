@@ -31,6 +31,15 @@ export const automacoesDoStudio = Object.freeze({
   /** @param {string} id @param {string} empresaId */
   recusar: (id, empresaId) => pedir(`/plataforma/propostas${de(id)}/recusar`, 'recusarProposta', { method: 'POST', body: { empresa_id: empresaId } }),
 
+  /** O que as automações avisaram e a pessoa vê, do mais novo para o mais antigo. @param {{ empresa_id: string, mostrar: string, depois?: string|null, limite?: number }} p @returns {Promise<{ itens: any[], proximo: string|null, novos: number, criticos: number, em_silencio: boolean }>} */
+  avisos: ({ empresa_id, mostrar, depois = null, limite = 50 }) => pedir(`/plataforma/avisos${naFazenda(empresa_id)}&mostrar=${mostrar}&limite=${limite}${depois ? `&depois=${encodeURIComponent(depois)}` : ''}`, 'listarAvisos'),
+  /** @param {{ empresa_id: string, ids: string[], acao: 'ler'|'nao_ler'|'arquivar'|'restaurar'|'adiar', ate?: string }} p @returns {Promise<{ marcados: number }>} */
+  marcarAvisos: (p) => pedir('/plataforma/avisos/marcar', 'marcarAvisos', { method: 'POST', body: p }),
+  /** O que a pessoa quer que avise, e em que horas não. Vale em todas as fazendas dela. @returns {Promise<{ categorias: string[], desligadas: string[], silencio_de: number|null, silencio_ate: number|null }>} */
+  preferenciasDeAviso: () => pedir('/plataforma/avisos/preferencias', 'preferenciasDeAviso'),
+  /** @param {{ desligadas: string[], silencio_de: number|null, silencio_ate: number|null }} p */
+  guardarPreferenciasDeAviso: (p) => pedir('/plataforma/avisos/preferencias', 'guardarPreferenciasDeAviso', { method: 'PUT', body: p }),
+
   // A regra é uma definição como as outras: rascunho, versões e publicação são as do Studio.
   abrir: definicoesDoStudio.abrir,
   criar: definicoesDoStudio.criar,

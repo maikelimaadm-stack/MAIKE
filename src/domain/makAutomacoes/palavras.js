@@ -60,6 +60,7 @@ export const nomeDaOpcao = (v, campo = null) => {
   return limpo.charAt(0).toUpperCase() + limpo.slice(1);
 };
 
+export const HORAS_DO_DIA = Array.from({ length: 24 }, (_, h) => ({ value: String(h), label: `${String(h).padStart(2, '0')}:00` }));
 /** 1 = segunda. */
 export const DIAS_DA_SEMANA = Object.freeze([
   { id: 1, get curto() { return t('automation.seg', 'Seg'); }, get nome() { return t('automation.segunda', 'Segunda'); } },

@@ -45,3 +45,14 @@ export const listarPropostas = (empresaId, de) => porta.propostas(empresaId, de)
 export const confirmarProposta = (id, empresaId) => porta.confirmar(id, empresaId);
 /** @param {string} id @param {string} empresaId */
 export const recusarProposta = (id, empresaId) => porta.recusar(id, empresaId);
+
+/** @typedef {import('@/domain/makAutomacoes/avisos').Aviso} Aviso */
+/** @param {string} empresaId @param {import('@/domain/makAutomacoes/avisos').VistaDosAvisos} mostrar @param {string|null} [depois] @returns {Promise<{ itens: Aviso[], proximo: string|null, novos: number, criticos: number, em_silencio: boolean }>} */
+export const listarAvisosDaFazenda = (empresaId, mostrar, depois = null) => porta.avisos({ empresa_id: empresaId, mostrar, depois });
+/** Só quantos há de novo. @param {string} empresaId @returns {Promise<{ novos: number, criticos: number }>} */
+export const contarAvisosNovos = async (empresaId) => { const { novos, criticos } = await porta.avisos({ empresa_id: empresaId, mostrar: 'novos', limite: 1 }); return { novos, criticos }; };
+/** @param {string} empresaId @param {string[]} ids @param {'ler'|'nao_ler'|'arquivar'|'restaurar'|'adiar'} acao @param {string} [ate] até quando adiar */
+export const marcarAvisos = (empresaId, ids, acao, ate) => porta.marcarAvisos({ empresa_id: empresaId, ids, acao, ...(ate ? { ate } : {}) });
+export const preferenciasDeAviso = () => porta.preferenciasDeAviso();
+/** @param {{ desligadas: string[], silencio_de: number|null, silencio_ate: number|null }} p */
+export const guardarPreferenciasDeAviso = (p) => porta.guardarPreferenciasDeAviso(p);

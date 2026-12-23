@@ -5,11 +5,9 @@ import { useCelular } from "@/components/common/MobileSheet";
 import { CampoTexto } from "@/components/gestao/GestaoFormParts";
 import { Escolha, Etapa, Segmento } from "./PecasDaAutomacao";
 import { escolherFatos, renomear, trocarGatilho } from "@/domain/makAutomacoes/editor";
-import { DIAS_DA_SEMANA, nomeDoFato } from "@/domain/makAutomacoes/palavras";
+import { DIAS_DA_SEMANA, HORAS_DO_DIA, nomeDoFato } from "@/domain/makAutomacoes/palavras";
 import { t } from "@/lib/i18n";
 import { LIMITES_AUTOMACAO, horasDo } from "../../../compartilhado/plataforma/automacoes/index.js";
-
-const HORAS = Array.from({ length: 24 }, (_, h) => ({ value: String(h), label: `${String(h).padStart(2, "0")}:00` }));
 
 const DIAS_DO_MES = () => Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: i === 30 ? t("automation.dia31", "31, ou o último do mês") : String(i + 1) }));
 
@@ -44,7 +42,7 @@ export default function EtapaQuando({ mesa, mudar }) {
       ) : (
         <>
           <B1Field label={t("automation.horas", "Horas")} required span={celular ? 12 : 4} hasValue>
-            <B1MultiSelecao maiusculas={false} rotulo={t("automation.horas", "Horas")} opcoes={HORAS} valor={horas.map(String)} maximo={LIMITES_AUTOMACAO.horas} onChange={(v) => { if (v.length) noHorario({ todas: v.map(Number) }); }} />
+            <B1MultiSelecao maiusculas={false} rotulo={t("automation.horas", "Horas")} opcoes={HORAS_DO_DIA} valor={horas.map(String)} maximo={LIMITES_AUTOMACAO.horas} onChange={(v) => { if (v.length) noHorario({ todas: v.map(Number) }); }} />
           </B1Field>
           <Escolha
             label={t("automation.repeteEm", "Em que dias")} value={doMes ? "mes" : "semana"} span={celular ? 12 : 4} onChange={(v) => noHorario(v === "mes" ? { dias_do_mes: [1] } : { dias: null, dias_do_mes: null })}

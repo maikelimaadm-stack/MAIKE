@@ -60,6 +60,16 @@
 .mk-aut__proposta + .mk-aut__proposta { margin-top: 10px; }
 .mk-aut__proposta > b { display: block; color: var(--ds-texto); font-size: 14px; }
 .mk-aut__proposta > small { color: var(--ds-texto-2); font-size: 12.5px; }
+.mk-aut__avisos { display: grid; gap: 10px; margin: 12px 0; padding: 0; list-style: none; }
+.mk-aut__avisos > .mk-aut__proposta { margin: 0; }
+.mk-aut__avisos p { margin: 6px 0 0; overflow-wrap: anywhere; color: var(--ds-texto-2); font-size: 13px; white-space: pre-line; }
+.mk-aut__avisos > .is-novo { border-color: color-mix(in srgb, var(--ds-acento) 45%, var(--ds-borda)); }
+.mk-aut__ponto { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 999px; background: var(--ds-acento); vertical-align: 1px; }
+.mk-aut__chaves { margin: 12px 0; border: 1px solid var(--ds-borda); border-radius: 12px; }
+.mk-aut__chave { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 14px; color: var(--ds-texto); font-size: 14px; }
+.mk-aut__chave + .mk-aut__chave { border-top: 1px solid var(--ds-linha); }
+.mk-aut__chave small { display: block; color: var(--ds-texto-2); font-size: 12.5px; }
+
 .mk-aut__decidir { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 
 @media (max-width: 1099px) { .mk-aut__mesa { grid-template-columns: minmax(0, 1fr); } }

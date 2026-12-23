@@ -193,6 +193,12 @@ const semearAutomacoes = async () => {
       { id: 'prop-1', titulo: 'Revisão de Trator TP-02', operacao_nome: 'Manutenção de máquina', vence_em: '2026-11-23T13:00:00.000Z', linhas: [{ rotulo: 'Máquina', valor: 'Trator TP-02' }, { rotulo: 'Data', valor: '16/11/2026' }, { rotulo: 'Descrição', valor: 'Revisão de Trator TP-02' }, { rotulo: 'Tipo', valor: 'PREVENTIVA' }] },
       { id: 'prop-2', titulo: 'Revisão de Pá carregadeira', operacao_nome: 'Manutenção de máquina', vence_em: '2026-11-23T13:00:00.000Z', linhas: [{ rotulo: 'Máquina', valor: 'Pá carregadeira' }, { rotulo: 'Data', valor: '16/11/2026' }, { rotulo: 'Descrição', valor: 'Revisão de Pá carregadeira' }, { rotulo: 'Tipo', valor: 'PREVENTIVA' }] },
     ],
+    avisos: [
+      { id: 'av-1', modulo: 'estoque', categoria: 'estoque', prioridade: 'critica', titulo: 'Sal mineral acabando', texto: 'Sal mineral · Barracão: 90 kg → 910 kg', registro_tipo: 'Produto', registro_id: 'p-sal', criado_em: '2026-11-16T10:00:00.000Z' },
+      { id: 'av-2', modulo: 'studio', categoria: 'tarefa', titulo: 'Venda de madeira entregue', texto: 'Saída 128 para Serraria Boa Vista: entregue.', registro_tipo: 'studio.mod-1', registro_id: 'reg-1', criado_em: '2026-11-15T19:40:00.000Z' },
+      { id: 'av-3', modulo: 'financeiro', categoria: 'financeiro', titulo: 'Contas a vencer', texto: 'Agropecuária Central: R$ 4.820,00\nInsumos do Vale: R$ 1.260,00', criado_em: '2026-11-15T11:00:00.000Z' },
+      { id: 'av-4', modulo: 'automacoes', categoria: 'informacao', titulo: 'Conferir a balança', texto: 'Lembrete de toda segunda.', lido_em: AGORA, criado_em: '2026-11-09T11:00:00.000Z' },
+    ],
   });
   const ligada = (/** @type {string} */ ultima_em, /** @type {string} */ proxima_em, /** @type {number} */ valendo_agora) => ({ publicada: true, linha: { ativo: true, ultima_em, proxima_em, valendo_agora } });
   await servidor.semear(montar('Produto no ponto de reposição', horario(6), { op: 'olhar_dados', fonte: 'estoque.reposicao' }, { op: 'definir_condicao', condicao: { campo: 'pede_reposicao', op: 'igual', valor: true } }, avisar('Produtos para repor', '{produto} · {local}: {saldo} → {repor}', 'estoque')), ligada('2026-11-16T10:00:00.000Z', '2026-11-17T10:00:00.000Z', 4));
