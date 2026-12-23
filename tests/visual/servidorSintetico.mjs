@@ -248,6 +248,18 @@ const semearUsoDoStudio = async () => {
 
 /** O uso como a ficha o oferece. @type {Record<string, string>} */
 const USO = { Combustível: 'Operacional', Defensivo: 'Lavoura', Suplemento: 'Nutrição Animal', Medicamento: 'Produção Animal' };
+const bem = (/** @type {string} */ id, /** @type {number} */ numero, /** @type {string} */ nome, /** @type {string} */ frota, /** @type {string} */ natureza, /** @type {string} */ tipo, /** @type {any} */ extras, /** @type {any} */ mais = {}) => ({
+  ...comum, id, numero: String(numero), nome, codigo_frota: frota, natureza, tipo: { id: `t-${tipo}`, nome: tipo, ativo: true }, propriedade: 'PROPRIO', ativo: true, versao: 1, tanques: [],
+  medidor_tipo: 'HORIMETRO', medidor: { tipo: 'HORIMETRO', leitura_inicial: '1250.0000', leitura_atual: '1300.0000', data_leitura: '2026-11-01' }, extras, ...mais,
+});
+const SEGURADORA = { id: 'f1', rotulo: 'AGROPECUÁRIA CENTRAL' };
+/** D-PROD-773: as máquinas com os campos criados para elas. */
+const BENS = [
+  bem('b-trator', 1, 'TRATOR TP-02', 'TP-02', 'MAQUINA', 'Trator de pneus', { c_apolice: 'AP-1020', c_seguro: 'o_dia', c_seguradora: SEGURADORA, c_vence: '2027-06-30' }),
+  bem('b-pa', 2, 'PÁ CARREGADEIRA', 'PC-01', 'MAQUINA', 'Pá carregadeira', { c_apolice: 'AP-0877', c_seguro: 'o_venc', c_seguradora: { id: 'f2', rotulo: 'INSUMOS DO VALE' }, c_vence: '2026-09-15' }),
+  bem('b-caminhonete', 3, 'CAMINHONETE', 'UT-04', 'VEICULO', 'Caminhonete', { c_apolice: 'AP-1021', c_seguro: 'o_dia' }, { placa: 'ABC1D23', medidor_tipo: 'ODOMETRO', medidor: { tipo: 'ODOMETRO', leitura_inicial: '42000.0000', leitura_atual: '48500.0000', data_leitura: '2026-11-01' } }),
+  bem('b-rocadeira', 4, 'ROÇADEIRA', 'RC-03', 'IMPLEMENTO', 'Roçadeira', {}, { medidor_tipo: null, medidor: null }),
+];
 /** D-PROD-749: campos criados em Produtos, como na imagem aprovada. */
 const semearCampos = async () => {
   const studio = criarServidorDoStudio({ agora: AGORA, cadastros: { parceiro: { f1: { id: 'f1', rotulo: 'AGROPECUÁRIA CENTRAL', ativo: true, dados: {}, listas: {} }, f2: { id: 'f2', rotulo: 'INSUMOS DO VALE', ativo: true, dados: {}, listas: {} } } } });
@@ -265,12 +277,19 @@ const semearCampos = async () => {
   // As listas da ficha: sem elas, os campos do sistema apareceriam vazios na foto.
   const lista = (/** @type {string} */ campo) => [...new Set(PRODUTOS.map((p) => p[campo]))].map((nome, i) => ({ ...comum, id: `${campo}-${i}`, nome, sigla: nome, descricao: nome, ativo: true, status: 'Ativo' }));
   const listas = { '/categorias': lista('categoria'), '/marcas': { items: lista('marca'), next_cursor: null, has_more: false, total: 3, limit: 500 }, '/unidades-medida': [['L', 'LITRO'], ['KG', 'QUILO'], ['UN', 'UNIDADE']].map(([sigla, descricao]) => ({ ...comum, id: `u-${sigla}`, sigla, descricao, ativo: true })) };
-  return { ...studio, responder: async (/** @type {any} */ req) => (listas[req.path] ? { status: 200, body: listas[req.path] } : (await studio.responder(req)) ?? produtos(req)) };
+  await studio.semearExtensao('bem_patrimonial', 'Bens Patrimoniais', [
+    { id: 'c_apolice', tipo: 'texto_curto', rotulo: 'Número da apólice' },
+    { id: 'c_seguro', tipo: 'lista', rotulo: 'Situação do seguro', opcoes: [{ id: 'o_dia', rotulo: 'Em dia' }, { id: 'o_venc', rotulo: 'Vencido' }] },
+    { id: 'c_seguradora', tipo: 'vinculo', rotulo: 'Seguradora', alvo: 'parceiro' },
+    { id: 'c_vence', tipo: 'data', rotulo: 'Seguro vence em' },
+  ]);
+  const bens = studio.cadastroComExtras('bem_patrimonial', '/bens-patrimoniais', BENS, { emPaginas: true });
+  return { ...studio, responder: async (/** @type {any} */ req) => (listas[req.path] ? { status: 200, body: listas[req.path] } : (await studio.responder(req)) ?? (await produtos(req)) ?? bens(req)) };
 };
 
 /**
  * Um estado por página aberta, para um teste não ver o que o outro fez.
- * @param {{ comStudio?: boolean | 'em-uso' | 'campos' }} [o] `comStudio`: a conta tem o MAK Studio ligado; `em-uso`: com um módulo já lançado; `campos`: com campos criados em Produtos
+ * @param {{ comStudio?: boolean | 'em-uso' | 'campos' }} [o] `comStudio`: a conta tem o MAK Studio ligado; `em-uso`: com um módulo já lançado; `campos`: com campos criados em Produtos e em Máquinas
  */
 export const criarServidorSintetico = ({ comStudio = false } = {}) => {
   const automacoes = comStudio === true ? semearAutomacoes() : null;
