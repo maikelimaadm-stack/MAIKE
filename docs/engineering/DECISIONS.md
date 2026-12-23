@@ -17067,7 +17067,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 3. **Baixar um arquivo passa pela porta única do aplicativo.** `nativeRequest` ganha `arquivo`: a resposta volta em bytes, e a recusa continua lida como nas outras rotas.
 4. **Guardar só para si e publicar para todos continuam caminhos separados**: o primeiro é `RelatorioSalvo`, o segundo é uma definição com versões. Publicar um guardado cria a definição e não apaga o guardado.
 
-**Parte 2, as telas** (merge só depois do ok do proprietário nas fotos).
+**Parte 2, as telas** (fotos reais aprovadas pelo proprietário em 22/12, às 21h19).
 
 5. **Uma parte só, "Relatórios", com Relatórios | Indicadores dentro.** Aberto, o relatório tem Ver, Montar e Versões; o rascunho tem Ver e Montar.
 6. **A mesma mesa das automações.** Condições, versões, publicar e a parte aberta no endereço são peças comuns (`src/components/makStudio/`), usadas pelas duas telas.
