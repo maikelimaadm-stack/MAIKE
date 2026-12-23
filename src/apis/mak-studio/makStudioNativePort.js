@@ -71,9 +71,12 @@ registrarFamiliaIncremental(/^\/studio\/aparelho\/[^/?]+\/(?:teste|real)\/[^/?]+
   ordem: (a, b) => Number(b?.numero ?? 0) - Number(a?.numero ?? 0),
 });
 
-/** O que o módulo precisa ter no aparelho para ser usado sem internet. @param {Onde} onde @param {any[]} definicoes */
-const leiturasDosModulos = (onde, definicoes) => definicoes.filter((d) => d.tipo === 'modulo').flatMap((d) => {
-  const p = politicaOffline(d.documento);
+/**
+ * O que precisa estar no aparelho para usar sem internet. Os campos criados num cadastro (D-PROD-749) seguem o cadastro, que
+ * já se cria e edita sem sinal: deles, faltam só as listas que eles oferecem. @param {Onde} onde @param {any[]} definicoes
+ */
+const leiturasDosModulos = (onde, definicoes) => definicoes.filter((d) => d.tipo === 'modulo' || d.tipo === 'extensao').flatMap((d) => {
+  const p = d.tipo === 'extensao' ? { consultar: false, criar: true, editar: true } : politicaOffline(d.documento);
   const noModulo = { ...onde, modulo_id: d.id };
   const campos = p.criar || p.editar ? camposVivos(d.documento).filter((c) => c.oculto !== true).flatMap((c) => [c, ...(c.campos ?? []).map((/** @type {any} */ f) => ({ ...f, id: `${c.id}.${f.id}` }))]).filter((c) => c.tipo === 'vinculo' && c.aposentado !== true) : [];
   return [...(p.consultar && d.visao ? [caminhoDaLista({ ...noModulo, visao: d.visao })] : []), ...campos.map((c) => caminhoDasOpcoes({ ...noModulo, campo_id: c.id }))];

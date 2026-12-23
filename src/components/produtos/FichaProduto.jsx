@@ -13,9 +13,9 @@ import { t } from "@/lib/i18n";
 /**
  * Ficha do produto (para ver e imprimir). D-PROD-568 (R16): a janela do sistema (B1Janela, tela cheia no celular), com o
  * ✕ no topo e o Imprimir no rodapé (só onde imprimir funciona); as cores pelos tokens do tema (vale no tema escuro).
- * @param {{ produto: any, open: boolean, onClose: () => void, empresa?: any }} props
+ * @param {{ produto: any, open: boolean, onClose: () => void, empresa?: any, mais?: import("@/components/makStudio/maisCampos").MaisCamposDoCadastro|null }} props `mais`: os campos criados no MAK Studio
  */
-export default function FichaProduto({ produto, open, onClose, empresa: empresaProp = null }) {
+export default function FichaProduto({ produto, open, onClose, empresa: empresaProp = null, mais = null }) {
   const empresaSelecionadaId = useEmpresaSelecionadaId();
   const celular = useCelular();
 
@@ -32,6 +32,8 @@ export default function FichaProduto({ produto, open, onClose, empresa: empresaP
   const empresa = empresaProp || empresaCarregada || null;
 
   if (!produto) return null;
+
+  const doStudio = mais?.preenchidos(produto) ?? [];
 
   const handlePrint = () => {
     window.print();
@@ -183,6 +185,18 @@ export default function FichaProduto({ produto, open, onClose, empresa: empresaP
             <p className="border border-[var(--ds-linha)] p-3 rounded min-h-[60px]">{produto.observacoes}</p>
           </div>
         )}
+
+        {/* D-PROD-749: o que a pessoa criou no MAK Studio e preencheu neste produto */}
+        {doStudio.length ? (
+          <div className="grid grid-cols-3 gap-4 mb-6" data-testid="ficha-mais-campos">
+            {doStudio.map((c) => (
+              <div key={c.id}>
+                <p className="text-xs text-[var(--ds-texto-2)] uppercase">{c.rotulo}</p>
+                <p className="font-semibold border-b border-[var(--ds-linha)]">{c.texto}</p>
+              </div>
+            ))}
+          </div>
+        ) : null}
 
         {/* Rodapé customizado */}
         <div className="page-footer hidden print:flex">

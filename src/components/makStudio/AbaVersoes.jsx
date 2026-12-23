@@ -6,7 +6,7 @@ import SeloDaSituacao from "./SeloDaSituacao";
 import { Botao, Cartao, Linha, Linhas, Nota } from "./PecasDoStudio";
 import { CHAVE_DO_STUDIO } from "./useMesaDoStudio";
 import { compararVersoesDaPeca, fraseDaRecusa, mudarSituacaoDoConjunto, voltarParaVersao } from "@/services/makStudioService";
-import { soOAdministrador } from "@/domain/makStudio/textosDoStudio";
+import { soOAdministrador, soQuemTemOStudio } from "@/domain/makStudio/textosDoStudio";
 import { CHAVE_DO_USO } from "@/services/usoDoStudioService";
 import { urlDoModuloCriado } from "@/lib/menuConfig";
 import { createPageUrl } from "@/utils";
@@ -19,14 +19,16 @@ import { t } from "@/lib/i18n";
 const Mudancas = ({ mudancas, vazio }) => (mudancas.length ? <Linhas>{mudancas.map((m, i) => <Linha key={i} nome={primeira(m.mensagem)} detalhe={m.nivel === "incompativel" ? t("studio.impedePublicar", "Impede publicar") : null} />)}</Linhas> : <Nota>{vazio}</Nota>);
 const primeira = (/** @type {string} */ s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** O que está publicado, o que o rascunho muda e a volta a uma versão. @param {{ mesa: import("./useMesaDoStudio").MesaDoStudio, empresaId: string|null }} props */
+/** O que está publicado, o que o rascunho muda e a volta a uma versão. @param {{ mesa: import("./useMesaDoStudio").MesaDoStudio|import("./useMesaDaExtensao").MesaDaExtensao, empresaId: string|null }} props */
 export default function AbaVersoes({ mesa, empresaId }) {
   const cliente = useQueryClient();
   const navegar = useNavigate();
   const [vendo, setVendo] = useState(/** @type {{ numero: number, mudancas: any[] }|null} */ (null));
   const [ocupado, setOcupado] = useState(false);
+  // D-PROD-749: campos criados num cadastro que já existe. Não têm teste nem registros próprios, e abrem na tela do cadastro.
+  const cadastro = "cadastro" in mesa ? mesa.cadastro : null;
   const conjunto = mesa.conjunto;
-  if (!conjunto) return <Cartao titulo={t("studio.versoes", "Versões")}><Nota>{t("studio.semVersoesAinda", "As versões aparecem depois que você guardar o rascunho e tocar em Testar.")}</Nota></Cartao>;
+  if (!conjunto) return <Cartao titulo={t("studio.versoes", "Versões")}><Nota>{cadastro ? t("studio.semVersoesDoCadastro", "As versões aparecem depois que você publicar.") : t("studio.semVersoesAinda", "As versões aparecem depois que você guardar o rascunho e tocar em Testar.")}</Nota></Cartao>;
   const peca = conjunto.pecas[0];
   const { definicao, publicacao, versoes } = peca;
   const travado = ocupado || mesa.pendente || mesa.guardando;
@@ -63,8 +65,8 @@ export default function AbaVersoes({ mesa, empresaId }) {
   const situacao = async (/** @type {"publicado"|"desativado"|"arquivado"} */ para) => {
     const textos = {
       publicado: null,
-      desativado: [t("studio.desativarPergunta", "Desativar {{nome}}?", { nome: definicao.nome }), t("studio.desativarNota", "Ninguém lança mais por ele. Os registros continuam guardados, e dá para ativar de novo."), t("studio.desativar", "Desativar")],
-      arquivado: [t("studio.arquivarPergunta", "Arquivar {{nome}}?", { nome: definicao.nome }), t("studio.arquivarNota", "Ele sai de uso e para de receber versões. Os registros continuam guardados."), t("studio.arquivar", "Arquivar")],
+      desativado: [t("studio.desativarPergunta", "Desativar {{nome}}?", { nome: conjunto.linha.nome }), cadastro ? t("studio.desativarCamposNota", "Os campos novos somem da ficha e da tabela. O que já foi preenchido continua guardado, e dá para ativar de novo.") : t("studio.desativarNota", "Ninguém lança mais por ele. Os registros continuam guardados, e dá para ativar de novo."), t("studio.desativar", "Desativar")],
+      arquivado: [t("studio.arquivarPergunta", "Arquivar {{nome}}?", { nome: conjunto.linha.nome }), t("studio.arquivarNota", "Ele sai de uso e para de receber versões. Os registros continuam guardados."), t("studio.arquivar", "Arquivar")],
     }[para];
     if (textos && !(await confirmar({ titulo: textos[0], descricao: textos[1], textoConfirmar: textos[2], perigo: true }))) return;
     await fazer(() => mudarSituacaoDoConjunto(conjunto, para, empresaId), { publicado: t("studio.ativado", "Ativado"), desativado: t("studio.desativado", "Desativado"), arquivado: t("studio.arquivado", "Arquivado") }[para]);
@@ -74,7 +76,7 @@ export default function AbaVersoes({ mesa, empresaId }) {
     <>
       <Cartao titulo={versoes.length ? t("studio.noRascunho", "No rascunho, desde a versão {{numero}}", { numero: versoes[0].numero }) : t("studio.rascunho", "Rascunho")} testId="studio-rascunho">
         {mesa.pendente ? <Nota>{t("studio.guardeAntes", "Há mudanças que ainda não foram guardadas.")}</Nota> : null}
-        {versoes.length ? <Mudancas mudancas={publicacao.mudancas} vazio={t("studio.rascunhoIgual", "Igual à última versão.")} /> : <Nota>{t("studio.nuncaTestado", "Ainda não foi para teste.")}</Nota>}
+        {versoes.length ? <Mudancas mudancas={publicacao.mudancas} vazio={t("studio.rascunhoIgual", "Igual à última versão.")} /> : <Nota>{cadastro ? t("studio.nuncaPublicado", "Ainda não foi publicado.") : t("studio.nuncaTestado", "Ainda não foi para teste.")}</Nota>}
         {problemas.length ? (
           <>
             <Nota>{t("studio.faltaParaPublicar", "Falta para publicar")}:</Nota>
@@ -105,23 +107,24 @@ export default function AbaVersoes({ mesa, empresaId }) {
         <Cartao
           titulo={t("studio.emUso", "Em uso")}
           testId="studio-em-uso"
-          acao={mesa.modulo && definicao.situacao !== "desativado" ? (
+          acao={cadastro ? (definicao.situacao === "publicado" ? <Botao rotulo={t("studio.abrirCadastro", "Abrir {{nome}}", { nome: cadastro.nome })} onClick={() => navegar(createPageUrl(cadastro.pagina))} testId="studio-abrir-cadastro" /> : null) : mesa.modulo && definicao.situacao !== "desativado" ? (
             <div className="mk-studio__acoes">
               {definicao.versao_teste !== null && definicao.versao_teste !== definicao.versao_real ? <Botao rotulo={t("studio.usarEmTeste", "Usar em teste")} onClick={() => navegar(`${createPageUrl(urlDoModuloCriado(definicao.id))}&teste=1`)} testId="studio-usar-teste" /> : null}
               {definicao.versao_real !== null ? <Botao rotulo={t("studio.abrirModulo", "Abrir")} onClick={() => navegar(createPageUrl(urlDoModuloCriado(definicao.id)))} testId="studio-abrir-modulo" /> : null}
             </div>
           ) : null}
         >
-          {definicao.situacao === "desativado" ? null : <Nota>{soOAdministrador()}</Nota>}
+          {definicao.situacao === "desativado" ? null : <Nota>{cadastro ? soQuemTemOStudio() : soOAdministrador()}</Nota>}
           <Linhas>
             <Linha
               nome={definicao.situacao === "desativado" ? t("studio.estaDesativado", "Está desativado") : t("studio.estaAtivo", "Está ativo")}
-              detalhe={t("studio.registrosGuardados", { one: "{{count}} registro guardado", other: "{{count}} registros guardados" }, { count: conjunto.linha.registros })}
+              detalhe={cadastro ? null : t("studio.registrosGuardados", { one: "{{count}} registro guardado", other: "{{count}} registros guardados" }, { count: conjunto.linha.registros })}
               itens={[
                 definicao.situacao === "desativado"
                   ? { id: "ativar", titulo: t("studio.ativar", "Ativar"), simbolo: "checkmark", desativado: travado, fazer: () => situacao("publicado") }
                   : { id: "desativar", titulo: t("studio.desativar", "Desativar"), simbolo: "pause.circle", desativado: travado, fazer: () => situacao("desativado") },
-                { id: "arquivar", titulo: t("studio.arquivar", "Arquivar"), simbolo: "trash", destrutivo: true, desativado: travado, fazer: () => situacao("arquivado") },
+                // Um cadastro só tem um conjunto de campos: arquivado, não daria para criar outro.
+                ...(cadastro ? [] : [{ id: "arquivar", titulo: t("studio.arquivar", "Arquivar"), simbolo: "trash", destrutivo: true, desativado: travado, fazer: () => situacao("arquivado") }]),
               ]}
             />
           </Linhas>

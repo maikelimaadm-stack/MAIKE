@@ -5,11 +5,11 @@
 import { CATALOGO_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/maike.js';
 import { MODELOS_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/modelos/index.js';
 import { guardarPecas, pecasDoModelo } from '../../compartilhado/makStudio/modelos.js';
-import { RecusaDoStudio, criarArmazemEmMemoria, criarServicoDeDefinicoes, criarServicoDeRegistros } from '../../compartilhado/makStudio/servico/index.js';
+import { RecusaDoStudio, abrirExtensao, criarArmazemEmMemoria, criarServicoDeDefinicoes, criarServicoDeRegistros, lerExtras, prepararExtras } from '../../compartilhado/makStudio/servico/index.js';
 
 const SITUACAO_HTTP = { invalido: [400, 'REQUEST_VALIDATION_FAILED'], proibido: [403, 'ACAO_NAO_PERMITIDA'], nao_encontrado: [404, 'PLATAFORMA_NAO_ENCONTRADO'], conflito: [409, 'PLATAFORMA_CONFLITO'] };
 const TODAS = ['visualizar', 'novo', 'editar', 'excluir', 'confirmar', 'cancelar', 'aprovar'];
-const EU = { clienteId: 'cli-1', usuario: { id: 'u1', rotulo: 'Dono' }, construtor: ['visualizar', 'configurar', 'publicar'], podeNaEmpresa: () => true, acoesDoModulo: () => TODAS, gruposDoModulo: () => null, hoje: (/** @type {string} */ _e, /** @type {string} */ i) => i.slice(0, 10) };
+const EU = { clienteId: 'cli-1', usuario: { id: 'u1', rotulo: 'Dono' }, construtor: ['visualizar', 'configurar', 'publicar'], podeNaEmpresa: () => true, acoesDoModulo: () => TODAS, acoesDoCadastro: () => ['visualizar', 'novo', 'editar'], fazendaPadrao: () => 'emp-1', gruposDoModulo: () => null, hoje: (/** @type {string} */ _e, /** @type {string} */ i) => i.slice(0, 10) };
 
 /** @param {{ agora?: string, cadastros?: Record<string, Record<string, any>> }} [o] `cadastros`: alvo → id → cadastro da fazenda de mentira */
 export const criarServidorDoStudio = ({ agora = '2026-11-16T13:00:00.000Z', cadastros = {} } = {}) => {
@@ -44,6 +44,43 @@ export const criarServidorDoStudio = ({ agora = '2026-11-16T13:00:00.000Z', cada
       if (ate === 'todos') await defs.publicar(EU, { operation_id: `semente-${(operacao += 1)}`, id, versao: await versao(), para: 'todos' });
     }
     return feitas.map((f) => String(f.definicao.id));
+  };
+  /** Publica campos a mais num cadastro (D-PROD-749). @param {string} alvo @param {string} nome @param {any[]} campos */
+  const semearExtensao = async (alvo, nome, campos) => {
+    const op = () => `semente-${(operacao += 1)}`;
+    let { definicao: d } = await defs.criar(EU, { operation_id: op(), documento: { formato: 1, tipo: 'extensao', alvo, nome, campos } });
+    for (const para of /** @type {const} */ (['teste', 'todos'])) d = (await defs.publicar(EU, { operation_id: op(), id: d.id, versao: d.versao, para })).definicao;
+    return String(d.id);
+  };
+  /**
+   * O que o servidor de verdade faz com `extras` num cadastro, sobre linhas em memória: junta na leitura, confere na gravação.
+   * @param {string} alvo @param {string} caminho @param {any[]} linhas cada uma pode trazer `extras`
+   */
+  const cadastroComExtras = (alvo, caminho, linhas) => {
+    const comTudo = (/** @type {any} */ x, /** @type {any} */ l) => { const { extras, ...o } = l; return x ? { ...o, extras: lerExtras(x, extras), extras_versao: x.atual.numero } : o; };
+    return async (/** @type {{ method: string, path: string, body?: any }} */ req) => {
+      const m = new RegExp(`^${caminho}(?:/([^/]+))?$`).exec(req.path);
+      if (!m) return null;
+      const pagina = m[1] === 'page';
+      const id = pagina ? null : m[1] ?? req.body?.id ?? null;
+      try {
+        return await armazem.transacao(/** @type {any} */ (EU), async (a, acesso) => {
+          const x = await abrirExtensao(a, acesso, alvo);
+          const pronta = (/** @type {any} */ l) => JSON.parse(JSON.stringify(comTudo(x, l)));
+          if (req.method === 'GET') return { status: 200, body: pagina ? { items: linhas.map(pronta), next_cursor: null, has_more: false, total: linhas.length, limit: 100 } : id ? pronta(linhas.find((l) => l.id === id)) : linhas.map(pronta) };
+          const i = linhas.findIndex((l) => l.id === id);
+          const antes = linhas[i] ?? null;
+          const { extras, extras_versao: versao, ...dados } = req.body ?? {};
+          const feito = extras ? await prepararExtras(a, x, { versao, valores: extras, antes: antes?.extras ?? {}, novo: !antes, empresaId: antes?.empresa_id ?? dados.empresa_id, agora }) : null;
+          const nova = { ...antes, ...dados, id, ...(feito ? { extras: feito.guardar ?? {} } : {}) };
+          if (antes) linhas[i] = nova; else linhas.push(nova);
+          return { status: antes ? 200 : 201, body: pronta(nova) };
+        });
+      } catch (e) {
+        if (!(e instanceof RecusaDoStudio)) throw e;
+        return { status: 400, body: { code: 'REQUEST_VALIDATION_FAILED', message: e.message, details: { field: 'extras', reason: e.codigo, ...e.detalhes }, request_id: 'req_teste' } };
+      }
+    };
   };
   /** @param {string} id @param {any} [o] */
   const doModelo = (id, o) => pecasDoModelo(/** @type {any} */ (MODELOS_DO_MAIKE.find((m) => m.id === id)), o);
@@ -87,5 +124,5 @@ export const criarServidorDoStudio = ({ agora = '2026-11-16T13:00:00.000Z', cada
     }
     return null;
   };
-  return { responder, semear, doModelo, gravacoes, defs, registros, EU };
+  return { responder, semear, semearExtensao, cadastroComExtras, doModelo, gravacoes, defs, registros, EU };
 };

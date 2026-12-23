@@ -1,9 +1,10 @@
-import React from "react";
+import React, { useCallback, useMemo } from "react";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBase1CellKind";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
 import { useCelular } from "@/components/common/MobileSheet";
+import { comMaisColunas, comMaisValores } from "@/hooks/useMaisCampos";
 import { estoqueAbaixoDoMinimo, formatarEstoqueDoProduto, unidadeDeEstoqueDoProduto } from "@/lib/produtoEstoqueExibicao";
 import { casasDaEmpresa, comSimbolo, numeroNaTela } from "@/lib/regional/formato";
 import { t } from "@/lib/i18n";
@@ -98,15 +99,16 @@ function statusEstoqueProduto(item) {
 /**
  * D-PROD-497 — o produto na lista do celular, em linha (o mesmo modelo das outras listas): o nome com a situação do
  * estoque (Zerado, Estoque baixo, Inativo), o detalhe embaixo e o estoque à direita, em vermelho quando falta.
- * @param {any} item
+ * @param {any} item @param {string[]} [doStudio] o que os campos criados no MAK Studio dizem, logo depois da categoria: no fim, a linha corta antes deles (D-PROD-749)
  */
-function ProdutoLinhaCelular(item) {
+function ProdutoLinhaCelular(item, doStudio = []) {
   const status = statusEstoqueProduto(item);
   const nome = item.nome_produto || "–";
   // D-PROD-567: a unidade de ESTOQUE (D-PROD-371) e sem o preço de custo antigo (saiu do cadastro, D-PROD-288).
   const unidade = unidadeDeEstoqueDoProduto(item);
   const partes = [
     item.categoria,
+    ...doStudio,
     item.marca,
     item.tipo_uso,
     item.numero_produto ? `Nº\u00A0${item.numero_produto}` : "",
@@ -137,14 +139,21 @@ function ProdutoLinhaCelular(item) {
 
 export default function TabelaProdutos(props) {
   const celular = useCelular();
+  const mais = props.mais ?? null;
+  const colunas = useMemo(() => comMaisColunas(PRODUTOS_COLUNAS, mais), [mais]);
+  const valor = useMemo(() => comMaisValores(getProdutoFieldValue, mais), [mais]);
+  const celula = useCallback((/** @type {any} */ item, /** @type {string} */ id) => (mais?.temColuna(id) ? mais.valor(item, id) || "–" : renderCell(item, id)), [mais]);
+  const linhaCelular = useCallback((/** @type {any} */ item) => ProdutoLinhaCelular(item, mais?.naLinha(item)), [mais]);
   return (
     <CadastroBase1Grade
       rows={props.produtos}
-      columns={PRODUTOS_COLUNAS}
+      key={mais ? `v${mais.extensao.versao}` : ""}
+      columns={colunas}
       storageKey="colunas_produtos_v2"
       droppableId="colunas-produtos"
-      getFieldValue={getProdutoFieldValue}
-      renderCell={renderCell}
+      getFieldValue={valor}
+      renderCell={celula}
+      compararParaOrdenar={mais?.comparar}
       defaultSortKey="nome"
       emptyText={t("inventory.nenhumProdutoEncontrado", "Nenhum produto encontrado")}
       isLoading={props.isLoading}
@@ -160,7 +169,7 @@ export default function TabelaProdutos(props) {
       cardFields={props.cardFields}
       cardsPerRow={props.cardsPerRow}
       cardsTitleColId="nome"
-      cardsBody={celular ? ProdutoLinhaCelular : undefined}
+      cardsBody={celular ? linhaCelular : undefined}
       cardsCodeColId="numero"
       {...BASE1_LISTA_INTEGRADA_VISUAL.grade}
       configureColumnsAnchorRef={props.configureColumnsAnchorRef}

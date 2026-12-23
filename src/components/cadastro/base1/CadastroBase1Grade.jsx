@@ -37,7 +37,7 @@ const X = ICONE_DA_ACAO.fechar.web;
 /** Referência estável para listas vazias — evita ciclo de reconciliação de seleção. */
 const EMPTY_ROWS = [];
 
-/** @param {Array<{ id: string; label: string; default?: boolean; sortable?: boolean; align?: string; width?: number; filterKind?: 'texto'|'num'|'data'; cellKind?: import('./cadastroBase1CellKind').CadastroBase1CellKind; statusField?: string; acao?: boolean }>} defs */
+/** @param {Array<{ id: string; label: string; default?: boolean; sortable?: boolean; align?: string; width?: number; filterKind?: 'texto'|'num'|'data'; cellKind?: import('./cadastroBase1CellKind').CadastroBase1CellKind; statusField?: string; acao?: boolean; aMais?: boolean; filtroRapido?: boolean }>} defs */
 export function colunasBase1(defs) {
   return defs.filter((c) => c.id !== "selecao" && c.id !== "acoes");
 }
@@ -47,7 +47,7 @@ export function colunasBase1(defs) {
  *
  * @param {object} props
  * @param {object[]} props.rows
- * @param {Array<{ id: string; label: string; default?: boolean; sortable?: boolean; align?: string; width?: number; filterKind?: 'texto'|'num'|'data'; cellKind?: import('./cadastroBase1CellKind').CadastroBase1CellKind; statusField?: string; acao?: boolean }>} props.columns
+ * @param {Array<{ id: string; label: string; default?: boolean; sortable?: boolean; align?: string; width?: number; filterKind?: 'texto'|'num'|'data'; cellKind?: import('./cadastroBase1CellKind').CadastroBase1CellKind; statusField?: string; acao?: boolean; aMais?: boolean; filtroRapido?: boolean }>} props.columns
  * @param {string} props.storageKey prefixo localStorage (ordem/visíveis/largura)
  * @param {string} props.droppableId id dnd colunas
  * @param {(item: object, colId: string) => string} props.getFieldValue
@@ -206,8 +206,9 @@ export default function CadastroBase1Grade({
       colunasVisiveis,
       frozenCount,
       autoFitKeys,
+      aMais: dataCols.filter((c) => c.aMais).map((c) => c.id),
     });
-  }, [columnWidths, colunasOrdem, colunasVisiveis, frozenCount, autoFitKeys, storageKey]);
+  }, [columnWidths, colunasOrdem, colunasVisiveis, frozenCount, autoFitKeys, storageKey, dataCols]);
 
   const idOf = rowKey ?? ((r) => String(r.id));
 

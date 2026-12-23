@@ -17,10 +17,10 @@ import { campoAutomatico, catalogoDeTipos, tipoDe } from "../../../compartilhado
 /** Lista de itens e o total dela dependem de campos dentro de campos: nascem pela conversa ou de um modelo. */
 const PELA_CONVERSA = ["totalizador", "subtabela"];
 const TIPOS = catalogoDeTipos().filter((x) => x.estado === "funcional" && !PELA_CONVERSA.includes(String(x.id))).map((x) => ({ value: String(x.id), label: String(x.nome) }));
-/** O mesmo palpite da conversa: "Data" nasce data, "Quantidade" nasce número. @param {string} nome @param {Array<{ value: string }>} cadastros */
-const palpite = (nome, cadastros) => {
+/** O mesmo palpite da conversa: "Data" nasce data, "Quantidade" nasce número. @param {string} nome @param {Array<{ value: string }>} cadastros @param {readonly string[]} [aceitos] */
+const palpite = (nome, cadastros, aceitos) => {
   const { tipo, alvo, ...jeito } = comoNasce(nome);
-  const serve = TIPOS.some((x) => x.value === tipo) && (tipo !== "vinculo" || cadastros.some((c) => c.value === alvo));
+  const serve = TIPOS.some((x) => x.value === tipo) && (!aceitos || aceitos.includes(String(tipo))) && (tipo !== "vinculo" || cadastros.some((c) => c.value === alvo));
   return serve ? { tipo, alvo: alvo ?? "", jeito } : { tipo: "texto_curto", alvo: "", jeito: {} };
 };
 /** O número guardado, inteiro: arredondar aqui mudaria a conta de quem só trocou o nome. */
@@ -61,9 +61,9 @@ export const alteracoesDoCampo = (campo, f, secaoAtual) => {
  * `definicao`: o módulo, para a conta e a condição citarem os outros campos (sem ela, a janela não as oferece); `tipoInicial`:
  * o tipo de um campo novo, quando quem abriu já sabe.
  * @param {{ campo: Record<string, any>|null, definicao?: Record<string, any>|null, tipoInicial?: string, secoes: Array<{ id: string, rotulo: string }>, secao?: string, modulos: ReadonlyMap<string, { nome: string, publicado: boolean }>,
- *   salvar: (alteracoes: any[]) => Promise<string|null>, aoFechar: () => void }} props
+ *   salvar: (alteracoes: any[]) => Promise<string|null>, aoFechar: () => void, aceitos?: readonly string[] }} props `aceitos`: os tipos que cabem aqui, quando não são todos
  */
-export default function JanelaDoCampo({ campo, definicao = null, tipoInicial = undefined, secoes, secao = undefined, modulos, salvar, aoFechar }) {
+export default function JanelaDoCampo({ campo, definicao = null, tipoInicial = undefined, secoes, secao = undefined, modulos, salvar, aoFechar, aceitos = undefined }) {
   const [f, setF] = useState(() => ({
     rotulo: campo?.rotulo ?? "", tipo: campo?.tipo ?? tipoInicial ?? "texto_curto", alvo: campo?.alvo ?? "", obrigatorio: campo?.obrigatorio === true, ajuda: campo?.ajuda ?? "",
     opcoes: (campo?.opcoes ?? []).filter((/** @type {any} */ o) => o.inativa !== true).map((/** @type {any} */ o) => o.rotulo).join("\n"), secao: secao ?? (campo ? "" : secoes[0]?.id ?? ""), jeito: /** @type {Record<string, any>} */ ({}),
@@ -89,10 +89,10 @@ export default function JanelaDoCampo({ campo, definicao = null, tipoInicial = u
     ...Object.entries(CATALOGO_DO_MAIKE.alvos).filter(([, a]) => a.estado === "funcional").map(([value, a]) => ({ value, label: a.nome })),
     ...[...modulos].filter(([, m]) => m.publicado).map(([id, m]) => ({ value: `modulo:${id}`, label: m.nome })),
   ];
-  const oferecidos = numeros.length ? TIPOS : TIPOS.filter((x) => x.value !== "formula");
+  const oferecidos = TIPOS.filter((x) => (numeros.length || x.value !== "formula") && (!aceitos || aceitos.includes(x.value)));
   const tipos = campo && !oferecidos.some((x) => x.value === campo.tipo) ? [...oferecidos, { value: campo.tipo, label: tipoDe(campo.tipo)?.nome ?? campo.tipo }] : oferecidos;
 
-  const porNome = (/** @type {string} */ v) => setF((x) => ({ ...x, rotulo: v, ...(escolheuTipo ? {} : palpite(v, cadastros)) }));
+  const porNome = (/** @type {string} */ v) => setF((x) => ({ ...x, rotulo: v, ...(escolheuTipo ? {} : palpite(v, cadastros, aceitos)) }));
   const porAlvo = (/** @type {string} */ v) => { setEscolheuTipo(true); setF((x) => ({ ...x, alvo: v, jeito: {}, rotulo: x.rotulo || String(cadastros.find((c) => c.value === v)?.label ?? "") })); };
   const porTipo = (/** @type {string} */ v) => { setEscolheuTipo(true); setF((x) => ({ ...x, tipo: v, jeito: {} })); };
 

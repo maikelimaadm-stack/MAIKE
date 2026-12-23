@@ -209,7 +209,8 @@ export const criarProduto = async ({ dados, empresaId, produtos = [] }) => {
 export const atualizarProduto = async ({ id, dados, oldData, empresaId, produtos = [] }) => {
   assertNomeLivre({ produtos, nome: dados?.nome_produto, empresaId, ignorarId: id });
   const atualizado = await updateProduto(id, { ...dados, empresa_id: empresaId });
-  await sincronizarReferenciasProduto({ data: atualizado, oldData });
+  // Sem internet a edição já ficou guardada no aparelho; esta chamada só falharia, e a tela diria que não salvou.
+  if (!atualizado?._isOffline) await sincronizarReferenciasProduto({ data: atualizado, oldData });
   return atualizado;
 };
 

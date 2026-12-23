@@ -61,7 +61,7 @@ describe('UC — cadastro do produto', () => {
   it('UC-2 — aba Conversão de unidades: prévia e envio da lista', () => {
     const onSubmit = vi.fn();
     montar({ onSubmit, isEditing: true, initialData: PRODUTO });
-    fireEvent.click(screen.getByRole('tab', { name: 'Conversão de unidades' }));
+    fireEvent.click(screen.getByRole('tab', { name: '3. Conversão de unidades' }));
     expect(screen.getByTestId('produto-unidade-0-previa').textContent).toContain('1 SACO = 25 KG');
     expect(screen.getByTestId('produto-unidade-1-previa').textContent).toContain('1 G = 0,001 KG');
     fireEvent.click(screen.getByTestId('produto-unidade-adicionar'));
@@ -99,7 +99,7 @@ describe('UC — cadastro do produto', () => {
     expect(previaDaConversao({ sigla: 'KG', operacao: 'DIVIDE', fator: '25' }, 'SC')).toBe('1 KG = 0,04 SC');
     const onSubmit = vi.fn();
     montar({ onSubmit, isEditing: true, initialData: { ...PRODUTO, unidade_medida: 'SC', unidade_principal_estoque: 'SC', unidades_conversao: [{ id: 'k1', sigla: 'KG', operacao: 'DIVIDE', fator: '25.000000', ativa: true }] } });
-    fireEvent.click(screen.getByRole('tab', { name: 'Conversão de unidades' }));
+    fireEvent.click(screen.getByRole('tab', { name: '3. Conversão de unidades' }));
     expect(screen.getByTestId('produto-unidades-conversao').textContent).toContain('Saldo e custo ficam sempre em SC');
     expect(screen.getByTestId('produto-unidade-0-previa').textContent).toContain('1 KG = 0,04 SC');
     fireEvent.submit(document.getElementById(FORMULARIO_PRODUTO_ID));

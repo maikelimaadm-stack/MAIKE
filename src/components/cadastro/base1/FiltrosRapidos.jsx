@@ -145,16 +145,17 @@ export function opcoesDeOrdenacao(colunas) {
 /**
  * Filtros que aparecem na faixa quando a tela não escolhe: a situação (ativo) e as
  * primeiras colunas com poucos valores distintos.
- * @param {Array<{ id: string; cellKind?: string }>} colunas
+ * @param {Array<{ id: string; cellKind?: string; filtroRapido?: boolean }>} colunas `filtroRapido`: entra sempre, além das automáticas (D-PROD-749)
  * @param {object[]} linhas
  * @param {(linha: object, id: string) => unknown} valorDe
  */
 export function filtrosRapidosAutomaticos(colunas, linhas, valorDe) {
   const escolhidos = colunas.filter((c) => c.cellKind === "ativo-badge" || c.cellKind === "situacao").map((c) => c.id);
-  if (!linhas.length) return escolhidos.slice(0, MAX_AUTOMATICOS);
+  const marcadas = colunas.filter((c) => c.filtroRapido).map((c) => c.id);
+  if (!linhas.length) return [...escolhidos.slice(0, MAX_AUTOMATICOS), ...marcadas];
   for (const c of colunas) {
     if (escolhidos.length >= MAX_AUTOMATICOS) break;
-    if (escolhidos.includes(c.id)) continue;
+    if (escolhidos.includes(c.id) || c.filtroRapido) continue;
     const distintos = new Set();
     for (const l of linhas) {
       distintos.add(String(valorDe(l, c.id) ?? ""));
@@ -162,7 +163,7 @@ export function filtrosRapidosAutomaticos(colunas, linhas, valorDe) {
     }
     if (distintos.size >= 2 && distintos.size <= 12 && distintos.size < linhas.length) escolhidos.push(c.id);
   }
-  return escolhidos;
+  return [...escolhidos, ...marcadas];
 }
 
 /** @param {string} chave */
@@ -734,7 +735,7 @@ export function JanelaDoPeriodo({ filtro, onAplicar, onCancelar, semRodape = fal
 
 /**
  * @param {object} props
- * @param {Array<{ id: string; label: string; sortable?: boolean; cellKind?: string; filterKind?: 'texto'|'num'|'data'; corNomes?: Readonly<Record<string, string>> }>} props.columns
+ * @param {Array<{ id: string; label: string; sortable?: boolean; cellKind?: string; filterKind?: 'texto'|'num'|'data'; corNomes?: Readonly<Record<string, string>>; filtroRapido?: boolean }>} props.columns
  * @param {object[]} props.rows todas as linhas carregadas (antes dos filtros)
  * @param {(colId: string) => object[]} [props.rowsFor] linhas que passam pela busca e pelos OUTROS filtros (contagem de cada opção)
  * @param {(linha: object, id: string) => unknown} props.getFieldValue
@@ -874,8 +875,13 @@ export default function FiltrosRapidos({
 
   const porId = useMemo(() => new Map(columns.map((c) => [c.id, c])), [columns]);
   const automaticos = useMemo(
-    () => (defaultIds ? defaultIds : filtrosRapidosAutomaticos(columns, rows, getFieldValue)),
-    [defaultIds, columns, rows, getFieldValue],
+    () => {
+      if (defaultIds) return defaultIds;
+      const ids = filtrosRapidosAutomaticos(columns, rows, getFieldValue);
+      // No celular cabem duas ou três pílulas: a do campo que a própria pessoa criou vem antes.
+      return celular ? [...ids].sort((a, b) => Number(Boolean(porId.get(b)?.filtroRapido)) - Number(Boolean(porId.get(a)?.filtroRapido))) : ids;
+    },
+    [defaultIds, columns, rows, getFieldValue, celular, porId],
   );
   const cobertas = useMemo(() => new Set(daTela.map((f) => f.coluna).filter(Boolean)), [daTela]);
   // A coluna coberta por um filtro da tela não ganha pílula própria, nem salva de antes (D-PROD-237: sem duas pílulas

@@ -261,15 +261,37 @@ const semearUsoDoStudio = async () => {
   return studio;
 };
 
+/** O uso como a ficha o oferece. @type {Record<string, string>} */
+const USO = { Combustível: 'Operacional', Defensivo: 'Lavoura', Suplemento: 'Nutrição Animal', Medicamento: 'Produção Animal' };
+/** D-PROD-749: campos criados em Produtos, como na imagem aprovada. */
+const semearCampos = async () => {
+  const studio = criarServidorDoStudio({ agora: AGORA, cadastros: { parceiro: { f1: { id: 'f1', rotulo: 'AGROPECUÁRIA CENTRAL', ativo: true, dados: {}, listas: {} }, f2: { id: 'f2', rotulo: 'INSUMOS DO VALE', ativo: true, dados: {}, listas: {} } } } });
+  await studio.semearExtensao('produto', 'Produtos', [
+    { id: 'c_principio', tipo: 'texto_curto', rotulo: 'Princípio ativo', ajuda: 'Está no rótulo do produto' },
+    { id: 'c_classe', tipo: 'lista', rotulo: 'Classe toxicológica', opcoes: [1, 2, 3, 4, 5].map((n) => ({ id: `o_${n}`, rotulo: `Classe ${n}` })) },
+    { id: 'c_fabricante', tipo: 'vinculo', rotulo: 'Fabricante', alvo: 'parceiro' },
+    { id: 'c_vence', tipo: 'data', rotulo: 'Registro vence em' },
+  ]);
+  const extras = {
+    'p-glifosato': { c_principio: 'GLIFOSATO 480 G/L', c_classe: 'o_5', c_fabricante: { id: 'f1', rotulo: 'AGROPECUÁRIA CENTRAL' }, c_vence: '2027-06-30' },
+    'p-ureia': { c_principio: 'NITROGÊNIO 45%', c_fabricante: { id: 'f2', rotulo: 'INSUMOS DO VALE' } },
+  };
+  const produtos = studio.cadastroComExtras('produto', '/produtos', PRODUTOS.map((p) => ({ ...p, tipo_uso: USO[p.tipo_uso] ?? p.tipo_uso, extras: extras[p.id] ?? {} })));
+  // As listas da ficha: sem elas, os campos do sistema apareceriam vazios na foto.
+  const lista = (/** @type {string} */ campo) => [...new Set(PRODUTOS.map((p) => p[campo]))].map((nome, i) => ({ ...comum, id: `${campo}-${i}`, nome, sigla: nome, descricao: nome, ativo: true, status: 'Ativo' }));
+  const listas = { '/categorias': lista('categoria'), '/marcas': { items: lista('marca'), next_cursor: null, has_more: false, total: 3, limit: 500 }, '/unidades-medida': [['L', 'LITRO'], ['KG', 'QUILO'], ['UN', 'UNIDADE']].map(([sigla, descricao]) => ({ ...comum, id: `u-${sigla}`, sigla, descricao, ativo: true })) };
+  return { ...studio, responder: async (/** @type {any} */ req) => (listas[req.path] ? { status: 200, body: listas[req.path] } : (await studio.responder(req)) ?? produtos(req)) };
+};
+
 /**
  * Um estado por página aberta, para um teste não ver o que o outro fez.
- * @param {{ comStudio?: boolean | 'em-uso' }} [o] `comStudio`: a conta tem o MAK Studio ligado; `em-uso`: com um módulo já lançado
+ * @param {{ comStudio?: boolean | 'em-uso' | 'campos' }} [o] `comStudio`: a conta tem o MAK Studio ligado; `em-uso`: com um módulo já lançado; `campos`: com campos criados em Produtos
  */
 export const criarServidorSintetico = ({ comStudio = false } = {}) => {
   const automacoes = comStudio === true ? semearAutomacoes() : null;
   const relatorios = comStudio === true ? semearRelatorios() : null;
   const importador = comStudio === true ? semearImportador() : null;
-  const studio = comStudio ? (comStudio === 'em-uso' ? semearUsoDoStudio() : semearStudio()) : null;
+  const studio = comStudio ? ({ 'em-uso': semearUsoDoStudio, campos: semearCampos }[String(comStudio)] ?? semearStudio)() : null;
   // D-PROD-724: a entrada que já recebeu a mercadoria da compra (com menos milho que a nota).
   const lancamentos = criarEstadoLancamentos({
     entradasDoEstoque: [{
@@ -312,7 +334,7 @@ export const criarServidorSintetico = ({ comStudio = false } = {}) => {
    * @returns {Promise<{ status: number, body: unknown }>}
    */
   return async (req) => {
-    const fixa = req.method === 'GET' ? LEITURAS[req.path] : undefined;
+    const fixa = req.method === 'GET' && !(comStudio === 'campos' && req.path.startsWith('/produtos')) ? LEITURAS[req.path] : undefined;
     if (fixa) return { status: 200, body: studio && req.path === '/auth/contexto' ? { .../** @type {any} */ (fixa(req.query)), mak_studio: true } : fixa(req.query) };
     const lixeira = rotearLixeira(naLixeira, req, { agora: AGORA });
     if (lixeira) return lixeira;

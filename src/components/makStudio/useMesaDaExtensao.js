@@ -1,0 +1,85 @@
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { CHAVE_DO_STUDIO } from "./useMesaDoStudio";
+import { abrirConjunto, criarExtensao, fraseDaRecusa, guardarAlteracoes, publicarExtensao } from "@/services/makStudioService";
+import { CHAVE_DO_USO } from "@/domain/makStudio/chaves";
+import { novoIdDoAparelho } from "@/lib/offline/idDoAparelho";
+import { hojeNoFuso } from "@/lib/diaCivil";
+import { t } from "@/lib/i18n";
+import { OPERACOES_DA_EXTENSAO, aplicarNaDefinicao } from "../../../compartilhado/makStudio/alteracoes.js";
+import { conferirExtensao, extensaoVazia, moduloDaExtensao } from "../../../compartilhado/makStudio/extensao.js";
+import { CATALOGO_DO_MAIKE } from "../../../compartilhado/makStudio/hospedeiro/maike.js";
+
+/** @typedef {import("@/services/makStudioService").Conjunto} Conjunto @typedef {import("@/domain/makStudio/listaDoStudio").LinhaDoStudio} LinhaDoStudio */
+/** O que se diz na hora de salvar o campo; o resto só impede publicar e aparece em Versões. */
+const NA_HORA = ["nome_repetido", "nome_do_sistema", "cadastro_de_uma_fazenda", "limite", "tipo_so_de_modulo"];
+/** @param {string} m */
+const frase = (m) => `${m.charAt(0).toUpperCase()}${m.slice(1)}.`.replace(/\.\.$/, ".");
+
+/**
+ * D-PROD-749 — a mesa de quem cria campos num cadastro que já existe. Tem a forma da mesa dos módulos no que as abas usam
+ * (`modulo`, `mudar`, `conjunto`), mas sem conversa nem proposta: cada mudança já fica guardada no rascunho.
+ * @param {{ cadastro: { alvo: string, pagina: string, nome: string }, linha: LinhaDoStudio|null, modulos: ReadonlyArray<{ id: string, nome: string, publicado: boolean }>, empresaId: string|null, aoGuardar: (id: string) => void }} o
+ *   `linha`: a que existe; `null` = nasce com o primeiro campo
+ */
+export function useMesaDaExtensao({ cadastro, linha, modulos, empresaId, aoGuardar }) {
+  const cliente = useQueryClient();
+  const aberto = useQuery({
+    queryKey: [CHAVE_DO_STUDIO, "conjunto", linha?.id ?? null, null], queryFn: () => abrirConjunto(/** @type {LinhaDoStudio} */ (linha)),
+    enabled: Boolean(linha), refetchOnWindowFocus: false, refetchOnReconnect: false, retry: false,
+  });
+  const conjunto = useMemo(() => (linha && aberto.data ? { ...aberto.data, linha } : null), [linha, aberto.data]);
+  const peca = conjunto?.pecas[0] ?? null;
+  const documento = useMemo(() => peca?.definicao.rascunho ?? extensaoVazia(cadastro.nome, cadastro.alvo), [peca, cadastro]);
+  const modulo = useMemo(() => moduloDaExtensao(documento), [documento]);
+  const mapa = useMemo(() => new Map(modulos.map((m) => [m.id, { nome: m.nome, publicado: m.publicado }])), [modulos]);
+  const [guardando, setGuardando] = useState(false);
+  /** A mesma mudança repetida depois de uma queda leva o mesmo código, e não entra duas vezes. */
+  const operacao = useRef({ mudanca: "", id: "" });
+  const reler = useCallback(() => Promise.all([CHAVE_DO_STUDIO, CHAVE_DO_USO].map((k) => cliente.invalidateQueries({ queryKey: [k] }))), [cliente]);
+
+  const mudar = useCallback(async (/** @type {string} */ _tipo, /** @type {any[]} */ alteracoes) => {
+    const r = aplicarNaDefinicao(documento, alteracoes, { operacoes: OPERACOES_DA_EXTENSAO, publicados: peca?.publicados ?? [] });
+    if (r.ok !== true) return frase(r.problemas[0].mensagem);
+    const contexto = { catalogo: CATALOGO_DO_MAIKE, modulos: mapa };
+    const antes = new Set(conferirExtensao(documento, contexto).problemas.map((p) => `${p.codigo}:${p.mensagem}`));
+    const problema = conferirExtensao(r.definicao, contexto).problemas.find((p) => (p.impede === "rascunho" || NA_HORA.includes(p.codigo)) && !antes.has(`${p.codigo}:${p.mensagem}`));
+    if (problema) return frase(problema.mensagem);
+    const mudanca = JSON.stringify([peca?.definicao.versao ?? 0, alteracoes]);
+    if (operacao.current.mudanca !== mudanca) operacao.current = { mudanca, id: novoIdDoAparelho() };
+    setGuardando(true);
+    try {
+      const comum = { operacao: operacao.current.id, empresaId };
+      const id = peca ? peca.definicao.id : (await criarExtensao({ ...comum, documento: r.definicao })).id;
+      if (peca) await guardarAlteracoes({ ...comum, id, versao: peca.definicao.versao, alteracoes });
+      await reler();
+      aoGuardar(id);
+      return null;
+    } catch (e) {
+      await reler();
+      return fraseDaRecusa(e, t("studio.naoDeuParaGuardar", "Não deu para guardar agora. Confira a internet e tente de novo."));
+    } finally {
+      setGuardando(false);
+    }
+  }, [documento, peca, mapa, empresaId, reler, aoGuardar]);
+
+  /** Vale para todos de uma vez. @returns {Promise<{ ok: boolean, mudou?: boolean, mensagem?: string }>} */
+  const publicar = useCallback(async () => {
+    if (!linha) return { ok: false, mensagem: t("studio.crieUmCampoAntes", "Crie pelo menos um campo antes de publicar.") };
+    setGuardando(true);
+    try {
+      return { ok: true, mudou: await publicarExtensao(linha, empresaId) };
+    } catch (e) {
+      return { ok: false, mensagem: fraseDaRecusa(e, t("studio.naoDeuParaPublicar", "Não deu para publicar agora. Confira a internet e tente de novo.")) };
+    } finally {
+      await reler();
+      setGuardando(false);
+    }
+  }, [linha, empresaId, reler]);
+
+  return {
+    cadastro, carregando: Boolean(linha) && aberto.isPending, erro: aberto.data ? null : aberto.error, tentarDeNovo: aberto.refetch,
+    conjunto, modulo, hoje: hojeNoFuso(undefined), modulos: mapa, novos: /** @type {string[]} */ ([]), pendente: false, guardando, mudar, publicar,
+  };
+}
+/** @typedef {ReturnType<typeof useMesaDaExtensao>} MesaDaExtensao */

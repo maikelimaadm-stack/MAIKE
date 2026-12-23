@@ -122,6 +122,7 @@ export default function FormularioProduto({
   toolbarActions = false,
   isSubmitting = false,
   readOnly = false,
+  mais = null,
 }) {
   const embedded = variant === "embedded";
   const isExistingRecord = Boolean(initialData?.id);
@@ -181,6 +182,7 @@ export default function FormularioProduto({
 
   const [invalidFields, setInvalidFields] = useState([]);
   const nomeProdutoRef = useRef(null);
+  const maisRef = useRef(/** @type {import("@/components/makStudio/maisCampos").ControleDoBloco|null} */ (null));
   // D-PROD-288: as unidades de conversão do produto ("1 SACO = 25 KG"), editadas no próprio cadastro.
   const [conversoes, setConversoes] = useState(() => linhasIniciaisConversao(initialData));
   const [mostrarErrosConversao, setMostrarErrosConversao] = useState(false);
@@ -273,17 +275,22 @@ export default function FormularioProduto({
     // Diário da máquina (Fase 3): a quantidade por implemento cheio, quando a pessoa mexeu, tem de ser um número > 0.
     if (formData.quantidade_padrao_alterada && !quantidadePadraoValida(formData.quantidade_padrao)) missingFields.push("quantidade_padrao");
 
+    // D-PROD-749: o que falta nos campos criados já fica vermelho lá; o conjunto só vai no envio se algo mudou.
+    const doStudio = maisRef.current ? maisRef.current.conferir() : {};
+    if (!doStudio) missingFields.push("mais");
+
     if (missingFields.length > 0) {
       setInvalidFields(missingFields);
       notifyWarning(t("common.atencao", "Atenção"), t("inventory.preenchaOsCamposObrigatorios", "Preencha os campos obrigatórios."));
       if (missingFields[0] === "nome_produto") scrollToField(nomeProdutoRef.current);
       if (missingFields[0] === "unidades_conversao") setAbaAtiva("unidades");
+      if (missingFields[0] === "mais") setAbaAtiva("mais");
       return;
     }
 
     // Envia o número EXIBIDO de cada campo com máscara (mesma leitura da tela).
     const exibidos = Object.fromEntries(CAMPOS_MASCARADOS.map((campo) => [campo, parseNumero(formData[campo])]));
-    onSubmit(normalizarProduto({ ...formData, ...exibidos, unidade_principal_estoque: unidadePrincipal, unidades_conversao: conversoes }, { isEditing }));
+    onSubmit({ ...normalizarProduto({ ...formData, ...exibidos, unidade_principal_estoque: unidadePrincipal, unidades_conversao: conversoes }, { isEditing }), ...doStudio });
   };
 
   const acCls = `${B1_FIELD_CTL_CLS} w-full min-w-0`;
@@ -293,8 +300,9 @@ export default function FormularioProduto({
       { id: "principal", label: t("inventory.principal", "Principal") },
       { id: "estoque", label: t("common.estoque", "Estoque") },
       { id: "unidades", label: t("inventory.conversaoDeUnidades", "Conversão de unidades") },
-    ],
-    [],
+      ...(mais ? [{ id: "mais", label: t("studio.maisCampos", "Mais campos") }] : []),
+    ].map((aba, i) => ({ ...aba, label: `${i + 1}. ${aba.label}` })),
+    [mais],
   );
 
   const formBody = (
@@ -313,6 +321,7 @@ export default function FormularioProduto({
         animate={!readOnly}
         animationKey={initialData?.id ?? "novo"}
         renderPanel={(panelId) => {
+          if (panelId === "mais") return mais ? <mais.Bloco ref={maisRef} mais={mais} registro={initialData} editando={!readOnly} /> : null;
           if (panelId === "unidades") {
             return (
               <div className="mg-b1-form-grid w-full min-h-0">

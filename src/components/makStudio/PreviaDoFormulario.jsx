@@ -6,9 +6,9 @@ import { entradaInicial, escolherCadastro, formularioDoRegistro } from "../../..
 
 /**
  * O formulário como vai ficar, com as contas, as condições e as recusas de verdade. Nada do que se digita aqui é gravado.
- * @param {{ definicao: Record<string, any>, novos: string[], hoje: string, usuario: { id: string, rotulo: string }, secao: string, aoMudarSecao: (id: string) => void }} props
+ * @param {{ definicao: Record<string, any>, novos: string[], hoje: string, usuario: { id: string, rotulo: string }, secao: string, aoMudarSecao: (id: string) => void, titulo?: string }} props `titulo`: o nome da parte, quando o formulário é uma só
  */
-export default function PreviaDoFormulario({ definicao, novos, hoje, usuario, secao, aoMudarSecao }) {
+export default function PreviaDoFormulario({ definicao, novos, hoje, usuario, secao, aoMudarSecao, titulo = undefined }) {
   const contexto = useMemo(() => ({ hoje, agora: new Date().toISOString(), usuario, grupos: null }), [hoje, usuario]);
   const [digitado, setDigitado] = useState(/** @type {Record<string, any>} */ ({}));
   const tela = useMemo(() => {
@@ -22,7 +22,7 @@ export default function PreviaDoFormulario({ definicao, novos, hoje, usuario, se
   return (
     <div className="mg-form-scroll mk-studio__previa">
       <div className="mg-b1-record-form">
-        <FormularioDoModulo tela={tela} secao={secao} aoMudarSecao={aoMudarSecao} por={por} novos={novos} testId="studio-previa" />
+        <FormularioDoModulo tela={titulo ? { ...tela, secoes: tela.secoes.map((/** @type {any} */ s) => ({ ...s, rotulo: titulo })) } : tela} secao={secao} aoMudarSecao={aoMudarSecao} por={por} novos={novos} testId="studio-previa" />
       </div>
     </div>
   );

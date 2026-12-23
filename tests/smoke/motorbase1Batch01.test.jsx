@@ -191,8 +191,8 @@ describe("MOTORBASE1-BATCH-01", () => {
       ),
     );
     // Desde a #339 o formulário tem guias (Base1PanelTabs): a grade B1Field vive dentro do painel da guia ativa.
-    expect(screen.getByRole("tab", { name: "Principal" })).toHaveAttribute("aria-selected", "true");
-    const painel = screen.getByRole("tabpanel", { name: "Principal" });
+    expect(screen.getByRole("tab", { name: "1. Principal" })).toHaveAttribute("aria-selected", "true");
+    const painel = screen.getByRole("tabpanel", { name: "1. Principal" });
     expect(screen.getByTestId("b1-form-produto")).toContainElement(painel);
     const grade = painel.querySelector(":scope > .mg-b1-form-grid");
     expect(grade).toBeTruthy();

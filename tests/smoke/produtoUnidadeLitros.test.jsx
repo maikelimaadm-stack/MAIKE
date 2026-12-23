@@ -57,7 +57,7 @@ describe('PL-1 — formulário do Produto (D-PROD-371: um campo só)', () => {
     const { default: FormularioProduto } = await import('@/components/produtos/FormularioProduto');
     return comConsulta(<FormularioProduto onSubmit={vi.fn()} onCancel={vi.fn()} isEditing {...props} />);
   };
-  const abrirGuiaEstoque = () => fireEvent.click(screen.getByRole('tab', { name: 'Estoque' }));
+  const abrirGuiaEstoque = () => fireEvent.click(screen.getByRole('tab', { name: '2. Estoque' }));
   const escolherUnidade = async (nome) => {
     fireEvent.click(screen.getByPlaceholderText('Pesquisar unidade'));
     fireEvent.click(await screen.findByRole('option', { name: nome }));
@@ -72,7 +72,7 @@ describe('PL-1 — formulário do Produto (D-PROD-371: um campo só)', () => {
     expect(screen.getAllByRole('combobox').some((b) => /QUILOGRAMAS|SACOS|LITROS/.test(b.textContent))).toBe(false);
     expect(screen.queryByTestId('aviso-unidade-litros')).toBeNull();
     expect(screen.getByTestId('produto-estoque-atual').value).toBe('12,5 kg');
-    fireEvent.click(screen.getByRole('tab', { name: 'Principal' }));
+    fireEvent.click(screen.getByRole('tab', { name: '1. Principal' }));
     await escolherUnidade('LT - LITRO');
     fireEvent.submit(screen.getByTestId('b1-form-produto'));
     expect(onSubmit).toHaveBeenCalledTimes(1);
