@@ -33,6 +33,7 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
     ],
     fora: [{ sinonimos: ['Preço', 'Valor'], motivo: 'o preço vem das entradas de estoque, não do cadastro' }],
     chaves: mesmo, montar: (/** @type {any} */ v) => ({ corpo: { ...v } }),
+    mudar: { identifica: ['nome_produto', 'codigo_barras'], op: {}, montar: (/** @type {any} */ v) => ({ corpo: { ...v } }) },
   });
   /** Um módulo criado no MAK Studio, com os tipos de campo que só ele traz, e um que não aceita planilha. */
   const MODULO = /** @type {any} */ ({
@@ -69,7 +70,7 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
     jaImportado: async (/** @type {any} */ _p, /** @type {any} */ p) => [...importacoes.values()].filter((i) => i.arquivo_digest === p.arquivo_digest && ['GRAVANDO', 'CONCLUIDA'].includes(i.situacao)),
     celulas: async (/** @type {any} */ i, /** @type {number} */ aba) => da(i).filter((l) => l.aba === aba),
     linhas: async (/** @type {any} */ i, /** @type {any} */ { situacoes = null, depois = 0, limite }) => daAba(i).filter((l) => l.numero > depois && (!situacoes || situacoes.includes(l.situacao))).slice(0, limite),
-    contar: async (/** @type {any} */ i) => ({ por_situacao: contar(i), motivos: [] }),
+    contar: async (/** @type {any} */ i) => ({ por_situacao: contar(i), motivos: [], atualizadas: daAba(i).filter((l) => l.situacao === 'GRAVADA' && l.alvo).length, iguais: daAba(i).filter((l) => l.avisos.some((/** @type {any} */ a) => a.codigo === 'JA_IGUAL')).length }),
     contarVarias: async (/** @type {any} */ _p, /** @type {string[]} */ ids) => new Map(ids.map((id) => { const { LIDA: _l, ...c } = contar(importacoes.get(id)); return [id, c]; })),
     mapear: async (/** @type {any} */ _c, /** @type {any} */ i, /** @type {any} */ p) => { Object.assign(importacoes.get(i.id), p, { situacao: 'MAPEADA', simulacao: null, simulacao_digest: null }); for (const l of da(i)) Object.assign(l, { situacao: 'LIDA', corpo: null, motivos: [], avisos: [] }); return true; },
     guardarSimulacao: async (/** @type {any} */ _c, /** @type {any} */ i, /** @type {any} */ { digest, simulacao, linhas: conferidas }) => {
@@ -85,7 +86,7 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
     modelos: {
       listar: async () => modelos,
       salvar: async (/** @type {any} */ _c, /** @type {any} */ p) => { const m = { id: novoId('mod'), criado_por: 'u1', updatedAt: new Date(), ...structuredClone(p) }; modelos.push(m); return m; },
-      excluir: async () => true,
+      excluir: async (/** @type {any} */ _c, /** @type {string} */ id) => { const n = modelos.findIndex((m) => m.id === id); if (n >= 0) modelos.splice(n, 1); return n >= 0; },
     },
   };
   const impressao = (/** @type {any} */ v) => { let h = 5381; for (const c of JSON.stringify(v)) h = (h * 33 + /** @type {number} */ (c.codePointAt(0))) >>> 0; return h.toString(16).padStart(64, '0'); };
@@ -99,7 +100,7 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
       contexto: async () => ({ listas, documentos: [], moeda: 'BRL', hoje: new Date().toISOString().slice(0, 10), ultimo_dia: new Date().toISOString().slice(0, 10) }),
       diaNaFazenda: async (/** @type {any} */ _p, /** @type {any} */ _e, /** @type {Date} */ i) => i.toISOString().slice(0, 10),
       existentes: async () => { const m = new Map(); for (const p of cadastro.filter((x) => x.nome_produto)) for (const k of mesmo(p)) m.set(k.chave, [...(m.get(k.chave) ?? []), { id: p.id, rotulo: `nº ${p.numero}` }]); return m; },
-      gravados: async () => [], ensaiar: async () => ({ status: 201, mensagem: null, campo: null }), gravarLinha: async (/** @type {any} */ _op, /** @type {any} */ { corpo }) => rota.gravar(corpo),
+      gravados: async () => [], ensaiar: async () => ({ status: 201, mensagem: null, campo: null }), gravarLinha: async (/** @type {any} */ _d, /** @type {any} */ { corpo, alvo }) => { if (!alvo) return rota.gravar(corpo); const p = cadastro.find((x) => x.id === alvo); const igual = Object.entries(corpo).every(([k, v]) => p[k] === v); Object.assign(p, corpo); return { lancado: true, igual, status: 200, registro: { id: alvo }, cota: null }; },
     },
   };
   const importador = criarImportador(porta);
@@ -115,6 +116,7 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
     ['GET', /^\/plataforma\/importacoes\/destinos$/, async () => importador.destinos({}, EU, 'emp-1')],
     ['GET', /^\/plataforma\/importacoes\/modelos$/, async () => importador.modelos.listar({}, EU, 'emp-1')],
     ['POST', /^\/plataforma\/importacoes\/modelos$/, async (_id, { empresa_id: e, ...p }) => importador.modelos.salvar({}, EU, e, p)],
+    ['DELETE', /^\/plataforma\/importacoes\/modelos\/([^/]+)$/, async (id) => importador.modelos.excluir({}, EU, 'emp-1', id)],
     ['GET', /^\/plataforma\/importacoes$/, async (_id, _c, q) => importador.historico({}, EU, String(q.get('empresa_id')), { limite: numero(q.get('limite')) })],
     ['POST', /^\/plataforma\/importacoes$/, async (_id, { empresa_id: e, ...p }) => comRecusa(porta, () => importador.ler({}, EU, e, p))],
     ['GET', /^\/plataforma\/importacoes\/([^/]+)$/, async (id, _c, q) => { const { i, d } = await importador.abrir({}, EU, String(q.get('empresa_id')), id); return { importacao: await importador.publica(i, d) }; }],
@@ -161,5 +163,5 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
   };
   /** Como se outra tela tivesse cadastrado agora. @param {string} sigla */
   const cadastrarUnidade = (sigla) => { unidades.push(sigla); listas.unidade_medida = nomes(unidades); };
-  return { responder, semear, gravacoes, cadastro, importacoes, linhas, modelos, rota, campos: DESTINO.campos, cadastrarUnidade };
+  return { responder, semear, gravacoes, cadastro, importacoes, linhas, modelos, rota, campos: DESTINO.campos, cadastrarUnidade, semMudar: () => { delete DESTINO.mudar; } };
 };

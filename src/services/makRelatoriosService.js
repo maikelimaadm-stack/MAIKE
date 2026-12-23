@@ -5,6 +5,7 @@ import { lerChave, linhasDosRelatorios } from '@/domain/makRelatorios/lista';
 import { t } from '@/lib/i18n';
 import { novoIdDoAparelho } from '@/lib/offline/idDoAparelho';
 import { guardarDefinicao, publicarParaTodos } from './publicarDefinicao';
+import { relatorioVazio } from '../../compartilhado/plataforma/relatorios/index.js';
 
 export { fraseDaRecusa } from './fraseDaRecusa';
 
@@ -56,11 +57,17 @@ export const guardarParaMim = async ({ empresaId, documento, chave, tentada = nu
 export const excluirGuardado = (chave) => porta.excluirGuardado(lerChave(chave).id);
 
 /**
- * Publica para todos: a definição que está aberta, ou uma nova. O guardado só da pessoa continua com ela.
- * @param {{ operacao: string, empresaId: string, aberto: { definicao: any }|null, documento: any, pendente: boolean, tentada?: { operacao: string, documento: any }|null, aoCriar?: (chave: string) => void }} p @returns {Promise<string>} a chave da definição
+ * Publica para todos: a definição que está aberta, ou uma nova. O guardado só da pessoa continua com ela. `noLugarDe`: o que já é de
+ * todos e recebe este como versão nova. @param {{ noLugarDe?: string|null, operacao: string, empresaId: string, aberto: { definicao: any }|null, documento: any, pendente: boolean, tentada?: { operacao: string, documento: any }|null, aoCriar?: (chave: string) => void }} p @returns {Promise<string>} a chave da definição
  */
-export const publicarRelatorio = async ({ operacao, empresaId, aberto, documento, pendente, tentada = null, aoCriar }) => {
+export const publicarRelatorio = async ({ operacao, empresaId, aberto, documento, pendente, tentada = null, aoCriar, noLugarDe = null }) => {
   let id = aberto?.definicao?.id ?? null;
+  if (!id && noLugarDe) {
+    const { definicao } = await porta.abrir(noLugarDe);
+    await guardarDefinicao(porta, { operacao, empresaId, id: noLugarDe, versao: definicao.versao, documento });
+    await publicarParaTodos(porta, { id: noLugarDe, empresaId });
+    return `d:${noLugarDe}`;
+  }
   if (!id || pendente) { const d = await guardarDefinicao(porta, { operacao, empresaId, id, versao: aberto?.definicao?.versao ?? null, documento, tentada }); if (!id) aoCriar?.(`d:${d.id}`); id = String(d.id); }
   // Sem mudança dela, publica-se o que está guardado: tem de ser o que ela viu.
   else if (!mesmoDocumento((await porta.abrir(id)).definicao.rascunho, documento)) throw Object.assign(new Error('relatorio_mudou'), { mensagemDaFila: t('reports.mudouAntesDePublicar', 'Alguém mudou este relatório. Confira como ele ficou antes de publicar.') });
@@ -74,11 +81,19 @@ export const mudarSituacao = (definicao, situacao, empresaId) => porta.mudarSitu
 
 /**
  * Os indicadores que ela vê, com o valor no período. O que não acumula (saldo, cabeças) é sempre o de agora.
- * @param {string} empresaId @param {any} periodo @param {string|null} comparar @returns {Promise<any[]>}
+ * @param {string} empresaId @param {any} periodo nulo = cada um no período dele @param {string|null} comparar @returns {Promise<any[]>}
  */
 export const indicadoresDaFazenda = async (empresaId, periodo, comparar) => {
   const definicoes = await porta.indicadores();
   const lotes = Array.from({ length: Math.ceil(definicoes.length / INDICADORES_POR_PEDIDO) }, (_, i) => definicoes.slice(i * INDICADORES_POR_PEDIDO, (i + 1) * INDICADORES_POR_PEDIDO).map((d) => d.id));
   const valores = new Map((await Promise.all(lotes.map((ids) => porta.valores(empresaId, ids, periodo, comparar)))).flat().map((v) => [v.id, v]));
-  return definicoes.map((d) => ({ ...valores.get(d.id), id: d.id, nome: d.nome, modulo: d.modulo, descricao: d.descricao, exportavel: d.exportavel }));
+  return definicoes.map((d) => ({ ...valores.get(d.id), id: d.id, nome: d.nome, modulo: d.modulo, descricao: d.descricao, exportavel: d.exportavel, periodo_padrao: d.periodo_padrao ?? null, recortes: d.recortes ?? [] }));
 };
+const CADASTRO_DE = Object.freeze(/** @type {Record<string, string>} */ ({ bem_id: 'patrimonio.bens', produto_id: 'cadastros.produtos', local_id: 'cadastros.depositos' }));
+/** O nome de quem está escolhido, lido da lista do cadastro. Vazio: ela não vê o cadastro, ou ele saiu de lá. @param {string} empresaId @param {string} campo @param {string} id @returns {Promise<string>} */
+export const nomeNoCadastro = async (empresaId, campo, id) => {
+  const documento = { ...relatorioVazio('Nome'), fonte: CADASTRO_DE[campo], recorte: { [campo]: id }, colunas: [{ id: 'nome', campo: 'nome' }] };
+  try { return String((await gerarRelatorio(empresaId, { documento }, { por_pagina: 1 })).linhas[0]?.valores?.nome ?? ''); } catch { return ''; }
+};
+/** Um só, separado por máquina, produto ou depósito. @param {string} empresaId @param {string} id @param {any} periodo @param {string|null} comparar @param {Record<string, string>} recorte */
+export const valorDoIndicadorDe = async (empresaId, id, periodo, comparar, recorte) => (await porta.valores(empresaId, [id], periodo, comparar, recorte))[0];

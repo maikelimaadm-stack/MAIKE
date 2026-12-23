@@ -15,6 +15,15 @@ const FATOS = Object.freeze({
   'abastecimento.cancelado': () => t('automation.quandoCancelarAbastecimento', 'Quando cancelarem um abastecimento'),
   'atividades.lancada': () => t('automation.quandoLancarAtividade', 'Quando lançarem uma atividade'),
   'manutencao.lancada': () => t('automation.quandoLancarManutencao', 'Quando lançarem uma manutenção'),
+  'rebanho.morte_registrada': () => t('automation.quandoMorrer', 'Quando registrarem uma morte'),
+  'rebanho.abate_registrado': () => t('automation.quandoAbater', 'Quando registrarem um abate'),
+  'rebanho.nascido': () => t('automation.quandoNascer', 'Quando registrarem um nascimento'),
+  'rebanho.pesado': () => t('automation.quandoPesar', 'Quando pesarem um grupo'),
+  'rebanho.categoria_mudada': () => t('automation.quandoMudarCategoria', 'Quando mudarem a categoria'),
+  'rebanho.transferido': () => t('automation.quandoMudarDePasto', 'Quando mudarem animais de pasto'),
+  'financeiro.confirmado': () => t('automation.quandoConfirmarLancamento', 'Quando confirmarem um lançamento financeiro'),
+  'financeiro.cancelado': () => t('automation.quandoCancelarLancamento', 'Quando cancelarem um lançamento financeiro'),
+  'financeiro.baixado': () => t('automation.quandoPagar', 'Quando pagarem ou receberem uma conta'),
 });
 /** O que acontece com um registro de um módulo criado no Studio (D-PROD-798). @type {Readonly<Record<string, (de: string, campo: string) => string>>} */
 const DO_MODULO = Object.freeze({
@@ -48,6 +57,7 @@ const OPCOES = Object.freeze({
   parada: () => t('automation.parada', 'Parada'), abastecimento: () => t('automation.abastecimento', 'Abastecimento'), manutencao: () => t('automation.manutencao', 'Manutenção'), insumos: () => t('automation.insumos', 'Insumos'),
   PREVENTIVA: () => t('automation.preventiva', 'Preventiva'), CORRETIVA: () => t('automation.corretiva', 'Corretiva'),
   ABERTA: () => t('automation.aberta', 'Aberta'), CONCLUIDA: () => t('automation.concluida', 'Concluída'),
+  ENTROU: () => t('automation.entrou', 'Entrou'), SAIU: () => t('automation.saiu', 'Saiu'),
   EM_DIA: () => t('automation.emDia', 'Em dia'), PROXIMO: () => t('automation.proximo', 'Perto de vencer'), VENCIDO: () => t('automation.vencido', 'Vencido'),
 });
 /** Só para mostrar: o que se guarda e se compara é o valor gravado. A opção que a pessoa escreveu fica como ela escreveu. @param {unknown} v @param {{ opcoes_da_pessoa?: boolean }|null} [campo] @returns {string} */

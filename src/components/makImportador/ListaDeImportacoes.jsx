@@ -1,15 +1,17 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { useCelular } from "@/components/common/MobileSheet";
+import JanelaDeModelos from "./JanelaDeModelos";
 import { SeloDaImportacao } from "./PecasDaImportacao";
 import { CHAVE_DO_IMPORTADOR } from "./useMesaDaImportacao";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { ROTULO_DA_SITUACAO } from "@/domain/makImportador/palavras";
 import { fraseDaRecusa, listarImportacoes } from "@/services/makImportadorService";
 import { dataHoraNaTela, numeroNaTela } from "@/lib/regional/formato";
+import { sfDaAcao } from "@/lib/icones/iconesDoSistema";
 import { t } from "@/lib/i18n";
 import { semAcento } from "../../../compartilhado/makStudio/constantes.js";
 
@@ -56,6 +58,7 @@ const LinhaCelular = (l) => (
 export default function ListaDeImportacoes({ alto, empresaId, abrir, comecar }) {
   const cliente = useQueryClient();
   const celular = useCelular();
+  const [modelos, setModelos] = useState(false);
   const buscar = t("importer.buscar", "Buscar importações…");
   const novo = t("importer.novaImportacao", "Nova importação");
   const fetchPage = useCallback(async (/** @type {{ limit: number, q?: string }} */ { limit, q }) => {
@@ -73,11 +76,12 @@ export default function ListaDeImportacoes({ alto, empresaId, abrir, comecar }) 
   });
   const abrirMarcado = () => { const l = c.recordNavRows.find((/** @type {any} */ x) => x.id === c.chrome.selectedIds[0]) ?? c.recordNavRows[0]; if (l) abrir(l.id); return Boolean(l); };
   return (
+    <>
     <CadastroBase1Screen
       workspaceTitle="MAK Studio" searchPlaceholder={buscar} formId="mak-importacoes" createLabel={novo} createText={novo} columnsForCardsToolbar={IMPORTACOES_COLUNAS}
       controller={{ ...c, saving: false, handleEdit: (/** @type {any} */ l) => abrir(l.id), handleEditSelected: abrirMarcado, onViewModeChange: (/** @type {string} */ m) => (m === "record" ? void abrirMarcado() : c.onViewModeChange(m)) }}
       listErrorMessage={fraseDaRecusa(c.listaQueryError, t("importer.naoCarregou", "Não foi possível carregar as importações. Confira a internet e tente de novo."))}
-      recordForm={null} showDelete={false} showDuplicate={false} onCreate={comecar} deleteDialog={{ title: "", descriptionOne: "", descriptionMany: () => "" }}
+      recordForm={null} showDelete={false} showDuplicate={false} additionalMoreActions={[{ key: "modelos", label: t("importer.modelos", "Modelos de planilha"), simbolo: sfDaAcao("camposDaLista"), onSelect: () => setModelos(true) }]} onCreate={comecar} deleteDialog={{ title: "", descriptionOne: "", descriptionMany: () => "" }}
       contagemNomes={{ um: t("importer.importacaoMinusculo", "importação"), varios: t("importer.importacoesMinusculo", "importações") }} listBanner={alto}
       listSlot={(
         <CadastroBase1Grade
@@ -89,5 +93,7 @@ export default function ListaDeImportacoes({ alto, empresaId, abrir, comecar }) 
         />
       )}
     />
+    {modelos ? <JanelaDeModelos empresaId={empresaId} aoFechar={() => setModelos(false)} /> : null}
+    </>
   );
 }

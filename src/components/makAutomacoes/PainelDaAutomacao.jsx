@@ -15,11 +15,27 @@ export const linhasDoResumo = (doc, existe) => {
   return resumirAutomacao(p.doc, p.existe).slice(1).map((l, i) => (i === 0 && doc.quando ? { ...l, valor: quandoEmPalavras(doc.quando, existe.fatos) } : l));
 };
 
-/** O que a simulação achou, em uma ou duas linhas. @param {any} s @returns {string[]} */
-export const simulacaoEmFrases = (s) => [
-  ...(s.agora ? [!s.agora.total ? t("automation.acharaNada", "Se rodasse agora, não acharia nada.") : t("automation.achariaCasos", { one: "Se rodasse agora, acharia {{count}} caso.", other: "Se rodasse agora, acharia {{count}} casos." }, { count: s.agora.total })] : []),
-  ...(s.historico ? [!s.historico.avisos ? t("automation.nadaNosUltimosDias", "Nos últimos {{dias}} dias, não teria avisado.", { dias: s.historico.dias }) : t("automation.teriaAvisado", { one: "Nos últimos {{dias}} dias, teria avisado {{count}} vez.", other: "Nos últimos {{dias}} dias, teria avisado {{count}} vezes." }, { count: s.historico.avisos, dias: s.historico.dias })] : []),
-];
+/** @param {number} n */
+const vezes = (n) => t("automation.nVezes", { one: "{{count}} vez", other: "{{count}} vezes" }, { count: n });
+/**
+ * O que a simulação achou, em uma ou duas linhas. Por acontecimento, o "agora" de quem só olha o que acabou de acontecer são os casos
+ * dos últimos dias; e quem olha outros dados não tem como saber o que teria avisado: diz quantas vezes teria rodado.
+ * @param {any} s @param {any} doc @returns {string[]}
+ */
+export const simulacaoEmFrases = (s, doc) => {
+  const porFato = doc.quando?.tipo === "fato";
+  const doFato = porFato && (!doc.olhar || doc.olhar.so_do_fato === true);
+  const avisa = doc.entao.some((/** @type {any} */ a) => a.tipo === "avisar");
+  const { agora, historico: h } = s;
+  const dias = h?.dias;
+  const total = agora?.total ?? 0;
+  return [
+    ...(!agora ? [] : doFato && h ? [total ? t("automation.casosNosDias", { one: "Nos últimos {{dias}} dias, houve {{count}} caso.", other: "Nos últimos {{dias}} dias, houve {{count}} casos." }, { count: total, dias }) : t("automation.nenhumCasoNosDias", "Nos últimos {{dias}} dias, nenhum caso.", { dias })]
+      : [total ? t("automation.achariaCasos", { one: "Se rodasse agora, acharia {{count}} caso.", other: "Se rodasse agora, acharia {{count}} casos." }, { count: total }) : t("automation.acharaNada", "Se rodasse agora, não acharia nada.")]),
+    ...(!h ? [] : porFato && (!doFato || !avisa) ? [h.fatos ? t("automation.teriaRodado", "Nos últimos {{dias}} dias, teria rodado {{vezes}}.", { dias, vezes: h.cortado ? t("automation.maisDeVezes", "mais de {{vezes}}", { vezes: vezes(h.fatos) }) : vezes(h.fatos) }) : t("automation.naoTeriaRodado", "Nos últimos {{dias}} dias, não teria rodado.", { dias })]
+      : !avisa ? [] : [h.avisos ? t("automation.teriaAvisado", { one: "Nos últimos {{dias}} dias, teria avisado {{count}} vez.", other: "Nos últimos {{dias}} dias, teria avisado {{count}} vezes." }, { count: h.avisos, dias }) : t("automation.nadaNosUltimosDias", "Nos últimos {{dias}} dias, não teria avisado.", { dias })]),
+  ];
+};
 
 /** O que ela faz, o que falta e o que a simulação achou. @param {{ mesa: import("./useMesaDaAutomacao").MesaDaAutomacao }} props */
 export default function PainelDaAutomacao({ mesa }) {
@@ -38,7 +54,7 @@ export default function PainelDaAutomacao({ mesa }) {
         {!simulacao ? <Nota>{t("automation.toqueEmSimular", "Toque em Simular para ver o que ela acharia agora. Nada é enviado nem gravado.")}</Nota> : (
           <>
             {simulacao.antiga ? <Nota>{t("automation.mudouDepois", "Você mudou a automação depois desta simulação. Toque em Simular de novo.")}</Nota> : null}
-            {simulacaoEmFrases(simulacao).map((f, i) => <p key={f} className={i ? "mk-studio__nota" : "mk-aut__achado"}>{f}</p>)}
+            {simulacaoEmFrases(simulacao, doc).map((f, i) => <p key={f} className={i ? "mk-studio__nota" : "mk-aut__achado"}>{f}</p>)}
             {simulacao.avisos.map((/** @type {string} */ a) => <Nota key={a}>{a.charAt(0).toUpperCase() + a.slice(1)}.</Nota>)}
             {simulacao.agora?.aviso ? (
               <>

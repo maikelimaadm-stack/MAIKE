@@ -14,7 +14,15 @@ export const situacaoDo = (d) => {
 /** @param {string} id @param {any} c o que o servidor diz dele @param {SituacaoDoRelatorio} situacao @returns {LinhaDoRelatorio} */
 const linha = (id, c, situacao) => ({ id, nome: c.nome, descricao: c.descricao ?? '', fonte: c.fonte ?? null, periodo: c.periodo ?? null, comparar: c.comparar ?? null, situacao, motivo: c.abre ? null : c.motivo ?? null, painel: c.painel ?? null });
 /** O que aparece no painel desta lista de dados: o que ela guardou e o que vale para todos. @param {readonly LinhaDoRelatorio[]} linhas @param {string} fonte */
-export const doPainel = (linhas, fonte) => linhas.filter((l) => l.painel && l.fonte === fonte && !l.motivo && ['so_eu', 'todos'].includes(l.situacao));
+export const doPainel = (linhas, fonte) => {
+  const daqui = linhas.filter((l) => l.painel && l.fonte === fonte && !l.motivo && ['so_eu', 'todos'].includes(l.situacao));
+  // Publicado, o que ela guardou continua com ela: no painel aparece um só, o dela.
+  const dela = new Set(daqui.filter((l) => l.situacao === 'so_eu').map((l) => nomeIgual(l.nome)));
+  return daqui.filter((l) => l.situacao === 'so_eu' || !dela.has(nomeIgual(l.nome)));
+};
+const nomeIgual = (/** @type {unknown} */ n) => String(n ?? '').trim().toLocaleLowerCase('pt-BR');
+/** O de todos com o mesmo nome e os mesmos dados. @param {readonly LinhaDoRelatorio[]} linhas @param {any} doc @returns {LinhaDoRelatorio|null} */
+export const oDeTodosIgual = (linhas, doc) => linhas.find((l) => l.situacao === 'todos' && l.fonte === (doc?.fonte ?? null) && nomeIgual(l.nome) === nomeIgual(doc?.nome)) ?? null;
 
 /** @param {{ publicados: any[], meus: any[], montados?: any[] }} r @returns {LinhaDoRelatorio[]} */
 export const linhasDosRelatorios = ({ publicados, meus, montados = [] }) => {

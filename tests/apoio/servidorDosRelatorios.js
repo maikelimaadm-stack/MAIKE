@@ -82,7 +82,7 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
     meus.set(qual, { id: qual, documento });
     return { id: qual, nome: documento.nome, documento };
   };
-  const definicaoDe = (/** @type {string} */ id) => ({ nome: existe.indicadores[id].nome, modulo: id.split('.')[0], descricao: `Conta de teste de ${existe.indicadores[id].nome}.`, exportavel: exportavel(id) });
+  const definicaoDe = (/** @type {string} */ id) => ({ nome: existe.indicadores[id].nome, modulo: id.split('.')[0], descricao: `Conta de teste de ${existe.indicadores[id].nome}.`, exportavel: exportavel(id), periodo_padrao: existe.indicadores[id]?.com_periodo === false ? null : { tipo: 'ultimos_dias', dias: 90 }, recortes: id.startsWith('patrimonio.') ? [{ campo: 'bem_id', cadastro: 'bem_patrimonial' }] : [] });
 
   /** @type {Array<[string, RegExp, (id: string, corpo: any, q: URLSearchParams) => Promise<any>]>} */
   const rotas = [
@@ -96,6 +96,7 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
     ['GET', /^\/plataforma\/indicadores$/, async () => ({ indicadores: Object.keys(existe.indicadores).map((id) => ({ id, ...definicaoDe(id) })) })],
     ['GET', /^\/plataforma\/indicadores\/valores$/, async (_id, _c, q) => ({ indicadores: String(q.get('ids')).split(',').map((id) => indicador(id, q.get('comparar'))) })],
     ['GET', /^\/studio\/definicoes\/(rel_[^/]+)$/, (id) => defs.abrir(EU, id)],
+    ['GET', /^\/studio\/definicoes\/(rel_[^/]+)\/comparar$/, (id, _c, q) => defs.comparar(EU, { id, de: Number(q.get('de')) })],
     ['POST', /^\/studio\/definicoes$/, (_id, c) => defs.criar(EU, c)],
     ['PUT', /^\/studio\/definicoes\/(rel_[^/]+)\/rascunho$/, (id, c) => defs.trocarRascunho(EU, { ...c, id })],
     ['POST', /^\/studio\/definicoes\/(rel_[^/]+)\/publicar$/, publicar],

@@ -26,12 +26,12 @@ const useResultado = (empresaId, pedido) => useQuery({
 
 /** Os números do período, com quanto mudaram. @param {{ empresaId: string, pedido: any }} props */
 function Numeros({ empresaId, pedido }) {
-  const { data: r, error } = useResultado(empresaId, pedido);
-  if (error && !r) return <div className="mk-studio__cartao" role="alert"><Nota>{fraseDaRecusa(error, semInternet())}</Nota></div>;
+  const { data: r, error, refetch, isPlaceholderData: antigo } = useResultado(empresaId, pedido);
+  if (error && !r) return <div className="mk-studio__cartao" role="alert"><Nota>{fraseDaRecusa(error, semInternet())}</Nota><Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void refetch()} /></div>;
   const [linha] = r?.linhas ?? [];
   const contas = pedido.documento.colunas.filter((/** @type {any} */ c) => c.variacao === undefined);
   return (
-    <ul className="mk-rel__indicadores" data-testid="painel-numeros" aria-busy={!r}>
+    <ul className="mk-rel__indicadores" data-testid="painel-numeros" aria-busy={!r || antigo}>
       {contas.map((/** @type {any} */ c) => {
         const coluna = r?.colunas.find((/** @type {any} */ x) => x.id === c.id);
         return (
@@ -46,9 +46,9 @@ function Numeros({ empresaId, pedido }) {
 }
 /** @param {{ empresaId: string, cartao: CartaoDoPainel, periodo: any, ajustar?: (c: CartaoDoPainel) => void }} props */
 function Cartao({ empresaId, cartao, periodo, ajustar }) {
-  const { data: r, error, refetch } = useResultado(empresaId, pedidoDoCartao(cartao, periodo));
+  const { data: r, error, refetch, isPlaceholderData: antigo } = useResultado(empresaId, pedidoDoCartao(cartao, periodo));
   return (
-    <section className="mk-pnl__cartao" data-testid="painel-cartao" aria-label={cartao.titulo} aria-busy={!r && !error}>
+    <section className="mk-pnl__cartao" data-testid="painel-cartao" aria-label={cartao.titulo} aria-busy={antigo || (!r && !error)}>
       {ajustar ? <button type="button" className="tb-btn tb-btn-icon mk-pnl__ajustar" aria-label={t("reports.ajustarNome", "Ajustar {{nome}}", { nome: cartao.titulo })} title={t("reports.ajustar", "Ajustar")} onClick={() => ajustar(cartao)}><Editar className="h-4 w-4" aria-hidden /></button> : null}
       {r?.grafico ? <GraficoDoRelatorio grafico={r.grafico} colunas={r.colunas} titulo={cartao.titulo} /> : (
         <div className="mk-graf">
@@ -71,9 +71,10 @@ export default function PainelDaFonte({ fonte, empresaId, alto = null, ajustar }
   const montador = useMontadorDoRelatorio();
   const lista = useQuery({ queryKey: [CHAVE_DOS_RELATORIOS, "linhas", empresaId], queryFn: () => listarRelatorios(empresaId) });
   const existe = montador.data?.existe;
-  if (!existe) return <div className="mk-studio__cartao" role="status"><Nota>{montador.error ? fraseDaRecusa(montador.error, semInternet()) : t("common.carregando", "Carregando…")}</Nota></div>;
+  if (!existe) return <div className="mk-studio__cartao" role="status"><Nota>{montador.error ? fraseDaRecusa(montador.error, semInternet()) : t("common.carregando", "Carregando…")}</Nota>{montador.error ? <Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void montador.refetch()} /> : null}</div>;
   const pronto = painelPronto(fonte, existe);
-  if (!pronto) return <div className="mk-studio__cartao" data-testid="painel-sem-dados"><Nota>{t("reports.painelForaDoAlcance", "Estes dados não estão disponíveis para você.")}</Nota></div>;
+  // A escolha de outra lista continua no alto: é a saída daqui.
+  if (!pronto) return <div className="mk-pnl">{alto ? <div className="mk-rel__pilulas">{alto}</div> : null}<div className="mk-studio__cartao" data-testid="painel-sem-dados"><Nota>{t("reports.painelForaDoAlcance", "Estes dados não estão disponíveis para você.")}</Nota></div></div>;
   // Sem a lista dos relatórios, os prontos ainda servem; esperar por ela evita trocar um cartão pelo outro na frente da pessoa.
   const cartoes = lista.isPending ? [] : cartoesDoPainel(doPainel(lista.data ?? [], fonte), pronto.graficos);
   return (

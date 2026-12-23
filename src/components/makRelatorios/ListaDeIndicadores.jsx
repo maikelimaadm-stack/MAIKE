@@ -1,19 +1,19 @@
 import React, { useCallback, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import B1Janela from "@/components/cadastro/base1/B1Janela";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
 import { FiltrosDaTelaContext } from "@/components/cadastro/base1/FiltrosRapidos";
 import { exportCadastroCsv } from "@/components/cadastro/base1/cadastroExportCsv";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { useCelular } from "@/components/common/MobileSheet";
-import { Resumo } from "@/components/makAutomacoes/PecasDaAutomacao";
-import { COMPARACOES, Variacao, opcoesDePeriodo } from "./PecasDoRelatorio";
+import JanelaDoIndicador from "./JanelaDoIndicador";
+import { COMPARACOES, Variacao, escolhaDoPeriodo, escolhasDePeriodo } from "./PecasDoRelatorio";
 import { CHAVE_DOS_RELATORIOS } from "./useMesaDoRelatorio";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { periodoDoTipo } from "@/domain/makRelatorios/editor";
-import { nomeDaArea, nomeDaComparacao, periodoNaTela } from "@/domain/makRelatorios/palavras";
-import { avisosDoIndicador, indicadorNaTela, porcento } from "@/domain/makRelatorios/valores";
+import { periodoDoIndicador, valorDoIndicador, variacaoDe } from "@/domain/makRelatorios/indicador";
+import { nomeDaComparacao, periodoNaTela } from "@/domain/makRelatorios/palavras";
+import { avisosDoIndicador } from "@/domain/makRelatorios/valores";
 import { fraseDaRecusa, indicadoresDaFazenda } from "@/services/makRelatoriosService";
 import { ICONE_DO_STATUS } from "@/lib/icones/iconesDoSistema";
 import { hojeNoFuso } from "@/lib/diaCivil";
@@ -25,27 +25,16 @@ export const INDICADORES_COLUNAS = [
   { id: "nome", get label() { return t("reports.indicador", "Indicador"); }, default: true, sortable: true, width: 260 },
   { id: "area", get label() { return t("reports.area", "Área"); }, default: true, sortable: true, width: 140 },
   { id: "valor", get label() { return t("reports.valor", "Valor"); }, default: true, sortable: false, align: "right", width: 150, filterKind: /** @type {const} */ ("num") },
+  { id: "periodo", get label() { return t("automation.periodo", "Período"); }, default: true, sortable: true, width: 170 },
   { id: "antes", get label() { return t("reports.contaAntes", "Antes"); }, default: true, sortable: false, align: "right", width: 150, filterKind: /** @type {const} */ ("num") },
   { id: "variacao", get label() { return t("reports.contaVariacao", "Variação"); }, default: true, sortable: true, align: "right", width: 120, filterKind: /** @type {const} */ ("num") },
 ];
 const FILTROS = ["area"];
-const PADRAO = "mes_ate_hoje";
+/** Cada um no período dele: a natalidade é de doze meses, e no dia 3 a deste mês não diz nada. */
+const PADRAO = "de_cada_um";
 const NAO = "nao";
 const nada = () => {};
 const Atencao = ICONE_DO_STATUS.erro.web;
-const variacaoDe = (/** @type {any} */ i) => i.comparacao?.variacao_percentual ?? null;
-
-/** @param {any} i @param {string} coluna */
-export function valorDoIndicador(i, coluna) {
-  switch (coluna) {
-    case "nome": return i.nome;
-    case "area": return nomeDaArea(i.modulo);
-    case "valor": return indicadorNaTela(i);
-    case "antes": return i.comparacao ? indicadorNaTela(i, i.comparacao.valor) : "";
-    case "variacao": return variacaoDe(i) === null ? "" : porcento(String(variacaoDe(i)), true);
-    default: return "";
-  }
-}
 /** O valor, com o sinal de atenção quando há algo a saber; o texto inteiro está na janela. @param {{ i: any }} props */
 const Valor = ({ i }) => {
   const avisos = avisosDoIndicador(i).join(" ");
@@ -56,7 +45,7 @@ const celula = (i, coluna) => (coluna === "variacao" && variacaoDe(i) !== null ?
 /** O arquivo leva só o que ela pode exportar, como nos relatórios. @param {any} i */
 const podeSair = (i) => i.exportavel !== false;
 /** O que não acumula no período mostra o que há agora. @param {any} i */
-const detalhe = (i) => (!i.periodo ? t("reports.situacaoDeAgora", "Situação de agora") : valorDoIndicador(i, "antes") ? t("reports.antesValor", "Antes: {{valor}}", { valor: valorDoIndicador(i, "antes") }) : nomeDaArea(i.modulo));
+const detalhe = (i) => [periodoDoIndicador(i), i.periodo && valorDoIndicador(i, "antes") ? t("reports.antesValor", "Antes: {{valor}}", { valor: valorDoIndicador(i, "antes") }) : ""].filter(Boolean).join(" · ");
 /** @param {any} i */
 const LinhaCelular = (i) => (
   <div className="ds-linha__conteudo" data-testid="studio-linha-celular">
@@ -70,15 +59,15 @@ const comparar = (/** @type {any} */ a, /** @type {any} */ b, /** @type {string}
 export default function ListaDeIndicadores({ alto, empresaId }) {
   const cliente = useQueryClient();
   const celular = useCelular();
-  const [periodo, setPeriodo] = useState(/** @type {any} */ ({ tipo: PADRAO }));
+  const [periodo, setPeriodo] = useState(/** @type {any} */ (null));
   const [comparacao, setComparacao] = useState(/** @type {string} */ (COMPARACOES[0]));
   const [aberto, setAberto] = useState(/** @type {any} */ (null));
   const buscar = t("reports.buscarIndicadores", "Buscar indicadores…");
-  const invertido = periodo.tipo === "intervalo" && periodo.de > periodo.ate;
+  const invertido = periodo?.tipo === "intervalo" && periodo.de > periodo.ate;
   const chave = JSON.stringify([periodo, comparacao]);
   const fetchPage = useCallback(async (/** @type {{ limit: number, q?: string }} */ { limit, q }) => {
     const [per, comp] = JSON.parse(chave);
-    const linhas = await cliente.fetchQuery({ queryKey: [CHAVE_DOS_RELATORIOS, "indicadores", empresaId, chave], queryFn: () => indicadoresDaFazenda(empresaId, per, comp === NAO ? null : comp), staleTime: 60_000 });
+    const linhas = await cliente.fetchQuery({ queryKey: [CHAVE_DOS_RELATORIOS, "indicadores", empresaId, chave], queryFn: async () => (await indicadoresDaFazenda(empresaId, per, comp === NAO ? null : comp)).map((i) => ({ ...i, escolhido: per })), staleTime: 60_000 });
     const termo = semAcento(q ?? "");
     const items = linhas.filter((i) => semAcento(i.nome).includes(termo));
     return { items, next_cursor: null, has_more: false, total: items.length, limit };
@@ -98,8 +87,8 @@ export default function ListaDeIndicadores({ alto, empresaId }) {
     if (fora) await avisar(t("reports.exportado", "Arquivo pronto"), t("reports.indicadoresForaDoArquivo", { one: "{{count}} indicador ficou de fora: você pode ver, mas não exportar.", other: "{{count}} indicadores ficaram de fora: você pode ver, mas não exportar." }, { count: fora }));
   };
   const filtros = useMemo(() => /** @type {any[]} */ ([
-    { id: "periodo", rotulo: t("automation.periodo", "Período"), nome: t("reports.escolherPeriodo", "Escolher o período"), opcoes: opcoesDePeriodo(periodo), valor: periodo.tipo, padrao: PADRAO, onChange: (/** @type {string} */ v) => setPeriodo(periodoDoTipo(v, periodo, hojeNoFuso(undefined))) },
-    ...(periodo.tipo === "intervalo" ? [{ id: "datas", tipo: "periodo", rotulo: t("reports.datas", "Datas"), nome: t("reports.escolherDatas", "Escolher as datas"), de: periodo.de, ate: periodo.ate, testId: "indicadores-datas", onChange: (/** @type {{ de: string, ate: string }} */ { de, ate }) => setPeriodo(de && ate ? { tipo: "intervalo", de, ate } : { tipo: PADRAO }) }] : []),
+    { id: "periodo", rotulo: t("automation.periodo", "Período"), nome: t("reports.escolherPeriodo", "Escolher o período"), opcoes: [{ value: PADRAO, label: t("reports.oDeCadaUm", "O de cada um") }, ...escolhasDePeriodo(periodo)], valor: escolhaDoPeriodo(periodo) || PADRAO, padrao: PADRAO, onChange: (/** @type {string} */ v) => setPeriodo(v === PADRAO ? null : periodoDoTipo(v, periodo, hojeNoFuso(undefined))) },
+    ...(periodo?.tipo === "intervalo" ? [{ id: "datas", tipo: "periodo", rotulo: t("reports.datas", "Datas"), nome: t("reports.escolherDatas", "Escolher as datas"), de: periodo.de, ate: periodo.ate, testId: "indicadores-datas", onChange: (/** @type {{ de: string, ate: string }} */ { de, ate }) => setPeriodo(de && ate ? { tipo: "intervalo", de, ate } : null) }] : []),
     { id: "comparar", rotulo: t("reports.compararCom", "Comparar com"), nome: t("reports.compararCom", "Comparar com"), opcoes: [...COMPARACOES.map((x) => ({ value: x, label: nomeDaComparacao(x) })), { value: NAO, label: nomeDaComparacao(null) }], valor: comparacao, padrao: COMPARACOES[0], onChange: setComparacao },
   ]), [periodo, comparacao]);
   return (
@@ -109,7 +98,7 @@ export default function ListaDeIndicadores({ alto, empresaId }) {
         controller={{ ...c, saving: false, handleEdit: setAberto, handleEditSelected: abrirMarcado, onViewModeChange: (/** @type {string} */ m) => (m === "record" ? void abrirMarcado() : c.onViewModeChange(m)) }}
         listErrorMessage={fraseDaRecusa(c.listaQueryError, invertido ? t("reports.periodoInvertido", "O fim vem antes do começo.") : t("reports.indicadoresNaoCarregaram", "Não foi possível carregar os indicadores. Confira a internet e tente de novo."))}
         recordForm={null} onExportCsv={() => void exportar()} showCreate={false} showEdit={false} showDelete={false} showDuplicate={false} deleteDialog={{ title: "", descriptionOne: "", descriptionMany: () => "" }}
-        contagemNomes={{ um: t("reports.indicadorMinusculo", "indicador"), varios: t("reports.indicadoresMinusculo", "indicadores") }} listBanner={alto([periodoNaTela(periodo), comparacao === NAO ? "" : t("reports.comparandoCom", "comparando com: {{qual}}", { qual: nomeDaComparacao(comparacao).toLowerCase() })].filter(Boolean).join(", "))}
+        contagemNomes={{ um: t("reports.indicadorMinusculo", "indicador"), varios: t("reports.indicadoresMinusculo", "indicadores") }} listBanner={alto([periodo ? periodoNaTela(periodo) : t("reports.cadaUmNoSeu", "cada um no período dele"), comparacao === NAO ? "" : t("reports.comparandoCom", "comparando com: {{qual}}", { qual: nomeDaComparacao(comparacao).toLowerCase() })].filter(Boolean).join(", "))}
         listSlot={(
           <CadastroBase1Grade
             rows={c.visibleRows} columns={INDICADORES_COLUNAS} storageKey="colunas_mak_indicadores" droppableId="colunas-mak-indicadores" getFieldValue={valorDoIndicador} renderCell={celula}
@@ -120,17 +109,7 @@ export default function ListaDeIndicadores({ alto, empresaId }) {
           />
         )}
       />
-      {aberto ? (
-        <B1Janela aberto onFechar={() => setAberto(null)} titulo={aberto.nome} testId="indicador-janela">
-          <Resumo linhas={[
-            { rotulo: t("reports.valor", "Valor"), valor: valorDoIndicador(aberto, "valor") || t("reports.semValor", "Sem dados") },
-            ...(aberto.periodo ? [{ rotulo: t("automation.periodo", "Período"), valor: periodoNaTela(periodo) }] : [{ rotulo: t("automation.periodo", "Período"), valor: t("reports.situacaoDeAgora", "Situação de agora") }]),
-            ...(valorDoIndicador(aberto, "antes") ? [{ rotulo: t("reports.contaAntes", "Antes"), valor: [valorDoIndicador(aberto, "antes"), valorDoIndicador(aberto, "variacao")].filter(Boolean).join(" · ") }] : []),
-            ...(avisosDoIndicador(aberto).length ? [{ rotulo: t("reports.atencao", "Atenção"), valor: avisosDoIndicador(aberto).join(" ") }] : []),
-            { rotulo: t("reports.comoSeCalcula", "Como se calcula"), valor: String(aberto.descricao ?? "") },
-          ]} />
-        </B1Janela>
-      ) : null}
+      {aberto ? <JanelaDoIndicador indicador={aberto} empresaId={empresaId} comparar={comparacao === NAO ? null : comparacao} aoFechar={() => setAberto(null)} /> : null}
     </FiltrosDaTelaContext.Provider>
   );
 }

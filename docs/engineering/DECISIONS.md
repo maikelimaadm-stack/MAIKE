@@ -17802,3 +17802,29 @@ Sem migração.
 - **De fora:** a compra de animais e a leitura de cocho, que ainda não têm fato próprio; a tarefa concluída, cuja trilha não a separa de outra mudança.
 - **Reversão:** reverter o commit. Regra publicada com um fato novo para de rodar e avisa quem cuida dela.
 - **Testes:** `automacoesDoRebanho`, contra PostgreSQL e pelas rotas do Mapa Geral.
+
+## D-PROD-807 — Simulação, indicadores, painéis e versões: o que a segunda revisão achou
+
+**Data:** 2026-12-23 · **Tipo:** tela, sem migração · **Base:** D-PROD-734, 737, 738 e 800
+
+- **A simulação diz o que sabe:** por acontecimento, quem olha outros dados ou só deixa pronto lê quantas vezes teria rodado, e não "não teria avisado"; quem olha só o que acabou de acontecer lê os casos dos últimos dias, e não "se rodasse agora".
+- **Cada indicador no período dele:** a lista abre assim (natalidade em doze meses, litros por hora em noventa dias), e uma coluna diz o período. Escolher um período vale para todos. "Últimos dias" já vem com quantos. Na janela, dá para ver o de uma máquina, de um produto ou de um depósito só, onde a conta permite; com o produto escolhido, só os depósitos que têm aquele produto.
+- **Painel:** o guardado e o publicado com o mesmo nome aparecem uma vez, o da pessoa. O que olha para a frente, ou entre duas datas, fica no período dele, escrito no título. Enquanto refaz as contas, o número antigo aparece apagado. Erro tem "Tentar novamente", e a escolha da lista continua no alto.
+- **Publicar de novo o que é só dela** oferece trocar o de todos com o mesmo nome e os mesmos dados, como versão nova. Desligado, ficam os dois.
+- **A hora é a da fazenda** na lista, no histórico e nas versões das automações e dos relatórios.
+- **Histórico:** sem a lista carregada, não diz mais que nunca rodou; com cem, diz que há mais.
+- **Quem só vê** não ganha Voltar, Tirar de uso nem Arquivar (R10: o servidor já recusava).
+- **Reversão:** reverter o commit. **Testes:** `makSegundaRevisaoD807` e `makRelatoriosTelaD738`.
+- **Rebanho e Financeiro na tela (D-PROD-808):** os nomes dos fatos novos nos três idiomas, duas automações prontas (morte no rebanho, pagamento grande) e um relatório pronto (mortes por causa).
+
+## D-PROD-809 — De um só, e o que mudou desde uma versão
+
+**Data:** 2026-12-23 · **Tipo:** tela, sem migração · **Base:** D-PROD-731, 732, 738 e 807
+
+- **"Só de um":** a automação e o relatório ganham o que o indicador já tinha: escolher uma máquina, um produto ou um depósito na lista. Vai no recorte que o servidor já aceitava, e só aparece onde a lista ou o indicador se separa por isso.
+- **Depósito com produto escolhido** lista só os que têm aquele produto, mesmo com saldo zero; trocar o produto tira o depósito que não o tem.
+- **Guarda-se o código, mostra-se o nome,** lido da lista do cadastro. Quem não vê o cadastro lê "O escolhido antes", e pode tirar.
+- **As listas são as de quem só vê o estoque:** produto e depósito vêm da consulta, e não das telas de lançar, que pediriam permissão de entrada ou de saída.
+- **A escolha não se perde** ao trocar o gatilho da automação, quando a lista continua a mesma.
+- **O que mudou:** nas versões de automações e relatórios, ver o que mudou desde uma delas até o rascunho, como nos módulos.
+- **Reversão:** reverter o commit; definição com recorte continua valendo.

@@ -13,7 +13,7 @@ export default function JanelaDePublicar({ mesa, empresaId, ligada, aoFechar, ao
   const empresas = useQuery({ queryKey: ["empresas"], queryFn: () => listEmpresas(), staleTime: 5 * 60 * 1000 });
   const fazenda = empresas.data?.find((/** @type {any} */ e) => e.id === empresaId)?.nome ?? "";
   const { doc, existe, simulacao, ocupada } = mesa;
-  const achou = simulacao && !simulacao.antiga ? simulacaoEmFrases(simulacao) : [];
+  const achou = simulacao && !simulacao.antiga ? simulacaoEmFrases(simulacao, doc) : [];
   const nota = fazenda ? t("automation.fazendaAPartirDeAgora", "{{fazenda}}, a partir de agora", { fazenda }) : t("automation.aPartirDeAgora", "A partir de agora");
   return (
     <B1Janela

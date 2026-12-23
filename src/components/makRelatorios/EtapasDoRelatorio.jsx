@@ -14,6 +14,7 @@ import { useCondicoes } from "@/components/makAutomacoes/Condicoes";
 import { Campos, Escolha, Etapa } from "@/components/makAutomacoes/PecasDaAutomacao";
 import JanelaDaConta from "./JanelaDaConta";
 import { COMPARACOES, DatasDoPeriodo, Marca, opcoesDePeriodo } from "./PecasDoRelatorio";
+import SoDeUm, { separaPor } from "./SoDeUm";
 import { QUANTOS, REGISTRO, agruparPor, camposDeColuna, camposDeGrupo, colunasDoGrafico, contasDa, contasQueSaem, daParaComparar, desenharColunas, escolherDados, fonteDo, grupoNovo, gruposVistos, incluirColuna, indicadoresQueCabem, mostrarTotal, moverColuna, mudarPeriodo, opcoesDeDados, opcoesDeOrdem, periodoDo, periodoDoTipo, renomearColuna, tirarColuna, totalDo, trocarConta, trocarGrafico, umaCorPorColuna, verColuna } from "@/domain/makRelatorios/editor";
 import { CONTA_PROPRIA, lerConta, operacoesPossiveis, partesPossiveis } from "@/domain/makRelatorios/conta";
 import { comData } from "@/domain/makStudio/documento";
@@ -51,7 +52,10 @@ export function EtapaDados({ mesa }) {
   const comDatas = periodo.datas.length > 0;
   const comDias = comDatas && (tipo === "ultimos_dias" || tipo === "proximos_dias");
   const { naGrade, depois, janela } = useCondicoes({ condicao: doc.se, campos, onChange: (condicao) => mudar([{ op: "definir_condicao", condicao }]), testId: "relatorio-condicao" });
-  const recortes = Object.keys(doc.recorte ?? {});
+  const recorte = doc.recorte ?? {};
+  const aceitos = separaPor((fonteDo(doc, existe)?.campos ?? []).filter((/** @type {any} */ c) => c.cadastro).map((/** @type {any} */ c) => c.id));
+  // O que foi montado na conversa por outro cadastro só dá para ver e tirar.
+  const recortes = Object.keys(recorte).filter((k) => !separaPor([k]).length);
   const soDe = recortes.length ? <div className="mk-rel__grupos">{recortes.map((k) => <Marca key={k} nome={t("reports.soDeUm", "Só de um: {{nome}}", { nome: String(campos.find((c) => c.id === k)?.nome ?? k) })} tirar={() => mudar([{ op: "recortar", recorte: Object.fromEntries(Object.entries(doc.recorte).filter(([x]) => x !== k)) }])} />)}</div> : null;
   const fonte = fonteDo(doc, existe);
   const porPeriodo = (/** @type {any} */ p) => mudar(mudarPeriodo(doc, comData(fonte, p), doc.comparar));
@@ -69,6 +73,7 @@ export function EtapaDados({ mesa }) {
         {doc.periodo && daParaComparar(doc, existe) ? <Escolha label={t("reports.compararCom", "Comparar com")} value={doc.comparar ?? NENHUM} onChange={(v) => mudar(mudarPeriodo(doc, doc.periodo, v === NENHUM ? null : v))} span={4} options={[{ value: NENHUM, label: nomeDaComparacao(null) }, ...COMPARACOES.map((c) => ({ value: c, label: nomeDaComparacao(c) }))]} /> : null}
         {comDias ? <NumeroDaRegra label={t("automation.dias", "Dias")} valor={String(doc.periodo.dias ?? "")} span={4} onChange={(v) => { if (Number(v) > 0) porPeriodo({ ...doc.periodo, dias: Math.min(Number(v), 3660) }); }} /> : null}
         {comDatas && tipo === "intervalo" ? <DatasDoPeriodo periodo={doc.periodo} onChange={porPeriodo} span={4} /> : null}
+        {doc.fonte ? <SoDeUm key={doc.fonte} aceitos={aceitos} recorte={recorte} empresaId={mesa.empresaId} onChange={(r) => mudar([{ op: "recortar", recorte: r }])} testId="relatorio-so-de" span={4} /> : null}
         {naGrade}
       </Etapa>
       {janela}

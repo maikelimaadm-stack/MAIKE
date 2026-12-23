@@ -66,7 +66,9 @@ export const linhasDeFora = async (empresaId, id) => {
 };
 /** @param {string} empresaId @param {string} id @param {string} situacao @param {number} depois */
 export const linhasDaImportacao = (empresaId, id, situacao, depois) => porta.linhas(empresaId, id, { situacao, depois, limite: LINHAS_POR_PEDIDO });
-/** @param {string} empresaId @param {string} destino @returns {Promise<any[]>} */
+/** @param {string} empresaId @param {string} [destino] sem ele, os de todos os cadastros @returns {Promise<any[]>} */
 export const listarModelos = async (empresaId, destino) => (await porta.modelos(empresaId, destino)).modelos;
 /** @param {string} empresaId @param {string} id @param {string} nome */
 export const guardarModelo = (empresaId, id, nome) => porta.guardarModelo({ empresa_id: empresaId, importacao_id: id, nome });
+/** @param {string} empresaId @param {string} id */
+export const excluirModelo = (empresaId, id) => porta.excluirModelo(empresaId, id);

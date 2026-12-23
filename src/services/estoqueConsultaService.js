@@ -18,6 +18,7 @@ import {
 } from '@/apis/estoque-consulta';
 import { paginaVazia } from './gestaoCadastroComum.js';
 import { todasAsPaginas } from '@/lib/todasAsPaginas';
+import { semAcento } from '@/lib/estoqueConsultaRegras';
 
 /** Página padrão das listas. */
 export const POR_PAGINA_ESTOQUE = 100;
@@ -102,6 +103,20 @@ export const listarProdutosDoFiltro = async (empresaId) => {
   const itens = await todasAsPaginas((cursor) => listOpcoesProdutosEstoque({ empresa_id: empresaId, limit: 100, cursor: cursor ?? undefined }));
   // D-PROD-531: os depósitos com registro do produto (o filtro de depósito acompanha o de produto).
   return itens.map((p) => ({ id: String(p.id), nome: String(p.nome ?? ''), ...(Array.isArray(p.locais_estoque_ids) ? { locais_estoque_ids: p.locais_estoque_ids.map(String) } : {}) }));
+};
+
+/** Uma página dos produtos da fazenda, para quem só vê o estoque. @param {string} empresaId @param {{ q?: string, cursor?: string|null, limit?: number }} [p] */
+export const paginaDeProdutosDoEstoque = (empresaId, { q, cursor, limit } = {}) => listOpcoesProdutosEstoque({ empresa_id: empresaId, q: textoOuIndefinido(q), cursor: textoOuIndefinido(cursor), limit });
+/**
+ * Uma página dos depósitos, para quem só vê o estoque. Com um produto, só os que têm registro dele, mesmo com saldo zero (D-PROD-531).
+ * @param {string} empresaId @param {{ q?: string, cursor?: string|null, limit?: number }} [p] @param {string|null} [produtoId]
+ */
+export const paginaDeDepositosDoEstoque = async (empresaId, { q, cursor, limit } = {}, produtoId = null) => {
+  if (!produtoId) return listOpcoesLocaisEstoque({ q: textoOuIndefinido(q), cursor: textoOuIndefinido(cursor), limit });
+  const saldos = await todasAsPaginas((c) => listarSaldoEstoque(empresaId, { produtoId, somenteComSaldo: false, cursor: c }));
+  const nomes = new Map(saldos.map((s) => [String(s.local_estoque_id), String(s.local_estoque_nome ?? '')]));
+  const procura = semAcento(q ?? '');
+  return { itens: [...nomes].map(([id, nome]) => ({ id, nome })).filter((l) => semAcento(l.nome).includes(procura)), has_more: false, next_cursor: null };
 };
 
 /** Depósitos para o filtro (todos, por nome). */

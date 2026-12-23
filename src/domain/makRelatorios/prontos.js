@@ -46,6 +46,13 @@ export const PRONTOS = Object.freeze([
     ],
   },
   {
+    id: 'mortes-por-causa', get nome() { return t('reports.prontoMortes', 'Mortes por causa'); }, get descricao() { return t('reports.prontoMortesNota', 'O ano até hoje, por causa e categoria, com a mortalidade ao lado.'); },
+    alteracoes: () => [
+      ...dados('rebanho.acontecimentos', { tipo: 'ano_ate_hoje' }), { op: 'definir_condicao', condicao: { campo: 'tipo', op: 'igual', valor: 'MORTE' } }, { op: 'agrupar', grupos: [{ campo: 'causa' }, { campo: 'categoria_oficial' }] },
+      { op: 'definir_colunas', colunas: [soma('cabecas', t('reports.cabecas', 'Cabeças')), { id: 'parte', percentual: 'total_cabecas' }] }, { op: 'mostrar', subtotais: true }, maior('total_cabecas'), { op: 'escolher_indicadores', ids: ['rebanho.mortes', 'rebanho.mortalidade'] },
+    ],
+  },
+  {
     id: 'tarefas-por-responsavel', get nome() { return t('reports.prontoTarefas', 'Tarefas por responsável'); }, get descricao() { return t('reports.prontoTarefasNota', 'Quantas estão em cada situação.'); },
     alteracoes: () => [...dados('tarefas.lancamentos'), { op: 'agrupar', grupos: [{ campo: 'responsavel' }, { campo: 'situacao' }] }, { op: 'definir_colunas', colunas: [{ id: 'quantos', conta: 'contagem' }] }, { op: 'mostrar', subtotais: true }, maior('quantos')],
   },
