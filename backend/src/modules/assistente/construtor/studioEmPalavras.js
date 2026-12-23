@@ -1,5 +1,5 @@
 /**
- * MAK IA — o que foi montado no MAK Studio, escrito para a pessoa conferir antes de confirmar (D-PROD-762 e D-PROD-788). Puro.
+ * MAK IA — o que foi montado no MAK Studio, escrito para a pessoa conferir antes de confirmar (D-PROD-762 e D-PROD-810). Puro.
  *
  * A regra é uma: nada entra na definição sem aparecer no cartão, em palavras. O que não tem linha própria sai pela
  * comparação de versões do Studio ("muda a categoria").

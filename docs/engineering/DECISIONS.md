@@ -17211,11 +17211,11 @@ Sem migração.
 - **Reversão:** esvaziar `MAK_STUDIO_LIGADO_PARA`, ou reverter o commit. O que foi lançado continua no módulo.
 - **Testes:** `assistenteRegistrosStudio` (novo), do pedido ao lançamento gravado, com IA simulada; `assistenteFlutuante`, `makStudioConversa` e `makStudioPaginaD743`.
 
-## D-PROD-788 — A conversa do MAK IA monta tudo o que o MAK Studio aceita
+## D-PROD-810 — A conversa do MAK IA monta tudo o que o MAK Studio aceita
 
 **Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-762, D-PROD-780, D-PROD-781
 
-- **Contexto:** a definição já aceitava colunas, ordem, totais, agrupamento, partes do formulário, aprovação por condição, conta com "se", quem vê cada campo, dado copiado do cadastro e cor da opção, mas a IA não sabia que podia pedir, e o cartão não mostrava tudo. Relatório: [`MAK-IA-STUDIO-D788-REPORT.md`](./MAK-IA-STUDIO-D788-REPORT.md).
+- **Contexto:** a definição já aceitava colunas, ordem, totais, agrupamento, partes do formulário, aprovação por condição, conta com "se", quem vê cada campo, dado copiado do cadastro e cor da opção, mas a IA não sabia que podia pedir, e o cartão não mostrava tudo. Relatório: [`MAK-IA-STUDIO-D810-REPORT.md`](./MAK-IA-STUDIO-D810-REPORT.md).
 - **Decisão, nada entra sem aparecer:** cada propriedade da definição tem palavras próprias no cartão, ou sai pela comparação de versões do Studio. Há teste que percorre as propriedades e as operações de conta.
 - **Decisão, acertar o formato, nunca o sentido:** número solto, sinal no lugar do nome da operação, opção pelo nome, item sem id e coluna em texto são acertados. O que deixa dúvida volta à IA com o motivo, no lugar em que ela escreveu.
 - **Decisão, um passo a mais no contrato (`completar`):** o que só se acerta olhando a definição: juntar o pedaço da lista que veio com o que já existia (`null` tira), marcar no campo o filtro, a ordem ou o total que a lista usa, e tirar a aprovação sem tirar a confirmação. O que se grava são as alterações já completas, pela mesma lista fechada e a mesma rota da tela.

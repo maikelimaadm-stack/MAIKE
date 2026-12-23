@@ -1,5 +1,5 @@
 /**
- * MAK IA — a conversa monta no MAK Studio tudo o que a definição aceita (D-PROD-788). PostgreSQL real, rotas reais, HTTP
+ * MAK IA — a conversa monta no MAK Studio tudo o que a definição aceita (D-PROD-810). PostgreSQL real, rotas reais, HTTP
  * autenticado; a IA é FALSA (nenhuma chamada paga, nenhum tráfego externo).
  *
  * O que se prova: o que a IA escreve, com os deslizes dela, vira definição que publica; cada coisa aparece no cartão em

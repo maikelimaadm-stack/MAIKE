@@ -1,5 +1,5 @@
 /**
- * MAK IA — o jeito de escrever uma alteração do MAK Studio (D-PROD-788): o que se ensina à IA e o que se acerta do que ela
+ * MAK IA — o jeito de escrever uma alteração do MAK Studio (D-PROD-810): o que se ensina à IA e o que se acerta do que ela
  * escreve. Puro.
  *
  * A IA erra pouco no pedido e muito no formato: opção como texto solto, número no lugar de texto, campo sem a caixa em
