@@ -188,12 +188,13 @@ export const criarExecutorDosRegistros = (contexto, empresaId, { chamarRota, lan
 
     calcular_dados: async (/** @type {any} */ e) => {
       const { construtor: c } = relatorio;
-      const alteracoes = c.normalizar(e.alteracoes);
+      const ctx = await relatorio.ctxDe();
       // Nome não importa numa conta que não se guarda: sem ele, o relatório não abriria.
-      const feito = c.aplicar({ ...c.vazia(), nome: 'Conta' }, alteracoes);
+      const vazia = { ...c.vazia(), nome: 'Conta' };
+      const { alteracoes } = await c.completar(vazia, c.normalizar(e.alteracoes), null, ctx);
+      const feito = c.aplicar(vazia, alteracoes);
       const devolver = (/** @type {any[]} */ problemas) => ({ calculado: false, problemas: problemas.slice(0, 10), observacao: 'Corrija e mande a lista inteira de novo.' });
       if (feito.ok !== true) return devolver(feito.problemas);
-      const ctx = await relatorio.ctxDe();
       const { problemas } = await c.conferir(feito.definicao, ctx);
       if (problemas.length) return devolver(problemas);
       const r = await gerarRelatorio({ porta: portaMaike, pessoa: await portaMaike.pessoaComModulos(contexto, empresaId), empresaId, documento: feito.definicao, com_regional: true });

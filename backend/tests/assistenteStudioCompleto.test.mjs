@@ -250,6 +250,21 @@ describe('a conversa monta tudo o que o Studio aceita', () => {
     }
   });
 
+  test('a data que sai de outra: vencimento e fim da carência (D-PROD-816)', async () => {
+    const { acao, l } = await pedir([
+      { op: 'definir_dados', dados: { nome: 'Aplicações' } },
+      add({ tipo: 'data', rotulo: 'Aplicada em', obrigatorio: true }),
+      add({ tipo: 'inteiro', rotulo: 'Carência' }),
+      add({ tipo: 'data_calculada', rotulo: 'Liberado em', formula: { op: 'somar_dias', args: ['c_aplicada_em', 'c_carencia'] }, filtro: true }),
+      add({ tipo: 'data_calculada', rotulo: 'Avisar em', formula: { op: 'somar_dias', args: ['c_aplicada_em', -2] } }),
+      { op: 'definir_telas', telas: { listagem: { modo: 'calendario', calendario_por: 'c_liberado_em' } } },
+    ]);
+    assert.match(l['Liberado em'], /Aplicada em mais Carência dias/);
+    assert.match(l['Avisar em'], /Aplicada em menos 2 dias/);
+    await confirmar(acao);
+    assert.equal(conferirModulo((await ultima()).rascunho, { catalogo: CATALOGO_DO_MAIKE, existem: [], modulos: new Map() }).problemas.length, 0);
+  });
+
   test('campo, cadastro, tipo e grupo pelo nome, e condição com sinal, entram de primeira (D-PROD-832)', async () => {
     const { acao, l } = await pedir([
       { op: 'definir_nome', nome: 'Entregas de insumo' },

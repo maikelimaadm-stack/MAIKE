@@ -17612,6 +17612,21 @@ Sem migração.
 - **Prova:** `makStudioSaidaNoAr.test.mjs`, `makStudioDestinos.test.mjs`, `makStudioDestinosD813.test.jsx`, `assistenteConstrutorStudio.test.mjs`.
 - **Tamanho do app:** o JavaScript total foi a 2881 KB, somando as decisões 779 a 813, e o limite subiu de 2840 para 2960 de propósito. O que se baixa antes da primeira tela e o CSS continuam nos limites de antes: tudo do Studio só é baixado por quem o abre.
 
+## D-PROD-833 — O MAK IA lê inteiro o que pode usar, seja quantos controles a conta tiver
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-751, D-PROD-780, D-PROD-808, D-PROD-832
+
+- **O erro:** cada controle publicado põe na conversa uma lista de dados, três fatos ou mais e um lançamento. Com cinco controles, a resposta da automação passava do limite e era cortada no meio: sumiam as listas de dados, os operadores e o que não dá para fazer, e a IA montava sem ver. No módulo, isso acontecia perto de quarenta.
+- **Agora cabe sempre** (`oQueCabe.js`): primeiro o mesmo em menos letras, uma linha por item, com os três fatos de um controle juntos; depois saem os exemplos; por último as listas mais longas encolhem, e a resposta diz de qual veio quanto.
+- **O que não veio se acha:** `vocabulario_construcao` ganhou `procurar`, por parte do nome, sem acento nem plural. Com o id de uma definição, acha também os campos dela, por inteiro. O corte calado em sessenta itens saiu.
+- **Pelo nome, também no relatório e na automação** (`peloNomeDaPlataforma.js`): lista de dados, fato, indicador, campo, opção ("Morte"), campo do lançamento pronto e o que o próprio pedido batizou. Só quando um, e só um, tem aquele nome. Vale também na conta que não se guarda.
+- **Como se fala:** "mês passado", "últimos 7 dias"; a conta do grupo sem id; título que cita um campo é um aviso por registro.
+- **Qualquer consulta da conversa:** passando do teto, a lista volta com menos itens inteiros e o total de verdade, e o texto longo com o maior começo que cabe. Antes a resposta era partida no meio. O mesmo corte, do outro provedor, dizia um total menor quando a lista era cortada mais de uma vez, e deixava só 500 letras de um procedimento.
+- **O catálogo:** os fatos viram `{ tipo: descrição }`, e ele volta a ter folga.
+- **No cartão:** "Junta por" diz a conta de cada coluna (soma de Cabeças), e não só o nome dela.
+- **Reversão:** reverter o commit. Nada guardado muda de formato.
+- **Testes:** `assistenteVocabularioDoTamanho`, `assistenteConstrutorPlataforma`, `assistenteOpenAILeitura`, com IA simulada.
+
 ## D-PROD-832 — Nada do que o MAK IA pede ao Studio some calado
 
 **Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-762, D-PROD-780, D-PROD-810

@@ -204,10 +204,13 @@ describe('inventário e regras puras (P2)', () => {
     const v = JSON.parse(s);
     assert.equal(v.total, 900);
     assert.ok(v.pastos.length > 0 && v.pastos.length < 900);
-    assert.deepEqual(Object.keys(v.pastos_corte), ['cortado', 'vieram', 'total']);
+    assert.deepEqual(v.pastos_corte, { cortado: true, vieram: v.pastos.length, total: 900 }, 'cortada mais de uma vez, o total é o de verdade');
+    const raiz = JSON.parse(reduzirResultado(grande.pastos, 3000));
+    assert.deepEqual([raiz.cortado, raiz.vieram, raiz.total, Object.keys(raiz).length], [true, raiz.itens.length, 900, 4]);
     assert.equal(reduzirResultado({ a: 1 }, 3000), '{"a":1}');
     const texto = reduzirResultado({ doc: 'x'.repeat(10000) }, 2000);
-    assert.ok(JSON.parse(texto).doc.length <= 501);
+    const { doc } = JSON.parse(texto);
+    assert.ok(texto.length <= 2000 && doc.length > 1500 && doc.endsWith('(texto cortado)'), 'fica o quanto cabe do texto, e não um pedaço fixo');
   });
 });
 

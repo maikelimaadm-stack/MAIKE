@@ -9,6 +9,7 @@
  */
 
 import { ehObjeto } from '../../../../../compartilhado/makStudio/index.js';
+import { TIPOS_PERIODO } from '../../../../../compartilhado/plataforma/periodos.js';
 import { condicaoEmPalavras } from '../../../../../compartilhado/plataforma/palavras.js';
 import { TIPO_RELATORIO, colunasDoRelatorio, compararRelatorios, criarConstrutorDoRelatorio, resumirRelatorio } from '../../../../../compartilhado/plataforma/relatorios/index.js';
 import { TIPO_AUTOMACAO, camposDaRegra, compararAutomacoes, criarConstrutorDaAutomacao, resumirAutomacao } from '../../../../../compartilhado/plataforma/automacoes/index.js';
@@ -21,6 +22,7 @@ import { CONTAS, contaEmPalavras } from './contaEmPalavras.js';
 import { comoFica, comum, conferirCom, copiaDe } from './construtorStudio.js';
 import { normalizarAutomacao, normalizarRelatorio } from './escritaDaPlataforma.js';
 import { LEVA_NA_AUTOMACAO, LEVA_NO_RELATORIO, semSumirNada } from './oQueCadaUmaLeva.js';
+import { comOsCodigosDaPlataforma } from './peloNomeDaPlataforma.js';
 import { ligarConstrutor, mudancasDoResumo } from './contratoConstrutor.js';
 
 /** @typedef {import('./contratoConstrutor.js').Linha} Linha @typedef {import('./contratoConstrutor.js').ContextoDoConstrutor} ContextoDoConstrutor */
@@ -49,7 +51,6 @@ const comOsCadastros = (conferir) => async (/** @type {any} */ d, /** @type {any
   return { problemas: [...await NA_PLATAFORMA.naoAchados(d, await paraLer(c.ctx), c.ctx.antes, c.nomes), ...problemas] };
 };
 
-const MAX_DADOS = 60;
 /** As listas pelo nome e, das pedidas (ou da que a definição já usa), os campos. @param {any} v @param {any} c @param {string|undefined} [daDefinicao] */
 const dadosDoVocabulario = (v, { ctx }, daDefinicao) => {
   const pedidos = [...new Set([...(ctx.dados ?? []), ...(daDefinicao ? [daDefinicao] : [])])];
@@ -58,15 +59,17 @@ const dadosDoVocabulario = (v, { ctx }, daDefinicao) => {
   const lancamentos = (v.operacoes ?? []).filter((/** @type {any} */ o) => pedidos.includes(o.id));
   const faltam = pedidos.filter((id) => ![...campos, ...lancamentos].some((/** @type {any} */ f) => f.id === id));
   return {
-    ...(ctx.dados?.length ? {} : { dados: v.dados.slice(0, MAX_DADOS).map((/** @type {any} */ f) => ({ id: f.id, nome: f.nome })), como_ver_os_campos: 'chame de novo com dados: [ids das listas que vai usar, até 3]; vêm os campos de cada uma' }),
+    ...(ctx.dados?.length ? {} : { dados: v.dados.map((/** @type {any} */ f) => ({ id: f.id, nome: f.nome })), como_ver_os_campos: 'chame de novo com dados: [ids das listas que vai usar, até 3]; vêm os campos de cada uma' }),
     ...(campos.length ? { campos_de: campos } : {}), ...(lancamentos.length ? { campos_do_lancamento: lancamentos } : {}),
     ...(faltam.length ? { nao_achei: faltam } : {}),
     operadores: v.operadores,
   };
 };
+/** Os códigos no lugar dos nomes, com o que esta pessoa vê. @param {any} partida @param {any[]} alteracoes @param {any} _registro @param {ContextoDoConstrutor} ctx */
+const completar = async (partida, alteracoes, _registro, ctx) => ({ alteracoes: comOsCodigosDaPlataforma(partida, alteracoes, (await contexto(ctx)).existe) });
 /** @param {any} d */
 const copiar = (d) => ({ definicao: { ...structuredClone(d), nome: copiaDe(d.nome) } });
-const jaExistem = (/** @type {any} */ c, /** @type {string} */ tipo) => c.existem.filter((/** @type {any} */ d) => d.tipo === tipo).slice(0, MAX_DADOS).map((/** @type {any} */ d) => ({ id: d.id, nome: d.nome, situacao: d.situacao }));
+const jaExistem = (/** @type {any} */ c, /** @type {string} */ tipo) => c.existem.filter((/** @type {any} */ d) => d.tipo === tipo).map((/** @type {any} */ d) => ({ id: d.id, nome: d.nome, situacao: d.situacao }));
 const enxutos = (/** @type {any[]} */ indicadores) => indicadores.map((i) => ({ id: i.id, nome: i.nome, ...(i.com_periodo ? { com_periodo: true } : {}), ...(i.recortes.length ? { recortes: i.recortes } : {}) }));
 
 // ─── o cartão, em palavras ───────────────────────────────────────────────────
@@ -130,11 +133,15 @@ const linhasDaAutomacao = async (cru, c) => {
   const campos = camposDaRegra(d, c.nomes);
   const comCampos = (/** @type {any} */ t) => String(t ?? '').replace(/\{([a-z][a-z0-9_]*)\}/g, (_, id) => `[${campos.find((x) => x.id === id)?.nome ?? id}]`);
   const acoes = d.entao ?? [];
+  const fonte = c.nomes.fontes[String(d.olhar?.fonte)] ?? null;
+  const doCampo = (/** @type {string} */ id) => fonte?.campos.find((/** @type {any} */ x) => x.id === id)?.nome ?? id;
   let n = -1;
   /** @type {Linha[]} */
   const linhas = d.descricao ? [{ rotulo: 'Descrição', valor: d.descricao }] : [];
   const pessoas = acoes.some((/** @type {any} */ a) => a.para?.quem === 'pessoas') ? await portaMaike.pessoasDaConta(c.pessoa) : [];
   for (const l of comSoDe(resumirAutomacao(d, c.nomes), soDe, 'O que olha')) {
+    // Somar ou contar muda o aviso: a conta do grupo aparece por inteiro, e não só o nome que a IA deu.
+    if (l.rotulo === 'Junta por') { linhas.push({ ...l, valor: `${(d.olhar.agrupar.campos ?? []).map(doCampo).join(' e ') || 'tudo junto'}: ${(d.olhar.agrupar.contas ?? []).map((/** @type {any} */ x) => `${x.nome} (${colunaEmPalavras(x, fonte, doCampo)})`).join(', ')}` }); continue; }
     if (!['Avisa', 'Deixa pronto'].includes(l.rotulo)) { linhas.push(l); continue; }
     n += 1;
     const a = acoes[n];
@@ -189,7 +196,7 @@ export const CONSTRUTOR_RELATORIO = ligarConstrutor({
   },
 }, {
   descricao: 'relatório montado do jeito da pessoa sobre os dados do sistema e dos módulos criados: filtros, grupos, somas, contas, gráfico, comparação com outro período; abre na tela e sai em planilha.',
-  ...comum(RELATORIO, contexto), copiar, normalizar: normalizarRelatorio,
+  ...comum(RELATORIO, contexto), copiar, completar, normalizar: normalizarRelatorio,
   resumir: async (d, ctx) => linhasDoRelatorio(d, await contexto(ctx)),
   mudancas: mudancasCom(linhasDoRelatorio, compararRelatorios, { nome: ['Nome'], descricao: ['Descrição'], fonte: ['Dados'], periodo: ['Dados'], comparar: ['Compara'], recorte: ['Só de'], se: ['Filtro'], grupos: ['Agrupa'], subtotais: ['Agrupa'], colunas: ['Coluna'], ordenar: ['Ordem'], totais: ['Total'], limite: ['Mostra'], grafico: ['Gráfico'], painel: ['Painel'], indicadores: ['No alto'] }),
   simular: async (d, ctx) => {
@@ -202,7 +209,7 @@ const AUTOMACAO = semSumirNada(criarConstrutorDaAutomacao({ nomes: () => portaMa
 const COMO_ESCREVER_AUTOMACAO = Object.freeze({
   partes: 'quando (quando_acontecer ou no_horario), o que olha (olhar_dados ou olhar_indicador), a condição e o que faz (avisar ou propor).',
   escolha: 'situação que dura ou vence (saldo baixo, conta vencendo, manutenção atrasada): no_horario, uma vez por dia. Coisa que acaba de acontecer: quando_acontecer, com so_do_fato para olhar só aquele registro, ou olhar_so_o_fato para só dizer o que aconteceu.',
-  condicao: '{ "campo": "saldo", "op": "menor", "valor": "100" }; data: { "campo": "vencimento", "op": "menor_igual", "valor": { "hoje": true, "dias": 3 } }; junta com { "e": [ … ] } ou { "ou": [ … ] }.',
+  condicao: '{ "campo": "saldo", "op": "menor", "valor": "100" }; data: { "campo": "vencimento", "op": "menor_igual", "valor": { "hoje": true, "dias": 3 } }; junta com { "e": [ … ] } ou { "ou": [ … ] }. Com agrupar, compara o grupo: só o que está em campos e contas; para somar só uma parte (só as mortes), ponha aquele campo também em campos.',
   aviso: 'aviso com juntar: true não cita {campo} no título, só no texto. para.quem: quem_ve, eu ou pessoas (com pessoas: [ids]).',
   lancamento: 'propor com proposta: { "titulo": "Entrega de {c_cliente}", "operacao": um de lancamentos_que_deixa_prontos, "corpo": { "c_cliente": { "campo": "c_cliente" }, "c_data": { "hoje": true }, "c_obs": { "texto": "Pedido de {c_cliente}" }, "c_situacao": "o_novo" } }. Para ver os campos de um lançamento, chame de novo com o id dele em dados. O que se repete ("toda segunda deixa pronto o checklist") é no_horario com olhar_so_o_fato.',
 });
@@ -224,8 +231,8 @@ export const CONSTRUTOR_REGRA = ligarConstrutor({
     return {
       ...(ctx.dados?.length ? {} : {
         como_escrever: COMO_ESCREVER_AUTOMACAO, exemplo: EXEMPLO_AUTOMACAO, fatos: v.fatos.map((/** @type {any} */ f) => ({ id: f.id, nome: f.nome, ...(f.registro_de.length ? { registro_de: f.registro_de } : {}) })),
-        indicadores: v.indicadores.map((/** @type {any} */ i) => ({ id: i.id, nome: i.nome })), categorias: v.categorias, prioridades: v.prioridades, ja_existem: jaExistem(c, TIPO_AUTOMACAO),
-        lancamentos_que_deixa_prontos: v.operacoes.map((/** @type {any} */ o) => ({ id: o.id, nome: o.nome, ...(o.impede ? { nao_da_porque: `"${o.impede}" é obrigatório e só se preenche na tela` } : {}) })), pessoas: (await portaMaike.pessoasDaConta(c.pessoa)).slice(0, MAX_DADOS),
+        indicadores: v.indicadores.map((/** @type {any} */ i) => ({ id: i.id, nome: i.nome })), categorias: v.categorias, prioridades: v.prioridades, periodos: TIPOS_PERIODO, ja_existem: jaExistem(c, TIPO_AUTOMACAO),
+        lancamentos_que_deixa_prontos: v.operacoes.map((/** @type {any} */ o) => ({ id: o.id, nome: o.nome, ...(o.impede ? { nao_da_porque: `"${o.impede}" é obrigatório e só se preenche na tela` } : {}) })), pessoas: await portaMaike.pessoasDaConta(c.pessoa),
       }),
       ...dadosDoVocabulario(v, c, ctx.atual?.olhar?.fonte), contas: v.contas,
       nao_da: ['Rodar em hora quebrada (7h30): é sempre em hora cheia, até seis por dia. Pergunte se serve a hora mais perto.', 'Lançar sozinha: ela só avisa ou deixa um lançamento pronto para uma pessoa confirmar.', 'Mandar por WhatsApp, e-mail ou mensagem: o aviso é dentro do sistema.', 'Publicar e ligar pela conversa: só na tela do MAK Studio, em Automações.'],
@@ -233,7 +240,7 @@ export const CONSTRUTOR_REGRA = ligarConstrutor({
   },
 }, {
   descricao: 'automação com condição: na hora marcada ou quando algo acontece, olha os dados, confere a condição e avisa ou deixa um lançamento pronto. Não lança nada sozinha nem manda mensagem para fora.',
-  ...comum(AUTOMACAO, contexto), copiar, normalizar: normalizarAutomacao,
+  ...comum(AUTOMACAO, contexto), copiar, completar, normalizar: normalizarAutomacao,
   resumir: async (d, ctx) => linhasDaAutomacao(d, await contexto(ctx)),
   mudancas: mudancasCom(linhasDaAutomacao, compararAutomacoes, { nome: ['Nome'], descricao: ['Descrição'], quando: ['Quando'], olhar: ['O que olha', 'Só de', 'Junta por'], se: ['Se'], entao: ['Avisa', 'Deixa pronto', 'Texto', 'Preenche', 'Fixo'], repetir: ['Repete'] }),
   simular: async (d, ctx) => {

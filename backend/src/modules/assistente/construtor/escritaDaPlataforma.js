@@ -26,7 +26,16 @@ const comCondicao = (a) => {
   if (solta === undefined) return a;
   return { op, condicao: acertarCondicao(Array.isArray(solta) && !solta.length ? null : solta), ...resto, ...(condicao === undefined ? {} : Object.fromEntries(Object.entries({ campo, operador, valor, e, ou }).filter(([, v]) => v !== undefined))) };
 };
-const acertarPeriodo = (/** @type {any} */ a) => (typeof a.periodo === 'string' ? { ...a, periodo: { tipo: a.periodo } } : a);
+const PERIODO = Object.freeze({ mes_passado: 'mes_anterior', este_mes: 'mes_atual', mes: 'mes_atual', ano_passado: 'ano_anterior', este_ano: 'ano_atual', ano: 'ano_atual' });
+/** "mês passado" e "últimos 7 dias", como se fala. @param {any} p */
+const comoPeriodo = (p) => {
+  const o = typeof p === 'string' ? { tipo: p } : p;
+  if (!ehObjeto(o) || typeof o.tipo !== 'string') return o;
+  const tipo = semAcento(o.tipo).replace(/\s+/g, '_');
+  const dias = /^(ultimos|proximos)_(\d{1,4})_dias$/.exec(tipo);
+  return dias ? { ...o, tipo: `${dias[1]}_dias`, dias: Number(dias[2]) } : { ...o, tipo: peloMapa(PERIODO, tipo) };
+};
+const acertarPeriodo = (/** @type {any} */ a) => (a.periodo === undefined ? a : { ...a, periodo: comoPeriodo(a.periodo) });
 
 // ─── o relatório ─────────────────────────────────────────────────────────────
 
@@ -81,6 +90,11 @@ export const normalizarAutomacao = (alteracoes) => alteracoes.map((bruta) => {
   if (!ehObjeto(bruta)) return bruta;
   let a = acertarPeriodo(comCondicao(naCaixa(comNome({ ...bruta }), { definir_dados: 'dados', avisar: 'aviso', propor: 'proposta' })));
   if (a.op === 'quando_acontecer') { const { fato, ...resto } = a; a = { ...resto, ...((a.fatos ?? fato) === undefined ? {} : { fatos: emLista(a.fatos ?? fato) }) }; }
+  // A conta do grupo sem id: ele nasce do nome, ou do que ela soma.
+  if (a.op === 'agrupar') {
+    if (a.campos !== undefined) a.campos = emLista(a.campos);
+    if (a.contas !== undefined) { const usados = [a.contas].flat().map((/** @type {any} */ c) => c?.id).filter(Boolean); a.contas = emLista(a.contas)?.map((/** @type {any} */ c) => (ehObjeto(c) ? { nome: String(c.nome ?? c.campo ?? 'Quantos'), ...acertarColuna(c, usados) } : c)); }
+  }
   if (a.op === 'no_horario') {
     a.hora = horaCheia(a.hora);
     if (a.mais_horas !== undefined) a.mais_horas = emLista(a.mais_horas)?.map(horaCheia);
@@ -88,5 +102,7 @@ export const normalizarAutomacao = (alteracoes) => alteracoes.map((bruta) => {
     if (a.dias_do_mes !== undefined) a.dias_do_mes = emLista(a.dias_do_mes);
   }
   if (a.op === 'avisar' && typeof a.aviso?.para === 'string') a.aviso = { ...a.aviso, para: { quem: a.aviso.para } };
+  // Título que cita um campo é de um registro só: um aviso para cada, a não ser que a IA diga o contrário.
+  if (a.op === 'avisar' && ehObjeto(a.aviso) && a.aviso.juntar === undefined && /\{[^{}]+\}/.test(String(a.aviso.titulo ?? ''))) a.aviso = { ...a.aviso, juntar: false };
   return a;
 });
