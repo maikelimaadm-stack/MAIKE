@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import MenuSuspenso from "@/components/common/MenuSuspenso";
+import { useCelular } from "@/components/common/MobileSheet";
 import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginadoGestao";
 import { depositoValeParaProduto } from "@/lib/depositosDoProduto";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
@@ -32,6 +33,7 @@ const buscador = (campo, empresaId, produtoId) => async (p) => {
  *   `sempre`: os campos já abertos, sem o botão de acrescentar
  */
 export default function SoDeUm({ aceitos, recorte, empresaId, onChange, testId, sempre = false, span = 12 }) {
+  const celular = useCelular();
   const [opcoes, setOpcoes] = useState(/** @type {Record<string, any>} */ ({}));
   const [abertos, setAbertos] = useState(/** @type {string[]} */ ([]));
   const escolhidos = Object.keys(DE_QUAL).filter((c) => recorte[c]);
@@ -62,7 +64,7 @@ export default function SoDeUm({ aceitos, recorte, empresaId, onChange, testId, 
       ))}
       {faltam.length ? (
         <MenuSuspenso
-          className="mk-aut__mais col-span-12" rotulo={t("reports.soDe", "Só de um")} titulo={t("reports.soDe", "Só de um")} alinhar="start" testId={`${testId}-mais`} icone={<><Mais className="h-4 w-4" aria-hidden /> {t("reports.soDe", "Só de um")}</>}
+          className={celular ? "b1l b1l--acao" : "mk-aut__mais col-span-12"} rotulo={t("reports.soDe", "Só de um")} titulo={t("reports.soDe", "Só de um")} alinhar="start" testId={`${testId}-mais`} icone={<><Mais {...(celular ? { size: 18 } : { className: "h-4 w-4" })} aria-hidden /> <span>{t("reports.soDe", "Só de um")}</span></>}
           menu={{ itens: faltam.map((c) => ({ id: c, titulo: DE_QUAL[c]() })), aoEscolher: (/** @type {string} */ c) => setAbertos((v) => [...v, c]) }}
         />
       ) : null}
