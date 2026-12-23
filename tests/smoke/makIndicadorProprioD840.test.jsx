@@ -1,5 +1,5 @@
 /**
- * D-PROD-831 — o indicador que a pessoa cria: nasce do total de um relatório, com meta, e aparece na lista de indicadores e nas
+ * D-PROD-840 — o indicador que a pessoa cria: nasce do total de um relatório, com meta, e aparece na lista de indicadores e nas
  * automações. O serviço, a conferência e a conta são os reais, em memória; o caminho contra o banco está em
  * plataformaIndicadorDaPessoa.
  */

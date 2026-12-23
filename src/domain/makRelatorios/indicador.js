@@ -21,7 +21,7 @@ export function valorDoIndicador(i, coluna) {
   }
 }
 
-// ── O que a pessoa cria, a partir de um relatório (D-PROD-831) ──
+// ── O que a pessoa cria, a partir de um relatório (D-PROD-840) ──
 /** A meta em palavras: "até R$ 5.000,00". @param {any} i @returns {string} */
 export const metaNaTela = (i) => {
   if (!i.meta) return '';

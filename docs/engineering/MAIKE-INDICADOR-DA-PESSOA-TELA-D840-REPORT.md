@@ -1,6 +1,6 @@
-# Indicador que a pessoa cria: tela (D-PROD-831)
+# Indicador que a pessoa cria: tela (D-PROD-840)
 
-**Data:** 2026-12-23 · **Tipo:** visual · **Decisão:** D-PROD-831 em `DECISIONS.md`
+**Data:** 2026-12-23 · **Tipo:** visual · **Decisão:** D-PROD-840 em `DECISIONS.md`
 
 ## O que muda para quem usa
 

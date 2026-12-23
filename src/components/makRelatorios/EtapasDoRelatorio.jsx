@@ -237,7 +237,7 @@ function DoGrafico({ mesa: { doc, existe, mudar } }) {
 }
 
 const SEM_META = "sem";
-/** O total de uma coluna na lista de indicadores, com a meta (D-PROD-831). @param {PropsDaEtapa} props */
+/** O total de uma coluna na lista de indicadores, com a meta (D-PROD-840). @param {PropsDaEtapa} props */
 function DoIndicador({ mesa }) {
   const { doc, existe, mudar } = mesa;
   const ligado = Boolean(doc.indicador);

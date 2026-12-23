@@ -17826,7 +17826,7 @@ Sem migração.
 - **Relatório pesado:** os criados são pedidos à parte dos do sistema, de cinco em cinco. O que não responde fica sem valor, com o motivo, e o resto da lista aparece.
 - **Trocar o de todos depois de uma queda:** se a troca já foi guardada e a publicação caiu, tentar de novo segue de onde parou (D-PROD-807).
 - **"Só de um" sem o Estoque:** quem vê o cadastro, mas não o Estoque, escolhe da lista do cadastro. Com um produto escolhido, a lista de depósitos nunca vem inteira, porque só valem os que têm o produto (D-PROD-809).
-- **Testes:** `makIndicadorProprioD831`, `makRelatoriosTelaD738`, `makSoDeUmD809`, e as fotos `mak-relatorios-indicador-meta` e `mak-relatorios-indicador-montar`.
+- **Testes:** `makIndicadorProprioD840`, `makRelatoriosTelaD738`, `makSoDeUmD809`, e as fotos `mak-relatorios-indicador-meta` e `mak-relatorios-indicador-montar`.
 
 ## D-PROD-808 — Rebanho e Financeiro começam uma automação
 

@@ -70,7 +70,7 @@ export const escolherDados = (doc, existe, fonte) => {
   ];
 };
 
-// ── O total que vira indicador (D-PROD-831) ──
+// ── O total que vira indicador (D-PROD-840) ──
 /** As colunas que servem. @param {any} doc @param {OQueExiste} existe @returns {Array<{ value: string, label: string }>} */
 export const opcoesDeIndicador = (doc, existe) => colunasDoIndicador(doc, existe).map((c) => ({ value: c.id, label: c.nome }));
 /**
