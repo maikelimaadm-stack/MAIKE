@@ -473,6 +473,7 @@ describe('planilhas de verdade da fazenda (D-PROD-776)', () => {
   test('vírgula dentro de um nome não divide a lista de uma coluna só', () => {
     assert.deepEqual(celulas(csv('Produto\nSal\nUreia\nVacina, aftosa 50 ml\nMilho')).map((l) => l[0]), ['Produto', 'Sal', 'Ureia', 'Vacina, aftosa 50 ml', 'Milho']);
     assert.equal(csv('FAZENDA BOA VISTA\nNome;Un\nSal;KG\nMilho;KG').separador, ';');
+    for (const s of ['\t', ',', ';']) assert.equal(csv(`FAZENDA BOA VISTA\nRelatório\nJunho\n${['Nome', 'Un'].join(s)}\n${['Sal', 'KG'].join(s)}`).separador, s, 'três títulos soltos e uma linha só');
   });
   test('nome de arquivo sem extensão: o conteúdo decide; extensão contrária e arquivo que não é planilha, não', () => {
     const xlsx = montarXlsx([{ nome: 'A', linhas: [['Nome'], ['Sal']] }]);

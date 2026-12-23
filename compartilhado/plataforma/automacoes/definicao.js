@@ -35,8 +35,8 @@ const ID = /^[a-z][a-z0-9_]{0,39}$/;
 const MARCA = /\{([a-z][a-z0-9_]*)\}/g;
 
 /**
- * @typedef {{ id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, opcoes?: readonly string[], unidade_de?: string, cadastro?: string|null, interno?: boolean, calculado?: boolean }} CampoVisto
- * @typedef {{ nome: string, modulo: string, natureza: string, data?: string|null, datas?: readonly string[], periodo_livre?: boolean, olha_adiante?: boolean, registro?: string|null, chave?: readonly string[]|null, campos: readonly CampoVisto[] }} FonteVista
+ * @typedef {{ id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, opcoes?: readonly string[], unidade_de?: string, cadastro?: string|null, interno?: boolean, calculado?: boolean, adiante?: boolean, opcoes_da_pessoa?: boolean }} CampoVisto
+ * @typedef {{ nome: string, modulo: string, natureza: string, data?: string|null, datas?: readonly string[], periodo_livre?: boolean, registro?: string|null, chave?: readonly string[]|null, campos: readonly CampoVisto[] }} FonteVista
  * @typedef {{ nome: string, modulo: string, registro: string, desfaz?: boolean }} FatoVisto
  * @typedef {{ nome: string, modulo: string, tipo: string, casas?: number, grandeza?: any, com_periodo: boolean, recortes: readonly string[] }} IndicadorVisto
  * @typedef {{ nome: string, modulo: string, campos?: Record<string, { obrigatorio?: boolean }>|null }} OperacaoVista
@@ -103,6 +103,8 @@ export const camposDaFonteUsados = (doc, existe, acao) => {
   for (const a of acao ? [acao] : doc.entao ?? []) { [a.titulo, a.texto].forEach((t) => marcasDoTexto(t).forEach((m) => usados.add(m))); andar(a.corpo); }
   const { agrupar } = doc.olhar;
   if (agrupar) { agrupar.campos?.forEach((/** @type {string} */ c) => usados.add(c)); agrupar.contas?.forEach((/** @type {any} */ c) => { usados.delete(c.id); if (c.campo) usados.add(c.campo); }); }
+  // A data que filtrou também conta o que há por trás dela: quem não a vê não recebe.
+  if (doc.olhar.periodo) usados.add(doc.olhar.periodo.campo ?? f.data);
   if (doc.olhar.recorte) Object.keys(doc.olhar.recorte).forEach((c) => usados.add(c));
   return [...usados].filter((c) => f.campos.some((x) => x.id === c)).sort();
 };
@@ -164,7 +166,7 @@ export const conferirAutomacao = (doc, { existe }) => {
       else if (fonte) for (const t of Array.isArray(quando.fatos) ? quando.fatos : []) { 
         const f = doMapa(existe.fatos, t);
         if (f && f.registro !== fonte.registro) falta('so_do_fato', 'olhar.so_do_fato', `"${f.nome}" não é um registro de "${fonte.nome}"`);
-        else if (f?.desfaz) falta('so_do_fato', 'olhar.so_do_fato', `o registro sai de "${fonte.nome}" quando isto acontece: avise só o que aconteceu`);
+        else if (f?.desfaz && quando.fatos.every((/** @type {any} */ x) => doMapa(existe.fatos, x)?.desfaz)) falta('so_do_fato', 'olhar.so_do_fato', `o registro sai de "${fonte.nome}" quando isto acontece: avise só o que aconteceu`);
       }
     }
     if (fonte?.natureza === 'fato' && !fonte.periodo_livre && olhar.so_do_fato !== true && olhar.periodo === undefined && !limitaData(doc.se, String(fonte.data))) falta('periodo', 'olhar.periodo', `"${fonte.nome}" precisa de um período, ou de uma condição sobre a data`);

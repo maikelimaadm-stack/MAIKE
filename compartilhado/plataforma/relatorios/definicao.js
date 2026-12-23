@@ -98,7 +98,7 @@ const tituloPadrao = (c, especie, de) => {
   return especie === 'acumulado' ? `${de} (acumulado)` : especie === 'anterior' ? `${de} (antes)` : de ?? c.id;
 };
 
-const doCampo = (/** @type {CampoVisto} */ c) => Object.fromEntries(['tipo', 'casas', 'grandeza', 'unidade', 'unidade_de'].flatMap((k) => (/** @type {any} */ (c)[k] === undefined || /** @type {any} */ (c)[k] === null ? [] : [[k, /** @type {any} */ (c)[k]]])));
+const doCampo = (/** @type {CampoVisto} */ c) => Object.fromEntries(['tipo', 'casas', 'grandeza', 'unidade', 'unidade_de', 'opcoes_da_pessoa'].flatMap((k) => (/** @type {any} */ (c)[k] === undefined || /** @type {any} */ (c)[k] === null ? [] : [[k, /** @type {any} */ (c)[k]]])));
 
 /**
  * As colunas prontas para calcular e mostrar, na ordem da tela: primeiro os grupos, depois as colunas. O que não se
@@ -155,6 +155,7 @@ export const camposUsados = (doc, achar) => {
   lista(doc.grupos).forEach((g) => usados.add(g.campo));
   for (const c of lista(doc.colunas)) { if (c.campo) usados.add(c.campo); if (c.peso) usados.add(c.peso); if (c.formula && !emGrupo) citados(c.formula, usados); }
   Object.keys(doc.recorte ?? {}).forEach((k) => usados.add(k));
+  if (doc.periodo?.campo) usados.add(doc.periodo.campo);
   for (const id of [...usados]) { const u = achar(id)?.unidade_de; if (u) usados.add(u); }
   return [...usados].filter((id) => achar(id)).sort();
 };

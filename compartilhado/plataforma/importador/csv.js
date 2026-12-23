@@ -63,6 +63,8 @@ const percorrer = (texto, separador, registro) => {
   return null;
 };
 
+/** Linhas de título que uma planilha costuma ter antes do cabeçalho. */
+const TITULOS_SOLTOS = 10;
 /**
  * O separador que divide as primeiras linhas sempre no mesmo número de campos; empate, o que acha mais campos. A vírgula
  * de "1,50" não engana: ela some no cabeçalho. O que só aparece em poucas linhas é parte de um nome ("Vacina, aftosa").
@@ -74,13 +76,16 @@ export const acharSeparador = (texto) => {
     /** @type {Map<number, number>} */
     const tamanhos = new Map();
     let vistas = 0;
+    let soltas = 0;
     percorrer(texto, separador, (campos) => {
-      if (campos.length === 1 && !campos[0].trim()) return true;
+      // Título solto no alto da planilha ainda não diz nada: a contagem começa na primeira linha dividida.
+      if (campos.length === 1 && (!campos[0].trim() || !vistas)) { soltas += 1; return soltas < AMOSTRA; }
       vistas += 1;
       tamanhos.set(campos.length, (tamanhos.get(campos.length) ?? 0) + 1);
       return vistas < AMOSTRA;
     });
-    if ((tamanhos.get(1) ?? 0) * 2 > vistas) continue;
+    const umaSo = (tamanhos.get(1) ?? 0) * 2 >= vistas || (soltas > 0 && vistas === 1) || (soltas > TITULOS_SOLTOS && vistas <= soltas);
+    if (vistas && umaSo) continue;
     for (const [campos, vezes] of tamanhos) {
       if (campos < 2) continue;
       const nota = (vezes / vistas) ** 2 * 100 + Math.min(campos, 40) / 10;

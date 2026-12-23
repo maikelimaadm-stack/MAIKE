@@ -6,6 +6,7 @@ import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
+import { periodoDeComparacaoAteHoje } from '../../compartilhado/plataforma/index.js';
 import { lerXlsx } from '../../compartilhado/plataforma/importador/xlsx.js';
 import { conferirRelatorio, relatorioVazio } from '../../compartilhado/plataforma/relatorios/index.js';
 import { SALVOS_POR_PESSOA } from '../src/plataforma/porta/relatorios.js';
@@ -97,6 +98,10 @@ describe('gerar', () => {
     const saidas = await compara('estoque.movimentos', 'produto');
     assert.deepEqual([saidas.periodo, saidas.comparacao], [{ de: '2027-06-01', ate: '2027-06-30' }, { de: '2027-05-01', ate: '2027-05-15' }]);
     assert.deepEqual((await compara('financeiro.titulos', 'parceiro')).comparacao, { de: '2027-05-01', ate: '2027-05-31' }, 'o vencimento do mês inteiro já está escrito');
+    const ate = (p, c) => periodoDeComparacaoAteHoje(p, '2027-06-15', c);
+    assert.deepEqual([ate({ de: '2027-01-01', ate: '2027-12-31' }), ate({ de: '2027-06-10', ate: '2027-07-10' }), ate({ de: '2027-05-01', ate: '2027-05-31' }), ate({ de: '2027-06-01', ate: '2027-06-30' }, 'mesmo_periodo_ano_anterior')],
+      [{ de: '2026-01-01', ate: '2026-06-15' }, { de: '2027-05-10', ate: '2027-05-15' }, { de: '2027-04-01', ate: '2027-04-30' }, { de: '2026-06-01', ate: '2026-06-15' }]);
+    assert.deepEqual(periodoDeComparacaoAteHoje({ de: '2027-03-01', ate: '2027-03-31' }, '2027-03-30'), { de: '2027-02-01', ate: '2027-02-28' });
   });
 
   test('indicador oficial no alto, no mesmo período e igual ao da rota dele', async () => {

@@ -6,7 +6,8 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { aplicarNaAutomacao, automacaoVazia } from '../../compartilhado/plataforma/automacoes/index.js';
+import { aplicarNaAutomacao, automacaoVazia, camposDaFonteUsados } from '../../compartilhado/plataforma/automacoes/index.js';
+import { nomeDaOpcao } from '../../compartilhado/plataforma/opcoes.js';
 import { relatorioVazio } from '../../compartilhado/plataforma/relatorios/index.js';
 import { saidaDeMadeira } from '../../tests/apoio/definicoesDeTeste.js';
 import { FALHAS_ATE_PARAR } from '../src/plataforma/automacoes/rodar.js';
@@ -88,6 +89,7 @@ describe('relatórios', () => {
     await prisma().registroStudio.update({ where: { cliente_id_id: { cliente_id: A.c, id: r.corpo.registro.id } }, data: { criado_em: new Date('2026-12-20T02:30:00Z') } });
     const abre = async (d) => certo(await gerar(d, A.admin, outra.id)).linhas.map((l) => Object.values(l.valores));
     assert.deepEqual([await abre(por('criado_em_dia')), await abre(por('c_chegada_dia')), await abre(por())], [[['2026-12-19', '2026-12-19']], [['2026-12-19', '2026-12-19']], []]);
+    assert.equal((await gerar({ ...por(), periodo: { ...por().periodo, campo: 'c_total' } }, A.admin, outra.id)).status, 400, 'por um valor, não'); 
 
     const [antes, sem] = [por('c_data'), { ...por(), periodo: null }];
     assert.deepEqual([(await gerar(antes, A.admin, outra.id)).status, (await gerar(sem, A.admin, outra.id)).status], [200, 200], 'o período é livre');
@@ -97,8 +99,27 @@ describe('relatórios', () => {
     assert.equal(mudada.status, 200, JSON.stringify(mudada.corpo));
     certo(await publicar(A.admin, certo(await publicar(A.admin, mudada.corpo.definicao)).definicao, 'todos'));
     const f = (await montador(A.admin))[`studio.${m.id}`];
-    assert.deepEqual([f.natureza, f.data, f.datas], ['cadastro', 'c_data', ['c_data', 'c_chegada_dia', 'criado_em_dia', 'alterado_em_dia']]);
-    assert.deepEqual([(await gerar(antes, A.admin, outra.id)).status, (await gerar(sem, A.admin, outra.id)).status], [200, 200]);
+    assert.deepEqual([f.natureza, f.data, f.datas], ['cadastro', null, ['c_data', 'c_chegada_dia', 'criado_em_dia', 'alterado_em_dia']]);
+    assert.deepEqual([(await gerar(antes, A.admin, outra.id)).status, (await gerar(sem, A.admin, outra.id)).status, (await gerar(por(), A.admin, outra.id)).status], [200, 200, 400], 'sem dizer a data, recusa: nunca troca por outra');
+  });
+
+  test('D-PROD-776: a data que filtra é a mesma para todos, e quem não a vê não recebe o resultado por outra', async () => {
+    const doc = {
+      formato: 1, tipo: 'modulo', nome: 'Contratos', categoria: 'operacao', titulo: ['c_nome'], grupos_acesso: [{ id: 'g_valores', nome: 'Valores' }],
+      campos: [
+        { id: 'c_nome', tipo: 'texto_curto', rotulo: 'Nome', obrigatorio: true }, { id: 'c_pagto', tipo: 'data', rotulo: 'Pago em', obrigatorio: true, grupo_acesso: 'g_valores' },
+        { id: 'c_entrega', tipo: 'data', rotulo: 'Entregue em', obrigatorio: true }, { id: 'c_tipo', tipo: 'lista', rotulo: 'Tipo', opcoes: [{ id: 'o_a', rotulo: 'IATF' }, { id: 'o_b', rotulo: 'dia' }] },
+      ],
+    };
+    const m = await paraTodos(doc);
+    const por = { ...relatorioVazio('v'), fonte: `studio.${m.id}`, periodo: { tipo: 'mes_atual' }, colunas: [{ id: 'n', campo: 'c_nome' }] };
+    const semGrupo = await A.pessoa([linha(`studio:${m.id}`, ['visualizar'])]);
+    assert.deepEqual([(await gerar(por)).status, (await gerar(por, semGrupo.token)).status], [200, 400]);
+    const existe = certo(await chamar(A.admin, 'GET', '/plataforma/automacoes/montador')).existe;
+    const regra = { ...automacaoVazia('x'), olhar: { fonte: `studio.${m.id}`, periodo: { tipo: 'mes_atual', campo: 'c_pagto' } }, entao: [{ id: 'a', tipo: 'avisar', titulo: 'x', texto: '{c_nome}' }] };
+    assert.deepEqual(camposDaFonteUsados(regra, existe), ['c_nome', 'c_pagto'], 'quem não vê a data que filtrou não recebe o aviso');
+    const tipo = existe.fontes[`studio.${m.id}`].campos.find((c) => c.id === 'c_tipo_nome');
+    assert.deepEqual(['IATF', 'dia'].map((v) => nomeDaOpcao(v, tipo)), ['IATF', 'dia'], 'o que a pessoa escreveu fica como está');
   });
 
   test('guardado e publicado, continua abrindo; quem não vê o módulo não o recebe', async () => {

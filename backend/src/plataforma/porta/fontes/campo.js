@@ -84,7 +84,7 @@ export const FONTES_CAMPO = [
       { id: 'prioridade', nome: 'Prioridade', tipo: 'opcao', opcoes: ['Baixa', 'Média', 'Alta', 'Urgente'], caminho: 'prioridade' },
       { id: 'situacao', nome: 'Situação', tipo: 'opcao', opcoes: ['Pendente', 'Em Andamento', 'Pausada', 'Concluída', 'Cancelada'], caminho: 'status' },
       { id: 'pedido', nome: 'Pedida em', tipo: 'data', caminho: 'data_pedido' },
-      { id: 'prazo', nome: 'Prazo', tipo: 'data', caminho: 'data_prevista' },
+      { id: 'prazo', nome: 'Prazo', tipo: 'data', adiante: true, caminho: 'data_prevista' },
       { id: 'conclusao', nome: 'Concluída em', tipo: 'data', caminho: 'data_conclusao' },
       { id: 'pasto', nome: 'Pasto', tipo: 'texto', caminho: 'area_nome' },
       { id: 'responsavel', nome: 'Responsável', tipo: 'texto', caminho: 'responsavel' },

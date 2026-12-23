@@ -112,3 +112,16 @@ export const periodoDeComparacao = ({ de, ate }, comparacao = 'periodo_anterior'
   if (comecaNoDia1 && de.slice(0, 7) === ate.slice(0, 7)) return { de: mesesDepois(de, -1), ate: mesesAntes(ate, 1) };
   return { de: somarDias(de, -(diasEntre(de, ate) + 1)), ate: somarDias(de, -1) };
 };
+
+/**
+ * A comparação de um período que ainda corre: o mesmo trecho do período de antes, até o dia que corresponde a hoje. "Este ano"
+ * em 15/06 compara com 01/01 a 15/06 do ano passado. Período que já acabou, ou ainda não começou, compara inteiro.
+ * @param {Periodo} p o período inteiro @param {string} hoje @param {string} [comparacao] @returns {Periodo}
+ */
+export const periodoDeComparacaoAteHoje = (p, hoje, comparacao = 'periodo_anterior') => {
+  const antes = periodoDeComparacao(p, comparacao);
+  if (p.de > hoje || p.ate <= hoje) return antes;
+  const [[a, m], [a0, m0]] = [partes(p.de), partes(antes.de)];
+  const corresponde = p.de.slice(8) === antes.de.slice(8) ? mesesAntes(hoje, (a - a0) * 12 + (m - m0)) : somarDias(antes.de, diasEntre(p.de, hoje));
+  return { de: antes.de, ate: corresponde < antes.ate ? corresponde : antes.ate };
+};

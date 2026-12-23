@@ -13,6 +13,8 @@ const semColuna = (/** @type {any} */ d, /** @type {string[]} */ ids) => { d.ord
 export const OPERACOES_DO_RELATORIO = Object.freeze({
   escolher_dados: (d, a) => {
     if (d.fonte !== a.fonte) Object.assign(d, { se: null, recorte: {}, grupos: [], colunas: [], ordenar: [], subtotais: false });
+    // A data escolhida era da outra lista.
+    if (d.fonte !== a.fonte && d.periodo?.campo) { const { campo: _sai, ...periodo } = d.periodo; d.periodo = periodo; }
     d.fonte = a.fonte;
   },
   definir_periodo: (d, a) => { d.periodo = a.periodo ?? null; d.comparar = a.comparar ?? null; },

@@ -3,7 +3,7 @@
  * de fatos. A lista é montada por pessoa, com a permissão dela no módulo e nos campos, relida a cada vez; só entram a
  * versão publicada para todos e os registros reais, nunca os de teste. SOMENTE LEITURA.
  */
-import { EVENTOS_DO_STUDIO, assinaturaDoIndice, fonteDoModulo, indiceDoRegistro, linhaDaFonte } from '../../../../compartilhado/makStudio/index.js';
+import { EVENTOS_DO_STUDIO, assinaturaDoIndice, diaDoRegistro, fonteDoModulo, indiceDoRegistro, linhaDaFonte } from '../../../../compartilhado/makStudio/index.js';
 import { ENTIDADE_DO_REGISTRO, recebe } from '../../../../compartilhado/makStudio/servico/index.js';
 import { somarDias } from '../../../../compartilhado/plataforma/index.js';
 import { normalizarFusoIana } from '../../modules/rebanhoLedger/rebanhoLedgerTempo.js';
@@ -80,14 +80,13 @@ export const fontesDoStudio = async (tx, contexto, empresaId) => {
           where, select: { id: true, numero: true, situacao: true, valores: true, criado_em: true, alterado_em: true }, orderBy: { id: 'asc' }, take: PAGINA, ...(depois ? { cursor: { id: depois }, skip: 1 } : {}),
         });
         for (const r of pagina) {
-          const linha = linhaDaFonte(m.documento, { ...r, criado_em: r.criado_em.toISOString(), alterado_em: r.alterado_em.toISOString() }, grupos, diaDe);
-          const dia = linha[daData];
+          const dia = periodo ? diaDoRegistro(m.documento, r, daData, diaDe) : null;
           if (periodo && (!dia || dia >= ate || (periodo.de && dia < periodo.de))) continue;
           if (semIndice && recortes.length) {
             const doRegistro = indiceDoRegistro(m.documento, r.valores);
             if (!recortes.every(([campo_id, codigo]) => doRegistro.some((l) => l.campo_id === campo_id && l.codigo === codigo))) continue;
           }
-          linhas.push(linha);
+          linhas.push(linhaDaFonte(m.documento, { ...r, criado_em: r.criado_em.toISOString(), alterado_em: r.alterado_em.toISOString() }, grupos, diaDe));
           if (linhas.length >= limite) return linhas;
         }
         if (pagina.length < PAGINA) return linhas;

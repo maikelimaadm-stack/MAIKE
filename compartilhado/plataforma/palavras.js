@@ -26,11 +26,11 @@ export const condicaoEmPalavras = (c, campos, dentro = false) => {
     const t = c[g].map((/** @type {any} */ x) => condicaoEmPalavras(x, campos, true)).join(liga);
     return dentro && c[g].length > 1 ? `(${t})` : t;
   }
-  const ehOpcao = campos.find((x) => x.id === c.campo)?.tipo === 'opcao';
+  const doCampo = campos.find((x) => x.id === c.campo);
   const nome = (/** @type {string} */ id) => campos.find((x) => x.id === id)?.nome ?? emTexto(id);
   const valor = (/** @type {any} */ v) => {
     if (v?.hoje) return !v.dias ? 'hoje' : v.dias > 0 ? `hoje mais ${v.dias} dias` : `hoje menos ${-v.dias} dias`;
-    return v?.campo ? nome(v.campo) : typeof v === 'boolean' ? (v ? 'sim' : 'não') : ehOpcao ? nomeDaOpcao(emTexto(v)) : emTexto(v);
+    return v?.campo ? nome(v.campo) : typeof v === 'boolean' ? (v ? 'sim' : 'não') : doCampo?.tipo === 'opcao' ? nomeDaOpcao(emTexto(v), doCampo) : emTexto(v);
   };
   return [nome(c.campo), OPS[emTexto(c.op)] ?? emTexto(c.op), c.valor === undefined ? '' : Array.isArray(c.valor) ? lista(c.valor.map(valor)) : valor(c.valor)].filter(Boolean).join(' ');
 };

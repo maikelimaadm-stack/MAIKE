@@ -13,9 +13,10 @@ const NOMES = Object.freeze(/** @type {Record<string, string>} */ ({
 }));
 /** Os códigos com nome próprio. */
 export const OPCOES_COM_NOME = Object.freeze(Object.keys(NOMES));
-/** Só para mostrar: o que se guarda e se compara é o valor gravado. @param {unknown} v @returns {string} */
-export const nomeDaOpcao = (v) => {
+/** Só para mostrar: o que se guarda e se compara é o valor gravado. A opção que a pessoa escreveu fica como está. @param {unknown} v @param {{ opcoes_da_pessoa?: boolean }|null} [campo] @returns {string} */
+export const nomeDaOpcao = (v, campo = null) => {
   const s = String(v ?? '');
+  if (campo?.opcoes_da_pessoa) return s;
   if (Object.hasOwn(NOMES, s)) return NOMES[s];
   if (!/^[A-Z][A-Z_]{3,}$/.test(s)) return s;
   const limpo = s.replace(/_/g, ' ').toLowerCase();

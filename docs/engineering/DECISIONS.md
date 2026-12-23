@@ -17198,11 +17198,11 @@ Sem migração.
 
 - **Contexto:** o proprietário pediu para procurar erros no Studio. Três revisões das abas Automações, Relatórios, Indicadores e Importar planilha acharam 42; estes são os que dependem do servidor. Relatório: [`MAIKE-STUDIO-CORRECOES-D776-REPORT.md`](./MAIKE-STUDIO-CORRECOES-D776-REPORT.md).
 - **O período escolhe a data.** `periodo.campo` diz por qual data da lista ele vale (emissão no lugar do vencimento, por exemplo). Sem ele, vale a data de sempre; documento antigo não muda.
-- **Módulo criado sempre tem período, e ele é livre.** A data é a obrigatória, a primeira que houver, ou o dia em que o registro foi criado. Deixar de obrigar a data não derruba mais o relatório nem a automação já montados. Data com hora também vem como o dia da fazenda (`_dia`): é por dia que se filtra e se agrupa.
-- **Fato que desfaz** (cancelar, excluir) não aceita "só o registro do fato": a lista já não traz esse registro, e a automação nunca acharia nada. Avisar só o que aconteceu continua valendo.
-- **Mês que ainda corre compara com o mesmo trecho de antes**, como os indicadores já faziam. Vencimento é a exceção (`olha_adiante`): o mês inteiro já está escrito.
+- **No módulo criado, o período é livre e usa qualquer data**, até a do dia em que o registro foi criado. Deixar de obrigar a data não derruba mais o que foi montado com a data dita. Sem dizer, vale a obrigatória do módulo, a mesma para todos: quem não a vê é recusado, nunca recebe o resultado por outra data em silêncio. Quem não vê a data que filtrou também não recebe o aviso. Data com hora também vem como o dia da fazenda (`_dia`): é por dia que se filtra e se agrupa.
+- **Fato que desfaz** (cancelar, excluir), sozinho, não aceita "só o registro do fato": a lista já não traz esse registro, e a automação nunca acharia nada. Avisar só o que aconteceu continua valendo.
+- **Período que ainda corre compara com o mesmo trecho de antes**, no relatório e no indicador: "este ano" em 15/06 compara com 01/01 a 15/06 do ano passado. Vencimento, prazo e validade (`adiante`), e lista que já traz registro para a frente, comparam inteiros.
 - **A simulação avisa** quando a regra roda de manhã e olha só "hoje".
-- **Opção gravada em código sai com o nome dela** no arquivo, no aviso e no resumo (`A pagar`, não `PAGAR`). O nome é um só, igual ao da tela, e um teste confere.
+- **Opção gravada em código sai com o nome dela** no arquivo, no aviso e no resumo (`A pagar`, não `PAGAR`). O nome é um só, igual ao da tela, e um teste confere. A opção que a pessoa escreveu num módulo dela fica como está (`opcoes_da_pessoa`).
 - **Planilhas de verdade:** fórmula de texto vazia, "R$ -", arquivo sem extensão, separador que só aparece no meio do texto, medidor vazio com valor igual para todas e valor padrão ambíguo deixam de reprovar linhas boas.
 - **Reversão:** reverter o commit. Relatório ou regra que já use `periodo.campo` pede para escolher o período de novo.
 - **Testes:** `plataformaAutomacoes`, `plataformaRelatorios`, `plataformaImportador`, `makStudioFontes`, contra PostgreSQL.

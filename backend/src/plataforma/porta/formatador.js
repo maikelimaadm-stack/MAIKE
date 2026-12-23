@@ -27,7 +27,7 @@ export const criarFormatador = ({ locale, moeda, fuso }) => {
     }
     if (campo.tipo === 'data') return dia.format(new Date(`${valor}T00:00:00Z`));
     if (campo.tipo === 'instante') return instante.format(new Date(valor));
-    if (campo.tipo === 'opcao') return nomeDaOpcao(valor);
+    if (campo.tipo === 'opcao') return nomeDaOpcao(valor, campo);
     if (campo.tipo === 'booleano') return valor ? 'sim' : 'não';
     return String(valor);
   };

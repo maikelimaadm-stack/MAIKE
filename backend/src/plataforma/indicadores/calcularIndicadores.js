@@ -9,7 +9,7 @@
  *   SEM_PERMISSAO — a pessoa não vê alguma fonte ou campo da conta.
  */
 import {
-  ErroPlataforma, VERSAO_MOTOR, avaliarFormula, compilarFormula, diasEntre, periodoDeComparacao, resolverPeriodo, unidadeCanonica,
+  ErroPlataforma, VERSAO_MOTOR, avaliarFormula, compilarFormula, diasEntre, periodoDeComparacao, periodoDeComparacaoAteHoje, resolverPeriodo, unidadeCanonica,
 } from '../../../../compartilhado/plataforma/index.js';
 import { camposPermitidos, citadosPor, podeExportar } from '../catalogoDados/catalogoDados.js';
 import { lerFonte } from '../catalogoDados/leitorFonte.js';
@@ -160,7 +160,7 @@ export const calcularIndicadores = async (p) => {
     const moeda = dinheiro ? r.moeda ?? p.moeda : null;
     let comparacao = null;
     if (p.comparar && periodo && periodo.de <= periodo.ate) {
-      const antes = periodoDeComparacao(periodo, p.comparar);
+      const antes = pedido && i.periodo?.ate_hoje ? periodoDeComparacaoAteHoje(pedido, hoje, p.comparar) : periodoDeComparacao(periodo, p.comparar);
       const a = await comLimite(antes, casas);
       const mesmaMoeda = !dinheiro || (a.moeda ?? p.moeda) === moeda;
       const v = r.valor !== null && a.valor !== null && mesmaMoeda

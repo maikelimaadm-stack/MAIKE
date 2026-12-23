@@ -19,9 +19,10 @@
  * `chave` diz que campos juntos identificam uma linha (sem ela, a automação só usa a fonte agrupada).
  *
  * As dos módulos criados no MAK Studio não passam por aqui: nascem por pessoa, já sem o que ela não vê, e no lugar de `exige`
- * trazem `exportavel` (D-PROD-773) e `periodo_livre`: têm data, mas aceitam ficar sem período.
+ * trazem `exportavel` (D-PROD-773) e `periodo_livre`: aceitam ficar sem período.
  *
- * `olha_adiante`: a data do fato costuma estar no futuro (o vencimento), então "este mês" vale até o último dia dele.
+ * `adiante`: a data costuma estar no futuro (vencimento, prazo), então "este mês" vale até o último dia dele.
+ * `opcoes_da_pessoa`: as opções são o que a pessoa escreveu, e não código com nome para mostrar.
  *
  * `unidade_de`: o valor está na unidade que OUTRO campo da linha diz (a quantidade do movimento está em kg ou em L,
  * conforme o produto; o valor está na moeda do título). O motor recusa somar linhas de unidades diferentes.
@@ -46,13 +47,13 @@ const PROIBIDOS = /(^|_)(cpf|cnpj|rg|senha|token|telefone|email|endereco|data_na
  * @typedef {{
  *   id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, unidade_de?: string, opcoes?: readonly string[], cadastro?: string,
  *   caminho?: string, senao?: string, busca?: { modelo: string, por: string, caminho: string }, conta?: any,
- *   converte?: { valores: Record<string, string>, outros: string }, exige?: Exigencia[], descricao?: string,
+ *   converte?: { valores: Record<string, string>, outros: string }, exige?: Exigencia[], descricao?: string, adiante?: boolean, opcoes_da_pessoa?: boolean,
  * }} CampoDaFonte
  * @typedef {{ tx: any, clienteId: string, empresaId: string, periodo: (import('../../../../compartilhado/plataforma/periodos.js').Periodo & { campo?: string })|null, recorte: Record<string, string>, hoje: string, limite: number }} PedidoDeLeitura
  * @typedef {{
  *   id: string, modulo: string, nome: string, descricao: string, versao: number, natureza: string, modelo?: string,
  *   ler?: (pedido: PedidoDeLeitura) => Promise<Array<Record<string, any>>>, chave?: string[],
- *   exige: Exigencia[], exportavel?: boolean, filtro_base?: Record<string, any>, data?: string, periodo_livre?: boolean, olha_adiante?: boolean, campos: CampoDaFonte[],
+ *   exige: Exigencia[], exportavel?: boolean, filtro_base?: Record<string, any>, data?: string, periodo_livre?: boolean, campos: CampoDaFonte[],
  * }} Fonte
  * @typedef {Map<string, { fields: ReadonlyArray<any> }>} Modelos  metadados do banco, por nome do modelo
  * @typedef {{ telas: Record<string, any>, acoes: readonly string[], modelos: Modelos, cadastros: readonly string[] }} Referencias
@@ -116,6 +117,7 @@ export const problemasDaFonte = (f, { telas, acoes, modelos, cadastros }) => {
     if (PROIBIDOS.test(c?.id ?? '')) erro(`${o}: dado que não pode entrar no catálogo`);
     if (!TIPOS.includes(c?.tipo) || c.tipo === 'tabela') erro(`${o}: tipo inválido`);
     if (c?.tipo === 'decimal' && !Number.isInteger(c.casas)) erro(`${o}: decimal sem casas`);
+    if (c?.adiante && c.tipo !== 'data') erro(`${o}: adiante só em data`);
     if (c?.exige) exigencia(c.exige, o);
     if (c?.cadastro && (c.tipo !== 'texto' || !cadastros.includes(c.cadastro) || c.conta || c.busca || String(c.caminho ?? '').includes('.'))) erro(`${o}: cadastro só em coluna de id, com código do catálogo do sistema`);
     if (c?.converte && (c.tipo !== 'opcao' || ![...Object.values(c.converte.valores ?? {}), c.converte.outros].every((v) => c.opcoes?.includes(v)))) erro(`${o}: conversão fora das opções`);
@@ -146,7 +148,7 @@ export const problemasDaFonte = (f, { telas, acoes, modelos, cadastros }) => {
   }
   if (f?.natureza === 'fato' && campos.get(f.data)?.tipo !== 'data') erro('fato sem o campo de data do período');
   if (f?.natureza === 'fato' && !calculada && !campos.get(f.data)?.caminho) erro('o campo do período deve ser coluna do banco');
-  if (f?.natureza !== 'fato' && f?.data && !f.periodo_livre) erro('só fato tem campo de período');
-  if (f?.olha_adiante && f.natureza !== 'fato') erro('olha_adiante: só em fato');
+  if (f?.natureza !== 'fato' && f?.data) erro('só fato tem campo de período');
+
   return p;
 };

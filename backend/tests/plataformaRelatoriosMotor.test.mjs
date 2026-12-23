@@ -326,6 +326,11 @@ describe('alterações e construtor', () => {
     }
   });
 
+  test('D-PROD-776: a data do período é da lista; trocar de lista a tira', () => {
+    const r = aplicarNoRelatorio({ ...doc(), periodo: { ...MES, campo: 'emissao' } }, [{ op: 'escolher_dados', fonte: 'saidas' }]);
+    assert.deepEqual(r.definicao.periodo, MES);
+  });
+
   test('do vazio ao publicável; trocar de dados limpa o que dependia deles; tudo ou nada', () => {
     const passos = [
       { op: 'escolher_dados', fonte: 'titulos' }, { op: 'definir_periodo', periodo: MES }, { op: 'agrupar', grupos: [{ campo: 'parceiro' }] },

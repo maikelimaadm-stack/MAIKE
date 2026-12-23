@@ -15,7 +15,7 @@ export const existePara = ({ catalogo, indicadores }, pessoa) => {
   return {
     fontes: Object.fromEntries([...catalogo.values()].flatMap((f) => {
       const campos = camposPermitidos(f, permite);
-      return campos?.length ? [[f.id, { nome: f.nome, modulo: f.modulo, natureza: f.natureza, data: f.data ?? null, datas: datasDaFonte(f), ...(f.periodo_livre ? { periodo_livre: true } : {}), ...(f.olha_adiante ? { olha_adiante: true } : {}), registro: f.modelo ?? null, chave: f.chave ?? null, campos }]] : [];
+      return campos?.length ? [[f.id, { nome: f.nome, modulo: f.modulo, natureza: f.natureza, data: f.data ?? null, datas: datasDaFonte(f), ...(f.periodo_livre ? { periodo_livre: true } : {}), registro: f.modelo ?? null, chave: f.chave ?? null, campos }]] : [];
     })),
     fatos: Object.fromEntries((pessoa ? pessoa.fatos() : FATOS).map((/** @type {any} */ f) => [f.tipo, { nome: f.descricao, modulo: f.modulo, registro: f.entidade, ...(DESFAZEM.has(f.tipo) ? { desfaz: true } : {}) }])),
     indicadores: Object.fromEntries([...indicadores.values()].filter((i) => indicadorPermitido(i, { indicadores, catalogo, permite })).map((i) => [i.id, {

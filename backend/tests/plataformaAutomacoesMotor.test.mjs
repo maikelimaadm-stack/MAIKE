@@ -96,6 +96,7 @@ describe('conferência', () => {
     const { problemas } = conferirAutomacao(doFato('financeiro.cancelado'), comCancelar);
     assert.deepEqual(problemas.map((p) => p.codigo), ['so_do_fato']);
     assert.match(problemas[0].mensagem, /sai de "Contas"/);
+    assert.deepEqual(codigos({ ...doFato('financeiro.criado'), quando: { tipo: 'fato', fatos: ['financeiro.criado', 'financeiro.cancelado'] } }, comCancelar), [], 'junto de um que acha, continua valendo');
   });
 
   test('D-PROD-776: o período por outra data da lista, e a lista que aceita ficar sem período', () => {

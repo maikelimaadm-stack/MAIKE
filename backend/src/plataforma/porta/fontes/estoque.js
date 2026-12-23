@@ -43,7 +43,7 @@ export const FONTES_ESTOQUE = [
       { id: 'local_id', nome: 'Depósito (código interno)', tipo: 'texto', cadastro: 'local_estoque', caminho: 'local_estoque_id' },
       { id: 'local', nome: 'Depósito', tipo: 'texto', caminho: 'local_estoque_nome' },
       { id: 'lote', nome: 'Lote do fabricante', tipo: 'texto', caminho: 'lote_fabricante' },
-      { id: 'validade', nome: 'Validade', tipo: 'data', caminho: 'data_validade' },
+      { id: 'validade', nome: 'Validade', tipo: 'data', adiante: true, caminho: 'data_validade' },
       { id: 'documento', nome: 'Documento', tipo: 'texto', caminho: 'numero_documento' },
       { id: 'quantidade', nome: 'Saldo', tipo: 'decimal', casas: 4, unidade_de: 'unidade', caminho: 'quantidade_disponivel' },
       { id: 'unidade', nome: 'Unidade', tipo: 'opcao', opcoes: ['KG', 'L'], converte: UNIDADE_DO_ESTOQUE, busca: { modelo: 'Produto', por: 'produto_id', caminho: 'unidade_principal_estoque' } },

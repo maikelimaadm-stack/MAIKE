@@ -5,6 +5,7 @@
  * (saldo, rebanho) não tem passado para refazer: a simulação diz só o que encontraria neste momento.
  */
 import { somarDias } from '../../../../compartilhado/plataforma/index.js';
+import { dataDoPeriodo } from '../../../../compartilhado/plataforma/leitura.js';
 import { camposDaFonteUsados, camposDaRegra, escrever, montarAvisos, oQueFalta } from '../../../../compartilhado/plataforma/automacoes/index.js';
 import { exigirQueValha, lerSituacoes } from './situacoes.js';
 
@@ -17,7 +18,7 @@ const PASSADA_MS = 300_000;
 const EXEMPLOS = 3;
 
 /** De manhã, "hoje" ainda está quase vazio. @param {any} doc @param {any} existe */
-const cedoDemais = (doc, existe) => doc.quando.tipo === 'horario' && doc.quando.hora < 12 && doc.olhar?.periodo?.tipo === 'hoje' && Boolean(doc.olhar.fonte) && !existe.fontes[doc.olhar.fonte]?.olha_adiante;
+const cedoDemais = (doc, existe) => doc.quando.tipo === 'horario' && doc.quando.hora < 12 && doc.olhar?.periodo?.tipo === 'hoje' && Boolean(doc.olhar.fonte) && !dataDoPeriodo(existe.fontes[doc.olhar.fonte], doc.olhar.periodo)?.adiante;
 /** O primeiro aviso, escrito como a pessoa vai receber. @param {any} a */
 const comoChega = (a) => ({ titulo: a.titulo, texto: a.texto });
 
