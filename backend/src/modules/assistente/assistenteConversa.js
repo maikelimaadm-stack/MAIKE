@@ -35,7 +35,8 @@ const corte = (valor, max) => (typeof valor === 'string' ? valor.slice(0, max) :
 // ─── partes puras ───────────────────────────────────────────────────────────
 
 /**
- * @typedef {{ tipo: 'lancamento', operacao: string, titulo: string, resumo: string, linhas: Array<{ rotulo: string, valor: string }>, vale?: string, perigoso: boolean, passo?: number, estado?: 'lancado'|'cancelado', mensagem?: string }} CartaoGuardado
+ * @typedef {{ tipo: 'lancamento', operacao: string, titulo: string, resumo: string, linhas: Array<{ rotulo: string, valor: string }>, vale?: string, perigoso: boolean, passo?: number, estado?: 'lancado'|'cancelado', mensagem?: string, no_studio?: NoStudio }} CartaoGuardado
+ * @typedef {{ tipo: string, id: string, modulo?: string, teste?: boolean }} NoStudio o que o cartão criou no MAK Studio, para a tela abrir (D-PROD-781); `registro` leva o módulo dele
  * @typedef {{ papel: 'usuario'|'assistente', texto: string, cartoes?: CartaoGuardado[] }} FalaGuardada
  */
 
@@ -67,6 +68,7 @@ export const cartaoParaGuardar = (acao) => {
   if (lancado || cancelado) {
     cartao.estado = lancado ? 'lancado' : 'cancelado';
     if (typeof acao.mensagem === 'string' && acao.mensagem) cartao.mensagem = acao.mensagem.slice(0, 80);
+    if (lancado && typeof acao.no_studio?.id === 'string' && typeof acao.no_studio?.tipo === 'string') cartao.no_studio = { tipo: acao.no_studio.tipo.slice(0, 40), id: acao.no_studio.id.slice(0, 80), ...(typeof acao.no_studio.modulo === 'string' ? { modulo: acao.no_studio.modulo.slice(0, 80) } : {}), ...(acao.no_studio.teste === true ? { teste: true } : {}) };
   } else {
     cartao.vale = acao.vale;
   }
@@ -156,9 +158,10 @@ export const falasParaMostrar = (falas, valeValido) =>
  * @param {FalaGuardada[]} falas
  * @param {string} vale
  * @param {string} [mensagem]
+ * @param {NoStudio} [no_studio]
  * @returns {{ falas: FalaGuardada[], mudou: boolean }}
  */
-export const marcarCartaoLancado = (falas, vale, mensagem = '') => {
+export const marcarCartaoLancado = (falas, vale, mensagem = '', no_studio = undefined) => {
   let mudou = false;
   const novas = normalizarFalas(falas).map((f) => {
     if (!f.cartoes?.some((c) => c.vale === vale)) return f;
@@ -169,7 +172,7 @@ export const marcarCartaoLancado = (falas, vale, mensagem = '') => {
         if (c.vale !== vale) return c;
         const resto = { ...c };
         delete resto.vale;
-        return { ...resto, estado: /** @type {'lancado'} */ ('lancado'), ...(mensagem ? { mensagem: mensagem.slice(0, 80) } : {}) };
+        return { ...resto, estado: /** @type {'lancado'} */ ('lancado'), ...(mensagem ? { mensagem: mensagem.slice(0, 80) } : {}), ...(no_studio ? { no_studio } : {}) };
       }),
     };
   });
@@ -326,10 +329,11 @@ export const guardarFalas = (auth, empresaId, novas) =>
  * @param {string} empresaId
  * @param {string} vale
  * @param {string} [mensagem]
+ * @param {NoStudio} [no_studio]
  */
-export const marcarCartaoLancadoNaConversa = (auth, empresaId, vale, mensagem = '') =>
+export const marcarCartaoLancadoNaConversa = (auth, empresaId, vale, mensagem = '', no_studio = undefined) =>
   mudarConversa(auth, empresaId, (falas) => {
-    const r = marcarCartaoLancado(falas, vale, mensagem);
+    const r = marcarCartaoLancado(falas, vale, mensagem, no_studio);
     return { falas: r.falas, gravar: r.mudou };
   });
 

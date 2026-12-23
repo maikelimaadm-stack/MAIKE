@@ -298,5 +298,9 @@
   "versoes": "Versions",
   "voltarNota": "The draft becomes version {{numero}}. What is running does not change until you publish.",
   "voltarPara": "Go back to version {{numero}}?",
-  "voltouARodar": "Running again"
+  "voltouARodar": "Running again",
+  "mudouAntesDePublicar": "Someone changed this automation. Check how it looks now before publishing.",
+  "nenhumaPronta": "None of these use data you can see. Start from blank.",
+  "naoSeiSeLigada": "Could not check whether it is on for this farm.",
+  "mudouPorFora": "This automation was changed elsewhere. What you built is still here."
 }

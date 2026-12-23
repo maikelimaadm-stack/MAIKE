@@ -257,7 +257,7 @@ describe('criar automação pela conversa (D-PROD-751)', () => {
     for (const p of [desligado, fora, outroAssunto]) assert.ok(!nomes(p).some((n) => NOMES_CONSTRUTOR.includes(n)));
     assert.deepEqual(fora.tools, desligado.tools);
     const dentro = await pergunta('me avise quando entrar coisa no estoque');
-    assert.deepEqual(nomes(dentro).filter((n) => NOMES_CONSTRUTOR.includes(n)), [...NOMES_CONSTRUTOR]);
+    assert.deepEqual(nomes(dentro).filter((n) => NOMES_CONSTRUTOR.includes(n)), ['vocabulario_construcao', 'propor_construcao'], 'sem o Studio, as ferramentas dos controles criados não vão');
     assert.ok(JSON.stringify(dentro).includes('Instrução de criação'));
     assert.ok(!nomes(dentro).some((n) => /confirm|public/.test(n)), 'nenhuma ferramenta grava');
   });

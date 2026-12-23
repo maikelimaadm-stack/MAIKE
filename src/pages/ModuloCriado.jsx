@@ -5,6 +5,7 @@ import CadastroWorkspace from "@/components/cadastro/CadastroWorkspace";
 import { BASE1_WORKSPACE_LIST_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { Botao, Nota } from "@/components/makStudio/PecasDoStudio";
 import UsoDoModulo from "@/components/makStudio/UsoDoModulo";
+import { useAbertoNoChat } from "@/hooks/useAbertoNoChat";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { useModulosCriados } from "@/hooks/useModulosCriados";
 import { useQuemUsa } from "@/hooks/useQuemUsa";
@@ -27,6 +28,7 @@ export default function ModuloCriado() {
   const quem = useQuemUsa(ambiente);
 
   const modulo = modulos.data?.find((m) => m.id === id) ?? null;
+  useAbertoNoChat("ModuloCriado", ambiente === "teste" ? "uso_teste" : "uso", modulo?.id);
   // Abre o lançamento uma vez só: depois disso o endereço é o da lista, e o Voltar não o abre de novo.
   const aoAbrirLancamento = useCallback(() => { const p = new URLSearchParams(search); p.delete("lancar"); navegar(`?${p}`, { replace: true }); }, [search, navegar]);
   const conta = getCachedUser();

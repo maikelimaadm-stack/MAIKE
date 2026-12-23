@@ -298,5 +298,9 @@
   "versoes": "Versiones",
   "voltarNota": "El borrador pasa a ser el de la versión {{numero}}. Lo que está en marcha no cambia hasta que publique.",
   "voltarPara": "¿Volver a la versión {{numero}}?",
-  "voltouARodar": "Volvió a ejecutarse"
+  "voltouARodar": "Volvió a ejecutarse",
+  "mudouAntesDePublicar": "Alguien cambió esta automatización. Revise cómo quedó antes de publicar.",
+  "nenhumaPronta": "Ninguna de estas usa datos que usted ve. Empiece en blanco.",
+  "naoSeiSeLigada": "No se pudo ver si está encendida en este establecimiento.",
+  "mudouPorFora": "Esta automatización cambió por fuera. Lo que armó sigue aquí."
 }

@@ -4,6 +4,7 @@
  */
 import { fonteDoModulo, linhaDaFonte } from '../../compartilhado/makStudio/fonte.js';
 import { MODELOS_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/modelos/index.js';
+import { datasDaFonte } from '../../backend/src/plataforma/catalogoDados/catalogoDados.js';
 import { pecasDoModelo } from '../../compartilhado/makStudio/modelos.js';
 
 const { documento } = pecasDoModelo(/** @type {any} */ (MODELOS_DO_MAIKE.find((m) => m.id === 'saida-de-madeira')))[0];
@@ -11,7 +12,7 @@ const fonte = fonteDoModulo({ id: 'mod_madeira', versao: 1, documento }, null, [
 
 export const ID_DO_MODULO = fonte.id;
 /** No formato de `existePara`. */
-export const FONTE_DO_MODULO = { [fonte.id]: { nome: fonte.nome, modulo: fonte.modulo, natureza: fonte.natureza, data: fonte.data ?? null, registro: null, chave: fonte.chave, campos: fonte.campos } };
+export const FONTE_DO_MODULO = { [fonte.id]: { nome: fonte.nome, modulo: fonte.modulo, natureza: fonte.natureza, data: fonte.data ?? null, datas: datasDaFonte(fonte), periodo_livre: true, registro: null, chave: fonte.chave, campos: fonte.campos } };
 
 /** [dia, motorista, espécie, volume, preço, destino, situação] */
 const SAIDAS = [['03', 'João Ávila', 'teca', '18.5', '920', 'Serraria Central', 'confirmado'], ['06', 'Pedro Nunes', 'eucalipto', '32', '210', 'Cerâmica Ouro', 'confirmado'], ['10', 'João Ávila', 'teca', '21', '920', 'Serraria Central', 'confirmado'], ['13', 'Pedro Nunes', 'eucalipto', '28.5', '210', 'Secador da sede', 'aberto']];

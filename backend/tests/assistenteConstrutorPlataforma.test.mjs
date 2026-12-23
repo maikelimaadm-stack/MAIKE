@@ -97,9 +97,16 @@ describe('relatório', () => {
     assert.ok(!/cadastros\.|c_quantos|documento/.test(JSON.stringify(acao.linhas)), JSON.stringify(acao.linhas));
     assert.equal((await definicoes()).length, 0, 'propor não grava');
 
-    assert.equal((await confirmar(acao.vale)).lancado, true);
+    const feito = await confirmar(acao.vale);
+    assert.equal(feito.lancado, true);
     const [d] = await definicoes();
     assert.deepEqual([d.tipo, d.nome, d.situacao], ['relatorio', 'Produtos por tipo', 'rascunho']);
+    // D-PROD-781: o chat sabe o que abrir, também no toque repetido e na conversa que volta depois.
+    const noStudio = { tipo: 'relatorio', id: d.id };
+    assert.deepEqual(feito.no_studio, noStudio);
+    assert.deepEqual((await confirmar(acao.vale)).no_studio, noStudio);
+    const guardada = certo(await chamar('GET', `/assistente/conversa?empresa_id=${x.e1.id}`, x.token)).mensagens.at(-1).cartoes[0];
+    assert.deepEqual([guardada.estado, guardada.no_studio], ['lancado', noStudio]);
     await publicar(d);
     const aberto = certo(await chamar('POST', '/plataforma/relatorios/gerar', x.token, { empresa_id: x.e1.id, id: d.id }));
     assert.ok(aberto.linhas.length >= 1 && aberto.colunas.some((c) => c.nome === 'Quantos'));
@@ -283,8 +290,8 @@ test('a conta escrita como se lê', () => {
     [{ op: 'multiplicar', args: [{ op: 'subtrair', args: [c('a'), c('b')] }, { valor: '1.5' }] }, '(A − B) × 1,5'],
     [{ op: 'subtrair', args: [c('a'), { op: 'somar', args: [c('b'), c('d')] }] }, 'A − (B + D)'],
     [{ op: 'dividir', args: [{ op: 'multiplicar', args: [c('a'), c('b')] }, c('d')] }, 'A × B ÷ D'],
-    [{ op: 'arredondar', args: [c('a')], casas: 2 }, 'A'], [{ op: 'percentual', args: [c('a'), c('b')] }, 'A em % de B'],
-    [{ agregar: 'soma', tabela: 'itens', valor: c('a') }, 'soma de A'], [{ op: 'dias_entre', args: [c('a'), { hoje: true }] }, 'dias entre A e hoje'],
+    [{ op: 'arredondar', args: [c('a')], casas: 2 }, 'A, arredondado para 2 casas decimais'], [{ op: 'percentual', args: [c('a'), c('b')] }, 'A em % de B'],
+    [{ agregar: 'soma', tabela: 'itens', valor: c('a') }, 'soma de A'], [{ agregar: 'soma', tabela: 'itens', valor: c('a'), onde: { campo: 'b', op: 'vazio' } }, 'soma de A, só quando a condição valer'], [{ op: 'dias_entre', args: [c('a'), { hoje: true }] }, 'dias entre A e hoje'],
   ];
   for (const [no, texto] of casos) assert.equal(ler(no), texto);
 });

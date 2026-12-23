@@ -1,15 +1,14 @@
 /** MAK Studio, automações (D-PROD-737) — o que as telas chamam: montar, simular, publicar, ligar e decidir o que ficou pronto. */
 import { automacoesDoStudio as porta } from '@/apis/mak-automacoes';
 import { linhasDasAutomacoes } from '@/domain/makAutomacoes/lista';
+import { mesmoDocumento } from '@/domain/makStudio/documento';
+import { t } from '@/lib/i18n';
 import { novoIdDoAparelho } from '@/lib/offline/idDoAparelho';
-import { publicarParaTodos } from './publicarDefinicao';
+import { guardarDefinicao, publicarParaTodos } from './publicarDefinicao';
+
+export { fraseDaRecusa } from './fraseDaRecusa';
 
 /** @typedef {{ definicao: any, publicacao: { ok: boolean, igual: boolean, problemas: any[], mudancas: any[] }, versoes: any[] }} AutomacaoAberta */
-
-/** O motivo da recusa do servidor. @param {unknown} erro @returns {string|null} */
-export const motivoDaRecusa = (erro) => { const m = /** @type {any} */ (erro)?.cause?.details?.motivo; return typeof m === 'string' ? m : null; };
-/** A frase do servidor, pronta para a pessoa; sem ela, `padrao`. @param {unknown} erro @param {string} padrao @returns {string} */
-export const fraseDaRecusa = (erro, padrao) => /** @type {any} */ (erro)?.mensagemDaFila ?? padrao;
 
 /** @param {string} empresaId */
 export const listarAutomacoes = async (empresaId) => linhasDasAutomacoes(await porta.listar(empresaId));
@@ -21,17 +20,12 @@ export const simularAutomacao = (empresaId, documento) => porta.simular({ empres
 /** @param {string} andamentoId @param {string} empresaId */
 export const historicoDaAutomacao = (andamentoId, empresaId) => porta.historico(andamentoId, empresaId);
 
-/**
- * Guarda o rascunho. O mesmo código pode ser repetido se a internet cair no meio: não cria duas vezes.
- * @param {{ operacao: string, empresaId: string, id: string|null, versao: number|null, documento: any }} p @returns {Promise<any>} a definição guardada
- */
-export const guardarAutomacao = async ({ operacao, empresaId, id, versao, documento }) => {
-  const comum = { operation_id: operacao, empresa_id: empresaId, documento };
-  return (await (id ? porta.trocar({ ...comum, id, versao: /** @type {number} */ (versao) }) : porta.criar(comum))).definicao;
-};
+/** @param {Parameters<typeof guardarDefinicao>[1]} p @returns {Promise<any>} a definição guardada */
+export const guardarAutomacao = (p) => guardarDefinicao(porta, p);
 
-/** Publica o que está guardado e deixa ligada ou desligada nesta fazenda. @param {{ id: string, empresaId: string, ligar: boolean }} p @returns {Promise<any>} o andamento na fazenda */
-export const publicarAutomacao = async ({ id, empresaId, ligar }) => {
+/** Publica o que está guardado e deixa ligada ou desligada nesta fazenda. @param {{ id: string, empresaId: string, ligar: boolean, visto?: any }} p `visto`: sem mudança da pessoa, o rascunho que ela viu @returns {Promise<any>} o andamento na fazenda */
+export const publicarAutomacao = async ({ id, empresaId, ligar, visto = null }) => {
+  if (visto && !mesmoDocumento((await porta.abrir(id)).definicao.rascunho, visto)) throw Object.assign(new Error('automacao_mudou'), { mensagemDaFila: t('automation.mudouAntesDePublicar', 'Alguém mudou esta automação. Confira como ela ficou antes de publicar.') });
   await publicarParaTodos(porta, { id, empresaId });
   return ligarAutomacao({ id, empresaId, ativo: ligar });
 };

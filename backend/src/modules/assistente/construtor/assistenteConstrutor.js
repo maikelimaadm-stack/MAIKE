@@ -20,6 +20,7 @@ import { lerVale } from '../assistenteLancamentos.js';
 import { carregarConversa, cartoesPendentes, revogarPendentesDaConversa } from '../assistenteConversa.js';
 import { MAX_ALTERACOES, linhasDoConstrutor, mudancasDoResumo } from './contratoConstrutor.js';
 import { CONSTRUTORES } from './construtores.js';
+import { DEFINICOES_DOS_REGISTROS, INSTRUCAO_REGISTROS, NOMES_DOS_REGISTROS, criarExecutorDosRegistros } from './registrosDoStudio.js';
 
 const erro = (/** @type {string} */ mensagem) => new AppError('REQUEST_VALIDATION_FAILED', mensagem);
 /** Problemas devolvidos de uma vez à IA; o resto aparece na próxima conferência. */
@@ -52,23 +53,25 @@ export const definicoesDoConstrutor = (construtores = CONSTRUTORES) => {
         },
       },
     },
+    // D-PROD-781: quem cria módulos também os usa pela conversa.
+    ...(construtores.has('modulo') ? DEFINICOES_DOS_REGISTROS : []),
   ];
 };
-export const NOMES_CONSTRUTOR = Object.freeze(['vocabulario_construcao', 'propor_construcao']);
+export const NOMES_CONSTRUTOR = Object.freeze(['vocabulario_construcao', 'propor_construcao', ...NOMES_DOS_REGISTROS]);
 
 /** D-PROD-751 — vai junto só quando o pedido é de criar ou mudar uma definição e a pessoa tem algum construtor. */
 export const INSTRUCAO_CONSTRUIR = `Instrução de criação. Para criar ou mudar o que o vocabulario_construcao listar, use vocabulario_construcao e propor_construcao, e não formato_lancamento nem preparar_lancamento (nem automacoes.criar); o resto, e excluir, continuam por preparar_lancamento. Traduza o pedido em alterações da lista; o que a lista não tem, diga em uma frase que ainda não dá e proponha o mais próximo. Falta algo que muda o resultado (que fato, que hora, que campo é obrigatório)? Pergunte uma vez, com opções, antes de propor. Voltou com problemas: corrija você mesmo e proponha de novo; só pergunte se depender da pessoa. Com o cartão na tela, diga em uma ou duas frases o que ele faz e o que a simulação mostrou, e peça para conferir e tocar em Confirmar. Se a pessoa pedir ajuste antes de confirmar, proponha com continuar = true. Nunca diga que criou, ligou ou publicou: só a pessoa confirma.`;
 
 /** D-PROD-762 e 780 — a mais, para quem tem o MAK Studio: o que a pessoa pede é um controle ou um relatório, não uma "definição". */
-export const INSTRUCAO_STUDIO = `Instrução do MAK Studio. Escolha o tipo pelo pedido, sem perguntar: "me crie um controle de…", "um cadastro de…", "um checklist": modulo. "Põe um campo novo em Produtos" (ou Máquinas, Parceiros, Setores, Depósitos): extensao. "Quero um relatório de…", "uma lista dos… por mês": relatorio; pergunta que você já responde agora não precisa de relatório. "Me avise quando…", "todo dia veja se…": automacao. Monte você, já na primeira resposta; a pessoa vê tudo no cartão e pede o ajuste. Controle: os campos que quem faz esse serviço na fazenda anotaria (data que já vem com hoje, área ou pasto, o que foi feito, produto, quantidade com unidade, quem fez, foto, observações), obrigatório só o que não pode faltar, nome curto e o que dá título ao lançamento. Relatório e automação: ache a lista de dados pelo nome, veja os campos dela e só então proponha. Não pergunte por "tipo", "definição", "documento", "vínculo", "fonte" nem "extensão", e não use essas palavras com ela: diga controle, campo, lista de opções, relatório, aviso. Pediu algo que está em nao_da: diga em uma frase o que ainda não dá e, na mesma resposta, já proponha o mais perto disso. Falta mesmo uma informação? Pergunte em palavras da fazenda, com opções. Para mudar um que já existe: ache o id (vocabulario_construcao traz ja_existem), chame vocabulario_construcao com esse id e mande só o que muda. Para saber o que já foi criado: consultar_sistema com studio.definicao.listar. Automação que não aparece lá é das antigas, da tela Automações: essa se muda por preparar_lancamento. Com o cartão na tela, diga o principal em uma frase e que nasce como rascunho. Depois que ela confirmar, o próximo passo é em Administração, Construir, MAK Studio: o controle, abrir e tocar em Testar e lançar, e depois em Publicar; os campos de um cadastro, abrir e tocar em Publicar; o relatório, na parte Relatórios, abrir, conferir e publicar para todos; a automação, na parte Automações, abrir e tocar em Publicar, que já pode ligar. Só o controle você também pode liberar para teste (studio.definicao.publicar, com a versão que studio.definicao.abrir traz); para todos é só na tela.`;
+export const INSTRUCAO_STUDIO = `Instrução do MAK Studio. Escolha o tipo pelo pedido, sem perguntar: "me crie um controle de…", "um cadastro de…", "um checklist": modulo. "Põe um campo novo em Produtos" (ou Máquinas, Parceiros, Setores, Depósitos): extensao. "Quero um relatório de…", "uma lista dos… por mês": relatorio; pergunta que você já responde agora não precisa de relatório. "Me avise quando…", "todo dia veja se…": automacao. Monte você, já na primeira resposta; a pessoa vê tudo no cartão e pede o ajuste. Controle: os campos que quem faz esse serviço na fazenda anotaria (data que já vem com hoje, área ou pasto, o que foi feito, produto, quantidade com unidade, quem fez, foto, observações), obrigatório só o que não pode faltar, nome curto e o que dá título ao lançamento. Relatório e automação: ache a lista de dados pelo nome, veja os campos dela e só então proponha. Não pergunte por "tipo", "definição", "documento", "vínculo", "fonte" nem "extensão", e não use essas palavras com ela: diga controle, campo, lista de opções, relatório, aviso. Pediu algo que está em nao_da: diga em uma frase o que ainda não dá e, na mesma resposta, já proponha o mais perto disso. Falta mesmo uma informação? Pergunte em palavras da fazenda, com opções. Para mudar um que já existe: ache o id (vocabulario_construcao traz ja_existem; se o contexto da tela traz um registro studio_modulo, studio_aplicativo, studio_extensao, studio_relatorio ou studio_automacao, é o que está aberto na frente dela, e um pedido de mudança sem nome fala dele), chame vocabulario_construcao com esse id e mande só o que muda. Para saber o que já foi criado: consultar_sistema com studio.definicao.listar. Automação que não aparece lá é das antigas, da tela Automações: essa se muda por preparar_lancamento. Com o cartão na tela, diga o principal em uma frase e que nasce como rascunho. Depois que ela confirmar, o próximo passo é tocar em Abrir no MAK Studio, no próprio cartão (também fica em Administração, Construir, MAK Studio): o controle, abrir e tocar em Testar e lançar, e depois em Publicar; os campos de um cadastro, abrir e tocar em Publicar; o relatório, na parte Relatórios, abrir, conferir e publicar para todos; a automação, na parte Automações, abrir e tocar em Publicar, que já pode ligar. Só o controle você também pode liberar para teste (studio.definicao.publicar, com a versão que studio.definicao.abrir traz); para todos é só na tela.`;
 
 /** As instruções de criação desta pessoa. @param {ReadonlyMap<string, any> | null | undefined} construtores */
-export const instrucaoDeConstruir = (construtores) => (construtores?.has('modulo') ? `${INSTRUCAO_CONSTRUIR}\n${INSTRUCAO_STUDIO}` : INSTRUCAO_CONSTRUIR);
+export const instrucaoDeConstruir = (construtores) => (construtores?.has('modulo') ? `${INSTRUCAO_CONSTRUIR}\n${INSTRUCAO_STUDIO}\n${INSTRUCAO_REGISTROS}` : INSTRUCAO_CONSTRUIR);
 
 /**
  * @param {any} contexto
  * @param {string} empresaId empresa JÁ conferida no tenant (criarExecutor)
- * @param {{ chamarRota?: ((metodo: 'GET', url: string, query: Record<string, string>) => Promise<{ statusCode: number, body: string }>) | null, lancamentos: { preparar: (e: any, extra: { linhas: any[] }) => Promise<any> }, construtores?: ReadonlyMap<string, import('./contratoConstrutor.js').Construtor> }} portas
+ * @param {{ chamarRota?: ((metodo: 'GET', url: string, query: Record<string, string>) => Promise<{ statusCode: number, body: string }>) | null, lancamentos: { preparar: (e: any, extra: { linhas: any }) => Promise<any> }, construtores?: ReadonlyMap<string, import('./contratoConstrutor.js').Construtor> }} portas
  */
 export const criarExecutorConstrutor = (contexto, empresaId, { chamarRota = null, lancamentos, construtores = CONSTRUTORES }) => {
   const schemas = new Map(definicoesDoConstrutor(construtores).map((d) => [d.name, d.input_schema]));
@@ -149,8 +152,8 @@ export const criarExecutorConstrutor = (contexto, empresaId, { chamarRota = null
       if (e.id && e.continuar) throw erro('mande id OU continuar, nunca os dois');
       if (!e.alteracoes.length) throw erro('mande ao menos uma alteração');
       const pendente = e.continuar === true ? await esperando(c) : null;
-      const alteracoes = c.normalizar ? c.normalizar(e.alteracoes) : e.alteracoes;
-      const id = e.id ?? pendente?.id ?? (pendente ? null : (await c.acharId?.(alteracoes, await ctxDe())) ?? null);
+      const pedidas = c.normalizar ? c.normalizar(e.alteracoes) : e.alteracoes;
+      const id = e.id ?? pendente?.id ?? (pendente ? null : (await c.acharId?.(pedidas, await ctxDe())) ?? null);
       const op = await exigirPermissao(c, Boolean(id));
       const registro = id ? await carregar(c, id) : null;
       const gravada = registro ? /** @type {any} */ (c).deRegistro(registro) : null;
@@ -161,6 +164,8 @@ export const criarExecutorConstrutor = (contexto, empresaId, { chamarRota = null
         problemas: problemas.slice(0, MAX_PROBLEMAS),
         observacao: 'Nada foi mostrado à pessoa. Corrija e mande a lista inteira de novo; se a correção depender dela, pergunte.',
       });
+      const { alteracoes, problemas: naoServem } = c.completar ? c.completar(partida, pedidas, registro) : { alteracoes: pedidas };
+      if (naoServem) return devolver(naoServem);
       const r = c.aplicar(partida, alteracoes, registro);
       if (r.ok !== true) return devolver(r.problemas);
       const ctx = await ctxDe(id);
@@ -199,11 +204,14 @@ export const criarExecutorConstrutor = (contexto, empresaId, { chamarRota = null
     },
   };
 
+  const registros = criarExecutorDosRegistros(contexto, empresaId, { chamarRota, lancamentos, relatorio: { construtor: construtores.get('relatorio'), ctxDe } });
+
   return {
     /** @param {string} nome */
     tem: (nome) => NOMES_CONSTRUTOR.includes(nome),
     /** @param {string} nome @param {unknown} entrada */
     executar: async (nome, entrada) => {
+      if (registros.tem(nome)) return registros.executar(nome, entrada);
       const fn = ferramentas[/** @type {keyof typeof ferramentas} */ (nome)];
       return fn(validarEntrada(schemas.get(nome), entrada ?? {}, nome));
     },

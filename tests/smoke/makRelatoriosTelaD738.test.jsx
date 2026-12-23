@@ -15,7 +15,7 @@ import { documentoPronto } from '@/domain/makRelatorios/prontos';
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ clienteId: 'cli-1', user: { id: 'u1', nome: 'DONO' } }) }));
 vi.mock('@/services/sessionService', async (importOriginal) => ({ ...(await importOriginal()), getCurrentUser: vi.fn(async () => ({ login: 'dono', cliente_id: 'cli-1', role: 'admin' })), carregarPermissaoEfetiva: vi.fn(async () => null) }));
 
-let servidor; let backend; let cair; let segurar;
+let consultas; let servidor; let backend; let cair; let segurar;
 beforeEach(async () => {
   vi.stubEnv('VITE_MAIKE_API_URL', API_FAKE);
   window.localStorage.clear();
@@ -42,7 +42,7 @@ const Endereco = () => { const ir = useNavigate(); return <><output data-testid=
 const abrirTela = async (endereco = '/makstudio?parte=relatorios') => {
   const { default: MakStudio } = await import('@/pages/MakStudio');
   const { default: AvisosHost } = await import('@/components/common/MaikeAvisosHost');
-  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+  const cliente = consultas = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
   render(<MemoryRouter initialEntries={[endereco]}><QueryClientProvider client={cliente}><MakStudio /><AvisosHost /><Endereco /></QueryClientProvider></MemoryRouter>);
 };
 const endereco = () => screen.getByTestId('endereco').textContent;
@@ -187,7 +187,7 @@ describe('montar', () => {
     await comecar();
     await escolherOpcao(screen.getByRole('combobox', { name: /Olhar/ }), 'Saídas de madeira');
     expect(screen.queryByTestId('relatorio-problemas')).toBeNull();
-    expect(colunas().map((c) => c.replace('Sem total', ''))).toEqual(['Data', 'Responsável', 'Motorista', 'Veículo', 'Quantidade (m³)', 'Valor total']);
+    expect(colunas()).toEqual(['Data', 'Responsável', 'Motorista', 'Veículo', 'Quantidade (m³)Soma', 'Valor totalSoma']);
     const previa = () => within(screen.getByTestId('relatorio-previa'));
     expect((await previa().findAllByText('João Ávila', {}, { timeout: 3000 })).length).toBe(2);
     await clicar(screen.getByTestId('relatorio-mais-grupo'));
@@ -281,7 +281,208 @@ describe('montar', () => {
   });
 });
 
+describe('nada do que a pessoa montou se perde', () => {
+  const deOutraPessoa = async (chave, mudanca) => {
+    const id = chave.slice(2);
+    const { definicao } = await servidor.defs.abrir(servidor.EU, id);
+    await servidor.defs.trocarRascunho(servidor.EU, { operation_id: `outra-${mudanca.nome}`, id, versao: definicao.versao, documento: { ...definicao.rascunho, ...mudanca } });
+  };
+  const publicar = async () => { await clicar(screen.getByTestId('relatorio-publicar')); await clicar(within(await screen.findByTestId('relatorio-janela-publicar')).getByTestId('relatorio-confirmar-publicar')); };
+  const abrirParaMontar = async (chave) => { await abrirTela(`/makstudio?parte=relatorios&relatorio=${encodeURIComponent(chave)}`); await screen.findByTestId('relatorio-detalhe'); await aba('Montar'); };
+
+  it('escolher de novo a mesma lista de dados não apaga as colunas', async () => {
+    await abrirTela();
+    await comecar('Combustível por máquina');
+    const antes = colunas();
+    await escolherOpcao(screen.getByRole('combobox', { name: /Olhar/ }), 'Abastecimentos');
+    expect(colunas()).toEqual(antes);
+  });
+  it('outra pessoa mudou antes: publicar é recusado, o montado fica, e dá para guardar só para si ou carregar o de agora', async () => {
+    const chave = await servidor.semear(documentoPronto('combustivel'), 'todos');
+    await abrirParaMontar(chave);
+    await digitar(screen.getByTestId('relatorio-nome'), 'O meu nome');
+    await deOutraPessoa(chave, { nome: 'O nome dela' });
+    await publicar();
+    await noDialogo(/OK|Entendi|Fechar/i);
+    const aviso = await screen.findByTestId('relatorio-mudou-por-fora');
+    expect(screen.getByTestId('relatorio-nome')).toHaveValue('O meu nome');
+    // Insistir não passa por cima do dela.
+    await publicar();
+    await noDialogo(/OK|Entendi|Fechar/i);
+    expect((await servidor.defs.abrir(servidor.EU, chave.slice(2))).definicao.rascunho.nome).toBe('O nome dela');
+    expect(screen.getByTestId('relatorio-nome')).toHaveValue('O meu nome');
+    expect(screen.getByTestId('relatorio-guardar')).toBeEnabled();
+    await clicar(within(aviso).getByRole('button', { name: 'Carregar a versão atual' }));
+    await noDialogo('Cancelar');
+    expect(screen.getByTestId('relatorio-nome')).toHaveValue('O meu nome');
+    await clicar(within(screen.getByTestId('relatorio-mudou-por-fora')).getByRole('button', { name: 'Carregar a versão atual' }));
+    await noDialogo('Carregar');
+    expect(screen.getByTestId('relatorio-nome')).toHaveValue('O nome dela');
+    expect(screen.queryByTestId('relatorio-mudou-por-fora')).toBeNull();
+    expect(screen.queryByTestId('relatorio-pendente')).toBeNull();
+    await publicar();
+    await waitFor(async () => expect((await servidor.defs.abrir(servidor.EU, chave.slice(2))).publicacao.igual).toBe(true));
+  });
+  it('a conversa mudou o rascunho: sem mudança dela a tela acompanha; com mudança, o montado fica', async () => {
+    const chave = await servidor.semear(documentoPronto('combustivel'), 'todos');
+    await abrirParaMontar(chave);
+    await deOutraPessoa(chave, { nome: 'Pela conversa' });
+    await act(async () => { await consultas.invalidateQueries({ queryKey: ['mak-relatorios'] }); });
+    await waitFor(() => expect(screen.getByTestId('relatorio-nome')).toHaveValue('Pela conversa'));
+    await digitar(screen.getByTestId('relatorio-nome'), 'O meu');
+    await deOutraPessoa(chave, { nome: 'Pela conversa de novo' });
+    await act(async () => { await consultas.invalidateQueries({ queryKey: ['mak-relatorios'] }); });
+    expect(await screen.findByTestId('relatorio-mudou-por-fora')).toBeInTheDocument();
+    expect(screen.getByTestId('relatorio-nome')).toHaveValue('O meu');
+  });
+  it('sem mudança dela, publicar não leva para todos um rascunho que ela não viu', async () => {
+    const chave = await servidor.semear(documentoPronto('contas-da-semana'));
+    await abrirParaMontar(chave);
+    await deOutraPessoa(chave, { nome: 'Trocado escondido' });
+    await publicar();
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Alguém mudou este relatório');
+    await noDialogo(/OK|Entendi|Fechar/i);
+    expect((await servidor.defs.abrir(servidor.EU, chave.slice(2))).definicao.situacao).toBe('rascunho');
+    expect(screen.getByTestId('relatorio-nome')).toHaveValue('Trocado escondido');
+  });
+  it('guardar só para si sem resposta: guardar de novo adota o que ficou, e não cria outro', async () => {
+    await abrirTela();
+    await comecar('Combustível por máquina');
+    cair = (req) => req.method === 'POST' && req.path === '/plataforma/relatorios/meus';
+    await clicar(screen.getByTestId('relatorio-guardar'));
+    await noDialogo(/OK|Entendi|Fechar/i);
+    await digitar(screen.getByTestId('relatorio-nome'), 'Com outro nome');
+    await clicar(screen.getByTestId('relatorio-guardar'));
+    await waitFor(() => expect(endereco()).toContain('relatorio=g'));
+    expect(servidor.meus.size).toBe(1);
+  });
+  it('o banco devolve as chaves em outra ordem, e isso não é mudança por guardar', async () => {
+    const chave = await servidor.semear(documentoPronto('contas-da-semana'), 'so_eu');
+    await abrirParaMontar(chave);
+    await digitar(screen.getByTestId('relatorio-nome'), 'Contas  ');
+    const guardado = servidor.meus.get(chave.slice(2));
+    segurar = (req) => { if (req.method === 'PUT') { const m = servidor.meus.get(guardado.id); servidor.meus.set(m.id, { ...m, documento: Object.fromEntries(Object.entries({ ...m.documento, nome: 'Contas' }).reverse()) }); } return null; };
+    await clicar(screen.getByTestId('relatorio-guardar'));
+    await waitFor(() => expect(screen.getByTestId('relatorio-nome')).toHaveValue('Contas'));
+    expect(screen.queryByTestId('relatorio-pendente')).toBeNull();
+    expect(screen.queryByTestId('relatorio-mudou-por-fora')).toBeNull();
+  });
+  it('o título de uma coluna se apaga, e fica o nome de sempre como dica', async () => {
+    await abrirTela();
+    await comecar('Combustível por máquina');
+    await clicar(within(screen.getAllByTestId('relatorio-coluna')[1]).getByTitle('Mudar o título'));
+    const campo = await screen.findByTestId('relatorio-coluna-titulo');
+    await digitar(campo, '');
+    expect(screen.getByTestId('relatorio-coluna-titulo')).toHaveValue('');
+    expect(screen.getByTestId('relatorio-coluna-titulo')).toHaveAttribute('placeholder', 'Custo (soma)');
+    await digitar(screen.getByTestId('relatorio-coluna-titulo'), 'G');
+    expect(screen.getByTestId('relatorio-coluna-titulo')).toHaveValue('G');
+  });
+});
+
+describe('o período e as contas', () => {
+  it('diz por qual data o período vale, deixa trocar, e ver com outro período não perde a data', async () => {
+    await abrirTela();
+    await comecar('Contas a pagar da semana');
+    expect(screen.getByRole('combobox', { name: 'Período, por Vencimento' })).toBeInTheDocument();
+    await escolherOpcao(screen.getByRole('combobox', { name: 'Por qual data' }), 'Emissão');
+    expect(screen.getByRole('combobox', { name: 'Período, por Emissão' })).toBeInTheDocument();
+    await escolherOpcao(screen.getByRole('combobox', { name: 'Período, por Emissão' }), 'Últimos dias');
+    await act(async () => { fireEvent.change(screen.getByLabelText(/^Dias/), { target: { value: '14' } }); });
+    expect(screen.getByRole('combobox', { name: 'Período, por Emissão' })).toBeInTheDocument();
+    await escolherOpcao(screen.getByRole('combobox', { name: 'Período, por Emissão' }), 'Este mês');
+    await clicar(screen.getByTestId('relatorio-guardar'));
+    await waitFor(() => expect([...servidor.meus.values()][0]?.documento.periodo).toEqual({ tipo: 'mes_atual', campo: 'emissao' }));
+    await screen.findByRole('tab', { name: 'Uso' });
+    await aba('Ver');
+    expect(await screen.findByTestId('relatorio-periodo')).toHaveTextContent('Este mês, por Emissão');
+    await escolherNoMenu('relatorio-periodo', 'Mês passado');
+    await waitFor(() => expect(servidor.pedidos.at(-1).ajustes.periodo).toEqual({ tipo: 'mes_anterior', campo: 'emissao' }));
+  });
+  it('o módulo perdeu as datas: o período que ficou aparece, e dá para tirar', async () => {
+    const documento = { ...documentoPronto('rebanho-por-pasto'), nome: 'Preso', periodo: { tipo: 'hoje' } };
+    servidor.meus.set('meu_1', { id: 'meu_1', documento });
+    await abrirTela('/makstudio?parte=relatorios&relatorio=g%3Ameu_1');
+    await screen.findByTestId('relatorio-detalhe');
+    await aba('Montar');
+    expect(screen.getByTestId('relatorio-problemas')).toBeInTheDocument();
+    await escolherOpcao(screen.getByRole('combobox', { name: 'Período' }), 'Sem período');
+    expect(screen.queryByTestId('relatorio-problemas')).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Período' })).toBeNull();
+  });
+  it('o que ficou fora da conta aparece embaixo da tabela e no indicador', async () => {
+    servidor = criarServidorDosRelatorios({
+      linhas: { 'patrimonio.abastecimentos': [{ data: '2026-11-02', bem: 'TRATOR', quantidade: '10', unidade: 'L', custo: '5' }, { data: '2026-11-03', bem: 'TRATOR', quantidade: '3', unidade: 'L', custo: null }] },
+      doIndicador: { 'patrimonio.litros_por_hora': { avisos: [{ codigo: 'ESTIMADO' }] } },
+    });
+    await servidor.semear(documentoPronto('combustivel'), 'todos');
+    await abrirTela();
+    await abrirDaLista('Combustível por máquina');
+    expect(await screen.findByTestId('relatorio-notas')).toHaveTextContent('Registros sem valor ficaram fora da conta: Custo (1).');
+    expect(within(screen.getByTestId('relatorio-indicadores')).getByText('Valor estimado.')).toBeInTheDocument();
+  });
+  it('as outras linhas não vieram: diz o que houve e deixa tentar de novo', async () => {
+    servidor = criarServidorDosRelatorios({ linhas: { 'financeiro.titulos': Array.from({ length: 130 }, (_, i) => ({ vencimento: '2026-11-17', parceiro: `P${i}`, descricao: `CONTA ${i}`, direcao: 'PAGAR', situacao: 'ABERTO', saldo: '1', moeda: 'BRL' })) } });
+    await servidor.semear(documentoPronto('contas-da-semana'), 'so_eu');
+    await abrirTela();
+    await abrirDaLista('Contas a pagar da semana');
+    await screen.findByTestId('relatorio-mais');
+    cair = (req) => req.path.endsWith('/gerar') && req.body.pagina === 2;
+    await clicar(screen.getByTestId('relatorio-mais'));
+    expect(await screen.findByText(/As outras linhas não vieram/)).toBeInTheDocument();
+    expect(screen.getByTestId('relatorio-tabela')).toHaveTextContent('130 linhas');
+    await clicar(screen.getByRole('button', { name: 'Tentar novamente' }));
+    await waitFor(() => expect(screen.queryByTestId('relatorio-mais')).toBeNull());
+    expect(screen.queryByText(/As outras linhas não vieram/)).toBeNull();
+  });
+});
+
+describe('exportar as listas', () => {
+  let arquivo;
+  beforeEach(() => {
+    arquivo = null;
+    Object.assign(URL, { createObjectURL: vi.fn((b) => { arquivo = b; return 'blob:x'; }), revokeObjectURL: vi.fn() });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  });
+  const conteudo = () => new Promise((ok) => { const l = new FileReader(); l.onload = () => ok(String(l.result)); l.readAsText(arquivo); });
+  const exportar = async () => { await clicar((await screen.findAllByRole('button', { name: /Mais opções/ }))[0]); await clicar(await screen.findByText('Exportar (CSV)')); };
+
+  it('a lista de relatórios sai com o nome dos dados', async () => {
+    await servidor.semear(documentoPronto('combustivel'), 'todos');
+    await abrirTela();
+    await waitFor(async () => expect(await naLista('Combustível por máquina')).toHaveTextContent('Abastecimentos'));
+    await exportar();
+    expect(await conteudo()).toContain('"Combustível por máquina";"Abastecimentos";"Este mês, até hoje"');
+  });
+  it('indicador que ela não pode exportar fica fora do arquivo, e a tela diz; sem nenhum, não há arquivo', async () => {
+    servidor = criarServidorDosRelatorios({ exportavel: (id) => !id.startsWith('financeiro.') });
+    await abrirTela('/makstudio?parte=relatorios&ver=indicadores');
+    await naLista('Custo de combustível');
+    await exportar();
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('ficaram de fora');
+    const texto = await conteudo();
+    expect(texto).toContain('Custo de combustível');
+    expect(texto).not.toContain('Recebido no período');
+    cleanup();
+    arquivo = null;
+    servidor = criarServidorDosRelatorios({ exportavel: () => false });
+    await abrirTela('/makstudio?parte=relatorios&ver=indicadores');
+    await naLista('Custo de combustível');
+    await exportar();
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('mas não exportar');
+    expect(arquivo).toBeNull();
+  });
+});
+
 describe('os indicadores', () => {
+  it('o aviso do valor aparece na lista e por extenso na janela', async () => {
+    servidor = criarServidorDosRelatorios({ doIndicador: { 'patrimonio.custo_combustivel': { avisos: [{ codigo: 'PERIODO_COMECA_EM', desde: '2026-11-03' }] } } });
+    await abrirTela('/makstudio?parte=relatorios&ver=indicadores');
+    const custo = await naLista('Custo de combustível');
+    expect(within(custo).getByRole('img', { name: 'Só há dados a partir de 03/11/2026.' })).toBeInTheDocument();
+    await act(async () => { fireEvent.doubleClick(custo); });
+    expect(await screen.findByTestId('indicador-janela')).toHaveTextContent('Só há dados a partir de 03/11/2026.');
+  });
   it('valor, antes e variação; a cor só onde o sentido é certo; o toque diz como se calcula', async () => {
     await abrirTela();
     await clicar(await screen.findByRole('radio', { name: 'Indicadores' }));

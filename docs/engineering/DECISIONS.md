@@ -17192,6 +17192,37 @@ Sem migração.
 - **Reversão:** esvaziar a chave; o que já estava pronto continua na lista até alguém decidir ou vencer (90 dias).
 - **Testes:** `makStudioEfeitoNoEstoque`, contra PostgreSQL e pelas rotas reais; `makStudioEfeitoD775`, as telas com o serviço real do Studio.
 
+## D-PROD-781 — Perguntar e lançar, pela conversa do MAK IA, nos módulos criados no MAK Studio
+
+**Data:** 2026-12-23 · **Tipo:** servidor, dois botões no chat e a conversa da tela do Studio, sem migração · **Base:** D-PROD-741, D-PROD-744, D-PROD-762, D-PROD-773, D-PROD-780
+
+- **Contexto:** a conversa criava o módulo, mas não sabia usá-lo: "quantos m³ saíram este mês?" e "lança 8 m³ de teca" ficavam sem resposta. Relatório: [`MAK-IA-STUDIO-D781-REPORT.md`](./MAK-IA-STUDIO-D781-REPORT.md).
+- **Decisão, três ferramentas:** `consultar_controle` (os campos e os lançamentos), `calcular_dados` (a conta de um relatório, sem guardar nada) e `preparar_registro` (cartão). As três usam as rotas e o motor que a tela usa; nenhuma grava.
+- **Decisão, nomes no lugar de códigos:** a IA escreve campo, opção e cadastro pelo nome; o servidor acha o código e, na dúvida, recusa e diz as opções. Dinheiro, data e hora são lidos do jeito que a pessoa fala, no horário da fazenda.
+- **Decisão, o cartão vem do ensaio:** o que aparece antes do Confirmar é o que a rota respondeu no ensaio desfeito, com as contas e os valores que o módulo preenche sozinho, e não o que a IA disse.
+- **Decisão, dado pessoal:** telefone, e-mail e CPF de um lançamento aparecem na tela e no cartão, também no título e dentro de uma lista de itens; a IA pode preencher, mas não lê o que está gravado.
+- **Decisão, teste separado:** o nome de um controle é a versão que vale; a de teste só entra quando não há outra, ou quando a pessoa está na tela de teste.
+- **Campos criados nos cadastros:** ao cadastrar Produto, Máquina, Parceiro, Setor ou Depósito pela conversa, os campos que a fazenda criou vêm no formato, entram pelo nome (`campos_criados`) e saem no cartão. O código e a versão quem põe é o servidor. O obrigatório é cobrado e o valor que já vem é preenchido, como na tela; antes, a conversa gravava sem eles. A consulta de máquinas traz esses campos pelo nome, sem o dado pessoal.
+- **Uma operação por ação** (`studio.registro.criar`, `alterar`, `confirmar`, `aprovar`, `recusar`, `cancelar`, `excluir`) no catálogo: cada uma com o seu nome no cartão e no histórico, e excluir com o aviso de perigo. Só o cartão próprio as prepara.
+- **Depois do Confirmar:** o cartão leva ao que nasceu ("Abrir no MAK Studio", "Ver os lançamentos"), e as listas abertas do Studio se atualizam. O chat sabe o que está aberto: "põe um campo aqui", "lança aqui".
+- **Corrige:** (1) na conversa da tela do Studio, "crie uma automação…" virava um campo e um relatório era recusado; (2) ela dizia "só simulada" para a saída de estoque que uma pessoa confirma; (3) um aplicativo junto do seu módulo não abria pelo endereço; (4) trocar uma conta deixava a medida da anterior, e m³ aparecia como R$; somar medidas diferentes agora é recusado na hora.
+- **R10:** pessoa, conta e fazenda vêm da sessão; o que cada um vê e pode é a linha do módulo, conferida no serviço dos registros. Hoje as ferramentas vão só para quem tem o Studio ligado; ao abrir a outras pessoas, quem usa um módulo sem ver o Studio precisa recebê-las também.
+- **R14/R15/R16:** igual no site e no Android; no iPhone a conversa segue desligada (D-PROD-230) e o servidor já a atende.
+- **Reversão:** esvaziar `MAK_STUDIO_LIGADO_PARA`, ou reverter o commit. O que foi lançado continua no módulo.
+- **Testes:** `assistenteRegistrosStudio` (novo), do pedido ao lançamento gravado, com IA simulada; `assistenteFlutuante`, `makStudioConversa` e `makStudioPaginaD743`.
+
+## D-PROD-810 — A conversa do MAK IA monta tudo o que o MAK Studio aceita
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-762, D-PROD-780, D-PROD-781
+
+- **Contexto:** a definição já aceitava colunas, ordem, totais, agrupamento, partes do formulário, aprovação por condição, conta com "se", quem vê cada campo, dado copiado do cadastro e cor da opção, mas a IA não sabia que podia pedir, e o cartão não mostrava tudo. Relatório: [`MAK-IA-STUDIO-D810-REPORT.md`](./MAK-IA-STUDIO-D810-REPORT.md).
+- **Decisão, nada entra sem aparecer:** cada propriedade da definição tem palavras próprias no cartão, ou sai pela comparação de versões do Studio. Há teste que percorre as propriedades e as operações de conta.
+- **Decisão, acertar o formato, nunca o sentido:** número solto, sinal no lugar do nome da operação, opção pelo nome, item sem id e coluna em texto são acertados. O que deixa dúvida volta à IA com o motivo, no lugar em que ela escreveu.
+- **Decisão, um passo a mais no contrato (`completar`):** o que só se acerta olhando a definição: juntar o pedaço da lista que veio com o que já existia (`null` tira), marcar no campo o filtro, a ordem ou o total que a lista usa, e tirar a aprovação sem tirar a confirmação. O que se grava são as alterações já completas, pela mesma lista fechada e a mesma rota da tela.
+- **Arquivos:** o jeito de escrever (`escritaDoStudio.js`) e as palavras do cartão (`studioEmPalavras.js`) saíram de `construtorStudio.js`.
+- **Corrige:** oito erros, na lista do relatório; o principal: pedir só os totais apagava as colunas da lista.
+- **R10:** nada muda em quem pode; a rota do Studio confere como antes.
+
 ## D-PROD-777 — Revisão das quatro abas do MAK Studio: o que dava resultado errado, no servidor
 
 **Data:** 2026-12-23 · **Tipo:** servidor e regra compartilhada, sem migração e sem mudança de visual · **Base:** D-PROD-731, D-PROD-732, D-PROD-733, D-PROD-773
@@ -17206,6 +17237,24 @@ Sem migração.
 - **Planilhas de verdade:** fórmula de texto vazia, "R$ -", arquivo sem extensão, separador que só aparece no meio do texto, medidor vazio com valor igual para todas e valor padrão ambíguo deixam de reprovar linhas boas.
 - **Reversão:** reverter o commit. Relatório ou regra que já use `periodo.campo` pede para escolher o período de novo.
 - **Testes:** `plataformaAutomacoes`, `plataformaRelatorios`, `plataformaImportador`, `makStudioFontes`, contra PostgreSQL.
+
+## D-PROD-778 — As telas de automações, relatórios, indicadores e importar planilha: nada do que se montou se perde
+
+**Data:** 2026-12-23 · **Tipo:** tela, com três campos novos em respostas do servidor; sem migração e sem mudar o estilo · **Base:** D-PROD-737, D-PROD-738, D-PROD-739, D-PROD-777
+
+- **Contexto:** a outra metade da revisão das quatro abas: o que dava errado na tela. Relatório: [`MAIKE-STUDIO-TELAS-D778-REPORT.md`](./MAIKE-STUDIO-TELAS-D778-REPORT.md).
+- **O guardado mudou por fora** (outra pessoa, a conversa): sem mudança de quem está montando, a tela acompanha; com mudança, o montado fica, a tela diz, e a pessoa escolhe "Ficar com a minha" ou "Carregar a versão atual". Salvar por cima sem ver, nunca. Uma peça só (`useRascunho`) para automação e relatório.
+- **Publicar sem mudança própria confere se o rascunho é o que a pessoa viu.** Custa uma leitura a mais.
+- **Criação que ficou sem resposta é repetida igual** antes da mudança feita depois dela: não nascem duas.
+- **Trocar de fazenda pergunta antes** quando há o que se perder, também nas telas que não usam o cabeçalho de edição (`pendente`).
+- **Por qual data o período vale** aparece no rótulo e se escolhe. No módulo criado a data vai sempre escrita no documento.
+- **Regra em horário fixo começa olhando ontem**; o que vence, para a frente; a que nasce de um fato, hoje.
+- **"Confira a internet" só quando ninguém respondeu.** Recusa mostra o motivo dela.
+- **Importar:** trocar de aba ou de linha de títulos só vale depois de lida; "tudo entrou" só com a importação concluída; conferência que caiu no meio desliga o Gravar.
+- **Exportar lista** protege contra fórmula em toda lista de cadastro, e indicador só sai para quem pode exportar o que a conta usa.
+- **R14/R15/R16:** a mesma tela no site, no Android e no iPhone, com as peças que já existem.
+- **Reversão:** reverter o commit. O que foi guardado continua valendo.
+- **Testes:** `makAutomacoesD737`, `makRelatoriosTelaD738`, `makRelatoriosDominioD738`, `makImportadorTelaD739`, `plataformaRelatorios`.
 
 ## D-PROD-780 — Relatório, automação com condição e campos novos num cadastro, criados pela conversa do MAK IA
 

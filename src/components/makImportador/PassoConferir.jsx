@@ -36,12 +36,14 @@ function Linhas({ mesa, empresaId, quais, total }) {
   });
   const linhas = consulta.data?.pages.flatMap((/** @type {any} */ p) => p.linhas) ?? [];
   const nome = campoDoNome(entra);
-  const vazio = consulta.error ? fraseDaRecusa(consulta.error, semInternet()) : quais === "FORA" ? t("importer.nadaDeFora", "Nenhuma linha fica de fora") : t("importer.nadaPronto", "Nenhuma linha pronta");
+  const falhou = consulta.error ? fraseDaRecusa(consulta.error, semInternet()) : "";
+  const vazio = falhou || (quais === "FORA" ? t("importer.nadaDeFora", "Nenhuma linha fica de fora") : t("importer.nadaPronto", "Nenhuma linha pronta"));
   const nomeDa = (/** @type {any} */ l) => valorDaCelula(nome, l.celulas) || t("importer.vazio", "(vazio)");
   const mais = consulta.hasNextPage ? <Botao rotulo={consulta.isFetchingNextPage ? t("common.carregando", "Carregando…") : t("common.mostrarMais", "Mostrar mais")} onClick={() => void consulta.fetchNextPage()} disabled={consulta.isFetchingNextPage} testId="importacao-mais" /> : null;
+  const deNovo = falhou ? <Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void (linhas.length ? consulta.fetchNextPage() : consulta.refetch())} disabled={consulta.isFetching} testId="importacao-linhas-de-novo" /> : null;
   const observacao = (/** @type {any} */ l) => frase(l.avisos.map((/** @type {any} */ a) => a.mensagem).join("; "));
   const outros = entra.filter((e) => e !== nome).slice(0, CAMPOS_NA_LISTA);
-  const pe = <div className="mk-rel__pe"><span>{quais === "FORA" ? t("importer.nDeFora", { one: "{{count}} linha fica de fora", other: "{{count}} linhas ficam de fora" }, { count: total }) : t("importer.nLinhas", { one: "{{count}} linha", other: "{{count}} linhas" }, { count: total })}</span>{mais}</div>;
+  const pe = <div className="mk-rel__pe"><span>{quais === "FORA" ? t("importer.nDeFora", { one: "{{count}} linha fica de fora", other: "{{count}} linhas ficam de fora" }, { count: total }) : t("importer.nLinhas", { one: "{{count}} linha", other: "{{count}} linhas" }, { count: total })}{falhou && linhas.length ? ` · ${falhou}` : ""}</span>{deNovo ?? mais}</div>;
 
   if (celular) {
     return (
@@ -56,7 +58,7 @@ function Linhas({ mesa, empresaId, quais, total }) {
             ))}
           </ul>
         ) : <p className="mk-studio__nota mk-imp__vazio">{consulta.isPending ? t("common.carregando", "Carregando…") : vazio}</p>}
-        {linhas.length ? pe : null}
+        {linhas.length || falhou ? pe : null}
       </div>
     );
   }
@@ -110,7 +112,7 @@ export default function PassoConferir({ mesa, empresaId }) {
       <div className="mk-rel__troca">
         <Segmento rotulo={t("importer.quaisLinhas", "Quais linhas")} value={qual} onChange={(v) => setVendo(/** @type {any} */ (v))} testId="importacao-quais" opcoes={[{ value: "FORA", label: gravou ? t("importer.ficaramDeFora", "Ficaram de fora") : t("importer.ficamDeFora", "Ficam de fora") }, { value: "DENTRO", label: gravou ? t("importer.gravadas", "Gravadas") : t("importer.prontas", "Prontas") }]} />
         {gravou ? null : <small>{t("importer.nadaGravadoAinda", "Nada foi gravado ainda. Só as prontas entram.")}</small>}
-        {!gravou && (repetidas || rascunho?.parecidas) ? <span className="mk-aut__ligada mk-imp__parecidas">{t("importer.gravarParecidas", "Gravar também as de nome parecido")}<B1Switch checked={Boolean(rascunho?.parecidas)} onChange={(/** @type {boolean} */ v) => void trocarParecidas(v)} disabled={Boolean(mesa.ocupada)} aria-label={t("importer.gravarParecidas", "Gravar também as de nome parecido")} data-testid="importacao-parecidas" /></span> : null}
+        {situacao === "espera" && (repetidas || rascunho?.parecidas) ? <span className="mk-aut__ligada mk-imp__parecidas">{t("importer.gravarParecidas", "Gravar também as de nome parecido")}<B1Switch checked={Boolean(rascunho?.parecidas)} onChange={(/** @type {boolean} */ v) => void trocarParecidas(v)} disabled={Boolean(mesa.ocupada)} ariaLabel={t("importer.gravarParecidas", "Gravar também as de nome parecido")} testId="importacao-parecidas" /></span> : null}
       </div>
       <Linhas mesa={mesa} empresaId={empresaId} quais={qual === "FORA" ? "FORA" : gravou ? "GRAVADA" : "PRONTA"} total={qual === "FORA" ? fora : prontas} />
     </div>

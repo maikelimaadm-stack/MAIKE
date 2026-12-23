@@ -1,11 +1,11 @@
-import React from "react";
+import React, { useRef } from "react";
 import B1Field from "@/components/cadastro/base1/B1Field";
 import B1MultiSelecao from "@/components/cadastro/base1/B1MultiSelecao";
 import { useCelular } from "@/components/common/MobileSheet";
 import { NumeroDaRegra } from "./CamposDaRegra";
 import { Escolha, Etapa, Segmento } from "./PecasDaAutomacao";
 import TextoComCampos from "./TextoComCampos";
-import { avisoNovo, daParaPropor, propostaDesenhavel, propostaNova } from "@/domain/makAutomacoes/editor";
+import { acaoServe, avisoNovo, daParaPropor, juntarAvisos, propostaDesenhavel, propostaNova } from "@/domain/makAutomacoes/editor";
 import { t } from "@/lib/i18n";
 import { LIMITES_AUTOMACAO } from "../../../compartilhado/plataforma/automacoes/index.js";
 
@@ -25,7 +25,7 @@ function Aviso({ acao, mesa, por }) {
         options={[{ value: "quem_ve", label: t("automation.quemPodeVer", "Quem pode ver estes dados") }, { value: "eu", label: t("automation.soParaMim", "Só para mim") }, { value: "pessoas", label: t("automation.escolherPessoas", "Escolher as pessoas") }]}
       />
       <Escolha
-        label={t("automation.quantosAvisos", "Quantos avisos")} value={separado ? "um_por_caso" : "um_so"} span={6} onChange={(v) => por({ juntar: v === "um_so" })}
+        label={t("automation.quantosAvisos", "Quantos avisos")} value={separado ? "um_por_caso" : "um_so"} span={6} onChange={(v) => por(juntarAvisos(mesa.doc, acao, v === "um_so"))}
         options={[{ value: "um_so", label: t("automation.umAvisoSo", "Um só, com a lista") }, { value: "um_por_caso", label: t("automation.umPorCaso", "Um por caso") }]}
       />
       {acao.para?.quem === "pessoas" ? (
@@ -65,7 +65,14 @@ export default function EtapaEntao({ mesa, mudar }) {
   const rotulo = t("automation.entao", "Então");
   const jeitos = [{ value: "avisar", label: t("automation.avisar", "Avisar") }, { value: "propor", label: t("automation.deixarPronto", "Deixar pronto"), desligada: propor || tipo === "propor" ? "" : t("automation.soComMaquina", "Só com uma lista de máquinas, para deixar uma manutenção pronta") }];
   const nova = (/** @type {string} */ v) => (v === "propor" ? { op: "propor", proposta: propostaNova(doc, existe) } : { op: "avisar", aviso: avisoNovo(doc, existe) });
-  const trocar = (/** @type {string} */ v) => mudar([...(primeira ? [{ op: "remover_acao", id: primeira.id }] : []), nova(v)]);
+  /** O que ela escreveu no outro jeito volta se ela voltar, enquanto ainda servir aos dados. @type {React.MutableRefObject<Record<string, any>>} */
+  const deixadas = useRef({});
+  const trocar = (/** @type {string} */ v) => {
+    if (primeira) deixadas.current[primeira.tipo] = primeira;
+    const antes = deixadas.current[v];
+    const volta = antes && acaoServe(doc, existe, antes) ? (({ id: _id, tipo: _tipo, ...resto }) => (v === "propor" ? { op: "propor", proposta: resto } : { op: "avisar", aviso: resto }))(antes) : nova(v);
+    mudar([...(primeira ? [{ op: "remover_acao", id: primeira.id }] : []), volta]);
+  };
   const por = (/** @type {any} */ acao) => (/** @type {any} */ parte) => mudar([acao.tipo === "propor" ? { op: "propor", proposta: { id: acao.id, ...parte } } : { op: "avisar", aviso: { id: acao.id, ...parte } }]);
   const repete = doc.olhar && doc.olhar.so_do_fato !== true;
   return (

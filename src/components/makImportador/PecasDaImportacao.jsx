@@ -22,5 +22,5 @@ export const Numeros = ({ itens, testId }) => (
 
 /** O que merece um olhar antes de seguir. @param {{ frases: string[], testId?: string }} props */
 export const Olhe = ({ frases, testId = undefined }) => (frases.length ? (
-  <ul className="mk-aut__falta" data-testid={testId}>{frases.map((f) => <li key={f}><Aviso size={15} aria-hidden /> <span>{f}</span></li>)}</ul>
+  <ul className="mk-aut__falta" data-testid={testId}>{[...new Set(frases)].map((f) => <li key={f}><Aviso size={15} aria-hidden /> <span>{f}</span></li>)}</ul>
 ) : null);

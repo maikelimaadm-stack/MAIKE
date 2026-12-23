@@ -347,7 +347,7 @@ export const registrarAssistenteRoutes = async (app) => {
       try {
         const numero = resultado.registro?.numero;
         const mensagem = numero !== undefined && numero !== null && numero !== '' ? `nº ${numero}` : '';
-        await marcarCartaoLancadoNaConversa(auth, lerVale(vale, auth).e, vale, mensagem);
+        await marcarCartaoLancadoNaConversa(auth, lerVale(vale, auth).e, vale, mensagem, /** @type {any} */ (resultado).no_studio);
       } catch (erro) {
         request.log.warn({ err: erro }, 'assistente: cartão lançado não marcado na conversa');
       }
