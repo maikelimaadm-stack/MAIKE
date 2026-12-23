@@ -17735,3 +17735,17 @@ Sem migração.
 - **Decisão:** a linha leva também o total (`valor_total`, opcional) quando ele não sai do unitário. O servidor usa esse total na conta, nos títulos e no custo do estoque, se a diferença couber no arredondamento da 6ª casa. Fora disso recusa (`total_do_item_nao_confere`): a linha diria um preço e cobraria outro.
 - **Sem mudança no banco:** a coluna do total da linha já existia. App antigo não manda o campo e continua como antes. Documento já gravado não muda.
 - **Reversão:** reverter o commit.
+
+## D-PROD-806 — A planilha também muda o que já existe
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração (a tela vem depois) · **Base:** D-PROD-739, D-PROD-796
+
+- **O que muda:** a correspondência aceita `atualizar`. A linha que acha o cadastro dela passa a mudá-lo; a que não acha entra como nova, se tiver tudo o que é obrigatório. Sem marcar, nada muda: o que já existe continua de fora.
+- **Quem é quem:** primeiro o código, o documento ou o nome igual; sem nenhum, o único com o mesmo nome a menos de acento e maiúscula. Mais de um cadastro que serve, a linha fica de fora e diz por quê.
+- **Só o que a planilha traz:** coluna que não veio e célula vazia não mexem em nada. O valor padrão de quem é novo (o tipo do setor, o "sem medidor") não entra por cima. O nome só troca quando o cadastro foi achado por outra coisa.
+- **O que não se troca:** a leitura do medidor e a compra da máquina, que têm história; o papel do parceiro se soma ao que ele já tem; os campos criados que a planilha não traz ficam.
+- **Como grava:** pela rota de editar da tela, com a permissão, a trilha e as regras dela. Num módulo criado, pelo comando de alterar, na versão em que o registro está.
+- **O que a pessoa viu é o que muda:** o cadastro escolhido entra na impressão da conferência. Se na hora de gravar ele não for mais o mesmo, a linha é recusada.
+- **Módulo criado** só entra quando o registro tem nome próprio; num controle por data, dois dias iguais não são o mesmo registro.
+- **R10:** quem não pode editar o cadastro não recebe a opção, e a rota recusaria. **Reversão:** reverter o commit; o que já mudou fica, com o antes na trilha.
+- **Testes:** `plataformaImportadorMudar`, contra PostgreSQL.

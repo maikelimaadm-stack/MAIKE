@@ -18,8 +18,9 @@ import { FORMATOS_DE_DATA, FORMATOS_DE_NUMERO, converter, converterPadrao } from
 /**
  * @typedef {{ id: string, nome: string, campos: readonly Campo[], um_destes?: ReadonlyArray<{ campos: readonly string[], mensagem: string }>,
  *   montar: (valores: Record<string, any>, contexto: any, dePadrao?: ReadonlySet<string>) => { corpo: Record<string, any>, erros?: Array<{ campo?: string|null, codigo?: string, mensagem: string }>, avisos?: string[] },
- *   chaves: (corpo: Record<string, any>) => ChaveDaLinha[] }} DestinoDaConferencia
- * @typedef {{ colunas: Array<{ coluna: number, campo: string, formato?: string|null }>, padroes?: Record<string, string>, gravar_parecidas?: boolean }} Correspondencia
+ *   mudar?: { identifica: readonly string[], montar: (valores: Record<string, any>, contexto: any) => { corpo: Record<string, any>, erros?: Array<{ campo?: string|null, codigo?: string, mensagem: string }>, avisos?: string[] } },
+ *   chaves: (corpo: Record<string, any>) => ChaveDaLinha[] }} DestinoDaConferencia `mudar`: como a linha muda um cadastro que já existe, só com o que a planilha traz
+ * @typedef {{ colunas: Array<{ coluna: number, campo: string, formato?: string|null }>, padroes?: Record<string, string>, gravar_parecidas?: boolean, atualizar?: boolean }} Correspondencia
  */
 
 const FORMATOS = Object.freeze({ data: FORMATOS_DE_DATA, data_hora: FORMATOS_DE_DATA, inteiro: FORMATOS_DE_NUMERO, decimal: FORMATOS_DE_NUMERO, dinheiro: FORMATOS_DE_NUMERO });
@@ -81,21 +82,29 @@ export const conferirCorrespondencia = (pedida, { destino, colunas, contexto }) 
     padroes[id] = texto;
   }
   const tem = (/** @type {string} */ id) => usados.campo.has(id) || Object.hasOwn(padroes, id);
-  for (const c of destino.campos) if (c.obrigatorio && !tem(c.id)) problemas.push({ codigo: 'CAMPO_OBRIGATORIO', mensagem: `falta dizer qual coluna é "${c.nome}", ou um valor para todas as linhas`, campo: c.id });
-  for (const g of destino.um_destes ?? []) if (!g.campos.some(tem)) problemas.push({ codigo: 'CAMPO_OBRIGATORIO', mensagem: g.mensagem, campo: g.campos[0] });
-  return { problemas, mapa: { colunas: mapa, padroes, gravar_parecidas: pedida.gravar_parecidas === true } };
+  const atualizar = pedida.atualizar === true;
+  if (atualizar) {
+    // Quem já existe só muda no que a planilha traz: o obrigatório que falta impede a linha nova, na conferência, e não a planilha.
+    const identifica = destino.mudar?.identifica ?? [];
+    if (!identifica.length) problemas.push({ codigo: 'NAO_ATUALIZA', mensagem: 'este cadastro não aceita mudar os que já existem pela planilha' });
+    else if (!identifica.some(tem)) problemas.push({ codigo: 'CAMPO_OBRIGATORIO', mensagem: `para achar os que já existem, falta dizer qual coluna é ${identifica.map((id) => `"${campos.get(id)?.nome ?? id}"`).join(' ou ')}`, campo: identifica[0] });
+  }
+  if (!atualizar) for (const c of destino.campos) if (c.obrigatorio && !tem(c.id)) problemas.push({ codigo: 'CAMPO_OBRIGATORIO', mensagem: `falta dizer qual coluna é "${c.nome}", ou um valor para todas as linhas`, campo: c.id });
+  if (!atualizar) for (const g of destino.um_destes ?? []) if (!g.campos.some(tem)) problemas.push({ codigo: 'CAMPO_OBRIGATORIO', mensagem: g.mensagem, campo: g.campos[0] });
+  return { problemas, mapa: { colunas: mapa, padroes, gravar_parecidas: pedida.gravar_parecidas === true, ...(atualizar ? { atualizar } : {}) } };
 };
 
 /**
- * @typedef {{ numero: number, situacao: 'PRONTA'|'DUPLICADA'|'ERRO'|'PULADA', corpo: Record<string, any>|null, motivos: Motivo[], avisos: Motivo[], chaves: ChaveDaLinha[] }} LinhaConferida
+ * @typedef {{ numero: number, situacao: 'PRONTA'|'DUPLICADA'|'ERRO'|'PULADA', corpo: Record<string, any>|null, motivos: Motivo[], avisos: Motivo[], chaves: ChaveDaLinha[], alvo: string|null }} LinhaConferida `alvo`: o cadastro que esta linha muda, quando não é novo
  */
 
 /**
  * @param {{ linhas: readonly LinhaLida[], cabecalho: number, mapa: Correspondencia, destino: DestinoDaConferencia,
- *   contexto: import('./valores.js').ContextoDaConversao & Record<string, any>, existentes: Map<string, JaExiste[]>, validar: (corpo: Record<string, any>) => Array<{ campo?: string|null, mensagem: string }> }} p
+ *   contexto: import('./valores.js').ContextoDaConversao & Record<string, any>, existentes: Map<string, JaExiste[]>, validar: (corpo: Record<string, any>, mudar?: boolean) => Array<{ campo?: string|null, mensagem: string }>,
+ *   escolhidos?: ReadonlyMap<number, string|null>|null }} p `escolhidos`: o cadastro que cada linha já tinha achado, para conferir de novo sem procurar
  * @returns {{ linhas: LinhaConferida[], nao_cadastrados: Array<{ campo: string, valor: string, linhas: number }> }}
  */
-export const conferirLinhas = ({ linhas, cabecalho, mapa, destino, contexto, existentes, validar }) => {
+export const conferirLinhas = ({ linhas, cabecalho, mapa, destino, contexto, existentes, validar, escolhidos = null }) => {
   const colunaDe = new Map(mapa.colunas.map((m) => [m.campo, m]));
   const usados = destino.campos.filter((c) => colunaDe.has(c.id) || Object.hasOwn(mapa.padroes ?? {}, c.id));
   const titulos = linhas.find((l) => l.numero === cabecalho)?.celulas.map(chaveDoTexto).join('|');
@@ -108,7 +117,7 @@ export const conferirLinhas = ({ linhas, cabecalho, mapa, destino, contexto, exi
   for (const l of linhas) {
     if (l.numero <= cabecalho) continue;
     /** @type {LinhaConferida} */
-    const r = { numero: l.numero, situacao: 'PRONTA', corpo: null, motivos: [], avisos: [], chaves: [] };
+    const r = { numero: l.numero, situacao: 'PRONTA', corpo: null, motivos: [], avisos: [], chaves: [], alvo: null };
     saida.push(r);
     if (l.celulas.map((c) => (typeof c === 'string' ? chaveDoTexto(c) : '')).join('|') === titulos) { r.situacao = 'PULADA'; r.motivos.push({ codigo: 'CABECALHO_REPETIDO', mensagem: 'é o cabeçalho de novo' }); continue; }
     if (mapa.colunas.every((m) => (l.celulas[m.coluna] ?? null) === null)) { r.situacao = 'PULADA'; r.motivos.push({ codigo: 'LINHA_VAZIA', mensagem: 'nenhuma das colunas escolhidas está preenchida' }); continue; }
@@ -116,6 +125,8 @@ export const conferirLinhas = ({ linhas, cabecalho, mapa, destino, contexto, exi
     const valores = {};
     /** @type {Set<string>} */
     const dePadrao = new Set();
+    /** @type {Motivo[]} */
+    const vazios = [];
     for (const campo of usados) {
       const m = colunaDe.get(campo.id);
       const coluna = m?.coluna ?? null;
@@ -135,12 +146,17 @@ export const conferirLinhas = ({ linhas, cabecalho, mapa, destino, contexto, exi
       }
       if (c.aviso) r.avisos.push({ codigo: 'AJUSTADO', mensagem: `${campo.nome}: ${c.aviso}`, campo: campo.id, coluna });
       if (c.valor !== null && c.valor !== undefined && !(Array.isArray(c.valor) && !c.valor.length)) valores[campo.id] = c.valor;
-      else if (campo.obrigatorio) r.motivos.push({ codigo: 'VAZIO', mensagem: `${campo.nome}: é obrigatório e está vazio`, campo: campo.id, coluna });
+      else if (campo.obrigatorio) (mapa.atualizar ? vazios : r.motivos).push({ codigo: 'VAZIO', mensagem: `${campo.nome}: é obrigatório e está vazio`, campo: campo.id, coluna });
     }
+    const mudando = mapa.atualizar && destino.mudar && !r.motivos.length ? destino.mudar.montar(valores, contexto) : null;
+    const achado = mudando ? (escolhidos ? { id: escolhidos.get(l.numero) ?? null, rotulo: '' } : alvoDaLinha(destino.chaves(mudando.corpo), existentes)) : null;
+    if (achado === 'varios') { r.situacao = 'DUPLICADA'; r.motivos.push({ codigo: 'VARIOS_CADASTROS', mensagem: 'há mais de um cadastro que serve; não dá para saber qual mudar' }); continue; }
+    r.alvo = achado?.id ?? null;
+    if (mapa.atualizar && !r.alvo) r.motivos.push(...vazios, ...destino.campos.filter((c) => c.obrigatorio && !usados.includes(c)).map((c) => ({ codigo: 'VAZIO', mensagem: `é novo, e a planilha não traz "${c.nome}"`, campo: c.id, coluna: null })));
     if (!r.motivos.length) {
-      const { corpo, erros = [], avisos = [] } = destino.montar(valores, contexto, dePadrao);
+      const { corpo, erros = [], avisos = [] } = mudando && r.alvo ? mudando : destino.montar(valores, contexto, dePadrao);
       r.avisos.push(...avisos.map((mensagem) => ({ codigo: 'AJUSTADO', mensagem })));
-      const daRota = erros.length ? [] : validar(corpo);
+      const daRota = erros.length ? [] : validar(corpo, Boolean(r.alvo));
       for (const e of [...erros, ...daRota]) {
         const id = e.campo?.split('.').pop() ?? null;
         const campo = destino.campos.find((c) => c.id === id);
@@ -150,12 +166,36 @@ export const conferirLinhas = ({ linhas, cabecalho, mapa, destino, contexto, exi
     }
     if (!r.corpo) { r.situacao = 'ERRO'; continue; }
     r.chaves = destino.chaves(r.corpo);
+    if (r.alvo) {
+      const chave = `alvo=${r.alvo}`;
+      const outra = noArquivo.get(chave)?.[0];
+      if (outra) { r.situacao = 'DUPLICADA'; r.motivos.push({ codigo: 'REPETIDA_NO_ARQUIVO', mensagem: `muda o mesmo cadastro da ${outra.rotulo}` }); continue; }
+      noArquivo.set(chave, [{ rotulo: `linha ${r.numero}` }]);
+      r.avisos.push({ codigo: 'ATUALIZA', mensagem: `muda o cadastro que já existe${achado?.rotulo ? ` (${achado.rotulo})` : ''}` });
+      continue;
+    }
     const achadas = repeticoes(r.chaves, noArquivo, existentes);
     (achadas.some((a) => a.forca === 'igual') || !mapa.gravar_parecidas ? r.motivos : r.avisos).push(...achadas.map(semForca));
     if (r.motivos.length) { r.situacao = 'DUPLICADA'; continue; }
     for (const k of r.chaves) noArquivo.set(k.chave, [...(noArquivo.get(k.chave) ?? []), { rotulo: `linha ${r.numero}`, distingue: k.distingue }]);
   }
   return { linhas: saida, nao_cadastrados: [...faltando.values()].sort((a, b) => b.linhas - a.linhas) };
+};
+
+/** A linha e o cadastro têm sinais que se contradizem (o mesmo nome com outro CPF)? @param {ChaveDaLinha} k @param {JaExiste} x */
+const contradiz = (k, x) => Object.entries(k.distingue ?? {}).some(([s, v]) => v && x.distingue?.[s] && x.distingue[s] !== v);
+/** A chave de quem tem o mesmo nome, nos cadastros sem um código que identifique. */
+const PELO_NOME = 'nome~';
+/**
+ * O cadastro que esta linha muda: o que tem o mesmo código, documento ou nome igual; sem nenhum, o único com o mesmo nome a menos de acento e maiúscula.
+ * @param {readonly ChaveDaLinha[]} chaves @param {Map<string, JaExiste[]>} existentes @returns {JaExiste|'varios'|null}
+ */
+export const alvoDaLinha = (chaves, existentes) => {
+  for (const serve of [(/** @type {ChaveDaLinha} */ k) => k.forca === 'igual', (/** @type {ChaveDaLinha} */ k) => k.chave.startsWith(PELO_NOME)]) {
+    const achados = new Map(chaves.filter(serve).flatMap((k) => (existentes.get(k.chave) ?? []).filter((x) => !contradiz(k, x))).map((x) => [x.id, x]));
+    if (achados.size) return achados.size === 1 ? [...achados.values()][0] : 'varios';
+  }
+  return null;
 };
 
 /**
@@ -167,7 +207,7 @@ export const repeticoes = (chaves, noArquivo, existentes) => {
   /** @type {Array<Motivo & { forca: string }>} */
   const achadas = [];
   for (const k of chaves) {
-    const igual = (/** @type {Map<string, JaExiste[]>} */ m) => m.get(k.chave)?.find((x) => !Object.entries(k.distingue ?? {}).some(([s, v]) => v && x.distingue?.[s] && x.distingue[s] !== v));
+    const igual = (/** @type {Map<string, JaExiste[]>} */ m) => m.get(k.chave)?.find((x) => !contradiz(k, x));
     const cadastro = igual(existentes);
     const linha = cadastro ? null : igual(noArquivo);
     if (cadastro) achadas.push({ codigo: 'JA_CADASTRADA', mensagem: `${k.nome} de um cadastro que já existe (${cadastro.rotulo})`, forca: k.forca });

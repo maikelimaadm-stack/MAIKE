@@ -1,7 +1,7 @@
 /** Importar produtos: a operação é a do cadastro de produto, com as regras dela. */
 import { listaDeNomes } from '../../../../../compartilhado/plataforma/importador/index.js';
 import { CARENCIA_MAXIMA_DIAS, UNIDADES_ESTOQUE, UNIDADE_ESTOQUE_MAX } from '../../../modules/produtos/produtoService.js';
-import { TETO_DE_CADASTROS, mesmo, nomeParecido, osQueExistem, porChave } from './comum.js';
+import { TETO_DE_CADASTROS, mesmo, mudarPelaTela, nomeParecido, osQueExistem, porChave } from './comum.js';
 
 /** As opções da tela do produto (a rota aceita qualquer texto; a importação só estas, para não criar outra grafia). */
 const TIPOS_DE_USO = ['Administrativo', 'Infraestrutura', 'Investimento', 'Lavoura', 'Manutenção', 'Máquinas', 'Nutrição Animal', 'Operacional', 'Outros', 'Produção Animal'];
@@ -9,6 +9,9 @@ const COMO_SE_ESCREVE = Object.freeze({ KG: ['quilo', 'quilos', 'quilograma', 'q
 
 /** @param {any} p */
 const chaves = (p) => [...mesmo('nome', 'mesmo nome', p.nome_produto?.trim().toUpperCase()), ...mesmo('barras', 'mesmo código de barras', p.codigo_barras?.trim()), ...nomeParecido(p.nome_produto)];
+
+/** Os números como o cadastro os recebe. @param {Record<string, any>} v */
+const corpoDoProduto = ({ estoque_minimo: minimo, carencia_dias: carencia, ...resto }) => ({ ...resto, ...(minimo === undefined ? {} : { estoque_minimo: Number(minimo) }), ...(carencia === undefined ? {} : { carencia_dias: Number(carencia) }) });
 
 export const DESTINO_PRODUTOS = Object.freeze({
   id: 'produtos',
@@ -63,10 +66,10 @@ export const DESTINO_PRODUTOS = Object.freeze({
   /** @param {any} db @param {import('./comum.js').Onde} onde @param {string[]} recibos */
   gravados: (db, onde, recibos) => osQueExistem(db.produto, onde, recibos),
   chaves,
+  mudar: mudarPelaTela({ url: '/produtos', telas: ['PRODUTOS'], tabela: 'produto', nome: 'nome_produto', identifica: ['nome_produto', 'codigo_barras'], montar: (v) => ({ corpo: corpoDoProduto(v) }) }),
   /** @param {Record<string, any>} v */
   montar: (v) => {
-    const { estoque_minimo: minimo, carencia_dias: carencia, ...resto } = v;
-    const corpo = { ...resto, ...(minimo === undefined ? {} : { estoque_minimo: Number(minimo) }), ...(carencia === undefined ? {} : { carencia_dias: Number(carencia) }) };
+    const corpo = corpoDoProduto(v);
     return { corpo, erros: v.controla_validade && !v.controla_lote ? [{ campo: 'controla_validade', mensagem: 'para controlar a validade, o produto precisa controlar lote' }] : [] };
   },
 });

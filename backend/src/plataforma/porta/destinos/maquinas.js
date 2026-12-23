@@ -6,7 +6,7 @@ import { chaveDoTexto, listaDeNomes } from '../../../../../compartilhado/platafo
 import { aquisicaoDoCorpo, escalaresDoCorpo } from '../../../modules/patrimonio/bemPatrimonialRegras.js';
 import { garantirCatalogoPadrao } from '../../../modules/patrimonio/patrimonioCatalogoPadrao.js';
 import { FAIXA_ANO_FABRICACAO, FAIXA_ANO_MODELO, MEDIDOR_OBRIGATORIO, MEDIDOR_PROIBIDO, ROTULO_NATUREZA, campoAplicavel, regraDoMedidor } from '../../../modules/patrimonio/patrimonioDominio.js';
-import { TETO_DE_CADASTROS, comARegraDoCadastro, mesmo, nomeParecido, osQueExistem, porChave } from './comum.js';
+import { TETO_DE_CADASTROS, comARegraDoCadastro, mesmo, mudarPelaTela, nomeParecido, osQueExistem, porChave } from './comum.js';
 
 const DA_AQUISICAO = ['data_aquisicao', 'valor_aquisicao'];
 const INTEIROS = ['ano_fabricacao', 'ano_modelo'];
@@ -21,6 +21,13 @@ const chaves = (b) => {
     ...mesmo('frota', 'mesmo código de frota', frota), ...mesmo('placa', 'mesma placa', placa), ...mesmo('chassi', 'mesmo chassi', chassi),
     ...(serie ? [{ chave: `serie=${serie}`, nome: 'mesmo número de série', forca: /** @type {const} */ ('parecida') }] : []), ...nomeParecido(b.nome, { frota, placa, chassi, serie }),
   ];
+};
+
+/** Os campos da máquina como o cadastro os recebe, sem o tipo e sem o medidor. @param {Record<string, any>} v */
+const corpoDoBem = (v) => {
+  const [aquisicao, resto] = [/** @type {Record<string, any>} */ ({}), /** @type {Record<string, any>} */ ({})];
+  for (const [c, x] of Object.entries(v)) if (DA_AQUISICAO.includes(c)) aquisicao[c] = x; else resto[c] = INTEIROS.includes(c) ? Number(x) : x;
+  return { ...resto, ...(Object.keys(aquisicao).length ? { aquisicao } : {}) };
 };
 
 export const DESTINO_MAQUINAS = Object.freeze({
@@ -71,6 +78,18 @@ export const DESTINO_MAQUINAS = Object.freeze({
   /** @param {any} db @param {import('./comum.js').Onde} onde @param {string[]} recibos */
   gravados: (db, onde, recibos) => osQueExistem(db.bemPatrimonial, onde, recibos),
   chaves,
+  mudar: mudarPelaTela({
+    url: '/bens-patrimoniais', telas: ['PATRIMONIO_BENS'], tabela: 'bemPatrimonial', nome: 'nome', identifica: ['nome', 'codigo_frota', 'placa', 'chassi'], comVersao: true,
+    // A leitura do medidor tem história, e a compra é um conjunto (valor, garantia, fornecedor): nenhum dos dois se troca por cima.
+    montar: ({ tipo, medidor, leitura_inicial: leitura, data_leitura: quando, data_aquisicao: compra, valor_aquisicao: valor, ...resto }) => {
+      const corpo = { ...(tipo ? { tipo_id: tipo.id } : {}), ...corpoDoBem(resto) };
+      const avisos = [
+        ...(medidor || leitura !== undefined || quando ? ['o medidor não muda pela planilha; a leitura entra pelo diário ou pelo abastecimento'] : []),
+        ...(compra !== undefined || valor !== undefined ? ['a compra não muda pela planilha; mude na ficha da máquina'] : []),
+      ];
+      return { corpo, erros: comARegraDoCadastro(() => escalaresDoCorpo(corpo)).erros, avisos };
+    },
+  }),
   /** @param {Record<string, any>} v @param {{ hoje: string }} contexto @param {ReadonlySet<string>} [dePadrao] os que vieram de "igual para todas as linhas" */
   montar: (v, contexto, dePadrao = new Set()) => {
     const { tipo, medidor: medidorDito, leitura_inicial: leitura, data_leitura: quandoDito, ...resto } = v;
@@ -85,10 +104,7 @@ export const DESTINO_MAQUINAS = Object.freeze({
     const erros = Object.keys(resto).filter((c) => !campoAplicavel(natureza, c)).map(naoVale);
     const avisos = [];
     /** @type {Record<string, any>} */
-    const corpo = { tipo_id: tipo.id };
-    for (const [c, x] of Object.entries(resto)) if (!DA_AQUISICAO.includes(c)) corpo[c] = INTEIROS.includes(c) ? Number(x) : x;
-    const aquisicao = Object.fromEntries(DA_AQUISICAO.filter((c) => resto[c] !== undefined).map((c) => [c, resto[c]]));
-    if (Object.keys(aquisicao).length) corpo.aquisicao = aquisicao;
+    const corpo = { tipo_id: tipo.id, ...corpoDoBem(resto) };
 
     if (medidor || leitura !== undefined || quando) {
       if (regra === MEDIDOR_PROIBIDO) erros.push(naoVale(medidor ? 'medidor' : 'leitura_inicial'));

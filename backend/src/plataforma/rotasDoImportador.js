@@ -101,6 +101,7 @@ export const registrarRotasDoImportador = async (app, porta) => {
         colunas: { type: 'array', minItems: 1, maxItems: LIMITES.colunas, items: objeto({ coluna: { type: 'integer', minimum: 0, maximum: LIMITES.colunas - 1 }, campo: CAMPO, formato: { type: ['string', 'null'], enum: [...FORMATOS_DE_DATA, ...FORMATOS_DE_NUMERO, null] } }, ['coluna', 'campo']) },
         padroes: { type: 'object', maxProperties: LIMITES.colunas, propertyNames: CAMPO, additionalProperties: { type: 'string', maxLength: 255 } },
         gravar_parecidas: { type: 'boolean' },
+        atualizar: { type: 'boolean' },
       }, ['empresa_id', 'aba', 'cabecalho', 'colunas']),
     },
   }, async (request) => {
@@ -112,7 +113,9 @@ export const registrarRotasDoImportador = async (app, porta) => {
     const { pessoa, empresaId } = await entrar(request, /** @type {any} */ (request.body).empresa_id);
     const id = /** @type {any} */ (request.params).id;
     const { d } = await importador.abrir(request.contexto, pessoa, empresaId, id);
-    const validar = porta.importador.validadorDaRota(request, porta.importador.operacao(d), empresaId);
+    const nova = porta.importador.validadorDaRota(request, porta.importador.operacao(d), empresaId);
+    const mudanca = d.mudar ? porta.importador.validadorDaRota(request, d.mudar.op, empresaId, { mudar: true }) : nova;
+    const validar = (/** @type {any} */ corpo, mudar = false) => (mudar ? mudanca : nova)(corpo);
     return importador.simular(request.contexto, pessoa, empresaId, id, { validar, escreverRota: porta.escreverRotaDe(request) });
   });
   app.post('/plataforma/importacoes/:id/gravar', {

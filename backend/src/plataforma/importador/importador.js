@@ -65,14 +65,15 @@ export const criarImportador = (porta) => {
 
   /** A situação, os totais e o relatório de uma importação. @param {any} i @param {any} d o destino dela @param {{ por_situacao: Record<string, number>, motivos?: any[] }} [contada] */
   const publica = async (i, d, contada) => {
-    const { por_situacao: n, motivos } = contada ?? await base.banco.contar(i);
+    const contadas = /** @type {any} */ (contada ?? await base.banco.contar(i));
+    const { por_situacao: n, motivos } = contadas;
     const total = Object.values(n).reduce((t, x) => t + Number(x), 0);
     return {
       id: i.id, destino: i.destino, destino_nome: d.nome, ...(d.criado ? { destino_criado: true } : {}), situacao: i.situacao,
       arquivo: { nome: i.arquivo_nome, formato: i.arquivo_formato, bytes: i.arquivo_bytes }, abas: i.abas, avisos: i.avisos,
       aba: i.aba, cabecalho: i.cabecalho, correspondencia: i.correspondencia,
       simulacao: i.simulacao ? { ...i.simulacao, digest: i.simulacao_digest, em: iso(i.simulada_em) } : null,
-      relatorio: { linhas: total, gravadas: n.GRAVADA ?? 0, repetidas: n.DUPLICADA ?? 0, com_erro: n.ERRO ?? 0, recusadas: n.RECUSADA ?? 0, puladas: n.PULADA ?? 0, por_gravar: n.PRONTA ?? 0, motivos, avisos: i.simulacao?.avisos ?? [] },
+      relatorio: { linhas: total, gravadas: n.GRAVADA ?? 0, ...(contadas.atualizadas ? { atualizadas: contadas.atualizadas } : {}), repetidas: n.DUPLICADA ?? 0, com_erro: n.ERRO ?? 0, recusadas: n.RECUSADA ?? 0, puladas: n.PULADA ?? 0, por_gravar: n.PRONTA ?? 0, motivos, avisos: i.simulacao?.avisos ?? [] },
       vence_em: aberta(i) ? iso(venceEm(i)) : null, vencida: aberta(i) && venceEm(i) <= new Date(),
       criado_por: i.criado_por, criado_em: iso(i.createdAt), confirmado_por: i.confirmado_por, confirmado_em: iso(i.confirmado_em), concluida_em: iso(i.concluida_em),
     };
@@ -143,7 +144,7 @@ export const criarImportador = (porta) => {
     /** @param {any} contexto @param {any} pessoa @param {string} empresaId @param {string} id @param {{ aba?: number, cabecalho?: number }} o */
     sugestao: async (contexto, pessoa, empresaId, id, o) => { const { i, d } = await abrir(contexto, pessoa, empresaId, id); return sugerir(contexto, pessoa, i, d, o); },
 
-    /** @param {any} contexto @param {any} pessoa @param {string} empresaId @param {string} id @param {{ aba: number, cabecalho: number, colunas: any[], padroes?: Record<string, string>, gravar_parecidas?: boolean }} p */
+    /** @param {any} contexto @param {any} pessoa @param {string} empresaId @param {string} id @param {{ aba: number, cabecalho: number, colunas: any[], padroes?: Record<string, string>, gravar_parecidas?: boolean, atualizar?: boolean }} p */
     corresponder: async (contexto, pessoa, empresaId, id, { aba, cabecalho, ...pedida }) => {
       const { i, d } = await abrir(contexto, pessoa, empresaId, id);
       exigirNoPrazo(i);
@@ -159,7 +160,7 @@ export const criarImportador = (porta) => {
     /**
      * Confere todas as linhas e ensaia algumas na rota real, sem deixar nada gravado no cadastro.
      * @param {any} contexto @param {any} pessoa @param {string} empresaId @param {string} id
-     * @param {{ validar: (corpo: any) => Array<{ campo: string|null, mensagem: string }>, escreverRota: any }} rota
+     * @param {{ validar: (corpo: any, mudar?: boolean) => Array<{ campo: string|null, mensagem: string }>, escreverRota: any }} rota
      */
     simular: async (contexto, pessoa, empresaId, id, { validar, escreverRota }) => {
       const { i, d } = await abrir(contexto, pessoa, empresaId, id);
@@ -171,14 +172,14 @@ export const criarImportador = (porta) => {
         contexto: await base.contexto(contexto, pessoa, empresaId, d), existentes: await base.existentes(pessoa, empresaId, d),
       });
       const por = new Map(guardadas.map((/** @type {any} */ l) => [l.numero, l]));
-      const ensaio = await ensaiar(linhas.filter((l) => l.situacao === 'PRONTA'), (/** @type {any} */ l) => base.ensaiar(d, { corpo: l.corpo, recibo: por.get(l.numero).recibo, empresaId }, escreverRota), recusa);
+      const ensaio = await ensaiar(linhas.filter((l) => l.situacao === 'PRONTA'), (/** @type {any} */ l) => base.ensaiar(d, { corpo: l.corpo, recibo: por.get(l.numero).recibo, empresaId, clienteId: pessoa.clienteId, alvo: l.alvo }, escreverRota), recusa);
       /** @type {Record<string, number>} */
       const contagem = {};
       for (const l of linhas) contagem[l.situacao] = (contagem[l.situacao] ?? 0) + 1;
       const avisos = avisosDaSimulacao({ aba: i.aba, mapa: i.correspondencia, abas: i.abas, colunas: lerColunas(guardadas, i.cabecalho, base.documentos) });
-      const simulacao = { por_situacao: contagem, nao_cadastrados: faltando, ensaio, avisos };
-      const digest = base.digest({ arquivo: i.arquivo_digest, aba: i.aba, cabecalho: i.cabecalho, correspondencia: i.correspondencia, vez: i.simulacoes + 1, corpos: linhas.map((l) => [l.numero, l.situacao, l.corpo]) });
-      const ok = await base.banco.guardarSimulacao(contexto, i, { digest, simulacao, linhas: linhas.map((l) => ({ id: por.get(l.numero).id, situacao: l.situacao, corpo: l.situacao === 'PRONTA' ? l.corpo : null, motivos: l.motivos, avisos: l.avisos })) });
+      const simulacao = { por_situacao: contagem, nao_cadastrados: faltando, ensaio, avisos, ...(i.correspondencia.atualizar ? { atualizam: linhas.filter((l) => l.situacao === 'PRONTA' && l.alvo).length } : {}) };
+      const digest = base.digest({ arquivo: i.arquivo_digest, aba: i.aba, cabecalho: i.cabecalho, correspondencia: i.correspondencia, vez: i.simulacoes + 1, corpos: linhas.map((l) => [l.numero, l.situacao, l.corpo, ...(l.alvo ? [l.alvo] : [])]) });
+      const ok = await base.banco.guardarSimulacao(contexto, i, { digest, simulacao, linhas: linhas.map((l) => ({ id: por.get(l.numero).id, situacao: l.situacao, corpo: l.situacao === 'PRONTA' ? l.corpo : null, alvo: l.situacao === 'PRONTA' ? l.alvo : null, motivos: l.motivos, avisos: l.avisos })) });
       if (!ok) throw recusa('IMPORTACAO_MUDOU', 'a importação mudou enquanto era conferida; confira de novo', null, { especie: 'conflito' });
       return { importacao: await publica(await base.banco.abrir(pessoa, id), d) };
     },
@@ -191,7 +192,7 @@ export const criarImportador = (porta) => {
     reconferir: async (contexto, pessoa, empresaId, i, d, linhas) => {
       if (!linhas.length) return new Map();
       const paraComparar = d.paraComparar ?? ((/** @type {any} */ corpo) => corpo);
-      const { linhas: agora } = conferirLinhas({ linhas, cabecalho: i.cabecalho, mapa: i.correspondencia, destino: d, contexto: await base.contexto(contexto, pessoa, empresaId, d), existentes: new Map(), validar: () => [] });
+      const { linhas: agora } = conferirLinhas({ linhas, cabecalho: i.cabecalho, mapa: i.correspondencia, destino: d, contexto: await base.contexto(contexto, pessoa, empresaId, d), existentes: new Map(), escolhidos: new Map(linhas.map((l) => [l.numero, l.alvo ?? null])), validar: () => [] });
       const mudaram = linhas.map((l, n) => ({ id: l.id, recibo: l.recibo, igual: Boolean(agora[n].corpo) && base.digest(paraComparar(agora[n].corpo)) === base.digest(paraComparar(l.corpo)), motivos: agora[n].motivos })).filter((x) => !x.igual);
       // A que já está no cadastro (o servidor caiu antes de marcar) só precisa ser reconhecida.
       const jaGravadas = new Set(await base.gravados(pessoa, empresaId, d, mudaram.map((x) => x.recibo)));
@@ -213,7 +214,7 @@ export const criarImportador = (porta) => {
       const linhas = await base.banco.linhas(i, { situacoes: situacao === 'FORA' ? DE_FORA : situacao ? [situacao] : null, depois, limite: limite + 1 });
       const pagina = linhas.slice(0, limite);
       return {
-        linhas: pagina.map((/** @type {any} */ l) => ({ numero: l.numero, situacao: l.situacao, celulas: l.celulas.map(textoDaCelula), motivos: l.motivos, avisos: l.avisos, registro_id: l.registro_id })),
+        linhas: pagina.map((/** @type {any} */ l) => ({ numero: l.numero, situacao: l.situacao, celulas: l.celulas.map(textoDaCelula), motivos: l.motivos, avisos: l.avisos, registro_id: l.registro_id, ...(l.alvo ? { muda: l.alvo } : {}) })),
         proxima: linhas.length > limite ? pagina[pagina.length - 1].numero : null,
       };
     },

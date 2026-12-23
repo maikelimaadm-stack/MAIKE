@@ -151,3 +151,9 @@ export const extrasParaGravar = async (tx, contexto, alvo, entrada, { id = null,
     throw e instanceof RecusaDoStudio ? recusar(e) : e;
   }
 };
+
+/** O que o cadastro já guarda nos campos a mais, para somar em vez de trocar. @param {any} db @param {CadastroComExtras} alvo @param {string} clienteId @param {string} id @returns {Promise<Record<string, any>>} */
+export const extrasGuardados = async (db, alvo, clienteId, id) => {
+  const { modelo } = ALVOS[alvo];
+  return (await db[modelo].findFirst({ where: { cliente_id: clienteId, id }, select: { extras: true } }))?.extras ?? {};
+};

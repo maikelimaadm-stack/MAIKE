@@ -14,10 +14,11 @@
  *   gravados: (db: any, onde: { clienteId: string, empresaId: string }, recibos: string[]) => Promise<string[]>,
  *   preparar?: (contexto: any) => Promise<void>,
  *   cadastro?: string, op?: any, criado?: boolean, so_de_quem_enviou?: boolean, impede?: string|null, depois?: string,
+ *   mudar?: { op: any, identifica: readonly string[], montar: (v: Record<string, any>, contexto: any) => any, pedido: (db: any, onde: { clienteId: string, empresaId: string }, linha: { alvo: string, corpo: any, recibo: string }) => Promise<Record<string, any>|null> },
  *   campoDaRota?: (campo: string) => string, paraComparar?: (corpo: any) => any,
  * }} Destino `cadastro`: o cadastro do sistema que aceita campos criados; `op`: a operação, quando não é do catálogo; `impede`: por que ninguém pode
  * importar agora; `so_de_quem_enviou`: há campo que esta pessoa não vê, então ela só abre a planilha que ela mesma enviou;
- * `depois`: o que falta fazer com o que entra; `paraComparar`: o corpo sem o que muda sem mudar a linha
+ * `mudar`: como a linha muda o que já existe, pela rota de editar; `depois`: o que falta fazer com o que entra; `paraComparar`: o corpo sem o que muda sem mudar a linha
  */
 import { TIPOS_DE_CAMPO, chaveDoTexto } from '../../../../compartilhado/plataforma/importador/index.js';
 
@@ -42,6 +43,7 @@ export const montarDestinos = (destinos, operacoes) => {
       ids.add(c.id);
     }
     for (const g of d.um_destes ?? []) if (!g.campos.every((c) => ids.has(c))) falha('grupo com campo que não existe');
+    if (d.mudar && !d.mudar.identifica.every((c) => ids.has(c))) falha('mudar cita campo que não existe');
     for (const f of /** @type {const} */ (['listas', 'existentes', 'gravados', 'montar', 'chaves'])) if (typeof d[f] !== 'function') falha(`falta ${f}`);
     mapa.set(d.id, d);
   }
@@ -55,6 +57,6 @@ const OPCOES_NA_TELA = 500;
  * @param {Destino} d @param {Record<string, import('../../../../compartilhado/plataforma/importador/valores.js').ListaDeNomes>|null} [listas]
  */
 export const destinoPublico = (d, listas = null) => ({
-  id: d.id, nome: d.nome, operacao: d.operacao, ...(d.criado ? { criado: true } : {}), ...(d.impede ? { impede: d.impede } : {}), ...(d.depois ? { depois: d.depois } : {}),
+  id: d.id, nome: d.nome, operacao: d.operacao, ...(d.criado ? { criado: true } : {}), ...(d.impede ? { impede: d.impede } : {}), ...(d.depois ? { depois: d.depois } : {}), ...(d.mudar ? { muda: { identifica: [...d.mudar.identifica] } } : {}),
   campos: d.campos.map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, obrigatorio: c.obrigatorio === true, varios: c.varios === true, ...(c.casas !== undefined ? { casas: c.casas } : {}), ...(c.ate_hoje ? { ate_hoje: true } : {}), ...(/** @type {any} */ (c).criado ? { criado: true } : {}), ...(listas && c.tipo === 'opcao' ? { opcoes: (listas[c.id]?.opcoes ?? []).slice(0, OPCOES_NA_TELA) } : {}) })),
 });

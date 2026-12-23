@@ -13,7 +13,7 @@ import { temTabelasDoStudio } from './acessoStudio.js';
 import { diaDaEmpresa } from './acesso.js';
 import { agoraIso, destinosCriados, moduloDoDestino } from './destinos/criados.js';
 import { DESTINOS } from './destinos/index.js';
-import { campoDoRecibo, corpoDaResposta, executarPedido, montarPedido } from './executorDeOperacoes.js';
+import { campoDoRecibo, corpoDaResposta, executarPedido, montarPedido, urlComId } from './executorDeOperacoes.js';
 import { emOrdem } from './gravacao.js';
 import { importacoesNoBanco } from './importacoesNoBanco.js';
 import { PROPONIVEIS } from './propostas.js';
@@ -38,6 +38,19 @@ const pedidoDaLinha = (op, { corpo, recibo, empresaId }) => {
   return { url, pedido: { ...pedido, [campoDoRecibo(op)]: recibo, ...(op.recibo_no_registro ? { [op.recibo_no_registro]: recibo } : {}) } };
 };
 
+/** @typedef {{ corpo: any, recibo: string, empresaId: string, clienteId: string, alvo?: string|null }} Linha `alvo`: o cadastro que ela muda, quando não é novo */
+/** O cadastro saiu entre a conferência e a gravação. */
+const SUMIU = Object.freeze({ lancado: false, status: 404, mensagem: 'o cadastro que esta linha mudaria não existe mais', code: null });
+/**
+ * O pedido da linha: criar, ou mudar o que já existe só com o que a planilha traz. `pedido` nulo: o cadastro saiu; vazio: já está igual.
+ * @param {import('../importador/contratoDestino.js').Destino} d @param {Linha} linha
+ */
+const pedidoDe = async (d, linha) => {
+  if (!linha.alvo || !d.mudar) { const op = portaDoImportador.operacao(d); return { op, ...pedidoDaLinha(op, linha) }; }
+  const pedido = await d.mudar.pedido(getPrismaClient(), linha, { alvo: linha.alvo, corpo: linha.corpo, recibo: linha.recibo });
+  return { op: d.mudar.op, url: urlComId(d.mudar.op.rota.url, linha.alvo), pedido };
+};
+
 /** @type {ReadonlyMap<string, import('../importador/contratoDestino.js').Destino>|null} */
 let destinos = null;
 
@@ -50,7 +63,7 @@ export const portaDoImportador = Object.freeze({
    * @returns {Promise<import('../importador/contratoDestino.js').Destino[]>}
    */
   destinosDe: async (contexto, pessoa, empresaId, id = null) => {
-    const doSistema = [...portaDoImportador.destinos().values()].filter((d) => (!id || d.id === id) && pessoa.podeFazer(OPERACOES.get(d.operacao)));
+    const doSistema = [...portaDoImportador.destinos().values()].filter((d) => (!id || d.id === id) && pessoa.podeFazer(OPERACOES.get(d.operacao))).map((d) => (d.mudar && !pessoa.podeFazer(d.mudar.op) ? { ...d, mudar: undefined } : d));
     const db = getPrismaClient();
     if (!studioLigadoPara(pessoa.usuarioId) || !(await temTabelasDoStudio(db))) return doSistema;
     return doSistema.length || !id || moduloDoDestino(id) ? destinosCriados(db, contexto, empresaId, { id, doSistema }) : [];
@@ -110,26 +123,28 @@ export const portaDoImportador = Object.freeze({
    * A conferência de campos da própria rota (tamanhos, formatos e campos aceitos), sem chamá-la: serve para todas as linhas.
    * @param {import('fastify').FastifyRequest} request @param {any} op @param {string} empresaId
    * @returns {(corpo: Record<string, any>) => Array<{ campo: string|null, mensagem: string }>}
+   * Na mudança, o que falta não é erro: o que a rota pede a mais (a versão, a fazenda) entra na hora de gravar.
    */
-  validadorDaRota: (request, op, empresaId) => {
+  validadorDaRota: (request, op, empresaId, { mudar = false } = {}) => {
     const schema = formatoDaRota(op.rota.metodo, op.rota.url)?.body;
     if (!schema) return () => [];
     const validar = /** @type {any} */ (request.compileValidationSchema(schema));
     return (corpo) => {
-      const { pedido } = pedidoDaLinha(op, { corpo, recibo: '00000000-0000-4000-8000-000000000000', empresaId });
-      return validar(structuredClone(pedido)) ? [] : (validar.errors ?? []).slice(0, 5).map(emPalavras);
+      const pedido = mudar ? corpo : pedidoDaLinha(op, { corpo, recibo: '00000000-0000-4000-8000-000000000000', empresaId }).pedido;
+      return validar(structuredClone(pedido)) ? [] : (validar.errors ?? []).filter((/** @type {any} */ e) => !mudar || !['required', 'minProperties'].includes(e.keyword)).slice(0, 5).map(emPalavras);
     };
   },
 
   /**
    * Roda a gravação de verdade desta linha, com a sessão da pessoa, e desfaz. `null`: o ensaio em si não rodou.
-   * @param {import('../importador/contratoDestino.js').Destino} d @param {{ corpo: any, recibo: string, empresaId: string }} linha @param {import('./executorDeOperacoes.js').EscreverRota} escreverRota
+   * @param {import('../importador/contratoDestino.js').Destino} d @param {Linha} linha @param {import('./executorDeOperacoes.js').EscreverRota} escreverRota
    * @returns {Promise<{ status: number, mensagem: string|null, campo: string|null }|null>}
    */
   ensaiar: async (d, linha, escreverRota) => {
-    const op = portaDoImportador.operacao(d);
-    const { url, pedido } = pedidoDaLinha(op, linha);
     try {
+      const { op, url, pedido } = await pedidoDe(d, linha);
+      if (!pedido) return { status: SUMIU.status, mensagem: SUMIU.mensagem, campo: null };
+      if (!Object.keys(pedido).length) return { status: 200, mensagem: null, campo: null };
       const r = await emEnsaioDesfeito(() => escreverRota(op.rota.metodo, url, pedido), ENSAIO);
       if (r.statusCode >= 500) return null;
       const c = r.statusCode >= 400 ? corpoDaResposta(r) : null;
@@ -141,14 +156,20 @@ export const portaDoImportador = Object.freeze({
     }
   },
 
-  /** Grava uma linha pela rota real. Queda no meio volta como 500: não dá para saber se gravou, e o recibo resolve. `cota`: o que resta do limite da sessão. @param {any} op @param {{ corpo: any, recibo: string, empresaId: string }} linha @param {import('./executorDeOperacoes.js').EscreverRota} escreverRota @returns {Promise<any>} */
-  gravarLinha: async (op, linha, escreverRota) => {
-    const { url, pedido } = pedidoDaLinha(op, linha);
+  /**
+   * Grava uma linha pela rota real, nova ou mudando a que existe. Queda no meio volta como 500: não dá para saber se gravou, e repetir resolve (o recibo na
+   * criação; na mudança, os mesmos valores). `cota`: o que resta do limite da sessão.
+   * @param {import('../importador/contratoDestino.js').Destino} d @param {Linha} linha @param {import('./executorDeOperacoes.js').EscreverRota} escreverRota @returns {Promise<any>}
+   */
+  gravarLinha: async (d, linha, escreverRota) => {
     /** @type {import('./executorDeOperacoes.js').Cota|null} */
     let cota = null;
     try {
+      const { op, url, pedido } = await pedidoDe(d, linha);
+      if (!pedido) return { ...SUMIU, cota };
+      if (!Object.keys(pedido).length) return { lancado: true, status: 200, registro: { id: linha.alvo }, cota };
       const r = await executarPedido(op, { url, corpo: pedido }, async (...p) => { const x = await escreverRota(...p); cota = x.cota ?? null; return x; });
-      return { ...r, cota };
+      return { ...r, ...(linha.alvo && r.lancado ? { registro: { id: linha.alvo } } : {}), cota };
     } catch {
       return { lancado: false, status: 500, mensagem: 'o sistema não respondeu', code: null, cota };
     }

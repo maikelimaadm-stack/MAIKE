@@ -19,6 +19,8 @@ export const CRIAR_REGISTRO = Object.freeze({
   id: 'studio.registro.criar', descricao: 'Lança um registro num módulo criado.', rota: { metodo: 'POST', url: '/studio/registros' }, corpo_fixo: { acao: 'criar', ambiente: 'real' },
   recibo: { campo: 'operation_id' }, recibo_no_registro: 'registro_id',
 });
+/** O mesmo comando, num registro que já existe. */
+export const MUDAR_REGISTRO = Object.freeze({ id: 'studio.registro.alterar', rota: CRIAR_REGISTRO.rota });
 /** Os registros de outro módulo que se leem para achar pelo nome, e os deste para achar repetição: os mais novos. */
 export const TETO_DE_REGISTROS = 20_000;
 /** O valor inicial que é o dia ou a hora de quem lança. */
@@ -135,26 +137,33 @@ const registrosPeloNome = async (db, id, modulos, cliente_id, empresa_id) => {
 };
 
 /**
+ * Só o que a planilha trouxe, como o registro o guarda: é o que muda num registro que já existe. O resto da conferência é da gravação.
+ * @param {any} doc @param {Record<string, any>} lidos @param {string} fuso @returns {{ valores: Record<string, any>, erros: Array<{ campo: string|null, mensagem: string }> }}
+ */
+export const valoresLidos = (doc, lidos, fuso) => {
+  /** @type {Record<string, any>} */ const valores = {};
+  /** @type {Array<{ campo: string|null, mensagem: string }>} */ const erros = [];
+  for (const c of camposVivos(doc)) {
+    const v = lidos[c.id];
+    if (v === undefined) continue;
+    const base = tipoDe(c.tipo)?.base;
+    valores[c.id] = base === 'data_hora' ? instante(v, fuso) : base === 'vinculo' ? (Array.isArray(v) ? v.map(soONome) : soONome(v)) : v;
+    const aceitos = c.restrito_por ? lidos[c.restrito_por.vinculo]?.listas?.[c.restrito_por.lista] : null;
+    if (aceitos && [v].flat().some((/** @type {any} */ x) => !aceitos.includes(x.id))) erros.push({ campo: c.id, mensagem: `não serve para ${lidos[c.restrito_por.vinculo].rotulo}` });
+  }
+  return { valores, erros };
+};
+
+/**
  * Os valores da linha como o registro os guarda, e o que a conferência do Studio diz deles.
  * @param {any} doc @param {Record<string, any>} lidos o que a planilha trouxe, por código do campo @param {{ grupos: Grupos, hoje: string, agora: string, fuso: string, usuario: { id: string, rotulo: string } }} ctx
  * @returns {{ valores: Record<string, any>, erros: Array<{ campo: string|null, mensagem: string }>, avisos: string[] }}
  */
 export const linhaDoStudio = (doc, lidos, ctx) => {
   const campos = camposVivos(doc);
-  /** @type {Record<string, any>} */ const valores = {};
+  const { valores, erros } = valoresLidos(doc, lidos, ctx.fuso);
   /** @type {Record<string, any>} */ const copias = {};
-  /** @type {Array<{ campo: string|null, mensagem: string }>} */ const erros = [];
-  for (const c of campos) {
-    const v = lidos[c.id];
-    if (v === undefined) continue;
-    const base = tipoDe(c.tipo)?.base;
-    valores[c.id] = base === 'data_hora' ? instante(v, ctx.fuso) : base === 'vinculo' ? (Array.isArray(v) ? v.map(soONome) : soONome(v)) : v;
-  }
-  for (const c of campos) {
-    if (c.copiado_de) copias[c.id] = lidos[c.copiado_de.vinculo]?.dados?.[c.copiado_de.dado] ?? null;
-    const aceitos = c.restrito_por ? lidos[c.restrito_por.vinculo]?.listas?.[c.restrito_por.lista] : null;
-    if (aceitos && lidos[c.id] && [lidos[c.id]].flat().some((/** @type {any} */ v) => !aceitos.includes(v.id))) erros.push({ campo: c.id, mensagem: `não serve para ${lidos[c.restrito_por.vinculo].rotulo}` });
-  }
+  for (const c of campos) if (c.copiado_de) copias[c.id] = lidos[c.copiado_de.vinculo]?.dados?.[c.copiado_de.dado] ?? null;
   const r = prepararRegistro(doc, valores, { grupos: ctx.grupos, anteriores: null, hoje: ctx.hoje, agora: ctx.agora, usuario: ctx.usuario, copias });
   for (const e of r.erros) {
     const nome = String(campoDe(doc, String(e.campo))?.rotulo ?? '');

@@ -6,7 +6,7 @@ import { listaDeNomes } from '../../../../../compartilhado/plataforma/importador
 import { PAPEIS, TIPOS_FUNCIONARIO, aplicarPapelFuncionario, dadosFuncionarioDoCorpo, digitos, lerPapeis } from '../../../modules/fornecedores/fornecedorDominio.js';
 import { textoDoCorpo } from '../../../modules/gestao/gestaoComum.js';
 import { TIPOS_PESSOA } from '../../../modules/gestao/parceiroService.js';
-import { TETO_DE_CADASTROS, comARegraDoCadastro, mesmo, nomeParecido, osQueExistem, porChave } from './comum.js';
+import { TETO_DE_CADASTROS, comARegraDoCadastro, mesmo, mudarPelaTela, nomeParecido, osQueExistem, porChave } from './comum.js';
 
 const [FISICA, JURIDICA] = TIPOS_PESSOA;
 const TEXTOS = ['nome', 'razao_social', 'rg', 'inscricao_estadual', 'nome_responsavel', 'telefone', 'endereco', 'cidade', 'estado', 'cep', 'codigo_ibge', 'observacoes'];
@@ -64,6 +64,12 @@ export const DESTINO_PARCEIROS = Object.freeze({
   /** @param {any} db @param {import('./comum.js').Onde} onde @param {string[]} recibos */
   gravados: (db, onde, recibos) => osQueExistem(db.fornecedor, onde, recibos),
   chaves,
+  mudar: mudarPelaTela({
+    // Quem já é fornecedor e vem como cliente passa a ser os dois.
+    junta: { le: 'tipos', com: (corpo, agora) => (corpo.papeis ? { ...corpo, papeis: [...new Set([...lerPapeis(agora.tipos).papeis, ...corpo.papeis])] } : corpo) },
+    url: '/parceiros', telas: ['PARCEIROS'], tabela: 'fornecedor', nome: 'nome', identifica: ['nome', 'documento', 'cpf', 'cnpj'],
+    montar: ({ documento, cpf, cnpj, ...resto }) => ({ corpo: { ...resto, ...(documento ? { [documento.documento]: documento.numero } : {}), ...(cpf ? { cpf: cpf.numero } : {}), ...(cnpj ? { cnpj: cnpj.numero } : {}) } }),
+  }),
   /** @param {Record<string, any>} v */
   montar: ({ documento, cpf, cnpj, ...resto }) => {
     const docs = { ...(documento ? { [documento.documento]: documento.numero } : {}), ...(cpf ? { cpf: cpf.numero } : {}), ...(cnpj ? { cnpj: cnpj.numero } : {}) };

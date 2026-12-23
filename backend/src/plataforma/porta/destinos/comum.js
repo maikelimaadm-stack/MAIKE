@@ -38,3 +38,21 @@ export const mesmo = (o_que, nome, valor) => (valor ? [{ chave: `${o_que}=${valo
  * @param {any} tabela @param {Onde} onde @param {string[]} ids @returns {Promise<string[]>}
  */
 export const osQueExistem = async (tabela, { clienteId, empresaId }, ids) => (await tabela.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId, id: { in: ids } }, select: { id: true } })).map((/** @type {any} */ x) => x.id);
+
+/**
+ * Como a planilha muda um cadastro que já existe (D-PROD-806): só com o que ela traz, pela rota de editar da tela, com a sessão de
+ * quem confirmou. `identifica`: as colunas que dizem qual é; o nome igual a menos da grafia não troca o que está no cadastro.
+ * @param {{ url: string, telas: string[], tabela: string, nome: string, identifica: string[], montar: (v: Record<string, any>, contexto: any) => any, junta?: { le: string, com: (corpo: Record<string, any>, agora: any) => Record<string, any> }, comEmpresa?: boolean, empresaNoPedido?: boolean, comVersao?: boolean }} o `junta`: o que se soma ao que já está, em vez de trocar
+ */
+export const mudarPelaTela = ({ url, telas, tabela, nome, identifica, montar, junta = undefined, comEmpresa = true, empresaNoPedido = comEmpresa, comVersao = false }) => Object.freeze({
+  identifica, montar,
+  op: Object.freeze({ id: `${tabela}.mudar`, rota: { metodo: 'PATCH', url: `${url}/:id` }, permissao: { exige: telas.flatMap((t) => [[t, 'editar'], [t, 'salvar']]) } }),
+  /** @param {any} db @param {Onde} onde @param {{ alvo: string, corpo: Record<string, any> }} linha @returns {Promise<Record<string, any>|null>} `null`: não existe mais; sem nada a mudar, vazio */
+  pedido: async (db, { clienteId, empresaId }, { alvo, corpo }) => {
+    const agora = await db[tabela].findFirst({ where: { cliente_id: clienteId, id: alvo, ...(comEmpresa ? { empresa_id: empresaId } : {}) }, select: { [nome]: true, ...(comVersao ? { versao: true } : {}), ...(junta ? { [junta.le]: true } : {}) } });
+    if (!agora) return null;
+    const { [nome]: dito, ...resto } = junta ? junta.com(corpo, agora) : corpo;
+    const muda = { ...resto, ...(dito === undefined || chaveDoTexto(dito) === chaveDoTexto(agora[nome]) ? {} : { [nome]: dito }) };
+    return Object.keys(muda).length ? { ...muda, ...(empresaNoPedido ? { empresa_id: empresaId } : {}), ...(comVersao ? { versao: agora.versao } : {}) } : {};
+  },
+});
