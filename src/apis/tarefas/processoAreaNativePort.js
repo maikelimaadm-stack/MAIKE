@@ -239,8 +239,9 @@ export const corpoDaEdicaoDoApontamento = (dados) => {
   if (tem('quantidade')) corpo.quantidade = numeroOuUndefined(dados.quantidade) ?? null;
   if (tem('concluiu_etapa')) corpo.concluiu_etapa = dados.concluiu_etapa === true;
   if (tem('observacao')) corpo.observacao = textoOuNulo(dados.observacao);
-  // D-PROD-614: o operador muda só quando vem.
+  // D-PROD-614: o operador muda só quando vem (`null` tira o gravado).
   if (temTexto(dados?.operador_id)) corpo.operador_id = String(dados.operador_id);
+  else if (dados?.operador_id === null) corpo.operador_id = null;
   if (temTexto(dados?.operador_nome)) corpo.operador_nome = String(dados.operador_nome).trim();
   // ATIVIDADES-E1: com `produtos`, a lista inteira é trocada (estorno das linhas e saídas novas).
   if (tem('produtos')) corpo.produtos = produtosDeEnvio(dados.produtos);
