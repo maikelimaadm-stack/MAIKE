@@ -4289,7 +4289,8 @@ body.b1-tela .mk-sheet .b1-fr-periodo .b1-fr-periodo__in:not(#mk-a):not(#mk-b) {
 .cadastro-b1 .b1-mov-tabela td.b1-tipo-tabela__acoes {
   vertical-align: middle;
 }
-.cadastro-b1 .b1-mov-tabela td .mg-field__label {
+/* O cabeçalho da coluna diz o nome do campo. Na linha do detalhe não há cabeçalho: o nome fica à vista (D-PROD-820). */
+.cadastro-b1 .b1-mov-tabela tr:not(.b1-mov-tabela__detalhe) td .mg-field__label {
   position: absolute;
   width: 1px;
   height: 1px;

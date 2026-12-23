@@ -17425,6 +17425,7 @@ Sem migração.
 - **Data:** 2026-12-23. **Origem:** revisão do sistema pedida pelo proprietário (item A-02).
 - **O que havia:** o servidor exige o lote na sobra de produto que controla lote (D-PROD-282), e a tela não tinha onde informar. A contagem que dava a mais nesses produtos nunca gravava.
 - **Decisão:** com sobra de produto com lote, a linha ganha o campo **Lote**. A tela consulta o depósito (`GET /estoque/ajustes/saldo` com `lote_fabricante`): lote que já entrou traz o custo e a validade; lote novo pede os dois. Enquanto a consulta não responde, a tela não envia. A falta continua saindo do lote que vence primeiro, e a tela diz isso.
+- **Nome dos campos do detalhe:** no computador, os campos abaixo da linha (lote, validade e custo da sobra) mostram o nome. Ele ficava escondido, como nas colunas que já têm cabeçalho.
 - **Uma regra só:** a consulta e a gravação leem a mesma entrada do lote (`entradaDoLote`). Se outra entrada criar o lote no meio da contagem, o servidor recusa o custo digitado e a mensagem diz para conferir e enviar de novo.
 - **App antigo:** nada muda no que ele envia; as respostas só ganharam campos.
 - **Reversão:** reverter o commit.

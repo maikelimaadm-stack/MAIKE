@@ -158,6 +158,7 @@ const LEITURAS = {
   '/vinculos/Produto/p-glifosato': () => VINCULOS_DO_GLIFOSATO,
   '/lancamentos-tarefa': () => TAREFAS,
   '/usuarios/page': () => pagina(CONTAS),
+  '/usuarios': () => CONTAS,
   // D-PROD-820: a ficha de uma pessoa comum, com as tarefas liberadas para ver e criar.
   '/permissoes': () => [{
     ...comum, id: 'pe-1', user_email: 'vaqueiro', user_nome: 'JOÃO DO CAMPO', is_admin: false, mobile_menu_ids: [], modulos_permitidos: ['mapa', 'gestao-tarefas'],
