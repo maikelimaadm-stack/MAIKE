@@ -3,7 +3,7 @@ import { Plus, Trash2 } from "lucide-react";
 import B1Field, { B1_FIELD_CTL_CLS } from "@/components/cadastro/base1/B1Field";
 import { B1ChaveRow } from "@/components/cadastro/base1/Base1Ui";
 import B1Select from "@/components/cadastro/base1/B1Select";
-import { parseDecimalPtBR } from "@/domain/numeroPtBR";
+import { lerDigitado } from "@/domain/numeroPtBR";
 import { B1BotaoDeApoio } from "@/components/cadastro/base1/B1Linha";
 import { decimalNoCampo, numeroNaTela } from "@/lib/regional/formato";
 import { t } from "@/lib/i18n";
@@ -37,7 +37,7 @@ const novaLinha = () => ({ id: null, sigla: "", operacao: "MULTIPLICA", fator: "
 
 /** Fator digitado (pt-BR) → número, ou null. @param {unknown} v */
 const lerFator = (v) => {
-  const n = typeof v === "number" ? v : parseDecimalPtBR(String(v ?? ""));
+  const n = lerDigitado(v);
   return Number.isFinite(n) && n > 0 ? n : null;
 };
 

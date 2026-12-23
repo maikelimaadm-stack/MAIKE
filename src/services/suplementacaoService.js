@@ -42,7 +42,6 @@ import { calcularNivelCocho } from '@/domain/suplementacao/nivelSuplementacao';
 import { perdasDoPeriodo } from '@/domain/suplementacao/perdasDoCocho';
 import { somarDias } from '@/lib/diaCivil';
 import { comEstoqueAguardandoEnvio } from '@/services/estoqueAguardandoEnvioService';
-import { comandoSaidaSuplementacao } from '@/apis/movimentacoes-estoque';
 import {
   registrarTipoDeEnvio,
   enviarOuGuardar,
@@ -56,6 +55,7 @@ import {
 } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import { comLancamentosAguardandoEnvio, lancamentoAguardandoComoEvento } from '@/services/lancamentoCochoAguardandoService';
 import { TIPO_LANCAMENTO_COCHO } from '@/lib/offline/sincronizacao/tiposDeEnvio';
+import { diaNaTela } from '@/lib/regional/formato';
 import { t } from '@/lib/i18n';
 
 const novaOperationId = () =>
@@ -473,14 +473,6 @@ export const reabrirPeriodoSuplementacao = async ({ eventoId, lotesSupl }) => {
 
 // ── D-PROD-296: lançamento do cocho pelo motor de sincronização ───────────
 
-/** R$/kg da saída de estoque (FIFO) do lançamento; sem saída ou valor inválido → null. @param {any} movimento */
-const custoDaSaida = (movimento) => {
-  const v = movimento?.valor_unitario;
-  if (v === null || v === undefined || v === '') return null;
-  const n = Number(v);
-  return Number.isFinite(n) && n >= 0 ? n : null;
-};
-
 /**
  * Os passos do lançamento, na ordem e seguros para repetir com o MESMO
  * código (o motor reenvia depois de uma queda):
@@ -490,15 +482,13 @@ const custoDaSaida = (movimento) => {
  *     tentativa anterior), não manda nada. Sem rede (ou com a cópia do
  *     aparelho) nesta preparação, nada é gravado — nem a baixa — e o motor
  *     tenta tudo de novo;
- *  1. a baixa do depósito (`saida-suplementacao`, deduplicada pelo código);
- *  2. o lançamento com os lotes (`lancamento-com-lotes`, deduplicado pelo
- *     código), levando DENTRO dele o fechamento preparado
- *     (`fechamento_anterior`): o servidor grava o lançamento e fecha o período
- *     anterior na mesma transação (antes era um PATCH separado depois do
- *     comando, que podia falhar sozinho e deixar o período aberto).
+ *  1. o comando `lancamento-com-lotes` (deduplicado pelo código), numa gravação só no servidor: a baixa do depósito
+ *     (`saida`), o lançamento com os lotes e o fechamento preparado (`fechamento_anterior`). Recusado, nada fica
+ *     gravado — nem a baixa: o registro continua editável na fila. (O app antigo mandava a baixa antes, num pedido só
+ *     dela; o servidor reconhece essa baixa pelo mesmo código e não a repete.)
  *
- * Erro nos passos 1–2 sai com `saidaFeita` (a baixa já gravada, se houve) e
- * `mensagemDaFila` (o que fazer, na lista de envio).
+ * Recusa sai com `mensagemDaFila` (o que fazer, na lista de envio) e, se a baixa já tinha sido gravada pelo app antigo,
+ * com `saidaFeita`.
  *
  * @param {any} p payload do lançamento
  * @param {{ operationId: string, registrarProgresso?: (progresso: Record<string, unknown>) => Promise<void> }} ctx
@@ -577,40 +567,55 @@ const prepararFechamentoDoLancamento = async (p) => {
   }
 };
 
+/**
+ * O que a pessoa faz com o lançamento recusado, para a lista de envio ("Precisa de atenção").
+ * @param {any} erro @param {boolean} baixaGravada a baixa já estava no servidor (gravada pelo app antigo)
+ * @returns {string|null}
+ */
+const orientacaoDaRecusa = (erro, baixaGravada) => {
+  const codigo = erro?.cause?.code;
+  if (codigo === 'DATA_ANTERIOR_AO_ULTIMO_ABASTECIMENTO') {
+    const data = diaNaTela(erro?.details?.ultima_data) || '—';
+    return baixaGravada
+      ? t("livestock.jaExisteAbastecimentoDepoisComBaixa", "Este cocho já tem abastecimento em {{data}}, depois da data deste lançamento. A baixa no estoque já foi feita: exclua este registro (o estoque volta ao depósito) e lance de novo com a data certa.", { data })
+      : t("livestock.jaExisteAbastecimentoDepoisSemBaixa", "Este cocho já tem abastecimento em {{data}}, depois da data deste lançamento. Nada foi gravado e o estoque não baixou: corrija a data no cocho ou exclua este registro.", { data });
+  }
+  if (baixaGravada) return t("livestock.aBaixaNoEstoqueJaFoiFeita", "A baixa no estoque já foi feita: toque em \"Tentar de novo\" — o lançamento é refeito com o que o cocho tem agora, e o estoque não baixa outra vez. Se excluir, o estoque volta ao depósito.");
+  if (codigo === 'LANCAMENTO_DESATUALIZADO') return t("livestock.oCochoMudouNadaFoiGravado", "O cocho mudou depois deste lançamento. Nada foi gravado e o estoque não baixou: toque em \"Tentar de novo\" para refazer com o que o cocho tem agora.");
+  return null;
+};
+
 const executarLancamentoDoCocho = async (p, { operationId, registrarProgresso }) => {
   // D-PROD-437: leituras antes de qualquer escrita — o fechamento sai pronto daqui.
   const { fechamentoAnterior, fechamento: semFechamento } = await prepararFechamentoDoLancamento(p);
-  let movimentacao = null;
-  /** @type {any[]} */
-  let avisos = [];
-  if (p.saida) {
-    const r = await comandoSaidaSuplementacao({ ...p.saida, operation_id: operationId });
-    movimentacao = r?.movimentacao ?? null;
-    // D-PROD-300: o aviso de lote vencido da baixa (o servidor nunca recusa; só avisa).
-    avisos = Array.isArray(r?.avisos) ? r.avisos : [];
-    // A baixa está no servidor: daqui em diante ela não volta sozinha (descartar não a desfaz).
-    await registrarProgresso?.({
-      saida_feita: { movimentacao_id: movimentacao?.id ?? null, quantidade: p.saida.quantidade, produto_id: p.saida.produto_id, local_origem_id: p.saida.local_origem_id },
-    });
-  }
-  const evento = { ...p.evento, movimentacao_estoque_id: movimentacao?.id ?? null, custo_unitario_kg: custoDaSaida(movimentacao) };
   let resposta;
   try {
     resposta = await comandoLancamentoComLotes({
       operation_id: operationId,
-      evento,
+      // Com baixa, quem põe a movimentação e o custo dela no evento é o servidor; cocho sem depósito não tem nenhum.
+      evento: p.saida ? p.evento : { ...p.evento, movimentacao_estoque_id: null, custo_unitario_kg: null },
       lotes: Array.isArray(p.lotes) ? p.lotes : [],
+      ...(p.saida ? { saida: p.saida } : {}),
       ...(p.evento_anterior_id !== undefined ? { evento_anterior_id: p.evento_anterior_id ?? null } : {}),
       // D-PROD-437: o fechamento do período anterior na MESMA gravação do lançamento.
       ...(fechamentoAnterior ? { fechamento_anterior: fechamentoAnterior } : {}),
     });
   } catch (erro) {
-    if (movimentacao) {
-      /** @type {any} */ (erro).saidaFeita = movimentacao;
-      /** @type {any} */ (erro).mensagemDaFila = t("livestock.aBaixaNoEstoqueJaFoiFeita", "A baixa no estoque já foi feita: toque em \"Tentar de novo\" — o lançamento é refeito com o que o cocho tem agora, e o estoque não baixa outra vez.");
+    // Um envio anterior (app antigo, em dois pedidos) já tinha gravado a baixa: ela só volta se a pessoa excluir o registro.
+    const gravada = /** @type {any} */ (erro)?.details?.baixa_gravada;
+    if (gravada?.movimentacao_id) {
+      await registrarProgresso?.({
+        saida_feita: { movimentacao_id: gravada.movimentacao_id, quantidade: gravada.quantidade ?? p.saida?.quantidade, produto_id: p.saida?.produto_id, local_origem_id: p.saida?.local_origem_id },
+      });
+      /** @type {any} */ (erro).saidaFeita = { id: gravada.movimentacao_id };
     }
+    const orientacao = orientacaoDaRecusa(erro, Boolean(gravada?.movimentacao_id));
+    if (orientacao) /** @type {any} */ (erro).mensagemDaFila = orientacao;
     throw erro;
   }
+  const movimentacao = resposta?.saida?.movimentacao ?? null;
+  // D-PROD-300: o aviso de lote vencido da baixa (o servidor nunca recusa; só avisa).
+  const avisos = Array.isArray(resposta?.saida?.avisos) ? resposta.saida.avisos : [];
   // D-PROD-437: com fechamento mandado, o que o servidor fez ('feito' | 'ja_fechado' | 'nenhum').
   const fechamento = /** @type {'nenhum'|'feito'|'ja_fechado'|'falhou'} */ (
     fechamentoAnterior ? (typeof resposta?.fechamento === 'string' ? resposta.fechamento : 'nenhum') : semFechamento ?? 'nenhum'
@@ -623,8 +628,8 @@ const executarLancamentoDoCocho = async (p, { operationId, registrarProgresso })
  * (`LANCAMENTO_DESATUALIZADO`: outra pessoa lançou ou cancelou nesse meio
  * tempo). Busca no servidor o último lançamento ATIVO do cocho, liga a ele e
  * refaz o fechamento do período dele (dias até a data de fim deste, sobra
- * inicial dele, a sobra medida por quem lançou — D-PROD-439: `sobra_medida_kg`). A baixa já feita continua: o
- * código não muda, e o servidor devolve a mesma baixa. Outra recusa: payload
+ * inicial dele, a sobra medida por quem lançou — D-PROD-439: `sobra_medida_kg`). O código não muda: a
+ * baixa que o app antigo já tenha gravado não se repete. Outra recusa: payload
  * sem mudança.
  * @param {any} p
  * @param {{ ultimoErro: any }} ctx
@@ -819,12 +824,11 @@ export const excluirLancamentoAguardando = async (evento) => {
   const situacao = await situacaoNaFila(opId);
   if (situacao === 'confirmando') throw naoDaMais(t("livestock.esteLancamentoEstaSendoEnviadoAgoraEspere2", "Este lançamento está sendo enviado agora. Espere confirmar para excluir."));
   if (situacao === 'enviado') throw naoDaMais(t("livestock.esteLancamentoJaChegouAoSistemaAtualize2", "Este lançamento já chegou ao sistema. Atualize a tela e use \"Excluir lançamento\"."));
-  // D-PROD-311: recusado depois de a baixa do estoque ter sido feita — excluir daqui deixaria a
-  // baixa no servidor sem lançamento. A pessoa usa "Tentar de novo" (ou descarta em
-  // Sincronização, que explica a baixa já feita).
+  // D-PROD-311: recusado depois de a baixa do estoque ter sido feita (app antigo) — a pessoa usa "Tentar de novo" ou
+  // exclui em Sincronização, que devolve a baixa ao depósito.
   const registro = situacao ? await registroNaFila(opId) : null;
   if (registro?.progresso?.saida_feita) {
-    throw naoDaMais(t("livestock.aBaixaDesteLancamentoJaFoiFeita2", "A baixa deste lançamento já foi feita no estoque. Use \"Tentar de novo\" em Sincronização (ou descarte lá, sabendo que a baixa fica)."));
+    throw naoDaMais(t("livestock.aBaixaDesteLancamentoJaFoiFeita2", "A baixa deste lançamento já foi feita no estoque. Use \"Tentar de novo\" em Sincronização (ou exclua lá: o estoque volta ao depósito)."));
   }
   // D-PROD-311: só o último lançamento do cocho sai (o seguinte depende deste).
   const dependentes = situacao ? await dependentesNaFila(opId) : [];

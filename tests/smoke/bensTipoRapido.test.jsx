@@ -24,6 +24,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { API_FAKE, envelope, erroServidor, escolherOpcao, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
 
+/** O id gerado no aparelho vai na criação: o mesmo em toda tentativa do formulário. */
+const ID_DO_APARELHO = expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f-]{27}$/);
+
 const sessao = vi.hoisted(() => ({ permissao: /** @type {any} */ (null), clienteId: 'cli-1' }));
 
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ clienteId: sessao.clienteId, user: { id: 'u1' } }) }));
@@ -223,7 +226,7 @@ describe('Bens — "Tipo de bem" + "Tipo" sem Família (D-PROD-169)', () => {
       expect.objectContaining({
         method: 'POST',
         path: '/bens-patrimoniais',
-        body: { empresa_id: 'emp-1', natureza: 'EQUIPAMENTO', nome: 'Pivô da várzea', tipo_id: 'tn1', propriedade: 'PROPRIO', medidor: { tipo: 'SEM_MEDIDOR' } },
+        body: { id: ID_DO_APARELHO, empresa_id: 'emp-1', natureza: 'EQUIPAMENTO', nome: 'Pivô da várzea', tipo_id: 'tn1', propriedade: 'PROPRIO', medidor: { tipo: 'SEM_MEDIDOR' } },
       }),
     );
   });

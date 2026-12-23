@@ -8,6 +8,8 @@ import { notifyWarning } from "@/lib/maikeNotify";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import { t } from "@/lib/i18n";
 import { mostrarGravado } from "@/lib/i18n/gravados";
+import { lerDigitado } from "@/domain/numeroPtBR";
+import { decimalNoCampo } from "@/lib/regional/formato";
 
 export const FORMULARIO_SETOR_ID = "formulario-setor-base1";
 
@@ -17,6 +19,9 @@ const ESTADOS_BR = [
   "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO",
 ];
 const UPPERCASE_FIELDS = ["nome", "sigla", "responsavel", "endereco", "cidade", "observacoes"];
+const CAMPOS_DE_NUMERO = ["area_total", "capacidade_animais"];
+/** Número gravado → texto do campo, no formato da empresa. @param {unknown} v */
+const numeroNoCampo = (v) => (v === null || v === undefined || v === "" ? "" : decimalNoCampo(v));
 const REQUIRED_FIELDS = ["nome", "sigla", "endereco", "cidade", "estado", "tipo"];
 
 export default function FormularioSetor({
@@ -39,8 +44,8 @@ export default function FormularioSetor({
     endereco: initialData?.endereco || "",
     cidade: initialData?.cidade || "",
     estado: initialData?.estado || "",
-    area_total: initialData?.area_total ?? "",
-    capacidade_animais: initialData?.capacidade_animais ?? "",
+    area_total: numeroNoCampo(initialData?.area_total),
+    capacidade_animais: numeroNoCampo(initialData?.capacidade_animais),
     observacoes: initialData?.observacoes || "",
     ativo: initialData?.ativo !== false,
   }));
@@ -62,6 +67,8 @@ export default function FormularioSetor({
   const handleSubmit = (e) => {
     e.preventDefault();
     const missingFields = REQUIRED_FIELDS.filter((field) => isEmptyValue(form[field]));
+    // Número que não dá para ler ("1.2,3") não vira vazio em silêncio: o campo fica vermelho.
+    const numerosInvalidos = CAMPOS_DE_NUMERO.filter((field) => !isEmptyValue(form[field]) && lerDigitado(form[field]) === null);
     // D-PROD-774: o que falta nos campos criados já fica vermelho lá; o conjunto só vai no envio se algo mudou.
     const doStudio = maisRef.current ? maisRef.current.conferir() : {};
     if (missingFields.length > 0 || !doStudio) {
@@ -69,7 +76,13 @@ export default function FormularioSetor({
       notifyWarning(t("common.atencao", "Atenção"), t("inventory.preenchaOsCamposObrigatorios", "Preencha os campos obrigatórios."));
       return;
     }
-    onSubmit({ ...form, ...doStudio });
+    if (numerosInvalidos.length > 0) {
+      setInvalidFields(numerosInvalidos);
+      notifyWarning(t("common.atencao", "Atenção"), t("livestock.numeroInvalido", "Número inválido"));
+      return;
+    }
+    // Sai número, não o texto do campo: a página junta estes dados ao registro da tela ("1.250" ali viraria 1,25).
+    onSubmit({ ...form, area_total: lerDigitado(form.area_total), capacidade_animais: lerDigitado(form.capacidade_animais), ...doStudio });
   };
 
   const selectClass = `${B1_FIELD_CTL_CLS} appearance-none`;
@@ -175,6 +188,7 @@ export default function FormularioSetor({
         hasValue={form.area_total !== "" && form.area_total != null}
         locked={readOnly}
         disabled={readOnly}
+        error={invalidFields.includes("area_total") ? t("livestock.numeroInvalido", "Número inválido") : undefined}
       >
         <input
           type="text"
@@ -193,6 +207,7 @@ export default function FormularioSetor({
         hasValue={form.capacidade_animais !== "" && form.capacidade_animais != null}
         locked={readOnly}
         disabled={readOnly}
+        error={invalidFields.includes("capacidade_animais") ? t("livestock.numeroInvalido", "Número inválido") : undefined}
       >
         <input
           type="text"

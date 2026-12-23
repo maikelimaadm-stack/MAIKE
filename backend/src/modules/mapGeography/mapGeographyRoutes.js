@@ -161,7 +161,7 @@ const CRIAR_ICONE_SCHEMA = {
     type: 'object',
     required: ['tipo_entidade', 'categoria'],
     additionalProperties: false,
-    properties: { ...CAMPOS_ICONE },
+    properties: { id: SCHEMA_ID_DO_APARELHO, ...CAMPOS_ICONE },
   },
 };
 

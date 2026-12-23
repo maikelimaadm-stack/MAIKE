@@ -17283,6 +17283,70 @@ Sem migração.
 - **Fila:** o que espera atrás de um envio recusado aparece como "precisa de atenção", com o motivo. O formulário volta com o que foi digitado, e a correção leva junto as mudanças que esperavam, que saem da fila só depois de ela gravar (`alterarNaFila` com `juntando`; quem não foi citado continua impedindo, como antes).
 - **Prova:** `makStudioErros.test.mjs`, `makStudioErrosNaMontagemD776.test.jsx`, `makStudioErrosNaFilaD776.test.jsx`.
 
+## D-PROD-790 — Editar saída ou transferência com lote parte do que foi gravado
+
+**Data:** 2026-12-23 · **Tipo:** servidor e valor dos campos, sem migração e sem mudar o desenho · **Base:** D-PROD-282, D-PROD-300, D-PROD-556
+
+- **Contexto:** caça a erros no sistema inteiro, pedida pelo proprietário. Relatório das D-PROD-790 a 795: [`MAIKE-CORRECOES-GRAVES-D790-REPORT.md`](./MAIKE-CORRECOES-GRAVES-D790-REPORT.md). Editar uma saída trocava o lote escolhido pelo mais antigo, e o custo ia junto; a transferência que levou todo o saldo não podia ser editada.
+- **Saída:** a edição sem `lotes` mantém os lotes gravados; o que aumentou sai dos mesmos e só depois do que vence primeiro. Vale para o app antigo, que não manda `lotes`. O PATCH aceita `item_id`, opcional, para dizer qual linha gravada continua.
+- **Transferência:** reabre com a observação, a unidade digitada e os lotes de onde saiu, e o que ela devolve conta no saldo. Duas linhas do mesmo produto se desfazem pela ordem do número, não do texto ("10" vinha antes de "9").
+- **Movimentos por documento:** com excluídos à vista, o documento editado mostra só a versão que vale; as trocadas aparecem na lista por produto.
+- **Limite:** app sem atualizar edita transferência excluindo e lançando de novo, sem lotes: lá o lote ainda volta para o mais antigo.
+- **R14/R15/R16:** igual no site, iPhone e Android, com os campos que já existem. No app, chega no próximo build.
+- **Reversão:** reverter o commit; nenhum dado muda de forma.
+
+## D-PROD-791 — Cocho: a baixa entra junto com o lançamento, e o consumo conta os dias de quem estava no pasto
+
+**Data:** 2026-12-23 · **Tipo:** servidor e app, sem migração · **Substitui** o item 9 e o "limite aceito" da D-PROD-296 · **Base:** D-PROD-437, D-PROD-440
+
+- **Baixa e lançamento numa gravação só:** `lancamento-com-lotes` aceita `saida`. Recusado o lançamento, o estoque não baixa. O formato antigo, em dois pedidos, continua aceito e não baixa duas vezes (o recibo é o mesmo).
+- **Baixa antiga já gravada sem lançamento:** a recusa traz `details.baixa_gravada`, e excluir o registro em Sincronização devolve os kg ao depósito (`comandos/devolver-baixa`). Com movimento posterior no depósito, vale a D-PROD-314: a tela diz o motivo e pergunta antes de excluir assim mesmo.
+- **g/cab/dia, %PV e custo por cabeça/dia** dividem pelo animal-dia das passagens (cabeças × dias de quem estava), a mesma conta no app, no servidor e no recálculo. `animal_dias_periodo` fica no JSON do evento. Período já fechado só muda quando um recálculo passa por ele.
+- **Rebanho sem internet:** a categoria de manejo entra na chave do grupo no aparelho: "0 a 8" e "9 a 12" não se misturam mais. Referência antiga que serve a duas categorias vai para "precisa de atenção", nunca para a errada.
+- **Reversão:** reverter o commit. `saida` some do corpo e a fila volta aos dois pedidos.
+
+## D-PROD-792 — Atividade no pasto: uma regra só para qual é o serviço, e o custo do diário na atividade
+
+**Data:** 2026-12-23 · **Tipo:** servidor e tela, sem migração e sem mudar o desenho · **Base:** D-PROD-608, D-PROD-615, D-PROD-700
+
+- **O id do serviço** é sempre um lançamento de verdade: o que tem máquina ativa; senão o que tem diário; senão o que teve máquina; sem nada ligado, o mais antigo. Lançar com data anterior não troca mais a identidade, e a etapa do planejamento usa a mesma regra.
+- **O serviço termina** na conclusão, ou com mais de 30 dias sem lançamento nem diário. Com máquina ou diário, só a conclusão termina: 98% do pasto feito não tira o serviço de "Em andamento".
+- **Concluir o serviço de uma etapa termina a etapa**, como o "Terminou a etapa" do último lançamento dela (`terminarEtapaDoServico`). Reabrir continua no Planejamento.
+- **Custo:** o que sai pelo diário da máquina (insumos em Produtos, combustível em Máquinas) entra no custo da atividade, da etapa e do processo, na leitura, uma vez só; o ano é o do registro. O custo do bem não muda. Atividades antigas com diário passam a mostrar um custo maior.
+- **Também:** trocar o operador para a própria pessoa grava, e o histórico da máquina mostra pasto e atividade do que veio do planejamento.
+- **Reversão:** reverter o commit; nada é gravado de forma nova, fora a etapa terminada pela conclusão (reabre no Planejamento).
+
+## D-PROD-793 — Sincronização: prazo que cobre a resposta inteira, cadastro que não dobra e foto com dona
+
+**Data:** 2026-12-23 · **Tipo:** app e três rotas, sem migração · **Base:** D-PROD-311, D-PROD-316, D-PROD-319, D-PROD-355
+
+- **Prazo por falta de progresso:** os 20 s valem até o fim do corpo e recomeçam a cada pedaço que chega. Resposta que para no meio não prende mais a vez da sincronização. Envio grande ganha prazo proporcional, até 2 min a mais.
+- **Id do aparelho** também em plano de manutenção, categoria de manejo e ícone; o formulário usa o mesmo id em toda tentativa (também em parceiro e bem), e o que mudou entre elas vai como edição do mesmo registro. Id de outro cliente: 409, sem revelar nada.
+- **Foto de tarefa** guardada tem a conta dona: outra conta não vê, não envia e não exclui. A antiga, sem conta, espera a pessoa em "precisa de atenção".
+- **Aviso de guardado** diz por que o registro espera (`motivoDaEspera`), em vez de "sem internet" para tudo. A cópia do aparelho perde a marca de espera quando o servidor confirma a edição, e a lista aberta não pisca de volta para o valor velho.
+- **Reversão:** reverter o commit; o servidor aceita corpo com e sem `id`.
+
+## D-PROD-794 — Número digitado: "1.250" é mil duzentos e cinquenta em todo campo
+
+**Data:** 2026-12-23 · **Tipo:** leitura de campos, sem migração · **Completa** a D-PROD-311 e a D-PROD-711
+
+- **Contexto:** abastecimento, bens e financeiro liam "1.500" como 1500; compra de gado, cocho, atividades, manutenção, setores e conversão de unidade liam 1,5. Dinheiro e estoque saíam mil vezes menores sem aviso.
+- **Decisão:** o que a PESSOA digita passa por `lerDigitado` (ou `lerNumeroLocal`): ponto que separa grupos de três é milhar; "12.5", "0.300" e "1250.5" seguem decimais (o ponto do teclado do aparelho). Onde o decimal é ponto, vale o espelho.
+- **Valor gravado nunca é lido como digitado:** entra no campo por `decimalNoCampo`/`paraCampo`, e em conta é `Number(...)`. `parseDecimalPtBR` fica para o que pode ser canônico e não mudou.
+- **Campo novo** usa `EntradaDecimal` ou `CampoNumero`: mostra o que a pessoa escreveu e guarda sem milhar.
+- **Empresa com ponto decimal:** abrir e salvar formulação, dose prevista, entrada ou despesa não multiplica mais as quantidades.
+- **Planilha de produtos** sai no formato da empresa, sem milhar, e volta igual. Planilha exportada antes, com "1.125" de três casas, é lida como 1125: exporte de novo.
+- **Reversão:** reverter o commit.
+
+## D-PROD-795 — Login letra por letra, setas de Permissões e cocho renomeado pela metade
+
+**Data:** 2026-12-23 · **Tipo:** servidor e duas telas, sem migração e sem mudar o desenho · **Base:** D-PROD-32, D-PROD-316, D-PROD-567
+
+- **Login:** `equals` sem diferença de maiúsculas vira ILIKE, e `_` valia qualquer letra: `joao_silva` não entrava se existisse `joao.silva`, herdava a permissão dele e a apagava com a própria conta. Todo texto que identifica passa por `igualSemCaixa` (`shared/prisma/textoIgual.js`). Conferido em produção: nenhuma conta tinha esses sinais.
+- **Permissões:** as setas ‹ › trocavam a pessoa no topo e o Salvar gravava na anterior. A ficha agora é da pessoa do topo.
+- **Cocho e depósito:** quando a gravação parava depois do ponto e antes do cocho, o nome dos dois ficava diferente e salvar de novo criava outro. Sem ninguém com o nome, a ligação aceita o único registro que está exatamente no lugar do ponto e não é de outro ponto; na dúvida, não liga.
+- **Reversão:** reverter o commit.
+
 ## D-PROD-796 — Importar planilha para o que foi criado no MAK Studio
 
 **Data:** 2026-12-23 · **Tipo:** servidor e tela, sem migração · **Base:** D-PROD-739, D-PROD-748, D-PROD-769, D-PROD-777

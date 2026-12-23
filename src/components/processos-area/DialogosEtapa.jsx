@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
+import EntradaDecimal from "@/components/common/EntradaDecimal";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import B1Janela from "@/components/cadastro/base1/B1Janela";
 import B1Field, { B1_FIELD_CTL_CLS, DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
@@ -29,7 +30,7 @@ import SimNao from "@/components/common/SimNao";
 import { depositoInicialDoProduto, depositosDoProduto } from "@/lib/depositosDoProduto";
 import { opcoesDeUnidadeDoProduto, trocarUnidade, unidadeDaDose, unidadeInicialDoProduto } from "@/components/processos-area/unidadesDoProcesso";
 import { B1BotaoDeApoio } from "@/components/cadastro/base1/B1Linha";
-import { decimalNoCampo, soDecimal } from "@/lib/regional/formato";
+import { decimalNoCampo } from "@/lib/regional/formato";
 import { t, tn } from "@/lib/i18n";
 
 export const FORMULARIO_LANCAR_ETAPA_ID = "formulario-lancar-etapa";
@@ -362,13 +363,11 @@ export function DialogoLancarEtapa({
           disabled={enviando}
           error={invalidos.includes("quantidade") ? t("activities.maiorQueZero", "Maior que zero") : undefined}
         >
-          <input
-            type="text"
-            inputMode="decimal"
-            value={quantidade}
-            onChange={(e) => {
+          <EntradaDecimal
+            valor={quantidade}
+            onMudar={(v) => {
               setInvalidos((p) => p.filter((c) => c !== "quantidade"));
-              setQuantidade(e.target.value.replace(/[^\d.,]/g, ""));
+              setQuantidade(v);
             }}
             className={CTL_NUMERO}
             disabled={enviando}
@@ -462,11 +461,9 @@ export function DialogoLancarEtapa({
                         </B1Select>
                       </B1Field>
                       <B1Field label={t("activities.quantidade3", "Quantidade ({{unidadeLinha}})", { unidadeLinha })} required span={5} hasValue={Boolean(quantidadeDaLinha(l))} disabled={enviando} error={invalidos.includes(`produtos.${k}.quantidade`) ? t("activities.maiorQueZero", "Maior que zero") : undefined}>
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          value={quantidadeDaLinha(l)}
-                          onChange={(e) => mudarLinha(k, { quantidade: soDecimal(e.target.value), manual: true })}
+                        <EntradaDecimal
+                          valor={quantidadeDaLinha(l)}
+                          onMudar={(v) => mudarLinha(k, { quantidade: v, manual: true })}
                           className={CTL_NUMERO}
                           disabled={enviando}
                           autoComplete="off"

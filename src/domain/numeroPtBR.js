@@ -9,9 +9,12 @@
  */
 import { digitadoComVirgula } from "../lib/regional/formato.js";
 
+export { lerDigitado } from "../lib/numeroDigitado.js";
+
 /**
  * Converte texto em número, aceitando vírgula **ou** ponto como separador
- * decimal.
+ * decimal. O ponto sozinho é SEMPRE decimal (`'12.500'` → 12.5): serve para
+ * valor que pode ser canônico. O que a pessoa digita num campo é `lerDigitado`.
  *
  * Regras, todas exercitadas por teste:
  *

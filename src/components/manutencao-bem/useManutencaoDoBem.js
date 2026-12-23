@@ -19,6 +19,7 @@ import {
   listarPlanosDoBem,
   novoOperationIdDaManutencao,
 } from "@/services/manutencaoBemService";
+import { criarSemDuplicar } from "@/lib/offline/tentativaDeCriacao";
 import { t } from "@/lib/i18n";
 
 /** A raiz das consultas da manutenção e do histórico de um bem (dentro da raiz das atividades: invalidam juntas). */
@@ -57,7 +58,7 @@ const manutencaoParaATela = (p) => ({
  *
  * - `lancar.mutate(dados)` (nova; `operation_id` gerado aqui), `corrigir.mutate({ id, campos })` (só o que mudou),
  *   `concluir.mutate({ id, dados })`, `excluir.mutate(id)`
- * - `criarPlano.mutate(dados)`, `alterarPlano.mutate({ id, dados })`, `excluirPlano.mutate(id)`
+ * - `criarPlano.mutate({ dados, tentativa })`, `alterarPlano.mutate({ id, dados })`, `excluirPlano.mutate(id)`
  *
  * D-PROD-691: `lancar` funciona sem internet (a manutenção espera no aparelho, com `_aguardando`); o resto, só com internet.
  * D-PROD-692: a preventiva que espera envio já conta no plano dela (`planoNoAparelho`, com o `hoje` da fazenda).
@@ -123,8 +124,9 @@ export function useManutencaoDoBem(fazenda, bemId, bemNome = null, hoje = null) 
     onSuccess: (resposta, id) => comAviso(soNoAparelho(id) ? t("machinery.manutencaoExcluidaDesteAparelho", "Manutenção excluída deste aparelho.") : t("machinery.manutencaoExcluidaAsPecasVoltaramAoEstoque", "Manutenção excluída. As peças voltaram ao estoque."))(resposta),
   });
   const criarPlano = useMutation({
-    /** @param {Record<string, any>} dados */
-    mutationFn: (dados) => criarPlanoDoBem({ ...dados, empresa_id: fazenda, bem_id: bemId }),
+    /** @param {{ dados: Record<string, any>, tentativa: import("@/lib/offline/tentativaDeCriacao").TentativaDeCriacao }} vars */
+    mutationFn: ({ dados, tentativa }) =>
+      criarSemDuplicar(tentativa, dados, (id) => criarPlanoDoBem({ ...dados, id, empresa_id: fazenda, bem_id: bemId }), (criado) => alterarPlanoDoBem(/** @type {any} */ (criado).id, dados)),
     onSuccess: comAviso(t("machinery.planoDePreventivaCriado", "Plano de preventiva criado.")),
   });
   const alterarPlano = useMutation({

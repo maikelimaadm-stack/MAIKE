@@ -16,7 +16,7 @@
  * que não se sabe reproduzir) e SÓ ENTÃO refaz com o custo novo. Puro: sem banco.
  */
 
-import { ZERO_F, arredF, divF, fr, fracaoDe, maxF, menosF, minF, positivoF, somaF, somarF, vezesF } from '../../shared/fracaoExata.js';
+import { ZERO_F, arredF, divF, fracaoDe, maxF, menosF, minF, positivoF, somaF, somarF, vezesF } from '../../shared/fracaoExata.js';
 
 /** @param {unknown} v */
 const num = (v) => {
@@ -125,11 +125,13 @@ export const custoDoFechamentoLegado = ({ evento, consumoTotalKg, diasPeriodo, c
  * certo é 1,005 → 1,01). O mesmo código está no app (`src/domain/suplementacao/fechamentoConsumo.js`) e no servidor
  * (`backend/src/modules/suplementacaoEventos/fechamentoCustoCocho.js`).
  * @param {{ total: unknown, custoKg: unknown, cab: number, dias: number, fornecidoKg: unknown, sobraInicialKg: unknown,
- *   sobraHerdada: { camadas?: unknown, custoAnteriorKg?: unknown }|null }} p
+ *   sobraHerdada: { camadas?: unknown, custoAnteriorKg?: unknown }|null, animalDias?: number|null }} p
+ *   `animalDias`: Σ cabeças × dias das passagens de quem consome, o divisor do custo por cabeça/dia; sem ele, `cab` × `dias`
  */
-export const custoDoPeriodoExato = ({ total, custoKg, cab, dias, fornecidoKg, sobraInicialKg, sobraHerdada }) => {
+export const custoDoPeriodoExato = ({ total, custoKg, cab, dias, fornecidoKg, sobraInicialKg, sobraHerdada, animalDias = null }) => {
   const zeroOuMais = (/** @type {unknown} */ v) => maxF(fracaoDe(v) ?? ZERO_F, ZERO_F);
   const custoF = fracaoDe(custoKg);
+  const divisor = animalDias ?? cab * dias;
   const vazio = { custo_total_periodo: null, custo_cab_dia: null, sobra_herdada_kg: null, custo_sobra_herdada_kg: null, custo_sobra_aproximado: null, sobra_final_camadas: null };
   if (custoF === null || custoF.n < 0n) return vazio;
   const totalF = zeroOuMais(total);
@@ -180,7 +182,7 @@ export const custoDoPeriodoExato = ({ total, custoKg, cab, dias, fornecidoKg, so
   }
   return {
     custo_total_periodo: arredF(custoTotal, 2),
-    custo_cab_dia: cab <= 0 ? null : arredF(divF(custoTotal, fr(BigInt(cab * dias))), 4),
+    custo_cab_dia: divisor > 0 ? arredF(divF(custoTotal, /** @type {any} */ (fracaoDe(divisor))), 4) : null,
     sobra_herdada_kg: sobraHerdadaKg,
     custo_sobra_herdada_kg: custoSobraHerdadaKg,
     custo_sobra_aproximado: custoSobraAproximado,
@@ -191,13 +193,13 @@ export const custoDoPeriodoExato = ({ total, custoKg, cab, dias, fornecidoKg, so
 /**
  * D-PROD-679: os campos de custo de `calcularFechamentoConsumo` na conta EXATA (a do app desde a D-PROD-679).
  * @param {{ evento: any, consumoTotalKg: unknown, diasPeriodo: unknown, custoUnitarioKg: unknown, sobraInicialKg?: unknown,
- *   sobraHerdada?: { camadas?: unknown, custoAnteriorKg?: unknown }|null }} p
+ *   sobraHerdada?: { camadas?: unknown, custoAnteriorKg?: unknown }|null, animalDias?: number|null }} p
  */
-export const custoDoFechamento = ({ evento, consumoTotalKg, diasPeriodo, custoUnitarioKg, sobraInicialKg = null, sobraHerdada = null }) => {
+export const custoDoFechamento = ({ evento, consumoTotalKg, diasPeriodo, custoUnitarioKg, sobraInicialKg = null, sobraHerdada = null, animalDias = null }) => {
   const dias = Math.max(1, Math.round(num(diasPeriodo) ?? 1));
   const custoKg = num(custoUnitarioKg);
   const temCusto = custoKg !== null && custoKg >= 0;
-  const r = custoDoPeriodoExato({ total: consumoTotalKg, custoKg: custoUnitarioKg, cab: cabecasQueConsomem(evento), dias, fornecidoKg: evento?.quantidade_total_kg, sobraInicialKg, sobraHerdada });
+  const r = custoDoPeriodoExato({ total: consumoTotalKg, custoKg: custoUnitarioKg, cab: cabecasQueConsomem(evento), dias, fornecidoKg: evento?.quantidade_total_kg, sobraInicialKg, sobraHerdada, animalDias });
   return { custo_unitario_kg: temCusto ? custoKg : null, ...r };
 };
 
@@ -214,16 +216,57 @@ const fechamentoComCusto = (d) => fechado(d) && num(d?.custo_total_periodo) !== 
 const camadasNaoVazias = (d) => Array.isArray(d?.sobra_final_camadas) && d.sobra_final_camadas.length > 0;
 
 /**
+ * O consumo, os dias e o animal-dia do fechamento gravado. Com passagens: a base − a sobra medida, os dias de CONSUMO e
+ * o animal-dia que o fechamento gravou.
+ * @param {any} d
+ */
+const leituraDoCiclo = (d) => {
+  const dias = /** @type {number} */ (num(d.dias_consumo) ?? num(d.dias_periodo));
+  const base = num(d.base_ciclo_kg);
+  const sobra = num(d.sobra_medida_fechamento_kg);
+  const consumoTotal = base !== null && sobra !== null ? arred(Math.max(0, base - sobra), 4) : (num(d.consumo_diario_grupo_kg) ?? 0) * dias;
+  return { consumoTotal, dias, animalDias: num(d.animal_dias_periodo) };
+};
+/** A leitura de antes (cabeças do lançamento × dias do calendário), para reproduzir os fechamentos gravados assim. @param {any} d */
+const leituraDeAntes = (d) => {
+  const dias = /** @type {number} */ (num(d.dias_periodo));
+  return { consumoTotal: (num(d.consumo_diario_grupo_kg) ?? 0) * dias, dias, animalDias: null };
+};
+/** As contas com que um fechamento pode ter sido gravado, da mais antiga para a de hoje (o que tem animal-dia só se lê pelo ciclo). */
+const CONTAS_DO_FECHAMENTO = [
+  { conta: custoDoFechamentoLegado, leitura: leituraDeAntes },
+  { conta: custoDoFechamento, leitura: leituraDeAntes },
+  { conta: custoDoFechamentoLegado, leitura: leituraDoCiclo },
+  { conta: custoDoFechamento, leitura: leituraDoCiclo },
+];
+
+/**
  * Refaz o custo do fechamento de `d` com o custo/kg `custoKg` e o fechamento anterior `anterior` (dados) do cocho.
  * `custoDoAnterior`: o custo/kg do lançamento anterior quando ele não gravou camadas (a tela usa o gravado ou o do
  * movimento dele).
+ * @param {any} d @param {any} custoKg @param {any} anterior @param {number|null} custoDoAnterior @param {(p: any) => any} conta
+ * @param {(d: any) => { consumoTotal: number, dias: number, animalDias: number|null }} leitura
  */
-const refazer = (d, custoKg, anterior, custoDoAnterior, conta = custoDoFechamento) => {
-  const dias = num(d.dias_periodo);
-  const consumoTotal = (num(d.consumo_diario_grupo_kg) ?? 0) * /** @type {number} */ (dias);
+const refazer = (d, custoKg, anterior, custoDoAnterior, conta = custoDoFechamento, leitura = leituraDoCiclo) => {
+  const { consumoTotal, dias, animalDias } = leitura(d);
   const d212 = Array.isArray(d.sobra_final_camadas);
   const sobraHerdada = !d212 ? null : !anterior ? {} : camadasNaoVazias(anterior) ? { camadas: anterior.sobra_final_camadas } : { custoAnteriorKg: custoDoAnterior };
-  return conta({ evento: d, consumoTotalKg: consumoTotal, diasPeriodo: dias, custoUnitarioKg: custoKg, sobraInicialKg: d212 ? d.sobra_herdada_kg : null, sobraHerdada });
+  return conta({ evento: d, consumoTotalKg: consumoTotal, diasPeriodo: dias, custoUnitarioKg: custoKg, sobraInicialKg: d212 ? d.sobra_herdada_kg : null, sobraHerdada, animalDias });
+};
+
+/**
+ * Custo por cabeça/dia do fechamento `d` (dados do evento já com o fechamento) pelo animal-dia das passagens. Refaz o
+ * custo exato do período com a sobra herdada do fechamento anterior; se o total não bate com o gravado (o anterior não
+ * traz o custo dele), divide o total gravado. Sem custo no período → null.
+ * @param {{ d: any, anterior: any, animalDias: number }} p
+ * @returns {number|null}
+ */
+export const custoPorAnimalDia = ({ d, anterior, animalDias }) => {
+  const totalGravado = num(d?.custo_total_periodo);
+  if (totalGravado === null) return null;
+  const r = refazer({ ...d, animal_dias_periodo: animalDias }, d.custo_unitario_kg, anterior, num(anterior?.custo_unitario_kg));
+  if (r.custo_total_periodo === totalGravado) return r.custo_cab_dia;
+  return arredF(divF(/** @type {any} */ (fracaoDe(totalGravado)), /** @type {any} */ (fracaoDe(animalDias))), 4);
 };
 
 /** Os campos de custo recalculados batem com os gravados (só os que o fechamento gravou). */
@@ -265,9 +308,10 @@ export const recalcularCustosDosCochos = (eventos, custos) => {
       if (fechamentoComCusto(d) && (mov || herdaMudou)) {
         // D-PROD-679: o fechamento gravado antes da conta exata se reproduz (e se refaz) na conta antiga, em ponto
         // flutuante; o de depois, na exata. A antiga vem primeiro: o lançamento antigo não muda por arredondamento.
-        const conta = [custoDoFechamentoLegado, custoDoFechamento].find((f) => bate(d, refazer(d, custoAntes, anterior?.antes ?? null, anterior?.custoAntes ?? null, f)));
+        // Com passagens, a leitura do ciclo (dias de consumo e animal-dia): também só vale a que bate com o gravado.
+        const conta = CONTAS_DO_FECHAMENTO.filter((f) => num(d.animal_dias_periodo) === null || f.leitura === leituraDoCiclo).find((f) => bate(d, refazer(d, custoAntes, anterior?.antes ?? null, anterior?.custoAntes ?? null, f.conta, f.leitura)));
         if (!conta) return { patches: [], recusa: { reason: 'cocho_fechamento_nao_reproduzivel', evento_id: e.id } };
-        const r = refazer(d, custoDepois, anterior?.depois ?? null, anterior?.custoDepois ?? null, conta);
+        const r = refazer(d, custoDepois, anterior?.depois ?? null, anterior?.custoDepois ?? null, conta.conta, conta.leitura);
         novo = { ...d };
         for (const k of CAMPOS_CUSTO_FECHAMENTO) if (tem(d, k)) novo[k] = r[k];
       } else if (mov && gravado !== null) {

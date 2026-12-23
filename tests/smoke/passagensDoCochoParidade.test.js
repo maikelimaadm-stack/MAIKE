@@ -196,6 +196,17 @@ describe("saldoDoCocho — o app e o servidor dão o mesmo resultado", () => {
         for (const sobraMedidaKg of [90, 0, 500]) {
           const r = { baseKg: 420, sobraMedidaKg, passagens, inicio: D[0], fim: D[12], vazioDias };
           expect(appSaldo.ratearCicloPelasPassagens(r)).toEqual(srvSaldo.ratearCicloPelasPassagens(r));
+          // O divisor do g/cab/dia, do %PV e do custo por cabeça/dia, e as duas contas.
+          for (const evento of [{}, { cabecas_nao_consomem: 5 }]) {
+            const a = { rateio: appSaldo.ratearCicloPelasPassagens(r), evento };
+            const animalDias = appSaldo.animalDiasDeConsumo(a);
+            expect(animalDias).toBe(srvSaldo.animalDiasDeConsumo(a));
+            if (animalDias === null) continue;
+            for (const pesoMedioKg of [330.27, null]) {
+              const c = { consumoKg: a.rateio.consumoCicloKg, animalDias, pesoMedioKg };
+              expect(appSaldo.consumoPorAnimalDia(c)).toEqual(srvSaldo.consumoPorAnimalDia(c));
+            }
+          }
         }
       }
     });

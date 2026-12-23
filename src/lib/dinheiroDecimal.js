@@ -71,7 +71,8 @@ const escaparRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /**
  * D-PROD-567: o teclado decimal do aparelho mostra a vírgula ou o ponto da região, não a do perfil. O OUTRO
  * sinal vale como decimal só sem ambiguidade: o texto não tem o decimal do perfil, tem o outro sinal uma vez
- * só, com 1 até `casas` dígitos depois e nunca 3 (que pode ser milhar: "1.234" segue a regra do perfil).
+ * só, com 1 até `casas` dígitos depois e nunca 3 (que pode ser milhar: "1.234" segue a regra do perfil). O que está
+ * antes do sinal e não pode ser grupo de milhar ("0.300", ".300", "1250.500") faz dele o decimal.
  * @param {string} bruto @param {string} decimal @param {number} casas
  */
 const comSeparadorDoLocale = (bruto, decimal, casas) => {
@@ -81,7 +82,7 @@ const comSeparadorDoLocale = (bruto, decimal, casas) => {
   if (pedacos.length !== 2) return bruto;
   const [antes, depois] = pedacos;
   if (!/^\d*$/.test(antes) || !/^\d+$/.test(depois)) return bruto;
-  if (depois.length > casas || depois.length === 3) return bruto;
+  if (/^[1-9]\d{0,2}$/.test(antes) && (depois.length > casas || depois.length === 3)) return bruto;
   return `${antes}${decimal}${depois}`;
 };
 

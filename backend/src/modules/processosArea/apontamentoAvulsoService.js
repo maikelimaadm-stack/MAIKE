@@ -67,6 +67,7 @@ import {
   retratoDaMaoDeObra,
   retratoDasMaquinas,
 } from './apontamentoRecursos.js';
+import { completarComSaidasDoDiario } from './custoDoDiario.js';
 import { completarComOperadores, operadorDoLancamento } from './operadorLancamento.js';
 import { encerrarServicoAoExcluir } from './servicoAoExcluir.js';
 import { dadosDoApontamento, nomeNaLixeira } from './dadosParaLixeira.js';
@@ -177,6 +178,7 @@ const travarAvulso = async (tx, cli, id) => {
 const buscarAvulso = async (tx, cli, id, semAreas) => {
   const a = await tx.apontamentoAtividade.findFirst({ where: { cliente_id: cli, id, processo_area_etapa_id: null }, select: selecaoAvulso(semAreas) });
   await completarComOperadores(tx, cli, [a]);
+  await completarComSaidasDoDiario(tx, cli, [a]);
   return a;
 };
 
@@ -591,6 +593,7 @@ export const listarAvulsos = async (contexto, filtros) => {
       orderBy: [{ data: 'desc' }, { createdAt: 'desc' }],
     });
     await completarComOperadores(prisma, cli, linhas);
+    await completarComSaidasDoDiario(prisma, cli, linhas);
     return linhas.map(comoAvulsoPublico);
   } catch (erro) {
     return tratarIndisponivel(erro);

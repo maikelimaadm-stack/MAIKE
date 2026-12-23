@@ -31,7 +31,7 @@ import {
 import { toast } from "sonner";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { updateMapaCachedData, refreshMapaCacheEntry } from "@/services/mapaCacheService";
-import { formulacoesDoCocho, normalizeText, obterSaldoProdutoLocal, parseNumber, validarBaixaFIFO } from "./estoqueSuplementacaoUtils";
+import { formulacoesDoCocho, normalizeText, obterSaldoProdutoLocal, validarBaixaFIFO } from "./estoqueSuplementacaoUtils";
 import { montarCorpoDaSaidaSuplementacao } from "@/services/suplementacaoEstoqueService";
 import { idDoAnteriorCitado } from "@/services/lancamentoCochoAguardandoService";
 import { formatDecimal } from "./formatters";
@@ -65,6 +65,7 @@ import {
 } from "@/domain/suplementacao/lancamentoDoisPassos";
 import PassoEncontrouCocho, { ContadorDias, PASSO1_INICIAL } from "./PassoEncontrouCocho";
 import { useEmpresaDoFormulario } from "@/hooks/useEmpresaDoFormulario";
+import { lerDigitado } from "@/domain/numeroPtBR";
 import { dataNaTela, decimalNoCampo, juntarData, numeroNaTela } from "@/lib/regional/formato";
 import { t, tn } from "@/lib/i18n";
 
@@ -354,7 +355,7 @@ export default function FormularioLancamentoSuplementacao({ ponto, onCancel, cic
   // Quantidade em kg (sempre convertida): numa conversão, a mesma conta do servidor (o servidor confere).
   const quantidadeKg = useMemo(() => {
     if (unidadeDigitada) return Number(quantidadeEmEstoque(produtoSelecionado, unidadeDigitada, quantidadeDigitadaCanonica, { uso: "venda" }) ?? 0);
-    return parseNumber(formData.quantidade_total_kg || 0);
+    return lerDigitado(formData.quantidade_total_kg) ?? 0;
   }, [unidadeDigitada, quantidadeDigitadaCanonica, formData.quantidade_total_kg, produtoSelecionado]);
   /** O fator do SACO (MULTIPLICA) para o `peso_por_saco_kg` do lançamento, que o histórico antigo lê. */
   const fatorDoSaco = (() => {

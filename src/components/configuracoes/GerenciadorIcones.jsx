@@ -37,6 +37,8 @@ import {
 import { COCHO_DESCOBERTO_SVG } from "@/assets/icones/cocho-descoberto";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
 import { useEmpresaAtiva } from "@/hooks/useEmpresaAtiva";
+import { criarSemDuplicar } from "@/lib/offline/tentativaDeCriacao";
+import { useTentativaDeCriacao } from "@/hooks/useTentativaDeCriacao";
 import { t } from "@/lib/i18n";
 import { mostrarGravado } from "@/lib/i18n/gravados";
 
@@ -114,9 +116,10 @@ export default function GerenciadorIcones() {
     initialData: [],
   });
 
+  const tentativa = useTentativaDeCriacao(showDialog);
   const createIconeMutation = useMutation({
     /** @param {Record<string, any>} data */
-    mutationFn: (data) => criarIcone(data),
+    mutationFn: (data) => criarSemDuplicar(tentativa, data, (id) => criarIcone({ ...data, id }), (criado) => atualizarIcone(criado.id, data)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ICONES_QUERY_KEY });
       resetForm();

@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import B1Field, { B1_FIELD_CTL_CLS, B1TituloGrupo, DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
+import EntradaDecimal from "@/components/common/EntradaDecimal";
 import B1Select from "@/components/cadastro/base1/B1Select";
 import B1MultiSelecao from "@/components/cadastro/base1/B1MultiSelecao";
 import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
@@ -446,11 +447,9 @@ export default function FormularioProcessoArea({
             ) : null
           }
         >
-          <input
-            type="text"
-            inputMode="decimal"
-            value={formData.area_trabalhada_ha}
-            onChange={(e) => handleChange("area_trabalhada_ha", e.target.value.replace(/[^\d.,]/g, ""))}
+          <EntradaDecimal
+            valor={formData.area_trabalhada_ha}
+            onMudar={(v) => handleChange("area_trabalhada_ha", v)}
             className={CTL_NUMERO}
             readOnly={readOnly}
             disabled={travado}

@@ -12,6 +12,10 @@
  *  4. só então apaga as fotos guardadas.
  * Uma tarefa que deu errado não impede as outras; o que falhou fica para a próxima passada.
  *
+ * Cada foto guarda a conta dona (`cliente_id`), como as outras filas do aparelho: a foto de uma conta não aparece, não
+ * sobe e não é excluída na outra que entra no mesmo celular. A foto de versão anterior, sem conta, fica RETIDA: aparece
+ * em Sincronização como "precisa de atenção" e só a pessoa a libera ("Tentar de novo") ou exclui.
+ *
  * Etapa 1b do SQLite (TESTE 42): contar, listar e conferir as fotos guardadas não lê os bytes delas (leitura "sem
  * arquivos": tipo e tamanho); os bytes só para mostrar a foto ou enviá-la. Regravar a foto (tentativas, erro, endereço
  * já enviado) não reescreve o arquivo.
@@ -27,6 +31,7 @@ import {
   putTarefaImageOffline,
   saveTarefaImageOffline,
 } from '@/components/offline/IndexedDBManager';
+import { getOfflineTenant } from '@/lib/offline/offlineTenant';
 import { registrarEsperaExtra, registrarPassadaExtra } from '@/lib/offline/sincronizacao/gatilhosDeSincronizacao';
 import { classificarFalhaDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import { idsComCriacaoPendenteNaFilaDeEntidades, idsComPendenciaNaFilaDeEntidades, listarItensDaFilaDeEntidades } from '@/lib/offline/offlineEntityRuntime';
@@ -43,6 +48,23 @@ import { t } from '@/lib/i18n';
 
 const PREFIXO = 'tarefa:';
 const chaveDa = (/** @type {string} */ tarefaId) => `${PREFIXO}${tarefaId}`;
+
+/** A foto é da conta desta sessão? (a sem conta, só depois de a pessoa liberar para esta conta) @param {any} f */
+const daConta = (f) => {
+  const conta = getOfflineTenant();
+  if ('cliente_id' in f && (f.cliente_id ?? null) === conta) return true;
+  return semConta(f) && Boolean(conta) && f.liberada_para === conta;
+};
+/** Guardada por uma versão anterior, sem dizer de qual conta é. @param {any} f */
+const semConta = (f) => (f?.cliente_id ?? null) === null;
+/** Esta conta pode ver e excluir: as dela e as sem conta (que esperam a pessoa decidir). @param {any} f */
+const visivel = (f) => daConta(f) || semConta(f);
+
+/** As fotos desta tarefa que esta conta pode ver, sem os bytes. @param {string} tarefaId */
+const fotosDaTarefa = async (tarefaId) => (await getTarefaImagesOfflineSemArquivos(chaveDa(tarefaId))).filter(visivel);
+/** As fotos de tarefa que esta conta pode ver, sem os bytes. */
+const todasAsFotos = async () =>
+  (await getAllPendingTarefaImagesSemArquivos()).filter((f) => String(f?.tarefa_offline_id ?? '').startsWith(PREFIXO) && visivel(f));
 
 /** Evento que as telas escutam para reler a contagem de fotos guardadas. */
 export const EVENTO_FOTOS_DE_TAREFA = 'maike:fotos-de-tarefa';
@@ -64,7 +86,7 @@ export const guardarFotosDaTarefa = async (tarefaId, arquivos) => {
   let guardadas = 0;
   for (const arquivo of arquivos) {
     try {
-      await saveTarefaImageOffline(chaveDa(tarefaId), arquivo);
+      await saveTarefaImageOffline(chaveDa(tarefaId), arquivo, getOfflineTenant());
       guardadas += 1;
     } catch {
       // a próxima pode caber (uma foto grande que não coube não impede uma pequena)
@@ -88,7 +110,7 @@ export const avisoDeFotosQueNaoCouberam = (perdidas) =>
 export const listarFotosGuardadasDaTarefa = async (tarefaId) => {
   if (!tarefaId) return [];
   try {
-    return (await getTarefaImagesOffline(chaveDa(tarefaId))).map((f) => ({
+    return (await getTarefaImagesOffline(chaveDa(tarefaId))).filter(visivel).map((f) => ({
       chave: f._imgId,
       nome: f.name || 'foto',
       tipo: f.type || 'image/jpeg',
@@ -139,7 +161,7 @@ export const excluirFotosGuardadasDaTarefa = async (tarefaId) => {
   if (!tarefaId) return 0;
   let fotos = [];
   try {
-    fotos = await getTarefaImagesOfflineSemArquivos(chaveDa(tarefaId));
+    fotos = await fotosDaTarefa(tarefaId);
   } catch {
     return 0;
   }
@@ -159,7 +181,7 @@ export const excluirFotosGuardadasDaTarefa = async (tarefaId) => {
 /** D-PROD-387: há fotos de tarefa guardadas no celular esperando a internet? (conta para disparar o envio) */
 export const temFotosDeTarefaGuardadas = async () => {
   try {
-    return (await getAllPendingTarefaImagesSemArquivos()).some((f) => String(f?.tarefa_offline_id ?? '').startsWith(PREFIXO));
+    return (await todasAsFotos()).some(daConta);
   } catch {
     return false;
   }
@@ -167,6 +189,8 @@ export const temFotosDeTarefaGuardadas = async () => {
 
 /** Exclui do aparelho uma foto guardada (antes de ela subir). @param {number|string} chave */
 export const excluirFotoGuardada = async (chave) => {
+  const foto = (await getAllPendingTarefaImagesSemArquivos()).find((f) => f._imgId === chave);
+  if (foto && !visivel(foto)) return;
   await deleteTarefaImageOffline(chave);
   avisar();
 };
@@ -175,7 +199,7 @@ export const excluirFotoGuardada = async (chave) => {
 export const fotosAguardandoDaTarefa = async (tarefaId) => {
   if (!tarefaId) return 0;
   try {
-    return (await getTarefaImagesOfflineSemArquivos(chaveDa(tarefaId))).length;
+    return (await fotosDaTarefa(tarefaId)).length;
   } catch {
     return 0;
   }
@@ -183,7 +207,7 @@ export const fotosAguardandoDaTarefa = async (tarefaId) => {
 
 /** A foto guardada como está AGORA no aparelho (a pessoa pode tê-la excluído). @param {string} tarefaId @param {any} foto */
 const fotoAindaGuardada = async (tarefaId, foto) =>
-  (await getTarefaImagesOfflineSemArquivos(chaveDa(tarefaId))).find((f) => f._imgId === foto._imgId) ?? null;
+  (await fotosDaTarefa(tarefaId)).find((f) => f._imgId === foto._imgId) ?? null;
 
 /**
  * D-PROD-335 — sobe as fotos guardadas da tarefa e as SOMA no servidor às que ela tem (`fotos_adicionar`). Antes a
@@ -191,9 +215,9 @@ const fotoAindaGuardada = async (tarefaId, foto) =>
  * cópia, como numa troca de fazenda) apagava do servidor as fotos que a tarefa já tinha.
  * Foto excluída pela pessoa enquanto a anterior subia não volta nem vai para a tarefa.
  * As fotos só saem do aparelho com a resposta do servidor.
- * @param {string} tarefaId @param {any[]} fotos
+ * @param {string} tarefaId @param {any[]} fotos @param {() => boolean} contaTrocou a sessão mudou de conta: para na hora
  */
-const enviarDaTarefa = async (tarefaId, fotos) => {
+const enviarDaTarefa = async (tarefaId, fotos, contaTrocou) => {
   /** @type {string[]} */
   const urls = [];
   /** @type {any[]} */
@@ -209,6 +233,7 @@ const enviarDaTarefa = async (tarefaId, fotos) => {
     // Só agora os bytes desta foto (a lista e a conferência vieram sem eles).
     const completa = await getTarefaImageOffline(atual._imgId);
     if (!completa) continue;
+    if (contaTrocou()) return null;
     const arquivo = new File([completa.buffer], completa.name || 'foto', { type: completa.type || 'application/octet-stream' });
     const { file_url } = await enviarAnexo({ file: arquivo });
     // Excluída enquanto subia: não grava de volta (ela reapareceria) nem soma na tarefa.
@@ -224,6 +249,7 @@ const enviarDaTarefa = async (tarefaId, fotos) => {
   // em "precisa de atenção". Cada parte só sai do aparelho com a resposta dela.
   let atualizada = null;
   for (const parte of emPartesQueCabem(subiram, urls)) {
+    if (contaTrocou()) return atualizada;
     const resposta = await atualizarTarefa(tarefaId, {
       fotos_adicionar: [...new Set(parte.urls)],
       historico_evento: 'Edição',
@@ -276,7 +302,10 @@ const mensagemDoErro = (erro) => String(erro?.message || erro || t("activities.n
  */
 const registrarFalha = async (tarefaId, erro) => {
   const em = new Date().toISOString();
-  for (const foto of await getTarefaImagesOfflineSemArquivos(chaveDa(tarefaId)).catch(() => [])) {
+  for (const guardada of await fotosDaTarefa(tarefaId).catch(() => [])) {
+    if (!daConta(guardada)) continue;
+    // A sem conta que o servidor recusou volta a ficar retida: pode ser de outra conta.
+    const { liberada_para: _conta, ...foto } = guardada;
     await putTarefaImageOffline({ ...foto, tentativas: Number(foto.tentativas ?? 0) + 1, ultimo_erro: { mensagem: mensagemDoErro(erro), em } }).catch(() => undefined);
   }
   avisar();
@@ -287,12 +316,12 @@ const registrarFalha = async (tarefaId, erro) => {
  * `situacao`: "esperando a tarefa" (a criação dela ainda está na fila), "aguardando" ou "atencao" (falhou
  * `TENTATIVAS_DA_FOTO` vezes: só volta com "Tentar de novo").
  * @returns {Promise<Array<{ chave: number|string, tarefaId: string, nome: string, tamanho: number, criado_em: string|null,
- *   situacao: 'esperando'|'aguardando'|'atencao', tentativas: number, motivo: string|null, ultimaTentativaEm: string|null }>>}
+ *   semConta: boolean, situacao: 'esperando'|'aguardando'|'atencao', tentativas: number, motivo: string|null, ultimaTentativaEm: string|null }>>}
  */
 export const listarFotosAguardandoEnvio = async () => {
   let todas = [];
   try {
-    todas = (await getAllPendingTarefaImagesSemArquivos()).filter((f) => String(f?.tarefa_offline_id ?? '').startsWith(PREFIXO));
+    todas = await todasAsFotos();
   } catch {
     return [];
   }
@@ -300,6 +329,7 @@ export const listarFotosAguardandoEnvio = async () => {
   return todas.map((f) => {
     const tarefaId = String(f.tarefa_offline_id).slice(PREFIXO.length);
     const tentativas = Number(f.tentativas ?? 0);
+    const retida = !daConta(f);
     return {
       chave: f._imgId,
       tarefaId,
@@ -307,18 +337,24 @@ export const listarFotosAguardandoEnvio = async () => {
       // Sem ler a foto: o tamanho vem do conteúdo guardado (ArrayBuffer, ou a referência ao arquivo no SQLite).
       tamanho: Number(f.buffer?.byteLength ?? 0),
       criado_em: f._offlineTimestamp ?? null,
-      situacao: tentativas >= TENTATIVAS_DA_FOTO ? 'atencao' : criacoesNaFila.has(tarefaId) ? 'esperando' : 'aguardando',
+      semConta: retida,
+      situacao: retida || tentativas >= TENTATIVAS_DA_FOTO ? 'atencao' : criacoesNaFila.has(tarefaId) ? 'esperando' : 'aguardando',
       tentativas,
-      motivo: f.ultimo_erro?.mensagem ?? null,
+      motivo: retida
+        ? t("sync.fotoAntigaSemContaDona", "Foto guardada por uma versão anterior do app, sem dizer de qual conta é. Se a tarefa é desta conta, toque em \"Tentar de novo\"; se não é, entre na conta dela ou exclua.")
+        : (f.ultimo_erro?.mensagem ?? null),
       ultimaTentativaEm: f.ultimo_erro?.em ?? null,
     };
   });
 };
 
-/** D-PROD-328 — "Tentar de novo" nas fotos de uma tarefa: zera as falhas e envia já. @param {string} tarefaId */
+/**
+ * D-PROD-328 — "Tentar de novo" nas fotos de uma tarefa: zera as falhas e envia já. A foto sem conta fica liberada para
+ * a conta desta sessão. @param {string} tarefaId
+ */
 export const tentarDeNovoFotosDaTarefa = async (tarefaId) => {
-  for (const f of await getTarefaImagesOfflineSemArquivos(chaveDa(tarefaId)).catch(() => [])) {
-    await putTarefaImageOffline({ ...f, tentativas: 0 });
+  for (const f of await fotosDaTarefa(tarefaId).catch(() => [])) {
+    await putTarefaImageOffline({ ...f, tentativas: 0, ...(semConta(f) ? { liberada_para: getOfflineTenant() } : {}) });
   }
   avisar();
   return enviarFotosDeTarefasGuardadas();
@@ -330,9 +366,11 @@ export const tentarDeNovoFotosDaTarefa = async (tarefaId) => {
  */
 export const enviarFotosDeTarefasGuardadas = async () => {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return { enviadas: 0, esperando: 0, falharam: 0 };
+  const conta = getOfflineTenant();
+  const contaTrocou = () => getOfflineTenant() !== conta;
   let todas = [];
   try {
-    todas = (await getAllPendingTarefaImagesSemArquivos()).filter((f) => String(f?.tarefa_offline_id ?? '').startsWith(PREFIXO));
+    todas = (await todasAsFotos()).filter(daConta);
   } catch {
     return { enviadas: 0, esperando: 0, falharam: 0 };
   }
@@ -354,6 +392,8 @@ export const enviarFotosDeTarefasGuardadas = async () => {
   let esperando = 0;
   let falharam = 0;
   for (const [tarefaId, fotos] of porTarefa) {
+    // Saiu e outra conta entrou: o login de cada pedido é lido na hora; seguir mandaria a foto com o da outra.
+    if (contaTrocou()) break;
     if (excluindoNaFila.has(tarefaId)) {
       await excluirFotosGuardadasDaTarefa(tarefaId);
       continue;
@@ -368,12 +408,13 @@ export const enviarFotosDeTarefasGuardadas = async () => {
       continue;
     }
     try {
-      const atualizada = await enviarDaTarefa(tarefaId, fotos);
+      const atualizada = await enviarDaTarefa(tarefaId, fotos, contaTrocou);
       if (atualizada) {
         enviadas += 1;
         atualizadas.push(atualizada);
       }
     } catch (erro) {
+      if (contaTrocou()) break;
       falharam += 1;
       // Sem internet (ou sessão vencida) não conta: só a falha com resposta do servidor conta tentativa.
       const falha = classificarFalhaDeEnvio(erro);

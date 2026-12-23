@@ -22,7 +22,7 @@
  * sugestão, "dá para", "volte até") são as da fatia 2 (`contasDoCocho.js`).
  */
 
-import { parseDecimalPtBR } from '@/domain/numeroPtBR';
+import { lerDigitado } from '@/domain/numeroPtBR';
 import { diasEntre, ehDiaValido } from '@/lib/diaCivil';
 import { daPara, ORIGEM_SUGESTAO, volteAte } from '@/domain/suplementacao/contasDoCocho';
 import { diaEMesNaTela, juntarData, numeroNaTela } from '@/lib/regional/formato';
@@ -101,7 +101,7 @@ export function validarPasso1(p) {
   const recusa = (campo, erro) => ({ ok: false, campo, erro });
 
   if (texto(sobraKg) === '') return recusa('sobraKg', t("livestock.informeASobraNoCochoKg", "Informe a sobra no cocho (kg)."));
-  const sobraLida = parseDecimalPtBR(sobraKg);
+  const sobraLida = lerDigitado(sobraKg);
   if (sobraLida === null) return recusa('sobraKg', t("livestock.sobraInvalidaUseSoNumerosEx12", "Sobra inválida: use só números (ex.: 12,5)."));
   if (sobraLida < 0) return recusa('sobraKg', t("livestock.aSobraNaoPodeSerNegativa", "A sobra não pode ser negativa."));
   const medida = arred(sobraLida, 4);
@@ -140,7 +140,7 @@ export function validarPasso1(p) {
   let motivo = null;
   if (destino !== DESTINO_SOBRA.MANTER) {
     const nome = destino === DESTINO_SOBRA.DESCARTE ? 'descartada' : 'devolvida';
-    const qtdLida = parseDecimalPtBR(quantidadeDestinoKg);
+    const qtdLida = lerDigitado(quantidadeDestinoKg);
     const qtd = qtdLida === null ? null : arred(qtdLida, 4);
     if (qtd === null || !(qtd > 0)) return recusa('quantidadeDestinoKg', t("livestock.informeAQuantidadeKg", "Informe a quantidade {{nome}} (kg).", { nome }));
     if (qtd > medida) {

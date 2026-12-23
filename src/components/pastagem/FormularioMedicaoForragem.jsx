@@ -9,8 +9,9 @@ import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { registrarMedicaoForragem } from "@/services/medicaoForragemService";
 import { refreshMapaCacheEntry, updateMapaCachedData } from "@/services/mapaCacheService";
 import {
-  ROTULO_SITUACAO, SITUACOES, calcularAmostra, lerLeituras, mediaDasLeituras, numeroPtBR, parametrosDoPasto, situacaoPelaAltura, toneladasNoPasto,
+  ROTULO_SITUACAO, SITUACOES, calcularAmostra, lerLeituras, mediaDasLeituras, parametrosDoPasto, situacaoPelaAltura, toneladasNoPasto,
 } from "@/domain/pastagem/medicaoForragem";
+import { lerDigitado } from "@/domain/numeroPtBR";
 import { numeroNaTela } from "@/lib/regional/formato";
 import { t, tn } from "@/lib/i18n";
 
@@ -21,8 +22,15 @@ export const BOLINHA_SITUACAO = Object.freeze({ RAPADO: "🔴", DESCANSO: "🟡"
 const fmt = (v, casas = 1) => (v === null || v === undefined ? "—" : numeroNaTela(Number(v), { minimumFractionDigits: casas, maximumFractionDigits: casas }));
 const fmtInt = (v) => (v === null || v === undefined ? "—" : numeroNaTela(Number(v), { maximumFractionDigits: 0 }));
 
-/** Texto do número para o corpo (o servidor lê pt-BR); vazio → ausente. @param {string} t */
-const campoNumero = (t) => (String(t ?? "").trim() ? String(t).trim() : undefined);
+const preenchido = (/** @type {unknown} */ v) => String(v ?? "").trim() !== "";
+/** O número digitado ("1.250" g = mil duzentos e cinquenta); vazio → null, ilegível → NaN. @param {string} v */
+const numeroDoCampo = (v) => (preenchido(v) ? lerDigitado(v) ?? Number.NaN : null);
+/** O número para o corpo, em texto com vírgula e sem milhar (o servidor lê pt-BR); vazio → ausente; ilegível vai como está e ele recusa. @param {string} v */
+const campoNumero = (v) => {
+  if (!preenchido(v)) return undefined;
+  const n = lerDigitado(v);
+  return n === null ? String(v).trim() : String(n).replace(".", ",");
+};
 
 /**
  * D-PROD-219 — Medição de Forragem do pasto: pela régua (leituras em cm → média e
@@ -78,10 +86,10 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
   const temAmostra = ["quadro_m2", "peso_verde_g", "peso_seco_g", "materia_seca_pct"].some((c) => String(form[c]).trim());
   const contas = useMemo(
     () => calcularAmostra({
-      quadro_m2: numeroPtBR(form.quadro_m2),
-      peso_verde_g: numeroPtBR(form.peso_verde_g),
-      peso_seco_g: numeroPtBR(form.peso_seco_g),
-      materia_seca_pct: numeroPtBR(form.materia_seca_pct),
+      quadro_m2: numeroDoCampo(form.quadro_m2),
+      peso_verde_g: numeroDoCampo(form.peso_verde_g),
+      peso_seco_g: numeroDoCampo(form.peso_seco_g),
+      materia_seca_pct: numeroDoCampo(form.materia_seca_pct),
     }),
     [form.quadro_m2, form.peso_verde_g, form.peso_seco_g, form.materia_seca_pct],
   );
@@ -103,7 +111,7 @@ export default function FormularioMedicaoForragem({ area, cultura = null, hoje, 
         notifyWarning(t("common.atencao", "Atenção"), t("livestock.informeAsLeiturasDaReguaCmDigite", "Informe as leituras da régua (cm): digite cada uma e toque em +."));
         return;
       }
-      if (temAmostra && (!(numeroPtBR(form.quadro_m2) > 0) || !(numeroPtBR(form.peso_verde_g) > 0))) {
+      if (temAmostra && (!(numeroDoCampo(form.quadro_m2) > 0) || !(numeroDoCampo(form.peso_verde_g) > 0))) {
         notifyWarning(t("common.atencao", "Atenção"), t("livestock.naAmostraDeCorteInformeOTamanho", "Na amostra de corte, informe o tamanho do quadrado e o peso verde."));
         return;
       }

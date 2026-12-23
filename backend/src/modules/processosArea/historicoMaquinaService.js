@@ -223,7 +223,8 @@ export const historicoDaMaquina = async (contexto, bemId, filtros) => {
         area_feita: true,
         operador_nome: true,
         servico_nome: true,
-        apontamento: { select: { data: true, area_nome: true, tipo_atividade_nome: true } },
+        // O lançamento de uma etapa do planejamento não guarda o pasto nem o tipo: são os do processo e da etapa.
+        apontamento: { select: { data: true, area_nome: true, tipo_atividade_nome: true, etapa: { select: { tipo_atividade_nome: true, processo: { select: { area_nome: true } } } } } },
       },
     }),
     prisma.abastecimentoBem.findMany({
@@ -341,8 +342,8 @@ export const historicoDaMaquina = async (contexto, bemId, filtros) => {
       id: l.id,
       apontamento_atividade_id: l.apontamento_atividade_id,
       data: dataPura(l.apontamento.data),
-      area_nome: l.apontamento.area_nome ?? null,
-      tipo_atividade_nome: l.servico_nome ?? l.apontamento.tipo_atividade_nome ?? null,
+      area_nome: l.apontamento.area_nome ?? l.apontamento.etapa?.processo?.area_nome ?? null,
+      tipo_atividade_nome: l.servico_nome ?? l.apontamento.tipo_atividade_nome ?? l.apontamento.etapa?.tipo_atividade_nome ?? null,
       operador_nome: l.operador_nome ?? null,
       leitura_inicial: texto(l.leitura_inicial),
       leitura_final: texto(l.leitura_final),

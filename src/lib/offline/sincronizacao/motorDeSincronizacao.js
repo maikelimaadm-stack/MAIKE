@@ -1224,6 +1224,40 @@ export const situacaoNaFila = async (id) => {
   return item.tentado ? 'confirmando' : 'aguardando';
 };
 
+/**
+ * Por que este registro guardado não foi ao servidor agora, para a tela dizer o motivo certo:
+ *  - 'atencao'       há um registro antes dele, do mesmo lugar (ou que ele cita), que o servidor recusou: só sobe
+ *                    depois que a pessoa resolver ou excluir aquele em Sincronização, mesmo com internet;
+ *  - 'sem_internet'  o aparelho está sem conexão;
+ *  - 'na_vez'        espera a vez ou outra tentativa, e sobe sozinho;
+ *  - null            não está esperando (já subiu, ou não está na fila).
+ * @param {string} id
+ * @returns {Promise<'atencao'|'sem_internet'|'na_vez'|null>}
+ */
+export const motivoDaEspera = async (id) => {
+  const fila = portaDaFila();
+  if (!fila || !sessao || !id) return null;
+  const itens = (await fila.listarResumo()).filter((i) => eDaSessao(i) && i.estado !== 'enviado');
+  const alvo = itens.find((i) => i.id === id);
+  if (!alvo) return null;
+  const independente = (/** @type {ItemDaFila} */ i) => TIPOS.get(i.tipo)?.independente === true;
+  // Quem segura quem, como na passada: o que o item cita e, na ordem, o que veio antes no mesmo recurso.
+  const vistos = new Set([alvo.id]);
+  const aOlhar = [alvo];
+  while (aOlhar.length) {
+    const atual = /** @type {ItemDaFila} */ (aOlhar.pop());
+    if (atual.estado === 'atencao') return 'atencao';
+    for (const i of itens) {
+      if (vistos.has(i.id)) continue;
+      const mesmoRecurso = !independente(atual) && !independente(i) && emOrdem(i, atual) < 0 && (i.recursos ?? []).some((r) => (atual.recursos ?? []).includes(r));
+      if (!mesmoRecurso && !(atual.referencias ?? []).includes(i.id)) continue;
+      vistos.add(i.id);
+      aOlhar.push(i);
+    }
+  }
+  return online() ? 'na_vez' : 'sem_internet';
+};
+
 /** Há registro desta sessão que ainda não chegou ao servidor? (aviso ao sair) */
 export const temRegistrosNaoEnviados = async () => {
   const r = await contagemDaFila();

@@ -403,6 +403,25 @@ describe('TM-6 — o ✓ grava como antes', () => {
     }
   });
 
+  it.each([['1,125', '1.125', 33.75], ['1.125', '1125', 33750], ['12.5', '12.5', 375]])('a quantidade digitada "%s" numa unidade de conversão é lida como nos outros campos', async (digitado, canonico, kg) => {
+    LOTES[1].quantidade_disponivel = 90000;
+    try {
+      const { dialogo } = await montar('Entrada', 390);
+      await escolherLocal(dialogo, /^Local de Origem/, LOCAL_CENTRAL.nome);
+      await escolherNoSelect(dialogo, /^Produto de Suplementação/, 'PROTEINADO 40 (KG)');
+      await escolherNoSelect(dialogo, /^Unidade/, 'SACO (1 SACO = 30 KG)');
+      const quantidade = campo(dialogo, /^Quantidade \(SACO\)/);
+      // campo de texto: o navegador não troca a vírgula pelo ponto ("1,125" chegava "1.125" e valia 1.125 sacos)
+      expect(quantidade.getAttribute('type')).toBe('text');
+      fireEvent.change(quantidade, { target: { value: digitado } });
+      await clicar(confirmar(dialogo, 'Entrada'));
+      await waitFor(() => expect(h.registrar).toHaveBeenCalledTimes(1));
+      expect(h.registrar.mock.calls[0][0]).toMatchObject({ quantidade: kg, unidadeLancamento: 'SACO', quantidadeLancamento: canonico });
+    } finally {
+      LOTES[1].quantidade_disponivel = 900;
+    }
+  });
+
   it('desktop, Saída em kg com observação: o depósito manda para o Depósito Retiro', async () => {
     const { dialogo } = await montar('Saída', 1280);
     await escolherLocal(dialogo, /^Local de Destino/, LOCAL_RETIRO.nome);

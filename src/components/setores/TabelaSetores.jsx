@@ -14,8 +14,8 @@ export const SETORES_COLUNAS = [
   { id: "tipo", get label() { return t("maps.tipo", "Tipo"); }, default: true, sortable: true, width: 140 },
   { id: "responsavel", get label() { return t("maps.responsavel", "Responsável"); }, default: true, sortable: true, width: 160 },
   { id: "cidade", get label() { return t("maps.cidadeUf", "Cidade/UF"); }, default: true, sortable: true, width: 160 },
-  { id: "area_total", get label() { return t("maps.areaHa", "Área (ha)"); }, default: true, sortable: true, align: "right", width: 120 },
-  { id: "capacidade_animais", get label() { return t("maps.capacidade", "Capacidade"); }, default: true, sortable: true, align: "right", width: 120 },
+  { id: "area_total", get label() { return t("maps.areaHa", "Área (ha)"); }, default: true, sortable: true, align: "right", width: 120, filterKind: /** @type {const} */ ("num") },
+  { id: "capacidade_animais", get label() { return t("maps.capacidade", "Capacidade"); }, default: true, sortable: true, align: "right", width: 120, filterKind: /** @type {const} */ ("num") },
   { id: "telefone", get label() { return t("maps.telefone", "Telefone"); }, default: false, sortable: true, width: 140 },
   {
     id: "ativo",

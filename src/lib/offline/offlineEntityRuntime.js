@@ -424,6 +424,19 @@ const guardarCopiaSemDerrubar = async (storage, entityName, empresaId, items, te
   }
 };
 
+/**
+ * O registro da cópia depois que o servidor confirmou uma edição: a marca de "esperando envio" sai, e a versão passa a
+ * ser a do servidor. Antes a marca ficava até a lista ser relida: o registro seguia como "aguardando" e a edição
+ * seguinte ia sem versão (`versaoVista`), gravando por cima do que outra pessoa mudou sem avisar. A marca só fica com
+ * outra gravação do registro ainda na fila, ou se a resposta não trouxe a versão (a hora da cópia é a do celular).
+ * @param {Record<string, any>} daCopia @param {any} doServidor @param {boolean} [temOutraNaFila]
+ */
+const comRespostaDoServidor = (daCopia, doServidor, temOutraNaFila = false) => {
+  const somado = { ...daCopia, ...doServidor };
+  if (!temOutraNaFila && typeof doServidor?.updated_date === "string" && !doServidor._isOffline) delete somado._isOffline;
+  return somado;
+};
+
 const atualizarCache = async (storage, entityName, empresaId, transformar, tenantId) => {
   const atuais = await lerCacheDe(storage, entityName, empresaId, tenantId);
   const proximos = transformar([...atuais]);
@@ -906,7 +919,7 @@ export const createOfflineEntityAdapter = ({
             porta,
             entityName,
             empresaId,
-            (items) => items.map((item) => (item.id === atualizado.id ? { ...item, ...atualizado } : item)),
+            (items) => items.map((item) => (item.id === atualizado.id ? comRespostaDoServidor(item, atualizado) : item)),
             tenantId
           );
           return atualizado;
@@ -1487,11 +1500,16 @@ const passarPelaFilaDeEntidades = async (onProgress) => {
         const alvo = mapaDeIds[item.record_id] || item.record_id;
         if (!isOfflineId(alvo)) {
           const atualizado = await operations.update(alvo, substituirIdsMapeados(dadosDoUpdate, mapaDeIds));
+          const temOutraNaFila = (await storage.listarFila()).some(
+            (outro) =>
+              outro.id !== item.id && outro.entity_name === item.entity_name && outro.record_id === alvo && !outro.quarentena &&
+              (outro.cliente_id ?? null) === (item.cliente_id ?? null)
+          );
           await atualizarCache(
             storage,
             item.entity_name,
             item.empresa_id,
-            (items) => items.map((entry) => (entry.id === alvo ? { ...entry, ...atualizado } : entry)),
+            (items) => items.map((entry) => (entry.id === alvo ? comRespostaDoServidor(entry, atualizado, temOutraNaFila) : entry)),
             tenantDoItem
           );
         }

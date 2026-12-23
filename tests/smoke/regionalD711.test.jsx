@@ -11,7 +11,7 @@ import { LOCALES, MOEDAS, PAISES as PAISES_DO_SERVIDOR, casasDaMoeda } from "../
 import { contasDaCompra as contasDoServidor } from "../../backend/src/modules/lotes/compraDaEntrada.js";
 import RaizDoIdioma from "@/components/app/RaizDoIdioma";
 import { getDiasDesde } from "@/services/bebedouroService";
-import { numeroBr, numeroNoCampo, soDecimal as soDecimalDoCampo } from "@/components/lancar-atividade/regrasDaTela";
+import { numeroBr, numeroNoCampo } from "@/components/lancar-atividade/regrasDaTela";
 import { calcularDiasPeriodo } from "@/components/utils/consumoUtils";
 import { lerDigitacaoDaData } from "@/components/cadastro/base1/MgDatePicker";
 import { parseNumber } from "@/components/utils/pecuariaUtils";
@@ -136,7 +136,8 @@ describe("Brasil em Real: igual a antes", () => {
     expect(digitadoComVirgula("1.234,56")).toBe("1.234,56");
     expect(["12,5", "12.5", "1.234,56", "1.234", "", "abc"].map(parseDecimalPtBR)).toEqual([12.5, 12.5, 1234.56, 1.234, null, null]);
     expect(["1.5", "1,5", "1.234,5", "1.234.567", "12"].map(textoDaQuantidadeDoLote)).toEqual(["1,5", "1,5", "1234,5", "1234567", "12"]);
-    expect([soDecimalDoCampo("1.2,3x"), soDecimal("1.2,3x"), numeroNoCampo(12.5), numeroBr(1234.5)]).toEqual(["1,23", "12,3", "12,5", "1.234,5"]);
+    // um filtro de digitação só, nas duas famílias de tela: o primeiro sinal fora do lugar de milhar é o decimal
+    expect([soDecimal("1.2,3x"), numeroNoCampo(12.5), numeroBr(1234.5)]).toEqual(["1,23", "12,5", "1.234,5"]);
   });
 
   it("não guarda nada no aparelho", () => {
@@ -186,7 +187,7 @@ describe("cenários: uma fazenda em cada país (dados fictícios)", () => {
   it("onde o decimal é ponto, a vírgula é milhar; e a vírgula do teclado ainda vale", () => {
     empresaDe("US");
     expect(["1,234.5", "1,234", "12.5", "12,5", "1234", "-1,234.5"].map(digitadoComVirgula)).toEqual(["1234,5", "1234", "12,5", "12,5", "1234", "-1234,5"]);
-    expect([soDecimalDoCampo("1,2.3x"), soDecimal("1,2.3x"), numeroNoCampo(12.5)]).toEqual(["1.23", "12.3", "12.5"]);
+    expect([soDecimal("1,2.3x"), numeroNoCampo(12.5)]).toEqual(["1.23", "12.5"]);
     expect(["1.5", "1,5", "1,234.5"].map(textoDaQuantidadeDoLote)).toEqual(["1.5", "1.5", "1234.5"]);
   });
 

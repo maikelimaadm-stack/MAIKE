@@ -9,7 +9,7 @@ import { notifyError, notifySuccess, notifyWarning } from "@/lib/maikeNotify";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { registrarLeituraCocho } from "@/services/leituraCochoService";
 import { getMapaCachedData, refreshMapaCacheEntry, updateMapaCachedData } from "@/services/mapaCacheService";
-import { parseDecimalPtBR } from "@/domain/numeroPtBR";
+import { lerDigitado } from "@/domain/numeroPtBR";
 import { leiturasDoPonto } from "@/domain/suplementacao/leituraCocho";
 import { COCHO_PRECISA, ROTULO_COCHO_PRECISA } from "@/domain/suplementacao/lancamentoDoisPassos";
 import { selecionarUltimoEventoDoPonto } from "@/domain/suplementacao/nivelSuplementacao";
@@ -139,7 +139,7 @@ export default function FormularioLeituraCocho({ ponto, hoje, onCancel, onSaved 
   const contaDaLeitura = (dados) => {
     const dia = form.data_leitura;
     const textoSobra = String(form.sobra ?? "").trim();
-    const sobraKg = textoSobra ? parseDecimalPtBR(textoSobra) : null;
+    const sobraKg = textoSobra ? lerDigitado(textoSobra) : null;
     const aberto = dados ? cicloAbertoDoCocho({ ponto, eventos: dados.eventos }) : null;
     const ciclo = aberto && dia && dia >= aberto.ciclo.inicio ? aberto.ciclo : null;
     const esperado = ciclo

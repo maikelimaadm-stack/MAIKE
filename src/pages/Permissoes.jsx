@@ -314,6 +314,8 @@ export default function Permissoes() {
         recordBody={
           showForm ? (
             <FormularioUsuario
+              // a ficha lê a pessoa só ao abrir: sem a chave, as setas trocavam o topo e o Salvar gravava na anterior
+              key={editingUsuario?.id ?? editingUsuario?.email ?? "nova"}
               onSubmit={handleSubmit}
               onCancel={closePermForm}
               initialData={editingUsuario}

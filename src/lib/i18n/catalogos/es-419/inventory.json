@@ -1625,6 +1625,7 @@
   "transferenciaExcluida": "Transferencia eliminada.",
   "transferenciaExcluida2": "Transferencia eliminada",
   "transferenciaExcluidaConfirmadoPeloServidor": "Transferencia eliminada (confirmado por el servidor).",
+  "transferenciaGuardadaAtrasDeUmRegistro": "Transferencia guardada en este dispositivo, pero todavía no se va a enviar. Hay un registro anterior de este depósito que necesita atención: resuélvalo en Sincronización.",
   "transferenciaNaoEncontradaNestaFazendaNadaFoi": "Transferencia no encontrada en este establecimiento. No se modificó nada.",
   "transferenciaRegistrada": "Transferencia registrada.",
   "transferenciaSaida": "Transferencia (salida)",

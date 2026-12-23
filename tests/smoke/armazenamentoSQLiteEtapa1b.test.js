@@ -389,7 +389,7 @@ describe('E1B-08 fotos de tarefa guardadas', () => {
     await m.pronto.armazenamentoPronto();
     const foto = new File([new Uint8Array([9, 8, 7, 6, 5])], 'f.jpg', { type: 'image/jpeg' });
     foto.arrayBuffer = async () => new Uint8Array([9, 8, 7, 6, 5]).buffer;
-    await m.idb.saveTarefaImageOffline('tarefa:t1', foto);
+    await m.idb.saveTarefaImageOffline('tarefa:t1', foto, null); // a conta da sessão deste teste (nenhuma)
     const fotos = await import('@/services/fotosDeTarefaAguardandoService');
     const escritas = arquivos.chamadas.writeFile;
     expect(await fotos.temFotosDeTarefaGuardadas()).toBe(true);

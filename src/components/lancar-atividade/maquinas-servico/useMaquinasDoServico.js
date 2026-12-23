@@ -61,7 +61,8 @@ const abastecimentoNoDiario = (p, fazenda) =>
  * - `editar.mutate({ id, dados })` (trocar implemento/operador, ou `{ ativo: false }` para tirar)
  * - `lancarDia.mutate({ maquina_servico_id, tipo, data, …, operation_id })`
  * - `fecharDesloc.mutate({ id, horaFim, leituraFim, confirmarSalto })` (a hora e/ou a leitura do medidor na chegada)
- * - `concluir.mutate({ servico_id, area_id, tipo_atividade_id, data, por_id, por_nome, observacao })`
+ * - `concluir.mutate({ servico_id, servicos_ids, area_id, tipo_atividade_id, data, por_id, por_nome, observacao })`
+ *   (`servicos_ids`: os lançamentos deste serviço que têm máquina ou diário, do mais novo ao mais antigo; quase sempre um só)
  * - D-PROD-644: `corrigirRegistro.mutate({ id, campos, confirmarSalto })` (só o que mudou; sem estorno visível) e
  *   `excluirRegistro.mutate(id)` (lógica: o que saiu do estoque volta por dentro)
  *
@@ -74,24 +75,30 @@ export function useMaquinasDoServico(fazenda) {
   const diario = useQuery({ queryKey: [RAIZ_ATIVIDADES, "diario-maquina", fazenda], queryFn: () => listarDiarioDasMaquinas(fazenda).then(comoLista).then((lista) => comOsDoAparelho(TIPO_DIARIO_MAQUINA, lista, { paraTela: (p) => (p?.tela?.empresa_id === fazenda ? p.corpo : null) })).then((lista) => comOsDoAparelho(TIPO_ABASTECIMENTO, lista, { paraTela: (p) => abastecimentoNoDiario(p, fazenda), doResultado: () => [] })), enabled: ligado });
   const conclusoes = useQuery({ queryKey: [RAIZ_ATIVIDADES, "servicos-concluidos", fazenda], queryFn: () => listarServicosConcluidos(fazenda).then(comoLista), enabled: ligado });
 
-  const reler = () => {
+  const relerServicos = () => {
     queryClient.invalidateQueries({ queryKey: [RAIZ_ATIVIDADES, "servicos-concluidos", fazenda] });
     queryClient.invalidateQueries({ queryKey: [RAIZ_ATIVIDADES, "maquinas-servico", fazenda] });
     queryClient.invalidateQueries({ queryKey: [RAIZ_ATIVIDADES, "diario-maquina", fazenda] });
+  };
+  /** O que saiu pelo diário entra no custo da atividade: relê também os lançamentos. */
+  const reler = () => {
+    relerServicos();
+    queryClient.invalidateQueries({ queryKey: [RAIZ_ATIVIDADES, "avulsos", fazenda] });
+    queryClient.invalidateQueries({ queryKey: [RAIZ_ATIVIDADES, "processos", fazenda] });
   };
 
   const escalar = useMutation({
     /** @param {Record<string, any>} dados */
     mutationFn: (dados) => escalarMaquina(dados),
     onSuccess: () => {
-      reler();
+      relerServicos();
       notifySuccess(t("common.sucesso", "Sucesso"), t("machinery.maquinaColocadaNoServico", "Máquina colocada no serviço."));
     },
   });
   const editar = useMutation({
     /** @param {{ id: string, dados: Record<string, any> }} vars */
     mutationFn: (vars) => editarMaquinaDoServico(vars.id, vars.dados),
-    onSuccess: reler,
+    onSuccess: relerServicos,
     onError: (err) => notifyError(t("machinery.naoFoiPossivelGravar", "Não foi possível gravar"), getApiErrorMessage(err, t("machinery.tenteDeNovo", "Tente de novo."))),
   });
   const lancarDia = useMutation({
@@ -108,16 +115,21 @@ export function useMaquinasDoServico(fazenda) {
     /** @param {{ id: string, horaFim?: string|null, leituraFim?: unknown, confirmarSalto?: boolean }} vars */
     mutationFn: (vars) => (soNoAparelho(vars.id) ? alterarNoAparelho(vars.id, (p) => comAChegada(p, vars)) : fecharDeslocamento(vars.id, vars)),
     onSuccess: (/** @type {any} */ resposta) => {
-      reler();
+      relerServicos();
       if (avisarGuardado(resposta)) return;
       notifySuccess(t("common.sucesso", "Sucesso"), t("machinery.deslocamentoFechado", "Deslocamento fechado."));
     },
   });
   const concluir = useMutation({
     /** @param {Record<string, any>} dados */
-    mutationFn: (dados) => concluirServico(dados),
+    mutationFn: async ({ servicos_ids: ids, ...dados }) => {
+      // Do lançamento mais novo ao mais antigo: a data antes de um deles é recusada antes de concluir qualquer outro.
+      let conclusao = null;
+      for (const id of ids?.length ? ids : [dados.servico_id]) conclusao = await concluirServico({ ...dados, servico_id: id });
+      return conclusao;
+    },
     onSuccess: () => {
-      reler();
+      reler(); // a etapa do planejamento termina com o serviço
       notifySuccess(t("common.sucesso", "Sucesso"), t("machinery.servicoConcluido", "Serviço concluído."));
     },
   });
@@ -148,7 +160,7 @@ export function useMaquinasDoServico(fazenda) {
     concluir,
     escala: /** @type {any[]} */ (escala.data ?? []),
     diario: /** @type {any[]} */ (diario.data ?? []),
-    carregando: escala.isLoading || diario.isLoading,
+    carregando: escala.isLoading || diario.isLoading || conclusoes.isLoading,
     escalar,
     editar,
     lancarDia,

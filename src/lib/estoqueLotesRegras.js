@@ -6,7 +6,7 @@
 // Só imports relativos e sem efeitos de tela: as regras de abastecimento e de atividade (que o backend também carrega,
 // nos testes de contrato da tela) importam este módulo direto pelo Node, sem o alias `@/`.
 import { dividirArredondar, lerNumeroLocal, multiplicarArredondar } from './dinheiroDecimal.js';
-import { diaEMesNaTela, juntarData, sinalDecimal } from './regional/formato.js';
+import { decimalNoCampo, diaEMesNaTela, juntarData, soDecimal } from './regional/formato.js';
 import { t } from './i18n/estado.js';
 
 /** Locale e limites das quantidades de lote: os mesmos da Entrada (`estoqueEntradasRegras`: pt-BR, 10 inteiros e 4 casas). */
@@ -16,18 +16,11 @@ const LIMITES_ENTRADA = Object.freeze({ inteiros: 10, casas: 4 });
 /**
  * D-PROD-567 — o texto digitado na quantidade manual de um lote, no formato das quantidades de lote (pt-BR, vírgula
  * decimal). O teclado do aparelho pode mandar ponto ou vírgula como decimal: os dois valem ("1.5" e "1,5" → "1,5"),
- * e o ponto nunca some (antes "1.5" virava "15"). Com vírgula no texto, o ponto é o separador de milhar e sai
- * ("1.234,5" → "1234,5"); só com pontos, um ponto é o decimal e dois ou mais são milhar ("1.234.567" → "1234567").
- * Fora dígitos, ponto e vírgula, nada fica.
+ * e o ponto nunca some (antes "1.5" virava "15"). O ponto que separa grupos de 3 é milhar e sai ("1.234,5" → "1234,5";
+ * "1.250" → "1250"). É o filtro de todos os campos de número digitado (`soDecimal`).
  * @param {unknown} digitado @returns {string}
  */
-export const textoDaQuantidadeDoLote = (digitado) => {
-  const limpo = String(digitado ?? '').replace(/[^0-9.,]/g, '');
-  const decimal = sinalDecimal();
-  const milhar = decimal === ',' ? '.' : ',';
-  const pedacos = limpo.split(milhar);
-  return pedacos.length === 2 && !limpo.includes(decimal) ? pedacos.join(decimal) : pedacos.join('');
-};
+export const textoDaQuantidadeDoLote = (digitado) => soDecimal(digitado);
 
 /** Dias de antecedência do aviso "vence em N dias" (o mesmo do servidor). */
 export const DIAS_AVISO_VENCIMENTO = 30;
@@ -150,6 +143,94 @@ export const corpoDaEscolha = (escolha) => {
 export const corpoDosLotes = (linha) => {
   if (!linha?.produto?.controla_lote || !Array.isArray(linha.lotes)) return {};
   return { lotes: /** @type {any[]} */ (corpoDaEscolha(linha.lotes)) };
+};
+
+// ─── edição de uma saída ou transferência gravada: a linha guarda de onde saiu ──────────────────────────────────────
+
+/** @typedef {{ lote_id: string, lote_fabricante?: string|null, data_validade?: string|null, quantidade: string|number }} FatiaGravada */
+/** @typedef {{ item_id?: string|null, produto_id: string, deposito_id: string, lotes: FatiaGravada[] }} LinhaGravada */
+
+/** O que a edição guarda de uma linha gravada. @param {any} item @param {any} depositoId @returns {LinhaGravada} */
+export const linhaGravadaDe = (item, depositoId) => ({
+  item_id: item?.id ? String(item.id) : null,
+  produto_id: String(item?.produto_id ?? ''),
+  deposito_id: String(depositoId ?? ''),
+  lotes: (Array.isArray(item?.lotes) ? item.lotes : []).filter((/** @type {any} */ f) => f?.lote_id),
+});
+
+/** A linha ainda é do produto e do depósito em que foi gravada? @param {any} linha @param {any} [deposito] */
+export const continuaALinhaGravada = (linha, deposito = linha?.deposito) =>
+  Boolean(linha?.gravada && linha.produto?.id && linha.gravada.produto_id === String(linha.produto.id) && linha.gravada.deposito_id === String(deposito?.id ?? ''));
+
+/** A linha da saída editada segue nos lotes gravados: a mesma, com lotes e sem outra escolha. @param {any} linha */
+export const mantemOsLotesGravados = (linha) => Boolean(linha?.produto?.controla_lote && !Array.isArray(linha.lotes) && linha.gravada?.lotes?.length && continuaALinhaGravada(linha));
+
+/**
+ * Os lotes gravados como escolha manual, ajustados à quantidade `total` (na unidade de estoque): quando diminui, corta do
+ * fim; quando aumenta, o resto vai no último lote (a tela confere se ele tem). @param {FatiaGravada[]} gravados @param {number} total
+ */
+export const escolhaDosGravados = (gravados, total) => {
+  /** @type {Array<{ id: string, quantidade: number }>} */
+  const fatias = [];
+  let resta = q4(total);
+  for (const f of gravados ?? []) {
+    const q = q4(Math.min(num(f.quantidade), resta));
+    if (q <= 0) continue;
+    fatias.push({ id: String(f.lote_id), quantidade: q });
+    resta = q4(resta - q);
+  }
+  if (resta > 0 && fatias.length) fatias[fatias.length - 1].quantidade = q4(fatias[fatias.length - 1].quantidade + resta);
+  return fatias.map((f) => ({ id: f.id, quantidade: decimalNoCampo(f.quantidade) }));
+};
+
+/**
+ * De quais lotes a saída editada sai sem outra escolha — a regra do servidor: os gravados até a quantidade nova, o que
+ * aumentou nos mesmos lotes e, só se não couber, no que vence primeiro. @param {FatiaGravada[]} gravados @param {number} total
+ * @param {any[]} lotes disponíveis (com o que a saída devolve)
+ */
+export const fatiasMantidas = (gravados, total, lotes) => {
+  const livre = new Map((lotes ?? []).map((l) => [String(l.id), num(l.quantidade_disponivel)]));
+  /** @type {Map<string, number>} */
+  const fatias = new Map();
+  let resta = q4(total);
+  const tirar = (/** @type {string} */ id, /** @type {number} */ pedido) => {
+    const q = q4(Math.min(livre.get(id) ?? 0, pedido, resta));
+    if (q <= 0) return;
+    livre.set(id, q4((livre.get(id) ?? 0) - q));
+    fatias.set(id, q4((fatias.get(id) ?? 0) + q));
+    resta = q4(resta - q);
+  };
+  for (const f of gravados ?? []) tirar(String(f.lote_id), num(f.quantidade));
+  for (const f of gravados ?? []) tirar(String(f.lote_id), resta);
+  for (const l of lotes ?? []) tirar(String(l.id), resta);
+  return [...fatias].map(([id, quantidade]) => ({ id, quantidade }));
+};
+
+/**
+ * O que volta ao saldo dos lotes para a linha `k` de uma edição: tudo que o documento gravado tirou do mesmo produto e
+ * depósito (o servidor desfaz antes de lançar de novo), menos o que as outras linhas dele já usam.
+ * @param {{ gravadas?: LinhaGravada[], origem?: any, itens: any[] }} form @param {number} k @returns {FatiaGravada[]|null}
+ */
+export const devolvidosDaEdicao = (form, k) => {
+  const poco = (/** @type {any} */ l) => `${l?.produto?.id ?? ''}|${(l?.deposito ?? form.origem)?.id ?? ''}`;
+  const meu = poco(form.itens[k]);
+  /** @type {Map<string, any>} */
+  const voltam = new Map();
+  for (const g of form.gravadas ?? []) {
+    if (`${g.produto_id}|${g.deposito_id}` !== meu) continue;
+    for (const f of g.lotes) voltam.set(String(f.lote_id), { ...f, quantidade: q4(num(f.quantidade) + (voltam.get(String(f.lote_id))?.quantidade ?? 0)) });
+  }
+  if (!voltam.size) return null;
+  form.itens.forEach((l, j) => {
+    if (j === k || poco(l) !== meu) return;
+    const usa = Array.isArray(l.lotes) ? l.lotes : mantemOsLotesGravados(l) ? escolhaDosGravados(l.gravada.lotes, quantidadeDeEstoque(l)) : [];
+    for (const u of usa) {
+      const f = voltam.get(String(u.id));
+      const q = lerNumeroLocal(u.quantidade, LOCALE_ENTRADA, LIMITES_ENTRADA);
+      if (f && q.ok) f.quantidade = Math.max(0, q4(f.quantidade - num(q.valor)));
+    }
+  });
+  return [...voltam.values()];
 };
 
 /**

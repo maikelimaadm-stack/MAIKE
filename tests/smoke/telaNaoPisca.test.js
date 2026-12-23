@@ -41,31 +41,39 @@ const servidor = () => {
     baixas: new Map(),
     lancamentos: new Map(),
     falharLancamento: /** @type {null | 'rede' | string} */ (null),
+    /** A baixa no depósito, uma vez por código (também a que o app antigo mandava sozinha, antes do lançamento). */
+    baixar: (/** @type {string} */ operationId, /** @type {any} */ saida) => {
+      if (s.baixas.has(operationId)) return;
+      s.baixas.set(operationId, { id: `mov-${s.baixas.size + 1}`, valor_unitario: 2.5, empresa_id: EMP, quantidade: saida.quantidade, local_estoque_origem: saida.local_origem_id, tipo_movimentacao: 'Saída' });
+      s.lotes = s.lotes.map((l) => (l.local_estoque_id === saida.local_origem_id ? { ...l, quantidade_disponivel: l.quantidade_disponivel - saida.quantidade } : l));
+    },
   };
   s.fetch = vi.fn(async (url, init = {}) => {
     const metodo = init.method || 'GET';
     const caminho = String(url).replace(`${API}/api/native`, '').split('?')[0];
     const corpo = init.body ? JSON.parse(init.body) : undefined;
     s.chamadas.push({ metodo, caminho, corpo });
-    if (metodo === 'POST' && caminho === '/movimentacoes-estoque/comandos/saida-suplementacao') {
-      if (!s.baixas.has(corpo.operation_id)) {
-        s.baixas.set(corpo.operation_id, { id: `mov-${s.baixas.size + 1}`, valor_unitario: 2.5, empresa_id: EMP, quantidade: corpo.quantidade, local_estoque_origem: corpo.local_origem_id, tipo_movimentacao: 'Saída' });
-        s.lotes = s.lotes.map((l) => (l.local_estoque_id === corpo.local_origem_id ? { ...l, quantidade_disponivel: l.quantidade_disponivel - corpo.quantidade } : l));
-      }
-      return respostaJson(201, { committed: true, movimentacao: s.baixas.get(corpo.operation_id), avisos: [] });
-    }
     if (metodo === 'POST' && caminho === '/suplementacao-eventos/comandos/lancamento-com-lotes') {
-      if (s.falharLancamento === 'rede') {
-        s.falharLancamento = null;
-        throw new TypeError('Failed to fetch');
+      const semResposta = s.falharLancamento === 'rede';
+      if (semResposta) s.falharLancamento = null;
+      const baixaAnterior = s.baixas.get(corpo.operation_id);
+      if (s.falharLancamento) {
+        return respostaJson(409, { code: s.falharLancamento, message: 'o cocho mudou', details: baixaAnterior ? { baixa_gravada: { movimentacao_id: baixaAnterior.id, quantidade: baixaAnterior.quantidade } } : {} });
       }
-      if (s.falharLancamento) return respostaJson(409, { code: s.falharLancamento, message: 'o cocho mudou' });
+      // A baixa (`saida`) vem dentro do lançamento e entra junto com ele.
+      if (corpo.saida) s.baixar(corpo.operation_id, corpo.saida);
       if (!s.lancamentos.has(corpo.operation_id)) {
         const ev = { ...corpo.evento, id: `ev-${s.eventos.length + 1}`, dias_periodo: null };
         s.eventos.push(ev);
         s.lancamentos.set(corpo.operation_id, ev);
       }
-      return respostaJson(201, { committed: true, evento: s.lancamentos.get(corpo.operation_id) });
+      // "rede": gravou tudo e a resposta se perdeu no caminho.
+      if (semResposta) throw new TypeError('Failed to fetch');
+      return respostaJson(201, {
+        committed: true,
+        evento: s.lancamentos.get(corpo.operation_id),
+        ...(corpo.saida ? { saida: { movimentacao: s.baixas.get(corpo.operation_id), rateio: [] } } : {}),
+      });
     }
     if (metodo === 'GET' && caminho === '/suplementacao-eventos') return respostaJson(200, s.eventos);
     if (metodo === 'GET' && caminho === '/estoque-lotes-nota') return respostaJson(200, s.lotes);
@@ -151,14 +159,14 @@ describe('D-PROD-318 — lista do cocho', () => {
     expect(depois.find((e) => e.id === 'ev-2')._confirmadoAgora).toBeUndefined();
   });
 
-  it('TN-02 tentou sem resposta: sem internet "aguardando"; com internet nada em dobro; a baixa com o id real', async () => {
+  it('TN-02 tentou sem resposta: sem internet "aguardando"; com internet nada em dobro, nem a baixa', async () => {
     const srv = servidor();
     vi.stubGlobal('fetch', srv.fetch);
     const { sup, cocho, motor, historico } = await carregar();
     await lancarSemInternet(sup, 'op-tn02-0001');
     online = true;
     srv.falharLancamento = 'rede';
-    expect((await motor.sincronizar()).aguardando).toBe(1); // a baixa foi; o lançamento ficou
+    expect((await motor.sincronizar()).aguardando).toBe(1); // a resposta se perdeu: ninguém sabe se entrou
 
     // D-PROD-335: com internet ele continua na lista (antes sumia, e a pessoa lançava de novo) até a lista do servidor
     // mostrar que o tem — pelo código da operação gravado no lançamento; aí aparece uma vez só, o do servidor.
@@ -174,7 +182,25 @@ describe('D-PROD-318 — lista do cocho', () => {
     const semInternet = await cocho.comLancamentosAguardandoEnvio([{ ...srv.eventos[0] }], EMP, 'c1');
     expect(semInternet.map((e) => e.id)).toEqual(['aguardando:op-tn02-0001', 'ev-1']);
 
-    // A baixa já está no servidor: o histórico a mostra com o id real (com e sem internet).
+    // A baixa vai junto do lançamento: sem internet o histórico a mostra aguardando; com internet ela sai (pode já estar na
+    // lista do servidor, com o id real) e o motor confirma.
+    expect((await historico.movimentacoesAguardandoEnvio(EMP)).map((m) => m.id)).toEqual(['aguardando:op-tn02-0001:baixa']);
+    online = true;
+    expect(await historico.movimentacoesAguardandoEnvio(EMP)).toEqual([]);
+  });
+
+  it('TN-09 fila do app antigo com a baixa já no servidor, esperando de novo: o histórico a mostra com o id real (com e sem internet)', async () => {
+    const srv = servidor();
+    vi.stubGlobal('fetch', srv.fetch);
+    const { sup, motor, historico } = await carregar();
+    await lancarSemInternet(sup, 'op-tn09-0001');
+    srv.baixar('op-tn09-0001', saidaCorpo());
+    online = true;
+    srv.falharLancamento = 'LANCAMENTO_DESATUALIZADO';
+    expect((await motor.sincronizar()).atencao).toBe(1);
+    // "Tentar de novo" sem sinal: volta a esperar, com a baixa já no servidor.
+    online = false;
+    await motor.tentarDeNovo('op-tn09-0001');
     for (const estado of [false, true]) {
       online = estado;
       const movs = await historico.movimentacoesAguardandoEnvio(EMP);
@@ -294,7 +320,7 @@ describe('D-PROD-318 — saldo pela hora da cópia', () => {
     online = true;
     srv.falharLancamento = 'rede';
     await umInstante();
-    await motor.sincronizar(); // a baixa foi ao servidor; o lançamento ficou (tentado)
+    await motor.sincronizar(); // chegou ao servidor e a resposta se perdeu (tentado)
     // A tela ainda tem a cópia de antes (de antes da tentativa): continua 20, não volta a 100.
     visto.push(saldo(await estoque.comEstoqueAguardandoEnvio(copia1)));
     await umInstante();

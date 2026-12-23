@@ -41,6 +41,6 @@ describe('D-PROD-344 — a versão vai ao servidor', () => {
     for (const arquivo of ['src/components/mapa/FormularioArea.jsx', 'src/components/mapa/FormularioLinha.jsx']) {
       expect(fs.readFileSync(arquivo, 'utf8')).toMatch(/\.\.\.versaoVista\(item\)/);
     }
-    expect(fs.readFileSync('src/components/mapa/FormularioPonto.jsx', 'utf8')).toMatch(/atualizarPonto\(item\.id, \{ \.\.\.payloadPonto, \.\.\.versaoVista\(item\) \}\)/);
+    expect(fs.readFileSync('src/components/mapa/FormularioPonto.jsx', 'utf8')).toMatch(/atualizarPonto\(item\.id, \{ \.\.\.payloadPonto, \.\.\.versaoVista\(pontoJaGravado\.current\?\.id === item\.id \? pontoJaGravado\.current : item\) \}\)/);
   });
 });

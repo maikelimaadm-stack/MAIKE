@@ -85,12 +85,16 @@ export const listarParceirosPagina = async (empresaId, opts = {}) => {
 /** Os campos criados no MAK Studio (D-PROD-774): só vão quando a tela diz que algo mudou, com a versão em que foram preenchidos. @param {any} dados */
 const extrasDoCorpo = (dados) => (dados?.extras ? { extras: dados.extras, extras_versao: dados.extras_versao } : {});
 
-/** Corpo de criação: só campos preenchidos (o servidor completa o resto). */
-export const criarParceiro = async (empresaId, dados) => {
+/**
+ * Corpo de criação: só campos preenchidos (o servidor completa o resto).
+ * @param {string|null} empresaId @param {any} dados
+ * @param {string} [id] o id do aparelho, o mesmo em toda tentativa do formulário (repetir não cria outro)
+ */
+export const criarParceiro = async (empresaId, dados, id) => {
   const empresa = exigirEmpresa(empresaId, 'criarParceiro', RESOURCE);
   const corpo = camposAlterados({}, dados, CAMPOS_PARCEIRO.filter((c) => c !== 'ativo'));
   if (!Array.isArray(corpo.papeis)) corpo.papeis = Array.isArray(dados?.papeis) ? dados.papeis : [];
-  return createParceiro({ ...corpo, ...extrasDoCorpo(dados), empresa_id: empresa });
+  return createParceiro({ ...(id ? { id } : {}), ...corpo, ...extrasDoCorpo(dados), empresa_id: empresa });
 };
 
 /**

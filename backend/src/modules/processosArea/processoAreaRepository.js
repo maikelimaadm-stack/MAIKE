@@ -7,6 +7,7 @@
 
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { SELECT_CONVERSOES } from '../produtos/produtoUnidadesConversao.js';
+import { completarComSaidasDoDiario } from './custoDoDiario.js';
 import { completarComOperadores } from './operadorLancamento.js';
 
 const SELECAO_ETAPA = Object.freeze({
@@ -131,12 +132,13 @@ const comSituacaoDaEtapa = (processo) =>
 
 /**
  * Máquinas do serviço: o operador de cada apontamento e os campos novos de cada máquina, lidos à parte (só quando o
- * banco já tem as colunas; os selects fixos acima não mudam).
+ * banco já tem as colunas; os selects fixos acima não mudam). E o que saiu pelo diário das máquinas de cada um, para o custo.
  * @param {any} db @param {string} clienteId @param {Array<Record<string, any>|null>} processos
  */
 const comOperadores = async (db, clienteId, processos) => {
   const apontamentos = processos.flatMap((p) => (p && Array.isArray(p.etapas) ? p.etapas.flatMap((e) => (Array.isArray(e.apontamentos) ? e.apontamentos : [])) : []));
   await completarComOperadores(db, clienteId, apontamentos);
+  await completarComSaidasDoDiario(db, clienteId, apontamentos);
   return processos;
 };
 

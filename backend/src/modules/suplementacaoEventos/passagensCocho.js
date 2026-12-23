@@ -61,8 +61,9 @@ import {
   reconstruirPassagens,
 } from './passagensDoCocho.js';
 import { desfazerReajustePor } from './reajusteCocho.js';
-import { farolDoCiclo, presencaNoCiclo, ratearCicloPelasPassagens, trechosDeRitmo } from './saldoDoCocho.js';
-import { SITUACAO_CANCELADO, compararLancamentos, diaDoLancamento, documentoCancelado, lerParaAtualizar } from './suplementacaoCocho.js';
+import { custoPorAnimalDia } from './fechamentoCustoCocho.js';
+import { animalDiasDeConsumo, consumoPorAnimalDia, farolDoCiclo, presencaNoCiclo, ratearCicloPelasPassagens, trechosDeRitmo } from './saldoDoCocho.js';
+import { SITUACAO_CANCELADO, compararLancamentos, diaDoLancamento, documentoCancelado, eventosAtivosDoCocho, lerParaAtualizar } from './suplementacaoCocho.js';
 
 /** @typedef {import('./passagensDoCocho.js').Passagem} Passagem */
 /** @typedef {{ tipo: 'lancamento'|'evento_rebanho'|'leitura'|string, id: string }} Origem */
@@ -593,9 +594,37 @@ const resumoDoEvento = async (tx, clienteId, ev, r) => {
 };
 
 /**
+ * O g/cab/dia, o %PV e o custo por cabeça/dia do ciclo pelo animal-dia das passagens (o gado que entrou ou saiu no meio
+ * conta só os dias em que esteve no pasto), a MESMA conta do app (`calcularFechamentoConsumo`). Só refaz o que o
+ * fechamento `d` traz: o peso médio do período e o custo total vêm dele. {} = sem animal-dia (fica o que o app mandou).
+ * @param {any} tx @param {string} clienteId
+ * @param {{ evento: any, d: Record<string, any>, rateio: ReturnType<typeof ratearCicloPelasPassagens> }} p
+ *   `evento`: o registro do ciclo; `d`: os dados dele com o fechamento, a base e a sobra medida
+ * @returns {Promise<Record<string, unknown>>}
+ */
+export const metricasPorAnimalDia = async (tx, clienteId, { evento, d, rateio }) => {
+  const animalDias = animalDiasDeConsumo({ rateio, evento: d });
+  if (animalDias === null) return {};
+  const consumo = consumoPorAnimalDia({ consumoKg: rateio.consumoCicloKg, animalDias, pesoMedioKg: d.peso_medio_periodo_kg });
+  /** @type {Record<string, unknown>} */
+  const campos = { animal_dias_periodo: animalDias };
+  if (d.consumo_g_cab_dia !== undefined) campos.consumo_g_cab_dia = consumo.consumo_g_cab_dia;
+  if (d.consumo_real_pv_percentual !== undefined && consumo.consumo_real_pv_percentual !== null) campos.consumo_real_pv_percentual = consumo.consumo_real_pv_percentual;
+  // O app já dividiu pelo mesmo animal-dia: o custo dele é o certo.
+  if (num(d.custo_total_periodo) !== null && num(d.animal_dias_periodo) !== animalDias) {
+    const ponto = texto(d.ponto_suplementacao_id);
+    const doCocho = ponto ? await eventosAtivosDoCocho(tx, clienteId, evento.empresa_id, ponto) : [];
+    // O fechamento de que este ciclo herdou a sobra: o fechado mais recente antes dele.
+    const anterior = doCocho.filter((e) => e.id !== evento.id && num(e.dados?.dias_periodo) !== null && compararLancamentos(e, evento) < 0).pop() ?? null;
+    campos.custo_cab_dia = custoPorAnimalDia({ d, anterior: anterior?.dados ?? null, animalDias });
+  }
+  return campos;
+};
+
+/**
  * Regra 7 — refaz as passagens e o rateio de um ciclo FECHADO (movimentação lançada atrasada, ou cancelada, com data
- * dentro dele): relação, farol, dias de consumo e o rateio das linhas; marca `recalculado_em`/`recalculado_por`. Não
- * reaprende o fator; não mexe em estoque nem nas quantidades. Sem a base ou a sobra medida gravadas (fechado antigo)
+ * dentro dele): relação, farol, dias de consumo, g/cab/dia, %PV, custo por cabeça/dia e o rateio das linhas;
+ * marca `recalculado_em`/`recalculado_por`. Não reaprende o fator; não mexe em estoque nem nas quantidades. Sem a base ou a sobra medida gravadas (fechado antigo)
  * → marca `recalculo_indisponivel` e não recalcula.
  * @param {any} tx @param {any} contexto @param {{ evento: any, origem: Origem }} p
  * @returns {Promise<{ recalculado: boolean, motivo?: string }>}
@@ -654,25 +683,28 @@ export const recalcularCicloFechado = async (tx, contexto, { evento, origem }) =
   const atual = await lerParaAtualizar(tx, 'SuplementacaoEvento', clienteId, ev.id);
   const dadosAtuais = atual?.dados ?? dados;
   const compartilhado = dadosAtuais.farol_consumo_motivo === 'cocho_compartilhado';
+  // Sem esperado nas passagens, a relação e o farol que o fechamento gravou ficam (como no fechamento).
+  const semEsperado = rateio.esperadoPeriodoKg === null;
   /** @type {Record<string, unknown>} */
   const patch = {
     dias_consumo: rateio.diasConsumo,
     consumo_diario_grupo_kg: rateio.consumoCicloKg / rateio.diasConsumo,
-    consumo_relacao_esperado: rateio.relacao,
-    ...(compartilhado ? {} : {
+    ...(semEsperado ? {} : { consumo_relacao_esperado: rateio.relacao }),
+    ...(compartilhado || semEsperado ? {} : {
       farol_consumo: farolDoCiclo(rateio.relacao, dadosAtuais.faixa_tolerancia_aplicada),
       farol_consumo_motivo: rateio.relacao === null ? 'sem_esperado' : null,
     }),
   };
   const mudou = sinc.mudou || linhasMudaram || mudaria(dadosAtuais, patch);
   if (!mudou) return { recalculado: false, motivo: 'sem_mudanca' };
+  Object.assign(patch, await metricasPorAnimalDia(tx, clienteId, { evento: ev, d: { ...dadosAtuais, ...patch }, rateio }));
   const marca = { ...patch, recalculado_em: new Date().toISOString(), recalculado_por: 'movimentacao' };
   await tx.suplementacaoEvento.update({ where: { cliente_id_id: { cliente_id: clienteId, id: ev.id } }, data: { dados: { ...dadosAtuais, ...marca } } });
   await registrarEvento(contexto, {
     acao: 'update',
     entidade: 'SuplementacaoEvento',
     entidadeId: ev.id,
-    dadosAnteriores: { consumo_relacao_esperado: dados.consumo_relacao_esperado ?? null, dias_consumo: dados.dias_consumo ?? null, farol_consumo: dados.farol_consumo ?? null },
+    dadosAnteriores: { consumo_relacao_esperado: dados.consumo_relacao_esperado ?? null, dias_consumo: dados.dias_consumo ?? null, farol_consumo: dados.farol_consumo ?? null, consumo_g_cab_dia: dados.consumo_g_cab_dia ?? null, consumo_real_pv_percentual: dados.consumo_real_pv_percentual ?? null, custo_cab_dia: dados.custo_cab_dia ?? null },
     dadosNovos: { comando: 'recalcular_ciclo_por_movimentacao', origem: origem ?? null, ...marca },
   }, tx);
   return { recalculado: true };

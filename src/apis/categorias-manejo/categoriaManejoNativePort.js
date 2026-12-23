@@ -9,6 +9,7 @@ import {
   offlineStorageDisponivel,
 } from '@/lib/offline/offlineEntityRuntime';
 import { registrarLeiturasOffline } from '@/lib/offline/leiturasOffline';
+import { eIdDoAparelho } from '@/lib/offline/idDoAparelho';
 
 const RESOURCE = 'CategoriaManejo';
 const CAMINHO = '/categorias-manejo';
@@ -102,7 +103,7 @@ const operacoesNativas = Object.freeze({
   },
 
   create: (dados) =>
-    nativeRequest(CAMINHO, { method: 'POST', body: corpoDeEnvio(dados), autenticado: true }, ctx('createCategoriaManejo')),
+    nativeRequest(CAMINHO, { method: 'POST', body: { ...corpoDeEnvio(dados), ...(eIdDoAparelho(dados?.id) ? { id: dados.id } : {}) }, autenticado: true }, ctx('createCategoriaManejo')),
   update: (id, dados) =>
     nativeRequest(
       `${CAMINHO}/${encodeURIComponent(id)}`,

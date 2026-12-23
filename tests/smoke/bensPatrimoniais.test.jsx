@@ -28,6 +28,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { API_FAKE, envelope, erroServidor, escolherOpcao, instalarBackendFake, rotulosDasOpcoes } from './fixtures/gestaoBackendFake.js';
 
+/** O id gerado no aparelho vai na criação: o mesmo em toda tentativa do formulário. */
+const ID_DO_APARELHO = expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f-]{27}$/);
+
 const sessao = vi.hoisted(() => ({ permissao: /** @type {any} */ (null), clienteId: 'cli-1' }));
 
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ clienteId: sessao.clienteId, user: { id: 'u1' } }) }));
@@ -320,7 +323,7 @@ describe('Bens — criação (corpo exato)', () => {
       method: 'POST',
       path: '/bens-patrimoniais',
       body: {
-        empresa_id: 'emp-1', nome: 'Trator TP-02', natureza: 'MAQUINA', tipo_id: 't2', codigo_frota: 'TP-02', propriedade: 'PROPRIO',
+        id: ID_DO_APARELHO, empresa_id: 'emp-1', nome: 'Trator TP-02', natureza: 'MAQUINA', tipo_id: 't2', codigo_frota: 'TP-02', propriedade: 'PROPRIO',
         medidor: { tipo: 'HORIMETRO', leitura_inicial: '1250', data_leitura: '2026-11-01' },
         tanques: [{ identificador: 'Principal', capacidade_litros: '180', produto_ids: ['pd1'] }],
       },
@@ -359,7 +362,7 @@ describe('Bens — criação (corpo exato)', () => {
     await screen.findByText('Bem patrimonial criado');
     expect(mutacoes()).toHaveLength(1);
     expect(mutacoes()[0].body).toEqual({
-      empresa_id: 'emp-1', nome: 'Caminhonete UT-04', natureza: 'VEICULO', tipo_id: 't3', codigo_frota: 'UT-04', propriedade: 'PROPRIO', placa: 'ABC1D23', placa_uf: 'MS',
+      id: ID_DO_APARELHO, empresa_id: 'emp-1', nome: 'Caminhonete UT-04', natureza: 'VEICULO', tipo_id: 't3', codigo_frota: 'UT-04', propriedade: 'PROPRIO', placa: 'ABC1D23', placa_uf: 'MS',
       medidor: { tipo: 'ODOMETRO', leitura_inicial: '45300.5', data_leitura: '2026-11-02' },
       tanques: [{ identificador: 'Único', capacidade_litros: '80', produto_ids: ['pd2', 'pd3'] }],
     });
@@ -379,7 +382,7 @@ describe('Bens — criação (corpo exato)', () => {
     await screen.findByText('Bem patrimonial criado');
     expect(mutacoes()).toHaveLength(1);
     expect(mutacoes()[0].body).toEqual({
-      empresa_id: 'emp-1', nome: 'Curral de manejo', natureza: 'BENFEITORIA', tipo_id: 't1', propriedade: 'PROPRIO', material: 'Madeira', ano_conclusao: 2019,
+      id: ID_DO_APARELHO, empresa_id: 'emp-1', nome: 'Curral de manejo', natureza: 'BENFEITORIA', tipo_id: 't1', propriedade: 'PROPRIO', material: 'Madeira', ano_conclusao: 2019,
     });
     expect(backend.chamadas.some((c) => /perfis-medicao|combustiveis/.test(c.path))).toBe(false);
   });
@@ -402,7 +405,7 @@ describe('Bens — criação (corpo exato)', () => {
     salvar();
     await screen.findByText('Bem patrimonial criado');
     expect(mutacoes()[0].body).toEqual({
-      empresa_id: 'emp-1', nome: 'Roçadeira R1', natureza: 'IMPLEMENTO', tipo_id: 't4', propriedade: 'PROPRIO', numero_serie: 'RC-77', compatibilidade: 'Tratores acima de 75 cv',
+      id: ID_DO_APARELHO, empresa_id: 'emp-1', nome: 'Roçadeira R1', natureza: 'IMPLEMENTO', tipo_id: 't4', propriedade: 'PROPRIO', numero_serie: 'RC-77', compatibilidade: 'Tratores acima de 75 cv',
       // D-PROD-297: o implemento novo começa em "Leva produto? Não".
       usa_produto: false,
     });
@@ -423,7 +426,7 @@ describe('Bens — criação (corpo exato)', () => {
     salvar();
     await screen.findByText('Bem patrimonial criado');
     expect(mutacoes()[0].body).toEqual({
-      empresa_id: 'emp-1', nome: 'Pulverizador PV-01', natureza: 'IMPLEMENTO', tipo_id: 't4', propriedade: 'PROPRIO',
+      id: ID_DO_APARELHO, empresa_id: 'emp-1', nome: 'Pulverizador PV-01', natureza: 'IMPLEMENTO', tipo_id: 't4', propriedade: 'PROPRIO',
       usa_produto: true, forma_produto: 'JATO', capacidade: '2000', capacidade_unidade: 'L',
     });
   });
@@ -443,7 +446,7 @@ describe('Bens — criação (corpo exato)', () => {
     expect(within(form).queryByTestId('bem-medidor-data')).toBeNull();
     salvar();
     await screen.findByText('Bem patrimonial criado');
-    expect(mutacoes()[0].body).toEqual({ empresa_id: 'emp-1', nome: 'Balsa do açude', natureza: 'OUTRO', tipo_id: 't6', propriedade: 'PROPRIO', medidor: { tipo: 'SEM_MEDIDOR' } });
+    expect(mutacoes()[0].body).toEqual({ id: ID_DO_APARELHO, empresa_id: 'emp-1', nome: 'Balsa do açude', natureza: 'OUTRO', tipo_id: 't6', propriedade: 'PROPRIO', medidor: { tipo: 'SEM_MEDIDOR' } });
   });
 
   it('equipamento: medidor obrigatório (validação local, nada enviado); tanque sem Produto aceito não é exigido (P-01)', async () => {
@@ -669,7 +672,7 @@ describe('Bens — edição (PATCH mínimo com versao)', () => {
     salvar();
     await screen.findByText('Bem patrimonial criado');
     expect(mutacoes()[0].body).toEqual({
-      empresa_id: 'emp-1', nome: 'Trator TP-02', natureza: 'MAQUINA', tipo_id: 't2', codigo_frota: 'TP-03', propriedade: 'PROPRIO',
+      id: ID_DO_APARELHO, empresa_id: 'emp-1', nome: 'Trator TP-02', natureza: 'MAQUINA', tipo_id: 't2', codigo_frota: 'TP-03', propriedade: 'PROPRIO',
       marca: 'Valtra', modelo: 'A950', ano_fabricacao: 2020, ano_modelo: 2021, potencia_cv: '95',
       medidor: { tipo: 'HORIMETRO', leitura_inicial: '0', data_leitura: '2026-11-03' },
       tanques: [{ identificador: 'Principal', capacidade_litros: '180', produto_ids: ['pd1'] }],
@@ -777,7 +780,7 @@ describe('Bens — referências da fazenda, aquisição e propriedade (corpo exa
         method: 'POST',
         path: '/bens-patrimoniais',
         body: {
-          empresa_id: 'emp-1', nome: 'Balsa do açude', natureza: 'OUTRO', tipo_id: 't6', propriedade: 'PROPRIO',
+          id: ID_DO_APARELHO, empresa_id: 'emp-1', nome: 'Balsa do açude', natureza: 'OUTRO', tipo_id: 't6', propriedade: 'PROPRIO',
           responsavel_usuario_id: 'u7', centro_custo_id: 'cc1',
           aquisicao: { valor_aquisicao: '200000', fornecedor_parceiro_id: 'pc1' },
           depreciacao: { depreciavel: true, metodo: 'LINEAR', vida_util_meses: 120, residual_modo: 'VALOR', valor_residual: '50000', data_inicio_depreciacao: '2026-01-01' },

@@ -21,6 +21,7 @@ import { LIMITE_DE_CADASTROS_POR_LEITURA, registrarLeiturasDependentes } from '@
 import { registrarTipoDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import { gravarOuGuardar } from '@/lib/offline/sincronizacao/registrosDoAparelho';
 import { TIPO_MANUTENCAO } from '@/lib/offline/sincronizacao/tiposDeEnvio';
+import { eIdDoAparelho } from '@/lib/offline/idDoAparelho';
 import { decimalDeEnvio } from './maquinasServicoNativePort.js';
 
 const RESOURCE = 'ManutencaoDoBem';
@@ -174,9 +175,9 @@ export const excluirManutencaoDoBem = (id) => nativeRequest(`${MANUTENCOES}/${en
 /** @param {unknown} empresaId @param {unknown} bemId */
 export const listarPlanosDoBem = (empresaId, bemId) => nativeRequest(`${PLANOS}${doBem(empresaId, bemId)}`, { autenticado: true }, ctx('listarPlanosDoBem'));
 
-/** @param {Record<string, any>} dados */
+/** `dados.id`: o do aparelho, o mesmo em toda tentativa do formulário (repetir não cria outro plano). @param {Record<string, any>} dados */
 export const criarPlanoDoBem = (dados) =>
-  nativeRequest(PLANOS, { method: 'POST', autenticado: true, body: { empresa_id: String(dados?.empresa_id ?? ''), bem_id: String(dados?.bem_id ?? ''), ...camposDoPlano(dados) } }, ctx('criarPlanoDoBem'));
+  nativeRequest(PLANOS, { method: 'POST', autenticado: true, body: { ...(eIdDoAparelho(dados?.id) ? { id: dados.id } : {}), empresa_id: String(dados?.empresa_id ?? ''), bem_id: String(dados?.bem_id ?? ''), ...camposDoPlano(dados) } }, ctx('criarPlanoDoBem'));
 
 /** @param {string} id @param {Record<string, any>} dados */
 export const alterarPlanoDoBem = (id, dados) =>

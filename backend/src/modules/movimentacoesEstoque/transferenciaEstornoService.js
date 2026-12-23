@@ -297,11 +297,11 @@ export const cancelarTransferenciaGrupo = async (contexto, grupoId, corpo) => {
       fingerprint,
       executar: async () => {
         const empresaId = await exigirEmpresaDoTenant(tx, cli, e.empresa_id);
-        const saidas = await tx.movimentacaoEstoque.findMany({
+        const saidas = (await tx.movimentacaoEstoque.findMany({
           where: { cliente_id: cli, empresa_id: empresaId, lancamento_origem_id: e.movimentacao_id, tipo_detalhado: 'transferencia_enviada', status: 'Ativa' },
-          select: { id: true },
-          orderBy: [{ numero_movimentacao: 'asc' }, { id: 'asc' }],
-        });
+          select: { id: true, numero_movimentacao: true },
+          // O número é texto no banco ("10" viria antes de "9"): a ordem do lançamento é a do valor.
+        })).sort((a, b) => Number(a.numero_movimentacao) - Number(b.numero_movimentacao) || a.id.localeCompare(b.id));
         if (!saidas.length) {
           throw new AppError('MOVIMENTACAO_ESTOQUE_NOT_FOUND', 'Transferência não encontrada (ou já excluída) nesta fazenda', { details: { field: 'id', reason: 'grupo_sem_pares_ativos' } });
         }

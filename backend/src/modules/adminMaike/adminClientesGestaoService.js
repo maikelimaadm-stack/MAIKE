@@ -31,6 +31,7 @@ import { createHash, randomInt } from 'node:crypto';
 
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { adminError } from '../../shared/errors/AppError.js';
+import { igualSemCaixa } from '../../shared/prisma/textoIgual.js';
 import { alvoDaUnique } from '../../shared/prisma/transacaoConcorrente.js';
 import { gerarSenhaHash } from '../auth/authService.js';
 import { PAPEL_ADMIN_TENANT } from '../../shared/auth/exigirAdminTenant.js';
@@ -126,7 +127,7 @@ export const traduzirUnique = (erro) => {
 
 /** Login ativo em QUALQUER cliente (ativo ou suspenso), sem diferenciar maiúsculas. */
 const loginEmUso = (db, login) =>
-  db.usuario.findFirst({ where: { ativo: true, login: { equals: login, mode: 'insensitive' } }, select: { id: true } });
+  db.usuario.findFirst({ where: { ativo: true, login: igualSemCaixa(login) }, select: { id: true } });
 
 /**
  * `POST /admin-maike/clientes`.

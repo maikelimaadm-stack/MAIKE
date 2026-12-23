@@ -25,6 +25,7 @@ import {
 } from "@/lib/cadastroBase1ColumnPrefs";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { composeCadastroBase1RenderCell, papeisDasColunasBase1, textoDoTipoDeCelulaBase1 } from "@/components/cadastro/base1/cadastroBase1CellKind";
+import { lerDigitado } from "@/lib/numeroDigitado";
 import { digitadoComVirgula } from "@/lib/regional/formato";
 import { t, tn } from "@/lib/i18n";
 
@@ -283,7 +284,8 @@ export default function CadastroBase1Grade({
     const numDeSort = (v) => {
       const t = String(v ?? "").trim();
       if (!/[0-9]/.test(t)) return null;
-      const n = Number(digitadoComVirgula(t.replace(/[^0-9,.-]/g, "")).replace(/\./g, "").replace(",", "."));
+      const limpo = t.replace(/[^0-9,.-]/g, "");
+      const n = lerDigitado(limpo) ?? Number(digitadoComVirgula(limpo).replace(/\./g, "").replace(",", "."));
       return Number.isNaN(n) ? null : n;
     };
     s.sort((a, b) => {

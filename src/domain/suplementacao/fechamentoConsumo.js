@@ -10,7 +10,9 @@
  *
  *  - consumo real (kg) = fornecido + sobra anterior − sobra final (≥ 0);
  *  - kg/dia do grupo = consumo real ÷ dias; g/cab/dia = kg/dia ÷ cabeças que
- *    CONSOMEM (as de categoria que não consome a formulação ficam fora) × 1000;
+ *    CONSOMEM (as de categoria que não consome a formulação ficam fora) × 1000.
+ *    Com as PASSAGENS do ciclo (o gado que entrou ou saiu no meio), o g/cab/dia, o %PV e o R$/cab/dia dividem pelo
+ *    animal-dia delas (`animalDiasDeConsumo`): cada cabeça conta só os dias em que esteve no pasto;
  *  - %PV real = kg/dia ÷ peso vivo de quem consome × 100; %PV esperado = o
  *    esperado (kg/dia) ÷ o mesmo peso vivo × 100;
  *  - relação = real ÷ esperado. Farol pela FAIXA de tolerância da formulação
@@ -60,7 +62,8 @@
 import { ganhoNoPeriodo } from '@/domain/rebanho/ganhoPelaCurva';
 import { somarDias } from '@/lib/diaCivil';
 import { t } from '@/lib/i18n';
-import { ZERO_F, arredF, divF, fr, fracaoDe, maxF, menosF, minF, positivoF, somaF, somarF, vezesF } from '@/lib/fracaoExata';
+import { consumoPorAnimalDia } from '@/domain/suplementacao/saldoDoCocho';
+import { ZERO_F, arredF, divF, fracaoDe, maxF, menosF, minF, positivoF, somaF, somarF, vezesF } from '@/lib/fracaoExata';
 
 /** Faixa de tolerância padrão do farol de consumo, em % do esperado. */
 export const FAIXA_TOLERANCIA_PADRAO = 15;
@@ -97,6 +100,7 @@ export const CAMPOS_FECHAMENTO_CONSUMO = Object.freeze([
   'custo_sobra_herdada_kg',
   'custo_sobra_aproximado',
   'sobra_final_camadas',
+  'animal_dias_periodo',
 ]);
 
 /** D-PROD-212 — por que o peso médio do período é aproximado. */
@@ -302,11 +306,13 @@ export const custoDoConsumoComSobraPrimeiro = ({ consumoKg, sobraHerdada, fornec
  * certo é 1,005 → 1,01). O mesmo código está no app (`src/domain/suplementacao/fechamentoConsumo.js`) e no servidor
  * (`backend/src/modules/suplementacaoEventos/fechamentoCustoCocho.js`).
  * @param {{ total: unknown, custoKg: unknown, cab: number, dias: number, fornecidoKg: unknown, sobraInicialKg: unknown,
- *   sobraHerdada: { camadas?: unknown, custoAnteriorKg?: unknown }|null }} p
+ *   sobraHerdada: { camadas?: unknown, custoAnteriorKg?: unknown }|null, animalDias?: number|null }} p
+ *   `animalDias`: Σ cabeças × dias das passagens de quem consome, o divisor do custo por cabeça/dia; sem ele, `cab` × `dias`
  */
-export const custoDoPeriodoExato = ({ total, custoKg, cab, dias, fornecidoKg, sobraInicialKg, sobraHerdada }) => {
+export const custoDoPeriodoExato = ({ total, custoKg, cab, dias, fornecidoKg, sobraInicialKg, sobraHerdada, animalDias = null }) => {
   const zeroOuMais = (/** @type {unknown} */ v) => maxF(fracaoDe(v) ?? ZERO_F, ZERO_F);
   const custoF = fracaoDe(custoKg);
+  const divisor = animalDias ?? cab * dias;
   const vazio = { custo_total_periodo: null, custo_cab_dia: null, sobra_herdada_kg: null, custo_sobra_herdada_kg: null, custo_sobra_aproximado: null, sobra_final_camadas: null };
   if (custoF === null || custoF.n < 0n) return vazio;
   const totalF = zeroOuMais(total);
@@ -357,7 +363,7 @@ export const custoDoPeriodoExato = ({ total, custoKg, cab, dias, fornecidoKg, so
   }
   return {
     custo_total_periodo: arredF(custoTotal, 2),
-    custo_cab_dia: cab <= 0 ? null : arredF(divF(custoTotal, fr(BigInt(cab * dias))), 4),
+    custo_cab_dia: divisor > 0 ? arredF(divF(custoTotal, /** @type {any} */ (fracaoDe(divisor))), 4) : null,
     sobra_herdada_kg: sobraHerdadaKg,
     custo_sobra_herdada_kg: custoSobraHerdadaKg,
     custo_sobra_aproximado: custoSobraAproximado,
@@ -383,6 +389,8 @@ export const custoDoPeriodoExato = ({ total, custoKg, cab, dias, fornecidoKg, so
  * @param {unknown} [p.esperadoPeriodoPorPassagensKg] D-PROD-440: Σ(esperado/dia × dias) de TODAS as passagens do ciclo
  *   (`ratearCicloPelasPassagens`). Com ele (> 0), a relação = consumo do ciclo ÷ ele — o esperado de quem entrou ou
  *   saiu no meio do ciclo conta pelos dias dele; sem ele, a regra de antes.
+ * @param {number|null} [p.animalDias] Σ cabeças × dias das passagens de quem consome (`animalDiasDeConsumo`): o divisor do
+ *   g/cab/dia, do %PV e do custo por cabeça/dia, gravado em `animal_dias_periodo`; sem ele, as cabeças do lançamento × dias
  */
 export const calcularFechamentoConsumo = ({
   evento,
@@ -396,6 +404,7 @@ export const calcularFechamentoConsumo = ({
   sobraInicialKg = null,
   sobraHerdada = null,
   esperadoPeriodoPorPassagensKg = null,
+  animalDias = null,
 }) => {
   const dias = Math.max(1, Math.round(num(diasPeriodo) ?? 1));
   const total = Math.max(0, num(consumoTotalKg) ?? 0);
@@ -411,7 +420,10 @@ export const calcularFechamentoConsumo = ({
   const faixa = faixaDeTolerancia(faixaPercentual);
   const custoKg = num(custoUnitarioKg);
 
-  const gReal = cab > 0 ? (kgDia / cab) * 1000 : null;
+  const porAnimalDia = animalDias !== null && animalDias > 0
+    ? consumoPorAnimalDia({ consumoKg: total, animalDias, pesoMedioKg: pesoMedio?.peso_medio_periodo_kg ?? (pv && cab > 0 ? pv / cab : null) })
+    : null;
+  const gReal = porAnimalDia ? (total / /** @type {number} */ (animalDias)) * 1000 : cab > 0 ? (kgDia / cab) * 1000 : null;
   const gEsperadoGravado = num(evento?.consumo_esperado_g_cab_dia);
   const gEsperado = base !== 'G_CAB_DIA'
     ? null
@@ -439,11 +451,11 @@ export const calcularFechamentoConsumo = ({
   // Custo: sem `sobraHerdada`, tudo ao custo do lançamento (como na D-PROD-206); com ela, a sobra antiga sai primeiro.
   // D-PROD-679: em conta exata (`custoDoPeriodoExato`).
   const temCusto = custoKg !== null && custoKg >= 0;
-  const custo = custoDoPeriodoExato({ total, custoKg: custoUnitarioKg, cab, dias, fornecidoKg: evento?.quantidade_total_kg, sobraInicialKg, sobraHerdada });
+  const custo = custoDoPeriodoExato({ total, custoKg: custoUnitarioKg, cab, dias, fornecidoKg: evento?.quantidade_total_kg, sobraInicialKg, sobraHerdada, animalDias: porAnimalDia ? animalDias : null });
 
   return {
-    consumo_g_cab_dia: gReal !== null ? arred(gReal, 1) : null,
-    consumo_real_pv_percentual: pv ? arred((kgDia / pv) * 100, 4) : null,
+    consumo_g_cab_dia: porAnimalDia ? porAnimalDia.consumo_g_cab_dia : gReal !== null ? arred(gReal, 1) : null,
+    consumo_real_pv_percentual: porAnimalDia ? porAnimalDia.consumo_real_pv_percentual : pv ? arred((kgDia / pv) * 100, 4) : null,
     consumo_esperado_pv_percentual: base === 'PV' && pv && esperado !== null && esperado > 0 ? arred((esperado / pv) * 100, 4) : null,
     base_consumo_aplicada: base,
     consumo_esperado_g_cab_dia: gEsperado === null ? null : arred(gEsperado, 1),
@@ -464,6 +476,7 @@ export const calcularFechamentoConsumo = ({
     custo_sobra_herdada_kg: custo.custo_sobra_herdada_kg,
     custo_sobra_aproximado: custo.custo_sobra_aproximado,
     sobra_final_camadas: custo.sobra_final_camadas,
+    ...(porAnimalDia ? { animal_dias_periodo: animalDias } : {}),
   };
 };
 
