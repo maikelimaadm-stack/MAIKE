@@ -14,7 +14,7 @@ import { useCondicoes } from "@/components/makAutomacoes/Condicoes";
 import { Campos, Escolha, Etapa } from "@/components/makAutomacoes/PecasDaAutomacao";
 import JanelaDaConta from "./JanelaDaConta";
 import { COMPARACOES, DatasDoPeriodo, Marca, opcoesDePeriodo } from "./PecasDoRelatorio";
-import { QUANTOS, REGISTRO, agruparPor, camposDeColuna, camposDeGrupo, colunasDoGrafico, contasDa, daParaComparar, desenharColunas, escolherDados, fonteDo, grupoNovo, gruposVistos, incluirColuna, indicadoresQueCabem, mostrarTotal, moverColuna, mudarPeriodo, opcoesDeDados, opcoesDeOrdem, periodoDo, periodoDoTipo, renomearColuna, tirarColuna, totalDo, trocarConta, trocarGrafico, umaCorPorColuna, verColuna } from "@/domain/makRelatorios/editor";
+import { QUANTOS, REGISTRO, agruparPor, camposDeColuna, camposDeGrupo, colunasDoGrafico, contasDa, contasQueSaem, daParaComparar, desenharColunas, escolherDados, fonteDo, grupoNovo, gruposVistos, incluirColuna, indicadoresQueCabem, mostrarTotal, moverColuna, mudarPeriodo, opcoesDeDados, opcoesDeOrdem, periodoDo, periodoDoTipo, renomearColuna, tirarColuna, totalDo, trocarConta, trocarGrafico, umaCorPorColuna, verColuna } from "@/domain/makRelatorios/editor";
 import { CONTA_PROPRIA, lerConta, operacoesPossiveis, partesPossiveis } from "@/domain/makRelatorios/conta";
 import { comData } from "@/domain/makStudio/documento";
 import { nomeDaComparacao, nomeDaConta, nomeDoGrafico, periodoNaTela } from "@/domain/makRelatorios/palavras";
@@ -118,7 +118,12 @@ export function EtapaMostrar({ mesa }) {
   const paraJuntar = doc.grupos.length < LIMITES_RELATORIO.grupos ? camposDeGrupo(doc, existe) : [];
   const nomeDoCampo = (/** @type {string} */ id) => mesa.campos.find((c) => c.id === id)?.nome ?? id;
   const ehData = (/** @type {string} */ id) => mesa.campos.find((c) => c.id === id)?.tipo === "data";
-  const porGrupos = (/** @type {any[]} */ g) => mudar(agruparPor(doc, existe, g));
+  const porGrupos = async (/** @type {any[]} */ g) => {
+    const alteracoes = agruparPor(doc, existe, g);
+    const saem = contasQueSaem(doc, alteracoes);
+    if (saem.length && !(await confirmar({ titulo: t("reports.juntarPergunta", "Mudar as linhas?"), descricao: t("reports.juntarNota", "Saem as contas que não dá para refazer: {{nomes}}.", { nomes: saem.join(", ") }), textoConfirmar: t("reports.mudarLinhas", "Mudar") }))) return;
+    mudar(alteracoes);
+  };
   const porParte = (/** @type {number} */ i, /** @type {string} */ por) => porGrupos(grupos.map((g, n) => (n === i ? { campo: g.campo, por } : g)));
   const paraIncluir = doc.colunas.length < LIMITES_RELATORIO.colunas ? [...camposDeColuna(doc, existe), ...(doc.grupos.length ? [{ value: QUANTOS, label: t("reports.quantosRegistros", "Quantos registros") }] : []), ...(operacoesPossiveis(partesPossiveis(doc, existe, null)).length ? [{ value: CONTA_PROPRIA, label: t("reports.contaPropriaMais", "Conta própria…") }] : [])] : [];
   const incluir = (/** @type {string} */ v) => { if (v === CONTA_PROPRIA) setConta({ id: null }); else mudar(incluirColuna(doc, existe, v)); };

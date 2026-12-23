@@ -6,7 +6,7 @@ import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginado
 import { NumeroDaRegra } from "./CamposDaRegra";
 import { Escolha } from "./PecasDaAutomacao";
 import TextoComCampos from "./TextoComCampos";
-import { ORIGEM, camposNaTela, camposQueFaltam, comValor, moduloDaOperacao, origemDoValor, origensDoCampo, valorDaOrigem } from "@/domain/makAutomacoes/lancamento";
+import { ORIGEM, camposNaTela, camposQueFaltam, comValor, moduloDaOperacao, origemDoValor, origensDoCampo, semOsQueSairam, sobramNoCorpo, valorDaOrigem } from "@/domain/makAutomacoes/lancamento";
 import { opcoesDoCampo } from "@/services/makAutomacoesService";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { t } from "@/lib/i18n";
@@ -41,6 +41,7 @@ export default function LancamentoNoModulo({ acao, mesa, por }) {
   const fonte = doc.olhar?.fonte ?? null;
   const mudar = (/** @type {string} */ id, /** @type {any} */ valor) => por({ corpo: comValor(campos, acao.corpo, id, valor) });
   const faltam = camposQueFaltam(campos, acao.corpo);
+  const sobram = sobramNoCorpo(campos, acao.corpo);
   /** Entra já com a primeira origem que serve. @param {string} id */
   const incluir = (id) => mudar(id, valorDaOrigem(campos[id], origensDoCampo(campos[id], colunas, fonte).slice(1).sort((a, b) => Number(b.value.startsWith("c:")) - Number(a.value.startsWith("c:")))[0].value));
   return (
@@ -59,6 +60,12 @@ export default function LancamentoNoModulo({ acao, mesa, por }) {
           </React.Fragment>
         );
       })}
+      {sobram ? (
+        <div className="mk-aut__regra is-propria col-span-12" data-testid="automacao-campos-sairam">
+          <p>{t("automation.camposSairam", { one: "{{count}} campo preenchido aqui saiu do módulo, ou não está liberado para você.", other: "{{count}} campos preenchidos aqui saíram do módulo, ou não estão liberados para você." }, { count: sobram })}</p>
+          <button type="button" className="tb-btn tb-btn-gray" onClick={() => por({ corpo: semOsQueSairam(campos, acao.corpo) })}>{t("automation.tirar", "Tirar")}</button>
+        </div>
+      ) : null}
       {faltam.length ? (
         <div className="col-span-12">
           <MenuSuspenso

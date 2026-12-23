@@ -5,11 +5,12 @@ import B1MultiSelecao from "@/components/cadastro/base1/B1MultiSelecao";
 import { NumeroDaRegra } from "./CamposDaRegra";
 import { useCondicoes } from "./Condicoes";
 import { Escolha, Etapa } from "./PecasDaAutomacao";
-import { camposDaConta, camposParaJuntar, comecarAJuntar, contaNova, contasDaTela, escolherOlhar, juntarPor, mudarLeitura, olharEscolhido, opcoesDoOlhar, periodoDoOlhar, podeSoDoFato, soSeLeSomada } from "@/domain/makAutomacoes/editor";
+import { camposDaConta, camposParaJuntar, comecarAJuntar, contaNova, contasDaTela, escolherOlhar, juntarPor, mudarLeitura, olharEscolhido, opcoesDoOlhar, periodoDoOlhar, podeSoDoFato, soSeLeSomada, trocarConta } from "@/domain/makAutomacoes/editor";
 import { PERIODOS_DA_TELA, nomeDoPeriodo } from "@/domain/makAutomacoes/palavras";
 import { comData } from "@/domain/makStudio/documento";
 import { nomeDaConta } from "@/domain/makRelatorios/palavras";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
+import { notifyWarning } from "@/lib/maikeNotify";
 import { t } from "@/lib/i18n";
 import { LIMITES_AUTOMACAO } from "../../../compartilhado/plataforma/automacoes/index.js";
 import { dataDoPeriodo } from "../../../compartilhado/plataforma/leitura.js";
@@ -23,13 +24,18 @@ const COM_DIAS = ["ultimos_dias", "proximos_dias"];
 /** Um caso para cada grupo de registros, com as contas dele: o gasto do mês de cada máquina. @param {{ doc: any, existe: any, agrupar: any, mudar: (alteracoes: any[]) => void }} props */
 function JuntarESomar({ doc, existe, agrupar, mudar }) {
   const contas = agrupar?.contas ?? [];
-  const por = (/** @type {any} */ parte) => mudar(juntarPor(doc, existe, { ...agrupar, ...parte }));
-  const trocar = (/** @type {number} */ i, /** @type {string} */ conta, /** @type {string} */ campo = "") => { const outras = contas.filter((/** @type {any} */ _, /** @type {number} */ n) => n !== i); por({ contas: contas.map((/** @type {any} */ c, /** @type {number} */ n) => (n === i ? contaNova(doc, existe, conta, campo || c.campo, outras) : c)) }); };
+  const juntar = (/** @type {any} */ como) => {
+    const alteracoes = juntarPor(doc, existe, como);
+    if (alteracoes.some((a) => a.op === "definir_condicao")) notifyWarning(t("automation.condicaoSaiu", "Uma condição saiu"), t("automation.condicaoSaiuNota", "Ela usava o que não existe mais nesta escolha. Confira as condições antes de publicar."));
+    mudar(alteracoes);
+  };
+  const por = (/** @type {any} */ parte) => juntar({ ...agrupar, ...parte });
+  const trocar = (/** @type {number} */ i, /** @type {string} */ conta, /** @type {string} */ campo = "") => por({ contas: trocarConta(doc, existe, contas, i, conta, campo || contas[i].campo) });
   const incluir = () => por({ contas: [...contas, contaNova(doc, existe, contasDaTela(doc, existe).find((c) => c !== "contagem" && !contas.some((/** @type {any} */ x) => x.conta === c)) ?? "contagem", undefined, contas)] });
   const cada = t("automation.umCasoParaCada", "Um caso para cada");
   return (
     <>
-      {soSeLeSomada(doc, existe) ? null : <B1ChaveRow label={t("automation.juntarESomar", "Juntar e somar")} checked={Boolean(agrupar)} span={12} onChange={(/** @type {boolean} */ v) => mudar(v ? comecarAJuntar(doc, existe) : juntarPor(doc, existe, null))} />}
+      {soSeLeSomada(doc, existe) ? null : <B1ChaveRow label={t("automation.juntarESomar", "Juntar e somar")} checked={Boolean(agrupar)} span={12} onChange={(/** @type {boolean} */ v) => (v ? mudar(comecarAJuntar(doc, existe)) : juntar(null))} />}
       {agrupar ? (
         <>
           <B1Field label={cada} span={12} hasValue={agrupar.campos.length > 0}>
@@ -69,7 +75,8 @@ export default function EtapaSe({ mesa, mudar }) {
   const comDias = periodo.tem && comDatas && COM_DIAS.includes(tipoDoPeriodo);
   const rotuloDoPeriodo = porData && periodo.datas.length > 1 ? t("reports.periodoPor", "Período, por {{data}}", { data: porData.nome }) : t("automation.periodo", "Período");
   const daParaJuntar = Boolean(fonte);
-  const olhaNada = !olhar && doc.quando?.tipo === "horario";
+  // A condição que sobrou de antes continua à vista, para dar como tirar.
+  const olhaNada = !olhar && doc.quando?.tipo === "horario" && !doc.se;
   const { agrupar = null } = olhar ?? {};
   return (
     <>

@@ -101,6 +101,16 @@ export const contaNova = (doc, existe, conta, campo, outras = []) => {
   return { id, nome: conta === 'contagem' ? nomeDaConta(conta) : conta === 'soma' ? de?.nome : `${de?.nome} (${nomeDaConta(conta).toLowerCase()})`, conta, ...(conta === 'contagem' ? {} : { campo: de?.id }) };
 };
 /**
+ * Outra conta, ou outro campo, no lugar da que está: o id fica, e com ele a condição e o texto que a citam. Só muda de id quando
+ * o resultado deixa de ser número (o maior dia), porque a condição não serviria mais.
+ * @param {any} doc @param {OQueExiste} existe @param {readonly any[]} contas @param {number} i @param {string} conta @param {string} [campo] @returns {any[]}
+ */
+export const trocarConta = (doc, existe, contas, i, conta, campo) => {
+  const nova = contaNova(doc, existe, conta, campo, contas.filter((_, n) => n !== i));
+  const numero = (/** @type {any} */ c) => { const r = camposDaRegra({ ...doc, olhar: { ...doc.olhar, agrupar: { campos: [], contas: [c] } } }, existe)[0]; return Boolean(r && ehNumerico(r.tipo)); };
+  return contas.map((c, n) => (n !== i ? c : numero(c) && numero(nova) ? { ...nova, id: c.id } : nova));
+};
+/**
  * Junta os registros e faz contas. Litro não se soma com quilo: a coluna da unidade entra junto. A condição que citava o que
  * não existe mais sai. @param {any} doc @param {OQueExiste} existe @param {{ campos: string[], contas: any[] }|null} agrupar nulo volta a um caso por registro @returns {any[]}
  */
@@ -131,7 +141,8 @@ export const trocarGatilho = (doc, existe, tipo) => {
     // "Hoje" servia ao fato, que roda na hora; de manhã ainda não há nada de hoje.
     const semPeriodo = doc.olhar?.so_do_fato ? escolherOlhar({ quando: { tipo: 'horario' } }, existe, olharEscolhido(doc))
       : doc.olhar?.periodo?.tipo === 'hoje' && doc.olhar.fonte ? mudarLeitura(doc, { periodo: { ...doc.olhar.periodo, tipo: 'ontem' } }) : [];
-    return [{ op: 'no_horario', hora: 7 }, ...semPeriodo];
+    // Sem nada para olhar não há condição: a que falava do fato ficaria escondida, impedindo de publicar.
+    return [{ op: 'no_horario', hora: 7 }, ...semPeriodo, ...(!doc.olhar && doc.se ? [{ op: 'definir_condicao', condicao: null }] : [])];
   }
   return escolherFatos(doc, existe, [Object.keys(existe.fatos).includes('abastecimento.confirmado') ? 'abastecimento.confirmado' : Object.keys(existe.fatos)[0]].filter(Boolean));
 };

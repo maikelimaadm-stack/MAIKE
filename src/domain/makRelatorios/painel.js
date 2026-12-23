@@ -20,6 +20,8 @@ const UM_ANO = Object.freeze({ tipo: 'ultimos_dias', dias: 365 });
 const CARTOES = 4;
 const BARRAS = 10;
 const TITULO = 60;
+/** O campo que diz se é a pagar ou a receber. */
+const DIRECAO = 'direcao';
 /** Nas listas do sistema, os textos que juntam vários registros: um nome próprio daria uma barra para cada linha. */
 const JUNTAM = Object.freeze(['categoria', 'pasto', 'lote', 'setor', 'tipo', 'uso', 'marca', 'cidade', 'atividade', 'responsavel', 'forrageira', 'capim']);
 const curto = (/** @type {string} */ s) => (s.length > TITULO ? `${s.slice(0, TITULO - 1).trimEnd()}…` : s);
@@ -51,9 +53,13 @@ export const painelPronto = (fonte, existe) => {
   const numeros = numerosDo(f);
   const principal = numeros.filter((c) => c.calculado).pop() ?? numeros[0] ?? null;
   const quantos = t('reports.quantos', 'Quantos');
+  // O que se paga e o que se recebe não se somam: o alto só conta, e cada gráfico separa os dois.
+  const separa = f.campos.some((/** @type {any} */ c) => c.id === DIRECAO);
+  const junto = (/** @type {any[]} */ grupos) => (separa && !grupos.some((g) => g.campo === DIRECAO) ? [...grupos, { campo: DIRECAO }] : grupos);
   const contas = [{ id: 'quantos', nome: quantos, conta: 'contagem' }, ...numeros.map((c, i) => ({ id: `total_${i + 1}`, nome: curto(c.nome), conta: 'soma', campo: c.id }))];
   const comparar = base.periodo ? 'periodo_anterior' : null;
-  const alto = { ...base, comparar, colunas: [...contas, ...(comparar ? contas.map((c) => ({ id: `${c.id}_var`, variacao: c.id })) : [])] };
+  const noAlto = separa ? contas.slice(0, 1) : contas;
+  const alto = { ...base, comparar, colunas: [...noAlto, ...(comparar ? noAlto.map((c) => ({ id: `${c.id}_var`, variacao: c.id })) : [])] };
   const conta = principal ? { ...contas[numeros.indexOf(principal) + 1], id: 'valor' } : { ...contas[0], id: 'valor' };
   const doQue = principal ? principal.nome : quantos;
   /** @param {string} id @param {string} titulo @param {any} mais @returns {CartaoDoPainel[]} */
@@ -62,10 +68,10 @@ export const painelPronto = (fonte, existe) => {
   return {
     numeros: abre(alto) ? alto : null,
     graficos: [
-      ...(data ? cartao('mes', t('reports.valorPorMes', '{{oQue}} por mês', { oQue: doQue }), { periodo: noPeriodo(f, UM_ANO), grupos: [{ campo: data, por: 'mes' }], ordenar: [{ coluna: `${data}_mes`, sentido: 'cresce' }], grafico: { tipo: 'colunas', colunas: ['valor'] } }) : []),
+      ...(data ? cartao('mes', t('reports.valorPorMes', '{{oQue}} por mês', { oQue: doQue }), { periodo: noPeriodo(f, UM_ANO), grupos: junto([{ campo: data, por: 'mes' }]), ordenar: [{ coluna: `${data}_mes`, sentido: 'cresce' }], grafico: { tipo: 'colunas', colunas: ['valor'] } }) : []),
       ...separadores(f).slice(0, CARTOES - 1).flatMap((c) => cartao(c.id, t('reports.graficoDe', '{{oQue}} por {{eixo}}', { oQue: doQue, eixo: c.nome.toLowerCase() }), {
-        grupos: [{ campo: c.id }], ordenar: [{ coluna: 'valor', sentido: 'decresce' }],
-        ...(c.tipo === 'opcao' && (c.opcoes?.length ?? 99) <= LIMITES_DO_GRAFICO.pontos.pizza ? { grafico: { tipo: 'pizza', colunas: ['valor'] } } : { limite: BARRAS, grafico: { tipo: 'barras', colunas: ['valor'] } }),
+        grupos: junto([{ campo: c.id }]), ordenar: [{ coluna: 'valor', sentido: 'decresce' }],
+        ...(c.tipo === 'opcao' && junto([{ campo: c.id }]).length === 1 && (c.opcoes?.length ?? 99) <= LIMITES_DO_GRAFICO.pontos.pizza ? { grafico: { tipo: 'pizza', colunas: ['valor'] } } : { limite: BARRAS, grafico: { tipo: 'barras', colunas: ['valor'] } }),
       })),
     ],
   };

@@ -7,7 +7,7 @@ import { escolherOpcao } from './fixtures/gestaoBackendFake.js';
 import EtapaEntao from '@/components/makAutomacoes/EtapaEntao';
 import EtapaQuando from '@/components/makAutomacoes/EtapaQuando';
 import EtapaSe from '@/components/makAutomacoes/EtapaSe';
-import { acertarAcoes, camposDaConta, comecarAJuntar, contaNova, contasDaTela, escolherOlhar, juntarPor, opcoesDoOlhar } from '@/domain/makAutomacoes/editor';
+import { acertarAcoes, camposDaConta, comecarAJuntar, contaNova, contasDaTela, escolherOlhar, juntarPor, opcoesDoOlhar, trocarConta, trocarGatilho } from '@/domain/makAutomacoes/editor';
 import { quandoEmPalavras } from '@/domain/makAutomacoes/palavras';
 import { aplicarNaAutomacao, automacaoVazia, camposDaRegra, conferirAutomacao } from '../../compartilhado/plataforma/automacoes/index.js';
 
@@ -39,6 +39,23 @@ describe('juntar e somar', () => {
     expect(junto.olhar.agrupar).toEqual({ campos: ['produto', 'unidade'], contas: [{ id: 'soma_quantidade', nome: existe.fontes['estoque.camadas'].campos.find((c) => c.id === 'quantidade').nome, conta: 'soma', campo: 'quantidade' }] });
     expect(junto.se).toEqual({ campo: 'produto', op: 'contem', valor: 'DIESEL' });
     expect(camposDaRegra(junto, existe).map((c) => c.id)).toEqual(['produto', 'unidade', 'soma_quantidade']);
+  });
+  it('trocar a conta por outra que também dá número mantém a condição; virar dia, não', () => {
+    const d = olhando('patrimonio.abastecimentos');
+    const junto = fazer(d, juntarPor(d, existe, { campos: ['bem'], contas: [contaNova(d, existe, 'soma', 'quantidade')] }));
+    const com = fazer(junto, [{ op: 'definir_condicao', condicao: { campo: 'soma_quantidade', op: 'maior', valor: '500' } }]);
+    const { contas } = com.olhar.agrupar;
+    const media = fazer(com, juntarPor(com, existe, { ...com.olhar.agrupar, contas: trocarConta(com, existe, contas, 0, 'media', 'quantidade') }));
+    expect([media.olhar.agrupar.contas[0], media.se]).toEqual([expect.objectContaining({ id: 'soma_quantidade', conta: 'media' }), com.se]);
+    expect(problemas({ ...media, entao: [] }).filter((p) => /soma_quantidade/.test(p))).toEqual([]);
+    const dia = trocarConta(com, existe, contas, 0, 'maximo', 'data');
+    expect(dia[0].id).not.toBe('soma_quantidade');
+    expect(juntarPor(com, existe, { ...com.olhar.agrupar, contas: dia })).toContainEqual({ op: 'definir_condicao', condicao: null });
+  });
+  it('de "quando acontecer" para só o horário, a condição do fato sai junto', () => {
+    const d = { ...automacaoVazia('Teste'), quando: { tipo: 'evento', evento: 'manejo.concluido' }, olhar: null, se: { campo: 'x', op: 'preenchido' } };
+    expect(trocarGatilho(d, existe, 'horario')).toContainEqual({ op: 'definir_condicao', condicao: null });
+    expect(trocarGatilho({ ...d, se: null }, existe, 'horario').some((a) => a.op === 'definir_condicao')).toBe(false);
   });
   it('toda conta oferecida serve ao campo, e o nome dela nunca é o de um campo da lista', () => {
     const d = olhando('patrimonio.abastecimentos');

@@ -10,7 +10,7 @@ import { TabelaDaPrevia } from "./TabelaDoRelatorio";
 import { CHAVE_DOS_RELATORIOS, semInternet, useMontadorDoRelatorio } from "./useMesaDoRelatorio";
 import { doPainel } from "@/domain/makRelatorios/lista";
 import { PERIODO_DO_PAINEL, cartoesDoPainel, painelPronto, pedidoDoCartao } from "@/domain/makRelatorios/painel";
-import { valorNaTela } from "@/domain/makRelatorios/valores";
+import { celulaNaTela } from "@/domain/makRelatorios/valores";
 import { fraseDaRecusa, gerarRelatorio, listarRelatorios } from "@/services/makRelatoriosService";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { t } from "@/lib/i18n";
@@ -37,7 +37,7 @@ function Numeros({ empresaId, pedido }) {
         return (
           <li key={c.id}>
             <span>{c.nome}</span>
-            <div><b>{(coluna && linha && valorNaTela(coluna, linha.valores[c.id], linha.unidades?.[c.id])) || (r ? "0" : "…")}</b><Variacao id={c.id} variacao={linha?.valores[`${c.id}_var`]} /></div>
+            <div><b>{(coluna && linha && celulaNaTela(coluna, linha)) || (r ? "0" : "…")}</b><Variacao id={c.id} variacao={linha?.valores[`${c.id}_var`]} /></div>
           </li>
         );
       })}

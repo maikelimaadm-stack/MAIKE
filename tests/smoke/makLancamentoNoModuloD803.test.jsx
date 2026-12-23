@@ -64,6 +64,15 @@ describe('a tela', () => {
   };
   const lista = (nome) => screen.getByRole('combobox', { name: nome });
 
+  it('campo que saiu do módulo é dito e dá para tirar, sem mexer nos outros', async () => {
+    const d = propondo('f:studio.p1');
+    render(<Tela inicio={{ ...d, entao: [{ ...d.entao[0], corpo: { ...d.entao[0].corpo, c_antigo: 'x' } }] }} />);
+    const aviso = screen.getByTestId('automacao-campos-sairam');
+    expect(aviso).toHaveTextContent('1 campo preenchido aqui saiu do módulo');
+    await clicar(within(aviso).getByRole('button', { name: 'Tirar' }));
+    expect(doc.entao[0].corpo).toEqual(d.entao[0].corpo);
+    expect(screen.queryByTestId('automacao-campos-sairam')).toBeNull();
+  });
   it('de aviso para registro pronto, campo a campo, até não faltar nada', async () => {
     render(<Tela inicio={olhando('f:studio.p1')} />);
     await clicar(screen.getByRole('radio', { name: 'Deixar pronto' }));

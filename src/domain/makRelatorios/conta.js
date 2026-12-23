@@ -88,8 +88,11 @@ export const montarConta = (doc, existe, id, conta, padrao) => {
   let novo = id ?? 'conta';
   for (let n = 2; !id && usados.has(novo); n += 1) novo = `conta_${n}`;
   const antes = doc.colunas.find((/** @type {any} */ c) => c.id === id);
-  const total = agrupado(doc) ? undefined : antes?.total ?? (!antes && temTotal(conta, partesPossiveis(doc, existe, id)) ? 'soma' : undefined);
-  const coluna = { id: novo, nome: conta.nome.trim() || padrao, formula: { op: conta.op, args: [conta.a, conta.b] }, ...(conta.casas === null ? {} : { casas: conta.casas }), ...(total ? { total } : {}) };
+  const formula = { op: conta.op, args: [conta.a, conta.b] };
+  // O total que servia à conta de antes não serve a outra: quantidade vezes preço se soma, um dividido pelo outro não.
+  const mesma = antes && JSON.stringify(antes.formula) === JSON.stringify(formula);
+  const total = agrupado(doc) ? undefined : mesma ? antes.total : temTotal(conta, partesPossiveis(doc, existe, id)) ? 'soma' : undefined;
+  const coluna = { id: novo, nome: conta.nome.trim() || padrao, formula, ...(conta.casas === null ? {} : { casas: conta.casas }), ...(total ? { total } : {}) };
   const alteracoes = [{ op: 'coluna', coluna }];
   const r = /** @type {any} */ (aplicarNoRelatorio(doc, alteracoes));
   if (!r.ok) return { alteracoes: [], problema: r.problemas?.[0]?.mensagem ?? '' };

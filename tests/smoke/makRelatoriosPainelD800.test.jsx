@@ -33,6 +33,14 @@ describe('o painel pronto', () => {
     const p = /** @type {any} */ (painelPronto(ID_DO_MODULO, existe));
     expect(p.graficos.map((g) => [g.titulo, g.documento.grafico.tipo])).toEqual([['Valor total por mês', 'colunas'], ['Valor total por espécie', 'pizza'], ['Valor total por responsável', 'barras'], ['Valor total por motorista', 'barras']]);
   });
+  it('a pagar e a receber nunca se somam: o alto só conta, e todo gráfico separa os dois', () => {
+    for (const fonte of ['financeiro.titulos', 'financeiro.baixas']) {
+      const p = /** @type {any} */ (painelPronto(fonte, existe));
+      expect(p.numeros.colunas.filter((c) => c.conta).map((c) => c.conta)).toEqual(['contagem']);
+      expect(p.graficos.length).toBeGreaterThan(0);
+      for (const g of p.graficos) expect([g.titulo, g.documento.grupos.some((x) => x.campo === 'direcao')]).toEqual([g.titulo, true]);
+    }
+  });
   it('módulo sem data obrigatória conta pela criação do registro; sem número, conta quantos', () => {
     const f = { nome: 'Visitas', modulo: 'studio', natureza: 'cadastro', periodo_livre: true, data: null, datas: ['c_volta', 'criado_em_dia'], registro: null, chave: ['registro'], campos: [{ id: 'c_volta', nome: 'Volta', tipo: 'data' }, { id: 'c_tipo_nome', nome: 'Tipo', tipo: 'opcao', opcoes: ['A', 'B'] }, { id: 'registro', nome: 'Código', tipo: 'texto', interno: true }, { id: 'numero', nome: 'Número', tipo: 'inteiro' }, { id: 'criado_em_dia', nome: 'Criado em', tipo: 'data' }] };
     const p = /** @type {any} */ (painelPronto('studio.v', { ...existe, fontes: { 'studio.v': f } }));

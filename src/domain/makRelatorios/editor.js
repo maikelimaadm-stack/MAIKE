@@ -77,8 +77,9 @@ export const periodoDo = (doc, existe) => {
 export const periodoDoTipo = (tipo, atual = null, hoje = '') => (!tipo ? null : {
   tipo, ...(COM_DIAS.includes(tipo) ? { dias: atual?.dias ?? 30 } : tipo === 'intervalo' ? { de: atual?.de ?? hoje, ate: atual?.ate ?? hoje } : {}), ...(atual?.campo ? { campo: atual.campo } : {}),
 });
-const semDependentes = (/** @type {any[]} */ colunas, /** @type {Set<string>} */ fora) => {
-  for (const c of colunas) if (DERIVADAS.some((k) => fora.has(c[k])) || (c.formula && [...citados(c.formula)].some((x) => fora.has(x)))) fora.add(c.id);
+/** Na lista, a conta própria cita os campos dos dados, e não as outras colunas: tirar uma não tira a outra. @param {any[]} colunas @param {Set<string>} fora @param {boolean} [deGrupos] */
+const semDependentes = (colunas, fora, deGrupos = true) => {
+  for (const c of colunas) if (DERIVADAS.some((k) => fora.has(c[k])) || (deGrupos && c.formula && [...citados(c.formula)].some((x) => fora.has(x)))) fora.add(c.id);
   return colunas.filter((c) => !fora.has(c.id));
 };
 /** Sem comparação, o "antes" e a variação não têm de onde sair. @param {any} doc @param {any} periodo @param {string|null} comparar @returns {any[]} */
@@ -123,6 +124,35 @@ const colunasQueSomam = (doc, existe) => doc.colunas.filter((/** @type {any} */ 
 /** Numa lista, o que se soma já vem com a soma no fim. @param {CampoVisto} c @param {Set<string>} usados */
 const colunaDaLista = (c, usados) => ({ id: idLivre(c.id, usados), campo: c.id, ...(campoSeSoma(c) ? { total: 'soma' } : {}) });
 
+/** O que dá o mesmo somando antes ou depois: só soma e subtração de campos, e cada um vezes ou dividido por um número. @param {any} no @returns {boolean} */
+const seSomaPorPartes = (no) => {
+  if (!no?.op) return no?.campo !== undefined;
+  const [a, b] = no.args;
+  if (no.op === 'somar' || no.op === 'subtrair') return no.args.every(seSomaPorPartes);
+  if (no.op === 'multiplicar') return no.args.length === 2 && ((seSomaPorPartes(a) && b.valor !== undefined) || (seSomaPorPartes(b) && a.valor !== undefined));
+  return no.op === 'dividir' && no.args.length === 2 && seSomaPorPartes(a) && b.valor !== undefined;
+};
+/** Uma divisão entre somas também serve no grupo: o preço médio é o valor todo pela quantidade toda. @param {any} no */
+const serveNoGrupo = (no) => seSomaPorPartes(no) || ((no?.op === 'dividir' || no?.op === 'percentual') && no.args.length === 2 && no.args.every(seSomaPorPartes));
+/**
+ * As contas próprias do outro lado do agrupamento: na lista citam campos; no grupo, as colunas que somam esses campos. A que não
+ * tem de onde sair fica de fora, e também a que mudaria de sentido: preço vezes quantidade não é a soma dos preços vezes a soma das quantidades.
+ * @param {any[]} deAntes @param {any[]} colunas as novas @param {boolean} juntando @returns {any[]}
+ */
+const contasRefeitas = (deAntes, colunas, juntando) => {
+  /** @type {Map<string, string>} */
+  const de = new Map(juntando ? colunas.filter((c) => c.conta === 'soma').map((c) => [c.campo, c.id]) : deAntes.filter((c) => c.conta === 'soma').map((c) => [c.id, c.campo]));
+  const trocar = (/** @type {any} */ no) => (Array.isArray(no) ? no.map(trocar) : no && typeof no === 'object' ? Object.fromEntries(Object.entries(no).map(([k, v]) => [k, k === 'campo' ? de.get(v) : trocar(v)])) : no);
+  const usados = new Set(colunas.map((c) => c.id));
+  return deAntes.filter((c) => c.formula && [...citados(c.formula)].every((x) => de.has(x)) && (!juntando || serveNoGrupo(c.formula)))
+    .map(({ total: _total, ...c }) => ({ ...c, id: idLivre(c.id, usados), formula: trocar(c.formula) }));
+};
+/** Os nomes das contas próprias que uma mudança leva embora. @param {any} doc @param {any[]} alteracoes @returns {string[]} */
+export const contasQueSaem = (doc, alteracoes) => {
+  const novas = alteracoes.find((a) => a.op === 'definir_colunas')?.colunas;
+  return novas ? doc.colunas.filter((/** @type {any} */ c) => c.formula && !novas.some((/** @type {any} */ n) => n.formula && n.nome === c.nome)).map((/** @type {any} */ c) => c.nome ?? c.id) : [];
+};
+
 /**
  * Troca os grupos da pessoa. Do registro para o grupo, os números viram soma e o resto sai; de volta, as contas viram os
  * próprios campos. @param {any} doc @param {OQueExiste} existe @param {any[]} grupos @returns {any[]}
@@ -132,13 +162,15 @@ export const agruparPor = (doc, existe, grupos) => {
   if (!grupos.length) {
     const campos = [...new Set([...gruposVistos(doc, existe).map((g) => g.campo), ...doc.colunas.map((/** @type {any} */ c) => c.campo).filter(Boolean)])].filter((c) => achar(doc, existe, c));
     const usados = new Set();
-    return [{ op: 'agrupar', grupos: [] }, { op: 'definir_periodo', periodo: doc.periodo, comparar: null }, { op: 'definir_colunas', colunas: campos.map((campo) => colunaDaLista(/** @type {any} */ (achar(doc, existe, campo)), usados)) }, { op: 'ordenar', por: [] }];
+    const lista = campos.map((campo) => colunaDaLista(/** @type {any} */ (achar(doc, existe, campo)), usados));
+    return [{ op: 'agrupar', grupos: [] }, { op: 'definir_periodo', periodo: doc.periodo, comparar: null }, { op: 'definir_colunas', colunas: [...lista, ...contasRefeitas(doc.colunas, lista, false)] }, { op: 'ordenar', por: [] }];
   }
   let { colunas } = doc;
   if (!era) {
     const usados = new Set(grupos.map(idDoGrupo));
     colunas = doc.colunas.flatMap((/** @type {any} */ c) => { const de = achar(doc, existe, c.campo); return de && ehNumerico(de.tipo) ? [{ id: idLivre(`total_${de.id}`, usados), ...nomeDa(contaInicial(de), de), conta: contaInicial(de), campo: de.id }] : []; });
     if (!colunas.length) colunas = [{ id: idLivre('quantos', usados), conta: 'contagem' }];
+    colunas = [...colunas, ...contasRefeitas(doc.colunas, colunas, true)];
   }
   // O primeiro grupo é o do subtotal: a unidade que a pessoa não vê fica depois dos dela.
   const vistos = gruposVistos({ ...doc, grupos, colunas }, existe);
@@ -231,7 +263,7 @@ export const incluirColuna = (doc, existe, campo) => {
 /** Tira a coluna e as que saíam dela. @param {any} doc @param {OQueExiste} existe @param {string} id @returns {{ alteracoes: any[], juntas: string[] }} */
 export const tirarColuna = (doc, existe, id) => {
   const fora = new Set([id]);
-  const ficam = semDependentes(doc.colunas, fora);
+  const ficam = semDependentes(doc.colunas, fora, agrupado(doc));
   const nomes = colunasDoRelatorio(doc, existe);
   return { alteracoes: comColunas(doc, existe, ficam), juntas: [...fora].filter((x) => x !== id).map((x) => nomes.find((c) => c.id === x)?.nome ?? x) };
 };

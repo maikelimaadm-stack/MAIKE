@@ -30,6 +30,8 @@
 
 Uma revisão à parte leu o diff inteiro. Corrigido, com teste: a planilha de quem vê um campo restrito abria para quem não vê; a data que falta virava a do dia da importação; lançamentos de dias diferentes contavam como repetidos; valor de campo escondido sumia sem aviso e dobrava na segunda importação; data com fuso perdia a hora; o gráfico mostrava zero onde a tabela não tem conta, e somava preço médio.
 
+Outra revisão, só das telas, achou onze pontos: nove estão nesta PR (condição que se perdia ou ficava escondida, a pagar somado com a receber no painel, números parados depois de lançar, conta própria que sumia ao juntar), e dois, no servidor de importar e na condição "entre" invertida, vão na próxima.
+
 ## Limites que continuam
 
 - Um passo de ligação entre módulos: a ligação da ligação não vira coluna.

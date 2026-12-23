@@ -34,6 +34,14 @@ describe('a conta própria do relatório', () => {
     expect(total(conta('multiplicar', { campo: 'valor' }, { valor: '2' }))).toBe('soma');
     expect(total(conta('dividir', { campo: 'valor' }, { campo: 'peso' }))).toBeUndefined();
   });
+  it('mudar a conta tira o total que não serve mais; mudar só o nome deixa como a pessoa pôs', () => {
+    const vezes = { id: 'c', nome: 'Dobro', formula: { op: 'multiplicar', args: [{ campo: 'valor' }, { valor: '2' }] }, total: 'soma' };
+    const de = (coluna, c) => montar({ ...lista, colunas: [...lista.colunas, coluna] }, c, 'c').alteracoes[0].coluna;
+    expect(de(vezes, conta('dividir', { campo: 'valor' }, { campo: 'peso' })).total).toBeUndefined();
+    expect(de({ ...vezes, total: undefined }, conta('somar', { campo: 'valor' }, { campo: 'valor' })).total).toBe('soma');
+    expect(de({ ...vezes, total: undefined }, { ...conta('multiplicar', { campo: 'valor' }, { valor: '2' }), nome: 'Outro nome' })).toMatchObject({ nome: 'Outro nome' });
+    expect(de({ ...vezes, total: undefined }, { ...conta('multiplicar', { campo: 'valor' }, { valor: '2' }), nome: 'Outro nome' }).total).toBeUndefined();
+  });
   it('no agrupado, uma coluna só usa as que vêm antes dela', () => {
     const doc = { ...lista, grupos: [{ campo: 'nota' }], colunas: [{ id: 'a', conta: 'soma', campo: 'valor' }, { id: 'c', nome: 'Dobro', formula: { op: 'multiplicar', args: [{ campo: 'a' }, { valor: '2' }] } }, { id: 'b', conta: 'soma', campo: 'peso' }] };
     expect(partesPossiveis(doc, existe, 'c').map((p) => p.id)).toEqual(['a']);

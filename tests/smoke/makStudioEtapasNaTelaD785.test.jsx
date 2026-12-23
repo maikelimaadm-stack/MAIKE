@@ -369,6 +369,22 @@ describe('o painel do módulo (D-PROD-800)', () => {
     await verComo('Lista');
     expect(await screen.findByText('Ana')).toBeInTheDocument();
   });
+  it('no painel, o que estava marcado na lista deixa de estar, e não se exporta', async () => {
+    const id = await semear();
+    await lancar(id, { c_cliente: 'Ana' });
+    await abrirUso(id);
+    await screen.findByText('Ana');
+    await clicar(screen.getAllByRole('checkbox').at(-1));
+    expect(screen.getAllByRole('checkbox').at(-1)).toBeChecked();
+    await verComo('Painel');
+    await screen.findByTestId('painel');
+    await clicar(screen.getAllByRole('button', { name: /Mais opções/ })[0]);
+    expect(await screen.findByText('Importar planilha')).toBeInTheDocument();
+    expect(screen.getByText('Exportar (CSV)').closest('button')).toBeDisabled();
+    await verComo('Lista');
+    await screen.findByText('Ana');
+    expect(screen.getAllByRole('checkbox').at(-1)).not.toBeChecked();
+  });
   it('sem internet não há painel, e quem estava nele vê a lista', async () => {
     const id = await semear();
     await lancar(id, { c_cliente: 'Ana' });

@@ -56,6 +56,11 @@ export const camposNaTela = (campos, corpo) => Object.entries(campos).filter(([i
 /** @param {Record<string, CampoDoLancamento>} campos @param {Record<string, any>} corpo */
 export const camposQueFaltam = (campos, corpo) => Object.entries(campos).filter(([id, c]) => !c.obrigatorio && !Object.hasOwn(corpo, id));
 
+/** Quantos valores são de campos que o módulo não tem mais, ou que esta pessoa não preenche. @param {Record<string, CampoDoLancamento>} campos @param {Record<string, any>} corpo */
+export const sobramNoCorpo = (campos, corpo) => Object.keys(corpo).filter((id) => !Object.hasOwn(campos, id)).length;
+/** Só o que ainda dá para preencher. @param {Record<string, CampoDoLancamento>} campos @param {Record<string, any>} corpo */
+export const semOsQueSairam = (campos, corpo) => Object.fromEntries(Object.entries(corpo).filter(([id]) => Object.hasOwn(campos, id)));
+
 /** Os módulos em que ela pode lançar, por nome. @param {any} existe @returns {Array<{ id: string, nome: string }>} */
 export const modulosParaLancar = (existe) => Object.entries(existe?.operacoes ?? {}).filter(([, o]) => o.lanca_em && !o.impede).map(([id, o]) => ({ id, nome: String(o.lanca_em) })).sort((a, b) => a.nome.localeCompare(b.nome));
 /** O registro novo, com o que os dados já respondem. @param {any} existe @param {string} operacao @param {readonly any[]} colunas @param {string|null} fonte */

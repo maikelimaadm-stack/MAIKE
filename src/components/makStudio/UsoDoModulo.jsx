@@ -16,7 +16,7 @@ import { useCelular } from "@/components/common/MobileSheet";
 import { useIdaEVolta } from "./useIdaEVolta";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useFilaDeEnvio } from "@/hooks/useFilaDeEnvio";
-import { CHAVE_DAS_AUTOMACOES } from "@/domain/makStudio/chaves";
+import { CHAVE_DAS_AUTOMACOES, CHAVE_DOS_RELATORIOS } from "@/domain/makStudio/chaves";
 import { quandoSobe } from "@/domain/makStudio/aplicativoNaTela";
 import { chaveDasColunas } from "@/domain/makStudio/lista";
 import { efeitosLigados } from "@/domain/makStudio/textosDoStudio";
@@ -111,8 +111,8 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
   // Deixa no aparelho o que o módulo usa sem internet.
   useEffect(() => { if (online && politica.consultar) void Promise.resolve(usoDoStudio.preparar?.({ empresa_id: quem.empresa_id, ambiente: quem.ambiente })).catch(() => {}); }, [online, politica, quem.empresa_id, quem.ambiente]);
   const comEfeito = quem.ambiente === "real" && efeitosLigados(def).length > 0;
-  // Confirmar ou cancelar também muda o que ficou pronto em outro módulo.
-  const recarregar = useCallback(() => Promise.all([chave, ...(comEfeito ? [[CHAVE_DAS_AUTOMACOES]] : [])].map((queryKey) => cliente.invalidateQueries({ queryKey }))), [cliente, chave, comEfeito]);
+  // Confirmar ou cancelar também muda o que ficou pronto em outro módulo; e o painel conta o que acabou de ser lançado.
+  const recarregar = useCallback(() => Promise.all([chave, [CHAVE_DOS_RELATORIOS, "painel"], ...(comEfeito ? [[CHAVE_DAS_AUTOMACOES]] : [])].map((queryKey) => cliente.invalidateQueries({ queryKey }))), [cliente, chave, comEfeito]);
   // Um envio que subiu, voltou ou parou muda a lista.
   const fila = useFilaDeEnvio();
   const antes = useRef({ itens: fila.itens, online });
@@ -397,7 +397,7 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
           onViewModeChange: (/** @type {string} */ modo) => { if (modo === "table" || modo === "cards") verComo({ visao: modo === "cards" ? "cartoes" : "tabela" }); c.onViewModeChange(modo); },
           searchSuggestions: sugestoes, handleSearchSuggestionPick: escolherSugestao,
           // Sem a permissão de exportar, o botão não aparece; o administrador tem todas.
-          exportCsv: modulo.acoes.includes("exportar") ? exportar : undefined,
+          exportCsv: modulo.acoes.includes("exportar") && especial !== "painel" ? exportar : undefined,
           chromeFooter: { ...c.chromeFooter, onPageSizeChange: undefined, onLoadMore: undefined },
         }}
         listErrorMessage={naoAbriu(c.listaQueryError)}
@@ -430,7 +430,11 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
           <BarraDeVisoes
             formas={[{ id: "lista", campos: [] }, ...(["quadro", "calendario"]).flatMap((id) => { const qual = /** @type {"quadro"|"calendario"} */ (id); return visoes[qual].length ? [{ id: qual, campos: visoes[qual] }] : []; }), ...(temPainel ? [{ id: /** @type {const} */ ("painel"), campos: [] }] : [])]}
             atual={especial ?? "lista"} campo={especial && especial !== "painel" ? campoDaVisao(especial) : null}
-            aoTrocar={(qual, campo) => verComo(qual === "lista" ? { visao: c.chrome.viewMode === "cards" ? "cartoes" : "tabela" } : { visao: qual, ...(campo ? { [`${qual}_por`]: campo } : {}) })}
+            aoTrocar={(qual, campo) => {
+              // No painel não se vê registro nenhum: os marcados na lista deixam de estar.
+              if (qual === "painel") c.chrome.onSelectionChange([]);
+              verComo(qual === "lista" ? { visao: c.chrome.viewMode === "cards" ? "cartoes" : "tabela" } : { visao: qual, ...(campo ? { [`${qual}_por`]: campo } : {}) });
+            }}
           />
           {especial === "painel" ? <Suspense fallback={null}><PainelDaFonte fonte={`studio.${modulo.id}`} empresaId={quem.empresa_id} /></Suspense> : <TabelaDoModulo
             key={`${preferencias}:${lista.ordem.campo}:${lista.ordem.direcao}`}
