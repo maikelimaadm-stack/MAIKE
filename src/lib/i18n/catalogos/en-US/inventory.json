@@ -1625,6 +1625,7 @@
   "transferenciaExcluida": "Transfer deleted.",
   "transferenciaExcluida2": "Transfer deleted",
   "transferenciaExcluidaConfirmadoPeloServidor": "Transfer deleted (confirmed by the server).",
+  "transferenciaGuardadaAtrasDeUmRegistro": "Transfer stored on this device, but it will not upload yet. An earlier entry for this storage location needs attention: fix it in Sync.",
   "transferenciaNaoEncontradaNestaFazendaNadaFoi": "Transfer not found on this farm. Nothing was changed.",
   "transferenciaRegistrada": "Transfer recorded.",
   "transferenciaSaida": "Transfer (out)",

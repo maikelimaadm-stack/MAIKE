@@ -22,7 +22,7 @@
  */
 
 import { registrarManejoRebanho, registrarBaixaRebanho, registrarTransferenciaLedger, registrarIdentificadorRebanho } from '@/services/loteManejoService';
-import { enviarOuGuardar, registrarTipoDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
+import { enviarOuGuardar, motivoDaEspera, registrarTipoDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import { TIPO_COMANDO_REBANHO } from '@/lib/offline/sincronizacao/tiposDeEnvio';
 import { API_ERROR_CODES } from '@/apis/_core/ApiError';
 import { gruposDaResposta } from '@/domain/rebanho/manejosNoAparelho';
@@ -185,7 +185,7 @@ registrarEnvioDoRebanho();
  * @param {Record<string, any>} corpo o corpo do servidor, SEM `operation_id` (o motor dá o código)
  * @param {{ operationId?: string, empresaId?: string|null, tela?: Record<string, any> }} [opcoes]
  *   `operationId`: o mesmo código num reenvio do mesmo diálogo (não duplica); `tela`: nomes, rótulo e pastos tocados
- * @returns {Promise<{ aguardandoEnvio: boolean, operationId: string, resposta: any }>}
+ * @returns {Promise<{ aguardandoEnvio: boolean, operationId: string, resposta: any, motivoDaEspera?: 'atencao'|'sem_internet'|'na_vez'|null }>}
  */
 export const registrarComandoDoRebanho = async (comando, corpo, opcoes = {}) => {
   const { operation_id: _semCodigo, ...limpo } = /** @type {any} */ (corpo ?? {});
@@ -201,9 +201,19 @@ export const registrarComandoDoRebanho = async (comando, corpo, opcoes = {}) => 
   });
   return r.estado === 'enviado'
     ? { aguardandoEnvio: false, operationId: r.operationId, resposta: r.resultado }
-    : { aguardandoEnvio: true, operationId: r.operationId, resposta: null };
+    : { aguardandoEnvio: true, operationId: r.operationId, resposta: null, motivoDaEspera: await motivoDaEspera(r.operationId).catch(() => null) };
 };
 
-/** D-PROD-429: a mensagem da tela quando o manejo ficou guardado no aparelho. @param {string} rotulo */
-export const mensagemDeGuardadoNoAparelho = (rotulo) =>
-  t("livestock.semInternetFicouGuardadoNesteAparelhoE", "{{rotulo}}: sem internet, ficou guardado neste aparelho e sobe sozinho quando houver conexão. O mapa já mostra o resultado.", { rotulo });
+/**
+ * D-PROD-429: a mensagem da tela quando o manejo ficou guardado no aparelho. Atrás de um manejo recusado ele não sobe
+ * sozinho, nem com internet: a mensagem diz o que resolver.
+ * @param {string} rotulo @param {string|null} [motivo] o `motivoDaEspera` do envio
+ */
+export const mensagemDeGuardadoNoAparelho = (rotulo, motivo = null) => {
+  if (motivo === 'atencao') return t("livestock.guardadoAtrasDeUmManejoQuePrecisa", "{{rotulo}}: guardado neste aparelho, mas ainda não vai subir. Há um manejo anterior deste pasto que precisa de atenção: resolva em Sincronização.", { rotulo });
+  if (motivo === 'na_vez') return t("livestock.guardadoNesteAparelhoESobeSozinhoEm", "{{rotulo}}: guardado neste aparelho e sobe sozinho assim que o servidor responder. O mapa já mostra o resultado.", { rotulo });
+  return t("livestock.semInternetFicouGuardadoNesteAparelhoE", "{{rotulo}}: sem internet, ficou guardado neste aparelho e sobe sozinho quando houver conexão. O mapa já mostra o resultado.", { rotulo });
+};
+
+/** O aviso da tela para o manejo guardado: comum, ou de atenção quando depende da pessoa. @param {string|null|undefined} motivo @returns {'info'|'warning'} */
+export const tomDoGuardadoNoAparelho = (motivo) => (motivo === 'atencao' ? 'warning' : 'info');

@@ -28,7 +28,7 @@ import "@/styles/mk-detalhes-lote.css";
 import { IconeEditarInformacao, IconeHistoricoMovimentacao, IconeHistoricoSuplementacao, IconeMorte, IconeMoverAnimais, IconeMudarCategoria, IconeNascimento, IconePesar, IconeSaida } from "@/components/mapa/IconesManejo";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { corpoNascimento, corpoPesagem, corpoMudancaCategoria, corpoBaixa, corpoTransferenciaLedger, ehPosicaoDoLedger, ehGrupoPastoCategoria } from "@/domain/lotes/manejoRebanho";
-import { registrarComandoDoRebanho, mensagemDeGuardadoNoAparelho, mensagemDaTransferenciaLedger, codigoDoErro, MENSAGENS_MANEJO_REBANHO } from "@/services/manejoRebanhoService";
+import { registrarComandoDoRebanho, mensagemDeGuardadoNoAparelho, tomDoGuardadoNoAparelho, mensagemDaTransferenciaLedger, codigoDoErro, MENSAGENS_MANEJO_REBANHO } from "@/services/manejoRebanhoService";
 import { listarLotesOperacionais, registrarLoteOperacional } from "@/services/loteManejoService";
 import { aplicarNomesDeLotesOperacionais, loteDaPosicao, normalizarVisualizacaoRebanho } from "@/domain/rebanho/loteOperacional";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
@@ -100,6 +100,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
   const transferenciaEmAndamento = useRef(false);
   /** D-PROD-429: a transferência ficou guardada no aparelho (sem internet). */
   const transferenciaGuardada = useRef(false);
+  const motivoDaEsperaRef = useRef(/** @type {string|null} */ (null));
   // PR174-R1 (D-PROD-107): no ledger TODOS os manejos (Morte, Abate, Nascimento,
   // Pesagem, Mudança de Categoria, Transferência) vão pelos mesmos
   // comandos atômicos do servidor, que operam sobre as POSIÇÕES desta área.
@@ -384,6 +385,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
         }
         if (envio.aguardandoEnvio) {
           transferenciaGuardada.current = true;
+          motivoDaEsperaRef.current = envio.motivoDaEspera ?? null;
           return [];
         }
         const resposta = /** @type {any} */ (envio.resposta);
@@ -393,7 +395,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
     onSuccess: async () => {
       if (transferenciaGuardada.current) {
         transferenciaGuardada.current = false;
-        toast.info(mensagemDeGuardadoNoAparelho(t("finance.transferencia", "Transferência")));
+        toast[tomDoGuardadoNoAparelho(motivoDaEsperaRef.current)](mensagemDeGuardadoNoAparelho(t("finance.transferencia", "Transferência"), motivoDaEsperaRef.current));
       } else {
         toast.success(t("livestock.gadoMovidoComSucesso", "Gado movido com sucesso!"));
       }
@@ -456,7 +458,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
         tela: { rotulo: `${rotulo} · ${total} cab · ${nomeDoPastoDoManejo()}`, area_nome: nomeDoPastoDoManejo() },
       });
       if (envio.aguardandoEnvio) {
-        toast.info(mensagemDeGuardadoNoAparelho(rotulo));
+        toast[tomDoGuardadoNoAparelho(envio.motivoDaEspera)](mensagemDeGuardadoNoAparelho(rotulo, envio.motivoDaEspera));
         fechar(false);
         onClose();
         void aposEscritaNoRebanho(queryClient, empresaSelecionadaId);
@@ -506,7 +508,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
         },
       });
       const resposta = /** @type {any} */ (envio.resposta);
-      if (envio.aguardandoEnvio) toast.info(mensagemDeGuardadoNoAparelho(rotulo));
+      if (envio.aguardandoEnvio) toast[tomDoGuardadoNoAparelho(envio.motivoDaEspera)](mensagemDeGuardadoNoAparelho(rotulo, envio.motivoDaEspera));
       else toast.success(resposta?.replay ? t("livestock.oServidorJaTinhaEsteRegistroNada", "{{rotulo}}: o servidor já tinha este registro (nada duplicado)", { rotulo }) : t("livestock.registrado", "{{rotulo}} registrado", { rotulo }));
       fechar(false);
       onClose();
@@ -543,7 +545,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
         },
       });
       const resposta = /** @type {any} */ (envio.resposta);
-      if (envio.aguardandoEnvio) toast.info(mensagemDeGuardadoNoAparelho(t("livestock.identificador", "Identificador")));
+      if (envio.aguardandoEnvio) toast[tomDoGuardadoNoAparelho(envio.motivoDaEspera)](mensagemDeGuardadoNoAparelho(t("livestock.identificador", "Identificador"), envio.motivoDaEspera));
       else toast.success(resposta?.replay ? t("livestock.identificadorOServidorJaTinhaEsteRegistro", "Identificador: o servidor já tinha este registro (nada duplicado)") : t("livestock.identificadorRegistrado", "Identificador registrado"));
       setShowIdentificador(false);
       onClose();

@@ -1625,6 +1625,7 @@
   "transferenciaExcluida": "Transferência excluída.",
   "transferenciaExcluida2": "Transferência excluída",
   "transferenciaExcluidaConfirmadoPeloServidor": "Transferência excluída (confirmado pelo servidor).",
+  "transferenciaGuardadaAtrasDeUmRegistro": "Transferência guardada neste aparelho, mas ainda não vai subir. Há um registro anterior deste depósito que precisa de atenção: resolva em Sincronização.",
   "transferenciaNaoEncontradaNestaFazendaNadaFoi": "Transferência não encontrada nesta fazenda. Nada foi alterado.",
   "transferenciaRegistrada": "Transferência registrada.",
   "transferenciaSaida": "Transferência (saída)",

@@ -769,6 +769,8 @@
   "grupo": "Group:",
   "grupo2": "Group",
   "gta": "GTA",
+  "guardadoAtrasDeUmManejoQuePrecisa": "{{rotulo}}: stored on this device, but it will not upload yet. An earlier herd work entry for this pasture needs attention: fix it in Sync.",
+  "guardadoNesteAparelhoESobeSozinhoEm": "{{rotulo}}: stored on this device and will upload on its own as soon as the server responds. The map already shows the result.",
   "haAlteracaoDeSaldoAreaOuCategoria": "there is a balance, area or category change recorded after the intake",
   "haAlteracaoDesteLoteFeitaSemConexao": "There is a change to this lot made offline waiting to sync. Sync before deleting.",
   "haAplicacaoDeMedicamentoLancadaParaEste": "There is a medicine application recorded for this lot.",

@@ -769,6 +769,8 @@
   "grupo": "Grupo:",
   "grupo2": "Grupo",
   "gta": "GTA",
+  "guardadoAtrasDeUmManejoQuePrecisa": "{{rotulo}}: guardado en este dispositivo, pero todavía no se va a enviar. Hay un manejo anterior de este potrero que necesita atención: resuélvalo en Sincronización.",
+  "guardadoNesteAparelhoESobeSozinhoEm": "{{rotulo}}: guardado en este dispositivo y se envía solo en cuanto el servidor responda. El mapa ya muestra el resultado.",
   "haAlteracaoDeSaldoAreaOuCategoria": "hay un cambio de saldo, área o categoría registrado después de la entrada",
   "haAlteracaoDesteLoteFeitaSemConexao": "Hay un cambio de este lote hecho sin conexión esperando sincronización. Sincronice antes de eliminar.",
   "haAplicacaoDeMedicamentoLancadaParaEste": "Hay una aplicación de medicamento registrada para este lote.",
