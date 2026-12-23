@@ -168,10 +168,13 @@ export default function CadastroBase1Grade({
   // Abrir um registro desmonta a grade: ao voltar, os filtros e a ordem são os que a pessoa deixou.
   const memoria = React.useContext(MemoriaDaGradeContext);
   const [guardado] = useState(() => memoria?.current[storageKey] ?? null);
+  // A ordem guardada vale enquanto a da tela é a mesma: um módulo criado pode ser publicado com outra.
+  const padraoDaTela = `${defaultSortKey}|${defaultSortDir}`;
+  const ordemGuardada = guardado?.padraoDaTela === padraoDaTela ? guardado : null;
   const [selectedItems, setSelectedItems] = useState([]);
-  const [sortConfig, setSortConfig] = useState(guardado?.sortConfig ?? { key: defaultSortKey, direction: defaultSortDir });
+  const [sortConfig, setSortConfig] = useState(ordemGuardada?.sortConfig ?? { key: defaultSortKey, direction: defaultSortDir });
   /** A ordem em que a lista abriu (ou voltou ao limpar): diferente dela, foi a pessoa que escolheu. */
-  const ordemDeAbertura = useRef(guardado?.ordemDeAbertura ?? sortConfig);
+  const ordemDeAbertura = useRef(ordemGuardada?.ordemDeAbertura ?? sortConfig);
   const [menuFiltroAberto, setMenuFiltroAberto] = useState(null);
   const [buscaFiltroMenu, setBuscaFiltroMenu] = useState("");
   const [filtroTemp, setFiltroTemp] = useState({ colunaId: null, valores: [] });
@@ -247,10 +250,11 @@ export default function CadastroBase1Grade({
       filtrosColunas,
       headerFilters,
       ordemDeAbertura: ordemDeAbertura.current,
+      padraoDaTela,
       externosVistos: externosVistos.current,
       limpezaVista: limpezaVista.current,
     };
-  }, [memoria, storageKey, sortConfig, filtrosColunas, headerFilters, filtrosExternos, resetFiltersKey]);
+  }, [memoria, storageKey, padraoDaTela, sortConfig, filtrosColunas, headerFilters, filtrosExternos, resetFiltersKey]);
 
   useEffect(() => {
     onSelectionChange?.(selectedItems);

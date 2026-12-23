@@ -149,6 +149,20 @@ describe("motor dos cadastros", () => {
     render(grade({ resetFiltersKey: 2 }));
     expect(mostra()).toEqual(["a", "b"]);
   });
+  it("a tela que passa a abrir em outra ordem usa a nova, e não a guardada", () => {
+    const memoria = { current: {} };
+    const vista = vi.fn();
+    const grade = (dir) => (
+      <MemoriaDaGradeContext.Provider value={memoria}>
+        <CadastroBase1Grade key={dir} rows={[{ id: "a", nome: "ALFA" }, { id: "b", nome: "BETA" }]} columns={COLUNAS} storageKey="g" droppableId="g" getFieldValue={valorDe} defaultSortKey="nome" defaultSortDir={dir} referenceHeaders onDisplayChange={vista} />
+      </MemoriaDaGradeContext.Provider>
+    );
+    const mostra = () => vista.mock.calls.at(-1)[0].rows.map((l) => l.id);
+    const u = render(grade("asc"));
+    expect(mostra()).toEqual(["a", "b"]);
+    u.rerender(grade("desc"));
+    expect(mostra()).toEqual(["b", "a"]);
+  });
   it("lista maior que uma página: filtrar traz o resto e acha o registro que ainda não tinha chegado", async () => {
     h.pagina = 3;
     h.marcas = [

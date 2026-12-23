@@ -17648,7 +17648,7 @@ Sem migração.
 ## D-PROD-824 — Cadastros sem internet e edição de duas pessoas
 
 - **Data:** 2026-12-23. **Origem:** revisão do sistema (itens D-06, D-08 a D-11).
-- **Cadastro recusado** sai das listas e fica em Sincronização: editar corrige e reenvia, excluir tira da fila.
+- **Cadastro recusado** continua na lista e em Sincronização: editar corrige e reenvia, excluir tira da fila. Antes, com internet, os dois davam "não encontrado". Escondê-lo deixaria a pessoa sem onde corrigir.
 - **Duas pessoas no mesmo registro:** produto, setor, marca, local, unidade e bebedouro mandam a versão que a pessoa abriu, e a segunda é avisada. App antigo, sem versão, continua aceito. No produto, movimento de estoque não conta como conflito.
 - **Banco do navegador** que cai em segundo plano se reabre e repete a operação uma vez.
 - **Saldo do depósito** é relido depois de manutenção, atividade, diário e abastecimento.

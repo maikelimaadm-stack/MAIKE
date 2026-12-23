@@ -1,4 +1,4 @@
-/** Cadastro feito sem internet e recusado pelo servidor (ex.: nome repetido): sai das listas, a edição o corrige e a exclusão o tira da fila. */
+/** Cadastro feito sem internet e recusado pelo servidor (ex.: nome repetido): continua na lista para ser corrigido, a edição o corrige e a exclusão o tira da fila. */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 vi.mock('@/apis/_core/nativeHttpClient.js', () => ({ nativeRequest: vi.fn(async () => []) }));
 
@@ -59,12 +59,12 @@ const recusado = async (extra = {}) => {
 };
 
 describe('cadastro recusado pelo servidor', () => {
-  it('não aparece na lista, com ou sem internet', async () => {
+  it('continua na lista, com ou sem internet, para a pessoa abrir e corrigir', async () => {
     const { porta } = await recusado();
     online(false);
-    expect(await porta.list()).toEqual([]);
+    expect((await porta.list()).map((x) => x.nome)).toEqual(['REPETIDO']);
     online(true);
-    expect(await porta.list()).toEqual([]);
+    expect((await porta.list()).map((x) => x.nome)).toEqual(['REPETIDO']);
   });
 
   it('editar corrige o cadastro e ele sobe de novo, sem pedir edição ao servidor', async () => {

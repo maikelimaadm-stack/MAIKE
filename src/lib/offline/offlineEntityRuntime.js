@@ -253,14 +253,8 @@ const aplicarPendentes = (items, operacoes) => {
   operacoes.forEach((operacao) => {
     // D-PROD-337: a edição ou exclusão que o servidor RECUSOU não vale mais nas listas (ela espera a pessoa decidir na
     // janela Sincronização). Antes o valor recusado continuava pintado por cima do servidor, como se estivesse salvo.
-    // O mesmo vale para o CADASTRO recusado: ele não existe no servidor, então sai das listas e dos campos de escolha
-    // (só a cópia que o aparelho montou; se o servidor mandou um registro com esse id, é o dele que vale).
-    if (operacao.quarentena?.codigo === CODIGO_RECUSADO_PELO_SERVIDOR) {
-      if (operacao.operation !== "create") return;
-      const i = proximo.findIndex((item) => item?.id === operacao.data?.id && item?._isOffline);
-      if (i >= 0) proximo.splice(i, 1);
-      return;
-    }
+    // O CADASTRO recusado continua à vista: é por ele que a pessoa abre e corrige o que o servidor não aceitou.
+    if (operacao.operation !== "create" && operacao.quarentena?.codigo === CODIGO_RECUSADO_PELO_SERVIDOR) return;
     if (operacao.operation === "create") {
       // D-PROD-307: o registro criado offline também fica no cache: sem isto aparecia duas vezes.
       const i = proximo.findIndex((item) => item?.id === operacao.data?.id);
