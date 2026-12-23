@@ -8,13 +8,18 @@
 import { t } from '@/lib/i18n';
 import { decimalNoCampo, diaNaTela } from '@/lib/regional/formato';
 import { comData } from '@/domain/makStudio/documento';
-import { dataDoPeriodo, datasDoPeriodo, limitaData } from '../../../compartilhado/plataforma/leitura.js';
-import { camposDaRegra, conferirAutomacao, marcasDoTexto } from '../../../compartilhado/plataforma/automacoes/index.js';
+import { camposDoMotor, dataDoPeriodo, datasDoPeriodo, limitaData } from '../../../compartilhado/plataforma/leitura.js';
+import { agregacoesDoTipo, ehNumerico, validarCondicao } from '../../../compartilhado/plataforma/index.js';
+import { citados } from '../../../compartilhado/plataforma/relatorios/definicao.js';
+import { nomeDaConta } from '@/domain/makRelatorios/palavras';
+import { hojeNoFuso } from '@/lib/diaCivil';
+import { CONTAS_DO_GRUPO, LIMITES_AUTOMACAO, aplicarNaAutomacao, automacaoVazia, camposDaRegra, conferirAutomacao, marcasDoTexto } from '../../../compartilhado/plataforma/automacoes/index.js';
 import { condicaoEmPalavras } from '../../../compartilhado/plataforma/palavras.js';
+import { moduloDaOperacao, modulosParaLancar, registroNovo, semOQueSumiu } from './lancamento.js';
 import { nomeDaOpcao, nomeDoFato } from './palavras.js';
 
 /** @typedef {import('../../../compartilhado/plataforma/automacoes/definicao.js').OQueExiste} OQueExiste @typedef {import('../../../compartilhado/plataforma/automacoes/definicao.js').CampoVisto} CampoVisto */
-/** @typedef {{ campo?: string, op?: string, valor?: any }} Regra @typedef {{ regra: any, propria: boolean }} LinhaDaCondicao  `propria`: só se lê e se tira */
+/** @typedef {{ campo?: string, op?: string, valor?: any }} Regra @typedef {{ regra: any, propria: boolean, grupo?: { modo: 'e'|'ou', regras: any[] }|null }} LinhaDaCondicao  `propria`: só se lê e se tira; `grupo`: condições juntas */
 
 const doMapa = (/** @type {any} */ mapa, /** @type {any} */ id) => (typeof id === 'string' && mapa && Object.hasOwn(mapa, id) ? mapa[id] : null);
 
@@ -31,12 +36,10 @@ export const podeSoDoFato = (doc, existe, fonte) => {
 };
 /** @param {any} doc @param {OQueExiste} existe @returns {Array<{ value: string, label: string }>} */
 export const opcoesDoOlhar = (doc, existe) => {
-  const agora = olharEscolhido(doc);
   const porNome = (/** @type {{ label: string }} */ a, /** @type {{ label: string }} */ b) => a.label.localeCompare(b.label);
   return [
-    ...(doc?.quando?.tipo === 'fato' ? [{ value: '', label: t('automation.soOQueAconteceu', 'Só o que aconteceu') }] : []),
-    // Lista que só se lê somada pede a conversa: a tela ainda não monta contas.
-    ...Object.entries(existe.fontes).filter(([id, f]) => f.registro || f.chave?.length || agora === `f:${id}`).map(([id, f]) => ({ value: `f:${id}`, label: f.nome })).sort(porNome),
+    { value: '', label: doc?.quando?.tipo === 'fato' ? t('automation.soOQueAconteceu', 'Só o que aconteceu') : t('automation.nadaSoAHora', 'Nada, só o horário') },
+    ...Object.entries(existe.fontes).map(([id, f]) => ({ value: `f:${id}`, label: f.nome })).sort(porNome),
     ...Object.entries(existe.indicadores).map(([id, i]) => ({ value: `i:${id}`, label: t('automation.indicador', 'Indicador: {{nome}}', { nome: i.nome }) })).sort(porNome),
   ];
 };
@@ -56,7 +59,9 @@ export const escolherOlhar = (doc, existe, escolha) => {
   const id = escolha.slice(2);
   if (escolha.startsWith('i:')) return [{ op: 'olhar_indicador', indicador: id, ...(existe.indicadores[id]?.com_periodo ? { periodo: { tipo: 'mes_atual' } } : {}) }];
   if (podeSoDoFato(doc, existe, id)) return [{ op: 'olhar_dados', fonte: id, so_do_fato: true }];
-  return [{ op: 'olhar_dados', fonte: id, ...(existe.fontes[id]?.natureza === 'fato' ? { periodo: periodoInicial(doc, existe.fontes[id]) } : {}) }];
+  const olhar = { fonte: id, ...(existe.fontes[id]?.natureza === 'fato' ? { periodo: periodoInicial(doc, existe.fontes[id]) } : {}) };
+  const novo = { ...doc, olhar, se: null };
+  return [{ op: 'olhar_dados', ...olhar }, ...(soSeLeSomada(novo, existe) ? comecarAJuntar(novo, existe) : [])];
 };
 /** Mudar o período, ou olhar só o registro do fato, sem trocar de lista. @param {any} doc @param {{ periodo?: any, so_do_fato?: boolean }} parte @returns {any[]} */
 export const mudarLeitura = (doc, parte) => {
@@ -76,6 +81,59 @@ export const periodoDoOlhar = (doc, existe) => {
   return { tem: (datas.length > 0 || Boolean(olhar?.periodo)) && olhar?.so_do_fato !== true, livre: f?.natureza !== 'fato' || f.periodo_livre === true || !datas.length || limitaData(doc.se, String(f.data)), datas };
 };
 
+// ── Juntar e somar ──
+/** @param {any} doc @param {OQueExiste} existe @returns {readonly CampoVisto[]} */
+const camposDaLista = (doc, existe) => doMapa(existe.fontes, doc?.olhar?.fonte)?.campos ?? [];
+/** Por que campos dá para juntar: uma quantidade não separa nada. @param {any} doc @param {OQueExiste} existe */
+export const camposParaJuntar = (doc, existe) => camposParaEscolher(camposDaLista(doc, existe)).filter((c) => !['decimal', 'instante'].includes(c.tipo));
+/** O que dá para fazer com cada campo. Contar não olha campo nenhum. @param {any} doc @param {OQueExiste} existe @param {string} conta */
+export const camposDaConta = (doc, existe, conta) => (conta === 'contagem' ? [] : camposParaEscolher(camposDaLista(doc, existe)).filter((c) => agregacoesDoTipo(c.tipo).includes(conta)));
+/** @param {any} doc @param {OQueExiste} existe @returns {string[]} */
+export const contasDaTela = (doc, existe) => CONTAS_DO_GRUPO.filter((c) => c === 'contagem' || camposDaConta(doc, existe, c).length > 0);
+/** @param {any} doc @param {OQueExiste} existe @param {string} conta @param {string} [campo] @param {readonly any[]} [outras] */
+export const contaNova = (doc, existe, conta, campo, outras = []) => {
+  const servem = camposDaConta(doc, existe, conta);
+  const de = servem.find((c) => c.id === campo) ?? servem[0];
+  const base = conta === 'contagem' ? 'quantos' : `${conta}_${de?.id}`.slice(0, 36).replace(/_+$/, '');
+  const usados = new Set([...camposDaLista(doc, existe).map((c) => c.id), ...outras.map((c) => c.id)]);
+  let id = base;
+  for (let n = 2; usados.has(id); n += 1) id = `${base}_${n}`;
+  return { id, nome: conta === 'contagem' ? nomeDaConta(conta) : conta === 'soma' ? de?.nome : `${de?.nome} (${nomeDaConta(conta).toLowerCase()})`, conta, ...(conta === 'contagem' ? {} : { campo: de?.id }) };
+};
+/**
+ * Outra conta, ou outro campo, no lugar da que está: o id fica, e com ele a condição e o texto que a citam. Só muda de id quando
+ * o resultado deixa de ser número (o maior dia), porque a condição não serviria mais.
+ * @param {any} doc @param {OQueExiste} existe @param {readonly any[]} contas @param {number} i @param {string} conta @param {string} [campo] @returns {any[]}
+ */
+export const trocarConta = (doc, existe, contas, i, conta, campo) => {
+  const nova = contaNova(doc, existe, conta, campo, contas.filter((_, n) => n !== i));
+  const numero = (/** @type {any} */ c) => { const r = camposDaRegra({ ...doc, olhar: { ...doc.olhar, agrupar: { campos: [], contas: [c] } } }, existe)[0]; return Boolean(r && ehNumerico(r.tipo)); };
+  return contas.map((c, n) => (n !== i ? c : numero(c) && numero(nova) ? { ...nova, id: c.id } : nova));
+};
+/**
+ * Junta os registros e faz contas. Litro não se soma com quilo: a coluna da unidade entra junto. A condição que citava o que
+ * não existe mais sai. @param {any} doc @param {OQueExiste} existe @param {{ campos: string[], contas: any[] }|null} agrupar nulo volta a um caso por registro @returns {any[]}
+ */
+export const juntarPor = (doc, existe, agrupar) => {
+  const campos = camposDaLista(doc, existe);
+  const unidades = (agrupar?.contas ?? []).flatMap((c) => { const de = c.conta.startsWith('contagem') ? null : campos.find((x) => x.id === c.campo); return de?.unidade_de ? [de.unidade_de] : []; });
+  const todos = agrupar ? { campos: [...new Set([...agrupar.campos, ...unidades])].slice(0, LIMITES_AUTOMACAO.grupos), contas: agrupar.contas } : null;
+  const depois = { ...doc, olhar: { ...doc.olhar, agrupar: todos ?? undefined } };
+  const ha = new Set(camposDaRegra(depois, existe).map((c) => c.id));
+  const { modo, linhas } = lerCondicoes(doc.se, camposDaRegra(doc, existe));
+  const ficam = linhas.filter((l) => [...citados(l.regra)].every((c) => ha.has(c)));
+  return [{ op: 'agrupar', ...(todos ?? { campos: null }) }, ...(ficam.length !== linhas.length ? [{ op: 'definir_condicao', condicao: escreverCondicoes({ modo, linhas: ficam }) }] : [])];
+};
+/** Um começo que já diz alguma coisa: quantos e a soma do primeiro número, por quem é. @param {any} doc @param {OQueExiste} existe @returns {any[]} */
+export const comecarAJuntar = (doc, existe) => {
+  const quem = camposParaJuntar(doc, existe).find((c) => ['texto', 'opcao'].includes(c.tipo));
+  const numero = camposDaConta(doc, existe, 'soma').find((c) => ehNumerico(c.tipo) && c.id !== 'numero' && !c.ligado);
+  const quantos = contaNova(doc, existe, 'contagem');
+  return juntarPor(doc, existe, { campos: quem ? [quem.id] : [], contas: [quantos, ...(numero ? [contaNova(doc, existe, 'soma', numero.id, [quantos])] : [])] });
+};
+/** A lista que só se lê somada: um registro dela sozinho não quer dizer nada. @param {any} doc @param {OQueExiste} existe */
+export const soSeLeSomada = (doc, existe) => { const f = doMapa(existe.fontes, doc?.olhar?.fonte); return Boolean(f) && !f.registro && !f.chave?.length; };
+
 // ── Quando ──
 /** Trocar o gatilho leva junto o que só servia ao antigo. @param {any} doc @param {OQueExiste} existe @param {'fato'|'horario'} tipo @returns {any[]} */
 export const trocarGatilho = (doc, existe, tipo) => {
@@ -83,7 +141,8 @@ export const trocarGatilho = (doc, existe, tipo) => {
     // "Hoje" servia ao fato, que roda na hora; de manhã ainda não há nada de hoje.
     const semPeriodo = doc.olhar?.so_do_fato ? escolherOlhar({ quando: { tipo: 'horario' } }, existe, olharEscolhido(doc))
       : doc.olhar?.periodo?.tipo === 'hoje' && doc.olhar.fonte ? mudarLeitura(doc, { periodo: { ...doc.olhar.periodo, tipo: 'ontem' } }) : [];
-    return [{ op: 'no_horario', hora: 7 }, ...semPeriodo];
+    // Sem nada para olhar não há condição: a que falava do fato ficaria escondida, impedindo de publicar.
+    return [{ op: 'no_horario', hora: 7 }, ...semPeriodo, ...(!doc.olhar && doc.se ? [{ op: 'definir_condicao', condicao: null }] : [])];
   }
   return escolherFatos(doc, existe, [Object.keys(existe.fatos).includes('abastecimento.confirmado') ? 'abastecimento.confirmado' : Object.keys(existe.fatos)[0]].filter(Boolean));
 };
@@ -96,9 +155,9 @@ export const escolherFatos = (doc, existe, fatos) => {
 
 // ── Se ──
 const DA_TELA = Object.freeze(/** @type {Record<string, string[]>} */ ({
-  texto: ['igual', 'diferente', 'contem', 'nao_contem', 'vazio', 'nao_vazio'], opcao: ['igual', 'diferente', 'em', 'nao_em'], booleano: ['igual'],
-  inteiro: ['maior', 'menor', 'maior_igual', 'menor_igual', 'igual', 'diferente'], decimal: ['maior', 'menor', 'maior_igual', 'menor_igual', 'igual', 'diferente'],
-  data: ['menor', 'menor_igual', 'igual', 'maior_igual', 'maior', 'vazio', 'nao_vazio'],
+  texto: ['igual', 'diferente', 'contem', 'nao_contem', 'comeca_com', 'vazio', 'nao_vazio'], opcao: ['igual', 'diferente', 'em', 'nao_em', 'vazio', 'nao_vazio'], booleano: ['igual'],
+  inteiro: ['maior', 'menor', 'maior_igual', 'menor_igual', 'entre', 'igual', 'diferente', 'vazio', 'nao_vazio'], decimal: ['maior', 'menor', 'maior_igual', 'menor_igual', 'entre', 'igual', 'diferente', 'vazio', 'nao_vazio'],
+  data: ['menor', 'menor_igual', 'igual', 'maior_igual', 'maior', 'entre', 'vazio', 'nao_vazio'],
   // Data com hora não se compara com um dia: para isso o módulo traz o dia dela, num campo à parte.
   instante: ['nao_vazio', 'vazio'],
 }));
@@ -106,9 +165,28 @@ const DA_TELA = Object.freeze(/** @type {Record<string, string[]>} */ ({
 export const operadoresDaTela = (tipo) => DA_TELA[tipo] ?? DA_TELA.texto;
 export const SEM_VALOR = Object.freeze(['vazio', 'nao_vazio']);
 export const DE_LISTA = Object.freeze(['em', 'nao_em']);
+/** Os que comparam um campo com outro do mesmo registro: gasto maior que orçado. */
+const COM_CAMPO = Object.freeze(['maior', 'menor', 'maior_igual', 'menor_igual', 'igual', 'diferente']);
+const DE_CAMPO = ':campo';
+/** O que a escolha da comparação mostra: a operação e, com outro campo do outro lado, a marca disso. @param {any} regra */
+export const comparacaoDa = (regra) => (ehCampo(regra?.valor) ? `${regra.op}${DE_CAMPO}` : regra?.op ?? '');
+/** @param {string} comparacao @returns {{ op: string, comCampo: boolean }} */
+export const lerComparacao = (comparacao) => ({ op: comparacao.replace(DE_CAMPO, ''), comCampo: comparacao.endsWith(DE_CAMPO) });
+/** Os campos que se comparam com este: do mesmo tipo e da mesma medida, como o servidor confere. @param {string} id @param {readonly CampoVisto[]} campos @returns {CampoVisto[]} */
+export const camposComparaveis = (id, campos) => {
+  const doMotor = camposDoMotor(campos);
+  return camposParaEscolher(campos).filter((c) => c.id !== id && validarCondicao({ campo: id, op: 'igual', valor: { campo: c.id } }, { campos: doMotor }).ok);
+};
+/** @param {string} id @param {readonly CampoVisto[]} campos @returns {string[]} */
+export const comparacoesDaTela = (id, campos) => {
+  const ops = operadoresDaTela(campos.find((c) => c.id === id)?.tipo ?? 'texto');
+  return [...ops, ...(camposComparaveis(id, campos).length ? ops.filter((op) => COM_CAMPO.includes(op)).map((op) => `${op}${DE_CAMPO}`) : [])];
+};
 /** Os que a pessoa entende: o código interno fica para o sistema. @param {readonly CampoVisto[]} campos */
 export const camposParaEscolher = (campos) => campos.filter((c) => !c.cadastro && !c.interno);
 
+/** @param {any} v @returns {boolean} */
+function ehCampo(v) { return Boolean(v) && typeof v === 'object' && Object.keys(v).length === 1 && typeof v.campo === 'string'; }
 const ehHoje = (/** @type {any} */ v) => v?.hoje === true && Object.keys(v).every((k) => k === 'hoje' || k === 'dias');
 /** A tela sabe desenhar esta regra? @param {any} r @param {readonly CampoVisto[]} campos */
 const desenhavel = (r, campos) => {
@@ -117,14 +195,21 @@ const desenhavel = (r, campos) => {
   if (!c || !operadoresDaTela(c.tipo).includes(r.op)) return false;
   if (r.valor === undefined || r.valor === null) return true;
   if (DE_LISTA.includes(r.op)) return Array.isArray(r.valor);
+  if (r.op === 'entre') return Array.isArray(r.valor) && r.valor.length === 2 && r.valor.every((/** @type {any} */ v) => typeof v !== 'object');
+  if (ehCampo(r.valor)) return COM_CAMPO.includes(r.op) && camposParaEscolher(campos).some((x) => x.id === r.valor.campo);
   return typeof r.valor !== 'object' || (c.tipo === 'data' && ehHoje(r.valor));
+};
+/** Condições juntas dentro de outra: "e (uma ou outra)". Um grupo dentro de outro fica para a conversa. @param {any} r @param {readonly CampoVisto[]} campos @returns {{ modo: 'e'|'ou', regras: any[] }|null} */
+const grupoDe = (r, campos) => {
+  const modo = Array.isArray(r?.ou) ? 'ou' : Array.isArray(r?.e) ? 'e' : null;
+  return modo && Object.keys(r).length === 1 && r[modo].length && r[modo].every((/** @type {any} */ x) => desenhavel(x, campos)) ? { modo, regras: r[modo] } : null;
 };
 /** @param {any} se @param {readonly CampoVisto[]} campos @returns {{ modo: 'e'|'ou', linhas: LinhaDaCondicao[] }} */
 export const lerCondicoes = (se, campos) => {
   if (!se) return { modo: 'e', linhas: [] };
   const modo = Array.isArray(se.ou) ? 'ou' : 'e';
   const regras = Array.isArray(se[modo]) ? se[modo] : [se];
-  return { modo, linhas: regras.map((/** @type {any} */ regra) => ({ regra, propria: !desenhavel(regra, campos) })) };
+  return { modo, linhas: regras.map((/** @type {any} */ regra) => { const grupo = grupoDe(regra, campos); return { regra, grupo, propria: !grupo && !desenhavel(regra, campos) }; }) };
 };
 /** @param {{ modo: 'e'|'ou', linhas: ReadonlyArray<{ regra: any }> }} c */
 export const escreverCondicoes = ({ modo, linhas }) => (linhas.length > 1 || modo === 'ou' && linhas.length ? { [modo]: linhas.map((l) => l.regra) } : linhas[0]?.regra ?? null);
@@ -132,7 +217,10 @@ export const escreverCondicoes = ({ modo, linhas }) => (linhas.length > 1 || mod
 export const regraNova = (campo) => ({ campo: campo.id, op: operadoresDaTela(campo.tipo)[0], ...(campo.tipo === 'booleano' ? { valor: true } : campo.tipo === 'data' ? { valor: { hoje: true } } : {}) });
 /** @param {Regra} regra @param {string} op @param {string} [tipo] @returns {Regra} */
 export const trocarOperador = (regra, op, tipo = 'texto') => {
-  const { valor, ...resto } = regra;
+  const { valor: antes, ...resto } = regra;
+  // O campo do outro lado não serve de valor.
+  const valor = ehCampo(antes) ? undefined : antes;
+  if (op === 'entre') { const [de = '', ate = ''] = Array.isArray(valor) ? valor : [valor]; const dia = tipo === 'data' ? hojeNoFuso(undefined) : ''; return { ...resto, op, valor: [typeof de === 'string' && de ? de : dia, ate || dia] }; }
   if (SEM_VALOR.includes(op)) return { ...resto, op };
   if (DE_LISTA.includes(op)) return { ...resto, op, valor: Array.isArray(valor) ? valor : valor ? [valor] : [] };
   const v = Array.isArray(valor) ? valor[0] : valor;
@@ -174,9 +262,17 @@ export const acertarAcoes = (doc, existe) => {
   if (!doc.entao?.length) return [{ op: 'avisar', aviso: avisoNovo(doc, existe) }];
   return doc.entao.flatMap((/** @type {any} */ a) => {
     if (a.tipo === 'avisar') return !a.texto || citaOQueNaoTem(a, campos) ? [{ op: 'avisar', aviso: { id: a.id, titulo: citaOQueNaoTem({ titulo: a.titulo }, campos) ? doc.nome : a.titulo, texto: textoSugerido(campos), categoria: categoriaDoAviso(doc, existe) } }] : [];
+    const modulo = moduloDaOperacao(a.operacao) ? doMapa(existe.operacoes, a.operacao) : null;
+    if (modulo?.campos) { const certo = semOQueSumiu(a, modulo, campos, doc.olhar?.fonte ?? null); return certo ? [{ op: 'propor', proposta: { id: a.id, ...certo } }] : []; }
     // O que veio da conversa pode ter a máquina fixa: só sai o que não dá mais para preencher.
-    return daParaPropor(doc, existe) || !temProblema(doc, existe, a) ? [] : [{ op: 'remover_acao', id: a.id }, { op: 'avisar', aviso: avisoNovo(doc, existe) }];
+    return daParaManutencao(doc, existe) || !temProblema(doc, existe, a) ? [] : [{ op: 'remover_acao', id: a.id }, { op: 'avisar', aviso: avisoNovo(doc, existe) }];
   });
+};
+/** A que começa do zero já funciona: todo dia, um lembrete. */
+export const automacaoEmBranco = () => {
+  const nada = /** @type {OQueExiste} */ ({ fontes: {}, fatos: {}, indicadores: {}, operacoes: {} });
+  const doc = { ...automacaoVazia(t('automation.novaAutomacao', 'Nova automação')), quando: { tipo: 'horario', hora: 7 } };
+  return /** @type {any} */ (aplicarNaAutomacao(doc, acertarAcoes(doc, nada))).definicao;
 };
 /** @param {any} doc @param {OQueExiste} existe */
 export const avisoNovo = (doc, existe) => ({ titulo: String(doc.nome ?? ''), texto: textoSugerido(camposDaRegra(doc, existe)), categoria: categoriaDoAviso(doc, existe), prioridade: 'normal', juntar: true, para: { quem: 'quem_ve' } });
@@ -190,14 +286,23 @@ export const renomear = (doc, nome) => [
   ...(doc.entao ?? []).filter((/** @type {any} */ a) => a.tipo === 'avisar' && a.titulo === doc.nome).map((/** @type {any} */ a) => ({ op: 'avisar', aviso: { id: a.id, titulo: nome } })),
 ];
 
-/** O único lançamento que a tela monta; os outros vêm da conversa e aparecem escritos. */
+/** Do sistema, o único lançamento que a tela monta; os outros vêm da conversa e aparecem escritos. */
 export const OPERACAO_DA_TELA = 'manutencao.confirmar';
 const campoDaMaquina = (/** @type {any} */ doc, /** @type {OQueExiste} */ existe) => camposDaRegra(doc, existe).find((c) => c.cadastro === 'bem_patrimonial');
 /** Só dá para deixar uma manutenção pronta quando os dados dizem de qual máquina. @param {any} doc @param {OQueExiste} existe */
-export const daParaPropor = (doc, existe) => Boolean(doMapa(existe.operacoes, OPERACAO_DA_TELA) && campoDaMaquina(doc, existe));
+const daParaManutencao = (doc, existe) => Boolean(doMapa(existe.operacoes, OPERACAO_DA_TELA) && campoDaMaquina(doc, existe));
+/** O que dá para deixar pronto com estes dados: a manutenção da máquina e um registro em cada módulo criado. @param {any} doc @param {OQueExiste} existe @returns {Array<{ value: string, label: string }>} */
+export const lancamentosPossiveis = (doc, existe) => [
+  ...(daParaManutencao(doc, existe) ? [{ value: OPERACAO_DA_TELA, label: t('automation.manutencao', 'Manutenção') }] : []),
+  // Só o que aconteceu, sem o registro, não diz o que escrever num lançamento.
+  ...(doc?.quando?.tipo === 'fato' && !doc.olhar ? [] : modulosParaLancar(existe).map((m) => ({ value: m.id, label: m.nome }))),
+];
 /** @param {any} doc @param {OQueExiste} existe */
-export const propostaNova = (doc, existe) => {
+export const daParaPropor = (doc, existe) => lancamentosPossiveis(doc, existe).length > 0;
+/** @param {any} doc @param {OQueExiste} existe @param {string} [qual] sem dizer, o primeiro que serve */
+export const propostaNova = (doc, existe, qual = lancamentosPossiveis(doc, existe)[0]?.value) => {
   const campos = camposDaRegra(doc, existe);
+  if (moduloDaOperacao(qual)) return registroNovo(existe, qual, campos, doc.olhar?.fonte ?? null);
   const [maquina, nome] = [campoDaMaquina(doc, existe), campos.find((c) => c.id === 'bem') ?? campos.find((c) => c.id === 'nome')];
   const texto = nome ? t('automation.manutencaoDe', 'Manutenção de {{maquina}}', { maquina: `{${nome.id}}` }) : t('automation.manutencao', 'Manutenção');
   return { titulo: texto, operacao: OPERACAO_DA_TELA, corpo: { bem_id: { campo: maquina?.id }, tipo: 'PREVENTIVA', descricao: { texto }, data: { hoje: true } } };

@@ -5,6 +5,7 @@
   "acaoBloqueada": "Acción bloqueada",
   "acesso": "Acceso",
   "adicionarSelecionadosAoPainel": "Agregar seleccionados al panel",
+  "aplicativos": "Aplicaciones",
   "atividades": "Actividades",
   "bebedouros": "Bebederos",
   "bensPatrimoniais": "Bienes patrimoniales",
@@ -104,6 +105,5 @@
   "voceNaoTemPermissaoParaNestaTela": "No tiene permiso para {{ACTION_LABELS}} en esta pantalla.",
   "voceNaoTemPermissaoParaVisualizarEsta": "No tiene permiso para ver esta pantalla.",
   "voltarParaALista": "Volver a la lista",
-  "voltarParaTodosOsModulos": "Volver a todos los módulos",
-  "aplicativos": "Aplicaciones"
+  "voltarParaTodosOsModulos": "Volver a todos los módulos"
 }

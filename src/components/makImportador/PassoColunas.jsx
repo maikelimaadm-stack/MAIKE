@@ -11,7 +11,7 @@ import { Campos, Escolha, Resumo } from "@/components/makAutomacoes/PecasDaAutom
 import { Cartao, paradoEnquanto } from "@/components/makStudio/PecasDoStudio";
 import { Olhe } from "./PecasDaImportacao";
 import { CHAVE_DO_IMPORTADOR } from "./useMesaDaImportacao";
-import { duvidaDaColuna, igualParaTodas, lerComo, ligar, modelosQueServem, numeroEscrito, numeroParaGuardar, tituloDaColuna, valorDaCelula } from "@/domain/makImportador/colunas";
+import { duvidaDaColuna, igualParaTodas, lerComo, ligar, modelosQueServem, numeroEscrito, numeroParaGuardar, tipoDoCampoNaTela, tituloDaColuna, valorDaCelula } from "@/domain/makImportador/colunas";
 import { COMO_LER, contado, faltaEmPalavras, frase } from "@/domain/makImportador/palavras";
 import { listarModelos } from "@/services/makImportadorService";
 import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
@@ -128,7 +128,7 @@ function IgualParaTodas({ mesa, campo, valor }) {
         {opcoes.length
           ? <Escolha label={campo.nome} value={valor} onChange={por} required={campo.obrigatorio} span={12} options={[...(valor ? [] : [{ value: "", label: t("common.selecione", "Selecione") }]), ...opcoes]} />
           : DE_NUMERO.includes(campo.tipo) ? <NumeroIgual campo={campo} valor={valor} onChange={por} />
-            : <CampoTexto label={campo.nome} value={valor} onChange={por} required={campo.obrigatorio} type={campo.tipo === "data" ? "date" : "text"} max={campo.ate_hoje ? hojeNoFuso(undefined) : undefined} keepCase maxLength={255} span={12} testId="importacao-igual-valor" />}
+            : <CampoTexto label={campo.nome} value={valor} onChange={por} required={campo.obrigatorio} type={tipoDoCampoNaTela(campo.tipo)} max={campo.ate_hoje ? hojeNoFuso(undefined) : undefined} keepCase maxLength={255} span={12} testId="importacao-igual-valor" />}
       </Campos>
       <button type="button" className="tb-btn tb-btn-icon mk-aut__tirar" aria-label={t("importer.tirarValor", "Tirar o valor de {{campo}}", { campo: campo.nome })} onClick={() => mesa.mudar((r) => igualParaTodas(r, campo.id, null))}><Tirar className="h-4 w-4" aria-hidden /></button>
     </div>
@@ -184,7 +184,7 @@ function Painel({ mesa }) {
   const fora = sugestao.colunas.filter((/** @type {any} */ c) => c.cheias && !rascunho?.colunas[c.coluna]);
   const lista = (/** @type {string[]} */ l) => l.join(", ") || "–";
   const frases = [
-    ...faltaEmPalavras(falta), ...problemas, ...importacao.avisos.map(frase),
+    ...faltaEmPalavras(falta), ...problemas, ...importacao.avisos.map(frase), ...(sugestao.destino.depois ? [`${frase(sugestao.destino.depois)}.`] : []),
   ];
   const naPrevia = entra.slice(0, COLUNAS_DA_PREVIA);
   return (

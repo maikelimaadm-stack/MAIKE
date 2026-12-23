@@ -9,13 +9,15 @@
 import { acharModelo } from '../../../compartilhado/plataforma/importador/reconhecer.js';
 import { chaveDoTexto } from '../../../compartilhado/plataforma/importador/celulas.js';
 import { converterPadrao } from '../../../compartilhado/plataforma/importador/valores.js';
+import { semFormula } from '../../../compartilhado/plataforma/relatorios/csv.js';
+import { motivoDaLinha } from './palavras';
 import { paraTextoDeEdicao } from '@/lib/dinheiroDecimal';
 import { t } from '@/lib/i18n';
 import { diaNaTela } from '@/lib/regional/formato';
 
 const DE_NUMERO = Object.freeze(['inteiro', 'decimal', 'dinheiro']);
 /** O que a coluna precisa provar para este campo. @param {any} campo @returns {'data'|'numero'|null} */
-const leituraDo = (campo) => (campo?.tipo === 'data' ? 'data' : DE_NUMERO.includes(campo?.tipo) ? 'numero' : null);
+const leituraDo = (campo) => (campo?.tipo === 'data' || campo?.tipo === 'data_hora' ? 'data' : DE_NUMERO.includes(campo?.tipo) ? 'numero' : null);
 /**
  * O jeito de ler que veio de um modelo só vale onde esta planilha não prova o dela: a coluna pode ter chegado escrita de outro jeito.
  * @param {any[]} lista @param {any} destino @param {any[]} colunas as da planilha @returns {Record<number, Ligada>}
@@ -35,15 +37,19 @@ export const numeroParaGuardar = (canonico) => canonico.replace('.', ',');
 /** O número guardado, como a fazenda escreve; o que não é número volta igual. @param {string} valor */
 export const numeroEscrito = (valor) => (NUMERO_GUARDADO.test(valor) ? paraTextoDeEdicao(valor.replace(',', '.'), undefined, { casasMin: 0, casasMax: 4 }) : valor);
 /** O valor como a pessoa lê. @param {any} campo @param {string} valor */
-const valorEscrito = (campo, valor) => (leituraDo(campo) === 'numero' ? numeroEscrito(valor) : campo.tipo === 'data' && /^\d{4}-\d{2}-\d{2}$/.test(valor) ? diaNaTela(valor) : valor);
+const valorEscrito = (campo, valor) => {
+  if (leituraDo(campo) === 'numero') return numeroEscrito(valor);
+  const m = leituraDo(campo) === 'data' ? /^(\d{4}-\d{2}-\d{2})(?:T(\d{2}:\d{2}))?$/.exec(valor) : null;
+  return m ? [diaNaTela(m[1]), m[2]].filter(Boolean).join(' ') : valor;
+};
 /** O que veio guardado ("05/12/2026", "1.500,50", "kg"), do jeito que o campo da tela mostra. @param {any} campo @param {string} texto @returns {string} */
 const valorGuardado = (campo, texto) => {
   if (campo?.tipo === 'opcao') return (campo.opcoes ?? []).find((/** @type {string} */ o) => o === texto) ?? (campo.opcoes ?? []).find((/** @type {string} */ o) => chaveDoTexto(o) === chaveDoTexto(texto)) ?? texto;
-  if (campo?.tipo !== 'booleano' && !leituraDo(campo)) return texto;
+  if (!['booleano', 'hora'].includes(campo?.tipo) && !leituraDo(campo)) return texto;
   const { valor, erro } = converterPadrao(campo, texto, {});
   if (erro || valor === null) return texto;
   if (campo.tipo === 'booleano') return valor ? 'Sim' : 'Não';
-  return campo.tipo === 'data' ? valor : numeroParaGuardar(valor);
+  return leituraDo(campo) === 'numero' ? numeroParaGuardar(valor) : valor;
 };
 /** @param {Record<string, string>|undefined} padroes @param {any} destino */
 const valoresGuardados = (padroes, destino) => Object.fromEntries(Object.entries(padroes ?? {}).map(([id, v]) => [id, valorGuardado(destino.campos.find((/** @type {any} */ c) => c.id === id), v)]));
@@ -83,6 +89,27 @@ export const duvidaDaColuna = (coluna, campo) => {
   const tipo = leituraDo(campo);
   return tipo && ['ambiguo', 'misturado'].includes(coluna[tipo]?.situacao) ? tipo : null;
 };
+
+/** O tipo do campo da tela para o valor igual para todas. @param {string} tipo @returns {string} */
+export const tipoDoCampoNaTela = (tipo) => ({ data: 'date', data_hora: 'datetime-local', hora: 'time' })[tipo] ?? 'text';
+/** @param {string[][]} linhas @param {string} separador */
+const emCsv = (linhas, separador) => `\ufeff${linhas.map((l) => l.map((v) => (/["\r\n]/.test(v) || v.includes(separador) ? `"${v.replaceAll('"', '""')}"` : v)).join(separador)).join('\r\n')}\r\n`;
+/**
+ * Uma planilha vazia com os títulos certos, para preencher e enviar de volta. @param {any} destino @param {string} separador @returns {string}
+ */
+export const planilhaModelo = (destino, separador) => emCsv([destino.campos.map((/** @type {any} */ c) => c.nome)], separador);
+
+const SO_NUMERO = /^[-+]?[\d.,\s]+%?$/;
+/** Texto que a planilha leria como conta sai com apóstrofo na frente; número com sinal continua número. @param {string} v */
+const semConta = (v) => (SO_NUMERO.test(v) ? v : semFormula(v));
+/**
+ * As linhas que ficaram de fora, com os títulos da planilha enviada e o motivo na última coluna: corrige e envia de novo, porque a
+ * coluna do motivo não se liga a nenhum campo. @param {any} sugestao @param {any[]} linhas @param {string} separador @returns {string}
+ */
+export const planilhaDeFora = (sugestao, linhas, separador) => emCsv([
+  [...sugestao.colunas.map(tituloDaColuna), t('importer.oQueCorrigir', 'O que corrigir')],
+  ...linhas.map((l) => [...sugestao.colunas.map((/** @type {any} */ c) => l.celulas[c.coluna] ?? ''), motivoDaLinha(l)]),
+].map((l) => l.map(semConta)), separador);
 
 /** Os modelos que servem nesta planilha, com as colunas já achadas. @param {any[]} modelos @param {any} sugestao @returns {any[]} */
 export const modelosQueServem = (modelos, sugestao) => modelos.map((m) => acharModelo([m], sugestao.colunas, sugestao.destino)).filter(Boolean);

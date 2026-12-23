@@ -5,6 +5,7 @@
   "acaoBloqueada": "Action blocked",
   "acesso": "Access",
   "adicionarSelecionadosAoPainel": "Add selected to panel",
+  "aplicativos": "Apps",
   "atividades": "Activities",
   "bebedouros": "Water troughs",
   "bensPatrimoniais": "Fixed assets",
@@ -104,6 +105,5 @@
   "voceNaoTemPermissaoParaNestaTela": "You don't have permission to {{ACTION_LABELS}} on this screen.",
   "voceNaoTemPermissaoParaVisualizarEsta": "You don't have permission to view this screen.",
   "voltarParaALista": "Back to list",
-  "voltarParaTodosOsModulos": "Back to all modules",
-  "aplicativos": "Apps"
+  "voltarParaTodosOsModulos": "Back to all modules"
 }

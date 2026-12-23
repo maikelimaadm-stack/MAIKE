@@ -3,12 +3,17 @@ import B1Field from "@/components/cadastro/base1/B1Field";
 import B1MultiSelecao from "@/components/cadastro/base1/B1MultiSelecao";
 import { useCelular } from "@/components/common/MobileSheet";
 import { NumeroDaRegra } from "./CamposDaRegra";
+import LancamentoNoModulo from "./LancamentoNoModulo";
 import { Escolha, Etapa, Segmento } from "./PecasDaAutomacao";
 import TextoComCampos from "./TextoComCampos";
-import { acaoServe, avisoNovo, daParaPropor, juntarAvisos, propostaDesenhavel, propostaNova } from "@/domain/makAutomacoes/editor";
+import { acaoServe, avisoNovo, juntarAvisos, lancamentosPossiveis, propostaDesenhavel, propostaNova } from "@/domain/makAutomacoes/editor";
+import { moduloDaOperacao } from "@/domain/makAutomacoes/lancamento";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { t } from "@/lib/i18n";
 import { LIMITES_AUTOMACAO } from "../../../compartilhado/plataforma/automacoes/index.js";
 
+const Tirar = ICONE_DA_ACAO.fechar.web;
+const Mais = ICONE_DA_ACAO.novo.web;
 /** @typedef {import("./useMesaDaAutomacao").MesaDaAutomacao} MesaDaAutomacao */
 
 /** O aviso: o que diz, para quem e quantos. @param {{ acao: any, mesa: MesaDaAutomacao, por: (parte: any) => void }} props */
@@ -61,9 +66,11 @@ export default function EtapaEntao({ mesa, mudar }) {
   const acoes = /** @type {any[]} */ (doc.entao ?? []);
   const primeira = acoes[0] ?? null;
   const tipo = primeira?.tipo ?? "avisar";
-  const propor = daParaPropor(doc, existe);
+  const possiveis = lancamentosPossiveis(doc, existe);
+  const propor = possiveis.length > 0;
   const rotulo = t("automation.entao", "Então");
-  const jeitos = [{ value: "avisar", label: t("automation.avisar", "Avisar") }, { value: "propor", label: t("automation.deixarPronto", "Deixar pronto"), desligada: propor || tipo === "propor" ? "" : t("automation.soComMaquina", "Só com uma lista de máquinas, para deixar uma manutenção pronta") }];
+  const varias = acoes.length > 1;
+  const jeitos = [{ value: "avisar", label: t("automation.avisar", "Avisar") }, { value: "propor", label: t("automation.deixarPronto", "Deixar pronto"), desligada: propor || tipo === "propor" ? "" : t("automation.soComDados", "Olhe uma lista de dados: uma de máquinas, para a manutenção, ou qualquer uma, para um módulo que você criou") }];
   const nova = (/** @type {string} */ v) => (v === "propor" ? { op: "propor", proposta: propostaNova(doc, existe) } : { op: "avisar", aviso: avisoNovo(doc, existe) });
   /** O que ela escreveu no outro jeito volta se ela voltar, enquanto ainda servir aos dados. @type {React.MutableRefObject<Record<string, any>>} */
   const deixadas = useRef({});
@@ -74,13 +81,43 @@ export default function EtapaEntao({ mesa, mudar }) {
     mudar([...(primeira ? [{ op: "remover_acao", id: primeira.id }] : []), volta]);
   };
   const por = (/** @type {any} */ acao) => (/** @type {any} */ parte) => mudar([acao.tipo === "propor" ? { op: "propor", proposta: { id: acao.id, ...parte } } : { op: "avisar", aviso: { id: acao.id, ...parte } }]);
+  const doModulo = (/** @type {any} */ a) => Boolean(moduloDaOperacao(a.operacao) && existe.operacoes[a.operacao]?.campos);
+  const desenhavel = (/** @type {any} */ a) => doModulo(a) || propostaDesenhavel(a);
+  /** O que está escolhido continua na lista, mesmo que os dados de agora não o ofereçam. */
+  const opcoesDoPronto = (/** @type {any} */ a) => (possiveis.some((o) => o.value === a.operacao) ? possiveis : [{ value: a.operacao, label: existe.operacoes[a.operacao]?.lanca_em ?? existe.operacoes[a.operacao]?.nome ?? a.operacao }, ...possiveis]);
+  const trocarPronto = (/** @type {any} */ a, /** @type {string} */ qual) => mudar([{ op: "propor", proposta: { id: a.id, ...propostaNova(doc, existe, qual) } }]);
   const repete = doc.olhar && doc.olhar.so_do_fato !== true;
   return (
-    <Etapa numero={3} titulo={rotulo} testId="automacao-entao" lado={<Segmento rotulo={rotulo} opcoes={jeitos} value={tipo} onChange={trocar} testId="automacao-acao" />} depois={tipo === "propor" ? <p className="mk-studio__nota">{t("automation.soGravaConfirmado", "Fica esperando em Lançamentos prontos. Só grava quando uma pessoa confirma.")}</p> : null}>
-      {celular ? <Escolha label={t("automation.fazer", "Fazer")} value={tipo} onChange={trocar} options={jeitos.filter((j) => !j.desligada)} span={12} /> : null}
-      {acoes.map((a) => (a.tipo === "avisar" ? <Aviso key={a.id} acao={a} mesa={mesa} por={por(a)} />
-        : propostaDesenhavel(a) ? <Proposta key={a.id} acao={a} mesa={mesa} por={por(a)} />
-          : <p key={a.id} className="mk-studio__nota col-span-12">{t("automation.lancamentoDaConversa", "{{titulo}}: {{operacao}}. Montado na conversa; os campos dele se mudam por lá.", { titulo: a.titulo, operacao: existe.operacoes[a.operacao]?.nome ?? a.operacao })}</p>))}
+    <Etapa numero={3} titulo={rotulo} testId="automacao-entao" lado={varias ? null : <Segmento rotulo={rotulo} opcoes={jeitos} value={tipo} onChange={trocar} testId="automacao-acao" />} depois={(
+      <>
+        {acoes.some((a) => a.tipo === "propor") ? <p className="mk-studio__nota">{t("automation.soGravaConfirmado", "Fica esperando em Lançamentos prontos. Só grava quando uma pessoa confirma.")}</p> : null}
+        {primeira && acoes.length < LIMITES_AUTOMACAO.acoes ? (
+          <div className="mk-aut__depois">
+            <button type="button" className="mk-aut__mais" onClick={() => mudar([nova("avisar")])} data-testid="automacao-mais-aviso"><Mais className="h-4 w-4" aria-hidden /> {t("automation.outroAviso", "Outro aviso")}</button>
+            {propor ? <button type="button" className="mk-aut__mais" onClick={() => mudar([nova("propor")])} data-testid="automacao-mais-pronto"><Mais className="h-4 w-4" aria-hidden /> {t("automation.lancamentoPronto", "Lançamento pronto")}</button> : null}
+          </div>
+        ) : null}
+      </>
+    )}>
+      {celular && !varias ? <Escolha label={t("automation.fazer", "Fazer")} value={tipo} onChange={trocar} options={jeitos.filter((j) => !j.desligada)} span={12} /> : null}
+      {acoes.map((a, i) => (
+        <React.Fragment key={a.id}>
+          {varias ? (
+            <div className="mk-aut__acao col-span-12">
+              <b>{i + 1}. {a.tipo === "propor" ? t("automation.deixarPronto", "Deixar pronto") : t("automation.avisar", "Avisar")}</b>
+              <button type="button" className="tb-btn tb-btn-icon mk-aut__tirar" aria-label={t("automation.tirarAcao", "Tirar a ação {{n}}", { n: i + 1 })} onClick={() => mudar([{ op: "remover_acao", id: a.id }])}><Tirar className="h-4 w-4" aria-hidden /></button>
+            </div>
+          ) : null}
+          {a.tipo === "avisar" ? <Aviso acao={a} mesa={mesa} por={por(a)} />
+            : desenhavel(a) ? (
+              <>
+                {opcoesDoPronto(a).length > 1 ? <Escolha label={t("automation.oQueFicaPronto", "O que fica pronto")} value={a.operacao} span={12} onChange={(qual) => trocarPronto(a, qual)} options={opcoesDoPronto(a)} /> : null}
+                {doModulo(a) ? <LancamentoNoModulo acao={a} mesa={mesa} por={por(a)} /> : <Proposta acao={a} mesa={mesa} por={por(a)} />}
+              </>
+            )
+              : <p className="mk-studio__nota col-span-12">{t("automation.lancamentoDaConversa", "{{titulo}}: {{operacao}}. Montado na conversa; os campos dele se mudam por lá.", { titulo: a.titulo, operacao: existe.operacoes[a.operacao]?.nome ?? a.operacao })}</p>}
+        </React.Fragment>
+      ))}
       {repete ? (
         <Escolha
           label={t("automation.repetir", "Repetir")} value={doc.repetir} span={6} onChange={(como) => mudar([{ op: "repetir", como }])}

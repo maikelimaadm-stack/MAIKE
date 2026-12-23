@@ -54,6 +54,16 @@ export const gravarPedaco = (empresaId, id, conferida) => porta.gravar(empresaId
 });
 /** @param {string} empresaId @param {string} id @returns {Promise<any>} */
 export const cancelarImportacao = async (empresaId, id) => (await porta.cancelar(empresaId, id)).importacao;
+/** Todas as que ficaram de fora, pedido por pedido, para a planilha de corrigir. @param {string} empresaId @param {string} id @returns {Promise<any[]>} */
+export const linhasDeFora = async (empresaId, id) => {
+  const todas = [];
+  for (let depois = /** @type {number|null} */ (0); depois !== null;) {
+    const r = /** @type {any} */ (await porta.linhas(empresaId, id, { situacao: 'FORA', depois, limite: LINHAS_POR_PEDIDO }));
+    todas.push(...r.linhas);
+    depois = r.proxima ?? null;
+  }
+  return todas;
+};
 /** @param {string} empresaId @param {string} id @param {string} situacao @param {number} depois */
 export const linhasDaImportacao = (empresaId, id, situacao, depois) => porta.linhas(empresaId, id, { situacao, depois, limite: LINHAS_POR_PEDIDO });
 /** @param {string} empresaId @param {string} destino @returns {Promise<any[]>} */

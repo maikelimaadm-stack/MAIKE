@@ -4,6 +4,7 @@ import B1Janela from "@/components/cadastro/base1/B1Janela";
 import { Botao, Nota } from "@/components/makStudio/PecasDoStudio";
 import { CHAVE_DAS_AUTOMACOES } from "./useMesaDaAutomacao";
 import { Resumo } from "./PecasDaAutomacao";
+import { CHAVE_DO_USO, CHAVE_DOS_RELATORIOS } from "@/domain/makStudio/chaves";
 import { nomeDaOpcao } from "@/domain/makAutomacoes/palavras";
 import { confirmarProposta, fraseDaRecusa, listarPropostas, recusarProposta } from "@/services/makAutomacoesService";
 import { notifySuccess } from "@/lib/maikeNotify";
@@ -45,7 +46,8 @@ export default function JanelaDePropostas({ empresaId, de, aoFechar }) {
     } catch (e) {
       setRecusas((x) => ({ ...x, [p.id]: fraseDaRecusa(e, t("automation.confiraAInternet", "Confira a internet e tente de novo.")) }));
     } finally {
-      await cliente.invalidateQueries({ queryKey: [CHAVE_DAS_AUTOMACOES] });
+      // O que foi lançado aparece na hora na lista do módulo, no painel e nos relatórios.
+      await Promise.all([CHAVE_DAS_AUTOMACOES, ...(como === "confirmar" ? [CHAVE_DO_USO, CHAVE_DOS_RELATORIOS] : [])].map((k) => cliente.invalidateQueries({ queryKey: [k] })));
       setOcupada(null);
     }
   };

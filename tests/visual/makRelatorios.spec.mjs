@@ -40,6 +40,37 @@ test('relatórios: montar', async ({ page }) => {
   await expect(page).toHaveScreenshot('mak-relatorios-previa.png');
 });
 
+test('relatórios: escolher o gráfico', async ({ page }) => {
+  await abrir(page);
+  await page.getByRole('tab', { name: 'Montar' }).click();
+  await esperarTela(page, page.getByTestId('relatorio-previa').getByText('PÁ CARREGADEIRA'));
+  await page.getByTestId('relatorio-ordem').scrollIntoViewIfNeeded();
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-relatorios-grafico.png');
+});
+
+test('relatórios: a conta própria', async ({ page }) => {
+  await abrir(page);
+  await page.getByRole('tab', { name: 'Montar' }).click();
+  await esperarTela(page, page.getByTestId('relatorio-previa').getByText('PÁ CARREGADEIRA'));
+  await page.getByTestId('relatorio-mais-coluna').click();
+  await page.getByText('Conta própria…').click();
+  await esperarTela(page, page.getByTestId('relatorio-conta-pronta'));
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-relatorios-conta.png');
+});
+
+test('relatórios: o painel de um módulo criado', async ({ page }) => {
+  await page.goto('/makstudio?parte=relatorios&ver=paineis');
+  await esperarTela(page, page.getByRole('region', { name: 'Valor total por motorista' }).getByRole('list'));
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-relatorios-painel.png');
+  await page.getByRole('region', { name: 'Valor total por motorista' }).scrollIntoViewIfNeeded();
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-relatorios-painel-fim.png');
+});
+
 test('relatórios: os indicadores', async ({ page }) => {
   await page.goto('/makstudio?parte=relatorios&ver=indicadores');
   await esperarTela(page, page.getByText('Custo de combustível'));

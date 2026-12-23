@@ -1,5 +1,6 @@
 /** O que relatório e automação do MAK Studio têm em comum no documento (D-PROD-778). Puro. */
 import { datasDoPeriodo } from '../../../compartilhado/plataforma/leitura.js';
+import { t } from '@/lib/i18n';
 
 /** @param {any} v @returns {any} */
 const emOrdem = (v) => (Array.isArray(v) ? v.map(emOrdem) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => [k, emOrdem(v[k])])) : v);
@@ -18,3 +19,7 @@ export const comData = (fonte, periodo) => {
   if (!datas.length) return resto;
   return fonte.periodo_livre || !fonte.data ? { ...resto, campo: datas.includes(fonte.data) ? fonte.data : datas[0] } : resto;
 };
+/** Uma automação ou um relatório para começar outro parecido. A cópia não toma o lugar do original no painel. @param {any} doc */
+export const copiaDoDocumento = ({ painel: _painel, ...doc }) => ({ ...doc, nome: t('common.nomeDaCopia', '{{nome}} (cópia)', { nome: String(doc.nome ?? '').slice(0, 100) }) });
+/** @param {string} m */
+export const frase = (m) => `${m.charAt(0).toUpperCase()}${m.slice(1)}`;

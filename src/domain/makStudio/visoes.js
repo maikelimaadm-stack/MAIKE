@@ -15,7 +15,7 @@ const chaveDaVisao = (/** @type {string} */ moduloId) => `visao_modulo_${moduloI
 export const lerVisao = (moduloId) => {
   try {
     const v = JSON.parse(window.localStorage.getItem(chaveDaVisao(moduloId)) ?? '{}');
-    return v && MODOS_DA_LISTA.includes(v.visao) ? v : {};
+    return v && [...MODOS_DA_LISTA, 'painel'].includes(v.visao) ? v : {};
   } catch { return {}; }
 };
 /** @param {string} moduloId @param {VisaoGuardada} visao */

@@ -32,6 +32,8 @@
   "enviandoOQueVoceFezEAtualizando": "Enviando lo que hizo y actualizando los datos. Puede seguir usando la app.",
   "enviarAgora": "Enviar ahora",
   "esperaATarefaChegarAoSistema": "Espera a que la tarea llegue al sistema.",
+  "esperaOWifi": "Espera el Wi-Fi.",
+  "esperaVoceEnviar": "Espera que usted toque Enviar ahora.",
   "esperando": "Esperando",
   "esperandoOutroRegistroSubirAntes": "Esperando que otro registro suba antes",
   "estaExclusaoSoPodeSerFeitaCom": "Esta eliminación solo se puede hacer con internet, en la propia pantalla.",
@@ -117,7 +119,5 @@
   "ultima": "Última",
   "ultimaTentativa": "Último intento",
   "versaoNovaDoAppPronta": "Versión nueva de la app lista",
-  "voceJaEstaUsandoAVersaoNova": "Ya está usando la versión nueva.",
-  "esperaOWifi": "Espera el Wi-Fi.",
-  "esperaVoceEnviar": "Espera que usted toque Enviar ahora."
+  "voceJaEstaUsandoAVersaoNova": "Ya está usando la versión nueva."
 }

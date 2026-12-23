@@ -17623,6 +17623,49 @@ Sem migração.
 - **Assinatura:** quem assina faz isso na tela; a conversa não assina por ninguém.
 - **R10:** nada muda em quem pode.
 
+- **Contexto:** Maike pediu o Studio completo. A importação só conhecia os campos de fábrica de três cadastros. Relatório das quatro abas: [`MAIKE-STUDIO-COMPLETO-ABAS-D796-REPORT.md`](./MAIKE-STUDIO-COMPLETO-ABAS-D796-REPORT.md).
+- **Decisão:** cada módulo criado e publicado vira um destino, com a ação "importar" dele, e os campos criados entram nos cinco cadastros (setores e depósitos passam a ser destinos). Quem grava é o serviço dos registros, com a mesma conferência de um lançamento feito à mão.
+- **Vínculo:** a planilha traz o nome ou o código; o importador acha o cadastro, e o que não acha ou acha em dobro fica reprovado na linha, nunca escolhido por conta própria.
+- **O que falta e o que sobra:** a data obrigatória com valor inicial "hoje" tem de vir na planilha, porque a de quem importa seria errada; a que não é obrigatória entra com aviso. O valor de um campo que não vale para a linha fica de fora, com aviso. A repetição se confere pelo que fica gravado, sem contar o campo que a planilha não trouxe.
+- **Quem abre a planilha:** se o módulo tem campo que a pessoa não vê, ela só abre a importação que ela mesma enviou, porque as células trazem tudo.
+- **R10:** o destino, a fazenda e o que ela vê vêm da sessão. **Reversão:** reverter o commit. O que foi importado são registros comuns.
+- **Testes:** `plataformaImportadorStudio`.
+
+## D-PROD-804 — Conta própria no relatório, primeiras linhas, duplicar e corrigir a planilha
+
+**Data:** 2026-12-23 · **Tipo:** tela, sem migração · **Base:** D-PROD-738, D-PROD-739, D-PROD-737
+
+- **Conta própria:** uma coluna que sai de duas, ou de uma e um número (dividir, multiplicar, somar, subtrair, por cento, dias entre datas). É a fórmula que o servidor já calcula; a tela só escolhe os lados. Quilo com dinheiro é recusado com o motivo, antes de fechar a janela.
+- **Uma conta por coluna:** a conta maior se faz com outra coluna em cima desta. A que veio da conversa com mais de um passo continua valendo e a tela não a desmancha.
+- **Total no fim:** só entra sozinho no que se soma. Preço vezes quantidade, sim; um dividido pelo outro, não.
+- **Quantas linhas:** todas ou as 5, 10, 20, 50 ou 100 primeiras. O total continua sendo de tudo, como já era.
+- **Duplicar:** automação e relatório abrem uma cópia que só existe depois de salvar. A cópia não vai para o painel.
+- **Baixar para corrigir:** as linhas de fora saem numa planilha com os mesmos títulos e o motivo na última coluna. Texto que a planilha leria como conta sai com apóstrofo na frente.
+- **Revisão antes de entrar** (vale para as D-PROD-799 a 804), corrigido com teste:
+  - trocar a conta de "Juntar e somar" por outra que também dá número mantém a condição e o texto que a citam; quando uma condição sai, a tela avisa;
+  - de "quando acontecer" para só o horário, a condição do fato sai junto, em vez de ficar escondida impedindo de publicar;
+  - no registro pronto, o valor de um campo que saiu do módulo é dito e dá para tirar;
+  - no painel, a pagar e a receber nunca se somam: o alto só conta e cada gráfico separa os dois; moedas diferentes dizem isso, e não "0"; lançar no módulo refaz os números; e, com o painel aberto, nenhum registro fica marcado nem se exporta;
+  - a conta própria atravessa "juntar por" quando o sentido fica (custo por quantidade vira a soma de um pela soma da outra); a que mudaria de sentido sai, com pergunta antes; mudar a conta tira o total que não serve mais; e na lista tirar uma coluna não tira a conta que usa o mesmo campo.
+- **R10:** nada muda no servidor nem nas permissões: a cópia e a planilha saem do que a pessoa já via. **Reversão:** reverter o commit.
+- **Testes:** `makContaPropriaD804`, `makRelatoriosTelaD738`, `makAutomacoesD737`, `makImportadorTelaD739`.
+- **Dentro do módulo:** quem usa um módulo criado troca a lista pelo painel dele, só com internet e só com registros de verdade; e quem monta no MAK Studio vai dali à planilha com o módulo já escolhido.
+- **Etapas (D-PROD-785):** passar de etapa dispara a automação que espera aquele campo mudar. A etapa não vem da planilha nem do registro que a automação deixa pronto: todo registro começa na primeira.
+
+## D-PROD-805 — Os avisos das automações têm tela
+
+**Data:** 2026-12-23 · **Tipo:** tela, sem migração · **Base:** D-PROD-737 (a central de avisos do servidor, que não tinha tela)
+
+- **O que faltava:** o servidor já guardava, por pessoa, aviso lido, adiado e arquivado, os assuntos desligados e o horário de silêncio. Só o sino da conversa mostrava os últimos vinte, sem nada para fazer com eles.
+- **Onde fica:** em Automações. A faixa diz quantos são novos e quantos são críticos; "Avisos" também está no menu, com ou sem novos.
+- **Abrir:** leva ao registro do módulo criado, ao registro do sistema quando a tela dele sabe abrir (o mesmo caminho dos Vínculos), ou aos lançamentos prontos. Sem registro, o aviso só informa.
+- **Adiar:** amanhã, 3, 7 ou 30 dias; volta às 6h e conta como novo outra vez.
+- **O que me avisa:** um interruptor por assunto e o horário de silêncio. O crítico aparece sempre. Vale para a pessoa em todas as fazendas dela.
+- **iPhone (R16):** os assuntos abrem na lista do sistema, com a chave do sistema; se o app instalado não a tiver, valem as chaves da página.
+- **Marcar todos como lidos** alcança também os que a janela ainda não carregou.
+- **R10:** nada muda no servidor: a cada consulta ele relê o que a pessoa pode ver. **Reversão:** reverter o commit.
+- **Testes:** `makAvisosD805`; o servidor, em `plataformaAutomacoes`.
+
 ## D-PROD-822 — Estoque e pecuária: nome novo chega a quem usa, e o servidor recusa o que não combina
 
 - **Data:** 2026-12-23. **Origem:** revisão do sistema (itens A-09, A-12 a A-15, B-05, B-08 a B-21, E-10).

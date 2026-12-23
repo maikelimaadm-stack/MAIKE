@@ -1,5 +1,6 @@
 /** MAK Studio, automações (D-PROD-737) — o que as telas chamam: montar, simular, publicar, ligar e decidir o que ficou pronto. */
 import { automacoesDoStudio as porta } from '@/apis/mak-automacoes';
+import { operacoesDoStudio } from '@/apis/mak-studio';
 import { linhasDasAutomacoes } from '@/domain/makAutomacoes/lista';
 import { mesmoDocumento } from '@/domain/makStudio/documento';
 import { t } from '@/lib/i18n';
@@ -13,6 +14,8 @@ export { fraseDaRecusa } from './fraseDaRecusa';
 /** @param {string} empresaId */
 export const listarAutomacoes = async (empresaId) => linhasDasAutomacoes(await porta.listar(empresaId));
 export const lerMontador = () => porta.montador();
+/** O que se pode escolher num campo de cadastro de um módulo criado. @param {{ modulo: string, empresaId: string, campo: string, busca?: string }} p @returns {Promise<Array<{ id: string, rotulo: string }>>} */
+export const opcoesDoCampo = async ({ modulo, empresaId, campo, busca }) => (await operacoesDoStudio.opcoes({ modulo_id: modulo, empresa_id: empresaId, ambiente: 'real', campo_id: campo, busca }))?.itens ?? [];
 /** @param {string} id @returns {Promise<AutomacaoAberta>} */
 export const abrirAutomacao = (id) => porta.abrir(id);
 /** @param {string} empresaId @param {any} documento */
@@ -42,3 +45,26 @@ export const listarPropostas = (empresaId, de) => porta.propostas(empresaId, de)
 export const confirmarProposta = (id, empresaId) => porta.confirmar(id, empresaId);
 /** @param {string} id @param {string} empresaId */
 export const recusarProposta = (id, empresaId) => porta.recusar(id, empresaId);
+
+/** @typedef {import('@/domain/makAutomacoes/avisos').Aviso} Aviso */
+/** @param {string} empresaId @param {import('@/domain/makAutomacoes/avisos').VistaDosAvisos} mostrar @param {string|null} [depois] @returns {Promise<{ itens: Aviso[], proximo: string|null, novos: number, criticos: number, em_silencio: boolean }>} */
+export const listarAvisosDaFazenda = (empresaId, mostrar, depois = null) => porta.avisos({ empresa_id: empresaId, mostrar, depois });
+/** O que o servidor aceita de uma vez, e quantas vezes se repete num toque. */
+const AVISOS_POR_PEDIDO = 100;
+const PEDIDOS_DE_AVISOS = 20;
+/** Só quantos há de novo. @param {string} empresaId @returns {Promise<{ novos: number, criticos: number }>} */
+export const contarAvisosNovos = async (empresaId) => { const { novos, criticos } = await porta.avisos({ empresa_id: empresaId, mostrar: 'novos', limite: 1 }); return { novos, criticos }; };
+/** @param {string} empresaId @param {string[]} ids @param {'ler'|'nao_ler'|'arquivar'|'restaurar'|'adiar'} acao @param {string} [ate] até quando adiar */
+export const marcarAvisos = (empresaId, ids, acao, ate) => porta.marcarAvisos({ empresa_id: empresaId, ids, acao, ...(ate ? { ate } : {}) });
+/** Todos os novos desta fazenda, também os que a janela ainda não carregou: o que se marca sai da lista de novos. @param {string} empresaId */
+export const marcarTodosLidos = async (empresaId) => {
+  for (let n = 0; n < PEDIDOS_DE_AVISOS; n += 1) {
+    const { itens } = await porta.avisos({ empresa_id: empresaId, mostrar: 'novos', limite: AVISOS_POR_PEDIDO });
+    if (!itens.length) return;
+    await marcarAvisos(empresaId, itens.map((/** @type {any} */ a) => a.id), 'ler');
+    if (itens.length < AVISOS_POR_PEDIDO) return;
+  }
+};
+export const preferenciasDeAviso = () => porta.preferenciasDeAviso();
+/** @param {{ desligadas: string[], silencio_de: number|null, silencio_ate: number|null }} p */
+export const guardarPreferenciasDeAviso = (p) => porta.guardarPreferenciasDeAviso(p);

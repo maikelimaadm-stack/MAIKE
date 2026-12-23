@@ -2,6 +2,7 @@ import React, { useCallback, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
 import { MenuSuspensoNaPagina, useMenuSuspenso } from "@/components/common/MenuSuspenso";
+import JanelaDeAvisos, { AvisosEsperando, useAvisosNovos } from "./JanelaDeAvisos";
 import JanelaDePropostas, { LancamentosEsperando, usePropostas } from "./JanelaDePropostas";
 import TabelaDeAutomacoes, { AUTOMACOES_COLUNAS, valorDaAutomacao } from "./TabelaDeAutomacoes";
 import { CHAVE_DAS_AUTOMACOES } from "./useMesaDaAutomacao";
@@ -18,13 +19,15 @@ const nada = () => {};
 /** O botão que abriu: o "+ Nova" do computador ou o "+" do celular. */
 const botaoNovo = () => document.querySelector(".mg-act-novo, .mk-dial__fab, .mk-sheet__new");
 
-/** As automações desta fazenda. @param {{ barra: React.ReactNode, empresaId: string, abrir: (id: string) => void, comecar: (como: "conversa"|"pronta"|"branco") => void }} props */
-export default function ListaDeAutomacoes({ barra, empresaId, abrir, comecar }) {
+/** As automações desta fazenda. @param {{ barra: React.ReactNode, empresaId: string, abrir: (id: string) => void, comecar: (como: "conversa"|"pronta"|"branco") => void, duplicar: (id: string) => void }} props */
+export default function ListaDeAutomacoes({ barra, empresaId, abrir, comecar, duplicar }) {
   const cliente = useQueryClient();
   const chat = useChatDaTela();
   const [menu, setMenu] = useState(false);
   const [propostas, setPropostas] = useState(false);
+  const [avisos, setAvisos] = useState(false);
   const prontas = usePropostas(empresaId).data?.length ?? 0;
+  const novos = useAvisosNovos(empresaId).data;
   const buscar = t("automation.buscar", "Buscar automações…");
   const nova = t("automation.nova", "Nova");
   const fetchPage = useCallback(async (/** @type {{ limit: number, q?: string }} */ { limit, q }) => {
@@ -76,12 +79,13 @@ export default function ListaDeAutomacoes({ barra, empresaId, abrir, comecar }) 
         showDelete={false}
         showDuplicate={false}
         onCreate={() => setMenu(true)}
-        additionalMoreActions={[{ key: "ligar", label: marcada?.situacao === "ligada" ? t("automation.desligar", "Desligar") : t("automation.ligar", "Ligar"), simbolo: "power", hidden: !marcada?.publicada, onSelect: () => { if (marcada) void trocar(marcada); } }]}
+        additionalMoreActions={[{ key: "avisos", label: t("automation.avisos", "Avisos"), simbolo: sfDaAcao("camposDaLista"), onSelect: () => setAvisos(true) }, { key: "duplicar", label: t("common.duplicar", "Duplicar"), simbolo: sfDaAcao("duplicar"), hidden: !marcada, onSelect: () => { if (marcada) duplicar(marcada.id); } }, { key: "ligar", label: marcada?.situacao === "ligada" ? t("automation.desligar", "Desligar") : t("automation.ligar", "Ligar"), simbolo: "power", hidden: !marcada?.publicada, onSelect: () => { if (marcada) void trocar(marcada); } }]}
         deleteDialog={{ title: "", descriptionOne: "", descriptionMany: () => "" }}
         contagemNomes={{ um: t("automation.automacao", "automação"), varios: t("automation.automacoesMinusculo", "automações") }}
         listBanner={(
           <>
             {barra}
+            {novos?.novos ? <AvisosEsperando quantos={novos.novos} criticos={novos.criticos} aoVer={() => setAvisos(true)} /> : null}
             {prontas ? <LancamentosEsperando quantos={prontas} aoVer={() => setPropostas(true)} /> : null}
           </>
         )}
@@ -105,6 +109,7 @@ export default function ListaDeAutomacoes({ barra, empresaId, abrir, comecar }) 
         )}
       />
       <MenuSuspensoNaPagina aberto={naPagina} aoFechar={fechar} ancora={botaoNovo} rotulo={nova} itens={itens} aoEscolher={escolher} alinhar="start" testId="automacao-menu-novo" />
+      {avisos ? <JanelaDeAvisos empresaId={empresaId} aoVerPropostas={() => setPropostas(true)} aoFechar={() => setAvisos(false)} /> : null}
       {propostas ? <JanelaDePropostas empresaId={empresaId} aoFechar={() => setPropostas(false)} /> : null}
     </>
   );
