@@ -22,6 +22,7 @@
  *  - `normalizar(alteracoes)`: acerta, sem adivinhar, o jeito de escrever da IA antes de aplicar (opcional);
  *  - `completar(definicao, alteracoes)`: o mesmo, para o que só se acerta olhando a definição de partida; ou os
  *    problemas, com o índice do que a IA mandou (opcional);
+ *  - `copiar(definicao, id)`: um novo a partir de um gravado, com outro nome; `fora` diz o que não pôde vir e `fica`, o que é só do original (opcional);
  *  - `mudancas(antes, depois)`: as linhas do cartão de quem altera; sem ela, a diferença entre os dois resumos;
  *  - `atual(definicao)`: a definição gravada como a IA precisa ver para citar o que existe (opcional);
  *  - `consulta`: a leitura do catálogo que traz a definição gravada, e como achá-la na resposta;
@@ -55,6 +56,7 @@ import { validarEntrada } from '../assistenteFiltros.js';
  *   completar?: (definicao: Definicao, alteracoes: any[], registro?: any) => { alteracoes: any[], problemas?: Problema[] },
  *   aplicar: (definicao: Definicao, alteracoes: any[], registro?: any) => { ok: true, definicao: Definicao } | { ok: false, problemas: Problema[] },
  *   conferir: (definicao: Definicao, ctx: ContextoDoConstrutor) => { problemas: Problema[] } | Promise<{ problemas: Problema[] }>,
+ *   copiar?: (definicao: Definicao, id: string) => { definicao: Definicao, fora?: string[], fica?: string },
  *   vocabulario: (ctx: ContextoDoConstrutor) => any,
  *   resumir: (definicao: Definicao, ctx: ContextoDoConstrutor) => Linha[] | Promise<Linha[]>,
  *   mudancas?: (antes: Definicao, depois: Definicao, ctx: ContextoDoConstrutor) => Linha[] | Promise<Linha[]>,

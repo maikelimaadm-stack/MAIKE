@@ -903,6 +903,7 @@
   "soQuemTemLigado": "For now, only people with MAK Studio turned on can use it. What each person sees and does is set in Permissions.",
   "soQuemTemOStudio": "For now, only people with MAK Studio turned on see these fields.",
   "soSimulada": "Only simulated",
+  "valeAoSalvar": "When you save, the system says whether it will be ready to confirm or only simulated",
   "soSimuladaNota": "Only simulated: nothing is really recorded. Turn it off to publish for everyone.",
   "sobeNoWifi": "It is sent when the device is on Wi-Fi.",
   "sobeQuandoMandar": "It is sent when you tap Send now.",

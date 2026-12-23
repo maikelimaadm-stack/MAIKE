@@ -136,6 +136,27 @@ describe('relatório', () => {
     assert.match((await cartao('relatorio', [{ op: 'mostrar', limite: 10 }], { id: d.id })).volta.erro, /nada muda/);
   });
 
+  test('gráfico e painel pela conversa: aparecem no cartão, abrem, e tirar também aparece', async () => {
+    await produto('Sal');
+    const DESENHO = [{ op: 'definir_grafico', grafico: { tipo: 'pizza', colunas: ['c_quantos'] } }, { op: 'mostrar', painel: true }];
+    const { ia, volta, acao } = await cartao('relatorio', [...POR_TIPO.map((a) => (a.op === 'agrupar' ? { ...a, grupos: ['nome'] } : a)), ...DESENHO]);
+    assert.equal(volta.proposto, true, JSON.stringify(ia.voltou(0)));
+    const l = linhas(acao);
+    assert.deepEqual([l.Gráfico, l.Painel], ['pizza, de Quantos', 'aparece no painel desta lista de dados']);
+    assert.equal((await confirmar(acao.vale)).lancado, true);
+    const [d] = await definicoes();
+    await publicar(d);
+    const aberto = certo(await chamar('POST', '/plataforma/relatorios/gerar', x.token, { empresa_id: x.e1.id, id: d.id }));
+    assert.equal(aberto.documento?.grafico?.tipo ?? aberto.grafico?.tipo, 'pizza', JSON.stringify(Object.keys(aberto)));
+    const outro = await cartao('relatorio', [{ op: 'definir_nome', nome: 'Em barras' }, { op: 'definir_grafico', grafico: { tipo: 'barras', colunas: ['c_quantos'] } }], { copiar_de: d.id });
+    assert.deepEqual([linhas(outro.acao)['Cópia de'], linhas(outro.acao).Nome, linhas(outro.acao).Gráfico], ['Produtos por tipo; o original não muda', 'Em barras', 'barras, de Quantos']);
+    const tira = await cartao('relatorio', [{ op: 'definir_grafico', grafico: null }, { op: 'mostrar', painel: false }], { id: d.id });
+    assert.deepEqual([linhas(tira.acao).Gráfico, linhas(tira.acao).Painel], ['pizza, de Quantos → sai', 'aparece no painel desta lista de dados → sai']);
+    assert.equal(linhas(tira.acao).Também, undefined);
+    const semGrupo = await cartao('relatorio', [{ op: 'definir_dados', dados: { nome: 'Lista' } }, { op: 'escolher_dados', fonte: 'cadastros.produtos' }, { op: 'definir_colunas', colunas: ['nome'] }, DESENHO[0]]);
+    assert.ok(semGrupo.volta.problemas || semGrupo.volta.falta_para_publicar, JSON.stringify(semGrupo.volta));
+  });
+
   test('defeito volta à IA com o motivo, sem cartão', async () => {
     const base = [{ op: 'definir_dados', dados: { nome: 'R' } }, { op: 'escolher_dados', fonte: 'financeiro.titulos' }];
     for (const [alteracoes, motivo] of [
@@ -212,6 +233,53 @@ describe('automação com condição', () => {
     assert.match(l['Deixa pronto'], /só grava com a confirmação de uma pessoa/);
     assert.match(l['Preenche com'], /bem: \[.+\]; descricao: Revisão de \[.+\]; data: hoje/);
     assert.ok(Object.keys(l).some((k) => k.startsWith('Fixo: ')), JSON.stringify(l));
+  });
+
+  test('nos módulos criados: um registro novo deixa pronto outro, e o que se repete vira lançamento com hora', async () => {
+    const criado = async (documento) => {
+      const { definicao } = certo(await chamar('POST', '/studio/definicoes', x.token, { operation_id: `op-${randomUUID()}`, documento: { formato: 1, tipo: 'modulo', ...documento } }), 201);
+      await publicar(definicao);
+      return definicao.id;
+    };
+    const pedido = await criado({ nome: 'Pedidos', campos: [{ id: 'c_cliente', tipo: 'texto_curto', rotulo: 'Cliente', obrigatorio: true }] });
+    const entrega = await criado({ nome: 'Entregas', campos: [{ id: 'c_quem', tipo: 'texto_curto', rotulo: 'Quem recebe', obrigatorio: true }, { id: 'c_dia', tipo: 'data', rotulo: 'Dia' }, { id: 'c_situacao', tipo: 'situacao', rotulo: 'Situação', opcoes: [{ id: 'o_aberta', rotulo: 'Aberta' }] }] });
+    const assinado = await criado({ nome: 'Vistorias', campos: [{ id: 'c_foto', tipo: 'foto', rotulo: 'Foto do bem', obrigatorio: true }] });
+    const [F, OP] = [`studio.${pedido}`, `studio.${entrega}.criar`];
+
+    const ia = antiga([usar('vocabulario_construcao', { tipo: 'automacao' }), usar('vocabulario_construcao', { tipo: 'automacao', dados: [F, OP] }), final()]);
+    await perguntar('quando entrar um pedido, deixa a entrega pronta');
+    const [v, pedidos] = [ia.voltou(0), ia.voltou(1)];
+    assert.ok(ia.tamanho(0) < MAX_RESULTADO_CHARS_PADRAO && ia.tamanho(1) < MAX_RESULTADO_CHARS_PADRAO, `${ia.tamanho(0)} ${ia.tamanho(1)}`);
+    const nasceu = v.fatos.find((f) => f.registro_de?.includes(F));
+    assert.ok(nasceu, JSON.stringify(v.fatos.slice(-4)));
+    assert.equal(v.lancamentos_que_deixa_prontos.find((o) => o.id === OP).nome, 'Lançar em Entregas');
+    assert.match(v.lancamentos_que_deixa_prontos.find((o) => o.id === `studio.${assinado}.criar`).nao_da_porque, /Foto do bem.*na tela/);
+    assert.match(JSON.stringify(pedidos.campos_do_lancamento), /c_quem\*: Quem recebe.*o_aberta=Aberta/);
+
+    const { volta, acao } = await cartao('automacao', [
+      { op: 'definir_dados', dados: { nome: 'Entrega do pedido' } }, { op: 'quando_acontecer', fatos: [nasceu.id] }, { op: 'olhar_dados', fonte: F, so_do_fato: true },
+      { op: 'propor', proposta: { titulo: 'Entrega de {c_cliente}', operacao: OP, corpo: { c_quem: { texto: '{c_cliente}' }, c_dia: { hoje: true }, c_situacao: 'o_aberta' } } },
+    ]);
+    assert.equal(volta.proposto, true, JSON.stringify(volta));
+    const l = linhas(acao);
+    assert.deepEqual([l['Preenche Quem recebe'], l['Preenche Situação'], l['Preenche Dia']], ['[Cliente]', 'Aberta', 'hoje']);
+    assert.ok(!/c_cliente|c_quem|o_aberta|studio\./.test(JSON.stringify(acao.linhas)), JSON.stringify(acao.linhas));
+    assert.equal((await confirmar(acao.vale)).lancado, true);
+
+    const toda = await cartao('automacao', [
+      { op: 'definir_dados', dados: { nome: 'Entrega de segunda' } }, { op: 'no_horario', hora: 6, mais_horas: [14], dias: [1] }, { op: 'olhar_so_o_fato' },
+      { op: 'propor', proposta: { titulo: 'Entrega da semana', operacao: OP, corpo: { c_quem: 'Cooperativa', c_dia: { hoje: true } } } },
+    ]);
+    assert.equal(toda.volta.proposto, true, JSON.stringify(toda.volta));
+    assert.deepEqual([linhas(toda.acao).Quando, linhas(toda.acao)['Preenche Quem recebe']], ['segunda, às 06h e 14h', 'Cooperativa']);
+    // Mudar o que ela preenche aparece no cartão, com o antes e o depois.
+    const [, , , d] = await definicoes();
+    const muda = await cartao('automacao', [{ op: 'propor', proposta: { id: d.rascunho.entao[0].id, corpo: { ...d.rascunho.entao[0].corpo, c_situacao: undefined, c_quem: 'Cooperativa' } } }], { id: d.id });
+    assert.equal(linhas(muda.acao)['Preenche Quem recebe'], '[Cliente] → Cooperativa', JSON.stringify(muda.volta));
+    assert.equal(linhas(muda.acao).Também, undefined, JSON.stringify(muda.acao?.linhas));
+    // O que o módulo exige e falta volta à IA pelo nome.
+    const falta = await cartao('automacao', [{ op: 'definir_dados', dados: { nome: 'X' } }, { op: 'no_horario', hora: 6 }, { op: 'olhar_so_o_fato' }, { op: 'propor', proposta: { titulo: 'X', operacao: OP, corpo: { c_situacao: 'o_nada' } } }]);
+    assert.match(JSON.stringify(falta.volta), /Quem recebe/);
   });
 
   test('quem não é administrador não monta automação', async () => {

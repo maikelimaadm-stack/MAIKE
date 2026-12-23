@@ -903,6 +903,7 @@
   "soQuemTemLigado": "Por ahora, solo lo usa quien tiene MAK Studio activado. Lo que cada persona ve y hace se define en Permisos.",
   "soQuemTemOStudio": "Por ahora, solo quien tiene MAK Studio activado ve estos campos.",
   "soSimulada": "Solo simulada",
+  "valeAoSalvar": "Al guardar, el sistema dice si queda lista para confirmar o si es solo simulada",
   "soSimuladaNota": "Solo simulada: nada se registra de verdad. Desactívela para publicar para todos.",
   "sobeNoWifi": "Se envía cuando el dispositivo esté en Wi-Fi.",
   "sobeQuandoMandar": "Se envía cuando usted toque Enviar ahora.",

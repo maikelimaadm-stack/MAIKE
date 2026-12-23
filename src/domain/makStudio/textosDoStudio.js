@@ -175,10 +175,14 @@ export const camposNovosDesde = (def, base) => { const antes = new Set(camposViv
 
 /**
  * O cartão que a conversa mostra para a pessoa conferir antes de guardar.
- * @param {{ modulo: Record<string, any>|null, aplicativo: Record<string, any>|null, base: Record<string, any>|null, falta: string[] }} p
+ * @param {{ modulo: Record<string, any>|null, aplicativo: Record<string, any>|null, base: Record<string, any>|null, falta: string[], ligados?: readonly string[]|null }} p  `ligados`: o que já é de verdade nesta conta; sem saber (módulo que ainda não foi guardado), o cartão diz que se confere ao salvar
  */
-export const cartaoDaProposta = ({ modulo, aplicativo, base, falta }) => {
+export const cartaoDaProposta = ({ modulo, aplicativo, base, falta, ligados = null }) => {
   const linhas = [];
+  const comoVale = (/** @type {string} */ tipo) => {
+    if (!ligados) return t('studio.valeAoSalvar', 'Ao salvar, o sistema diz se fica pronta para confirmar ou se é só simulada');
+    return ligados.includes(tipo) ? t('studio.prontaParaConfirmar', 'Fica pronta para alguém confirmar') : t('studio.soSimulada', 'Só simulada');
+  };
   const linha = (/** @type {string} */ rotulo, /** @type {string} */ valor) => { linhas.push({ rotulo, valor }); };
   if (modulo) {
     const vivos = camposVivos(modulo);
@@ -193,7 +197,7 @@ export const cartaoDaProposta = ({ modulo, aplicativo, base, falta }) => {
     const antes = regras(base);
     for (const r of modulo.regras ?? []) if (base && antes.get(r.id) !== JSON.stringify(r)) linha(r.entao === 'avisar' ? t('studio.avisa', 'Avisa') : t('studio.recusa', 'Recusa'), String(r.mensagem));
     linha(t('studio.semInternet', 'Sem internet'), semInternetEmPalavras(modulo));
-    for (const x of efeitosLigados(modulo)) linha(nomeDoEfeito(x.tipo), CATALOGO_DO_MAIKE.integracoes[x.tipo]?.modo === 'proposta' ? t('studio.prontaParaConfirmar', 'Fica pronta para alguém confirmar') : t('studio.soSimulada', 'Só simulada'));
+    for (const x of efeitosLigados(modulo)) linha(nomeDoEfeito(x.tipo), comoVale(x.tipo));
   }
   if (falta.length) linha(t('studio.faltaParaPublicar', 'Falta para publicar'), falta.slice(0, 3).join('; '));
   return cartaoDaTela({

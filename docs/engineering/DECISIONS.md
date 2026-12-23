@@ -17612,6 +17612,17 @@ Sem migração.
 - **Prova:** `makStudioSaidaNoAr.test.mjs`, `makStudioDestinos.test.mjs`, `makStudioDestinosD813.test.jsx`, `assistenteConstrutorStudio.test.mjs`.
 - **Tamanho do app:** o JavaScript total foi a 2881 KB, somando as decisões 779 a 813, e o limite subiu de 2840 para 2960 de propósito. O que se baixa antes da primeira tela e o CSS continuam nos limites de antes: tudo do Studio só é baixado por quem o abre.
 
+## D-PROD-830 — A conversa do MAK IA usa o que relatórios e automações ganharam
+
+**Data:** 2026-12-23 · **Tipo:** servidor e texto de um cartão, sem migração · **Base:** D-PROD-780, D-PROD-798, D-PROD-799, D-PROD-803, D-PROD-813
+
+- **Contexto:** relatório passou a ter gráfico e painel, e automação a reagir ao que acontece num módulo criado, a deixar pronto um registro nele e a rodar só pelo horário. A conversa ainda dizia que gráfico não dava, e a IA não via que campos um módulo pede.
+- **Decisão:** gráfico e painel têm linha própria no cartão, também quando saem. Os lançamentos que a automação deixa prontos vão à IA com o nome; os campos de cada um, só quando ela pede, pelo mesmo `dados` das listas. O módulo com campo obrigatório que só se preenche na tela já vem com o motivo.
+- **Decisão:** no cartão, o que a automação preenche num módulo aparece como "Preenche" e o nome do campo, sem código, com o antes e o depois ao mudar.
+- **Um igual a outro:** `propor_construcao` aceita `copiar_de`, para controle, relatório e automação. Usa a cópia de D-PROD-811: sem campo retirado, sem lançamentos, e o original não muda. O campo que aponta para o próprio controle fica de fora, e o cartão diz.
+- **Cartão da tela do Studio:** diz "fica pronta" ou "só simulada" pelo que o servidor já lança de verdade nesta conta, não pelo catálogo. Módulo ainda não salvo não afirma nenhum dos dois.
+- **R10:** nada muda em quem pode. A automação continua sem lançar sozinha.
+
 ## D-PROD-815 — A conversa do MAK IA acompanha etapas, quadro, calendário, assinatura e listas de itens
 
 **Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-810, D-PROD-785, D-PROD-812
