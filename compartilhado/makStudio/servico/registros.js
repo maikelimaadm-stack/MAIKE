@@ -11,14 +11,14 @@ import { LIMITES, iguais } from '../constantes.js';
 import { prepararConsulta } from '../consulta.js';
 import { campoDe, camposVivos, politicaOffline } from '../definicao.js';
 import { EVENTOS_DO_STUDIO } from '../fonte.js';
-import { assinaturaDoIndice, buscaDoRegistro, foraDaRegra, indiceDoRegistro, mudancasSemPermissao, pedidosDeIntegracao, prepararRegistro, tituloDoRegistro } from '../registro.js';
+import { assinaturaDoIndice, buscaDoRegistro, comRetirados, foraDaRegra, indiceDoRegistro, mudancasSemPermissao, pedidosDeIntegracao, prepararRegistro, tituloDoRegistro } from '../registro.js';
 import { PERMISSAO_DA_ACAO, SITUACOES_DA_ACAO } from '../tela.js';
 import { tipoDe, vazio } from '../tipos.js';
 import { TIPO_EXTENSAO } from '../extensao.js';
 import { recebe } from './definicoes.js';
 import { campoDaExtensao } from './extras.js';
 import { RecusaDoStudio, naoAchei, negarAcao } from './porta.js';
-import { emVigor, lerVinculos } from './vinculos.js';
+import { comPadroesRelidos, emVigor, lerVinculos } from './vinculos.js';
 
 /** @typedef {import('./porta.js').Acesso} Acesso @typedef {import('./porta.js').Armazem} Armazem @typedef {import('./porta.js').LinhaDoRegistro} LinhaDoRegistro */
 /**
@@ -135,12 +135,12 @@ export const criarServicoDeRegistros = (porta) => {
 
     if (mexeNosValores) {
       // Citar uma versão antiga não abre um campo que a de hoje restringe.
-      const negados = feita.numero === atual.numero ? [] : mudancasSemPermissao(atual.documento, c.valores ?? {}, antes ? valores : null, grupos);
+      const negados = feita.numero === atual.numero ? [] : mudancasSemPermissao(comRetirados(atual.documento, def), c.valores ?? {}, antes ? valores : null, grupos);
       if (negados.length) throw new RecusaDoStudio('registro_invalido', negados[0].mensagem, { erros: negados });
       const { valores: entrada, copias, avisos: dosCadastros } = await lerVinculos(def, c.valores ?? {}, valores, acesso, a, c.empresa_id, c.ambiente);
       // A hora do registro é a do aparelho quando ela veio: feito sem internet ontem, a data padrão é ontem.
       const ctx = { grupos, anteriores: antes ? valores : null, hoje: acesso.hoje(c.empresa_id, quando), agora: quando, usuario: acesso.usuario, copias };
-      const r = prepararRegistro(def, entrada, ctx);
+      const r = prepararRegistro(await comPadroesRelidos(def, c.valores ?? {}, !antes, acesso, a, c.empresa_id, c.ambiente), entrada, ctx);
       if (!r.ok) throw new RecusaDoStudio('registro_invalido', r.erros[0].mensagem, { erros: r.erros });
       ({ valores, pedeAprovacao } = r);
       avisos = [...r.avisos, ...dosCadastros];

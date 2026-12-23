@@ -21,6 +21,11 @@ Pedido de Maike em 22/12: criar, pelo MAK Studio, campos novos em Produtos, Máq
 
 Toda recusa desfaz a gravação inteira e diz "nada foi gravado".
 
+## O que a revisão achou
+
+- **Cadastro que o campo põe sozinho:** o valor padrão de um campo ligado a outro cadastro também é relido antes de gravar. O que não existe mais, é de outra fazenda ou não está liberado sai, e o campo começa vazio. Vale também para os módulos criados.
+- **Campo restrito e depois retirado:** quem chega com a versão antiga (celular sem sinal) segue sem poder mudá-lo, e o histórico não mostra o valor.
+
 ## O que não muda
 
 - **Saldo, custo e financeiro:** nenhuma consulta fora de `camposExtras.js` traz a coluna. Um teste compara saldo, custo e lotes antes e depois, e outro procura quem mais a cite.
@@ -29,7 +34,7 @@ Toda recusa desfaz a gravação inteira e diz "nada foi gravado".
 
 ## Banco
 
-`20270203100000_campos_extras_nos_cadastros`: cinco `ADD COLUMN "extras" JSONB`, vazias. Ensaiada num banco com 2.000 produtos: os dados ficaram iguais, a segunda aplicação é recusada e o esquema bate com o do código. **Não aplicada em produção.** O texto e as conferências ficam com o proprietário.
+`20270203100000_campos_extras_nos_cadastros`: cinco `ADD COLUMN "extras" JSONB`, vazias. Ensaiada num banco com 2.000 produtos: os dados ficaram iguais, a segunda aplicação é recusada e o esquema bate com o do código. Aplicada em produção em 23/12/2026.
 
 O servidor confere se a coluna existe; sem ela, os campos novos ficam desligados e os cadastros continuam funcionando **desde que `extras` não venha no pedido**.
 
