@@ -101,13 +101,15 @@ describe('campos criados em Máquinas', () => {
     expect(enviados('PATCH')[0].body).toEqual({ empresa_id: 'emp-1', versao: 4, extras: { c_apolice: 'AP-3000' }, extras_versao: 1 });
     expect(linhas[0].extras).toEqual({ c_apolice: 'AP-3000', c_seguro: 'o_dia', c_vence: '2027-06-30' });
   });
-  it('quem não mexe em nada não manda nada; o obrigatório vazio leva à guia e não grava', async () => {
-    await semear([CAMPOS[0], { ...CAMPOS[2], obrigatorio: true }]);
+  it('quem não mexe em nada não manda nada', async () => {
+    await semear();
     await abrir();
     await editar('b1');
     await salvar();
     expect(enviados('PATCH')).toHaveLength(0);
-    cleanup();
+  });
+  it('o obrigatório vazio leva à guia e não grava', async () => {
+    await semear([CAMPOS[0], { ...CAMPOS[2], obrigatorio: true }]);
     await abrir();
     await editar('b2');
     await salvar();

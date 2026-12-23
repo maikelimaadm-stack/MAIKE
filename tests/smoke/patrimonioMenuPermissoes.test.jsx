@@ -548,7 +548,7 @@ describe('PAT-M3b — Bens dentro do shell: permissão explícita', () => {
     await waitFor(() => expect(screen.getByTestId('b1-form')).toBeTruthy());
     fireEvent.click(screen.getAllByRole('button', { name: 'Editar' })[0]);
     const form = screen.getByTestId('b1-form');
-    fireEvent.click(within(form).getByRole('tab', { name: 'Operação' }));
+    fireEvent.click(within(form).getByRole('tab', { name: /^\d+\. Operação$/ }));
     await act(async () => {
       fireEvent.click(within(form).getByRole('button', { name: 'Adicionar tanque' }));
     });
