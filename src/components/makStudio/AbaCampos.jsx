@@ -1,8 +1,11 @@
 import React, { useState } from "react";
 import JanelaDoCampo from "./JanelaDoCampo";
+import JanelaDaParte from "./JanelaDaParte";
 import JanelaDoNome from "./JanelaDoNome";
-import { Botao, Cartao, Linha, Linhas, Nota } from "./PecasDoStudio";
-import { descricaoDoTipo } from "@/domain/makStudio/textosDoStudio";
+import Ligacoes from "./Ligacoes";
+import { Botao, Cartao, Linha, Linhas, MenuDaLinha, Nota } from "./PecasDoStudio";
+import { contaEmPalavras, moverParte, novaParte, renomearParte, retirarParte } from "@/domain/makStudio/montagem";
+import { condicaoEmPalavras, descricaoDoTipo } from "@/domain/makStudio/textosDoStudio";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { notifyWarning } from "@/lib/maikeNotify";
 import { useCelular } from "@/components/common/MobileSheet";
@@ -43,8 +46,10 @@ export default function AbaCampos({ mesa }) {
   // Num cadastro que já existe (D-PROD-749) só há campos novos: o nome e as partes do formulário são do sistema.
   const cadastro = "cadastro" in mesa ? mesa.cadastro : null;
   const def = /** @type {Record<string, any>} */ (mesa.modulo);
-  const [janela, setJanela] = useState(/** @type {null|{ campo: any, secao?: string }|"nome"} */ (null));
+  const [janela, setJanela] = useState(/** @type {null|{ campo: any, secao?: string, tipoInicial?: string }|"nome"} */ (null));
+  const [naParte, setNaParte] = useState(/** @type {null|{ parte: { id: string, rotulo: string }|null }} */ (null));
   const partes = cadastro ? partesDoFormulario(def).map((p) => ({ ...p, rotulo: t("studio.camposNovos", "Campos novos") })) : partesDoFormulario(def);
+  const vivos = !cadastro && partes.some((p) => p.campos.length);
   const secoes = partes.filter((p) => p.id !== null).map((p) => ({ id: String(p.id), rotulo: p.rotulo }));
   const fora = (def.campos ?? []).filter((/** @type {any} */ c) => c.aposentado === true);
   const mudar = async (/** @type {any[]} */ alteracoes) => {
@@ -69,13 +74,33 @@ export default function AbaCampos({ mesa }) {
       { id: "retirar", titulo: t("studio.retirar", "Retirar"), simbolo: "trash", destrutivo: true, fazer: () => retirar(c) },
     ];
   };
+  const itensDaParte = (/** @type {{ id: string, rotulo: string }} */ s) => {
+    const i = secoes.findIndex((x) => x.id === s.id);
+    return [
+      { id: "renomear", titulo: t("studio.renomear", "Renomear"), simbolo: "pencil", fazer: () => setNaParte({ parte: s }) },
+      { id: "subir", titulo: t("studio.subir", "Subir"), simbolo: "arrow.up", desativado: i === 0, fazer: () => mudar(moverParte(def, s.id, -1)) },
+      { id: "descer", titulo: t("studio.descer", "Descer"), simbolo: "arrow.down", desativado: i === secoes.length - 1, fazer: () => mudar(moverParte(def, s.id, 1)) },
+      { id: "retirar", titulo: t("studio.juntarNaOutra", "Juntar com a parte ao lado"), simbolo: "trash", desativado: secoes.length < 2, fazer: () => mudar(retirarParte(def, s.id)) },
+    ];
+  };
+  const detalhe = (/** @type {any} */ c) => [
+    c.formula ? contaEmPalavras(c.formula, def.campos ?? []) : descricaoDoTipo(c, mesa.modulos),
+    c.copiado_de ? t("studio.vemDe", "vem de {{campo}}", { campo: (def.campos ?? []).find((/** @type {any} */ x) => x.id === c.copiado_de.vinculo)?.rotulo ?? "" }) : "",
+    c.obrigatorio === true ? t("studio.obrigatorioMinusculo", "obrigatório") : "",
+    c.visivel_se ? t("studio.apareceQuando", "aparece quando: {{condicao}}", { condicao: condicaoEmPalavras(c.visivel_se, def.campos ?? []) }) : "",
+  ].filter(Boolean).join(" · ");
   return (
     <>
       {cadastro ? null : <Cartao titulo={t("studio.nomeEDescricao", "Nome e descrição")} acao={<Botao rotulo={t("studio.alterar", "Alterar")} onClick={() => setJanela("nome")} disabled={mesa.guardando} />}>
         <Linhas><Linha nome={def.nome} detalhe={def.descricao || t("studio.semDescricao", "Sem descrição")} /></Linhas>
       </Cartao>}
       {partes.map((parte) => (
-        <Cartao key={parte.id ?? "outros"} titulo={parte.rotulo} acao={<Botao comMais rotulo={t("studio.novoCampo", "Novo campo")} onClick={() => setJanela({ campo: null, secao: parte.id ?? undefined })} disabled={mesa.guardando} />}>
+        <Cartao key={parte.id ?? "outros"} titulo={parte.rotulo} acao={(
+          <div className="mk-studio__cab-acoes">
+            <Botao comMais rotulo={t("studio.novoCampo", "Novo campo")} onClick={() => setJanela({ campo: null, secao: parte.id ?? undefined })} disabled={mesa.guardando} />
+            {parte.id !== null ? <MenuDaLinha rotulo={t("studio.opcoesDaParte", "Opções da parte {{parte}}", { parte: parte.rotulo })} itens={itensDaParte({ id: String(parte.id), rotulo: parte.rotulo })} /> : null}
+          </div>
+        )}>
           {parte.campos.length ? (
             <Linhas>
               {parte.campos.map((c, i) => (
@@ -83,7 +108,7 @@ export default function AbaCampos({ mesa }) {
                   key={c.id}
                   testId={`studio-campo-${c.id}`}
                   nome={<>{c.rotulo}{mesa.novos.includes(c.id) ? <span className="mk-studio__etiqueta">{t("common.novo", "Novo")}</span> : null}</>}
-                  detalhe={[descricaoDoTipo(c, mesa.modulos), c.obrigatorio === true ? t("studio.obrigatorioMinusculo", "obrigatório") : "", c.visivel_se ? t("studio.aparecePorCondicao", "aparece por condição") : ""].filter(Boolean).join(" · ")}
+                  detalhe={detalhe(c)}
                   itens={itens(parte, c, i)}
                   rotuloDoMenu={t("studio.opcoesDoCampo", "Opções de {{campo}}", { campo: c.rotulo })}
                 />
@@ -92,14 +117,17 @@ export default function AbaCampos({ mesa }) {
           ) : <Nota>{t("studio.nenhumCampo", "Nenhum campo ainda.")}</Nota>}
         </Cartao>
       ))}
+      {vivos ? <div className="mk-studio__nova-parte"><Botao comMais rotulo={t("studio.novaParte", "Nova parte")} onClick={() => setNaParte({ parte: null })} disabled={mesa.guardando || secoes.length >= 12} testId="studio-nova-parte" /></div> : null}
+      {cadastro ? null : <Ligacoes def={def} modulos={mesa.modulos} guardando={mesa.guardando} mudar={mudar} aoLigar={() => setJanela({ campo: null, secao: secoes[0]?.id, tipoInicial: "vinculo" })} />}
       {fora.length ? (
         <Cartao titulo={t("studio.foraDoFormulario", "Fora do formulário")}>
           <Linhas>{fora.map((/** @type {any} */ c) => <Linha key={c.id} nome={c.rotulo} detalhe={descricaoDoTipo(c, mesa.modulos)} lado={<Botao rotulo={t("studio.trazerDeVolta", "Trazer de volta")} onClick={() => mudar([{ op: "reativar_campo", campo: c.id }])} disabled={mesa.guardando} />} />)}</Linhas>
         </Cartao>
       ) : null}
       {cadastro ? <JaVemNoMaike alvo={cadastro.alvo} /> : null}
+      {naParte ? <JanelaDaParte nome={naParte.parte?.rotulo ?? null} salvando={mesa.guardando} salvar={(nome) => mesa.mudar("modulo", naParte.parte ? renomearParte(def, naParte.parte.id, nome) : novaParte(def, nome))} aoFechar={() => setNaParte(null)} /> : null}
       {janela === "nome" ? <JanelaDoNome mesa={/** @type {import("./useMesaDoStudio").MesaDoStudio} */ (mesa)} aoFechar={() => setJanela(null)} /> : janela ? (
-        <JanelaDoCampo campo={janela.campo} secao={janela.secao} secoes={secoes} modulos={mesa.modulos} aceitos={cadastro ? TIPOS_DA_EXTENSAO : undefined} salvar={(a) => mesa.mudar("modulo", a)} aoFechar={() => setJanela(null)} />
+        <JanelaDoCampo campo={janela.campo} definicao={cadastro ? null : def} tipoInicial={janela.tipoInicial} secao={janela.secao} secoes={secoes} modulos={mesa.modulos} aceitos={cadastro ? TIPOS_DA_EXTENSAO : undefined} salvar={(a) => mesa.mudar("modulo", a)} aoFechar={() => setJanela(null)} />
       ) : null}
     </>
   );

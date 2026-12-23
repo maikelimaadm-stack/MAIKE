@@ -179,6 +179,44 @@ describe('mudar na tela', () => {
     await waitFor(() => expect(screen.queryByTestId('studio-janela-campo')).toBeNull());
   });
 
+  it('parte nova, conta e condição pela tela; a ligação traz a placa da máquina', async () => {
+    const [vazio] = await servidor.semear({ pecas: [{ chave: 'modulo', documento: { formato: 1, tipo: 'modulo', nome: 'Frete', categoria: 'outros', titulo: [], campos: [
+      { id: 'c_quantidade', tipo: 'quantidade', rotulo: 'Quantidade' }, { id: 'c_valor', tipo: 'monetario', rotulo: 'Valor por carga' }, { id: 'c_pago', tipo: 'sim_nao', rotulo: 'Pago' }, { id: 'c_maquina', tipo: 'vinculo', alvo: 'bem_patrimonial', rotulo: 'Caminhão' },
+    ] } }], alterado_em: '2026-11-16T12:00:00.000Z' });
+    await abrirTela(`/makstudio?definicao=${vazio}`);
+    await clicar(await screen.findByRole('tab', { name: 'Campos' }));
+    const mudarEm = async (janela, rotulo, opcao) => { await clicar(within(janela).getByRole('combobox', { name: rotulo })); await clicar(await screen.findByRole('option', { name: opcao })); };
+    const salvar = async (janela, testId) => { await clicar(within(janela).getByRole('button', { name: 'Salvar' })); await waitFor(() => expect(screen.queryByTestId(testId)).toBeNull()); };
+
+    await clicar(screen.getByTestId('studio-nova-parte'));
+    const parte = await screen.findByTestId('studio-janela-parte');
+    fireEvent.change(within(parte).getByTestId('studio-parte-nome'), { target: { value: 'Pagamento' } });
+    await salvar(parte, 'studio-janela-parte');
+
+    await clicar(screen.getAllByRole('button', { name: /Novo campo/ }).at(-1));
+    const janela = await screen.findByTestId('studio-janela-campo');
+    fireEvent.change(within(janela).getByTestId('studio-campo-nome'), { target: { value: 'Total do frete' } });
+    await mudarEm(janela, 'Tipo', /^campo calculado$/i);
+    await clicar(within(janela).getByRole('button', { name: 'Salvar' }));
+    expect(within(janela).getByRole('alert')).toHaveTextContent('Complete a conta');
+    await mudarEm(janela, 'Primeiro valor', /^quantidade$/i);
+    await mudarEm(janela, 'Valor 2', /^valor por carga$/i);
+    expect(janela).toHaveTextContent('= Quantidade × Valor por carga');
+    await mudarEm(janela, 'Aparece', /só quando/i);
+    await mudarEm(janela, 'Quando o campo', /^pago$/i);
+    await mudarEm(janela, 'Valor', /^sim$/i);
+    await salvar(janela, 'studio-janela-campo');
+    expect(screen.getByTestId('studio-campo-c_total_do_frete')).toHaveTextContent('Quantidade × Valor por carga · aparece quando: Pago é Sim');
+
+    await clicar(within(screen.getByTestId('studio-ligacoes')).getByRole('button', { name: 'Trazer dados de Caminhão' }));
+    await clicar(await screen.findByRole('menuitem', { name: 'Trazer Placa' }));
+    await waitFor(() => expect(screen.getByTestId('studio-ligacao-c_maquina')).toHaveTextContent('traz Placa'));
+
+    const { definicao } = await servidor.defs.abrir(servidor.EU, vazio);
+    expect(definicao.rascunho.telas.formulario.secoes.map((s) => [s.rotulo, s.grupos.flat()])).toEqual([['Dados', ['c_quantidade', 'c_valor', 'c_pago', 'c_maquina', 'c_placa']], ['Pagamento', ['c_total_do_frete']]]);
+    expect(definicao.rascunho.campos.find((c) => c.id === 'c_total_do_frete')).toMatchObject({ tipo: 'formula', grandeza: 'dinheiro', visivel_se: { campo: 'c_pago', op: 'igual', valor: true } });
+  });
+
   it('testar cria a versão 1 dos dois; publicar para todos com receita simulada é recusado antes de chamar o servidor', async () => {
     await abrirTela(`/makstudio?definicao=${id}`);
     await clicar(await screen.findByRole('button', { name: 'Testar' }));
