@@ -21,7 +21,7 @@ const frase = (m) => `${m.charAt(0).toUpperCase()}${m.slice(1)}.`.replace(/\.\.$
 /**
  * D-PROD-749 — a mesa de quem cria campos num cadastro que já existe. Tem a forma da mesa dos módulos no que as abas usam
  * (`modulo`, `mudar`, `conjunto`), mas sem conversa nem proposta: cada mudança já fica guardada no rascunho.
- * @param {{ cadastro: { alvo: string, pagina: string, nome: string }, linha: LinhaDoStudio|null, modulos: ReadonlyArray<{ id: string, nome: string, publicado: boolean }>, empresaId: string|null, aoGuardar: (id: string) => void }} o
+ * @param {{ cadastro: { alvo: string, pagina: string, nome: string }, linha: LinhaDoStudio|null, modulos: ReadonlyArray<{ id: string, nome: string, publicado: boolean, paraTodos?: boolean }>, empresaId: string|null, aoGuardar: (id: string) => void }} o
  *   `linha`: a que existe; `null` = nasce com o primeiro campo
  */
 export function useMesaDaExtensao({ cadastro, linha, modulos, empresaId, aoGuardar }) {
@@ -34,7 +34,7 @@ export function useMesaDaExtensao({ cadastro, linha, modulos, empresaId, aoGuard
   const peca = conjunto?.pecas[0] ?? null;
   const documento = useMemo(() => peca?.definicao.rascunho ?? extensaoVazia(cadastro.nome, cadastro.alvo), [peca, cadastro]);
   const modulo = useMemo(() => moduloDaExtensao(documento), [documento]);
-  const mapa = useMemo(() => new Map(modulos.map((m) => [m.id, { nome: m.nome, publicado: m.publicado }])), [modulos]);
+  const mapa = useMemo(() => new Map(modulos.map((m) => [m.id, { nome: m.nome, publicado: m.publicado, paraTodos: m.paraTodos }])), [modulos]);
   const { naVez, guardando } = useFilaDeGravacao();
   /** Quem saiu enquanto gravava não é trazido de volta. */
   const aqui = useRef(true);

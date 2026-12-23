@@ -7,7 +7,7 @@ import { Nota } from "./PecasDoStudio";
 import { novaListaDeItens } from "@/domain/makStudio/listaDeItens";
 import { campoComONome } from "@/domain/makStudio/montagem";
 import { t } from "@/lib/i18n";
-import { LIMITES } from "../../../compartilhado/makStudio/constantes.js";
+import { LIMITES, semAcento } from "../../../compartilhado/makStudio/constantes.js";
 
 /**
  * Uma lista de itens nova: o nome dela e o que cada item tem. O tipo de cada campo nasce do nome, e se ajusta depois.
@@ -21,9 +21,12 @@ export default function JanelaDaLista({ def, secoes, salvar, aoFechar }) {
   const enviar = async (/** @type {React.FormEvent} */ e) => {
     e.preventDefault();
     const outro = f.rotulo.trim() ? campoComONome(def, f.rotulo) : null;
-    const quantos = f.nomes.split("\n").filter((x) => x.trim()).length;
+    const nomes = [...new Set(f.nomes.split("\n").map((x) => x.trim()).filter(Boolean))];
+    const quantos = nomes.length;
+    const repetido = nomes.find((x, i) => nomes.findIndex((y) => semAcento(y) === semAcento(x)) !== i);
     const falta = !f.rotulo.trim() ? t("studio.digaONomeDaLista", "Diga o nome da lista.") : outro ? t("studio.jaExisteOCampo", "Já existe o campo \"{{campo}}\". Dê outro nome.", { campo: outro.rotulo })
-      : !quantos ? t("studio.escrevaOsCamposDoItem", "Escreva pelo menos um campo do item.") : quantos > LIMITES.camposNaLinha ? t("studio.camposDemaisNoItem", "Cada item aceita até {{quantos}} campos.", { quantos: LIMITES.camposNaLinha }) : "";
+      : !quantos ? t("studio.escrevaOsCamposDoItem", "Escreva pelo menos um campo do item.") : quantos > LIMITES.camposNaLinha ? t("studio.camposDemaisNoItem", "Cada item aceita até {{quantos}} campos.", { quantos: LIMITES.camposNaLinha })
+        : repetido ? t("studio.jaExisteOCampo", "Já existe o campo \"{{campo}}\". Dê outro nome.", { campo: repetido }) : "";
     if (falta) { setErro(falta); return; }
     setSalvando(true);
     const problema = await salvar(novaListaDeItens(f));

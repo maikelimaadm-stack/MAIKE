@@ -11,7 +11,7 @@ import { ORDENS_DO_REGISTRO, operadoresDoFiltro } from './consulta.js';
 import { acoesDoModulo, campoDe, campoIndexado, camposVivos, etapasDe, serveDeCalendario, serveDeQuadro } from './definicao.js';
 import { contaDoCampo, motorDe } from './motor.js';
 import { prepararRegistro, textoDoValor, valoresIniciais } from './registro.js';
-import { campoAutomatico, casasDoCampo, tipoDe, unidadeDoCampo, vazio } from './tipos.js';
+import { campoAutomatico, campoCalculado, casasDoCampo, tipoDe, unidadeDoCampo, vazio } from './tipos.js';
 
 /** Base do tipo → controle que a tela usa. O sistema liga cada nome ao componente dele. */
 export const CONTROLES = Object.freeze({
@@ -59,7 +59,7 @@ const campoDaTela = (c, valor, { obrigatorio, editavel, erro, casas = casasDoCam
   const escolhidas = new Set(Array.isArray(valor) ? valor : [valor]);
   return {
     id: c.id, rotulo: c.rotulo, ajuda: c.ajuda ?? null, traducoes: c.traducoes ?? null, controle: CONTROLE_PROPRIO[tipo.id] ?? CONTROLES[/** @type {keyof typeof CONTROLES} */ (tipo.base)], tipo: c.tipo, largura: c.largura ?? null,
-    valor: valor ?? null, obrigatorio, editavel, calculado: tipo.id === 'formula' || tipo.id === 'totalizador',
+    valor: valor ?? null, obrigatorio, editavel, calculado: campoCalculado(c),
     erro,
     ...(tipo.base === 'numero' ? { casas, casas_a_vista: Number.isInteger(c.casas) || casas <= 2 ? casas : 0, unidade: unidadeDoCampo(c), minimo: c.minimo ?? null, maximo: c.maximo ?? null } : {}),
     ...(tipo.base === 'data' ? { minimo: c.minimo ?? null, maximo: c.maximo ?? null } : {}),
@@ -163,7 +163,12 @@ export const escolherCadastro = (def, campoId, opcao, valores) => {
       if (c.copiado_de?.vinculo === origem) copias[c.id] = escolhida?.dados?.[c.copiado_de.dado] ?? null;
       if (c.restrito_por?.vinculo !== origem || vazio(valores[c.id]) || Object.hasOwn(entrada, c.id)) continue;
       const aceitos = escolhida?.listas?.[c.restrito_por.lista];
-      if (!escolhida || (aceitos && !aceitos.includes(valores[c.id].id))) { entrada[c.id] = null; seguir(c.id, null); }
+      // De várias escolhas, ficam as que ainda servem.
+      const eram = [valores[c.id]].flat();
+      const ficam = escolhida ? eram.filter((x) => !aceitos || aceitos.includes(x?.id)) : [];
+      if (ficam.length === eram.length) continue;
+      entrada[c.id] = ficam.length ? ficam : null;
+      if (!ficam.length) seguir(c.id, null);
     }
   };
   seguir(campoId, opcao);

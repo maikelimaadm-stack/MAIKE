@@ -5,7 +5,7 @@
 import { t } from '@/lib/i18n';
 import { medidaDaConta } from './montagem';
 import { OPERACOES_DO_MODULO, aplicarNaDefinicao } from '../../../compartilhado/makStudio/alteracoes.js';
-import { novoIdDe } from '../../../compartilhado/makStudio/constantes.js';
+import { novoIdDe, semAcento } from '../../../compartilhado/makStudio/constantes.js';
 import { cabeNoItem, campoDe, camposVivos } from '../../../compartilhado/makStudio/definicao.js';
 import { CATALOGO_DO_MAIKE } from '../../../compartilhado/makStudio/hospedeiro/maike.js';
 import { comoNasce } from '../../../compartilhado/makStudio/simulado/palavras.js';
@@ -25,6 +25,8 @@ export const comoNasceNoItem = (nome) => {
   const serve = cabeNoItem(c.tipo) && !['opcao', 'opcoes'].includes(String(tipoDe(c.tipo)?.base)) && (c.tipo !== 'vinculo' || funcional(c.alvo));
   return serve ? c : { tipo: 'texto_curto' };
 };
+/** A opção escrita duas vezes, também com outra maiúscula ou sem acento. @param {string} opcoes uma por linha */
+export const opcaoRepetida = (opcoes) => { const l = linhas(opcoes); return l.find((x, i) => l.findIndex((y) => semAcento(y) === semAcento(x)) !== i); };
 const linhas = (/** @type {string} */ s) => [...new Set(s.split('\n').map((x) => x.trim()).filter(Boolean))];
 /** O código de um campo de item começa diferente do de um campo do módulo: os dois podem ter o mesmo nome. */
 const idDoItem = (/** @type {string} */ nome, /** @type {Iterable<string>} */ usados) => novoIdDe(nome, usados, 'i');

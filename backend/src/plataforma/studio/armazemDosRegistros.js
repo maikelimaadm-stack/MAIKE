@@ -5,6 +5,7 @@
  * tabela fechada e todo valor vai como parâmetro; nada do pedido vira texto de SQL. A lista anda pelo índice, com cursor
  * de posição, para a página 1.000 custar o mesmo que a primeira.
  */
+import { textoLimpo } from '../../../../compartilhado/makStudio/index.js';
 import { RecusaDoStudio } from '../../../../compartilhado/makStudio/servico/index.js';
 
 /** Quem grava com a hora de começo e só aparece depois de confirmar não pode escapar da próxima sincronização. */
@@ -33,7 +34,7 @@ const lerPosicao = (texto) => {
   if (!texto) return null;
   try {
     const p = JSON.parse(Buffer.from(texto, 'base64url').toString('utf8'));
-    if (Array.isArray(p) && p.length === 2 && p.every((x) => x === null || typeof x === 'string' || Number.isSafeInteger(x))) return /** @type {[any, any]} */ (p);
+    if (Array.isArray(p) && p.length === 2 && p.every((x) => x === null || (typeof x === 'string' ? textoLimpo(x) : Number.isInteger(x) && Math.abs(x) <= 2147483647))) return /** @type {[any, any]} */ (p);
   } catch { /* cai na recusa */ }
   return semPosicao();
 };

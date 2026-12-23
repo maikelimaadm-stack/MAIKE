@@ -39,10 +39,17 @@ export default function JanelaDoNome({ mesa, aoFechar }) {
     const noApp = { ...(app?.nome === def.nome && novo !== def.nome ? { nome: novo } : {}), ...(app && doApp !== (app.icone ?? "") ? { icone: doApp } : {}) };
     // O plural é do nome antigo, e o menu mostra o plural: sem ele, vale o nome novo.
     const plural = def.nome_plural !== undefined && novo !== def.nome ? { nome_plural: null } : {};
-    const problema = await mesa.mudarJuntos([
-      ["modulo", [{ op: "definir_dados", dados: { nome: novo, descricao: descricao.trim() || null, categoria, ...(icone ? { icone } : {}), ...plural } }]],
-      ...(Object.keys(noApp).length ? /** @type {const} */ ([["aplicativo", [{ op: "definir_dados", dados: noApp }]]]) : []),
+    // Só o que mudou: abrir e salvar não pode deixar o módulo publicado com mudança por testar.
+    const dados = {
+      ...(novo !== def.nome ? { nome: novo } : {}), ...(descricao.trim() !== (def.descricao ?? "") ? { descricao: descricao.trim() || null } : {}), ...(categoria !== (def.categoria ?? "outros") ? { categoria } : {}),
+      ...(icone !== (def.icone ?? "") ? { icone } : {}), ...plural,
+    };
+    const partes = /** @type {any[]} */ ([
+      ...(Object.keys(dados).length ? [["modulo", [{ op: "definir_dados", dados }]]] : []),
+      ...(Object.keys(noApp).length ? [["aplicativo", [{ op: "definir_dados", dados: noApp }]]] : []),
     ]);
+    if (!partes.length) { aoFechar(); return; }
+    const problema = await mesa.mudarJuntos(partes);
     if (problema) setErro(problema); else aoFechar();
   };
   return (

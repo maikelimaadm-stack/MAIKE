@@ -23,7 +23,8 @@ export const ESTADOS_DA_OPERACAO = Object.freeze({
 /**
  * @typedef {import('./servico/registros.js').Comando} Comando
  * @typedef {Omit<Comando, 'operation_id'> & { rotulo?: string, copias?: Record<string, any> } & Espera} EnvioGuardado
- * @typedef {{ _manual?: boolean, _so_wifi?: boolean, _fotos?: boolean, _depois_das_fotos?: string[] }} Espera o que é só daqui, e não vai ao servidor
+ * @typedef {{ _antes?: Record<string, any>, _manual?: boolean, _so_wifi?: boolean, _fotos?: boolean, _depois_das_fotos?: string[] }} Espera o que é só daqui, e não vai ao servidor
+ *   `_antes`: o registro como a pessoa o via ao mexer nele; a cópia daqui é um recorte (dias, só os meus) e pode não o ter
  *   `_manual`: só sobe quando a pessoa pede; `_so_wifi`: espera o Wi-Fi; `_fotos`: só as fotos de um registro que sobe antes; `_depois_das_fotos`: os envios de foto por que espera
  * @typedef {{ operationId: string, payload: any, estado: string, criado_em: string, tentado?: boolean, enviado_em?: string|null, resultado?: any, ultimo_erro?: { codigo: string, mensagem?: string }|null, enviando?: boolean }} ItemDaFila
  */
@@ -51,7 +52,7 @@ export const tipoDeEnvioDoStudio = ({ enviar, versaoAtual, registroAtual, paraTe
   rotulo: (/** @type {EnvioGuardado} */ p) => p.rotulo ?? '',
   enviar: async (/** @type {any} */ p, /** @type {{ operationId: string }} */ { operationId }) => {
     const comando = { ...p, operation_id: operationId };
-    for (const k of ['rotulo', 'copias', '_manual', '_so_wifi', '_fotos', '_depois_das_fotos']) delete comando[k];
+    for (const k of ['rotulo', 'copias', '_antes', '_manual', '_so_wifi', '_fotos', '_depois_das_fotos']) delete comando[k];
     if (p._fotos) {
       const r = await registroAtual?.(p);
       // Sem código, o motor tenta de novo antes de pedir atenção: o registro ainda pode estar a caminho.
@@ -137,6 +138,8 @@ const comAsFotosQueEsperam = (def, antes, i, grupos) => {
 
 /** O que se digitou, sem o que é de um campo que esta pessoa não vê: num aparelho dividido, pode ter sido outra. @param {any} def @param {Record<string, any>|undefined} valores @param {any} grupos */
 const soOQueVe = (def, valores, grupos) => Object.fromEntries(Object.entries(valores ?? {}).filter(([id]) => podeVerCampo(campoDe(def, id) ?? {}, grupos)));
+/** O registro que a cópia daqui não tem, como estava ao ser mexido. O que o servidor diz que não existe não volta. @param {any} def @param {ItemDaFila} i @param {any} grupos */
+const deAntes = (def, i, grupos) => (i.payload._antes && i.ultimo_erro?.codigo !== 'nao_encontrado' ? { ...i.payload._antes, valores: soOQueVe(def, i.payload._antes.valores, grupos) } : undefined);
 
 /**
  * A lista como a pessoa espera ver: o que veio do servidor mais o que ela fez aqui e ainda não subiu. Não altera nada
@@ -153,7 +156,7 @@ export const comOsDoAparelho = (def, doServidor, itens, ctx) => {
   // As fotos vão depois do registro, mesmo guardadas antes dele.
   for (const i of [...itens.filter((x) => !soFotos(x)), ...itens.filter(soFotos)]) {
     const c = i.payload;
-    const antes = porId.get(c.registro_id);
+    const antes = porId.get(c.registro_id) ?? (i.estado === 'enviado' || soFotos(i) ? undefined : deAntes(def, i, ctx.grupos ?? null));
     if (soFotos(i) && i.estado !== 'enviado') { if (antes) porId.set(c.registro_id, comAsFotosQueEsperam(def, antes, i, ctx.grupos ?? null)); continue; }
     const estado = estadoDaOperacao(i, { online: ctx.online });
     if (i.estado === 'enviado') {

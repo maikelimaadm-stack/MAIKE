@@ -8,13 +8,14 @@
 
 import { decimal } from '../../plataforma/index.js';
 import { podeVerCampo, valoresVisiveis } from '../acesso.js';
-import { LIMITES, iguais } from '../constantes.js';
+import { LIMITES, cortar, iguais, textoLimpo } from '../constantes.js';
 import { prepararConsulta } from '../consulta.js';
 import { campoDe, camposVivos, etapasDe, politicaOffline } from '../definicao.js';
 import { etapaDoRegistro, passarDeEtapa } from '../etapas.js';
 import { EVENTOS_DO_STUDIO } from '../fonte.js';
 import { camposDeFoto, semAsQueVem } from '../fotosDepois.js';
-import { assinaturaDoIndice, buscaDoRegistro, comEtapa, comRetirados, etapaSoPassando, foraDaRegra, indiceDoRegistro, mudancasSemPermissao, pedidosDeIntegracao, prepararRegistro, tituloDoRegistro } from '../registro.js';
+import { motorDe } from '../motor.js';
+import { assinaturaDoIndice, avisoServe, buscaDoRegistro, comEtapa, comRetirados, etapaSoPassando, foraDaRegra, indiceDoRegistro, mudancasSemPermissao, pedidosDeIntegracao, prepararRegistro, tituloDoRegistro } from '../registro.js';
 import { PERMISSAO_DA_ACAO, SITUACOES_DA_ACAO } from '../tela.js';
 import { campoAutomatico, lerValor, tipoDe, vazio } from '../tipos.js';
 import { TIPO_EXTENSAO } from '../extensao.js';
@@ -273,7 +274,8 @@ export const criarServicoDeRegistros = (porta) => {
       const { repetido, resposta } = await a.umaVezSo('studio.registro', operation_id, conteudo, () => fazer(acesso, c, a));
       const { atual, grupos } = await abrir(acesso, a, c.modulo_id, c.empresa_id, c.ambiente, 'visualizar');
       const r = /** @type {LinhaDoRegistro} */ (await a.lerRegistro(resposta.registro_id));
-      return { registro: paraFora(atual.documento, r, grupos), versao: resposta.versao, avisos: resposta.avisos, repetido };
+      // Quem reenvia pode ver menos do que quem fez: cada um recebe só os avisos que são dele.
+      return { registro: paraFora(atual.documento, r, grupos), versao: resposta.versao, avisos: repetido ? resposta.avisos.filter((/** @type {any} */ x) => avisoParaQuem(atual.documento, x, grupos)) : resposta.avisos, repetido };
     }),
 
     /** Uma página da lista; `com_totais` soma o filtro inteiro, não só a página. @param {any} quem @param {Onde & import('../consulta.js').PedidoDeConsulta & { limite?: number, cursor?: string|null }} p */
@@ -295,7 +297,8 @@ export const criarServicoDeRegistros = (porta) => {
     ler: (quem, p) => porta.transacao(quem, async (a, acesso) => {
       const { atual, grupos } = await abrir(acesso, a, p.modulo_id, p.empresa_id, p.ambiente, 'visualizar');
       const linha = await lerVivo(a, p);
-      const veTudo = camposVivos(atual.documento).every((x) => podeVerCampo(x, grupos));
+      // O pedido guardado cita também o campo que foi retirado depois: a restrição dele continua valendo enquanto o registro tem o valor.
+      const veTudo = atual.documento.campos.every((/** @type {any} */ x) => podeVerCampo(x, grupos) || (x.aposentado === true && vazio(linha.valores[x.id])));
       const autor = await a.lerCadastro('usuario', linha.criado_por, p.empresa_id, { so_nome: true });
       return { registro: paraFora(atual.documento, linha, grupos), lancado_por: autor?.rotulo ?? null, efeitos: veTudo ? await a.efeitosDoRegistro(linha.id) : [] };
     }),
@@ -423,6 +426,13 @@ const exigirPedidoInteiro = (doc, decl, p, deVerdade) => {
   if (decl.maximo_de_itens && itens.length > decl.maximo_de_itens) throw new RecusaDoStudio('integracao_com_itens_demais', `"${decl.nome}" aceita até ${decl.maximo_de_itens} itens por vez, e "${lista?.rotulo}" tem ${itens.length}; divida em mais de um registro`);
 };
 
+/** O aviso guardado no recibo serve para quem o lê agora? O de uma regra segue os campos dela; os outros, o campo que citam. @param {any} def @param {any} aviso @param {import('../acesso.js').GruposDaPessoa} grupos */
+const avisoParaQuem = (def, aviso, grupos) => {
+  if (grupos === null) return true;
+  if (!String(aviso.codigo).startsWith('regra:')) return podeVerCampo(campoDe(def, aviso.campo) ?? {}, grupos);
+  const regra = (def.regras ?? []).find((/** @type {any} */ r) => `regra:${r.id}` === aviso.codigo);
+  return Boolean(regra) && avisoServe(def, motorDe(camposVivos(def)), regra.quando, grupos);
+};
 /** @param {Armazem} a @param {Onde & { registro_id: string }} p */
 const lerVivo = async (a, p) => {
   const r = await a.lerRegistro(p.registro_id);
@@ -450,7 +460,8 @@ const tipoDoConteudo = (conteudo) => {
 };
 /** @param {unknown} motivo */
 const exigirMotivo = (motivo) => {
-  const m = String(motivo ?? '').trim().slice(0, 300);
+  const m = cortar(String(motivo ?? '').trim(), 300);
+  if (!textoLimpo(m)) throw new RecusaDoStudio('motivo_invalido', 'o motivo tem um caractere que não é aceito');
   if (!m) throw new RecusaDoStudio('falta_motivo', 'escreva o motivo');
   return m;
 };

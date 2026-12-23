@@ -77,6 +77,9 @@ export const passarDeEtapa = (def, registro, para, { acoes, ...ctx }) => {
   // Enquanto o registro está aberto, a conta que depende da etapa acompanha; confirmado, nada além da etapa muda.
   if (SITUACOES_DA_ACAO.alterar.includes(registro.situacao)) {
     const r = prepararRegistro(def, {}, { ...ctx, grupos: null, anteriores: valores, copias: {} });
+    // A conta que tinha valor e deixa de fechar não se perde em silêncio.
+    const semConta = r.erros.find((f) => f.codigo === 'conta' && f.campo && !vazio(registro.valores[f.campo]));
+    if (semConta) return nao('registro_invalido', semConta.mensagem, { erros: [semConta] });
     for (const c of campos) if (contaDoCampo(c) && c.oculto !== true) valores[c.id] = r.valores[c.id];
   }
   /** @type {import('./registro.js').Falha[]} */ const avisos = [];
@@ -86,7 +89,7 @@ export const passarDeEtapa = (def, registro, para, { acoes, ...ctx }) => {
   for (const c of campos) {
     if (campoAutomatico(c) || c.copiado_de || c.visivel === false || c.oculto === true || !podeVerCampo(c, grupos) || !vazio(valores[c.id]) || !cobra(c, valores) || cobra(c, antes)) continue;
     const jaAparecia = c.visivel_se === undefined || motor.vale(c.visivel_se, antes);
-    (jaAparecia && c.somente_leitura !== true && SITUACOES_DA_ACAO.alterar.includes(registro.situacao) ? faltam : avisos).push({ campo: c.id, codigo: 'obrigatorio', mensagem: `${c.rotulo} é obrigatório` });
+    (jaAparecia && c.somente_leitura !== true && podeEditarCampo(c, grupos) && SITUACOES_DA_ACAO.alterar.includes(registro.situacao) ? faltam : avisos).push({ campo: c.id, codigo: 'obrigatorio', mensagem: `${c.rotulo} é obrigatório` });
   }
   if (faltam.length) return nao('registro_invalido', faltam[0].mensagem, { erros: faltam });
   for (const regra of def.regras ?? []) {
