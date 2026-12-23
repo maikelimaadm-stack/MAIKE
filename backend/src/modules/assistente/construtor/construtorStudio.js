@@ -1,6 +1,7 @@
 /**
- * MAK IA — o módulo e o aplicativo do MAK Studio na conversa (D-PROD-762). A peça é do Studio, pura; aqui entra o que é do
- * MAIKE: o catálogo do hospedeiro, as telas que a pessoa abre, o que já foi criado, e o jeito de escrever de cada lado.
+ * MAK IA — o módulo, o aplicativo (D-PROD-762) e os campos novos num cadastro que já existe (D-PROD-780) na conversa. A
+ * peça é do Studio, pura; aqui entra o que é do MAIKE: o catálogo do hospedeiro, as telas que a pessoa abre, o que já foi
+ * criado, e o jeito de escrever de cada lado.
  *
  * O que sai daqui é sempre RASCUNHO: criar grava o documento conferido, mudar grava a lista de alterações, pelas mesmas
  * rotas da tela. Ligar para teste é outro cartão; liberar para todos é só na tela.
@@ -11,10 +12,12 @@
 
 import { TELAS, telaPermite } from '../../../shared/auth/autorizacaoTela.js';
 import {
-  CATEGORIAS, CONSTRUTOR_DO_APLICATIVO, CONSTRUTOR_DO_MODULO, camposVivos, compararVersoes, ehObjeto, iguais, novoIdDe, semAcento, tipoDe, unidadeDoCampo,
+  CATEGORIAS, CONSTRUTOR_DO_APLICATIVO, CONSTRUTOR_DO_MODULO, TIPOS_DA_EXTENSAO, TIPO_EXTENSAO, cadastrosExtensiveis, camposVivos, compararExtensoes, compararVersoes, ehObjeto, extensaoVazia, iguais, novoIdDe, semAcento, tipoDe, unidadeDoCampo,
 } from '../../../../../compartilhado/makStudio/index.js';
 import { CATALOGO_DO_MAIKE } from '../../../../../compartilhado/makStudio/hospedeiro/maike.js';
 import { condicaoEmPalavras } from '../../../../../compartilhado/plataforma/palavras.js';
+import { efeitoDeVerdade } from '../../../plataforma/porta/efeitosDoStudio.js';
+import { contaEmPalavras } from './contaEmPalavras.js';
 import { ligarConstrutor, mudancasDoResumo } from './contratoConstrutor.js';
 
 /** @typedef {import('./contratoConstrutor.js').Linha} Linha */
@@ -23,8 +26,10 @@ const ABRIR = 'studio.definicao.abrir';
 
 /** O que a peça do Studio precisa saber desta pessoa. @param {import('./contratoConstrutor.js').ContextoDoConstrutor} ctx */
 const contexto = async ({ autorizacao, id, ler }) => {
-  const existem = ((await ler?.(LISTAR))?.definicoes ?? []).filter((/** @type {any} */ d) => d.situacao !== 'arquivado');
+  const todas = (await ler?.(LISTAR))?.definicoes ?? [];
+  const existem = todas.filter((/** @type {any} */ d) => d.situacao !== 'arquivado');
   return {
+    extensoes: todas.filter((/** @type {any} */ d) => d.tipo === TIPO_EXTENSAO),
     catalogo: CATALOGO_DO_MAIKE,
     hoje: new Date().toISOString().slice(0, 10),
     proprioId: id ?? undefined,
@@ -37,7 +42,7 @@ const contexto = async ({ autorizacao, id, ler }) => {
 // ─── o jeito de escrever da IA ───────────────────────────────────────────────
 
 /** Número escrito como número numa conta ou condição: a definição guarda texto. @param {any} v @returns {any} */
-const numerosComoTexto = (v) => (Array.isArray(v) ? v.map(numerosComoTexto)
+export const numerosComoTexto = (v) => (Array.isArray(v) ? v.map(numerosComoTexto)
   : ehObjeto(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'valor' && !ehObjeto(x) ? (Array.isArray(x) ? x.map(comoTexto) : comoTexto(x)) : numerosComoTexto(x)])) : v);
 const comoTexto = (/** @type {any} */ v) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : v);
 /** @param {any} opcoes */
@@ -73,6 +78,10 @@ const acertarCampo = (campo) => {
   }
   return c;
 };
+const EXTENSIVEIS = cadastrosExtensiveis(CATALOGO_DO_MAIKE);
+const semPlural = (/** @type {any} */ v) => semAcento(String(v ?? '')).replace(/s\b/g, '').trim();
+/** "Produtos", "máquinas", "depósito": o código do cadastro, quando não deixa dúvida. @param {any} v */
+const cadastroCitado = (v) => EXTENSIVEIS.find((c) => c.id === v || semPlural(c.nome) === semPlural(v) || semPlural(c.nome).split(/, | ou /).includes(semPlural(v)))?.id ?? v;
 /** Cada alteração leva os dados numa caixa (`campo`, `dados`, `item`); a IA às vezes os escreve soltos ao lado do `op`. */
 const CAIXA = Object.freeze({ definir_dados: 'dados', adicionar_campo: 'campo', definir_regra: 'item', definir_integracao: 'item', definir_grupo: 'item', definir_item: 'item', definir_acao_rapida: 'item', definir_fluxo: 'fluxo', definir_offline: 'offline', definir_telas: 'telas' });
 const FORA_DA_CAIXA = new Set(['op', 'antes_de', 'secao']);
@@ -92,6 +101,7 @@ const normalizar = (alteracoes) => alteracoes.map((bruta) => {
   if ((a.op === 'definir_regra' || a.op === 'definir_integracao') && ehObjeto(a.item)) a.item = { ...a.item, ...(a.item.quando === undefined ? {} : { quando: numerosComoTexto(a.item.quando) }) };
   if (a.op === 'definir_fluxo') a.fluxo = numerosComoTexto(a.fluxo);
   if (a.op === 'adicionar_opcao' && typeof a.opcao === 'string') a.opcao = { rotulo: a.opcao };
+  if (a.op === 'definir_cadastro') a.cadastro = cadastroCitado(a.cadastro ?? a.alvo);
   return a;
 });
 
@@ -105,6 +115,13 @@ const quando = (condicao, campos) => {
   const frase = condicaoEmPalavras(condicao, /** @type {any} */ (vistos.map((c) => ({ id: c.id, nome: c.rotulo, tipo: c.tipo }))));
   return frase.replace(/\b[a-z][a-z0-9_]+\b/g, (p) => opcoes.get(p) ?? p);
 };
+const TOTAIS = Object.freeze({ soma: 'soma de', media: 'média de', minimo: 'o menor', maximo: 'o maior' });
+/** @param {any} total @param {any[]} campos */
+const totalEmPalavras = (total, campos) => {
+  const itens = campos.find((c) => c?.id === total.itens);
+  const de = itens?.campos?.find((/** @type {any} */ c) => c.id === total.campo)?.rotulo;
+  return `${de ? `${/** @type {any} */ (TOTAIS)[total.operacao] ?? total.operacao} ${de}` : 'quantos itens'} em ${itens?.rotulo ?? 'itens'}`;
+};
 /** O campo inteiro numa linha: tipo, o que aceita e quando aparece. @param {any} c @param {any[]} campos @returns {string} */
 const campoEmPalavras = (c, campos) => {
   const opcoes = (c.opcoes ?? []).filter((/** @type {any} */ o) => o?.inativa !== true).map((/** @type {any} */ o) => o?.rotulo).join(', ');
@@ -115,6 +132,8 @@ const campoEmPalavras = (c, campos) => {
     alvo ? `escolhido em ${alvo}${c.multiplo ? ', um ou mais' : ''}` : tipoDe(c.tipo)?.nome ?? c.tipo,
     unidade && c.tipo !== 'monetario' ? `em ${unidade}` : '',
     opcoes,
+    c.formula ? contaEmPalavras(c.formula, (id) => campos.find((x) => x?.id === id)?.rotulo ?? id, (se) => quando(se, campos)) : '',
+    c.total ? totalEmPalavras(c.total, campos) : '',
     Array.isArray(c.campos) ? c.campos.filter((/** @type {any} */ f) => f?.aposentado !== true).map((/** @type {any} */ f) => f.rotulo).join(', ') : '',
     c.obrigatorio ? 'obrigatório' : c.obrigatorio_se ? `obrigatório se ${quando(c.obrigatorio_se, campos)}` : '',
     padrao ? `já vem com: ${padrao}` : '',
@@ -123,7 +142,12 @@ const campoEmPalavras = (c, campos) => {
     c.somente_leitura ? 'só leitura' : '', c.grupo_acesso ? 'só para quem tem acesso' : '',
   ].filter(Boolean).join('; ');
 };
-const nomeDaIntegracao = (/** @type {string} */ tipo) => /** @type {any} */ (CATALOGO_DO_MAIKE.integracoes)[tipo]?.nome ?? tipo;
+/** A ligação com outro módulo: o que ela faz hoje de verdade, e de que campo sai cada informação. @param {any} x @param {(id: string) => string} nome */
+const ligacaoEmPalavras = (x, nome) => {
+  const i = /** @type {any} */ (CATALOGO_DO_MAIKE.integracoes)[x.tipo];
+  const de = Object.entries(ehObjeto(x.liga) ? x.liga : {}).map(([k, v]) => `${i?.parametros[k]?.nome ?? k}: ${/** @type {any} */ (v)?.campo ? nome(/** @type {any} */ (v).campo) : String(/** @type {any} */ (v)?.valor ?? v)}`).join(', ');
+  return `${i?.nome ?? x.tipo}: ${efeitoDeVerdade(x.tipo) ? 'deixa pronto, e só entra lá quando uma pessoa confirmar' : 'só simulado, não lança de verdade'}${de ? ` (${de})` : ''}`;
+};
 
 /** O que não é campo. @param {any} d @returns {Linha[]} */
 const partesDoModulo = (d) => {
@@ -137,7 +161,7 @@ const partesDoModulo = (d) => {
     ...(d.descricao ? [{ rotulo: 'Descrição', valor: String(d.descricao) }] : []),
     ...(d.fluxo?.confirmacao ? [{ rotulo: 'Confirmação', valor: aprovacao ? `com aprovação${aprovacao.quando ? ` quando ${quando(aprovacao.quando, vivos)}` : ''}` : 'sem aprovação' }] : []),
     ...(d.regras ?? []).map((/** @type {any} */ r, /** @type {number} */ i) => ({ rotulo: `Regra ${i + 1}`, valor: `${r.entao === 'recusar' ? 'não deixa gravar' : 'avisa'} quando ${quando(r.quando, vivos)}: ${r.mensagem}` })),
-    ...(d.integracoes ?? []).map((/** @type {any} */ x, /** @type {number} */ i) => ({ rotulo: `Ligação ${i + 1}`, valor: `${nomeDaIntegracao(x.tipo)}: só simulado, não lança de verdade` })),
+    ...(d.integracoes ?? []).map((/** @type {any} */ x, /** @type {number} */ i) => ({ rotulo: `Ligação ${i + 1}`, valor: ligacaoEmPalavras(x, nome) })),
     ...(Array.isArray(secoes) && secoes.length ? [{ rotulo: 'Partes do formulário', valor: secoes.map((/** @type {any} */ s) => s.rotulo || 'sem nome').join(', ') }] : []),
     ...(Array.isArray(colunas) && colunas.length ? [{ rotulo: 'Colunas da lista', valor: colunas.map((/** @type {any} */ c) => nome(c.campo)).join(', ') }] : []),
     ...(d.titulo?.length ? [{ rotulo: 'Nome de cada lançamento', valor: d.titulo.map(nome).join(' · ') }] : []),
@@ -154,7 +178,7 @@ const resumirModulo = (d) => [
 const JA_NO_CARTAO = Object.freeze({ nome: 'Nome', descricao: 'Descrição', titulo: 'Nome de cada lançamento', regras: 'Regra', integracoes: 'Ligação', fluxo: 'Confirmação', offline: 'Sem internet' });
 
 /** Campo por campo, pelo id: trocar o nome de um campo não parece tirar um e pôr outro. @param {any} antes @param {any} depois @returns {Linha[]} */
-const mudancasDoModulo = (antes, depois) => {
+const mudancasDosCampos = (antes, depois) => {
   const velhos = new Map(camposVivos(antes).map((c) => [c.id, c]));
   const novos = new Set(camposVivos(depois).map((c) => c.id));
   /** @type {Linha[]} */
@@ -169,11 +193,15 @@ const mudancasDoModulo = (antes, depois) => {
     else if (a.rotulo === c.rotulo && !iguais(a, c)) campos.push({ rotulo: c.rotulo, valor: 'muda só na aparência ou no preenchimento' });
   }
   for (const a of velhos.values()) if (!novos.has(a.id)) campos.push({ rotulo: a.rotulo, valor: 'sai do formulário; o que já foi lançado continua guardado' });
+  return campos;
+};
+/** @param {any} antes @param {any} depois @returns {Linha[]} */
+const mudancasDoModulo = (antes, depois) => {
   const partes = mudancasDoResumo([{ rotulo: 'Nome', valor: String(antes.nome ?? '') }, ...partesDoModulo(antes)], [{ rotulo: 'Nome', valor: String(depois.nome ?? '') }, ...partesDoModulo(depois)]);
   const mostrou = (/** @type {string} */ codigo) => Object.hasOwn(JA_NO_CARTAO, codigo) && partes.some((l) => l.rotulo.startsWith(/** @type {any} */ (JA_NO_CARTAO)[codigo]));
   // O que não tem linha própria aparece pelo nome: nada muda sem a pessoa ver.
   const resto = compararVersoes(antes, depois).filter((m) => m.campo === null && !mostrou(m.codigo)).map((m) => ({ rotulo: 'Também', valor: m.mensagem }));
-  return [...campos, ...partes, ...resto];
+  return [...mudancasDosCampos(antes, depois), ...partes, ...resto];
 };
 
 // ─── a conferência e o vocabulário ───────────────────────────────────────────
@@ -181,7 +209,7 @@ const mudancasDoModulo = (antes, depois) => {
 /** Só isto pode esperar: o módulo relacionado existe e ainda não foi ligado. O resto trava já, para o rascunho nascer pronto para o teste. */
 const PODE_ESPERAR = new Set(['alvo_nao_publicado', 'modulo_nao_publicado']);
 /** @param {any} peca */
-const conferirCom = (peca) => (/** @type {any} */ d, /** @type {any} */ ctx) => {
+export const conferirCom = (peca) => (/** @type {any} */ d, /** @type {any} */ ctx) => {
   /** @type {import('./contratoConstrutor.js').Problema[]} */
   const problemas = peca.conferir(d, ctx).problemas.map((/** @type {any} */ p) => ({ ...p, impede: PODE_ESPERAR.has(p.codigo) ? 'publicacao' : 'rascunho' }));
   const mesmo = ctx.existem.find((/** @type {any} */ x) => x.tipo === d.tipo && x.id !== ctx.proprioId && semAcento(x.nome) === semAcento(d.nome));
@@ -208,14 +236,16 @@ const EXEMPLO = Object.freeze([
   { op: 'adicionar_campo', campo: { tipo: 'texto_longo', rotulo: 'Qual o problema', visivel_se: { campo: 'c_motivo', op: 'igual', valor: 'o_problema' } } },
   { op: 'definir_titulo', campos: ['c_data', 'c_area_ou_pasto'] },
 ]);
+const NAO_PUBLICA = 'Liberar para toda a equipe pela conversa: só na tela do MAK Studio, depois de conferir.';
 /** O que a pessoa costuma pedir e o Studio ainda não faz, com o que oferecer no lugar. */
-const NAO_DA = Object.freeze([
+const naoDa = () => [
   'Aparecer desenhado no Mapa Geral ou ser lançado tocando no mapa: ainda não dá. Ofereça o controle fora do mapa, com o campo Área ou pasto e, se servir, a Posição GPS de onde a pessoa está.',
-  'Dar baixa no estoque, gerar conta no financeiro ou abrir tarefa de verdade: ainda não dá, só simulado. Não ponha essas ligações sem a pessoa pedir; se pedir, diga que fica só simulado.',
+  ...Object.entries(CATALOGO_DO_MAIKE.integracoes).filter(([t]) => !efeitoDeVerdade(t)).length
+    ? [`${Object.entries(CATALOGO_DO_MAIKE.integracoes).filter(([t]) => !efeitoDeVerdade(t)).map(([, i]) => i.nome).join('; ')}: ainda não dá de verdade, só simulado. Não ponha sem a pessoa pedir; se pedir, diga que fica simulado e que assim o módulo só abre em teste.`] : [],
   'Mandar mensagem, imprimir, assinar na tela, ler QR ou código de barras, anexar PDF: ainda não dá.',
-  'Pôr campo novo numa tela que já existe no MAIKE (Produtos, Abastecimento…): ainda não dá; dá para criar um controle novo ligado ao cadastro.',
-  'Liberar para toda a equipe pela conversa: só na tela do MAK Studio, depois de testar.',
-]);
+  `Campo novo numa tela que já existe: dá em ${EXTENSIVEIS.map((c) => c.nome).join(', ')}, pelo tipo ${TIPO_EXTENSAO}. Nas outras (Lotes, Abastecimento, Atividades, Áreas) ainda não; ofereça um controle novo ligado ao cadastro.`,
+  NAO_PUBLICA,
+];
 /** A definição guardada, só com o que se cita ao mudar. @param {any} d */
 const atualDoModulo = (d) => ({
   nome: d.nome,
@@ -226,31 +256,32 @@ const atualDoModulo = (d) => ({
 const vocabularioCom = (peca, modulo) => (/** @type {any} */ ctx) => {
   const v = peca.vocabulario(ctx);
   const jaExistem = ctx.existem.filter((/** @type {any} */ d) => d.tipo === peca.tipo).slice(0, 60).map((/** @type {any} */ d) => ({ id: d.id, nome: d.nome, situacao: d.situacao }));
-  if (!modulo) return { modulos: [...ctx.modulos].map(([id, m]) => ({ id, nome: m.nome, publicado: m.publicado })), telas: v.telas, ja_existem: jaExistem, nao_da: NAO_DA.slice(-1) };
+  if (!modulo) return { modulos: [...ctx.modulos].map(([id, m]) => ({ id, nome: m.nome, publicado: m.publicado })), telas: v.telas, ja_existem: jaExistem, nao_da: [NAO_PUBLICA] };
   return {
     como_escrever: COMO_ESCREVER,
     exemplo: EXEMPLO,
     tipos: Object.fromEntries(v.tipos.map((/** @type {any} */ t) => [t.id, t.nome])),
     categorias: Object.keys(CATEGORIAS),
     cadastros: v.cadastros.map((/** @type {any} */ c) => ({ alvo: c.id, nome: c.nome, ...(c.dados.length ? { dados: c.dados } : {}) })),
-    ligacoes_simuladas: v.integracoes.map((/** @type {any} */ i) => ({ tipo: i.id, nome: i.nome, liga: Object.keys(i.parametros) })),
+    ligacoes: v.integracoes.map((/** @type {any} */ i) => ({ tipo: i.id, nome: i.nome, vale: efeitoDeVerdade(i.id) ? 'deixa pronto para uma pessoa confirmar; pede fluxo com confirmacao: true' : 'só simulado', liga: Object.entries(i.parametros).map(([k, x]) => (/** @type {any} */ (x).obrigatorio ? `${k}*` : k)) })),
     ja_existem: jaExistem,
-    nao_da: NAO_DA,
+    nao_da: naoDa(),
   };
 };
 
-/** Quem grava por alterações: a versão que foi lida e tudo o que muda desde ela. */
-const gravacao = Object.freeze({
+/** Quem grava pelas rotas das definições: a versão que foi lida e tudo o que muda desde ela. Um id de outro tipo não serve. @param {string} tipo */
+export const gravacaoDe = (tipo) => ({
   operacoes: { criar: 'studio.definicao.criar', alterar: 'studio.definicao.alterar' },
-  consulta: { operacao: ABRIR, achar: (/** @type {any} */ corpo) => (corpo?.definicao ? corpo : null) },
+  consulta: { operacao: ABRIR, achar: (/** @type {any} */ corpo) => (corpo?.definicao?.tipo === tipo ? corpo : null) },
+  meu: (/** @type {any} */ corpo) => corpo?.documento?.tipo === tipo,
   deRegistro: (/** @type {any} */ r) => r.definicao.rascunho,
   corpo: (/** @type {any} */ d, /** @type {any} */ { registro, alteracoes }) => (registro ? { versao: registro.definicao.versao, alteracoes } : { documento: d }),
 });
-/** @param {any} peca */
-const comum = (peca) => {
+/** @param {any} peca @param {(ctx: any) => any} lerContexto */
+export const comum = (peca, lerContexto = contexto) => {
   const aplicar = (/** @type {any} */ d, /** @type {any[]} */ alteracoes, /** @type {any} */ registro) => peca.aplicar(d, alteracoes, { publicados: registro?.publicados ?? [] });
   return {
-    contexto, normalizar, aplicar, ...gravacao,
+    contexto: lerContexto, normalizar, aplicar, ...gravacaoDe(peca.tipo),
     /** A proposta que espera: o documento novo, ou o guardado com o que ela muda. @param {any} corpo @param {any} registro */
     deCorpo: (/** @type {any} */ corpo, /** @type {any} */ registro) => {
       if (corpo.documento) return corpo.documento;
@@ -268,7 +299,9 @@ const resumirAplicativo = (d, { modulos }) => {
     ...CONSTRUTOR_DO_APLICATIVO.resumir(d).filter((l) => !['Módulo', 'Tela'].includes(l.rotulo)),
   ].sort((a, b) => Number(b.rotulo === 'Nome') - Number(a.rotulo === 'Nome'));
 };
-const COMO_FICA = Object.freeze({ rotulo: 'Como fica', valor: 'rascunho no MAK Studio: ninguém da equipe vê até você testar e publicar' });
+/** @param {string} valor @returns {Linha} */
+export const comoFica = (valor) => ({ rotulo: 'Como fica', valor });
+const COMO_FICA = comoFica('rascunho no MAK Studio: ninguém da equipe vê até você testar e publicar');
 /** @param {any} peca */
 const simularCom = (peca) => (/** @type {any} */ d, /** @type {any} */ ctx) => {
   /** @type {Linha[]} */
@@ -298,4 +331,60 @@ export const CONSTRUTOR_APLICATIVO = ligarConstrutor(APLICATIVO, {
     const linhas = mudancasDoResumo(resumirAplicativo(antes, c), resumirAplicativo(depois, c));
     return [...linhas, ...compararVersoes(antes, depois).filter((m) => m.codigo !== 'nome').map((m) => ({ rotulo: 'Também', valor: m.mensagem }))];
   },
+});
+
+// ─── campos novos num cadastro que já existe (D-PROD-780) ─────────────────────
+
+const doModulo = (/** @type {string} */ op) => /** @type {any} */ (CONSTRUTOR_DO_MODULO.alteracoes.find((a) => a.op === op));
+const nomeDoCadastro = (/** @type {any} */ alvo) => EXTENSIVEIS.find((c) => c.id === alvo)?.nome ?? 'cadastro';
+const ALTERACOES_DA_EXTENSAO = Object.freeze([
+  { op: 'definir_cadastro', descricao: 'Em que cadastro os campos entram; mande sempre, mesmo se ele já tem campos criados', exemplo: { cadastro: 'produto' } },
+  { ...doModulo('adicionar_campo'), descricao: 'Cria um campo (sem id: ele nasce do rótulo), antes de outro ou no fim', exemplo: { campo: { tipo: 'texto_curto', rotulo: 'Registro no ministério', filtro: true } } },
+  ...['alterar_campo', 'mover_campo', 'remover_campo', 'reativar_campo', 'substituir_campo', 'adicionar_opcao', 'alterar_opcao'].map(doModulo),
+]);
+const EXTENSAO = Object.freeze({
+  tipo: TIPO_EXTENSAO, nome: 'Campos de um cadastro', alteracoes: ALTERACOES_DA_EXTENSAO, vazia: () => extensaoVazia(''),
+  /** O nome é o do cadastro, como na tela. @param {any} d @param {any[]} alteracoes @param {any} o */
+  aplicar: (d, alteracoes, o) => {
+    const r = CONSTRUTOR_DO_MODULO.aplicar(d, alteracoes, o);
+    return r.ok === true && !r.definicao.nome && r.definicao.alvo ? { ...r, definicao: { ...r.definicao, nome: nomeDoCadastro(r.definicao.alvo) } } : r;
+  },
+  conferir: (/** @type {any} */ d, /** @type {any} */ ctx) => {
+    const outra = ctx.extensoes.find((/** @type {any} */ x) => x.alvo === d.alvo && x.id !== ctx.proprioId);
+    // Há uma só por cadastro. A que está em uso já foi achada antes; aqui sobra a arquivada, que só a tela traz de volta.
+    if (outra) return { problemas: [{ codigo: 'ja_existe', caminho: 'cadastro', mensagem: `os campos de ${nomeDoCadastro(d.alvo)} estão ${outra.situacao === 'arquivado' ? 'arquivados; a pessoa precisa ativar de novo no MAK Studio, em Versões' : `criados (id ${outra.id}); mande esse id`}`, impede: 'rascunho' }] };
+    return { problemas: CONSTRUTOR_DO_MODULO.conferir(d, ctx).problemas.map((/** @type {any} */ p) => ({ ...p, impede: PODE_ESPERAR.has(p.codigo) ? 'publicacao' : 'rascunho' })) };
+  },
+  vocabulario: (/** @type {any} */ ctx) => {
+    const v = CONSTRUTOR_DO_MODULO.vocabulario(ctx);
+    const { campo, id, padrao, lista, cadastro, conta, condicao } = COMO_ESCREVER;
+    return {
+      como_escrever: { campo, id, padrao, lista, cadastro, conta: `${conta} Só usa os campos criados aqui, não os do MAIKE.`, condicao },
+      exemplo: [{ op: 'definir_cadastro', cadastro: 'produto' }, { op: 'adicionar_campo', campo: { tipo: 'texto_curto', rotulo: 'Registro no ministério', filtro: true } }, { op: 'adicionar_campo', campo: { tipo: 'lista', rotulo: 'Classe toxicológica', opcoes: [{ rotulo: 'I' }, { rotulo: 'II' }] } }],
+      tipos: Object.fromEntries(TIPOS_DA_EXTENSAO.map((t) => [t, tipoDe(t)?.nome])),
+      cadastros_que_aceitam: EXTENSIVEIS.filter((c) => ctx.podeAbrir(/** @type {any} */ (CATALOGO_DO_MAIKE.alvos)[c.id].tela)).map((c) => ({ cadastro: c.id, nome: c.nome, ja_tem: /** @type {any} */ (CATALOGO_DO_MAIKE.alvos)[c.id].nomes })),
+      cadastros: v.cadastros.map((/** @type {any} */ c) => ({ alvo: c.id, nome: c.nome })),
+      ja_existem: ctx.extensoes.map((/** @type {any} */ x) => ({ id: x.id, cadastro: x.alvo, situacao: x.situacao })),
+      nao_da: [
+        'Mudar, esconder ou tornar obrigatório um campo que já é do MAIKE, e foto, posição, itens e assinatura em cadastro: ainda não dá.',
+        'Lotes, Abastecimento, Atividades e Áreas ainda não aceitam campo novo; ofereça um controle novo ligado ao cadastro.',
+        'O campo criado ainda não é preenchido pela conversa: a pessoa preenche na ficha do cadastro.',
+        'Publicar os campos pela conversa: só na tela do MAK Studio.',
+      ],
+    };
+  },
+  simular: (/** @type {any} */ d) => [comoFica(`rascunho: os campos só aparecem na ficha e na tabela de ${nomeDoCadastro(d.alvo)} quando você publicar`)],
+  resumir: (/** @type {any} */ d) => [{ rotulo: 'Cadastro', valor: nomeDoCadastro(d.alvo) }, ...camposVivos(d).map((c) => ({ rotulo: String(c.rotulo ?? c.id), valor: campoEmPalavras(c, d.campos) }))],
+});
+/** @type {import('./contratoConstrutor.js').Construtor} */
+export const CONSTRUTOR_CAMPOS = ligarConstrutor(EXTENSAO, {
+  descricao: `campos novos num cadastro que o sistema já tem (${EXTENSIVEIS.map((c) => c.nome).join(', ')}), que passam a aparecer na ficha, na tabela e nos filtros.`,
+  ...comum(EXTENSAO),
+  // Só há uma por cadastro: pedir campo em Produtos, com Produtos já aberto, é mudar a que existe.
+  acharId: async (alteracoes, ctx) => {
+    const alvo = alteracoes.find((a) => a?.op === 'definir_cadastro')?.cadastro;
+    return (await contexto(ctx)).extensoes.find((/** @type {any} */ x) => x.alvo === alvo && x.situacao !== 'arquivado')?.id ?? null;
+  },
+  mudancas: (antes, depois) => [...mudancasDosCampos(antes, depois), ...compararExtensoes(antes, depois).filter((m) => m.campo === null).map((m) => ({ rotulo: 'Também', valor: m.mensagem }))],
+  atual: (d) => ({ cadastro: d.alvo, campos: d.campos }),
 });

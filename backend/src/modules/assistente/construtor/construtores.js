@@ -3,17 +3,21 @@
  *
  * Desligado por padrão (M16), e cada peça tem a sua chave:
  *  - automação: `MAK_IA_CONSTRUTOR_ENABLED=true` E o id em `MAK_IA_CONSTRUTOR_PILOTO` (vazio = ninguém);
- *  - módulo e aplicativo (D-PROD-762): quem tem o MAK Studio (`MAK_STUDIO_LIGADO_PARA`) cria por ele também na conversa.
+ *  - com o MAK Studio no servidor, quem o tem (`MAK_STUDIO_LIGADO_PARA`) cria na conversa tudo o que cria na tela: módulo e
+ *    aplicativo (D-PROD-762), relatório, automação com condição e campos novos num cadastro (D-PROD-780). A automação do
+ *    Studio toma o lugar da antiga: as duas não convivem.
  * Sem nenhuma, as ferramentas nem vão para a IA e o chat segue exatamente como hoje.
  */
 
 import { montarConstrutores } from './contratoConstrutor.js';
 import { CONSTRUTOR_AUTOMACAO } from './construtorAutomacao.js';
-import { CONSTRUTOR_APLICATIVO, CONSTRUTOR_MODULO } from './construtorStudio.js';
+import { CONSTRUTOR_REGRA, CONSTRUTOR_RELATORIO } from './construtorPlataforma.js';
+import { CONSTRUTOR_APLICATIVO, CONSTRUTOR_CAMPOS, CONSTRUTOR_MODULO } from './construtorStudio.js';
 import { studioLigado, studioLigadoPara } from '../../../plataforma/porta/studioLigado.js';
 
 /** Os do Studio só entram com ele ligado no servidor: é quando as operações dele existem no catálogo do sistema. */
-export const CONSTRUTORES = montarConstrutores([CONSTRUTOR_AUTOMACAO, ...(studioLigado() ? [CONSTRUTOR_MODULO, CONSTRUTOR_APLICATIVO] : [])]);
+const DO_STUDIO = Object.freeze([CONSTRUTOR_MODULO, CONSTRUTOR_APLICATIVO, CONSTRUTOR_CAMPOS, CONSTRUTOR_RELATORIO, CONSTRUTOR_REGRA]);
+export const CONSTRUTORES = montarConstrutores(studioLigado() ? DO_STUDIO : [CONSTRUTOR_AUTOMACAO]);
 
 /** @param {string | undefined} usuarioId @param {Record<string, string | undefined>} [env] */
 export const construtorLigado = (usuarioId, env = process.env) => {
@@ -22,13 +26,12 @@ export const construtorLigado = (usuarioId, env = process.env) => {
 };
 
 /** @typedef {ReadonlyMap<string, import('./contratoConstrutor.js').Construtor>} Construtores */
-const DO_STUDIO = new Set([CONSTRUTOR_MODULO.tipo, CONSTRUTOR_APLICATIVO.tipo]);
 /** O que esta pessoa pode criar pela conversa (vazio = nada). @param {string | undefined} usuarioId @returns {Construtores} */
 export const construtoresDaPessoa = (usuarioId, env = process.env, todos = CONSTRUTORES) => new Map(
-  [...todos].filter(([tipo]) => (DO_STUDIO.has(tipo) ? Boolean(usuarioId) && studioLigadoPara(String(usuarioId), env) : construtorLigado(usuarioId, env))),
+  [...todos].filter(([, c]) => (DO_STUDIO.includes(c) ? Boolean(usuarioId) && studioLigadoPara(String(usuarioId), env) : construtorLigado(usuarioId, env))),
 );
 /** Com o Studio, as ferramentas vão sempre: o pedido de módulo vem de muitos jeitos, e sem elas não há como criar. @param {Construtores} meus */
-export const sempreOferece = (meus) => [...meus.keys()].some((tipo) => DO_STUDIO.has(tipo));
+export const sempreOferece = (meus) => [...meus.values()].some((c) => DO_STUDIO.includes(c));
 
 const DIAS = 'segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo|semana';
 /** Criar, com até quatro palavras até a coisa: "me crie um controle", "monta pra mim uma ficha", "quero um novo cadastro". */

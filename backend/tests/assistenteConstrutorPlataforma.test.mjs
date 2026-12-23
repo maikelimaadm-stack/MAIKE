@@ -1,0 +1,290 @@
+/**
+ * MAK IA — relatório, automação com condição e campos novos num cadastro pela conversa (D-PROD-780). PostgreSQL real, rotas
+ * reais, HTTP autenticado; a IA é FALSA (nenhuma chamada paga, nenhum tráfego externo).
+ *
+ * Prova o que o sistema entrega à IA, o que a pessoa lê no cartão, o que fica gravado, e que o que foi confirmado funciona de
+ * verdade depois de publicado pela tela: o relatório abre, a automação simula e liga, o campo aparece no produto.
+ */
+import { test, describe, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+
+const CHAVE = 'MAK_STUDIO_LIGADO_PARA';
+const antesDaChave = process.env[CHAVE];
+process.env[CHAVE] = '*';
+const { criarApp, limparBanco, encerrar } = await import('./helpers.mjs');
+const { montarTenant, prisma } = await import('./gestaoP3Cenario.mjs');
+const { antiga, final, linhas, usar } = await import('./iaFalsaDoConstrutor.mjs');
+const { MAX_RESULTADO_CHARS_PADRAO, definirFabricaClienteAssistente } = await import('../src/modules/assistente/assistenteService.js');
+const { contaEmPalavras } = await import('../src/modules/assistente/construtor/contaEmPalavras.js');
+
+const fetchOriginal = globalThis.fetch;
+/** @type {any} */
+let app;
+/** @type {any} */
+let x;
+before(async () => { app = await criarApp(); await app.ready(); });
+after(async () => {
+  if (antesDaChave === undefined) delete process.env[CHAVE]; else process.env[CHAVE] = antesDaChave;
+  globalThis.fetch = fetchOriginal;
+  definirFabricaClienteAssistente(null);
+  await app.close();
+  await encerrar();
+});
+beforeEach(async () => {
+  delete process.env.MAK_IA_PROVIDER;
+  globalThis.fetch = /** @type {any} */ (async () => { throw new Error('rede bloqueada no teste'); });
+  await limparBanco();
+  x = await montarTenant(app);
+  process.env[CHAVE] = x.admId;
+});
+
+const chamar = async (method, url, token, payload) => {
+  const r = await app.inject({ method, url, headers: { authorization: `Bearer ${token}` }, ...(payload ? { payload } : {}) });
+  return { status: r.statusCode, corpo: r.body ? r.json() : null };
+};
+const certo = (r, status = 200) => { assert.equal(r.status, status, JSON.stringify(r.corpo)); return r.corpo; };
+const perguntar = async (pergunta, token = x.token) => certo(await chamar('POST', '/assistente/perguntar', token, { empresa_id: x.e1.id, pergunta }));
+const confirmar = async (vale) => certo(await chamar('POST', '/assistente/lancamentos/confirmar', x.token, { vale }));
+const definicoes = () => prisma().definicao.findMany({ where: { cliente_id: x.c }, orderBy: { createdAt: 'asc' } });
+const publicar = async (d) => {
+  const op = () => `op-${randomUUID()}`;
+  const a = certo(await chamar('POST', `/studio/definicoes/${d.id}/publicar`, x.token, { operation_id: op(), versao: d.versao, para: 'teste' }));
+  return certo(await chamar('POST', `/studio/definicoes/${d.id}/publicar`, x.token, { operation_id: op(), versao: a.definicao.versao, para: 'todos' }));
+};
+const propor = (tipo, alteracoes, extra = {}) => usar('propor_construcao', { tipo, alteracoes, resumo: 'pedido', ...extra });
+/** Um passo só: propõe e devolve o cartão e o que a IA leu. */
+const cartao = async (tipo, alteracoes, extra, pergunta = 'faz isso pra mim') => {
+  const ia = antiga([propor(tipo, alteracoes, extra), final()]);
+  const r = await perguntar(pergunta);
+  return { ia, volta: ia.voltou(0), acao: r.acoes?.[0] };
+};
+let numero = 900;
+const produto = (nome) => prisma().produto.create({ data: { cliente_id: x.c, empresa_id: x.e1.id, numero_produto: String(numero++), nome_produto: nome, unidade_principal_estoque: 'KG' } });
+
+describe('relatório', () => {
+  const POR_TIPO = [
+    { op: 'definir_nome', nome: 'Produtos por tipo' },
+    { op: 'escolher_dados', fonte: 'cadastros.produtos' },
+    { op: 'agrupar', grupos: ['tipo_uso'] },
+    { op: 'definir_colunas', colunas: [{ nome: 'Quantos', conta: 'contagem' }, { id: 'parte', nome: '% do total', percentual: 'c_quantos' }] },
+    { op: 'ordenar', por: [{ coluna: 'c_quantos', sentido: 'decresce' }] },
+  ];
+
+  test('do pedido ao relatório aberto: nomes primeiro, campos quando pede, cartão em palavras, simulação e Confirmar', async () => {
+    const campos = certo(await chamar('GET', '/plataforma/relatorios/vocabulario', x.token)).dados.find((f) => f.id === 'cadastros.produtos').campos.map((c) => c.id);
+    const tipo = campos.includes('tipo_uso') ? 'tipo_uso' : campos.find((c) => /tipo|categoria/.test(c));
+    await produto('Sal'); await produto('Ureia');
+    const alteracoes = POR_TIPO.map((a) => (a.op === 'agrupar' ? { ...a, grupos: [tipo] } : a));
+    const ia = antiga([usar('vocabulario_construcao', { tipo: 'relatorio' }), usar('vocabulario_construcao', { tipo: 'relatorio', dados: ['cadastros.produtos', 'nao.existe'] }), propor('relatorio', alteracoes), final()]);
+    const [acao] = (await perguntar('quero um relatório de quantos produtos eu tenho por tipo')).acoes;
+
+    const v = ia.voltou(0);
+    assert.ok(ia.tamanho(0) < MAX_RESULTADO_CHARS_PADRAO, String(ia.tamanho(0)));
+    assert.ok(v.dados.some((d) => d.id === 'financeiro.titulos') && v.dados.every((d) => !d.campos) && v.alteracoes.length > 8);
+    const doPedido = ia.voltou(1);
+    assert.ok(doPedido.campos_de[0].campos.some((c) => c.id === tipo) && !doPedido.alteracoes);
+    assert.deepEqual(doPedido.nao_achei, ['nao.existe']);
+
+    assert.equal(ia.voltou(2).proposto, true, JSON.stringify(ia.voltou(2)));
+    const l = linhas(acao);
+    assert.equal(l.Nome, 'Produtos por tipo');
+    assert.equal(l.Dados, 'Produtos');
+    assert.equal(l['Coluna Quantos'], 'quantos registros');
+    assert.equal(l['Coluna % do total'], '% do total de Quantos');
+    assert.match(l['Se abrisse agora'], /linha/);
+    assert.match(l['Como fica'], /rascunho.*Relatórios/);
+    assert.ok(!/cadastros\.|c_quantos|documento/.test(JSON.stringify(acao.linhas)), JSON.stringify(acao.linhas));
+    assert.equal((await definicoes()).length, 0, 'propor não grava');
+
+    assert.equal((await confirmar(acao.vale)).lancado, true);
+    const [d] = await definicoes();
+    assert.deepEqual([d.tipo, d.nome, d.situacao], ['relatorio', 'Produtos por tipo', 'rascunho']);
+    await publicar(d);
+    const aberto = certo(await chamar('POST', '/plataforma/relatorios/gerar', x.token, { empresa_id: x.e1.id, id: d.id }));
+    assert.ok(aberto.linhas.length >= 1 && aberto.colunas.some((c) => c.nome === 'Quantos'));
+  });
+
+  test('ajustar, mudar um criado e não mudar nada', async () => {
+    const LISTA = [{ op: 'definir_dados', dados: { nome: 'Produtos' } }, { op: 'escolher_dados', fonte: 'cadastros.produtos' }, { op: 'definir_colunas', colunas: ['nome'] }];
+    const um = await cartao('relatorio', LISTA);
+    assert.equal(um.volta.proposto, true, JSON.stringify(um.volta));
+    const dois = await cartao('relatorio', [{ op: 'definir_condicao', condicao: { campo: 'nome', op: 'contem', valor: 'sal' } }], { continuar: true });
+    assert.equal(linhas(dois.acao).Filtro, 'Produto contém sal');
+    assert.notEqual((await confirmar(um.acao.vale)).lancado, true);
+    assert.equal((await confirmar(dois.acao.vale)).lancado, true);
+    const [d] = await definicoes();
+
+    const ia = antiga([usar('vocabulario_construcao', { tipo: 'relatorio', id: d.id }), propor('relatorio', [{ op: 'definir_condicao', condicao: null }, { op: 'mostrar', limite: 10 }], { id: d.id }), final()]);
+    const [acao] = (await perguntar('tira o filtro do relatório e mostra só 10')).acoes;
+    assert.equal(ia.voltou(0).atual.fonte, 'cadastros.produtos');
+    assert.equal(ia.voltou(0).campos_de[0].id, 'cadastros.produtos', 'os campos da lista que ele já usa vêm juntos');
+    const l = linhas(acao);
+    assert.equal(l.Relatório, 'Produtos', 'diz qual é o que muda');
+    assert.equal(l.Filtro, 'Produto contém sal → sai');
+    assert.match(l.Mostra, /10 primeiras/);
+    assert.equal(l.Dados, undefined);
+    assert.equal((await confirmar(acao.vale)).lancado, true);
+    assert.equal((await definicoes())[0].rascunho.limite, 10);
+    assert.match((await cartao('relatorio', [{ op: 'mostrar', limite: 10 }], { id: d.id })).volta.erro, /nada muda/);
+  });
+
+  test('defeito volta à IA com o motivo, sem cartão', async () => {
+    const base = [{ op: 'definir_dados', dados: { nome: 'R' } }, { op: 'escolher_dados', fonte: 'financeiro.titulos' }];
+    for (const [alteracoes, motivo] of [
+      [[...base, { op: 'definir_colunas', colunas: ['valor'] }], /precisa de um período/],
+      [[...base, { op: 'definir_periodo', periodo: { tipo: 'mes_atual' } }, { op: 'definir_colunas', colunas: ['nada'] }], /campo não existe/],
+      [[{ op: 'definir_dados', dados: { nome: 'R' } }, { op: 'escolher_dados', fonte: 'inventada' }, { op: 'definir_colunas', colunas: ['valor'] }], /não existem/],
+      [[{ op: 'fazer_grafico' }], /use uma de/],
+    ]) {
+      const { volta, acao } = await cartao('relatorio', alteracoes);
+      assert.equal(acao, undefined, String(motivo));
+      assert.match(JSON.stringify(volta.problemas), motivo);
+    }
+  });
+});
+
+describe('automação com condição', () => {
+  const VENCEM = [
+    { op: 'definir_dados', nome: 'Contas que vencem' },
+    { op: 'no_horario', hora: 7 },
+    { op: 'olhar_dados', fonte: 'financeiro.titulos', periodo: { tipo: 'proximos_dias', dias: 3 } },
+    { op: 'definir_condicao', condicao: { e: [{ campo: 'direcao', op: 'igual', valor: 'PAGAR' }, { campo: 'saldo', op: 'maior', valor: 100 }] } },
+    { op: 'avisar', titulo: 'Contas que vencem', texto: '{parceiro}: {saldo}', prioridade: 'alta' },
+  ];
+
+  test('do pedido à regra ligada: o cartão diz quando, o quê, a condição e o texto; nada roda antes de publicar', async () => {
+    const ia = antiga([usar('vocabulario_construcao', { tipo: 'automacao' }), usar('vocabulario_construcao', { tipo: 'automacao', dados: ['financeiro.titulos'] }), propor('automacao', VENCEM), final()]);
+    const [acao] = (await perguntar('me avise todo dia às 7 das contas acima de 100 reais que vencem em 3 dias')).acoes ?? [];
+    const v = ia.voltou(0);
+    assert.ok(ia.tamanho(0) < MAX_RESULTADO_CHARS_PADRAO, String(ia.tamanho(0)));
+    assert.ok(v.fatos.some((f) => f.id === 'estoque.saida_confirmada') && v.alteracoes.some((a) => a.op === 'no_horario') && v.pessoas.length >= 1);
+    assert.ok(ia.voltou(1).campos_de[0].campos.some((c) => c.id === 'saldo'));
+    assert.equal(ia.voltou(2).proposto, true, JSON.stringify(ia.voltou(2)));
+    const l = linhas(acao);
+    assert.equal(l.Quando, 'todo dia, às 07h');
+    assert.match(l['O que olha'], /Contas a pagar e a receber.*próximos 3 dias/);
+    assert.match(l.Se, /PAGAR.*maior que 100/);
+    assert.match(l.Avisa, /Contas que vencem, para quem pode ver os dados.*prioridade alta/);
+    assert.match(l['Texto do aviso'], /^\[.+\]: \[.+\]$/);
+    assert.ok(l['Se rodasse agora'], JSON.stringify(l));
+    assert.match(l['Como fica'], /não roda nem avisa ninguém até você publicar e ligar/);
+    assert.ok(!/financeiro\.|avisar_1|quem_ve/.test(JSON.stringify(acao.linhas)), JSON.stringify(acao.linhas));
+
+    assert.equal((await confirmar(acao.vale)).lancado, true);
+    const [d] = await definicoes();
+    assert.deepEqual([d.tipo, d.situacao, d.rascunho.quando.hora], ['automacao', 'rascunho', 7]);
+    assert.equal(await prisma().automacao.count(), 0);
+    await publicar(d);
+    const ligada = certo(await chamar('POST', '/plataforma/automacoes/ligar', x.token, { empresa_id: x.e1.id, operation_id: `op-${randomUUID()}`, definicao_id: d.id, ativo: true }));
+    assert.equal(ligada.ativo, true);
+  });
+
+  test('mudar: antes e depois; duas ações não se confundem; o que não tem linha aparece pelo nome', async () => {
+    const um = await cartao('automacao', [...VENCEM, { op: 'avisar', aviso: { titulo: 'Só para mim', texto: '{parceiro}', para: 'eu' } }]);
+    assert.equal(um.volta.proposto, true, JSON.stringify(um.volta));
+    assert.match(linhas(um.acao)['Avisa (ação 2)'], /Só para mim, só para quem criou/);
+    assert.equal((await confirmar(um.acao.vale)).lancado, true);
+    const [d] = await definicoes();
+    const { acao } = await cartao('automacao', [{ op: 'no_horario', hora: 18, dias: [1, 5] }, { op: 'avisar', aviso: { id: 'avisar_1', categoria: 'financeiro' } }], { id: d.id });
+    const l = linhas(acao);
+    assert.equal(l.Automação, 'Contas que vencem');
+    assert.equal(l.Quando, 'todo dia, às 07h → segunda e sexta, às 18h');
+    assert.equal(l['Avisa (ação 2)'], undefined);
+    assert.equal(l.Também, 'muda o que ela faz');
+  });
+
+  test('deixar um lançamento pronto: o cartão diz o que vai preenchido', async () => {
+    const { volta, acao } = await cartao('automacao', [
+      { op: 'definir_dados', dados: { nome: 'Revisão vencida' } }, { op: 'no_horario', hora: 6 }, { op: 'olhar_dados', fonte: 'patrimonio.preventivas' },
+      { op: 'definir_condicao', condicao: { campo: 'bem', op: 'nao_vazio' } },
+      { op: 'propor', proposta: { titulo: 'Revisão de {bem}', operacao: 'manutencao.confirmar', corpo: { bem_id: { campo: 'bem_id' }, tipo: 'PREVENTIVA', descricao: { texto: 'Revisão de {bem}' }, data: { hoje: true } } } },
+    ]);
+    assert.equal(volta.proposto, true, JSON.stringify(volta));
+    const l = linhas(acao);
+    assert.match(l['Deixa pronto'], /só grava com a confirmação de uma pessoa/);
+    assert.match(l['Preenche com'], /bem: \[.+\]; descricao: Revisão de \[.+\]; data: hoje/);
+    assert.ok(Object.keys(l).some((k) => k.startsWith('Fixo: ')), JSON.stringify(l));
+  });
+
+  test('quem não é administrador não monta automação', async () => {
+    const comum = await x.conta({ modulos_permitidos: ['mak-ia'], permissoes_telas: [{ tela_id: 'mak-ia-chat', visualizar: true }, { tela_id: 'mak-studio', visualizar: true, configurar: true, acoes: ['visualizar', 'configurar'] }] });
+    process.env[CHAVE] = `${x.admId},${comum.id}`;
+    const ia = antiga([propor('automacao', VENCEM), final()]);
+    const r = await perguntar('me avise das contas', comum.token);
+    assert.deepEqual(r.acoes ?? [], []);
+    assert.match(JSON.stringify(ia.voltou(0)), /só o administrador|não tem permissão/);
+  });
+});
+
+describe('campos novos num cadastro que já existe', () => {
+  const REGISTRO = [{ op: 'definir_cadastro', cadastro: 'Produtos' }, { op: 'adicionar_campo', tipo: 'texto_curto', rotulo: 'Registro no ministério', filtro: true }];
+
+  test('do pedido ao campo na ficha: cria, publica pela tela e o produto guarda o valor', async () => {
+    const ia = antiga([usar('vocabulario_construcao', { tipo: 'extensao' }), propor('extensao', REGISTRO), final()]);
+    const [acao] = (await perguntar('põe um campo de registro no ministério nos produtos')).acoes ?? [];
+    const v = ia.voltou(0);
+    assert.ok(ia.tamanho(0) < MAX_RESULTADO_CHARS_PADRAO, String(ia.tamanho(0)));
+    assert.deepEqual(v.cadastros_que_aceitam.map((c) => c.cadastro).sort(), ['bem_patrimonial', 'local_estoque', 'parceiro', 'produto', 'setor']);
+    assert.ok(!v.tipos.foto && !v.tipos.subtabela);
+    assert.equal(ia.voltou(1).proposto, true, JSON.stringify(ia.voltou(1)));
+    const l = linhas(acao);
+    assert.deepEqual([l.Cadastro, l['Registro no ministério']], ['Produto', 'Texto curto']);
+    assert.match(l['Como fica'], /só aparecem na ficha e na tabela de Produto quando você publicar/);
+    assert.equal((await confirmar(acao.vale)).lancado, true);
+    const [d] = await definicoes();
+    assert.deepEqual([d.tipo, d.nome, d.rascunho.alvo], ['extensao', 'Produto', 'produto']);
+    await publicar(d);
+    const p = await produto('Herbicida');
+    const lista = certo(await chamar('GET', `/produtos?empresa_id=${x.e1.id}`, x.token));
+    const lido = (lista.items ?? lista).find((i) => i.id === p.id);
+    assert.deepEqual([lido.extras, lido.extras_versao], [{}, 1]);
+  });
+
+  test('o cadastro que já tem campos é mudado, não recusado; arquivado, a pessoa sabe o que fazer', async () => {
+    const um = await cartao('extensao', REGISTRO);
+    assert.equal((await confirmar(um.acao.vale)).lancado, true);
+    const dois = await cartao('extensao', [REGISTRO[0], { op: 'adicionar_campo', campo: { tipo: 'lista', rotulo: 'Classe', opcoes: ['I', 'II'] } }]);
+    assert.equal(dois.volta.proposto, true, JSON.stringify(dois.volta));
+    assert.deepEqual([linhas(dois.acao)['Campos novos em'], linhas(dois.acao).Classe], ['Produto', 'campo novo: Lista de opções; I, II']);
+    assert.equal(linhas(dois.acao)['Registro no ministério'], undefined);
+    assert.equal((await confirmar(dois.acao.vale)).lancado, true);
+    const [d, ...resto] = await definicoes();
+    assert.deepEqual([resto.length, d.rascunho.campos.length], [0, 2]);
+
+    await prisma().definicao.update({ where: { cliente_id_id: { cliente_id: x.c, id: d.id } }, data: { situacao: 'arquivado' } });
+    assert.match(JSON.stringify((await cartao('extensao', REGISTRO)).volta.problemas), /arquivados.*ativar de novo/);
+  });
+
+  test('o que o cadastro não aceita volta com o motivo', async () => {
+    for (const [alteracoes, motivo] of [
+      [[{ op: 'definir_cadastro', cadastro: 'lotes' }, REGISTRO[1]], /escolha um cadastro que aceite campos novos/],
+      [[REGISTRO[0], { op: 'adicionar_campo', campo: { tipo: 'foto', rotulo: 'Rótulo' } }], /só existe em módulo criado/],
+      [[REGISTRO[0], { op: 'adicionar_campo', campo: { tipo: 'texto_curto', rotulo: 'Marca' } }], /já é um campo deste cadastro/],
+      [[REGISTRO[0]], /pelo menos um campo/],
+      [[REGISTRO[1]], /escolha um cadastro/],
+    ]) {
+      const { volta, acao } = await cartao('extensao', alteracoes);
+      assert.equal(acao, undefined, String(motivo));
+      assert.match(JSON.stringify(volta.problemas), motivo);
+    }
+    // "máquinas", "Depósito": como a pessoa fala.
+    for (const [dito, nome] of [['máquinas', 'Máquina, veículo ou implemento'], ['Depósito', 'Depósito'], ['fazenda ou setor', null], ['setores', null]]) {
+      const { volta, acao } = await cartao('extensao', [{ op: 'definir_cadastro', cadastro: dito }, REGISTRO[1]]);
+      if (nome) assert.equal(linhas(acao).Cadastro, nome, JSON.stringify(volta));
+    }
+  });
+});
+
+test('a conta escrita como se lê', () => {
+  const c = (id) => ({ campo: id });
+  const ler = (no) => contaEmPalavras(no, (id) => id.toUpperCase());
+  const casos = [
+    [{ op: 'multiplicar', args: [{ op: 'subtrair', args: [c('a'), c('b')] }, { valor: '1.5' }] }, '(A − B) × 1,5'],
+    [{ op: 'subtrair', args: [c('a'), { op: 'somar', args: [c('b'), c('d')] }] }, 'A − (B + D)'],
+    [{ op: 'dividir', args: [{ op: 'multiplicar', args: [c('a'), c('b')] }, c('d')] }, 'A × B ÷ D'],
+    [{ op: 'arredondar', args: [c('a')], casas: 2 }, 'A'], [{ op: 'percentual', args: [c('a'), c('b')] }, 'A em % de B'],
+    [{ agregar: 'soma', tabela: 'itens', valor: c('a') }, 'soma de A'], [{ op: 'dias_entre', args: [c('a'), { hoje: true }] }, 'dias entre A e hoje'],
+  ];
+  for (const [no, texto] of casos) assert.equal(ler(no), texto);
+});
