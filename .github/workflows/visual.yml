@@ -22,7 +22,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Fotos
-        run: npm run test:visual -- --update-snapshots=changed --reporter=line > fotos.txt 2>&1 || true
+        run: npm run test:visual -- camposExtrasCadastros --update-snapshots=changed --reporter=line > fotos.txt 2>&1 || true
       - name: Juntar
         run: |
           mkdir -p saida
