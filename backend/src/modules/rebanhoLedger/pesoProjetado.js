@@ -158,7 +158,7 @@ export const criarProjetor = ({ posicoes, categorias, eventos, pesos, partidas }
     const ev = eventos.get(w.evento_id);
     if (!ev) continue;
     const ordem = ordemDoEvento(ev);
-    const item = { ...w, ordem, ev, valor: undefined, chave: chaveDoPeso({ ...w, ordem }) };
+    const item = { ...w, ordem, ev, valor: undefined, semPesarDesde: undefined, chave: chaveDoPeso({ ...w, ordem }) };
     todos.push(item);
     const lista = pesosPorPosicao.get(w.posicao_id) ?? [];
     lista.push(item);
