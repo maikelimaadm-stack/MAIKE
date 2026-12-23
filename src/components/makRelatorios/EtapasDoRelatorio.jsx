@@ -50,7 +50,7 @@ export function EtapaDados({ mesa }) {
   const fonte = fonteDo(doc, existe);
   const porPeriodo = (/** @type {any} */ p) => mudar(mudarPeriodo(doc, comData(fonte, p), doc.comparar));
   const porData = doc.periodo ? dataDoPeriodo(fonte, doc.periodo) : null;
-  const rotuloDoPeriodo = porData ? t("reports.periodoPor", "Período, por {{data}}", { data: porData.nome }) : t("automation.periodo", "Período");
+  const rotuloDoPeriodo = porData && periodo.datas.length > 1 ? t("reports.periodoPor", "Período, por {{data}}", { data: porData.nome }) : t("automation.periodo", "Período");
   // Sem data para escolher, o período que ficou só dá para tirar.
   const periodos = comDatas ? opcoesDePeriodo(doc.periodo) : [{ value: tipo, label: periodoNaTela(doc.periodo) }];
   return (

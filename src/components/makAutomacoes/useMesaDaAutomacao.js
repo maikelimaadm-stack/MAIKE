@@ -52,11 +52,14 @@ export function useMesaDaAutomacao({ id, nova, empresaId, aoGuardar }) {
   const guardar = useCallback(async () => {
     setOcupada("guardar");
     try {
-      const d = await comOperacao((p) => guardarAutomacao({ ...p, empresaId, id, versao: base?.definicao.versao ?? null }));
+      const d = await comOperacao("todos", (p) => guardarAutomacao({ ...p, empresaId, id, versao: base?.definicao.versao ?? null }));
+      // O que o servidor devolveu é o que está na tela, com o nome já aparado. Vale mesmo se a releitura cair.
+      if (id && base) {
+        const novo = { ...base, definicao: { ...base.definicao, ...d } };
+        cliente.setQueryData([CHAVE_DAS_AUTOMACOES, "aberta", id], novo);
+        assumir(novo);
+      }
       await cliente.invalidateQueries({ queryKey: [CHAVE_DAS_AUTOMACOES] });
-      // O que o servidor devolve é o que está na tela, com o nome já aparado.
-      const novo = id ? cliente.getQueryData([CHAVE_DAS_AUTOMACOES, "aberta", id]) : null;
-      if (novo) assumir(novo);
       return { ok: true, id: String(d.id) };
     } catch (e) {
       // Alguém pode ter guardado antes: relido, a tela diz que mudou por fora em vez de só recusar.

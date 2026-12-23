@@ -27,7 +27,7 @@ export default function EtapaSe({ mesa, mudar }) {
   // Sem data para escolher, o período que ficou só dá para tirar.
   const periodos = comDatas ? [...new Set([...PERIODOS_DA_TELA, ...(tipoDoPeriodo ? [tipoDoPeriodo] : [])])] : [tipoDoPeriodo];
   const comDias = periodo.tem && comDatas && COM_DIAS.includes(tipoDoPeriodo);
-  const rotuloDoPeriodo = porData ? t("reports.periodoPor", "Período, por {{data}}", { data: porData.nome }) : t("automation.periodo", "Período");
+  const rotuloDoPeriodo = porData && periodo.datas.length > 1 ? t("reports.periodoPor", "Período, por {{data}}", { data: porData.nome }) : t("automation.periodo", "Período");
   const agrupada = olhar?.agrupar ? olhar.agrupar.campos.map((/** @type {string} */ c) => existe.fontes[olhar.fonte]?.campos.find((/** @type {any} */ x) => x.id === c)?.nome ?? c).join(", ") : null;
   const notaDoGrupo = agrupada !== null ? <p className="mk-studio__nota">{t("automation.juntaPor", "Junta por: {{campos}}", { campos: agrupada })}</p> : null;
   return (

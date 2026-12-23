@@ -72,8 +72,8 @@ export function useMesaDoRelatorio({ chave, novo, empresaId, aoGuardar }) {
     carregando: montador.isPending || (Boolean(chave) && (aberto.isPending || !doc)), erro: montador.error ?? (aberto.data ? null : aberto.error),
     tentarDeNovo: () => { void montador.refetch(); if (chave) void aberto.refetch(); },
     mudar,
-    guardar: () => gravar("guardar", () => guardarParaMim(atual.current, chave)),
-    publicar: () => gravar("publicar", (aoCriar) => comOperacao((p) => publicarRelatorio({ ...p, empresaId, aberto: base, pendente, aoCriar }))),
+    guardar: () => gravar("guardar", () => comOperacao("meu", (p) => guardarParaMim({ ...p, empresaId, chave }))),
+    publicar: () => gravar("publicar", (aoCriar) => comOperacao("todos", (p) => publicarRelatorio({ ...p, empresaId, aberto: base, pendente, aoCriar }))),
     descartar: rascunho.descartar, manter: rascunho.manter,
   };
 }

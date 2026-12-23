@@ -11,14 +11,14 @@ import { hojeNoFuso } from "@/lib/diaCivil";
 import { lerNumeroLocal, paraTextoDeEdicao } from "@/lib/dinheiroDecimal";
 import { t } from "@/lib/i18n";
 
-/** Saldo, variação e resultado descem abaixo de zero. */
-const PODE_SER_NEGATIVO = /saldo|variacao|resultado|diferenca|ganho|anterior|^valor$/;
+/** Descem abaixo de zero no dia a dia: no celular, o teclado destes precisa ter o menos. */
+const PODE_SER_NEGATIVO = /saldo|variacao|resultado|diferenca|ganho|anterior|^valor$|^faltam_/;
 const SINAL = /^\s*[-−]/;
 /**
  * Um número: guarda o que se digita e entrega o valor como a automação o guarda.
- * @param {{ label: string, valor: string, casas?: number, span?: number, testId?: string, comSinal?: boolean, onChange: (v: string) => void }} props `comSinal`: o teclado do celular precisa ter o menos
+ * @param {{ label: string, valor: string, casas?: number, span?: number, testId?: string, comSinal?: boolean, teclado?: 'decimal'|'text', onChange: (v: string) => void }} props `comSinal`: aceita número negativo
  */
-export function NumeroDaRegra({ label, valor, casas = 0, span = 4, testId = undefined, comSinal = false, onChange }) {
+export function NumeroDaRegra({ label, valor, casas = 0, span = 4, testId = undefined, comSinal = false, teclado = "decimal", onChange }) {
   const deFora = /^-?\d+(\.\d+)?$/.test(valor) ? paraTextoDeEdicao(valor, undefined, { casasMin: 0, casasMax: casas }) : valor;
   const [digitado, setDigitado] = React.useState(/** @type {string|null} */ (null));
   const limites = { casas, inteiros: 12 };
@@ -31,7 +31,7 @@ export function NumeroDaRegra({ label, valor, casas = 0, span = 4, testId = unde
   return (
     <CampoNumero
       label={label} span={span} testId={testId} locale={/** @type {any} */ (undefined)} limites={limites} value={digitado ?? deFora}
-      teclado={comSinal ? "text" : "decimal"} onChange={(v) => { setDigitado(v); onChange(lido(v)); }}
+      teclado={teclado} onChange={(v) => { setDigitado(v); onChange(lido(v)); }}
       onSair={() => setDigitado(null)}
     />
   );
@@ -70,7 +70,7 @@ export default function CamposDaRegra({ regra, campos, onChange }) {
     if (campo.tipo === "data") return <DataDaRegra valor={regra.valor} onChange={por} />;
     if (DE_LISTA.includes(regra.op)) return <B1Field label={rotulo} span={5} hasValue={Boolean(regra.valor?.length)}><B1MultiSelecao maiusculas={false} rotulo={rotulo} opcoes={opcoes} valor={regra.valor ?? []} onChange={por} /></B1Field>;
     if (campo.tipo === "opcao") return <Escolha label={rotulo} value={regra.valor ?? ""} onChange={por} span={5} options={opcoes} />;
-    if (campo.tipo === "inteiro" || campo.tipo === "decimal") return <NumeroDaRegra label={rotulo} valor={String(regra.valor ?? "")} casas={campo.tipo === "inteiro" ? 0 : Math.min(campo.casas ?? 2, 4)} comSinal={PODE_SER_NEGATIVO.test(campo.id)} span={5} onChange={por} testId="automacao-valor" />;
+    if (campo.tipo === "inteiro" || campo.tipo === "decimal") return <NumeroDaRegra label={rotulo} valor={String(regra.valor ?? "")} casas={campo.tipo === "inteiro" ? 0 : Math.min(campo.casas ?? 2, 4)} comSinal teclado={PODE_SER_NEGATIVO.test(campo.id) ? "text" : "decimal"} span={5} onChange={por} testId="automacao-valor" />;
     return <CampoTexto label={rotulo} value={String(regra.valor ?? "")} onChange={por} span={5} keepCase maxLength={120} testId="automacao-valor" />;
   };
   return (

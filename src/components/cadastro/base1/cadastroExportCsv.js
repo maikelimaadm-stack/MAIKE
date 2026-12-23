@@ -1,7 +1,7 @@
 import { semFormula } from "../../../../compartilhado/plataforma/relatorios/csv.js";
 
 /** Número negativo, variação com sinal e o traço de vazio começam como fórmula e não são: ficam como estão, para a planilha os ler. */
-const NAO_E_FORMULA = /^(-+|-[\s\u00a0]*(?:[A-Z]{0,3}[$€£][\s\u00a0]*|[A-Z]{3}[\s\u00a0]+)?\d[\d.,\s\u00a0]*(?:[%A-Za-zÀ-ÿ²³/]{0,12})?|\+\d[\d.,]*%)$/;
+const NAO_E_FORMULA = /^(-+|-[\s\u00a0]*(?:[A-Za-z]{0,3}\p{Sc}[\s\u00a0]*|[A-Za-z]{1,3}\.?[\s\u00a0]+)?\d[\d.,\s\u00a0]*(?:[%°\p{L}²³/]{0,12})?|\+\d[\d.,]*%)$/u;
 /** O texto que a planilha leria como fórmula (nome cadastrado como `=...`) vai com apóstrofo. @param {unknown} v */
 const celulaSegura = (v) => { const s = String(v ?? ""); return NAO_E_FORMULA.test(s) ? s : semFormula(s); };
 

@@ -261,7 +261,7 @@ describe('o arquivo de uma lista', () => {
     };
     const perigo = ['=HYPERLINK("http://x")', '+55 65 99999-0000', '-1+cmd|x', '@SUM(A1)', '\t=1+1', '-A1'];
     expect(await celulas(perigo)).toEqual(perigo.map((v) => `'${v.replace(/"/g, '""')}`));
-    const certo = ['-1.234,50', '-R$\u00a010,00', '-5', '+2,0%', '-4,1%', '-12,5 kg', '-', 'TRATOR-01', ''];
+    const certo = ['-1.234,50', '-R$\u00a010,00', '-5', '+2,0%', '-4,1%', '-12,5 kg', '-Bs 10,00', '-¥10', '-10 °C', '-', 'TRATOR-01', ''];
     expect(await celulas(certo)).toEqual(certo);
   });
 });

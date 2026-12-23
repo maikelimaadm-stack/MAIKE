@@ -19,7 +19,7 @@ vi.mock('@/services/sessionService', async (importOriginal) => ({ ...(await impo
 
 const SIMULACAO = { agora: { total: 2, exemplos: ['Diesel: 40 L', 'Milho: 0 kg'], aviso: { titulo: 'Produtos para repor', texto: 'Diesel: 40 L\nMilho: 0 kg' } }, historico: { dias: 7, fatos: null, avisos: 3, cortado: false }, avisos: [] };
 const PROPOSTA = { id: 'prop-1', titulo: 'Revisão de Trator 02', operacao_nome: 'Manutenção de máquina', vence_em: '2026-11-23T13:00:00.000Z', linhas: [{ rotulo: 'Máquina', valor: 'Trator 02' }, { rotulo: 'Tipo', valor: 'PREVENTIVA' }] };
-let servidor; let backend; let cair; let segurar;
+let servidor; let backend; let cair; let segurar; let recusar;
 const ligarServidor = (o) => { servidor = criarServidorDasAutomacoes(o); };
 beforeEach(async () => {
   vi.stubEnv('VITE_MAIKE_API_URL', API_FAKE);
@@ -31,9 +31,12 @@ beforeEach(async () => {
   (await import('@/lib/auth/nativeTokenStorage')).setNativeToken('jwt.teste');
   ligarServidor({ simulacao: SIMULACAO });
   cair = null;
+  recusar = null;
   segurar = null;
   backend = instalarBackendFake(async (req) => {
     if (req.path === '/empresas') return { status: 200, body: [{ id: 'emp-1', nome: 'FAZENDA BOA VISTA', ativo: true }] };
+    const recusa = recusar?.(req);
+    if (recusa) { recusar = null; return recusa; }
     const r = await servidor.responder(req);
     await segurar?.(req);
     if (cair?.(req)) { cair = null; throw new TypeError('Failed to fetch'); }
@@ -305,6 +308,35 @@ describe('nada do que a pessoa montou se perde (D-PROD-778)', () => {
     await waitFor(() => expect(endereco()).toContain('automacao=aut_1'));
     expect(await servidor.defs.listar(servidor.EU)).toHaveLength(1);
     expect((await guardado('aut_1')).rascunho.nome).toBe('Outro nome');
+  });
+  it.each([['muitos pedidos', 429, 'RATE_LIMITED'], ['erro do servidor', 500, 'INTERNAL_ERROR']])('e se a repetição também é recusada (%s), nem assim cria duas', async (_nome, status, code) => {
+    await abrirTela();
+    await comecar('Tarefa atrasada');
+    const deCriar = (req) => req.method === 'POST' && req.path === '/studio/definicoes';
+    cair = deCriar;
+    await clicar(screen.getByTestId('automacao-salvar'));
+    await noDialogo(/Ok|Entendi|Fechar/i);
+    await digitar(nome(), 'Outro nome');
+    recusar = (req) => (deCriar(req) ? { status, body: { code, message: 'x' } } : null);
+    await clicar(screen.getByTestId('automacao-salvar'));
+    await noDialogo(/Ok|Entendi|Fechar/i);
+    await clicar(screen.getByTestId('automacao-salvar'));
+    await waitFor(() => expect(endereco()).toContain('automacao=aut_1'));
+    expect(await servidor.defs.listar(servidor.EU)).toHaveLength(1);
+  });
+  it('salvou e a releitura caiu: fica o que foi salvo, e dá para continuar e salvar de novo', async () => {
+    const id = await semeada();
+    await digitar(nome(), 'O meu nome');
+    cair = (req) => req.method === 'GET' && req.path === `/studio/definicoes/${id}`;
+    await clicar(screen.getByTestId('automacao-salvar'));
+    await waitFor(async () => expect((await guardado(id)).rascunho.nome).toBe('O meu nome'));
+    await waitFor(() => expect(nome().closest('[inert]')).toBeNull());
+    expect(nome()).toHaveValue('O meu nome');
+    expect(screen.queryByTestId('automacao-pendente')).toBeNull();
+    await digitar(nome(), 'O meu nome novo');
+    await clicar(screen.getByTestId('automacao-salvar'));
+    await waitFor(async () => expect((await guardado(id)).rascunho.nome).toBe('O meu nome novo'));
+    expect(screen.queryByTestId('automacao-mudou-por-fora')).toBeNull();
   });
   it('trocar para Deixar pronto e voltar traz o aviso como estava', async () => {
     await abrirTela();

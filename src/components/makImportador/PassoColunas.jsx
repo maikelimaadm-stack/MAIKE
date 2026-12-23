@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import B1Linha from "@/components/cadastro/base1/B1Linha";
 import B1Select from "@/components/cadastro/base1/B1Select";
@@ -103,11 +103,14 @@ function NumeroIgual({ campo, valor, onChange }) {
   const limites = { casas: campo.tipo === "inteiro" ? 0 : campo.casas ?? 4, inteiros: 14 };
   const ler = (/** @type {string} */ v) => lerNumeroLocal(v, undefined, limites);
   const errado = Boolean(digitado?.trim()) && !ler(digitado ?? "").ok;
+  // O valor mudou por outro caminho (um modelo escolhido): o que estava digitado não é mais o que vai.
+  const enviado = useRef(valor);
+  useEffect(() => { if (valor !== enviado.current) { enviado.current = valor; setDigitado(null); } }, [valor]);
   return (
     <CampoNumero
       label={campo.nome} span={12} required={campo.obrigatorio} locale={/** @type {any} */ (undefined)} limites={limites} value={digitado ?? numeroEscrito(valor)} testId="importacao-igual-numero"
       error={errado ? t("importer.soNumero", "Digite só o número.") : null}
-      onChange={(v) => { const r = ler(v); setDigitado(v); onChange(r.ok ? numeroParaGuardar(r.valor ?? "") : ""); }}
+      onChange={(v) => { const r = ler(v); setDigitado(v); enviado.current = r.ok ? numeroParaGuardar(r.valor ?? "") : ""; onChange(enviado.current); }}
       onSair={() => { if (!errado) setDigitado(null); }}
     />
   );

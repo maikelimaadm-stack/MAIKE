@@ -475,6 +475,17 @@ describe('o valor igual para todas', () => {
     expect(await oQueDisse()).toMatch(/Estoque mínimo: ponha o valor ou tire o campo/);
     expect(servidor.gravacoes).toEqual([]);
   });
+  it('número digitado errado e depois um modelo: o campo mostra o do modelo, que é o que vai', async () => {
+    guardarModeloCom([{ titulo: 'descricao', campo: 'nome_produto' }, { titulo: 'und', campo: 'unidade_medida' }], { estoque_minimo: '50' });
+    await abrirSemeada('enviada', 'Descrição;Und\nSal;KG');
+    await clicar(screen.getByRole('button', { name: /Tirar o valor/ }));
+    await pelaValor('Estoque mínimo');
+    fireEvent.change(screen.getByTestId('importacao-igual-numero'), { target: { value: 'dez' } });
+    await clicar(await screen.findByTestId('importacao-modelos'));
+    await clicar(await screen.findByRole('menuitem', { name: 'Meu modelo' }));
+    expect(screen.getByTestId('importacao-igual-numero')).toHaveValue('50');
+    expect(screen.queryByText('Digite só o número.')).toBeNull();
+  });
   it('sem nenhuma coluna ligada, diz o que falta em vez de mandar', async () => {
     await abrirSemeada('enviada', 'Descrição;Und\nSal;KG');
     await escolherOpcao(campoDa('Descrição'), 'Não trazer');

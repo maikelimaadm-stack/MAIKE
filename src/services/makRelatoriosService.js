@@ -41,8 +41,17 @@ export const gerarParaImprimir = async (empresaId, o) => {
 /** @param {string} empresaId @param {OQueAbrir} o @param {'csv'|'xlsx'} formato */
 export const baixarRelatorio = (empresaId, o, formato) => porta.baixar({ empresa_id: empresaId, ...o, formato });
 
-/** Guarda só para a pessoa. @param {any} documento @param {string|null} chave o que está aberto @returns {Promise<string>} a chave dele */
-export const guardarParaMim = async (documento, chave) => `g:${(await porta.guardar(documento, chave && lerChave(chave).guardado ? lerChave(chave).id : null)).id}`;
+/** O que ficou sem resposta pode ter sido guardado: acha o que ela já tem igual. @param {string} empresaId @param {any} documento @returns {Promise<string|null>} */
+const jaGuardado = async (empresaId, documento) => {
+  const mesmoNome = linhasDosRelatorios(await porta.listar(empresaId)).filter((l) => lerChave(l.id).guardado && l.nome === String(documento.nome).trim());
+  for (const l of mesmoNome) { const { id } = lerChave(l.id); if (mesmoDocumento({ ...(await porta.abrirGuardado(id)).documento, nome: documento.nome }, documento)) return id; }
+  return null;
+};
+/** Guarda só para a pessoa. @param {{ empresaId: string, documento: any, chave: string|null, tentada?: { documento: any }|null }} p `chave`: o que está aberto @returns {Promise<string>} a chave dele */
+export const guardarParaMim = async ({ empresaId, documento, chave, tentada = null }) => {
+  const id = chave && lerChave(chave).guardado ? lerChave(chave).id : tentada ? await jaGuardado(empresaId, tentada.documento) : null;
+  return `g:${(await porta.guardar(documento, id)).id}`;
+};
 /** @param {string} chave */
 export const excluirGuardado = (chave) => porta.excluirGuardado(lerChave(chave).id);
 

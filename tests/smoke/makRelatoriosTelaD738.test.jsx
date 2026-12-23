@@ -345,6 +345,17 @@ describe('nada do que a pessoa montou se perde', () => {
     expect((await servidor.defs.abrir(servidor.EU, chave.slice(2))).definicao.situacao).toBe('rascunho');
     expect(screen.getByTestId('relatorio-nome')).toHaveValue('Trocado escondido');
   });
+  it('guardar só para si sem resposta: guardar de novo adota o que ficou, e não cria outro', async () => {
+    await abrirTela();
+    await comecar('Combustível por máquina');
+    cair = (req) => req.method === 'POST' && req.path === '/plataforma/relatorios/meus';
+    await clicar(screen.getByTestId('relatorio-guardar'));
+    await noDialogo(/OK|Entendi|Fechar/i);
+    await digitar(screen.getByTestId('relatorio-nome'), 'Com outro nome');
+    await clicar(screen.getByTestId('relatorio-guardar'));
+    await waitFor(() => expect(endereco()).toContain('relatorio=g'));
+    expect(servidor.meus.size).toBe(1);
+  });
   it('o banco devolve as chaves em outra ordem, e isso não é mudança por guardar', async () => {
     const chave = await servidor.semear(documentoPronto('contas-da-semana'), 'so_eu');
     await abrirParaMontar(chave);

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { mesmoDocumento } from "@/domain/makStudio/documento";
 import { novoIdDoAparelho } from "@/lib/offline/idDoAparelho";
-import { criacaoSemResposta } from "@/services/publicarDefinicao";
+import { tentadaDepoisDe } from "@/services/publicarDefinicao";
 
 /**
  * O rascunho na tela e o que está guardado, na automação e no relatório (D-PROD-778). O guardado mudou por fora (outra pessoa, a
@@ -15,7 +15,8 @@ export function useRascunho({ inicial, guardado, documentoDe, gravando }) {
   const [base, setBase] = useState(/** @type {any} */ (null));
   /** O mesmo código enquanto o rascunho é o mesmo: repetir depois de uma queda não cria de novo. */
   const operacao = useRef(/** @type {string|null} */ (null));
-  const tentada = useRef(/** @type {{ operacao: string, documento: any }|null} */ (null));
+  /** Uma por destino: guardar só para si e publicar criam coisas diferentes. */
+  const tentadas = useRef(/** @type {Record<string, { operacao: string, documento: any }|null>} */ ({}));
   const ler = useRef(documentoDe);
   ler.current = documentoDe;
   const por = useCallback((/** @type {any} */ d) => { atual.current = d; operacao.current = null; setDoc(d); }, []);
@@ -39,17 +40,17 @@ export function useRascunho({ inicial, guardado, documentoDe, gravando }) {
     manter: () => { if (guardado) setBase(guardado); },
     /**
      * Grava com o código deste rascunho; a criação que ficou sem resposta vai junto, para não nascer duas vezes.
-     * @template T @param {(p: { operacao: string, tentada: { operacao: string, documento: any }|null, documento: any }) => Promise<T>} fazer @returns {Promise<T>}
+     * @template T @param {string} destino @param {(p: { operacao: string, tentada: { operacao: string, documento: any }|null, documento: any }) => Promise<T>} fazer @returns {Promise<T>}
      */
-    comOperacao: async (fazer) => {
+    comOperacao: async (destino, fazer) => {
       operacao.current ??= novoIdDoAparelho();
       const p = { operacao: operacao.current, documento: atual.current };
       try {
-        const r = await fazer({ ...p, tentada: tentada.current });
-        tentada.current = null;
+        const r = await fazer({ ...p, tentada: tentadas.current[destino] ?? null });
+        tentadas.current[destino] = null;
         return r;
       } catch (e) {
-        tentada.current = criacaoSemResposta(e, tentada.current ?? p);
+        tentadas.current[destino] = tentadaDepoisDe(e, tentadas.current[destino] ?? null, p);
         throw e;
       }
     },
