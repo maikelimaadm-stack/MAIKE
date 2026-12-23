@@ -22,7 +22,9 @@
  *  - `normalizar(alteracoes)`: acerta, sem adivinhar, o jeito de escrever da IA antes de aplicar (opcional);
  *  - `mudancas(antes, depois)`: as linhas do cartão de quem altera; sem ela, a diferença entre os dois resumos;
  *  - `atual(definicao)`: a definição gravada como a IA precisa ver para citar o que existe (opcional);
- *  - `consulta`: a leitura do catálogo que traz a definição gravada, e como achá-la na resposta.
+ *  - `consulta`: a leitura do catálogo que traz a definição gravada, e como achá-la na resposta;
+ *  - `meu(corpo)`: quem grava pela mesma operação que outros tipos (as definições do MAK Studio) diz quais propostas são dele;
+ *  - `acharId(alteracoes, ctx)`: a que já existe e é a única possível (os campos de um cadastro), para mudar em vez de criar.
  *
  * A validação é fail-closed: construtor com problema derruba a subida, nunca aparece pela metade.
  */
@@ -37,7 +39,7 @@ import { validarEntrada } from '../assistenteFiltros.js';
  * @typedef {Record<string, any>} Definicao
  * @typedef {{ codigo: string, mensagem: string, caminho?: string, indice?: number, impede?: 'rascunho' | 'publicacao' }} Problema
  * @typedef {{ rotulo: string, valor: string }} Linha
- * @typedef {{ contexto: any, empresaId: string, autorizacao: any, id?: string | null, ler?: (operacao: string) => Promise<any> }} ContextoDoConstrutor `id`: a definição que está sendo mudada; `ler`: uma leitura do catálogo, com a permissão da pessoa
+ * @typedef {{ contexto: any, empresaId: string, autorizacao: any, id?: string | null, ler?: (operacao: string) => Promise<any>, dados?: string[], atual?: Definicao | null }} ContextoDoConstrutor `id` e `atual`: a definição que está sendo mudada; `dados`: as listas de dados que a IA quer ver por inteiro; `ler`: uma leitura do catálogo, com a permissão da pessoa
  * @typedef {{ registro: any, alteracoes: any[] }} OrigemDoCorpo
  * @typedef {Linha[] | { linhas: Linha[], avisos?: string[] }} Simulacao
  * @typedef {{ op: string, descricao: string, campos?: any, exemplo?: Record<string, any> }} AlteracaoDeclarada
@@ -58,6 +60,8 @@ import { validarEntrada } from '../assistenteFiltros.js';
  *   corpo?: (definicao: Definicao, origem?: OrigemDoCorpo) => Record<string, any>,
  *   deCorpo?: (corpo: Record<string, any>, registro?: any) => Definicao,
  *   deRegistro?: (registro: any) => Definicao,
+ *   meu?: (corpo: Record<string, any>) => boolean,
+ *   acharId?: (alteracoes: any[], ctx: ContextoDoConstrutor) => Promise<string | null>,
  * }} Construtor
  */
 

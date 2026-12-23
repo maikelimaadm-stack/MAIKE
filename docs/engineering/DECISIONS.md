@@ -17191,3 +17191,19 @@ Sem migração.
 - **R14/R15/R16:** a mesma tela no site, no Android e no iPhone, com os componentes que já existem; servidor antigo não manda a lista de destinos, e a tela fica como antes. Sem build obrigatório.
 - **Reversão:** esvaziar a chave; o que já estava pronto continua na lista até alguém decidir ou vencer (90 dias).
 - **Testes:** `makStudioEfeitoNoEstoque`, contra PostgreSQL e pelas rotas reais; `makStudioEfeitoD775`, as telas com o serviço real do Studio.
+
+## D-PROD-780 — Relatório, automação com condição e campos novos num cadastro, criados pela conversa do MAK IA
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem tela e sem migração · **Base:** D-PROD-731, D-PROD-732, D-PROD-748, D-PROD-751, D-PROD-762, D-PROD-775
+
+- **Contexto:** Maike pediu o MAK Studio completo. As telas de relatórios, automações e campos novos já estavam no site; pela conversa só se criava módulo e aplicativo. Relatório: [`MAK-IA-STUDIO-D780-REPORT.md`](./MAK-IA-STUDIO-D780-REPORT.md).
+- **Decisão, o mesmo caminho:** os três entram como construtores (D-PROD-751) e gravam pelas rotas das definições, sempre rascunho e só com o Confirmar. Publicar para todos e ligar a automação continuam sendo um toque na tela.
+- **Decisão, listas de dados:** a primeira consulta traz só os nomes; os campos vêm das listas que a IA pedir (até três por vez). Inteiras, elas passavam do teto da resposta e chegavam cortadas, e cada módulo criado aumenta a lista.
+- **Decisão, cartão:** cada coluna do relatório diz a conta que faz; a automação mostra quando roda, o que olha, a condição, o texto do aviso e o que deixa preenchido; a simulação lê a fazenda da conversa. O que muda e não tem linha própria aparece pelo nome.
+- **Decisão, um por cadastro:** pedir campo num cadastro que já tem campos criados muda o que existe, sem a IA precisar saber o id.
+- **Muda na D-PROD-751:** com o Studio no servidor, a automação que se cria pela conversa é a do Studio. A antiga (`MAK_IA_CONSTRUTOR_*`) só vale sem ele. As automações já criadas pela tela Automações seguem como estão.
+- **Corrige na D-PROD-762:** (1) o cartão e a IA diziam "só simulado" na saída de estoque, que a D-PROD-775 ligou de verdade; agora seguem a chave do servidor e dizem de que campo sai cada informação. (2) "Continuar" podia pegar a proposta de outro tipo que esperava na conversa. (3) O id de um módulo era aceito como aplicativo, e o contrário. (4) A conta de um campo calculado e o total dos itens não apareciam no cartão. (5) A IA dizia que não dava para pôr campo em Produtos. (6) O caminho depois de confirmar era o da tela antiga.
+- **R10:** a pessoa, a conta e a fazenda vêm da sessão; o que ela pode citar é o que ela vê; automação, só o administrador.
+- **R14/R15/R16:** igual no site e no Android, porque é do servidor; no iPhone a conversa segue desligada (D-PROD-230).
+- **Reversão:** esvaziar `MAK_STUDIO_LIGADO_PARA`, ou reverter o commit. Os rascunhos continuam no Studio.
+- **Testes:** `assistenteConstrutorPlataforma` (novo), do pedido ao relatório aberto, à regra ligada e ao campo no produto, com IA simulada; e `assistenteConstrutorStudio`.
