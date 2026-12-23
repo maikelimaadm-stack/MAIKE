@@ -117,9 +117,10 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
 
   /**
    * Publica o que está guardado agora no servidor; se há proposta, ela é guardada antes. @param {"teste"|"todos"} para
-   * @returns {Promise<{ ok: boolean, numero?: number|null, mudou?: boolean, motivo?: string, mensagem?: string }>} `numero` nulo = nada mudou
+   * @returns {Promise<{ ok: boolean, numero?: number|null, mudou?: boolean, modulo?: string, emTeste?: boolean, motivo?: string, mensagem?: string }>} `numero` nulo = nada mudou;
+   *   `emTeste`: há uma versão do `modulo` só para testar
    */
-  const publicar = useCallback(async (/** @type {"teste"|"todos"} */ para) => /** @type {Promise<{ ok: boolean, numero?: number|null, mudou?: boolean, motivo?: string, mensagem?: string }>} */ ((async () => {
+  const publicar = useCallback(async (/** @type {"teste"|"todos"} */ para) => /** @type {Promise<{ ok: boolean, numero?: number|null, mudou?: boolean, modulo?: string, emTeste?: boolean, motivo?: string, mensagem?: string }>} */ ((async () => {
     let id = linha?.id;
     if (conversaRef.current.paraGuardar(atual.current.mesa).length) {
       const g = await guardar();
@@ -131,8 +132,10 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
       const esta = (await listarDoStudio()).linhas.find((l) => l.id === id);
       if (!esta) return { ok: false, motivo: "recusado", mensagem: t("studio.naoAcheiOModulo", "Não achei este módulo. Volte para a lista e abra de novo.") };
       const agora = await abrirConjunto(esta);
-      if (para === "todos" && faltaTestar(agora)) return { ok: false, motivo: "falta_testar", mensagem: t("studio.testeAntes", "O rascunho mudou desde o último teste. Toque em Testar, confira e publique depois.") };
-      return { ok: true, ...(await publicarConjunto(agora, para, empresaId)) };
+      if (para === "todos" && faltaTestar(agora)) return { ok: false, motivo: "falta_testar", mensagem: t("studio.testeAntes", "Falta testar o que está no rascunho. Toque em Testar, faça um lançamento e publique depois.") };
+      const feito = await publicarConjunto(agora, para, empresaId);
+      const m = agora.pecas.find((p) => p.chave === "modulo")?.definicao;
+      return { ok: true, ...feito, ...(m ? { modulo: String(m.id), emTeste: feito.numero !== null || m.versao_teste !== m.versao_real } : {}) };
     } catch (e) {
       return { ok: false, motivo: "recusado", mensagem: fraseDaRecusa(e, t("studio.naoDeuParaPublicar", "Não deu para publicar agora. Confira a internet e tente de novo.")) };
     } finally {

@@ -68,6 +68,27 @@ describe('lista', () => {
   });
 });
 
+describe('a moldura', () => {
+  it('com uma parte só não há faixa; com mais, cada uma tem o seu endereço', async () => {
+    const { default: BarraDePartes } = await import('@/components/makStudio/BarraDePartes');
+    const { PARTES_DO_STUDIO } = await import('@/components/makStudio/partesDoStudio');
+    const outra = { id: 'outra', rotulo: 'Outra parte', Tela: () => null };
+    const tela = (partes) => render(<MemoryRouter initialEntries={['/makstudio']}><BarraDePartes partes={partes} atual="modulos" /><Endereco /></MemoryRouter>);
+    tela([PARTES_DO_STUDIO[0]]);
+    expect(screen.queryByTestId('studio-partes')).toBeNull();
+    cleanup();
+    tela([PARTES_DO_STUDIO[0], outra]);
+    expect(screen.getByRole('button', { name: 'Módulos' })).toHaveAttribute('aria-current', 'page');
+    await clicar(screen.getByRole('button', { name: 'Outra parte' }));
+    expect(screen.getByTestId('endereco')).toHaveTextContent('?parte=outra');
+  });
+  it('parte que não existe abre os módulos', async () => {
+    await abrirTela('/makstudio?parte=nada');
+    expect((await screen.findAllByRole('button', { name: /Novo/ })).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('studio-partes')).toBeNull();
+  });
+});
+
 describe('criar pela conversa', () => {
   it('do pedido ao rascunho guardado: a prévia muda na hora e nada é gravado antes do Confirmar', async () => {
     await abrirTela('/makstudio?novo=1');
@@ -112,6 +133,35 @@ describe('criar pela conversa', () => {
   });
 });
 
+describe('em branco, como na primeira vez de verdade', () => {
+  it('nome, três campos e Publicar: a tela diz que criou, oferece o teste e abre o lançamento', async () => {
+    await abrirTela();
+    await clicar(await screen.findByRole('button', { name: /Novo/ }));
+    await clicar(await screen.findByRole('menuitem', { name: 'Começar em branco' }));
+    fireEvent.change(await screen.findByTestId('studio-branco-nome'), { target: { value: 'Controle de madeira' } });
+    await clicar(screen.getByRole('button', { name: 'Começar' }));
+    // Sem campo nenhum, abre em Campos.
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Campos' })).toHaveAttribute('aria-selected', 'true'));
+    for (const nome of ['Data', 'Quantidade', 'Responsável']) {
+      await clicar(screen.getAllByRole('button', { name: /Novo campo/ })[0]);
+      const janela = await screen.findByTestId('studio-janela-campo');
+      fireEvent.change(within(janela).getByTestId('studio-campo-nome'), { target: { value: nome } });
+      await clicar(within(janela).getByRole('button', { name: 'Salvar' }));
+      await waitFor(() => expect(screen.queryByTestId('studio-janela-campo')).toBeNull());
+    }
+    expect(gravacoes()).toEqual([]);
+    await clicar(screen.getByTestId('studio-publicar'));
+    await screen.findAllByText('Falta só um teste');
+    await clicar(screen.getAllByRole('button', { name: 'Testar e lançar' }).at(-1));
+    await waitFor(() => expect(screen.getByTestId('endereco')).toHaveTextContent('&teste=1&lancar=1'));
+    const [criado] = await servidor.defs.listar(servidor.EU);
+    expect([criado.nome, criado.versao_teste, criado.versao_real]).toEqual(['Controle de madeira', 1, null]);
+    // O rótulo fica como foi digitado, e o código sai dele; o tipo nasce do nome.
+    const { definicao } = await servidor.defs.abrir(servidor.EU, criado.id);
+    expect(definicao.rascunho.campos.map((c) => [c.id, c.rotulo, c.tipo])).toEqual([['c_data', 'Data', 'data'], ['c_quantidade', 'Quantidade', 'quantidade'], ['c_responsavel', 'Responsável', 'vinculo']]);
+  });
+});
+
 describe('mudar na tela', () => {
   let id;
   beforeEach(async () => { [id] = await servidor.semear({ pecas: servidor.doModelo('saida-de-madeira'), alterado_em: '2026-11-16T12:00:00.000Z' }); });
@@ -134,7 +184,12 @@ describe('mudar na tela', () => {
     await clicar(await screen.findByRole('button', { name: 'Testar' }));
     await waitFor(() => expect(gravacoes().filter((c) => c.path.endsWith('/publicar'))).toHaveLength(2));
     expect((await servidor.defs.abrir(servidor.EU, id)).definicao.versao_teste).toBe(1);
+    // Testar já leva ao lançamento novo, na versão em teste.
+    await waitFor(() => expect(screen.getByTestId('endereco')).toHaveTextContent(`m=${id}&teste=1&lancar=1`));
+    cleanup();
+    await abrirTela(`/makstudio?definicao=${id}`);
     await screen.findByText('Em teste');
+    expect(screen.getByTestId('studio-proximo-passo')).toHaveTextContent('Já dá para lançar em teste');
     await clicar(screen.getByRole('button', { name: 'Publicar' }));
     expect((await servidor.defs.abrir(servidor.EU, id)).definicao.versao_real).toBeNull();
     expect(gravacoes().filter((c) => c.path.endsWith('/publicar'))).toHaveLength(2);
@@ -148,17 +203,21 @@ describe('mudar na tela', () => {
     await clicar(await screen.findByRole('tab', { name: 'Regras' }));
     await clicar(screen.getByRole('switch', { name: 'Receita no Financeiro' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Publicar' })).toBeEnabled());
+    // Publicar sem ter testado oferece o teste, em vez de recusar.
+    expect(screen.getByTestId('studio-proximo-passo')).toHaveTextContent('Módulo criado e salvo como rascunho');
     await clicar(screen.getByRole('button', { name: 'Publicar' }));
-    await clicar((await screen.findAllByRole('button', { name: 'Publicar' })).at(-1));
-    await screen.findByText(/Toque em Testar, confira e publique depois/);
-    await clicar(screen.getByRole('button', { name: /Entendi|OK|Fechar/i }));
-    await clicar(screen.getByRole('button', { name: 'Testar' }));
+    await screen.findAllByText('Falta só um teste');
+    await clicar(screen.getAllByRole('button', { name: 'Testar e lançar' }).at(-1));
+    await waitFor(() => expect(screen.getByTestId('endereco')).toHaveTextContent(`m=${id}&teste=1&lancar=1`));
+    cleanup();
+    await abrirTela(`/makstudio?definicao=${id}`);
     await screen.findByText('Em teste');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Publicar' })).toBeEnabled());
     await clicar(screen.getByRole('button', { name: 'Publicar' }));
     await clicar((await screen.findAllByRole('button', { name: 'Publicar' })).at(-1));
     await screen.findByText('Publicado');
     expect((await servidor.defs.abrir(servidor.EU, id)).definicao.versao_real).toBe(1);
+    expect(await screen.findByTestId('studio-proximo-passo')).toHaveTextContent('Está no menu, em Módulos criados');
     await clicar(screen.getByRole('tab', { name: 'Versões' }));
     expect(await screen.findByTestId('studio-versoes')).toHaveTextContent('Versão 1');
     // Publicado não quer dizer que já dá para usar: a tela diz.

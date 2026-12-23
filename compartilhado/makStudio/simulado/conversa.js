@@ -19,6 +19,7 @@ import { camposNovos, lerCriacao, lerFrase, lerResposta, partirFrases } from './
 /** @typedef {{ simulado: true, entendi: string[], perguntas: string[], nao_da: string[], modelo: string|null, fora: boolean, proposta: ReturnType<typeof verProposta>|null }} Resposta */
 
 const AVISO = 'Conversa simulada: frases reconhecidas por regras escritas, sem inteligência artificial.';
+const CAMPOS_DE_PARTIDA = ['Data', 'Responsável', 'Observações'];
 const construtorDe = (/** @type {any} */ doc) => (doc.tipo === 'aplicativo' ? CONSTRUTOR_DO_APLICATIVO : CONSTRUTOR_DO_MODULO);
 /** O aplicativo de um módulo só: abre nele e já lança. @param {string} nome @param {string} modulo o id, ou `modelo:<chave>` */
 const appDoModulo = (nome, modulo) => ({ ...CONSTRUTOR_DO_APLICATIVO.vazia(nome), itens: [{ id: 'a_principal', modulo, rotulo: nome }], tela_inicial: 'a_principal', acoes_rapidas: [{ id: 'q_novo', item: 'a_principal', acao: 'novo' }] });
@@ -115,11 +116,18 @@ export const criarConversaSimulada = ({ hoje, modelos = [], catalogo = CATALOGO_
       const lida = daMesa(mesa);
       return comPedidos(pedido.offline && lida ? aplicar(mesa, lerFrase(lida, 'funcione sem internet'), r) : mesa, pedido.campos, r);
     }
+    if (pedido.noMapa) r.nao_da.push('Mostrar no mapa ainda não dá. Para guardar o lugar de cada registro, peça um campo de posição');
     const nome = pedido.nome || 'Módulo novo';
     r.entendi.push(`Criei o ${pedido.aplicativo ? 'aplicativo' : 'módulo'} "${nome}"`);
     const app = { ...appDoModulo(nome, 'modelo:principal'), ...(pedido.offline ? { funcionamento: 'offline' } : {}) };
     const mesa = mesaNova({ pecas: [{ chave: 'principal', documento: CONSTRUTOR_DO_MODULO.vazia(nome) }, ...(pedido.aplicativo ? [{ chave: 'aplicativo', documento: app }] : [])] });
-    if (!pedido.campos.length) { r.perguntas.push('Que informações cada registro deve ter? Por exemplo: data, responsável, quantidade e foto.'); return { ...mesa, espera: { tipo: 'campos' } }; }
+    if (!pedido.campos.length) {
+      // Sem dizer os campos, começa pelo que todo controle tem: a pessoa já vê um formulário que funciona, e completa.
+      const comBasico = aplicar(mesa, camposNovos(/** @type {any} */ (daMesa(mesa)), CAMPOS_DE_PARTIDA), vazia());
+      r.entendi.push('Comecei com data, responsável e observações');
+      r.perguntas.push('O que mais cada registro deve ter? Por exemplo: local, quantidade e foto.');
+      return { ...comBasico, espera: { tipo: 'campos' } };
+    }
     return comPedidos(mesa, pedido.campos, r);
   };
 

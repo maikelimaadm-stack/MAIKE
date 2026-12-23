@@ -275,7 +275,8 @@ header.mk-topnav-header:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
   box-shadow: var(--ds-v10-s-casca) !important;
 }
 
-.cadastro-b1:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp),
+/* A caixa de confirmação também é `.cadastro-b1`, mas o fundo dela é o da caixa (maike-notify.css): sem isto, a tela de trás aparece no meio do texto. */
+.cadastro-b1:where(:not(.mg-confirm-dialog)):not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp),
 .cadastro-b1.cadastro-b1--full-page:not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp),
 .cadastro-b1 :is(.b1-panel-page, .b1-panel-main, .b1-panel-body, .b1-panel-tabs-rail, .b1-panel-sidebar-layout, .b1-panel-sidebar-layout__content):not(#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp#mk-lp) {
   background: transparent !important;

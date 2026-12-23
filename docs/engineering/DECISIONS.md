@@ -16743,7 +16743,7 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Decisão:** (1) nota com mercadoria tem um caminho só: a entrada do estoque com `financeiro`, que grava a entrada e a conta a pagar na mesma transação (D-PROD-673). Não se cria outra conta para a mesma nota. (2) Pela conversa, a metade financeira não se escreve: produto, quantidade, valor, desconto, despesa, fornecedor e número são copiados da entrada pelo servidor (`contaDaEntrada.js`); a pessoa informa vencimentos e rateio. A rota aceita as duas metades sem comparar uma com a outra, e aqui elas não têm como divergir. (3) Quem não lança estoque recebe a mesma nota como RASCUNHO na Central: sem estoque e sem título até alguém com a permissão confirmar. Nota de serviço também é rascunho. (4) Quem é cada nome do papel sai do cadastro de agora: vale o código impresso (CNPJ, CPF, código de barras) ou o nome igual, de um registro só. Parecido, repetido e desativado, a pessoa escolhe; o que não existe se oferece para cadastrar, só a quem pode. (5) Os totais impressos são lidos à parte e nunca vão para a rota: o cartão diz quando o lançamento não soma o que o papel soma. (6) O arquivo que já deu origem a um lançamento fica marcado, para qualquer pessoa da fazenda; usar de novo na mesma operação pede que a pessoa diga, e o cartão mostra.
 - **Sem módulo no motor:** o que se procura, em que coluna e por qual código vem do `leitor` que o módulo declara (`cadastros` ou `conversa.procuras`); os campos lidos, por caminho (`itens.quantidade`), vêm da declaração do documento.
 - **Alternativa recusada:** lançar a entrada e, depois, a conta em dois cartões. Uma queda no meio deixaria a mercadoria sem a conta, ou a conta duas vezes.
-- **Constituição:** a nota é a ORIGEM de um lançamento que já existe na tela, lida e conferida por uma pessoa. Não há emissão, manifestação, apuração de imposto nem crédito fiscal. Mesmo assim, a nota da D-PROD-259 em `07-DO-NOT-DO.md` ainda proíbe a entrada por nota fiscal: ligar isto pede antes a aprovação do dono ao ajuste daquela nota. Até lá fica desligado.
+- **Constituição:** a nota é a ORIGEM de um lançamento que já existe na tela, lida e conferida por uma pessoa. Não há emissão, manifestação, apuração de imposto nem crédito fiscal. A nota da D-PROD-259 em `07-DO-NOT-DO.md` proibia a entrada por nota fiscal; o dono aprovou a emenda em 22/12/2026. Ligar a leitura ainda espera o GO dele.
 - **Fica de fora:** item sem produto no cadastro dentro da mesma nota, devolução, e o preço de venda do produto.
 - **Reversão:** `MAK_IA_DOCUMENTOS_ENABLED=false`.
 - **Testes:** `notaFiscalConversa` (rotas e banco reais, IA de mentira), `assistenteDocumentos`, `interacoes`, `catalogoConversa`.
@@ -16997,6 +16997,22 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Fora:** telas, exportação, importação, relatórios, conversa e Lotes.
 - **Reversão:** tirar a chave esconde tudo; ou reverter o commit. A coluna pode ficar; tirá-la apagaria o que foi preenchido.
 - **Testes:** backend `cadastrosCamposExtras` (rotas reais dos cinco cadastros); smoke `makStudioExtensao`; `premerge-migrate` B98a a B98c e `preflight-schema`.
+
+## D-PROD-746 — MAK Studio: depois de criar, a tela diz onde o módulo está e leva a lançar; moldura para as outras partes
+
+**Data:** 2026-12-22 · **Tipo:** visual, sem migração · **Base:** D-PROD-743, D-PROD-744, D-PROD-742
+
+- **Contexto:** no primeiro uso real, Maike criou um módulo em branco e escreveu "Ele também não cria". O módulo estava salvo, como rascunho; ele tocou em Publicar, e a tela recusou com "o rascunho mudou desde o último teste", num módulo que nunca tinha ido para teste. Nada dizia que estava criado nem o passo seguinte.
+- **Decisão, faixa do próximo passo:** com o módulo salvo, uma faixa diz onde ele está (rascunho, em teste, publicado) e traz o botão que anda: Testar e lançar, Lançar em teste, Abrir e lançar. Desativado, arquivado ou com mudança por guardar, não aparece.
+- **Decisão, Testar leva a lançar:** depois de pôr em teste, abre o módulo com um lançamento novo (`&teste=1&lancar=1`, uma vez só). O aviso de teste ganha "Voltar ao MAK Studio".
+- **Decisão, Publicar sem teste não recusa:** oferece o teste. A regra do servidor não muda: para todos só vai versão testada.
+- **Decisão, em branco:** abre em Campos. Campo novo nasce com o tipo do nome, o mesmo palpite da conversa (Data vira data, Quantidade vira número), até a pessoa escolher o tipo.
+- **Conserto junto:** a caixa de confirmação do sistema estava sem fundo desde a D-PROD-641 (a regra que tira o fundo de `.cadastro-b1` pegava a caixa), e o texto se misturava com a tela de trás. Volta o fundo que ela já tinha.
+- **Decisão, conversa simulada:** entende "Me crie um controle de…", "quero lançar…" e "controle de…"; sem os campos ditos, começa com data, responsável e observações, e pergunta o resto. Pedido de mostrar no mapa é dito que ainda não dá.
+- **Decisão, moldura:** `partesDoStudio.js` lista as partes do Studio; cada uma é uma tela em arquivos próprios, baixada ao abrir (`?parte=<id>`). Com uma só, a faixa de partes não aparece.
+- **R14/R15/R16:** a mesma tela no site, iPhone e Android; no aplicativo vale depois da próxima versão da loja.
+- **Reversão:** reverter o commit. Nenhum registro muda.
+- **Testes:** `makStudioPaginaD743` (o caminho em branco inteiro), `makStudioUsoD744` (vindo do Testar), `makStudioConversa`.
 
 ## D-PROD-772 — Cadastro usado só em lançamento excluído pode ser excluído; as linhas mortas vão com ele para a lixeira
 

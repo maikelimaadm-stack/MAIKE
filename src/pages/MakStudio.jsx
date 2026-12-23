@@ -1,13 +1,15 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import "@/styles/mak-studio.css";
 import CadastroWorkspace from "@/components/cadastro/CadastroWorkspace";
 import { BASE1_WORKSPACE_LIST_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
+import BarraDePartes from "@/components/makStudio/BarraDePartes";
 import DetalheDoStudio from "@/components/makStudio/DetalheDoStudio";
 import JanelaDeComeco from "@/components/makStudio/JanelaDeComeco";
 import ListaDoStudio from "@/components/makStudio/ListaDoStudio";
 import { Botao, Nota } from "@/components/makStudio/PecasDoStudio";
+import { PARTES_DO_STUDIO } from "@/components/makStudio/partesDoStudio";
 import { CHAVE_DO_STUDIO, useMesaDoStudio } from "@/components/makStudio/useMesaDoStudio";
 import { registrarConversaDaTela } from "@/domain/assistente/conversaDaTela";
 import { cartaoDaProposta } from "@/domain/makStudio/textosDoStudio";
@@ -26,12 +28,27 @@ const sugestoes = () => [
   t("studio.sugestaoVisitas", "Crie um módulo de visitas com data, nome e motivo"),
 ];
 
+/** D-PROD-746 — a moldura: `?parte=<id>` abre uma das outras partes; sem ele, os módulos. */
+export default function MakStudio() {
+  const pedida = new URLSearchParams(useLocation().search).get("parte");
+  const empresaId = useEmpresaSelecionadaId();
+  const parte = PARTES_DO_STUDIO.find((p) => p.id === pedida) ?? PARTES_DO_STUDIO[0];
+  const barra = <BarraDePartes partes={PARTES_DO_STUDIO} atual={parte.id} />;
+  if (!parte.Tela) return <ModulosDoStudio barra={barra} />;
+  return (
+    <Suspense fallback={<CadastroWorkspace title="MAK Studio" {...BASE1_WORKSPACE_LIST_VISUAL}><div className="mk-studio">{barra}<Nota>{t("common.carregando", "Carregando…")}</Nota></div></CadastroWorkspace>}>
+      <parte.Tela barra={barra} empresaId={empresaId} />
+    </Suspense>
+  );
+}
+
 /**
  * D-PROD-743 — MAK Studio: a lista do que foi criado e, aberto um item, a prévia, os campos, as regras, o aplicativo e as
  * versões. O endereço diz o que está aberto (`?definicao=<id>`, `?novo=1`), então o Voltar e o link funcionam. A conversa
  * do MAK IA muda a proposta que está na prévia; nada é gravado sem o Confirmar.
+ * @param {{ barra: React.ReactNode }} props
  */
-export default function MakStudio() {
+function ModulosDoStudio({ barra }) {
   const navegar = useNavigate();
   const { search } = useLocation();
   const parametros = new URLSearchParams(search);
@@ -102,7 +119,7 @@ export default function MakStudio() {
   if (naLista) {
     return (
       <>
-        <ListaDoStudio abrir={abrir} comecar={comecar} />
+        <ListaDoStudio abrir={abrir} comecar={comecar} barra={barra} />
         {janela ? <JanelaDeComeco como={janela} comecar={(fazer) => mesa.comecar(fazer)} aoFechar={() => setJanela(null)} /> : null}
       </>
     );
