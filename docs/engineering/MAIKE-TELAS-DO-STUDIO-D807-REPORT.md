@@ -1,6 +1,6 @@
-# Importar que muda, um indicador só e a segunda revisão: telas (D-PROD-806, 807 e 808)
+# Importar que muda, um indicador só e a segunda revisão: telas (D-PROD-806 a 809)
 
-**Data:** 2026-12-23 · **Tipo:** tela, sem migração · **Decisões:** D-PROD-806, 807 e 808 em `DECISIONS.md`
+**Data:** 2026-12-23 · **Tipo:** tela, sem migração · **Decisões:** D-PROD-806 a 809 em `DECISIONS.md`
 
 ## O que muda para quem usa
 
@@ -10,6 +10,8 @@
 | Modelos de planilha | Guardados sem dono na tela | Lista, com excluir |
 | Planilha de correção | Número voltava em dúvida | Volta como saiu |
 | Indicador | Sempre da fazenda inteira | De uma máquina, produto ou depósito, nos dias escolhidos |
+| Automação e relatório | Sempre de todos | "Só de um": uma máquina, um produto ou um depósito |
+| Versões | Só voltar | Ver o que mudou desde cada uma |
 | Lista de indicadores | Todos com o mesmo período | Cada um no período dele, com a coluna Período |
 | Simulação, painéis, histórico e versões | 13 erros da segunda revisão | Corrigidos, com teste |
 | Automações e relatórios prontos | Sem rebanho no acontecimento | Morte no rebanho, pagamento grande e mortes por causa |

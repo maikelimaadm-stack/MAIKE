@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import B1Janela from "@/components/cadastro/base1/B1Janela";
 import SeloDaSituacao from "./SeloDaSituacao";
-import { Botao, Cartao, Linha, Linhas, Nota } from "./PecasDoStudio";
+import { Botao, Cartao, Linha, Linhas, Mudancas, Nota } from "./PecasDoStudio";
 import { CHAVE_DO_STUDIO } from "./useMesaDoStudio";
 import { compararVersoesDaPeca, fraseDaRecusa, mudarSituacaoDoConjunto, voltarParaVersao } from "@/services/makStudioService";
 import { quemUsaOModulo, soQuemTemOStudio } from "@/domain/makStudio/textosDoStudio";
@@ -16,8 +16,6 @@ import { confirmar } from "@/lib/maikeConfirmar";
 import { notifySuccess, notifyWarning } from "@/lib/maikeNotify";
 import { t } from "@/lib/i18n";
 
-/** @param {{ mudancas: any[], vazio: string }} props */
-const Mudancas = ({ mudancas, vazio }) => (mudancas.length ? <Linhas>{mudancas.map((m, i) => <Linha key={i} nome={primeira(m.mensagem)} detalhe={m.nivel === "incompativel" ? t("studio.impedePublicar", "Impede publicar") : null} />)}</Linhas> : <Nota>{vazio}</Nota>);
 const primeira = (/** @type {string} */ s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** O que está publicado, o que o rascunho muda e a volta a uma versão. @param {{ mesa: import("./useMesaDoStudio").MesaDoStudio|import("./useMesaDaExtensao").MesaDaExtensao, empresaId: string|null }} props */

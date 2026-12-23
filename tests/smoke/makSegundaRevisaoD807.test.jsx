@@ -81,9 +81,9 @@ describe('o histórico e as versões', () => {
   it('quem só vê não ganha botão que o servidor recusaria', () => {
     const props = /** @type {any} */ ({ gravada: { definicao: { nome: 'X', situacao: 'publicado', versao_real: 1 }, publicacao: { igual: false }, versoes: [{ numero: 1, criado_em: '2026-11-16T11:00:00.000Z' }] }, pendente: false, travada: false, testId: 'v', porta: {}, textos: {}, aoMudar: async () => {}, aoArquivar: () => {}, empresaId: 'e1' });
     montar(<VersoesDaDefinicao {...props} pode={{ montar: false, publicar: false }} />);
-    expect(screen.queryAllByRole('button')).toEqual([]);
+    expect(screen.getAllByRole('button').map((b) => b.textContent.trim())).toEqual(['O que mudou']);
     cleanup();
     montar(<VersoesDaDefinicao {...props} />);
-    expect(screen.getAllByRole('button').map((b) => b.textContent.trim())).toEqual(['Voltar', 'Tirar de uso', 'Arquivar']);
+    expect(screen.getAllByRole('button').map((b) => b.textContent.trim())).toEqual(['O que mudou', 'Voltar', 'Tirar de uso', 'Arquivar']);
   });
 });

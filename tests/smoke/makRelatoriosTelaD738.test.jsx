@@ -538,6 +538,19 @@ describe('publicar de novo o que é só dela (D-PROD-807)', () => {
   });
 });
 
+describe('de uma máquina só (D-PROD-809)', () => {
+  it('escolhe a máquina na aba de montar, e a tabela e os indicadores são pedidos só dela', async () => {
+    await abrirTela();
+    await comecar('Combustível por máquina');
+    await aba('Montar');
+    await escolherNoMenu('relatorio-so-de-mais', 'Máquina ou bem');
+    await clicar(await screen.findByTestId('relatorio-so-de-bem_id'));
+    await clicar(await screen.findByText('TRATOR 01'));
+    await aba('Ver');
+    await waitFor(() => expect(servidor.pedidos.at(-1).documento.recorte).toEqual({ bem_id: 'bem-1' }));
+  });
+});
+
 describe('os indicadores', () => {
   it('de uma máquina só: escolhe na janela, e o valor é o dela, no mesmo período', async () => {
     await abrirTela('/makstudio?parte=relatorios&ver=indicadores');

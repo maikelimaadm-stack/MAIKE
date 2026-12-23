@@ -17794,3 +17794,13 @@ Sem migração.
 - **Quem só vê** não ganha Voltar, Tirar de uso nem Arquivar (R10: o servidor já recusava).
 - **Reversão:** reverter o commit. **Testes:** `makSegundaRevisaoD807` e `makRelatoriosTelaD738`.
 - **Rebanho e Financeiro na tela (D-PROD-808):** os nomes dos fatos novos nos três idiomas, duas automações prontas (morte no rebanho, pagamento grande) e um relatório pronto (mortes por causa).
+
+## D-PROD-809 — De um só, e o que mudou desde uma versão
+
+**Data:** 2026-12-23 · **Tipo:** tela, sem migração · **Base:** D-PROD-731, 732, 738 e 807
+
+- **"Só de um":** a automação e o relatório ganham o que o indicador já tinha: escolher uma máquina, um produto ou um depósito na lista. Vai no recorte que o servidor já aceitava, e só aparece onde a lista ou o indicador se separa por isso.
+- **Depósito com produto escolhido** lista só os que têm aquele produto, mesmo com saldo zero; trocar o produto tira o depósito que não o tem.
+- **Guarda-se o código, mostra-se o nome,** lido da lista do cadastro. Quem não vê o cadastro lê "O escolhido antes", e pode tirar.
+- **O que mudou:** nas versões de automações e relatórios, ver o que mudou desde uma delas até o rascunho, como nos módulos.
+- **Reversão:** reverter o commit; definição com recorte continua valendo.

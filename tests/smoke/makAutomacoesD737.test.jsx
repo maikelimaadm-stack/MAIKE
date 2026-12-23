@@ -243,6 +243,11 @@ describe('depois de publicada', () => {
     await clicar(screen.getByRole('tab', { name: 'Versões' }));
     const versoes = await screen.findByTestId('automacao-versoes');
     await waitFor(() => expect(versoes).toHaveTextContent('Versão 2'));
+    // A última é igual ao que está na tela: não há o que comparar.
+    expect(within(versoes).getAllByRole('button', { name: 'O que mudou' })[0]).toBeDisabled();
+    await clicar(within(versoes).getAllByRole('button', { name: 'O que mudou' })[1]);
+    expect(await screen.findByTestId('automacao-versoes-mudancas')).toHaveTextContent('Muda o nome');
+    await clicar(within(screen.getByTestId('automacao-versoes-mudancas')).getByRole('button', { name: /Fechar/ }));
     await clicar(within(versoes).getAllByRole('button', { name: 'Voltar' })[1]);
     await noDialogo('Voltar');
     await screen.findByText('O rascunho tem mudanças que ainda não foram publicadas.');

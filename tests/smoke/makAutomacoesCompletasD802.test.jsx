@@ -2,6 +2,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import EXISTE from '../apoio/montadorDasAutomacoes.js';
 import { escolherOpcao } from './fixtures/gestaoBackendFake.js';
 import EtapaEntao from '@/components/makAutomacoes/EtapaEntao';
@@ -71,12 +72,13 @@ describe('juntar e somar', () => {
 
 describe('a tela', () => {
   let doc;
+  const consultas = new QueryClient();
   const clicar = (el) => act(async () => { fireEvent.click(el); });
   const Tela = ({ Etapa, inicio }) => {
     const [d, setD] = React.useState(inicio);
     doc = d;
     const mudar = (/** @type {any[]} */ a, acertar = false) => { let novo = a.length ? fazer(d, a) : d; if (acertar) { const mais = acertarAcoes(novo, existe); if (mais.length) novo = fazer(novo, mais); } setD(novo); };
-    return <Etapa mesa={/** @type {any} */ ({ doc: d, existe, campos: camposDaRegra(d, existe), pessoas: [] })} mudar={mudar} />;
+    return <QueryClientProvider client={consultas}><Etapa mesa={/** @type {any} */ ({ doc: d, existe, campos: camposDaRegra(d, existe), pessoas: [] })} mudar={mudar} /></QueryClientProvider>;
   };
   const lista = (nome) => screen.getByRole('combobox', { name: nome });
   const naLista = async (opcao) => clicar(within(await screen.findByRole('dialog', { name: 'Horas' })).getByText(opcao));

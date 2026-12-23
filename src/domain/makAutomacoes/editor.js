@@ -63,7 +63,7 @@ export const escolherOlhar = (doc, existe, escolha) => {
   const novo = { ...doc, olhar, se: null };
   return [{ op: 'olhar_dados', ...olhar }, ...(soSeLeSomada(novo, existe) ? comecarAJuntar(novo, existe) : [])];
 };
-/** Mudar o período, ou olhar só o registro do fato, sem trocar de lista. @param {any} doc @param {{ periodo?: any, so_do_fato?: boolean }} parte @returns {any[]} */
+/** Mudar o período, ou olhar só o registro do fato, sem trocar de lista. @param {any} doc @param {{ periodo?: any, so_do_fato?: boolean, recorte?: Record<string, string>|null }} parte @returns {any[]} */
 export const mudarLeitura = (doc, parte) => {
   const { agrupar, ...olhar } = { ...doc.olhar, ...parte };
   const limpo = Object.fromEntries(Object.entries(olhar).filter(([, v]) => v !== undefined && v !== false && v !== null));
