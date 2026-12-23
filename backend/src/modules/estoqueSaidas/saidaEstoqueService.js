@@ -36,7 +36,7 @@ import { registrarEvento } from '../auditoria/auditService.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 import { CASAS_CUSTO, CASAS_QUANTIDADE, dec, paraBanco } from '../financeiro/decimalFinanceiro.js';
 import {
-  aplicarSaidaDocumentada, estornarSaidaDocumentada, exigirLocaisEstoque, numerarMovimentos, numeroMovimentoProvisorio, travarProdutosEstoque,
+  aplicarSaidaDocumentada, estornarSaidaDocumentada, exigirLocaisEstoque, lotesFifo, numerarMovimentos, numeroMovimentoProvisorio, travarProdutosEstoque,
 } from '../estoqueFisico/estoqueFisicoMotor.js';
 import { buscarMovimentoPosterior, buscarMovimentoPosteriorA } from '../estoqueFisico/movimentoPosterior.js';
 import { aplicarExclusaoComRecalculo, planejarExclusaoComRecalculo } from '../estoqueRecalculo/estoqueExclusaoRecalculo.js';
@@ -52,7 +52,7 @@ import { ESCOPO_TENANT, reservarNumero } from '../sequencias/entidadeCodigoServi
 import {
   ENTIDADE, MODO_METADADOS, MODO_SUBSTITUICAO, STATUS_CONFIRMADA, STATUS_EXCLUIDA, TEXTO_SAIDA, TIPO_CRIAR, TIPO_DETALHADO_ESTORNO, TIPO_DETALHADO_SAIDA, TIPO_EDITAR, TIPO_EXCLUIR,
   fingerprintDaCriacao, fingerprintDaExclusao, fingerprintDaSubstituicao, mesmaVersaoFisica, normalizarCriacao, normalizarEdicao, normalizarExclusao,
-  quantidadeDeEstoque,
+  linhasContinuadas, planejarLotesDaEdicao, quantidadeDeEstoque,
 } from './saidaEstoqueRegras.js';
 import { exigirMotivoSaidaAtivo } from './motivoSaidaEstoqueService.js';
 
@@ -72,7 +72,7 @@ const movimentoPosterior = (extra, acao = 'a exclusão') =>
 // ─── leitura ────────────────────────────────────────────────────────────────
 const INCLUIR_ITENS = {
   orderBy: [{ ordem: /** @type {const} */ ('asc') }],
-  include: { produto: { select: { nome_produto: true, codigo_interno: true, unidade_principal_estoque: true } }, local: { select: { nome: true } } },
+  include: { produto: { select: { nome_produto: true, codigo_interno: true, unidade_principal_estoque: true, controla_lote: true } }, local: { select: { nome: true } } },
 };
 const INCLUIR_CABECALHO = {
   motivo: { select: { nome: true } },
@@ -96,6 +96,7 @@ const comoItem = (i) => ({
   fator_kg: d4(i.fator_kg),
   quantidade_estoque: d4(i.quantidade_estoque),
   unidade_estoque: unidadeEstoqueEfetiva(i.produto),
+  controla_lote: i.produto?.controla_lote === true,
   custo_unitario: c4(i.custo_unitario),
   valor_total: c4(i.valor_total),
   movimentacao_estoque_id: i.movimentacao_estoque_id,
@@ -127,6 +128,23 @@ const comoResumo = (s) => ({
 /** D-PROD-271: o modo da EDIÇÃO vive no snapshot (sem coluna); a edição antiga, sem modo gravado, era só de observação. */
 const modoDoEvento = (v) => (v.tipo === 'EDICAO' ? (/** @type {any} */ (v.snapshot_novo)?.modo ?? MODO_METADADOS) : null);
 
+/**
+ * Os lotes de onde cada linha saiu (as fatias gravadas no movimento), com o fabricante e a validade: a edição parte deles.
+ * Só linha de produto que controla lote. @returns {Promise<Map<string, any[]>>} por `movimentacao_estoque_id`
+ */
+const lotesDasLinhas = async (db, cli, itens) => {
+  const ids = itens.filter((i) => i.produto?.controla_lote === true).map((i) => i.movimentacao_estoque_id);
+  if (!ids.length) return new Map();
+  const movimentos = await db.movimentacaoEstoque.findMany({ where: { cliente_id: cli, id: { in: ids } }, select: { id: true, lotes_consumidos: true } });
+  const fatiasDe = (m) => (Array.isArray(m.lotes_consumidos) ? /** @type {any[]} */ (m.lotes_consumidos) : []).filter((f) => typeof f?.lote_id === 'string');
+  const camadas = new Map((await db.estoqueLoteNota.findMany({
+    where: { cliente_id: cli, id: { in: [...new Set(movimentos.flatMap((m) => fatiasDe(m).map((f) => f.lote_id)))] } }, select: { id: true, lote_fabricante: true, data_validade: true },
+  })).map((c) => [c.id, c]));
+  return new Map(movimentos.map((m) => [m.id, fatiasDe(m).map((f) => ({
+    lote_id: f.lote_id, lote_fabricante: camadas.get(f.lote_id)?.lote_fabricante ?? null, data_validade: diaDe(camadas.get(f.lote_id)?.data_validade ?? null), quantidade: d4(f.quantidade),
+  }))]));
+};
+
 /** Detalhe: cabeçalho, linhas (as vigentes; as substituídas vivem no `snapshot_anterior` da EDICAO) e eventos. */
 export const carregarDetalhe = async (db, cli, empresaId, id) => {
   const s = await db.saidaEstoque.findFirst({
@@ -134,8 +152,10 @@ export const carregarDetalhe = async (db, cli, empresaId, id) => {
     include: { ...INCLUIR_CABECALHO, itens: INCLUIR_ITENS, eventos: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
   });
   if (!s) throw naoEncontrada();
+  const lotes = await lotesDasLinhas(db, cli, s.itens);
   return {
     ...comoResumo(s),
+    itens: s.itens.map((i) => ({ ...comoItem(i), lotes: lotes.get(i.movimentacao_estoque_id) ?? [] })),
     confirmada_em: iso(s.confirmada_em),
     excluida_por_usuario_id: s.excluida_por_usuario_id,
     motivo_exclusao: s.motivo_exclusao,
@@ -539,6 +559,34 @@ const gravarMetadados = async (tx, contexto, a) => {
 };
 
 /**
+ * Os lotes que cada linha da versão nova leva ao motor, depois dos estornos (`planejarLotesDaEdicao`): sem escolha no
+ * corpo, a linha fica nos lotes que já tinha. Produto sem lote segue sem lista (custo médio).
+ * @param {any} tx @param {string} cli @param {string} empresaId
+ * @param {{ nova: ReturnType<typeof normalizarCriacao>, quantidades: any[], produtos: Map<string, any>, vigentes: any[], movimentos: Map<string, any> }} a
+ */
+const lotesDaVersaoNova = async (tx, cli, empresaId, { nova, quantidades, produtos, vigentes, movimentos }) => {
+  const lotes = nova.itens.map((i) => i.lotes ?? null);
+  const continuadas = linhasContinuadas(vigentes, nova.itens);
+  /** @type {Map<string, number[]>} */
+  const pocos = new Map();
+  nova.itens.forEach((i, indice) => {
+    if (!produtos.get(i.produto_id)?.controla_lote) return;
+    const chave = JSON.stringify([i.produto_id, i.local_estoque_id]);
+    pocos.set(chave, [...(pocos.get(chave) ?? []), indice]);
+  });
+  for (const [chave, indices] of pocos) {
+    const [produtoId, localId] = JSON.parse(chave);
+    const planos = planejarLotesDaEdicao(await lotesFifo(tx, cli, empresaId, produtoId, localId), indices.map((i) => ({
+      quantidade: quantidades[i].quantidadeEstoque,
+      escolhidos: lotes[i],
+      gravadas: continuadas[i] ? (movimentos.get(continuadas[i].movimentacao_estoque_id)?.lotes_consumidos ?? null) : null,
+    })));
+    indices.forEach((i, k) => { lotes[i] = lotes[i] ?? planos[k]; });
+  }
+  return lotes;
+};
+
+/**
  * SUBSTITUICAO (D-PROD-271), já dentro do recibo idempotente. Fisicamente igual à vigente → só a observação.
  * @param {any} tx @param {any} contexto @param {{ id: string, versao: any, motivo_edicao: string, saida: ReturnType<typeof normalizarCriacao> }} e
  */
@@ -609,6 +657,7 @@ const substituir = async (tx, contexto, e) => {
   if (apagadas.count !== vigentes.length) throw versaoConflito();
 
   const texto = `${TEXTO_SAIDA}: ${motivo.nome}`.slice(0, 200);
+  const lotesDaLinha = await lotesDaVersaoNova(tx, cli, empresaId, { nova, quantidades, produtos, vigentes, movimentos });
   const novosMovimentos = [];
   const linhas = [];
   for (const [indice, item] of nova.itens.entries()) {
@@ -624,7 +673,7 @@ const substituir = async (tx, contexto, e) => {
       origem: { operacaoId: e.id, motivo: texto },
       numeroMovimento: numeroMovimentoProvisorio(),
       contextoErro: { field: 'itens', indice },
-      lotes: item.lotes ?? null, // D-PROD-282
+      lotes: lotesDaLinha[indice], // D-PROD-282; sem escolha, os lotes que a linha já tinha
     });
     novosMovimentos.push(r.movimento.id);
     linhas.push(await tx.saidaEstoqueItem.create({

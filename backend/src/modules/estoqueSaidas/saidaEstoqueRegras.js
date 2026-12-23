@@ -13,7 +13,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { CASAS_QUANTIDADE, dec } from '../financeiro/decimalFinanceiro.js';
 import { invalido, textoDoCorpo } from '../gestao/gestaoComum.js';
 import { diaDoCorpo } from '../patrimonio/patrimonioComum.js';
-import { normalizarLotesEscolhidos } from '../estoqueFisico/estoqueFisicoMotor.js';
+import { normalizarLotesEscolhidos, ordenarFefo } from '../estoqueFisico/estoqueFisicoMotor.js';
 
 export const ENTIDADE = 'SaidaEstoque';
 export const TIPO_CRIAR = 'estoque_saida_criar';
@@ -87,7 +87,11 @@ export const normalizarCriacao = (corpo) => {
     if (!dec(quantidade).gt(0)) throw new AppError('SAIDA_ESTOQUE_INVALIDA', 'a quantidade deve ser maior que zero; nada foi gravado', { details: { field: 'quantidade', reason: 'quantidade_zero', indice } });
     // D-PROD-282: lotes escolhidos (produto com lote); ausente → FEFO no servidor. Só entra no objeto quando vem.
     const lotes = normalizarLotesEscolhidos(it.lotes, { indice });
-    return { produto_id: it.produto_id, local_estoque_id: it.local_estoque_id, unidade: it.unidade, quantidade, ...(lotes ? { lotes } : {}) };
+    return {
+      produto_id: it.produto_id, local_estoque_id: it.local_estoque_id, unidade: it.unidade, quantidade, ...(lotes ? { lotes } : {}),
+      // Só na edição: a linha gravada que esta continua (null = linha nova; ausente = corpo antigo, que não diz).
+      ...(it.item_id !== undefined ? { item_id: idOpcional(it.item_id) } : {}),
+    };
   });
   // D-PROD-574: o mesmo produto no mesmo depósito pode vir em várias linhas; cada linha baixa em sequência e,
   // se a soma passar do saldo, a operação inteira volta.
@@ -154,6 +158,8 @@ export const fingerprintDaCriacao = (s) => ({
   ...(s.documento_numero !== undefined ? { documento_numero: s.documento_numero } : {}),
   // D-PROD-282: a escolha de lotes entra no fingerprint só quando vem (o reenvio de antes continua casando).
   itens: s.itens.map((i) => (i.lotes ? [i.produto_id, i.local_estoque_id, i.unidade, i.quantidade, i.lotes.map((l) => [l.estoque_lote_nota_id, l.quantidade])] : [i.produto_id, i.local_estoque_id, i.unidade, i.quantidade])),
+  // A linha gravada de cada item (edição) entra só quando vem (o reenvio de antes continua casando).
+  ...(s.itens.some((i) => i.item_id !== undefined) ? { itens_gravados: s.itens.map((i) => i.item_id ?? null) } : {}),
 });
 /**
  * D-PROD-271 — fingerprint canônico da edição com substituição (ordem FIXA de chaves).
@@ -185,6 +191,80 @@ export const mesmaVersaoFisica = (atual, linhas, nova) => {
     return !n.lotes && a.produto_id === n.produto_id && a.local_estoque_id === n.local_estoque_id && a.unidade === n.unidade && dec(a.quantidade).eq(dec(n.quantidade));
   });
 };
+
+/**
+ * A linha gravada que cada linha da versão nova continua (mesmo produto e depósito), ou `null` (linha nova). O corpo com
+ * `item_id` diz qual é (null = nova). O corpo antigo não diz: casa primeiro a de mesma quantidade (na mesma posição, depois
+ * em qualquer uma), depois a da mesma posição e por fim a primeira que sobrou.
+ * @template {{ id: string, produto_id: string, local_estoque_id: string, unidade: string, quantidade: any }} T
+ * @param {T[]} vigentes por ordem @param {ReturnType<typeof normalizarCriacao>['itens']} novas
+ * @returns {Array<T|null>}
+ */
+export const linhasContinuadas = (vigentes, novas) => {
+  const usadas = new Set();
+  const achadas = /** @type {Array<T|null>} */ (novas.map(() => null));
+  const casa = (v, n) => Boolean(v) && !usadas.has(v.id) && v.produto_id === n.produto_id && v.local_estoque_id === n.local_estoque_id;
+  const igual = (v, n) => casa(v, n) && v.unidade === n.unidade && dec(v.quantidade).eq(dec(n.quantidade));
+  const passar = (vale, procurar) => novas.forEach((n, i) => {
+    if (achadas[i] || !vale(n)) return;
+    const v = procurar(n, i);
+    if (!v) return;
+    usadas.add(v.id);
+    achadas[i] = v;
+  });
+  const antigo = (n) => n.item_id === undefined;
+  passar((n) => Boolean(n.item_id), (n) => vigentes.find((v) => v.id === n.item_id && casa(v, n)));
+  passar(antigo, (n, i) => (igual(vigentes[i], n) ? vigentes[i] : null));
+  passar(antigo, (n) => vigentes.find((v) => igual(v, n)));
+  passar(antigo, (n, i) => (casa(vigentes[i], n) ? vigentes[i] : null));
+  passar(antigo, (n) => vigentes.find((v) => casa(v, n)));
+  return achadas;
+};
+
+/**
+ * Os lotes de cada linha da edição num mesmo poço (produto com lote × depósito), já com as saídas antigas devolvidas.
+ * Sem escolha no corpo, a linha que continua uma gravada fica nos lotes DELA: até a quantidade nova quando diminui; o que
+ * aumentou sai dos mesmos lotes e, só se não couber, do que vence primeiro (FEFO). Linha nova sem escolha: FEFO. Os lotes
+ * escolhidos e os mantidos de todas as linhas são reservados antes, para uma linha não tomar o lote da outra.
+ * Devolve `null` na linha com escolha própria e na que não fecha (o motor confere e recusa como sempre).
+ * @param {Array<{ id: string, quantidade_disponivel: any, data_validade?: Date|null, data_documento?: Date|null, createdAt: Date }>} camadas
+ * @param {Array<{ quantidade: any, escolhidos: Array<{ estoque_lote_nota_id: string, quantidade: any }>|null, gravadas: Array<{ lote_id: string, quantidade: any }>|null }>} linhas
+ * @returns {Array<Array<{ estoque_lote_nota_id: string, quantidade: string }>|null>}
+ */
+export const planejarLotesDaEdicao = (camadas, linhas) => {
+  const ordem = ordenarFefo(camadas).map((c) => c.id);
+  const livre = new Map(camadas.map((c) => [c.id, dec(c.quantidade_disponivel)]));
+  const tirar = (fatias, loteId, pedido) => {
+    const disp = livre.get(loteId) ?? dec(0);
+    const q = disp.lt(pedido) ? disp : pedido;
+    if (!q.gt(0)) return pedido;
+    livre.set(loteId, disp.minus(q));
+    if (fatias) fatias.set(loteId, (fatias.get(loteId) ?? dec(0)).plus(q));
+    return pedido.minus(q);
+  };
+  const planos = linhas.map((l) => {
+    if (l.escolhidos) {
+      for (const e of l.escolhidos) tirar(null, e.estoque_lote_nota_id, dec(e.quantidade));
+      return null;
+    }
+    const fatias = new Map();
+    let falta = dec(l.quantidade);
+    for (const g of l.gravadas ?? []) {
+      const q = dec(g.quantidade);
+      const pedido = q.lt(falta) ? q : falta;
+      falta = falta.minus(pedido).plus(tirar(fatias, g.lote_id, pedido));
+    }
+    return { fatias, falta };
+  });
+  return planos.map((p, i) => {
+    if (!p) return null;
+    let { falta } = p;
+    for (const id of [...(linhas[i].gravadas ?? []).map((g) => g.lote_id), ...ordem]) falta = tirar(p.fatias, id, falta);
+    if (falta.gt(0)) return null;
+    return [...p.fatias].map(([id, q]) => ({ estoque_lote_nota_id: id, quantidade: q.toFixed(CASAS_QUANTIDADE) }));
+  });
+};
+
 /** @param {ReturnType<typeof normalizarExclusao>} s */
 export const fingerprintDaExclusao = (s) => ({ v: 1, id: s.id, empresa_id: s.empresa_id, versao: s.versao, motivo: s.motivo });
 
