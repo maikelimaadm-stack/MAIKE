@@ -23,6 +23,8 @@ import FormularioLocalEstoque, {
   FORMULARIO_LOCAL_ESTOQUE_ID,
 } from "@/components/locais-estoque/FormularioLocalEstoque";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
+import { useCadastroComMaisCampos } from "@/hooks/useMaisCampos";
+import { somarEdicao } from "@/lib/offline/somarEdicao";
 import { t } from "@/lib/i18n";
 
 const LOCAIS_STORAGE_KEY = "colunas_locais_estoque";
@@ -31,6 +33,9 @@ export default function LocaisEstoque() {
   const queryClient = useQueryClient();
   const submitRef = useRef(/** @type {(data: object) => void} */ (() => {}));
   const deleteRef = useRef(/** @type {(ids: string[]) => void} */ (() => {}));
+
+  // D-PROD-773: os campos que a pessoa criou no MAK Studio entram na ficha, na tabela, nos filtros e na exportação.
+  const { pronto: colunasProntas, mais, colunas, valor: valorDaColuna } = useCadastroComMaisCampos("local_estoque", LOCAIS_ESTOQUE_COLUNAS, getLocalEstoqueFieldValue);
 
   const fetchLocaisPage = useCallback(
     ({ limit, cursor, q }) =>
@@ -44,15 +49,15 @@ export default function LocaisEstoque() {
 
   const controller = useCadastroBase1Controller({
     storageKey: LOCAIS_STORAGE_KEY,
-    columnIds: LOCAIS_ESTOQUE_COLUNAS.map((c) => c.id),
+    columnIds: colunas.map((c) => c.id),
     queryKey: ["locais_estoque", "page"],
     offlineEntity: "LocalEstoque",
     fetchPage: fetchLocaisPage,
     duplicateLabelField: "nome",
     searchPlaceholder: t("inventory.buscarLocais", "Buscar locais…"),
     exportFileName: "locais-estoque.csv",
-    exportColumns: LOCAIS_ESTOQUE_COLUNAS,
-    getExportFieldValue: getLocalEstoqueFieldValue,
+    exportColumns: colunas,
+    getExportFieldValue: valorDaColuna,
     getRecordTitle: (item) =>
       item?.id ? item.nome || t("inventory.local", "Local") : t("inventory.novoLocalDeEstoque", "Novo local de estoque"),
     getRecordCode: (item) =>
@@ -119,9 +124,11 @@ export default function LocaisEstoque() {
     /** @param {{ id: string, data: object }} vars */
     mutationFn: ({ id, data }) =>
       atualizarLocal({ id, dados: data, locais: controller.visibleRows }),
-    onSuccess: () => {
+    onSuccess: (atualizado, { id, data }) => {
       queryClient.invalidateQueries({ queryKey: ["locais_estoque"] });
       invalidateMapa();
+      // A ficha aberta passa a mostrar o que foi gravado; no aparelho pode ter vindo só o que mudou.
+      if (controller.editingItem?.id === id) controller.setEditingItem({ ...somarEdicao(somarEdicao(controller.editingItem, data), atualizado && typeof atualizado === "object" ? atualizado : {}), id });
       controller.setIsEditing(false);
       notifySuccess(t("common.sucesso", "Sucesso"), t("inventory.localAtualizado", "Local atualizado"));
     },
@@ -189,7 +196,7 @@ export default function LocaisEstoque() {
       workspaceTitle={t("inventory.locaisDeEstoque", "Locais de estoque")}
       searchPlaceholder={t("inventory.buscarLocais", "Buscar locais…")}
       formId={FORMULARIO_LOCAL_ESTOQUE_ID}
-      columnsForCardsToolbar={LOCAIS_ESTOQUE_COLUNAS}
+      columnsForCardsToolbar={colunas}
       controller={{ ...controller, saving }}
       listErrorMessage={listErrorMessage}
       recordCode={recordCode}
@@ -208,10 +215,12 @@ export default function LocaisEstoque() {
           initialData={controller.editingItem}
           onSubmit={controller.handleSubmit}
           onCancel={controller.cancelForm}
+          mais={mais}
         />
       }
-      listSlot={
+      listSlot={colunasProntas ? (
         <TabelaLocaisEstoque
+          mais={mais}
           locais={controller.visibleRows}
           onEdit={controller.handleEdit}
           onDelete={controller.handleRequestDelete}
@@ -228,7 +237,7 @@ export default function LocaisEstoque() {
           cardsPerRow={controller.cardsPrefs.cardsPerRow}
           configureColumnsAnchorRef={controller.configureColumnsAnchorRef}
         />
-      }
+      ) : null}
     />
   );
 }

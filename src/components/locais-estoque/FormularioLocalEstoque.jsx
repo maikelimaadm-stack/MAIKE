@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import B1Field, { B1_FIELD_CTL_CLS, DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
 import { B1ChaveRow } from "@/components/cadastro/base1/Base1Ui";
+import SecaoMaisCampos from "@/components/cadastro/base1/SecaoMaisCampos";
 import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
 import CadastroFormActions from "@/components/cadastro/base1/CadastroFormActions";
 import { notifyWarning } from "@/lib/maikeNotify";
@@ -16,6 +17,7 @@ export default function FormularioLocalEstoque({
   toolbarActions = false,
   isSubmitting = false,
   readOnly = false,
+  mais = null,
 }) {
   const isExistingRecord = Boolean(initialData?.id);
   const embedded = variant === "embedded";
@@ -26,6 +28,7 @@ export default function FormularioLocalEstoque({
     ativo: initialData?.ativo !== false,
   }));
   const [invalidFields, setInvalidFields] = useState([]);
+  const maisRef = useRef(/** @type {import("@/components/makStudio/maisCampos").ControleDoBloco|null} */ (null));
 
   const handleChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -36,9 +39,11 @@ export default function FormularioLocalEstoque({
     e.preventDefault();
     const missing = [];
     if (!form.nome?.trim()) missing.push("nome");
-    if (missing.length) {
+    // D-PROD-773: o que falta nos campos criados já fica vermelho lá; o conjunto só vai no envio se algo mudou.
+    const doStudio = maisRef.current ? maisRef.current.conferir() : {};
+    if (missing.length || !doStudio) {
       setInvalidFields(missing);
-      notifyWarning(t("common.atencao", "Atenção"), t("inventory.preenchaOCampoObrigatorioNome", "Preencha o campo obrigatório: Nome."));
+      notifyWarning(t("common.atencao", "Atenção"), missing.length ? t("inventory.preenchaOCampoObrigatorioNome", "Preencha o campo obrigatório: Nome.") : t("inventory.reviseOsCamposDestacados", "Revise os campos destacados."));
       return;
     }
     onSubmit({
@@ -46,6 +51,7 @@ export default function FormularioLocalEstoque({
       descricao: form.descricao?.trim() ? form.descricao.toUpperCase() : undefined,
       capacidade: form.capacidade?.trim() ? form.capacidade.toUpperCase() : undefined,
       ativo: form.ativo,
+      ...doStudio,
     });
   };
 
@@ -105,6 +111,7 @@ export default function FormularioLocalEstoque({
         disabled={readOnly}
         ariaLabel={t("inventory.localAtivo", "Local ativo")}
       />
+      <SecaoMaisCampos mais={mais} registro={initialData ?? null} editando={!readOnly} controle={maisRef} />
       {!toolbarActions ? (
         <div className="col-span-12">
           <CadastroFormActions

@@ -1,5 +1,6 @@
 import React from "react";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
+import { useGradeComMaisCampos } from "@/hooks/useMaisCampos";
 import { CADASTRO_BASE1_CELL_KIND } from "@/components/cadastro/base1/cadastroBase1CellKind";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { getCadastroAtivoFieldValue } from "@/lib/cadastroAtivoStatus";
@@ -52,14 +53,18 @@ function renderCell(item, colId) {
 }
 
 export default function TabelaParceiros(props) {
+  const grade = useGradeComMaisCampos({ colunas: PARCEIROS_COLUNAS, valor: getParceiroFieldValue, celula: renderCell, mais: props.mais });
   return (
     <CadastroBase1Grade
+      key={grade.chave}
       rows={props.rows}
-      columns={PARCEIROS_COLUNAS}
+      columns={grade.colunas}
       storageKey={PARCEIROS_STORAGE_KEY}
       droppableId="colunas-parceiros"
-      getFieldValue={getParceiroFieldValue}
-      renderCell={renderCell}
+      getFieldValue={grade.valor}
+      renderCell={grade.celula}
+      compararParaOrdenar={props.mais?.comparar}
+      cardsSubtitle={grade.naLinha}
       defaultSortKey="nome"
       emptyText={props.emptyText || t("finance.nenhumParceiroEncontrado", "Nenhum parceiro encontrado")}
       isLoading={props.isLoading}
