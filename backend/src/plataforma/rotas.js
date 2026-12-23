@@ -48,8 +48,8 @@ export const registrarRotas = async (app, porta) => {
   const comSessao = { onRequest: [app.autenticar] };
 
   app.get('/plataforma/fontes', { ...comSessao, schema: NADA }, async (request) => {
-    const { permite } = await porta.pessoa(request.contexto);
-    return { fontes: catalogoVisivel(porta.oQueExiste().catalogo, permite) };
+    const pessoa = await porta.pessoaComModulos(request.contexto, null);
+    return { fontes: catalogoVisivel(porta.oQueExiste(pessoa).catalogo, pessoa.permite) };
   });
 
   app.get('/plataforma/indicadores', { ...comSessao, schema: NADA }, async (request) => {

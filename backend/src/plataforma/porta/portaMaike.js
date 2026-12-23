@@ -31,6 +31,7 @@ import { FONTES_CAMPO } from './fontes/campo.js';
 import { FONTES_ESTOQUE } from './fontes/estoque.js';
 import { FONTES_FINANCEIRO } from './fontes/financeiro.js';
 import { emGravacao } from './gravacao.js';
+import { fontesDoStudio } from './leiturasStudio.js';
 import { portaDoImportador } from './importador.js';
 import { INDICADORES } from './indicadores.js';
 
@@ -44,13 +45,26 @@ export const REFERENCIAS = Object.freeze({
 
 /** Montado no primeiro uso: a partida do servidor não paga por isto (D-PROD-701). */
 let montado = /** @type {{ catalogo: ReadonlyMap<string, any>, indicadores: ReadonlyMap<string, any> }|null} */ (null);
-const oQueExiste = () => {
+/**
+ * O que o MAIKE tem, mais os módulos criados no MAK Studio que ESTA pessoa vê (D-PROD-750): eles vêm com ela, lidos do banco
+ * a cada pedido, e nunca ficam guardados. @param {{ fontesCriadas?: readonly any[] }} [pessoa]
+ */
+const oQueExiste = (pessoa) => {
   if (!montado) {
     const catalogo = montarCatalogoDeDados([...FONTES_ESTOQUE, ...FONTES_FINANCEIRO, ...FONTES_CAMPO, ...FONTES_CADASTROS], REFERENCIAS);
     montado = { catalogo, indicadores: montarIndicadores(INDICADORES, catalogo) };
   }
-  return montado;
+  const criadas = pessoa?.fontesCriadas;
+  return criadas?.length ? { ...montado, catalogo: new Map([...montado.catalogo, ...criadas.map((f) => /** @type {[string, any]} */ ([f.id, f]))]) } : montado;
 };
+/**
+ * A pessoa com os módulos criados que ela vê: os desta fazenda, para ler; sem fazenda, os de qualquer uma, para montar e
+ * conferir. Quem não tem o Studio ligado não paga nenhuma consulta.
+ * @template {{ usuarioId: string, ativo: boolean }} T @param {T} pessoa @param {any} contexto @param {string|null} empresaId @param {any} [tx] @returns {Promise<T & { fontesCriadas: readonly any[] }>}
+ */
+const comModulos = async (pessoa, contexto, empresaId, tx) => ({ ...pessoa, fontesCriadas: pessoa.ativo && studioLigadoPara(pessoa.usuarioId) ? await fontesDoStudio(tx ?? getPrismaClient(), contexto, empresaId) : [] });
+/** @param {any} contexto @param {string|null} empresaId */
+const pessoaComModulos = async (contexto, empresaId) => comModulos(await lerPessoa(contexto), contexto, empresaId);
 
 const CODIGOS = Object.freeze({ invalido: 'REQUEST_VALIDATION_FAILED', proibido: 'ACAO_NAO_PERMITIDA', nao_encontrado: 'PLATAFORMA_NAO_ENCONTRADO', conflito: 'PLATAFORMA_CONFLITO' });
 
@@ -72,6 +86,8 @@ export const portaMaike = Object.freeze({
 
   /** Quem pede e o que pode, relido do banco: `pessoa` para ler, `acesso` com o nome e as fazendas. */
   pessoa: lerPessoa,
+  pessoaComModulos,
+  comModulos,
   acesso: lerAcesso,
 
   /** Gravar: transação, permissão relida, recibo, histórico, numeração e leitura de cadastro. */
@@ -105,9 +121,11 @@ export const portaMaike = Object.freeze({
   /** A fazenda pedida é deste cliente. @param {{ clienteId: string }} pessoa @param {string} empresaId */
   empresa: (pessoa, empresaId) => exigirEmpresaDoTenant(getPrismaClient(), pessoa.clienteId, empresaId),
   /** O que esta pessoa pode citar numa regra: fontes, fatos, indicadores e operações. Sem pessoa, tudo (só para escrever nomes). @param {any} [pessoa] */
-  existePara: (pessoa) => existePara(oQueExiste(), pessoa),
+  existePara: (pessoa) => existePara(oQueExiste(pessoa), pessoa),
+  /** Os nomes de tudo, mais os módulos que a pessoa vê: só para escrever o resumo do que já está montado. @param {any} pessoa */
+  nomesPara: (pessoa) => existePara(oQueExiste(pessoa)),
   /** O mesmo, com as pessoas que podem receber: para conferir antes de publicar ou de simular. @param {any} pessoa */
-  existeParaPublicar: async (pessoa) => ({ ...existePara(oQueExiste(), pessoa), pessoas: await pessoasAtivas(pessoa.clienteId) }),
+  existeParaPublicar: async (pessoa) => ({ ...existePara(oQueExiste(pessoa), pessoa), pessoas: await pessoasAtivas(pessoa.clienteId) }),
   /** Quem ainda usa a conta, com o nome. @param {any} pessoa */
   pessoasDaConta: (pessoa) => nomesDasPessoas(pessoa.clienteId),
   /** @param {any} f @param {string} moeda */
@@ -124,13 +142,13 @@ export const portaMaike = Object.freeze({
   regras: regrasDaFazenda,
   avisos: criarAvisosNoBanco({ oQueExiste }),
   propostas: Object.freeze({
-    listar: (/** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {{ situacao?: string, limite?: number }} */ o = {}) => listarPropostas(pessoa, oQueVe(oQueExiste(), pessoa), empresaId, o),
-    confirmar: (/** @type {any} */ contexto, /** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {string} */ id, /** @type {import('./executorDeOperacoes.js').EscreverRota} */ escreverRota) => confirmarProposta(contexto, pessoa, oQueVe(oQueExiste(), pessoa), empresaId, id, escreverRota),
-    recusar: (/** @type {any} */ contexto, /** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {string} */ id) => recusarProposta(contexto, pessoa, oQueVe(oQueExiste(), pessoa), empresaId, id),
+    listar: (/** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {{ situacao?: string, limite?: number }} */ o = {}) => listarPropostas(pessoa, oQueVe(oQueExiste(pessoa), pessoa), empresaId, o),
+    confirmar: (/** @type {any} */ contexto, /** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {string} */ id, /** @type {import('./executorDeOperacoes.js').EscreverRota} */ escreverRota) => confirmarProposta(contexto, pessoa, oQueVe(oQueExiste(pessoa), pessoa), empresaId, id, escreverRota),
+    recusar: (/** @type {any} */ contexto, /** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {string} */ id) => recusarProposta(contexto, pessoa, oQueVe(oQueExiste(pessoa), pessoa), empresaId, id),
   }),
   ORIGEM_FATOS,
-  /** Das pessoas escolhidas, o nome das que não veem estes dados (e por isso não receberiam). @param {any} pessoa @param {string[]} ids @param {{ fonte: string, campos: string[] }} origem @returns {Promise<string[]>} */
-  quemNaoVe: (pessoa, ids, origem) => nomesDosQueNaoVeem(pessoa.clienteId, ids, (/** @type {any} */ p) => veOrigem(oQueVe(oQueExiste(), p), origem)),
+  /** Das pessoas escolhidas, o nome das que não veem estes dados (e por isso não receberiam). @param {any} pessoa @param {string} empresaId @param {string[]} ids @param {{ fonte: string, campos: string[] }} origem @returns {Promise<string[]>} */
+  quemNaoVe: (pessoa, empresaId, ids, origem) => nomesDosQueNaoVeem(pessoa.clienteId, ids, (/** @type {any} */ p) => veOrigem(oQueVe(oQueExiste(p), p), origem), (contexto) => pessoaComModulos(contexto, empresaId)),
   /** O erro como a pessoa pode ler: o que é nosso sai como está; o do banco ou do código, não. @param {unknown} erro */
   explicar: (erro) => (erro instanceof ErroPlataforma || erro instanceof AppError ? erro.message : 'não rodou por um erro do sistema; ela tenta de novo sozinha'),
   /**

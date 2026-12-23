@@ -29,7 +29,7 @@ export const criarCentralDeAvisos = (porta) => {
      * @param {{ mostrar?: string, categoria?: string|null, prioridade?: string|null, limite?: number, depois?: string|null }} [o]
      */
     listar: async (contexto, empresaPedida, { mostrar = 'todos', categoria = null, prioridade = null, limite = LIMITE_PADRAO, depois = null } = {}) => {
-      const pessoa = await porta.pessoa(contexto);
+      const pessoa = await porta.pessoaComModulos(contexto, empresaPedida);
       const empresaId = await porta.empresa(pessoa, empresaPedida);
       const visivel = porta.avisos.oQueVe(pessoa);
       const preferencias = await porta.avisos.preferencias(pessoa);
@@ -46,7 +46,7 @@ export const criarCentralDeAvisos = (porta) => {
 
     /** Marca avisos que a pessoa vê. Id que ela não vê é ignorado, e a resposta diz quantos valeram. @param {any} contexto @param {{ empresa_id: string, ids: string[], acao: string, ate?: string }} p */
     marcar: async (contexto, { empresa_id: empresaPedida, ids, acao, ate }) => {
-      const pessoa = await porta.pessoa(contexto);
+      const pessoa = await porta.pessoaComModulos(contexto, empresaPedida);
       const empresaId = await porta.empresa(pessoa, empresaPedida);
       if (!ACOES_NO_AVISO.includes(acao)) throw recusar('ACAO_DESCONHECIDA', 'ação desconhecida', 'acao');
       const quando = ate === undefined ? null : new Date(ate);

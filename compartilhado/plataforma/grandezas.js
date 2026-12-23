@@ -122,3 +122,6 @@ export const unidadeCanonica = (g) => {
   const baixo = parte(false);
   return baixo ? `${cima || '1'}/${baixo}` : cima;
 };
+
+/** A unidade como se escreve para ler: `m3` → `m³`. Só para mostrar; a conta usa a outra. @param {string} u */
+export const unidadeEscrita = (u) => u.replace(/\bm([23])\b/g, (_, n) => (n === '2' ? 'm²' : 'm³'));

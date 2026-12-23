@@ -45,7 +45,7 @@ export const registrarRotasDosRelatorios = async (app, porta) => {
   const naoAchei = () => porta.recusa('RELATORIO_NAO_ENCONTRADO', 'relatório não encontrado', null, { especie: 'nao_encontrado' });
   /** @param {any} request @param {string} [empresaPedida] */
   const entrar = async (request, empresaPedida) => {
-    const pessoa = await porta.pessoa(request.contexto);
+    const pessoa = await porta.pessoaComModulos(request.contexto, empresaPedida ?? null);
     if (!porta.ligado(pessoa.usuarioId)) throw porta.recusa('MODULO_DESLIGADO', 'os relatórios ainda não estão ligados para você', null, { especie: 'proibido' });
     return { pessoa, empresaId: empresaPedida ? await porta.empresa(pessoa, empresaPedida) : '' };
   };

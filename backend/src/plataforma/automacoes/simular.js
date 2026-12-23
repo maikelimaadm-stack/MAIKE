@@ -32,7 +32,7 @@ export const simularAutomacao = async ({ doc, porta, pessoa, contexto, empresaId
 
   const recentes = doc.quando.tipo === 'fato' ? await porta.agendador.fatosRecentes(contexto, { empresaId, tipos: doc.quando.fatos, dias: DIAS_DOS_FATOS }) : null;
   const usados = avisar && doc.olhar ? { fonte: doc.olhar.fonte ?? `indicador:${doc.olhar.indicador}`, campos: camposDaFonteUsados(doc, existe, avisar) } : { fonte: porta.ORIGEM_FATOS, campos: doc.quando.fatos ?? [] };
-  const semVer = avisar?.para.quem === 'pessoas' ? await porta.quemNaoVe(pessoa, avisar.para.pessoas, usados) : [];
+  const semVer = avisar?.para.quem === 'pessoas' ? await porta.quemNaoVe(pessoa, empresaId, avisar.para.pessoas, usados) : [];
   return porta.emLeitura(pessoa, empresaId, async (/** @type {any} */ f) => {
     const formatar = await porta.formatador(f, f.moeda);
     const texto = (/** @type {any} */ s) => escrever(avisar?.texto || avisar?.titulo || doc.entao[0]?.titulo, s.valores, campos, formatar);
@@ -61,7 +61,7 @@ export const simularAutomacao = async ({ doc, porta, pessoa, contexto, empresaId
     if (!doFato) {
       const { situacoes } = await lerSituacoes({ doc, existe, porta, pessoa, f, fatos: recentes?.fatos ?? [] });
       agora = resumo(situacoes);
-      const comPassado = avisar && doc.quando.tipo === 'horario' && porta.oQueExiste().catalogo.get(doc.olhar.fonte)?.natureza === 'fato';
+      const comPassado = avisar && doc.quando.tipo === 'horario' && porta.oQueExiste(pessoa).catalogo.get(doc.olhar.fonte)?.natureza === 'fato';
       if (comPassado) {
         const roda = (/** @type {number} */ n) => porta.rodaNoDia(doc.quando, somarDias(f.hoje, -n));
         // A última vez que ela teria rodado antes destes dias só diz o que já valia; as seguintes, o que teria avisado.

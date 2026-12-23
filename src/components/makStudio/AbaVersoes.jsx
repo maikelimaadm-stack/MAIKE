@@ -7,6 +7,7 @@ import { Botao, Cartao, Linha, Linhas, Nota } from "./PecasDoStudio";
 import { CHAVE_DO_STUDIO } from "./useMesaDoStudio";
 import { compararVersoesDaPeca, fraseDaRecusa, mudarSituacaoDoConjunto, voltarParaVersao } from "@/services/makStudioService";
 import { soOAdministrador } from "@/domain/makStudio/textosDoStudio";
+import { CHAVES_DOS_MONTADORES } from "@/domain/makStudio/chaves";
 import { CHAVE_DO_USO } from "@/services/usoDoStudioService";
 import { urlDoModuloCriado } from "@/lib/menuConfig";
 import { createPageUrl } from "@/utils";
@@ -39,7 +40,7 @@ export default function AbaVersoes({ mesa, empresaId }) {
     } catch (e) {
       notifyWarning(t("studio.naoDeu", "Não deu para mudar"), fraseDaRecusa(e, t("studio.tenteDeNovo", "Confira a internet e tente de novo.")));
     } finally {
-      await Promise.all([CHAVE_DO_STUDIO, CHAVE_DO_USO].map((k) => cliente.invalidateQueries({ queryKey: [k] })));
+      await Promise.all([[CHAVE_DO_STUDIO], [CHAVE_DO_USO], ...CHAVES_DOS_MONTADORES].map((queryKey) => cliente.invalidateQueries({ queryKey })));
       setOcupado(false);
     }
   };

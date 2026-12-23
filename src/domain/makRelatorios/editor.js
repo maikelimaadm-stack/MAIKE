@@ -20,6 +20,8 @@ const paraVer = (campos) => camposParaEscolher(campos).filter((c) => !c.id.endsW
 const SO_DEPOIS = Object.freeze(['origem', 'detalhe', 'motivo', 'documento', 'numero', 'lancamento', 'frota', 'emissao', 'uso', 'categoria_oficial', 'custo_unitario']);
 const TEXTOS_NO_COMECO = 4;
 const NUMEROS_NO_COMECO = 2;
+/** Num módulo criado, a quantidade e o que ele calcula dizem mais que os dois primeiros números: o preço de um não se soma. @param {readonly CampoVisto[]} numeros */
+const numerosDoComeco = (numeros) => { const contas = numeros.filter((c) => c.calculado); return (contas.length ? [...numeros.filter((c) => !c.calculado).slice(0, 1), ...contas] : numeros).slice(0, NUMEROS_NO_COMECO); };
 const COM_DIAS = Object.freeze(['ultimos_dias', 'proximos_dias']);
 
 /** @param {any} doc @param {OQueExiste} existe @returns {any} */
@@ -39,7 +41,7 @@ export const escolherDados = (doc, existe, fonte) => {
   const f = existe.fontes[fonte];
   const campos = paraVer(f.campos).filter((c) => !SO_DEPOIS.includes(c.id) && !f.campos.some((/** @type {any} */ x) => x.unidade_de === c.id));
   const [numeros, textos] = [campos.filter((c) => ehNumerico(c.tipo)), campos.filter((c) => !ehNumerico(c.tipo))];
-  const vistos = [...textos.slice(0, TEXTOS_NO_COMECO), ...numeros.slice(0, NUMEROS_NO_COMECO)];
+  const vistos = [...textos.slice(0, TEXTOS_NO_COMECO), ...numerosDoComeco(numeros)];
   return [
     { op: 'escolher_dados', fonte }, { op: 'definir_periodo', periodo: f.data ? doc.periodo ?? periodoInicial(fonte) : null, comparar: null }, { op: 'escolher_indicadores', ids: [] },
     { op: 'definir_colunas', colunas: vistos.map((c) => ({ id: c.id, campo: c.id })) },

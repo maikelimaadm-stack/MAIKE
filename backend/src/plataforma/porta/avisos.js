@@ -35,10 +35,10 @@ const lerCursor = (/** @type {string} */ texto) => {
 };
 const iso = (/** @type {Date|null} */ d) => d?.toISOString() ?? null;
 
-/** @param {{ oQueExiste: () => any }} o */
+/** @param {{ oQueExiste: (pessoa: any) => any }} o */
 export const criarAvisosNoBanco = ({ oQueExiste }) => Object.freeze({
   /** @param {any} pessoa @returns {OQueVe} */
-  oQueVe: (pessoa) => oQueVe(oQueExiste(), pessoa),
+  oQueVe: (pessoa) => oQueVe(oQueExiste(pessoa), pessoa),
   cursorDe: (/** @type {any} */ item) => Buffer.from(JSON.stringify([item.criado_em, item.id]), 'utf8').toString('base64url'),
 
   /** @param {Pedido & { mostrar: string, categoria: string|null, prioridade: string|null, limite: number, depois: string|null }} p */

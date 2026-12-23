@@ -50,7 +50,7 @@ export const podeExportar = (fonte, campos, permite) => {
   const campo = (/** @type {string} */ id) => fonte.campos.find((c) => c.id === id);
   // Campo calculado leva junto a exigência do que ele usa.
   const sai = (/** @type {string} */ id) => dessas(campo(id)?.exige) && citadosPor(campo(id)?.conta).every(sai);
-  return dessas(fonte.exige) && [...campos].every(sai);
+  return fonte.exportavel !== false && dessas(fonte.exige) && [...campos].every(sai);
 };
 
 /** O campo como o motor o conhece. @param {CampoDaFonte} c */

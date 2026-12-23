@@ -182,6 +182,22 @@ describe('montar', () => {
     expect([...servidor.meus.values()][0].documento).toMatchObject({ nome: 'Diesel por máquina', fonte: 'patrimonio.abastecimentos', grupos: [{ campo: 'bem' }, { campo: 'unidade' }] });
     expect(servidor.gravacoes).toEqual(['POST /plataforma/relatorios/meus']);
   });
+  it('um módulo criado no MAK Studio serve de dados, sem mostrar os códigos (D-PROD-750)', async () => {
+    await abrirTela();
+    await comecar();
+    await escolherOpcao(screen.getByRole('combobox', { name: /Olhar/ }), 'Saídas de madeira');
+    expect(screen.queryByTestId('relatorio-problemas')).toBeNull();
+    expect(colunas().map((c) => c.replace('Sem total', ''))).toEqual(['Data', 'Responsável', 'Motorista', 'Veículo', 'Quantidade (m³)', 'Valor total']);
+    const previa = () => within(screen.getByTestId('relatorio-previa'));
+    expect((await previa().findAllByText('João Ávila', {}, { timeout: 3000 })).length).toBe(2);
+    await clicar(screen.getByTestId('relatorio-mais-grupo'));
+    const itens = await screen.findByTestId('relatorio-mais-grupo-itens');
+    expect(texto(itens)).not.toContain('código');
+    expect(texto(itens)).toContain('Situação');
+    await clicar(within(itens).getByText('Espécie'));
+    expect(await previa().findByText('Teca', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(await previa().findByText('39,5 m³')).toBeInTheDocument();
+  });
   it('a condição e o que depende de uma coluna: tirar o custo avisa que a parte sai junto', async () => {
     await abrirTela();
     await comecar('Combustível por máquina');

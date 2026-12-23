@@ -7,7 +7,7 @@ import { nomeDaOpcao } from '@/domain/makAutomacoes/palavras';
 import { dataHoraNaTela, diaNaTela, localeDaEmpresa, moedaDaEmpresa } from '@/lib/regional/formato';
 import { ehNumerico } from '../../../compartilhado/plataforma/index.js';
 import { grandezaDoCampo } from '../../../compartilhado/plataforma/campos.js';
-import { unidadeCanonica } from '../../../compartilhado/plataforma/grandezas.js';
+import { unidadeCanonica, unidadeEscrita } from '../../../compartilhado/plataforma/grandezas.js';
 
 /** @typedef {import('../../../compartilhado/plataforma/relatorios/definicao.js').ColunaPronta} ColunaPronta @typedef {import('../../../compartilhado/plataforma/relatorios/montar.js').LinhaPronta} LinhaPronta */
 
@@ -43,12 +43,12 @@ export const valorNaTela = (c, v, unidade) => {
     const texto = String(v);
     if (g.dinheiro) {
       const { dinheiro: _d, ...resto } = g;
-      const por = unidadeCanonica(resto);
+      const por = unidadeEscrita(unidadeCanonica(resto));
       return `${dinheiro(texto, unidade || moedaDaEmpresa())}${por.startsWith('1/') ? por.slice(1) : por ? ` ${por}` : ''}`;
     }
     const nome = unidade || c.unidade || (c.unidade_de ? '' : unidadeCanonica(g));
     const numero = escrever(texto, { maximumFractionDigits: CASAS_NA_TELA, minimumFractionDigits: Math.min(CASAS_NA_TELA, casasNoValor(texto)) });
-    return nome && !['cab', 'dia'].includes(nome) ? `${numero} ${nome}` : numero;
+    return nome && !['cab', 'dia'].includes(nome) ? `${numero} ${unidadeEscrita(nome)}` : numero;
   }
   if (c.tipo === 'data') return parteDaData(String(v));
   if (c.tipo === 'instante') return dataHoraNaTela(new Date(v), { dateStyle: 'short', timeStyle: 'short' });

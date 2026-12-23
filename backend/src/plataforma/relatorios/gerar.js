@@ -46,7 +46,7 @@ export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajus
   exigirQueAbra(porta, preparado);
   const { existe, escondidas } = preparado;
   let { doc } = preparado;
-  const { catalogo, indicadores } = porta.oQueExiste();
+  const { catalogo, indicadores } = porta.oQueExiste(pessoa);
   const fonte = catalogo.get(doc.fonte);
   const campos = camposUsados(doc, (id) => existe.fontes[doc.fonte].campos.find((/** @type {any} */ c) => c.id === id));
   let indicadoresFora = 0;

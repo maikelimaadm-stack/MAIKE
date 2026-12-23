@@ -8,6 +8,7 @@ import { TIPOS_DO_STUDIO, criarCicloDeDefinicoes } from '../../compartilhado/mak
 import { RecusaDoStudio, criarArmazemEmMemoria, criarServicoDeDefinicoes } from '../../compartilhado/makStudio/servico/index.js';
 import { ErroPlataforma } from '../../compartilhado/plataforma/index.js';
 import { TIPO_DE_DEFINICAO_RELATORIO, conferirRelatorio, montarRelatorio, paraQuemAbre } from '../../compartilhado/plataforma/relatorios/index.js';
+import { FONTE_DO_MODULO, ID_DO_MODULO, linhasDoModulo } from './moduloComoFonte.js';
 import EXISTE from './montadorDasAutomacoes.js';
 
 const HTTP = { invalido: [400, 'REQUEST_VALIDATION_FAILED'], proibido: [403, 'ACAO_NAO_PERMITIDA'], nao_encontrado: [404, 'PLATAFORMA_NAO_ENCONTRADO'], conflito: [409, 'PLATAFORMA_CONFLITO'] };
@@ -17,7 +18,7 @@ const EU = /** @type {any} */ ({ clienteId: 'cli-1', usuario: { id: 'u1', rotulo
 const MAQUINAS = [['TRATOR TP-02', '1240', '7564', '6750'], ['CAMINHÃO 01', '980', '5978', '6405'], ['PÁ CARREGADEIRA', '760', '4636', '4270'], ['TRATOR TP-05', '540', '3294', '3660'], ['CAMINHONETE', '310', '1891', '1830']];
 const abastecimentos = (/** @type {number} */ custo) => MAQUINAS.map((m, i) => ({ data: `2026-11-${String(i + 2).padStart(2, '0')}`, bem: m[0], tipo_bem: 'MAQUINA', combustivel: 'DIESEL S10', quantidade: m[1], unidade: 'L', custo: m[custo] }));
 const titulos = () => [['CASA AGROPECUÁRIA', '12400.5'], ['POSTO SANTA RITA', '7850'], ['ENERGIA RURAL', '2310.4'], ['OFICINA CENTRAL', '1980']].map(([parceiro, saldo], i) => ({ vencimento: `2026-11-${17 + i}`, parceiro, descricao: `PARCELA ${i + 1}`, direcao: 'PAGAR', situacao: 'ABERTO', saldo, valor: saldo }));
-const LINHAS = /** @type {Record<string, { agora: () => any[], antes?: () => any[] }>} */ ({ 'patrimonio.abastecimentos': { agora: () => abastecimentos(2), antes: () => abastecimentos(3) }, 'financeiro.titulos': { agora: titulos } });
+const LINHAS = /** @type {Record<string, { agora: () => any[], antes?: () => any[] }>} */ ({ 'patrimonio.abastecimentos': { agora: () => abastecimentos(2), antes: () => abastecimentos(3) }, 'financeiro.titulos': { agora: titulos }, [ID_DO_MODULO]: { agora: linhasDoModulo } });
 const PERIODO = { de: '2026-11-01', ate: '2026-11-16' };
 const ANTERIOR = { de: '2026-10-01', ate: '2026-10-16' };
 /** [id, valor, antes, variação, moeda, unidade, casas]. */
@@ -35,7 +36,7 @@ const VALORES = /** @type {Record<string, any[]>} */ ({
 /** @param {{ agora?: string, pode?: any, descricoes?: Record<string, string> }} [o] */
 export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z', pode = { ver: true, montar: true, publicar: true } } = {}) => {
   const armazem = criarArmazemEmMemoria();
-  const existe = /** @type {any} */ (EXISTE);
+  const existe = /** @type {any} */ ({ ...EXISTE, fontes: { ...EXISTE.fontes, ...FONTE_DO_MODULO } });
   let n = 0;
   const defs = criarServicoDeDefinicoes(/** @type {any} */ ({
     catalogo: CATALOGO_DO_MAIKE, ciclo: criarCicloDeDefinicoes([...TIPOS_DO_STUDIO, TIPO_DE_DEFINICAO_RELATORIO]), agora: () => agora, novoId: () => `rel_${(n += 1)}`,
