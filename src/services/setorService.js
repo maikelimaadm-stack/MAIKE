@@ -34,7 +34,7 @@ import {
   sincronizarReferenciasSetor,
 } from '@/apis/setores';
 import { ApiError, API_ERROR_CODES } from '@/apis/_core/ApiError';
-import { parseDecimalPtBR, parseInteiroPtBR } from '@/domain/numeroPtBR';
+import { lerDigitado } from '@/domain/numeroPtBR';
 
 /** @param {any[]} items @param {string} empresaId @returns {any[]} */
 const daEmpresa = (items, empresaId) => items.filter((item) => item.empresa_id === empresaId);
@@ -65,6 +65,9 @@ const maiusculoOuNulo = (valor) => {
   return texto || null;
 };
 
+/** @param {number|null} n */
+const inteiroOuNulo = (n) => (n === null ? null : Math.trunc(n));
+
 /**
  * Payload normalizado do setor.
  *
@@ -86,9 +89,10 @@ export const normalizarSetor = (dados, { empresaId } = {}) => {
     cidade: maiusculoOuNulo(dados.cidade),
     observacoes: maiusculoOuNulo(dados.observacoes),
     // DBT-25 fechado na P1.4: `parseFloat('12,5')` devolvia 12 e a metade
-    // decimal sumia sem aviso. `parseDecimalPtBR` entende vírgula e ponto.
-    area_total: parseDecimalPtBR(dados.area_total),
-    capacidade_animais: parseInteiroPtBR(dados.capacidade_animais),
+    // decimal sumia sem aviso. `lerDigitado` entende vírgula, ponto e o milhar
+    // que a própria lista mostra ("1.500").
+    area_total: lerDigitado(dados.area_total),
+    capacidade_animais: inteiroOuNulo(lerDigitado(dados.capacidade_animais)),
   };
   if (empresaId) payload.empresa_id = empresaId;
   return payload;

@@ -4,6 +4,7 @@
  * @typedef {{ op: string; v1: string; v2: string; valores: Set<string> | null }} CadastroColunaFiltroAtivo
  */
 import { lerDataDigitada } from "@/lib/regional/calendario";
+import { lerDigitado } from "@/domain/numeroPtBR";
 import { digitadoComVirgula } from "@/lib/regional/formato";
 import { t } from "@/lib/i18n";
 
@@ -58,7 +59,8 @@ export function operadoresParaTipo(tipo) {
 
 const numDe = (v) => {
   if (!/[0-9]/.test(v)) return null;
-  const n = Number(digitadoComVirgula(v.replace(/[^0-9,.-]/g, "")).replace(/\./g, "").replace(",", "."));
+  const limpo = v.replace(/[^0-9,.-]/g, "");
+  const n = lerDigitado(limpo) ?? Number(digitadoComVirgula(limpo).replace(/\./g, "").replace(",", "."));
   return v.trim() === "" || Number.isNaN(n) ? null : n;
 };
 
