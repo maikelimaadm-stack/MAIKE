@@ -27,6 +27,13 @@ export const comporObservacoes = (texto, fatias) => {
   return [usuario, bloco].filter(Boolean).join('\n');
 };
 
+/** O texto do usuário de observações gravadas por `comporObservacoes` (sem o bloco do rateio); `null` se não houver. @param {string|null|undefined} observacoes */
+export const observacaoDoUsuario = (observacoes) => {
+  if (typeof observacoes !== 'string') return null;
+  const i = observacoes.startsWith(ROTULO_RATEIO) ? 0 : observacoes.lastIndexOf(`\n${ROTULO_RATEIO}`);
+  return (i < 0 ? observacoes : observacoes.slice(0, i)) || null;
+};
+
 /**
  * Refaz o bloco do rateio de observações gravadas por `comporObservacoes` com as fatias novas. Sem o bloco
  * (observação livre, movimento de outra origem): `null` (nada a refazer).
