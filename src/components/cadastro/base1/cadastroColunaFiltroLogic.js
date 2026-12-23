@@ -4,7 +4,7 @@
  * @typedef {{ op: string; v1: string; v2: string; valores: Set<string> | null }} CadastroColunaFiltroAtivo
  */
 import { lerDataDigitada } from "@/lib/regional/calendario";
-import { lerDigitado } from "@/domain/numeroPtBR";
+import { lerDigitado } from "@/lib/numeroDigitado";
 import { digitadoComVirgula } from "@/lib/regional/formato";
 import { t } from "@/lib/i18n";
 

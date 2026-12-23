@@ -25,7 +25,7 @@ import {
 } from "@/lib/cadastroBase1ColumnPrefs";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { composeCadastroBase1RenderCell, papeisDasColunasBase1, textoDoTipoDeCelulaBase1 } from "@/components/cadastro/base1/cadastroBase1CellKind";
-import { lerDigitado } from "@/domain/numeroPtBR";
+import { lerDigitado } from "@/lib/numeroDigitado";
 import { digitadoComVirgula } from "@/lib/regional/formato";
 import { t, tn } from "@/lib/i18n";
 
