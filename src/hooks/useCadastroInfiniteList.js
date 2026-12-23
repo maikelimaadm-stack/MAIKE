@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import {
   CADASTRO_B1_MAX_JANELA,
@@ -10,6 +10,9 @@ import {
   aplicarPendenciasNaListaBase1,
   carregarPendenciasDaEntidade,
 } from "@/lib/offline/pendenciasListaBase1";
+
+/** Vários registros sobem em seguida: a lista é relida uma vez, um instante depois do último. */
+const ESPERA_PARA_RELER_MS = 300;
 
 /**
  * Motor Base1 — listagem infinita por keyset (D-PROD-55).
@@ -64,16 +67,54 @@ export function useCadastroInfiniteList({
   const dataUpdatedAt = query.dataUpdatedAt;
 
   const [pendencias, setPendencias] = useState(/** @type {any[]} */ ([]));
+  /**
+   * Pendências que já saíram da fila (subiram) e que a consulta ainda não trouxe do servidor: continuam na tela até
+   * ela ser refeita. Antes o registro novo sumia da lista, e o editado voltava ao valor antigo.
+   * @type {React.MutableRefObject<Map<string|number, any>>}
+   */
+  const enviadasRef = useRef(new Map());
+  const naFilaRef = useRef(/** @type {any[]} */ ([]));
+  const refetchRef = useRef(query.refetch);
+  refetchRef.current = query.refetch;
+  const recarregarRef = useRef(() => {});
+  useEffect(() => {
+    enviadasRef.current = new Map();
+    naFilaRef.current = [];
+  }, [offlineAtivo, offlineEntity, offlineEmpresaId]);
   useEffect(() => {
     if (!offlineAtivo) return undefined;
     let cancelled = false;
+    /** @type {ReturnType<typeof setTimeout>|undefined} */
+    let releitura;
+    const reler = async () => {
+      const levadas = [...enviadasRef.current.keys()];
+      if (levadas.length === 0) return recarregarRef.current();
+      const r = await refetchRef.current();
+      // Sem resposta do servidor, seguem na tela; a próxima leitura da fila tenta de novo.
+      if (r.isError) return undefined;
+      levadas.forEach((id) => enviadasRef.current.delete(id));
+      return recarregarRef.current();
+    };
     const recarregar = () => {
       void carregarPendenciasDaEntidade().then((lista) => {
-        if (!cancelled) {
-          setPendencias((atual) => (atual.length === 0 && lista.length === 0 ? atual : lista));
+        if (cancelled) return;
+        const naFila = new Set(lista.map((f) => f.id));
+        // Sem internet nada sobe: o que saiu da fila foi descartado pela pessoa.
+        if (navigator.onLine !== false) {
+          for (const f of naFilaRef.current) {
+            if (f.entidade === offlineEntity && f.situacao === "aguardando" && !naFila.has(f.id)) enviadasRef.current.set(f.id, f);
+          }
         }
+        naFilaRef.current = lista;
+        if (enviadasRef.current.size > 0) {
+          clearTimeout(releitura);
+          releitura = setTimeout(() => void reler(), ESPERA_PARA_RELER_MS);
+        }
+        const todas = [...enviadasRef.current.values(), ...lista];
+        setPendencias((atual) => (atual.length === 0 && todas.length === 0 ? atual : todas));
       });
     };
+    recarregarRef.current = recarregar;
     recarregar();
     if (typeof window === "undefined") return undefined;
     const evento = getOfflineSyncEventName();
@@ -81,6 +122,7 @@ export function useCadastroInfiniteList({
     window.addEventListener("online", recarregar);
     return () => {
       cancelled = true;
+      clearTimeout(releitura);
       window.removeEventListener(evento, recarregar);
       window.removeEventListener("online", recarregar);
     };
