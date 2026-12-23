@@ -261,6 +261,6 @@ describe('D-PROD-335 — servidor', () => {
     // D-PROD-443: junto vão os campos da perda e da devolução que só o servidor grava (`sobra.campos`).
     const src = readFileSync('backend/src/modules/suplementacaoEventos/suplementacaoEventoComandoService.js', 'utf8');
     expect(src).toContain('montarDocumento(auth.clienteId, { ...eventoGravado, ...sobra.campos, operation_id: operationKey })');
-    expect(src.indexOf('fingerprintDePayload({ evento, lotes })')).toBeLessThan(src.indexOf('operation_id: operationKey }'));
+    expect(src.indexOf('fingerprintDePayload({ evento, lotes })')).toBeLessThan(src.indexOf('...sobra.campos, operation_id: operationKey }'));
   });
 });

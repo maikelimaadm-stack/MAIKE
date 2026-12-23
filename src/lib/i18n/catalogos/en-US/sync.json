@@ -1,5 +1,6 @@
 {
-  "aBaixaDeKgNoEstoqueJa": "The {{quantidade}} kg stock deduction HAS ALREADY BEEN MADE and will not be undone: adjust the stock afterwards. \"Try again\" is the better option.",
+  "aBaixaDeKgNoEstoqueJa": "The {{quantidade}} kg stock deduction has already been made. When you delete this, it goes back to the storage location (internet required).",
+  "aBaixaNaoVoltouAoDeposito": "The deduction was not returned to the storage location",
   "aTarefaEAsFotoSDela": "The task and its {{fotos}} photo(s) are removed from the phone.",
   "aTarefaSaiDoCelular": "The task is removed from the phone.",
   "abrirAssimMesmo": "Open anyway",
@@ -42,6 +43,7 @@
   "esteRegistroTemOutroDepoisDeleQue": "This record has a later one that depends on it. Delete first: {{dependentes}}.",
   "esteTipoDeRegistroNaoSobePela": "This type of record doesn't upload through the device's queue.",
   "excluaPrimeiroOMaisRecente": "Delete the most recent one first",
+  "excluirAssimMesmo": "Delete anyway",
   "excluirEsteRegistro": "Delete this record?",
   "faltaEnviar": "Not sent yet",
   "fecharDetalhes": "Close details",
@@ -86,6 +88,7 @@
   "registrosFicaramNoCelular_other": "{{count}} records stayed on the phone",
   "saiuUmaVersaoNova": "A new version is out",
   "salveOQueEstiverFazendoEToque": "Save what you are doing and tap Update now.",
+  "seExcluirAssimMesmoOsKg": "{{motivo}} If you delete it anyway, the {{quantidade}} kg stay out of the storage location: adjust the stock afterwards.",
   "semInternetConecteParaPrepararOApp": "No internet. Connect to prepare the app.",
   "sincronizacaoAguardandoEnvio": "Sync: {{aguardando}} waiting to be sent",
   "sincronizacaoEnviandoRegistroS": "Sync: sending {{pendentes}} record(s)",

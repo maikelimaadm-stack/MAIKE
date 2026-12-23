@@ -9,8 +9,8 @@ import { t } from "@/lib/i18n";
  *
  * Espelha as regras do servidor (`backend/src/modules/rebanhoLedger/rebanhoLedgerPastoCategoria.js`) o bastante para
  * a tela; quem decide é o servidor:
- *  - o destino é o grupo do MESMO molde (categoria, sexo, identificador) no pasto de destino; sem ele, nasce um grupo
- *    novo — com o id provisório que `referencia` dá (o motor troca pelo id real quando o manejo anterior sobe);
+ *  - o destino é o grupo do MESMO molde (categoria, categoria de manejo, sexo, identificador, lote) no pasto de destino;
+ *    sem ele, nasce um grupo novo — com o id provisório que `referencia` dá (o motor troca pelo id real quando o manejo anterior sobe);
  *  - a saída escolhe os grupos da categoria em ordem de id (como o servidor);
  *  - o peso do destino é a média ponderada; peso desconhecido entre os que têm cabeças deixa o peso desconhecido;
  *  - a procedência (`origens`) sai na proporção do que o grupo tinha (maiores restos levam o arredondamento).
@@ -39,10 +39,12 @@ export const normalizar = (v) =>
 export const identificadorDoGrupo = (g) => aparado(g?.identificador_sigla).toUpperCase() || aparado(g?.identificador_nome).toUpperCase() || '';
 
 /**
- * Chave do grupo no pasto (sem a categoria de manejo, que o servidor pode escolher sozinho). Sem ponto: vai dentro do
- * caminho da referência ao resultado (`grupos.<chave>`), que o motor separa por pontos.
+ * Chave do grupo no pasto. Sem ponto: vai dentro do caminho da referência ao resultado (`grupos.<chave>`), que o motor
+ * separa por pontos. A categoria de manejo entra quando é conhecida: duas categorias da mesma faixa são dois grupos no
+ * servidor. Sem ela, a chave é a de sempre — o grupo sem categoria de manejo, o nascimento (quem escolhe a categoria é
+ * o servidor) e os manejos que o app de antes já deixou guardados na fila.
  * @param {unknown} areaId
- * @param {{ categoria?: unknown, sexo?: unknown, identificador_sigla?: unknown, identificador_nome?: unknown, lote_operacional_id?: unknown }} molde
+ * @param {{ categoria?: unknown, sexo?: unknown, identificador_sigla?: unknown, identificador_nome?: unknown, lote_operacional_id?: unknown, categoria_manejo_id?: unknown }} molde
  */
 export const chaveDoGrupo = (areaId, molde) =>
   encodeURIComponent([
@@ -51,10 +53,14 @@ export const chaveDoGrupo = (areaId, molde) =>
     normalizar(molde?.sexo),
     identificadorDoGrupo(molde),
     aparado(molde?.lote_operacional_id),
+    ...(aparado(molde?.categoria_manejo_id) ? [aparado(molde?.categoria_manejo_id)] : []),
   ].join('|')).replace(
     /\./g,
     '%2E'
   );
+
+/** A chave sem a categoria de manejo (a de sempre). @param {unknown} areaId @param {any} molde */
+const chaveSemCategoriaDeManejo = (areaId, molde) => chaveDoGrupo(areaId, { ...molde, categoria_manejo_id: null });
 
 /**
  * Os grupos que a resposta do servidor trouxe, pela chave do aparelho → id. Vai junto com o resultado guardado do
@@ -65,12 +71,23 @@ export const chaveDoGrupo = (areaId, molde) =>
 export const gruposDaResposta = (resposta) => {
   /** @type {Record<string, string>} */
   const grupos = {};
+  /** @type {Map<string, any[]>} */
+  const porChaveSemCategoria = new Map();
   const lista = Array.isArray(resposta?.posicoes) ? resposta.posicoes : Array.isArray(resposta?.lotes) ? resposta.lotes : [];
   for (const g of lista) {
     if (!g?.id) continue;
-    const chave = chaveDoGrupo(g.area_atual_id, g);
-    // Com dois grupos no mesmo molde (categorias de manejo diferentes), fica o que tem cabeças.
-    if (!grupos[chave] || Number(g.quantidade_cabecas) > 0) grupos[chave] = String(g.id);
+    if (aparado(g.categoria_manejo_id)) grupos[chaveDoGrupo(g.area_atual_id, g)] = String(g.id);
+    const semCategoria = chaveSemCategoriaDeManejo(g.area_atual_id, g);
+    porChaveSemCategoria.set(semCategoria, [...(porChaveSemCategoria.get(semCategoria) ?? []), g]);
+  }
+  // A chave sem a categoria (nascimento, grupo sem categoria e filas de antes): o grupo com cabeças. Com duas
+  // categorias com cabeças ela não diz qual é: fica de fora, e o manejo que a cita vai para "precisa de atenção" em vez
+  // de tirar o gado da categoria errada.
+  for (const [chave, doMolde] of porChaveSemCategoria) {
+    const comCabecas = doMolde.filter((g) => Number(g.quantidade_cabecas) > 0);
+    const candidatos = comCabecas.length ? comCabecas : doMolde.slice(0, 1);
+    const achado = candidatos.find((g) => !aparado(g.categoria_manejo_id)) ?? (candidatos.length === 1 ? candidatos[0] : null);
+    if (achado) grupos[chave] = String(achado.id);
   }
   return grupos;
 };
@@ -192,14 +209,18 @@ export const aplicarManejosNoAparelho = (grupos, manejos, { referencia }) => {
   /** @type {Set<any>} */
   const pesoMudou = new Set();
 
-  /** @param {unknown} areaId @param {any} molde @param {string} operationId @param {string|null} areaNome @param {string|null} data */
-  const acharOuCriar = (areaId, molde, operationId, areaNome, data) => {
+  /**
+   * @param {unknown} areaId @param {any} molde @param {string} operationId @param {string|null} areaNome @param {string|null} data
+   * @param {boolean} [servidorEscolhe] a categoria de manejo do destino é o servidor que escolhe (nascimento, mudança sem
+   *   a categoria do cadastro): vale o primeiro grupo do mesmo molde com cabeças. Sem isso, só o da MESMA categoria.
+   */
+  const acharOuCriar = (areaId, molde, operationId, areaNome, data, servidorEscolhe = false) => {
     const chave = chaveDoGrupo(areaId, molde);
-    const iguais = lista.filter((g) => chaveDoGrupo(g.area_atual_id, g) === chave);
-    const achado =
-      iguais.find((g) => molde.categoria_manejo_id && g.categoria_manejo_id === molde.categoria_manejo_id) ??
-      iguais.find((g) => Number(g.quantidade_cabecas) > 0) ??
-      iguais[0];
+    const semCategoria = chaveSemCategoriaDeManejo(areaId, molde);
+    const iguais = lista.filter((g) => chaveSemCategoriaDeManejo(g.area_atual_id, g) === semCategoria);
+    const achado = servidorEscolhe
+      ? iguais.find((g) => Number(g.quantidade_cabecas) > 0) ?? iguais[0]
+      : iguais.find((g) => !g._categoriaManejoDoServidor && aparado(g.categoria_manejo_id) === aparado(molde.categoria_manejo_id));
     if (achado) return achado;
     const id = referencia(operationId, `grupos.${chave}`);
     const novo = {
@@ -221,9 +242,13 @@ export const aplicarManejosNoAparelho = (grupos, manejos, { referencia }) => {
       origens: [],
       projecao_peso: null,
       _grupoNovoNoAparelho: true,
+      ...(servidorEscolhe ? { _categoriaManejoDoServidor: true } : {}),
     };
     lista.push(novo);
     doId.set(String(id), novo);
+    // O manejo guardado pelo app de antes cita este grupo pela chave sem a categoria de manejo.
+    const idDeAntes = String(referencia(operationId, `grupos.${semCategoria}`));
+    if (!doId.has(idDeAntes)) doId.set(idDeAntes, novo);
     return novo;
   };
 
@@ -273,7 +298,7 @@ export const aplicarManejosNoAparelho = (grupos, manejos, { referencia }) => {
       for (const item of Array.isArray(corpo.itens) ? corpo.itens : []) {
         const de = doId.get(String(item?.posicao_id));
         if (!de) continue;
-        const para = acharOuCriar(corpo.area_destino_id, moldeDe(de), operationId, tela.area_destino_nome ?? null, data);
+        const para = acharOuCriar(corpo.area_destino_id, moldeDe(de), operationId, tela.area_destino_nome ?? null, data, de._categoriaManejoDoServidor === true);
         if (para !== de) mover(de, para, Number(item.quantidade));
       }
     } else if (payload?.comando === 'baixa') {
@@ -296,7 +321,7 @@ export const aplicarManejosNoAparelho = (grupos, manejos, { referencia }) => {
         const q = Math.max(0, Math.floor(Number(linha?.quantidade) || 0));
         if (!categoria || !(q > 0)) continue;
         const molde = { empresa_id: corpo.empresa_id ?? null, categoria, sexo: linha.sexo };
-        const para = acharOuCriar(corpo.area_id, molde, operationId, tela.area_nome ?? null, data);
+        const para = acharOuCriar(corpo.area_id, molde, operationId, tela.area_nome ?? null, data, true);
         const pesoAntes = para.peso_medio_kg;
         para.peso_medio_kg = combinarPesos([
           [Number(para.quantidade_cabecas) || 0, para.peso_medio_kg],
@@ -324,13 +349,15 @@ export const aplicarManejosNoAparelho = (grupos, manejos, { referencia }) => {
         let faltam = Math.max(0, Math.floor(Number(linha?.quantidade) || 0));
         for (const de of daCategoriaNoPasto(corpo.area_id, linha?.categoria_atual, so)) {
           if (faltam <= 0) break;
+          // Como o servidor (D-PROD-435): com a categoria do cadastro de onde sai, só os grupos dela.
+          if (linha.categoria_manejo_id_atual && aparado(de.categoria_manejo_id) !== aparado(linha.categoria_manejo_id_atual)) continue;
           const molde = {
             ...moldeDe(de),
             categoria: linha.categoria_nova,
             categoria_manejo_id: linha.categoria_manejo_id_novo ?? null,
             categoria_manejo_nome: tela.categorias_manejo_nome?.[linha.categoria_manejo_id_novo] ?? null,
           };
-          const para = acharOuCriar(corpo.area_id, molde, operationId, tela.area_nome ?? de.area_atual_nome ?? null, data);
+          const para = acharOuCriar(corpo.area_id, molde, operationId, tela.area_nome ?? de.area_atual_nome ?? null, data, !linha.categoria_manejo_id_novo);
           faltam -= mover(de, para, faltam, linha.peso_medio_kg ?? undefined);
         }
       }
@@ -344,7 +371,7 @@ export const aplicarManejosNoAparelho = (grupos, manejos, { referencia }) => {
         identificador_sigla: ident?.sigla ?? null,
         identificador_cor: ident?.cor ?? null,
       };
-      const para = acharOuCriar(de.area_atual_id, molde, operationId, de.area_atual_nome ?? null, data);
+      const para = acharOuCriar(de.area_atual_id, molde, operationId, de.area_atual_nome ?? null, data, de._categoriaManejoDoServidor === true);
       mover(de, para, Number(corpo.quantidade));
     }
   }

@@ -1,5 +1,6 @@
 {
-  "aBaixaDeKgNoEstoqueJa": "A baixa de {{quantidade}} kg no estoque JÁ FOI FEITA e não será desfeita: depois, ajuste o estoque. Prefira \"Tentar de novo\".",
+  "aBaixaDeKgNoEstoqueJa": "A baixa de {{quantidade}} kg no estoque já foi feita. Ao excluir, ela volta ao depósito (precisa de internet).",
+  "aBaixaNaoVoltouAoDeposito": "A baixa não voltou ao depósito",
   "aTarefaEAsFotoSDela": "A tarefa e as {{fotos}} foto(s) dela saem do celular.",
   "aTarefaSaiDoCelular": "A tarefa sai do celular.",
   "abrirAssimMesmo": "Abrir assim mesmo",
@@ -42,6 +43,7 @@
   "esteRegistroTemOutroDepoisDeleQue": "Este registro tem outro depois dele que depende dele. Exclua antes: {{dependentes}}.",
   "esteTipoDeRegistroNaoSobePela": "Este tipo de registro não sobe pela fila do aparelho.",
   "excluaPrimeiroOMaisRecente": "Exclua primeiro o mais recente",
+  "excluirAssimMesmo": "Excluir assim mesmo",
   "excluirEsteRegistro": "Excluir este registro?",
   "faltaEnviar": "Falta enviar",
   "fecharDetalhes": "Fechar detalhes",
@@ -86,6 +88,7 @@
   "registrosFicaramNoCelular_other": "{{count}} registros ficaram no celular",
   "saiuUmaVersaoNova": "Saiu uma versão nova",
   "salveOQueEstiverFazendoEToque": "Salve o que estiver fazendo e toque em Atualizar agora.",
+  "seExcluirAssimMesmoOsKg": "{{motivo}} Se excluir assim mesmo, os {{quantidade}} kg ficam fora do depósito: ajuste o estoque depois.",
   "semInternetConecteParaPrepararOApp": "Sem internet. Conecte para preparar o app.",
   "sincronizacaoAguardandoEnvio": "Sincronização: {{aguardando}} aguardando envio",
   "sincronizacaoEnviandoRegistroS": "Sincronização: enviando {{pendentes}} registro(s)",

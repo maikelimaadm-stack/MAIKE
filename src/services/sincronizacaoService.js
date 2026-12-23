@@ -16,6 +16,7 @@ import {
   EVENTO_FILA_DE_ENVIO,
 } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import { sincronizarTudo, iniciarSincronizacaoAutomatica } from '@/lib/offline/sincronizacao/gatilhosDeSincronizacao';
+import { devolverBaixaDoRegistro } from '@/services/baixaSemLancamentoService';
 import { TIPO_LANCAMENTO_COCHO } from '@/lib/offline/sincronizacao/tiposDeEnvio';
 // D-PROD-319: as tarefas presas no armazenamento antigo do aparelho sobem nas passadas da sincronização.
 import {
@@ -154,7 +155,7 @@ export const lerFilaDeEnvio = async () => {
       ultimaTentativaEm: i.ultimo_erro?.em ?? null,
       podeTentar: true,
       avisoAoExcluir: baixaFeita
-        ? t("sync.aBaixaDeKgNoEstoqueJa", "A baixa de {{quantidade}} kg no estoque JÁ FOI FEITA e não será desfeita: depois, ajuste o estoque. Prefira \"Tentar de novo\".", { quantidade: baixaFeita.quantidade })
+        ? t("sync.aBaixaDeKgNoEstoqueJa", "A baixa de {{quantidade}} kg no estoque já foi feita. Ao excluir, ela volta ao depósito (precisa de internet).", { quantidade: baixaFeita.quantidade })
         : confirmando
           ? t("sync.eleJaFoiEnviadoUmaVezE", "Ele já foi enviado uma vez e o sistema não respondeu: pode já ter chegado. Se chegou, continua lá — confira depois.")
           : null,
@@ -265,8 +266,14 @@ export const tentarEnviarDeNovo = async (id) => {
   return tentarDeNovo(id);
 };
 
-/** "Excluir" qualquer item da fila única (a pessoa decidiu que ele não vai ao sistema). @param {string} id */
-export const descartarRegistroNaoEnviado = async (id) => {
+/**
+ * "Excluir" qualquer item da fila única (a pessoa decidiu que ele não vai ao sistema).
+ * O lançamento de cocho recusado com a baixa já gravada (app antigo) devolve a baixa ao depósito antes de sair da fila;
+ * se o servidor não a devolver, o erro `BAIXA_NAO_DEVOLVIDA` diz por quê e o registro fica (`semDevolverBaixa` tira assim
+ * mesmo).
+ * @param {string} id @param {{ semDevolverBaixa?: boolean }} [opcoes]
+ */
+export const descartarRegistroNaoEnviado = async (id, { semDevolverBaixa = false } = {}) => {
   const cadastro = semPrefixo(id, PREFIXO_CADASTRO);
   if (cadastro !== null) {
     const item = (await listarItensDaFilaDeEntidades()).find((i) => String(i.id) === String(comoIdDaFila(cadastro)));
@@ -288,6 +295,7 @@ export const descartarRegistroNaoEnviado = async (id) => {
   }
   const antiga = semPrefixo(id, PREFIXO_TAREFA_ANTIGA);
   if (antiga !== null) return excluirTarefaGuardadaNoAparelho(comoIdDaFila(antiga));
+  if (!semDevolverBaixa && !(await dependentesNaFila(id)).length) await devolverBaixaDoRegistro(id);
   return descartarDaFila(id, { mesmoSemResposta: true });
 };
 

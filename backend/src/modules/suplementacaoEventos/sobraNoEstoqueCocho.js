@@ -126,8 +126,9 @@ export const registrarSobraNoEstoque = async (tx, contexto, { cli, empresaId, po
         empresaId,
         produto,
         local: { id: baixa.local_estoque_origem, nome: baixa.local_origem ?? null },
-        quantidadeKg: devolvida,
-        custoUnitarioKg: custoKg ?? 0,
+        // Em texto: o motor não aceita número com casas (12,5 kg ou R$ 2,10/kg viravam erro interno e nada era gravado).
+        quantidadeKg: String(devolvida),
+        custoUnitarioKg: String(custoKg ?? 0),
         dia,
         operacaoId: operationKey,
         pontoSuplementacaoId: /** @type {string} */ (ponto),

@@ -176,4 +176,31 @@ describe('D-PROD-328 — a tela da fila', () => {
     expect(acoes.excluir).toHaveBeenCalledWith('foto:t-1');
     expect(recarregar).toHaveBeenCalled();
   });
+
+  it('FU-10 a baixa que não pode voltar ao depósito: diz por quê e só tira o registro se a pessoa insistir', async () => {
+    const itens = [{
+      id: 'op-9', origem: 'motor', tipo: 'lancamento_cocho', rotulo: 'Lançamento · COCHO 1', estado: 'atencao', criado_em: '2026-11-26T10:00:00.000Z', tentativas: 1,
+      ultimaTentativaEm: null, podeTentar: true, avisoAoExcluir: null, detalhes: [], confirmando: false, progresso: {}, ultimo_erro: null, motivo: null,
+    }];
+    const excluir = vi.fn(async (/** @type {string} */ _id, /** @type {any} */ opcoes) => {
+      if (!opcoes?.semDevolverBaixa) throw Object.assign(new Error('Há registro depois neste depósito.'), { code: 'BAIXA_NAO_DEVOLVIDA', quantidade: 80 });
+      return true;
+    });
+    const respostas = [true, false, true, true];
+    const confirmar = vi.fn(async () => respostas.shift());
+    vi.doMock('@/hooks/useFilaDeEnvio', () => ({ useFilaDeEnvio: () => ({ aguardando: 0, atencao: 1, enviando: false, itens, outrosAguardando: 0, carregado: true, recarregar: vi.fn() }) }));
+    vi.doMock('@/services/sincronizacaoService', () => ({ enviarAgora: vi.fn(), tentarEnviarDeNovo: vi.fn(), descartarRegistroNaoEnviado: excluir, dependentesDoRegistro: vi.fn(async () => []) }));
+    vi.doMock('@/lib/maikeConfirmar', () => ({ confirmar }));
+    const { default: FilaDeEnvio } = await import('@/components/offline/FilaDeEnvio');
+    render(<FilaDeEnvio />);
+    fireEvent.click(screen.getByRole('button', { name: /Ver detalhes$/ }));
+    const clicar = () => act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Excluir' })); });
+
+    await clicar();
+    expect(confirmar.mock.calls[1][0]).toMatchObject({ textoConfirmar: 'Excluir assim mesmo', descricao: expect.stringMatching(/Há registro depois neste depósito\..*80 kg/) });
+    expect(excluir.mock.calls).toEqual([['op-9']]);
+
+    await clicar();
+    expect(excluir.mock.calls.slice(1)).toEqual([['op-9'], ['op-9', { semDevolverBaixa: true }]]);
+  });
 });

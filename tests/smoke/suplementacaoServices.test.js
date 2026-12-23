@@ -431,6 +431,8 @@ describe('SP — fechamento e reabertura de período', () => {
       peso_medio_periodo_kg: null, peso_medio_periodo_aproximado: null, peso_medio_periodo_motivo: null,
       consumo_esperado_fechamento_kg_dia: null,
       sobra_herdada_kg: null, custo_sobra_herdada_kg: null, custo_sobra_aproximado: null, sobra_final_camadas: null,
+      // O animal-dia das passagens (divisor do g/cab/dia, do %PV e do custo por cabeça/dia).
+      animal_dias_periodo: null,
     });
     expect(suplementacao.updateLoteSuplementacao).toHaveBeenCalledTimes(1);
     expect(suplementacao.updateLoteSuplementacao).toHaveBeenCalledWith('sl1', {

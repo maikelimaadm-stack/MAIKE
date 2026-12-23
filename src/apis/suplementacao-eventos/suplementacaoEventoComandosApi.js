@@ -17,14 +17,19 @@ const ctx = (operation) => ({ operation, resource: 'SuplementacaoEventoComando' 
  * Os campos da sobra do evento (`sobra_medida_kg`, `sobra_descartada_kg`, `sobra_motivo_descarte`,
  * `sobra_devolvida_estoque_kg`, `vazio_dias`, `cocho_precisa`, `dias_ate_voltar`,
  * `quantidade_sugerida_kg`) vão dentro de `evento`, todos opcionais.
+ *
+ * `saida` (opcional): a baixa do depósito na MESMA transação (o corpo de `comandoSaidaSuplementacao` sem `operation_id`).
+ * Lançamento recusado não baixa o estoque; o servidor põe no evento a baixa e o custo dela, e a resposta traz
+ * `saida { movimentacao, rateio, avisos? }`. Recusa com a baixa já gravada antes (app antigo): `details.baixa_gravada`.
  * @param {{
  *   operation_id: string,
  *   evento: object,
  *   lotes?: object[],
+ *   saida?: object,
  *   evento_anterior_id?: string | null,
  *   fechamento_anterior?: { evento_id: string, patch_evento: object, patches_lote: Array<{ id: string, patch: object }> },
  * }} body
- * @returns {Promise<{ committed?: boolean; evento?: object; operation_id?: string; replay?: boolean; fechamento?: 'feito' | 'ja_fechado' | 'nenhum' }>}
+ * @returns {Promise<{ committed?: boolean; evento?: object; operation_id?: string; replay?: boolean; fechamento?: 'feito' | 'ja_fechado' | 'nenhum'; saida?: { movimentacao: any, rateio?: object[], avisos?: object[] } }>}
  */
 export const comandoLancamentoComLotes = (body) =>
   nativeRequest('/suplementacao-eventos/comandos/lancamento-com-lotes', {
@@ -32,6 +37,16 @@ export const comandoLancamentoComLotes = (body) =>
     body,
     autenticado: true,
   }, ctx('comandoLancamentoSuplementacaoComLotes'));
+
+/**
+ * Devolve ao depósito a baixa de um lançamento que o servidor recusou (formato antigo, em dois pedidos). O código é o do
+ * lançamento recusado. Nada a devolver → 409 `SUPLEMENTACAO_CANCELAMENTO_BLOQUEADO` (`sem_baixa`, `lancamento_gravado`,
+ * `movimento_estornado`). Só com internet.
+ * @param {{ empresa_id: string, operation_id: string }} body
+ * @returns {Promise<any>}
+ */
+export const devolverBaixaDoCocho = (body) =>
+  nativeRequest('/suplementacao-eventos/comandos/devolver-baixa', { method: 'POST', body, autenticado: true, timeoutMs: 60000 }, ctx('devolverBaixaDoCocho'));
 
 /**
  * D-PROD-268 — cancela o lançamento de cocho no servidor (estorno exato da baixa, rateio

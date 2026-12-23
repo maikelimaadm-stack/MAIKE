@@ -37,6 +37,8 @@ export const CAMPOS_FECHAMENTO_NUMERICOS = Object.freeze([
   'custo_sobra_herdada_kg',
   // D-PROD-438 (cocho, fatia 2): os dias em que o gado comeu (dias do período − dias de cocho vazio); inteiro ≥ 1.
   'dias_consumo',
+  // Σ cabeças × dias das passagens de quem consome: o divisor do g/cab/dia, do %PV e do custo por cabeça/dia.
+  'animal_dias_periodo',
 ]);
 
 /** D-PROD-438: número inteiro ≥ 1 (ou null). */
