@@ -301,6 +301,49 @@ describe('D-PROD-702 — setor e pastos do cocho e do bebedouro, e o cocho da ta
     assert.deepEqual((await prisma().pontoSuplementacao.findUnique({ where: { id: idCocho } })).area_vinculada_ids, [idPasto]);
   });
 
+  test('E-10: o cocho só cita depósito desta fazenda, e o depósito só cita local deste cliente; o que já está gravado segue aceito', async () => {
+    const c = await conta();
+    const outro = await conta();
+    const rota = '/pontos-suplementacao';
+    const deposito = async (dono, empresaId, nome) => {
+      const r = await dono.req('POST', rota, { empresa_id: empresaId, nome_ponto: nome, categoria_ponto: 'DEPOSITO', local_estoque: { nome } });
+      assert.equal(r.statusCode, 201, r.body);
+      return r.json();
+    };
+    const [depA, depB, alheio] = [await deposito(c, c.a, 'DEP A'), await deposito(c, c.b, 'DEP B'), await deposito(outro, outro.a, 'DEP ALHEIO')];
+    const cocho = { empresa_id: c.a, nome_ponto: 'COCHO', categoria_ponto: 'COCHO' };
+    const criado = (await c.req('POST', rota, { ...cocho, deposito_origem_id: depA.id })).json();
+    assert.equal(criado.deposito_origem_id, depA.id);
+    const antes = await prisma().pontoSuplementacao.count({ where: { cliente_id: c.clienteId } });
+    for (const [id, motivo] of [[depB.id, 'deposito_de_outra_fazenda'], [alheio.id, 'deposito_inexistente'], [criado.id, 'deposito_inexistente']]) {
+      recusadaPelaLigacao(await c.req('POST', rota, { ...cocho, deposito_origem_id: id }), motivo);
+      recusadaPelaLigacao(await c.req('PATCH', `${rota}/${criado.id}`, { deposito_origem_id: id }), motivo);
+    }
+    const novoDep = { empresa_id: c.a, nome_ponto: 'DEP C', categoria_ponto: 'DEPOSITO', local_estoque_id: alheio.local_estoque_id };
+    recusadaPelaLigacao(await c.req('POST', rota, novoDep), 'local_inexistente');
+    recusadaPelaLigacao(await c.req('PATCH', `${rota}/${depA.id}`, { local_estoque_id: alheio.local_estoque_id }), 'local_inexistente');
+    assert.equal(await prisma().pontoSuplementacao.count({ where: { cliente_id: c.clienteId } }), antes, 'nada gravado');
+    // Vínculo antigo quebrado: o app reenvia o cadastro inteiro e a edição não pode travar.
+    await prisma().pontoSuplementacao.update({ where: { id: criado.id }, data: { deposito_origem_id: 'sumiu' } });
+    const edicao = await c.req('PATCH', `${rota}/${criado.id}`, { ...cocho, nome_ponto: 'COCHO 2', deposito_origem_id: 'sumiu' });
+    assert.equal(edicao.statusCode, 200, edicao.body);
+    assert.equal((await c.req('PATCH', `${rota}/${criado.id}`, { deposito_origem_id: null })).statusCode, 200);
+  });
+
+  test('E-10: o bebedouro só cita ponto do mapa desta fazenda', async () => {
+    const c = await conta();
+    const outro = await conta();
+    const ponto = async (dono, empresaId) => (await dono.req('POST', '/pontos-referencia', { empresa_id: empresaId, nome: 'PONTO', tipo: 'Bebedouro' })).json().id;
+    const [aqui, ali, alheio] = [await ponto(c, c.a), await ponto(c, c.b), await ponto(outro, outro.a)];
+    const corpo = { empresa_id: c.a, nome: 'BEB', tipo: 'Concreto' };
+    const criado = await c.req('POST', '/bebedouros', { ...corpo, ponto_referencia_id: aqui });
+    assert.equal(criado.statusCode, 201, criado.body);
+    for (const [id, motivo] of [[ali, 'ponto_de_outra_fazenda'], [alheio, 'ponto_inexistente']]) {
+      recusadaPelaLigacao(await c.req('POST', '/bebedouros', { ...corpo, ponto_referencia_id: id }), motivo);
+      recusadaPelaLigacao(await c.req('PATCH', `/bebedouros/${criado.json().id}`, { ponto_referencia_id: id }), motivo);
+    }
+  });
+
   test('a tarefa não cita cocho inexistente, de outro cliente nem de outra fazenda; o que ela já cita segue aceito', async () => {
     const c = await conta();
     const outro = await conta();

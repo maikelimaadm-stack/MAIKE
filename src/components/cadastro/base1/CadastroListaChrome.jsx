@@ -126,6 +126,7 @@ const SIMBOLO_DA_SELECAO = Object.freeze({ editar: sfDaAcao("editar"), duplicar:
  * @param {boolean} [props.recordSaving]
  * @param {boolean} [props.recordPermissaoExplicita] o ✓ do cabeçalho do celular já segue a regra do servidor (`data-permissao-explicita`)
  * @param {() => void} [props.onRecordBack] voltar do registro para a lista (botão voltar do celular)
+ * @param {boolean} [props.recordPerguntaAoCancelar] o `onRecordBack` já pergunta antes de descartar
  * @param {{ um: string, varios: string }} [props.contagemNomes] nome do registro no rodapé ("lote"/"lotes"); sem ele, sai da pesquisa da barra
  * @param {import('react').ReactNode} [props.resumoExtra] D-PROD-744: o que entra à direita da contagem, no pé da lista do computador (ex.: totais)
  * @param {boolean} [props.recordMigalha] D-PROD-744: o nome do registro entra no topo, depois do nome da tela, e é o título no celular
@@ -192,6 +193,7 @@ export default function CadastroListaChrome({
   joinTableToolbar = false,
   portalComprasSkin = false,
   onRecordBack,
+  recordPerguntaAoCancelar = false,
   recordFormId,
   recordSaving = false,
   recordPermissaoExplicita = false,
@@ -423,6 +425,7 @@ export default function CadastroListaChrome({
           title: recordInfo?.title ?? "",
           ...(recordMigalha && recordInfo?.title ? { migalha: recordInfo.title } : {}),
           semInternet: Boolean(recordSubtitulo?.semInternet),
+          perguntaAoCancelar: recordPerguntaAoCancelar,
           subtitle: recordSubtitulo?.texto ?? [recordInfo?.code, recordEditing ? (recordInfo?.onGo ? t("inventory.edicao", "Edição") : t("common.novo", "Novo")) : t("common.visualizacao", "Visualização")]
             .filter(Boolean)
             .join(" • "),
@@ -568,10 +571,16 @@ export default function CadastroListaChrome({
         ? React.cloneElement(recordHeader, { joinShell: joinedShell })
         : recordHeader;
 
+  // Com a gravação a caminho, outro Enter no formulário não manda o registro de novo (os botões já ficam desligados).
+  const segurarEnvio = (/** @type {React.FormEvent} */ e) => {
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
   const shellBody = recordMode ? (
     <>
       {recordHeaderNode}
-      <div className={listBodyClass} data-b1-painel={painelUnico ? "" : undefined}>
+      <div className={listBodyClass} data-b1-painel={painelUnico ? "" : undefined} onSubmitCapture={recordSaving ? segurarEnvio : undefined}>
         {!barraTabelaAtiva && painelUnico && temNavegacao(contextoNav.info) ? (
           <div className="b1-reg-navlinha">
             <NavegacaoDoRegistro info={contextoNav.info} />

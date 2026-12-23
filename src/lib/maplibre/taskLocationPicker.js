@@ -114,26 +114,6 @@ export function safeCentroid(paths) {
 }
 
 /**
- * Regra de sobreposição explícita (M2-B1):
- * percorre `areas` na **ordem do array** e retorna a **primeira** cujo anel contém o ponto.
- * Clique em feature MapLibre com `properties.id` resolve por id (mais específico).
- *
- * @param {{ lat: number, lng: number }} point
- * @param {Array<{ id?: string, coordenadas?: { coords?: unknown } }>} areas
- * @returns {object | null}
- */
-export function findContainingArea(point, areas) {
-  if (!point || !isValidLatLng(point.lat, point.lng) || !Array.isArray(areas)) return null;
-  for (const area of areas) {
-    if (!area) continue;
-    const ring = parseVertices(area.coordenadas?.coords);
-    if (ring.length < 3) continue;
-    if (pointInPolygonRing(point, ring)) return area;
-  }
-  return null;
-}
-
-/**
  * @param {unknown} raw
  * @returns {{ lat: number, lng: number } | null}
  */

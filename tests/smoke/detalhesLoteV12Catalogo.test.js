@@ -24,7 +24,7 @@ import {
   statusDaArea,
 } from "@/components/mapa/detalhes-lote/catalogo";
 import { calcularSituacaoPasto } from "@/domain/mapa/mapaGeralDerivados";
-import { AREA_V12, HOJE_V12, modeloV12, movimentacoesV12 } from "./fixtures/pastoV12.jsx";
+import { AREA_V12, HOJE_V12, modeloV12 } from "./fixtures/pastoV12.jsx";
 
 const rotulos = (campos) => campos.map((c) => c.rotulo);
 const CHAVES_LOTE = CAMPOS_LOTE.map((c) => c.chave);
@@ -135,30 +135,23 @@ describe("aba Detalhes: células", () => {
 });
 
 describe("status da área: OCUPADO, descanso desde a última saída (regra do mapa), VAZIO", () => {
-  it("com cabeças é OCUPADO, sem olhar as movimentações", () => {
-    expect(statusDaArea({ areaId: AREA_V12.id, cab: 10, movimentacoes: movimentacoesV12({ saidaEm: "2026-10-01" }), hoje: HOJE_V12 })).toEqual({ texto: "OCUPADO", cor: "#1f2937", descansoDias: null });
+  const descanso = (/** @type {string|null} */ ultima_saida, ocupada = false) => [{ area_id: AREA_V12.id, ocupada, ultima_saida }];
+
+  it("com cabeças é OCUPADO, sem olhar o descanso", () => {
+    expect(statusDaArea({ areaId: AREA_V12.id, cab: 10, descansos: descanso("2026-10-01"), hoje: HOJE_V12 })).toEqual({ texto: "OCUPADO", cor: "#1f2937", descansoDias: null });
   });
 
-  it("vazio com saída: dias desde a saída MAIS RECENTE (como calcularSituacaoPasto)", () => {
-    const movs = [
-      { id: "s1", tipo: "Transferência de Área", data_movimentacao: "2026-09-01", area_origem_id: AREA_V12.id },
-      { id: "s2", tipo: "Transferência de Área", data_movimentacao: "2026-10-25", area_origem_id: AREA_V12.id },
-      { id: "e1", tipo: "Transferência de Área", data_movimentacao: "2026-11-10", area_origem_id: "outra", area_destino_id: AREA_V12.id },
-    ];
-    const status = statusDaArea({ areaId: AREA_V12.id, cab: 0, movimentacoes: movs, hoje: HOJE_V12 });
-    expect(status).toEqual({ texto: "VAZIO · descanso há 21 dias", cor: "#64748b", descansoDias: 21 });
-    const mapa = calcularSituacaoPasto({ areas: [{ id: AREA_V12.id }], lotes: [], movimentacoes: movs, agora: HOJE_V12 })[AREA_V12.id];
-    expect(mapa).toEqual({ tipo: "descanso", dias: 21 });
-    // Saída por linha (ledger) também conta; 1 dia no singular.
-    const porLinha = [{ id: "s3", tipo: "Transferência de Área", data_movimentacao: "2026-11-14", linhas: [{ area_origem_id: AREA_V12.id }] }];
-    expect(statusDaArea({ areaId: AREA_V12.id, cab: 0, movimentacoes: porLinha, hoje: HOJE_V12 }).texto).toBe("VAZIO · descanso há 1 dia");
+  it("vazio com saída: dias desde a última saída (como calcularSituacaoPasto)", () => {
+    const descansos = descanso("2026-10-25");
+    expect(statusDaArea({ areaId: AREA_V12.id, cab: 0, descansos, hoje: HOJE_V12 })).toEqual({ texto: "VAZIO · descanso há 21 dias", cor: "#64748b", descansoDias: 21 });
+    expect(calcularSituacaoPasto({ areas: [{ id: AREA_V12.id }], lotes: [], descansos, hoje: HOJE_V12 })[AREA_V12.id]).toEqual({ tipo: "descanso", dias: 21 });
+    expect(statusDaArea({ areaId: AREA_V12.id, cab: 0, descansos: descanso("2026-11-14"), hoje: HOJE_V12 }).texto).toBe("VAZIO · descanso há 1 dia");
   });
 
   it("vazio sem saída (ou saída hoje, ou sem área) → VAZIO", () => {
-    expect(statusDaArea({ areaId: AREA_V12.id, cab: 0, movimentacoes: [], hoje: HOJE_V12 }).texto).toBe("VAZIO");
-    const hoje = [{ id: "s", tipo: "Transferência de Área", data_movimentacao: "2026-11-15", area_origem_id: AREA_V12.id }];
-    expect(statusDaArea({ areaId: AREA_V12.id, cab: 0, movimentacoes: hoje, hoje: HOJE_V12 }).texto).toBe("VAZIO");
-    expect(statusDaArea({ areaId: null, cab: 0, movimentacoes: hoje, hoje: HOJE_V12 }).texto).toBe("VAZIO");
+    expect(statusDaArea({ areaId: AREA_V12.id, cab: 0, descansos: [], hoje: HOJE_V12 }).texto).toBe("VAZIO");
+    expect(statusDaArea({ areaId: AREA_V12.id, cab: 0, descansos: descanso("2026-11-15"), hoje: HOJE_V12 }).texto).toBe("VAZIO");
+    expect(statusDaArea({ areaId: null, cab: 0, descansos: descanso("2026-10-25"), hoje: HOJE_V12 }).texto).toBe("VAZIO");
   });
 });
 

@@ -293,6 +293,8 @@ export const registrarEnvioDoAbastecimento = () =>
     independente: true,
     rotulo: (p) => ['Abastecimento', p?.tela?.bem_nome, String(p?.corpo?.data_operacional ?? '').split('-').reverse().join('/')].filter(Boolean).join(' · '),
     consultas: ['patrimonio-abastecimentos'],
+    // O que saiu do depósito: o mapa e o Estoque releem o saldo quando o registro sobe.
+    atualiza: ['movimentacaoEstoque', 'estoqueLotes'],
     enviar: (p, { operationId }) => operacoesNativas.abastecimentoConfirmar({ ...p.corpo, operation_id: operationId }),
   });
 registrarEnvioDoAbastecimento();

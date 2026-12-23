@@ -43,10 +43,18 @@ describe('D-PROD-701 — série do Início', () => {
     expect(caminhos().slice(1).map((u) => u.searchParams.get('data'))).toEqual(DATAS);
   });
 
-  it('SI-04 servidor fora do ar: lista vazia, sem repetir 7 vezes', async () => {
+  it('SI-04 servidor fora do ar: a falha sobe (a tela diz que não leu), sem repetir 7 vezes', async () => {
     http.nativeRequest.mockRejectedValue(new ApiError(API_ERROR_CODES.PROVIDER_UNAVAILABLE, { operation: 'x', resource: 'x' }));
-    expect(await lerSerieDoRebanho('emp-1', HOJE)).toEqual([]);
+    await expect(lerSerieDoRebanho('emp-1', HOJE)).rejects.toMatchObject({ code: API_ERROR_CODES.PROVIDER_UNAVAILABLE });
     expect(http.nativeRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('SI-04b sem permissão do rebanho: null, numa ida só; data a data com tudo falhando, a falha sobe', async () => {
+    http.nativeRequest.mockRejectedValue(new ApiError(API_ERROR_CODES.ACAO_NAO_PERMITIDA, { operation: 'x', resource: 'x' }));
+    expect(await lerSerieDoRebanho('emp-1', HOJE)).toBeNull();
+    expect(http.nativeRequest).toHaveBeenCalledTimes(1);
+    http.nativeRequest.mockRejectedValue(new ApiError(API_ERROR_CODES.OPERATION_FAILED, { operation: 'x', resource: 'x' }));
+    await expect(lerSerieDoRebanho('emp-1', HOJE)).rejects.toMatchObject({ code: API_ERROR_CODES.OPERATION_FAILED });
   });
 
   it('SI-05 pedido fora do contrato (vazio, repetido, mais de 31, data torta) nem sai do aparelho', async () => {

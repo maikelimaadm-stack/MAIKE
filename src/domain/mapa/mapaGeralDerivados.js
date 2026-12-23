@@ -8,11 +8,11 @@
 import { filtroInclui, filtroSemRestricao } from '@/lib/mapaFiltroSelecao';
 import { normalizarPrioridadeTarefa } from '@/lib/tarefas/prioridade';
 import { somarUa } from '@/domain/pastagem/unidadeAnimal';
+import { categoriaDoGrupo } from '@/domain/rebanho/nomeDoGrupo';
 import { t } from '@/lib/i18n';
 import { mostrarGravado } from '@/lib/i18n/gravados';
 import { areaDaPosicao, linhasNasAreas } from './setorPorPosicao';
 
-const TRANSFERENCIA = 'Transferência de Área';
 const DIA_MS = 86400000;
 
 /** @param {unknown} valor */
@@ -359,6 +359,67 @@ export const statusOcupacaoPorArea = (areas, lotes, capacidades = null) => {
   return m;
 };
 
+// ─── Números e cores dos lotes ──────────────────────────────────────────
+
+/** @param {any} lote peso médio conhecido (kg) ou 0 */
+const pesoDoLote = (lote) => Number(lote?.peso_medio_kg) || 0;
+/** @param {any} lote */
+const cabecasDoLote = (lote) => Number(lote?.quantidade_cabecas) || 0;
+
+/**
+ * Peso médio (kg, inteiro) das cabeças COM peso, como no Resumo do Rebanho; 0 = nenhuma tem peso.
+ * @param {any[]} lotes
+ */
+export const pesoMedioDosLotes = (lotes) => {
+  const comPeso = (lotes || []).filter((l) => pesoDoLote(l) > 0 && cabecasDoLote(l) > 0);
+  const cabecas = comPeso.reduce((s, l) => s + cabecasDoLote(l), 0);
+  return cabecas > 0 ? Math.round(comPeso.reduce((s, l) => s + pesoDoLote(l) * cabecasDoLote(l), 0) / cabecas) : 0;
+};
+
+/**
+ * Filtro de peso dos lotes (mínimo e/ou máximo). Lote sem peso fica fora com qualquer um dos dois ligado.
+ * @param {any} lote @param {{ minimo?: number|null, maximo?: number|null }} faixa
+ */
+export const loteNaFaixaDePeso = (lote, { minimo, maximo }) => {
+  if (!minimo && !maximo) return true;
+  const peso = pesoDoLote(lote);
+  if (!(peso > 0)) return false;
+  return !(minimo && peso < minimo) && !(maximo && peso > maximo);
+};
+
+/**
+ * A categoria de manejo com mais cabeças entre os lotes do pasto (empate: ordem alfabética), ou "".
+ * @param {any[]} lotesNaArea
+ */
+export const categoriaPrincipal = (lotesNaArea) => {
+  /** @type {Map<string, number>} */
+  const porCategoria = new Map();
+  for (const l of lotesNaArea || []) {
+    const categoria = categoriaDoGrupo(l) || '';
+    porCategoria.set(categoria, (porCategoria.get(categoria) ?? 0) + cabecasDoLote(l));
+  }
+  return [...porCategoria].sort(([a, ca], [b, cb]) => cb - ca || a.localeCompare(b))[0]?.[0] ?? '';
+};
+
+/** Cinza de "sem gado" e cinza de "sem dado" (gado sem peso, pasto sem hectares). */
+const COR_SEM_GADO = '#d1d5db';
+const COR_SEM_DADO = '#94a3b8';
+
+/**
+ * Cor "UA por hectare". Faixas baseadas em Embrapa/Scot (pastagem tropical, ~20% margem).
+ * @param {{ ua: number, cabecas: number }|null|undefined} info UA e cabeças do pasto @param {number} hectares
+ */
+export const corDaUaPorHectare = (info, hectares) => {
+  if (!info || !(info.cabecas > 0)) return COR_SEM_GADO;
+  if (!(info.ua > 0) || !(hectares > 0)) return COR_SEM_DADO;
+  const uaHa = info.ua / hectares;
+  if (uaHa < 0.8) return '#86efac'; // sublotação
+  if (uaHa < 1.2) return '#22c55e'; // moderada
+  if (uaHa < 1.8) return '#3b82f6'; // ideal
+  if (uaHa < 2.4) return '#f59e0b'; // alta (até 20% acima)
+  return '#ef4444'; // superlotação
+};
+
 // ─── Situação do pasto ──────────────────────────────────────────────────
 
 /**
@@ -383,142 +444,36 @@ const diasEntre = (de, ate) => {
 };
 
 /**
- * A transferência trouxe ESTE lote/posição? No ledger a posição de destino vem
- * em `linhas[].destino_posicao_id` e em `lote_ids`; no modelo antigo o lote vem
- * em `lote_id`/`lote_ids`/`lote_destino_id`. Só o id do próprio item conta
- * (`lote_entrada_id` é compartilhado por grupos diferentes).
+ * Situação de cada área para a coloração "Situação do pasto". As duas datas vêm prontas do servidor, que conta por TODO
+ * manejo (transferência, venda, abate, morte, nascimento, mudança de categoria); nada é refeito a partir da lista de
+ * movimentações do aparelho, que só tem as últimas.
  *
- * @param {any} mv
- * @param {any} lote
- */
-const transferenciaTrouxe = (mv, lote) => {
-  const id = lote?.id;
-  if (!id) return false;
-  if (Array.isArray(mv?.linhas) && mv.linhas.some((l) => l?.destino_posicao_id === id)) return true;
-  if (Array.isArray(mv?.lote_ids) && mv.lote_ids.includes(id)) return true;
-  return mv?.lote_id === id || mv?.lote_destino_id === id;
-};
-
-/** @param {any} mv @param {string} areaId */
-const transferenciaSaiuDe = (mv, areaId) =>
-  mv?.area_origem_id === areaId || (Array.isArray(mv?.linhas) && mv.linhas.some((l) => l?.area_origem_id === areaId));
-
-/** Quantidade de cabeças de uma linha da transferência; `null` se não veio. */
-const quantidadeDaLinha = (linha) => {
-  const q = Number(linha?.quantidade);
-  return Number.isFinite(q) && q > 0 ? q : null;
-};
-
-/**
- * Desde quando ESTE lote/posição ocupa a área SEM INTERRUPÇÃO.
- *
- * No ledger a posição é por (área, identidade) e é REAPROVEITADA: o grupo que
- * sai em parte e volta para o mesmo pasto entra na mesma posição. Contar da
- * transferência mais recente zerava os dias de um pasto ocupado sem parar. Por
- * isso o saldo da posição é refeito de trás para a frente a partir da
- * quantidade atual, pelas linhas das transferências (`destino_posicao_id` soma,
- * `origem_posicao_id` subtrai, por dia operacional): a ocupação começou na
- * chegada em que o saldo de antes era zero. Sem saldo zero no histórico, vale a
- * `data_entrada` (entrou direto nesta área).
- *
- * Sem quantidade para conferir (modelo antigo, linha sem `quantidade`, lote sem
- * `quantidade_cabecas`), não há como provar que o pasto seguiu ocupado: vale a
- * chegada mais recente, como antes.
- *
- * @param {any} lote
- * @param {string} areaId
- * @param {any[]} transferencias
- * @returns {Date|null}
- */
-const inicioDaOcupacao = (lote, areaId, transferencias) => {
-  const id = lote?.id;
-  /** @type {Map<number, { data: Date, delta: number, chegou: boolean, incerto: boolean }>} */
-  const porDia = new Map();
-  const doDia = (/** @type {Date} */ d) => {
-    const k = d.getTime();
-    if (!porDia.has(k)) porDia.set(k, { data: d, delta: 0, chegou: false, incerto: false });
-    return /** @type {{ data: Date, delta: number, chegou: boolean, incerto: boolean }} */ (porDia.get(k));
-  };
-  for (const mv of transferencias) {
-    const d = lerData(mv.data_movimentacao);
-    if (!d) continue;
-    const linhas = Array.isArray(mv.linhas) ? mv.linhas : [];
-    if (mv.area_destino_id === areaId && transferenciaTrouxe(mv, lote)) {
-      const r = doDia(d);
-      r.chegou = true;
-      const entradas = linhas.filter((l) => l?.destino_posicao_id === id);
-      const qs = entradas.map(quantidadeDaLinha);
-      if (!entradas.length || qs.some((q) => q === null)) r.incerto = true;
-      else r.delta += qs.reduce((a, b) => a + (b ?? 0), 0);
-    }
-    if (!id) continue;
-    for (const l of linhas) {
-      if (l?.origem_posicao_id !== id) continue;
-      const r = doDia(d);
-      const q = quantidadeDaLinha(l);
-      if (q === null) r.incerto = true;
-      else r.delta -= q;
-    }
-  }
-
-  const atual = Number(lote?.quantidade_cabecas);
-  /** @type {number|null} */
-  let saldo = Number.isFinite(atual) && atual > 0 ? atual : null;
-  /** @type {Date|null} */
-  let primeiraChegada = null;
-  const dias = [...porDia.values()].sort((a, b) => b.data.getTime() - a.data.getTime());
-  for (const r of dias) {
-    if (r.chegou) primeiraChegada = r.data;
-    if (saldo === null || r.incerto) {
-      if (r.chegou) return r.data;
-      saldo = null;
-      continue;
-    }
-    const antes = saldo - r.delta;
-    if (r.chegou && antes <= 0) return r.data;
-    saldo = antes;
-  }
-  return lerData(lote?.data_entrada) ?? primeiraChegada;
-};
-
-/**
- * Situação de cada área para a coloração "Situação do pasto".
- *
- * - Ocupada: dias desde que o lote/posição chegou NAQUELE pasto e ficou nele
- *   sem interrupção (`inicioDaOcupacao`); sem transferência para a área,
- *   `data_entrada` (entrou direto nela). Com vários lotes, vale a chegada mais
- *   antiga entre os presentes.
- * - Vazia com saída registrada: descanso desde a saída MAIS RECENTE por data
- *   (não pela ordem da lista, que vem por data de criação).
+ * - Ocupada: dias desde o `data_entrada` da posição (o início da ocupação sem interrupção). Com vários lotes, vale a
+ *   chegada mais antiga entre os presentes.
+ * - Vazia: descanso desde a `ultima_saida` da leitura de descanso dos pastos. Se a leitura ainda diz "ocupada", o gado
+ *   saiu depois dela (manejo que espera envio): o descanso começa agora.
  * - Vazia sem histórico: "vazia".
  *
- * @param {{ areas: any[], lotes: any[], movimentacoes: any[], agora?: Date }} entrada
+ * @param {{ areas: any[], lotes: any[], descansos?: any[]|null, hoje?: string|Date }} entrada
+ *   `descansos`: linhas `{ area_id, ocupada, ultima_saida }` (`/medicoes-forragem/descanso`); `hoje`: o dia da fazenda
  * @returns {Record<string, { tipo: 'ocupado'|'descanso'|'vazia', dias: number|null }>}
  */
-export const calcularSituacaoPasto = ({ areas, lotes, movimentacoes, agora = new Date() }) => {
-  const transferencias = (movimentacoes || []).filter((mv) => mv?.tipo === TRANSFERENCIA);
-
-  /** @param {any} lote @param {string} areaId */
-  const chegadaNaArea = (lote, areaId) => inicioDaOcupacao(lote, areaId, transferencias);
+export const calcularSituacaoPasto = ({ areas, lotes, descansos = [], hoje = new Date() }) => {
+  const agora = (hoje instanceof Date ? hoje : lerData(hoje)) ?? new Date();
+  const porArea = new Map((Array.isArray(descansos) ? descansos : []).map((d) => [String(d?.area_id), d]));
 
   /** @type {Record<string, { tipo: 'ocupado'|'descanso'|'vazia', dias: number|null }>} */
   const m = {};
   for (const area of areas || []) {
     const lotesNaArea = (lotes || []).filter((l) => l?.area_atual_id === area.id);
     if (lotesNaArea.length > 0) {
-      const chegadas = lotesNaArea.map((l) => chegadaNaArea(l, area.id) ?? agora);
-      const maisAntiga = chegadas.reduce((a, b) => (b < a ? b : a));
-      m[area.id] = { tipo: 'ocupado', dias: diasEntre(maisAntiga, agora) };
+      const chegadas = lotesNaArea.map((l) => lerData(l?.data_entrada) ?? agora);
+      m[area.id] = { tipo: 'ocupado', dias: diasEntre(chegadas.reduce((a, b) => (b < a ? b : a)), agora) };
       continue;
     }
-    /** @type {Date|null} */
-    let ultimaSaida = null;
-    for (const mv of transferencias) {
-      if (!transferenciaSaiuDe(mv, area.id)) continue;
-      const d = lerData(mv.data_movimentacao);
-      if (d && (!ultimaSaida || d > ultimaSaida)) ultimaSaida = d;
-    }
-    m[area.id] = ultimaSaida ? { tipo: 'descanso', dias: diasEntre(ultimaSaida, agora) } : { tipo: 'vazia', dias: null };
+    const descanso = porArea.get(String(area.id));
+    const saida = descanso?.ocupada ? agora : lerData(descanso?.ultima_saida);
+    m[area.id] = saida ? { tipo: 'descanso', dias: diasEntre(saida, agora) } : { tipo: 'vazia', dias: null };
   }
   return m;
 };

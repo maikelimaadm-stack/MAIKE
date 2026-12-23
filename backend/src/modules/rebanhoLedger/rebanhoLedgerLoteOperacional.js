@@ -38,7 +38,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { documentoComoPublico } from '../../shared/jsonDocument/jsonDocumentPublic.js';
 import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
 import { registrarEvento } from '../auditoria/auditService.js';
-import { misturarFatorNaTransferencia, sincronizarCochosDasAreas, travarCochosDasAreas } from '../suplementacaoEventos/passagensCocho.js';
+import { misturarFatoresDoFato, sincronizarCochosDasAreas, travarCochosDasAreas } from '../suplementacaoEventos/passagensCocho.js';
 import { compararOrigens } from './proporcional.js';
 import { validarENormalizarNomeLote } from './loteOperacionalRegras.js';
 import {
@@ -86,7 +86,6 @@ export const ESCOPOS_LOTE = Object.freeze(['pasto', 'fazenda']);
 export const MODOS_CATEGORIA_LOTE = Object.freeze(['todas', 'selecionadas']);
 
 const opcional = (v) => (typeof v === 'string' ? v.trim() || null : null);
-const fatorDoGrupo = (p) => (p?.fator_consumo === null || p?.fator_consumo === undefined ? null : Number(Number(p.fator_consumo).toFixed(4)));
 
 /**
  * Resolve ou cria um `LoteOperacional` dentro de uma transação já aberta (usado na Entrada de Animais e no comando).
@@ -936,25 +935,6 @@ export const executarLoteOperacional = async (tx, contexto, e) => {
   await inserirPartidasComOrigem(tx, { clienteId, empresaId: e.empresaId, eventoId: evento.id, dia, partidas });
   ponto('apos_primeira_partida');
 
-  // Mistura de fator de consumo do cocho quando a posição destino recebe cabeças.
-  /** @type {Map<string, { cabecas: number, fator: number|null }>} */
-  const estadoFator = new Map();
-  for (const par of paresFator) {
-    const f = antes.get(par.fonteId);
-    const d = antes.get(par.destinoId);
-    if (!f) continue;
-    const atual = estadoFator.get(par.destinoId) ?? { cabecas: Math.max(0, Number(d?.quantidade_cabecas ?? 0)), fator: fatorDoGrupo(d) };
-    const item = await misturarFatorNaTransferencia(tx, contexto, {
-      posicaoDestinoId: par.destinoId,
-      cabecasDestinoAntes: atual.cabecas,
-      fatorDestino: atual.fator,
-      cabecasChegando: par.quantidade,
-      fatorChegando: fatorDoGrupo(f),
-      eventoRebanhoId: evento.id,
-    });
-    estadoFator.set(par.destinoId, { cabecas: atual.cabecas + par.quantidade, fator: item ? item.depois : atual.fator });
-  }
-
   const dadosAtualizados = {
     ...(evento.dados && typeof evento.dados === 'object' ? evento.dados : {}),
     modelo: MODELO_PASTO_CATEGORIA,
@@ -972,6 +952,7 @@ export const executarLoteOperacional = async (tx, contexto, e) => {
     detalheSaldo(posicoes, areas, pedidos, dia),
   );
   await verificarDependenciasTemporaisModeloNovo(tx, clienteId, envolvidas, dia, { exceto: evento.id });
+  await misturarFatoresDoFato(tx, contexto, { pares: paresFator, antes, eventoId: evento.id });
   await sincronizarCochosDasAreas(tx, contexto, { areaIds: areasAfetadas, dias: [dia], origem: { tipo: 'evento_rebanho', id: evento.id } });
   ponto('apos_validar_manejo');
 

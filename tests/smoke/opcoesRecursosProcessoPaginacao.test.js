@@ -4,10 +4,11 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { opcoesRecursos } = vi.hoisted(() => ({ opcoesRecursos: vi.fn() }));
-vi.mock("@/apis/tarefas/processoAreaNativePort.js", () => ({ processoAreaPort: { opcoesRecursos } }));
+const { opcoesRecursos, opcoesProdutos, opcoesLocais } = vi.hoisted(() => ({ opcoesRecursos: vi.fn(), opcoesProdutos: vi.fn(), opcoesLocais: vi.fn() }));
+vi.mock("@/apis/tarefas/processoAreaNativePort.js", () => ({ processoAreaPort: { opcoesRecursos, opcoesProdutos, opcoesLocais } }));
 
-import { listarOpcoesRecursosProcesso } from "@/apis/tarefas/tarefasApi.js";
+import { listarOpcoesLocaisProcesso, listarOpcoesProdutosProcesso, listarOpcoesRecursosProcesso } from "@/apis/tarefas/tarefasApi.js";
+import { todasAsPaginas } from "@/lib/todasAsPaginas";
 
 const pagina = (prefixo, n, proximo = null) => ({
   itens: Array.from({ length: n }, (_, i) => ({ id: `${prefixo}${i}`, nome: `${prefixo}${i}` })),
@@ -44,5 +45,19 @@ describe("ATIVIDADES-E2 — opções de recursos paginadas", () => {
     opcoesRecursos.mockImplementation(async (_l, _e, cursor) => pagina(`p${cursor || 0}-`, 1, `${Number(cursor || 0) + 1}`));
     expect(await listarOpcoesRecursosProcesso("implementos", "emp-1")).toHaveLength(20);
     expect(opcoesRecursos).toHaveBeenCalledTimes(20);
+  });
+
+  it("produtos e depósitos também: o que vem depois do centésimo aparece e pode ser pesquisado", async () => {
+    opcoesProdutos.mockResolvedValueOnce(pagina("p", 100, "c1")).mockResolvedValueOnce(pagina("q", 30));
+    expect((await listarOpcoesProdutosProcesso("emp-1")).at(-1).id).toBe("q29");
+    expect(opcoesProdutos.mock.calls).toEqual([["emp-1", null], ["emp-1", "c1"]]);
+    opcoesLocais.mockResolvedValueOnce(pagina("d", 100, "c1")).mockResolvedValueOnce(pagina("e", 1));
+    expect(await listarOpcoesLocaisProcesso()).toHaveLength(101);
+    expect(opcoesLocais.mock.calls).toEqual([[null], ["c1"]]);
+  });
+
+  it("a página em `items` (oficinas, saldo) também é seguida; o cursor repetido encerra", async () => {
+    const buscar = vi.fn(async (cursor) => ({ items: [{ id: cursor ?? "1" }], has_more: true, next_cursor: "c1" }));
+    expect(await todasAsPaginas(buscar)).toEqual([{ id: "1" }, { id: "c1" }]);
   });
 });

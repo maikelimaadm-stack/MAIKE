@@ -33,7 +33,9 @@ import { listarLotesOperacionais, registrarLoteOperacional } from "@/services/lo
 import { aplicarNomesDeLotesOperacionais, loteDaPosicao, normalizarVisualizacaoRebanho } from "@/domain/rebanho/loteOperacional";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { nomeDoGrupo } from "@/domain/rebanho/nomeDoGrupo";
+import { useHojeDaFazenda } from "@/components/lotes/hojeDaFazenda";
 import { usePlanoDoPasto } from "@/hooks/usePlanoDoPasto";
+import { useCacheDoMapa } from "@/hooks/useForragemDaFazenda";
 import { t } from "@/lib/i18n";
 import { mostrarGravado } from "@/lib/i18n/gravados";
 
@@ -48,6 +50,8 @@ import { mostrarGravado } from "@/lib/i18n/gravados";
 const recusarManejoSemLedger = () => {
   toast.error(MENSAGENS_MANEJO_REBANHO.REBANHO_LEDGER_INATIVO);
 };
+
+const SEM_DESCANSOS = /** @type {any[]} */ (/** @type {unknown} */ (Object.freeze([])));
 
 /** D-PROD-568 (item 14): o quadro "Identificador" com o ícone da etiqueta (R17), não o do "Editar Informação". */
 const IconeDaEtiqueta = ICONE_DA_ACAO.identificador.web;
@@ -257,6 +261,10 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
     refetchOnMount: 'always'
   });
 
+  // O descanso do pasto (a mesma leitura do mapa) só faz falta depois que o último lote sai com o painel aberto.
+  const pastoVazio = !loadingLotesArea && todosLotesNaArea.length === 0;
+  const { data: descansos = SEM_DESCANSOS } = useCacheDoMapa('descansoPastos', empresaSelecionadaId || null, pastoVazio);
+
   // Aguarda a leitura do cache local (IndexedDB) que é super rápida, para não exibir os dados zerados
   const loadingInicial = (loadingAreas && areas.length === 0) || (loadingLotesArea && todosLotesNaArea.length === 0);
 
@@ -293,9 +301,11 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
     [todosLotesNaArea, lotesOperacionaisExistentes],
   );
 
+  // O dia da fazenda, que vira sozinho com o painel aberto (o aparelho pode estar em outro fuso).
+  const { hoje } = useHojeDaFazenda(empresaSelecionadaId);
   const modelo = useMemo(
-    () => montarModeloDetalhes({ area: areaAtual, lotes: lotesDoPastoAtualizados, lotesDaArea: todosLotesNaAreaAtualizados, movimentacoes, categoriasManejo, hoje: new Date(), capacidade: capacidadeDoPasto, faltaCapacidade }),
-    [areaAtual, lotesDoPastoAtualizados, todosLotesNaAreaAtualizados, movimentacoes, categoriasManejo, capacidadeDoPasto, faltaCapacidade]
+    () => montarModeloDetalhes({ area: areaAtual, lotes: lotesDoPastoAtualizados, lotesDaArea: todosLotesNaAreaAtualizados, movimentacoes, categoriasManejo, hoje, capacidade: capacidadeDoPasto, faltaCapacidade }),
+    [areaAtual, lotesDoPastoAtualizados, todosLotesNaAreaAtualizados, movimentacoes, categoriasManejo, hoje, capacidadeDoPasto, faltaCapacidade]
   );
 
   // Casca v12 (PainelPasto): o que as abas leem e o que cada permissão libera.
@@ -307,7 +317,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
     areaNome: areaNomeDoPasto,
     setorNome: setorNome || '',
     lotesDoPasto,
-    movimentacoes,
+    descansos,
     empresaId: empresaSelecionadaId || null,
     suplementacao,
     onAbrirCocho,
@@ -315,7 +325,7 @@ export default function DetalhesLote({ lotes: lotesDoPasto, onClose, permissions
     areas,
     plano: planoDoPasto,
     visualizacaoRebanho: visualizacaoNormalizada,
-  }), [areaIdDoPasto, areaNomeDoPasto, setorNome, lotesDoPasto, movimentacoes, empresaSelecionadaId, suplementacao, onAbrirCocho, areas, planoDoPasto, visualizacaoNormalizada]);
+  }), [areaIdDoPasto, areaNomeDoPasto, setorNome, lotesDoPasto, descansos, empresaSelecionadaId, suplementacao, onAbrirCocho, areas, planoDoPasto, visualizacaoNormalizada]);
   const permissoesDoPasto = useMemo(() => ({
     mover: permissions.mover_lotes !== false,
     pesar: permissions.pesar_lotes !== false,

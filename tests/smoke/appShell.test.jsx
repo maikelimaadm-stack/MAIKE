@@ -80,7 +80,7 @@ const clicar = async (elemento) => {
   });
 };
 
-const renderShell = async (rotaInicial = '/mapageral') => {
+const renderShell = async (rotaInicial = '/mapageral', pagina = 'MapaGeral') => {
   const { default: Layout } = await import('@/Layout');
   // Desde a P4.0 o `Layout` encerra a **sessão nativa**, e para isso consome o
   // `AuthContext` — que no aplicativo real sempre o envolve. Montá-lo solto
@@ -103,7 +103,7 @@ const renderShell = async (rotaInicial = '/mapageral') => {
           <Route
             path="*"
             element={
-              <Layout currentPageName="MapaGeral">
+              <Layout currentPageName={pagina}>
                 <Routes>
                   <Route path="/mapageral" element={<PaginaFalsa nome="mapa" />} />
                   <Route path="/mapacadastro" element={<PaginaFalsa nome="cadastro" />} />
@@ -130,6 +130,13 @@ beforeEach(() => {
   rotaAtual = null;
 });
 afterEach(() => vi.unstubAllEnvs());
+
+describe('endereço que não existe', () => {
+  it('o topo do celular diz "Página não encontrada", não "Mapa Geral"', async () => {
+    await renderShell('/nao-existe', 'PageNotFound');
+    await waitFor(() => expect(document.querySelector('.mk-mhdr__title')?.textContent).toBe('Página não encontrada'));
+  });
+});
 
 describe('BOOT — splash sem espera artificial', () => {
   it('BOOT1 — Layout não impõe timer mínimo de 5s no splash', () => {

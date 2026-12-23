@@ -16,6 +16,8 @@ import { lerCurvaParaUso, listarOpcoesCurvas } from '../curvasGanho/curvaGanhoRe
 import { exigirSomenteColunasGravaveis } from '../../shared/prisma/colunasGravaveis.js';
 import {
   FAIXAS_IDADE_CATEGORIA_MANEJO,
+  categoriaOficialDaCategoriaManejo,
+  derivaCategoriaOficial,
   faixaIdadeDaLista,
   sexoOficial,
 } from '../movimentacoesMapa/categoriaOficialDerivada.js';
@@ -25,6 +27,8 @@ import {
   inserirRegistro,
   atualizarRegistroPorId,
   excluirRegistroPorId,
+  levarNomeAosAnimais,
+  animaisPorCategoriaOficial,
 } from './categoriaManejoRepository.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
@@ -382,6 +386,22 @@ export const criar = async (contexto, entrada) => {
   return registro;
 };
 
+/**
+ * O gado no pasto guarda a categoria oficial (sexo + faixa: "Boi 25 a 36 meses"). Trocar o sexo ou a faixa por outra que não
+ * é a desses animais é recusado: o grupo ficaria "Boi, Macho" ligado a uma categoria "Fêmea". Passa a troca que não muda a
+ * oficial (0 a 8 → 9 a 12) e a que conserta o cadastro para a oficial que os animais já têm.
+ * @param {any} tx @param {string} clienteId @param {Record<string, any>} antes @param {Record<string, any>} depois
+ */
+const exigirCategoriaDosAnimais = async (tx, clienteId, antes, depois) => {
+  if (categoriaOficialDaCategoriaManejo(antes) === categoriaOficialDaCategoriaManejo(depois)) return;
+  const fora = (await animaisPorCategoriaOficial(tx, clienteId, antes.id)).filter((/** @type {any} */ g) => !derivaCategoriaOficial(depois, g.categoria));
+  if (!fora.length) return;
+  const cabecas = fora.reduce((/** @type {number} */ t, /** @type {any} */ g) => t + Number(g._sum.quantidade_cabecas ?? 0), 0);
+  throw new AppError('CATEGORIA_MANEJO_COM_ANIMAIS', `o sexo e a faixa de idade não mudam com ${cabecas} ${cabecas === 1 ? 'animal' : 'animais'} no pasto nesta categoria; crie outra categoria e use Mudança de categoria; nada foi gravado`, {
+    details: { id: antes.id, cabecas },
+  });
+};
+
 export const atualizar = async (contexto, id, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
@@ -395,6 +415,8 @@ export const atualizar = async (contexto, id, entrada) => {
     const registro = Object.keys(dados).length
       ? await atualizarRegistroPorId(tx, auth.clienteId, id, dados)
       : existente;
+    await exigirCategoriaDosAnimais(tx, auth.clienteId, existente, registro);
+    if (tem(dados, 'nome')) await levarNomeAosAnimais(tx, auth.clienteId, registro);
     await registrarEvento(
       contexto,
       {

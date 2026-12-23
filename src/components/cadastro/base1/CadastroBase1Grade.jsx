@@ -9,10 +9,10 @@ import CadastroColunaFiltro from "@/components/cadastro/base1/CadastroColunaFilt
 import FiltroPorCampo from "@/components/cadastro/base1/FiltroPorCampo";
 import FiltrosRapidos from "@/components/cadastro/base1/FiltrosRapidos";
 import { useCelular } from "@/components/common/MobileSheet";
-import { OrdemDaListaContext } from "@/components/cadastro/base1/ordemDaListaBase1";
+import { MemoriaDaGradeContext, OrdemDaListaContext } from "@/components/cadastro/base1/ordemDaListaBase1";
 import { EVENTO_FILTRAR_POR_CAMPO } from "@/components/cadastro/base1/filtroPorCampoBus";
 import { casaNoFiltroColuna, tipoFiltroDaColuna } from "@/components/cadastro/base1/cadastroColunaFiltroLogic";
-import { compararOpcao, compararTexto } from "@/components/cadastro/base1/compararTextoBase1";
+import { compararDatasDoRegistro, compararOpcao, compararTexto } from "@/components/cadastro/base1/compararTextoBase1";
 import { MgCheck } from "@/components/cadastro/base1/Base1Ui";
 import { focoFicaOndeEsta, trocaJanela } from "@/components/cadastro/base1/janelaUnica";
 import {
@@ -165,13 +165,21 @@ export default function CadastroBase1Grade({
     [dataCols],
   );
 
+  // Abrir um registro desmonta a grade: ao voltar, os filtros e a ordem são os que a pessoa deixou.
+  const memoria = React.useContext(MemoriaDaGradeContext);
+  const [guardado] = useState(() => memoria?.current[storageKey] ?? null);
+  // A ordem guardada vale enquanto a da tela é a mesma: um módulo criado pode ser publicado com outra.
+  const padraoDaTela = `${defaultSortKey}|${defaultSortDir}`;
+  const ordemGuardada = guardado?.padraoDaTela === padraoDaTela ? guardado : null;
   const [selectedItems, setSelectedItems] = useState([]);
-  const [sortConfig, setSortConfig] = useState({ key: defaultSortKey, direction: defaultSortDir });
+  const [sortConfig, setSortConfig] = useState(ordemGuardada?.sortConfig ?? { key: defaultSortKey, direction: defaultSortDir });
+  /** A ordem em que a lista abriu (ou voltou ao limpar): diferente dela, foi a pessoa que escolheu. */
+  const ordemDeAbertura = useRef(ordemGuardada?.ordemDeAbertura ?? sortConfig);
   const [menuFiltroAberto, setMenuFiltroAberto] = useState(null);
   const [buscaFiltroMenu, setBuscaFiltroMenu] = useState("");
   const [filtroTemp, setFiltroTemp] = useState({ colunaId: null, valores: [] });
-  const [filtrosColunas, setFiltrosColunas] = useState({});
-  const [headerFilters, setHeaderFilters] = useState({});
+  const [filtrosColunas, setFiltrosColunas] = useState(guardado?.filtrosColunas ?? {});
+  const [headerFilters, setHeaderFilters] = useState(guardado?.headerFilters ?? {});
   /** Painel "Filtrar por campo" (botão Filtros do chrome); `ancora` também posiciona o filtro escolhido. */
   const [filtroPorCampo, setFiltroPorCampo] = useState(/** @type {{ aberto: boolean, ancora: DOMRect | null } | null} */ (null));
   const [menuFiltrosCelular, setMenuFiltrosCelular] = useState(false);
@@ -216,35 +224,48 @@ export default function CadastroBase1Grade({
 
   const idOf = rowKey ?? ((r) => String(r.id));
 
+  const externosVistos = useRef(guardado?.externosVistos ?? null);
   useEffect(() => {
-    setSelectedItems((p) => {
-      const next = p.filter((id) => rows.some((m) => idOf(m) === String(id)));
-      if (next.length === p.length) return p;
-      return next;
-    });
-  }, [rows, rowKey]);
-
-  useEffect(() => {
-    if (filtrosExternos?.filtros) setHeaderFilters(filtrosExternos.filtros);
+    if (!filtrosExternos?.filtros || externosVistos.current === filtrosExternos.chave) return;
+    externosVistos.current = filtrosExternos.chave;
+    setHeaderFilters(filtrosExternos.filtros);
   }, [filtrosExternos]);
 
+  // Só um pedido novo de limpar conta: voltar do registro com um pedido já atendido não apaga os filtros de novo.
+  const limpezaVista = useRef(guardado?.limpezaVista ?? 0);
   useEffect(() => {
-    if (resetFiltersKey > 0) {
-      setFiltrosColunas({});
-      setHeaderFilters({});
-      setSortConfig({ key: defaultSortKey, direction: defaultSortDir });
-    }
+    if (resetFiltersKey === limpezaVista.current) return;
+    limpezaVista.current = resetFiltersKey;
+    const padrao = { key: defaultSortKey, direction: defaultSortDir };
+    ordemDeAbertura.current = padrao;
+    setFiltrosColunas({});
+    setHeaderFilters({});
+    setSortConfig(padrao);
   }, [resetFiltersKey, defaultSortKey, defaultSortDir]);
+
+  useEffect(() => {
+    if (!memoria) return;
+    memoria.current[storageKey] = {
+      sortConfig,
+      filtrosColunas,
+      headerFilters,
+      ordemDeAbertura: ordemDeAbertura.current,
+      padraoDaTela,
+      externosVistos: externosVistos.current,
+      limpezaVista: limpezaVista.current,
+    };
+  }, [memoria, storageKey, padraoDaTela, sortConfig, filtrosColunas, headerFilters, filtrosExternos, resetFiltersKey]);
 
   useEffect(() => {
     onSelectionChange?.(selectedItems);
   }, [selectedItems, onSelectionChange]);
 
+  const temFiltro = referenceHeaders
+    ? Object.keys(headerFilters).length > 0
+    : Object.values(filtrosColunas).some((v) => (v || []).length > 0);
   useEffect(() => {
-    const activeLegacy = Object.values(filtrosColunas).some((v) => (v || []).length > 0);
-    const activeHeader = Object.keys(headerFilters).length > 0;
-    onFiltersActiveChange?.(referenceHeaders ? activeHeader : activeLegacy);
-  }, [filtrosColunas, headerFilters, referenceHeaders, onFiltersActiveChange]);
+    onFiltersActiveChange?.(temFiltro);
+  }, [temFiltro, onFiltersActiveChange]);
 
   const defaultMatchesSearch = (item, q) => {
     const hay = dataCols
@@ -280,6 +301,15 @@ export default function CadastroBase1Grade({
     });
   }, [rows, filtrosColunas, headerFilters, referenceHeaders, searchQuery, dataCols, matchesSearch, getFieldValue]);
 
+  // A seleção só tem o que está à vista: o que saiu da lista ou que o filtro escondeu não vai junto num Excluir.
+  useEffect(() => {
+    const aVista = new Set(filtrados.map(idOf));
+    setSelectedItems((p) => {
+      const next = p.filter((id) => aVista.has(String(id)));
+      return next.length === p.length ? p : next;
+    });
+  }, [filtrados, rowKey]);
+
   const ordenados = useMemo(() => {
     const s = [...filtrados];
     const colDef = dataCols.find((c) => c.id === sortConfig.key);
@@ -292,7 +322,7 @@ export default function CadastroBase1Grade({
       return Number.isNaN(n) ? null : n;
     };
     s.sort((a, b) => {
-      const proprio = compararParaOrdenar?.(a, b, sortConfig.key, sortConfig.direction);
+      const proprio = compararParaOrdenar?.(a, b, sortConfig.key, sortConfig.direction) ?? compararDatasDoRegistro(a, b, sortConfig.key);
       if (typeof proprio === "number" && !Number.isNaN(proprio)) return sortConfig.direction === "asc" ? proprio : -proprio;
       const rawA = getFieldValue(a, sortConfig.key);
       const rawB = getFieldValue(b, sortConfig.key);
@@ -328,11 +358,16 @@ export default function CadastroBase1Grade({
     onDisplayChange?.({ rows: ordenados, selectedIds: selectedItems.map(String) });
   }, [ordenados, selectedItems, onDisplayChange]);
 
-  // ‹ › do registro seguem a ordem que a pessoa vê (D-PROD-164).
+  // ‹ › do registro, exportar, imprimir e o rodapé seguem o que a pessoa vê (D-PROD-164).
   const definirOrdemDaLista = React.useContext(OrdemDaListaContext);
+  const filtrada = temFiltro || ordenados.length < rows.length;
+  const mexida =
+    temFiltro ||
+    sortConfig.key !== ordemDeAbertura.current.key ||
+    sortConfig.direction !== ordemDeAbertura.current.direction;
   useEffect(() => {
-    definirOrdemDaLista?.(ordenados);
-  }, [ordenados, definirOrdemDaLista]);
+    definirOrdemDaLista?.(ordenados, { filtrada, mexida });
+  }, [ordenados, filtrada, mexida, definirOrdemDaLista]);
 
   useEffect(() => {
     onListMetrics?.({

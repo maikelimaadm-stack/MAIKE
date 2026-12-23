@@ -29,7 +29,7 @@ vi.mock('@/services/sessionService', () => ({
 vi.mock('@/hooks/useEmpresaSelecionadaId', () => ({ useEmpresaSelecionadaId: () => 'emp-1' }));
 vi.mock('@/hooks/useSetorAreas', () => ({ default: () => ({ setores: [], areas: [], getAreasBySetor: () => [] }) }));
 vi.mock('@/hooks/useFotosGuardadasDaTarefa', () => ({ default: () => [] }));
-vi.mock('@/services/fotosDeTarefaAguardandoService', () => ({ guardarFotosDaTarefa: vi.fn(), excluirFotoGuardada: vi.fn(), EVENTO_TAREFA_COM_FOTOS_ENVIADAS: 'maike:tarefa-com-fotos-enviadas' }));
+vi.mock('@/services/fotosDeTarefaAguardandoService', () => ({ guardarFotosDaTarefa: vi.fn(), enviarOuSepararFotos: async () => ({ urls: [], paraGuardar: [] }), avisoDeFotosQueNaoCouberam: () => '', excluirFotoGuardada: vi.fn(), EVENTO_TAREFA_COM_FOTOS_ENVIADAS: 'maike:tarefa-com-fotos-enviadas' }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() } }));
 
 const { default: TarefasMapaPanel } = await import('@/components/mapa/TarefasMapaPanel');
@@ -84,6 +84,17 @@ describe('D-PROD-325 — o formulário da tarefa na mesma janela', () => {
     expect(onFormularioChange).toHaveBeenLastCalledWith(null);
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(await screen.findByText('Nenhuma tarefa pendente.')).toBeTruthy();
+  });
+
+  it('a atualização que falha mostra a frase para a pessoa, nunca o texto técnico', async () => {
+    const { atualizarTarefa } = await import('@/services/tarefasMapaService');
+    const { toast } = await import('sonner');
+    vi.mocked(atualizarTarefa).mockRejectedValue(new TypeError('Failed to fetch at https://x/lancamentos-tarefa/t1'));
+    await montar({ tarefa: { id: 't1', titulo: 'CERCA', tipo_tarefa_id: 'tt1', grupo_atividade_id: 'g1', status: 'Pendente', prioridade: 'Média', empresa_id: 'emp-1', fotos: [] }, voltarParaLista: true });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Atualizar' })); });
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(vi.mocked(toast.error).mock.calls[0][0]).toMatch(/^Erro ao atualizar tarefa: /);
+    expect(vi.mocked(toast.error).mock.calls[0][0]).not.toMatch(/fetch|https?:/);
   });
 
   it('JU-03 "Nova tarefa" sem o mapa: o formulário entra no lugar da lista e volta para ela', async () => {

@@ -53,15 +53,21 @@ describe("ultimaAtividadePorPasto", () => {
     expect(faixaDoPasto(m, "sem-nada")).toBe("antiga");
   });
 
-  it("no mesmo dia, vale a que veio por último na lista", () => {
-    const m = ultimaAtividadePorPasto(
-      [
-        { area_id: "a1", data: "2026-12-11", tipo_nome: "Roçada" },
-        { area_id: "a1", data: "2026-12-11", tipo_nome: "Adubação" },
-      ],
-      HOJE,
-    );
-    expect(m.get("a1")?.tipo_nome).toBe("ADUBAÇÃO");
+  it("no mesmo dia, vale a lançada por último, do planejamento ou não; a que espera envio é a mais nova", () => {
+    const a = { area_id: "a1", area_nome: "PASTO 1", data: "2026-12-11" };
+    const ultima = (processos, avulsos) => ultimaAtividadePorPasto(historicoDeLancamentos(processos, avulsos), HOJE).get("a1")?.tipo_nome;
+    // O servidor manda os sem planejamento do mais novo para o mais antigo e os da etapa ao contrário.
+    const avulsos = [
+      { ...a, id: "v2", tipo_atividade_nome: "Adubação", created_date: "2026-12-11T15:00:00.000Z" },
+      { ...a, id: "v1", tipo_atividade_nome: "Roçada", created_date: "2026-12-11T10:00:00.000Z" },
+    ];
+    expect(ultima([], avulsos)).toBe("ADUBAÇÃO");
+    const etapa = (tipo, created_date) => ({ tipo_atividade_nome: tipo, apontamentos: [{ id: tipo, data: a.data, created_date }] });
+    const planejado = [{ id: "p1", area_id: "a1", area_nome: "PASTO 1", etapas: [etapa("Gradagem", "2026-12-11T09:00:00.000Z"), etapa("Plantio", "2026-12-11T18:00:00.000Z")] }];
+    expect(ultima(planejado, avulsos)).toBe("PLANTIO");
+    expect(ultima(planejado, [...avulsos, { ...a, id: "local", tipo_atividade_nome: "Calagem", _aguardando: true }])).toBe("CALAGEM");
+    // Sem a hora do lançamento, fica a primeira da lista (a mais nova do servidor).
+    expect(ultimaAtividadePorPasto([{ ...a, tipo_nome: "Nova" }, { ...a, tipo_nome: "Velha" }], HOJE).get("a1")?.tipo_nome).toBe("NOVA");
   });
 
   it("o texto: 'TIPO · hoje', 'TIPO · 1 dia', 'TIPO · N dias' ou 'Nada lançado'", () => {
@@ -71,6 +77,19 @@ describe("ultimaAtividadePorPasto", () => {
     expect(textoDaUltimaAtividade({ ...base, dias: 0 })).toBe("ROÇADA · hoje");
     expect(textoDaUltimaAtividade({ ...base, dias: 1 })).toBe("ROÇADA · 1 dia");
     expect(textoDaUltimaAtividade({ ...base, dias: 12 })).toBe("ROÇADA · 12 dias");
+  });
+
+  it("em inglês e espanhol, os dias acompanham o idioma", async () => {
+    const { trocarIdioma } = await import("@/lib/i18n");
+    const textos = () => [0, 1, 12].map((dias) => textoDaUltimaAtividade({ area_id: "a1", tipo_nome: "ROÇADA", data: HOJE, faixa: "recente", dias }));
+    try {
+      await trocarIdioma("en-US");
+      expect(textos()).toEqual(["ROÇADA · today", "ROÇADA · 1 day", "ROÇADA · 12 days"]);
+      await trocarIdioma("es-419");
+      expect(textos()).toEqual(["ROÇADA · hoy", "ROÇADA · 1 día", "ROÇADA · 12 días"]);
+    } finally {
+      await trocarIdioma("pt-BR");
+    }
   });
 
   it("junto com o histórico: o planejamento e os sem planejamento com pasto pintam; o sem áreas não", () => {

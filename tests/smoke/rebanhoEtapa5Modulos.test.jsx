@@ -58,10 +58,10 @@ describe("Etapa 5 — tarefas no grupo do pasto", () => {
     const painel = ler("src/components/mapa/TarefasMapaPanel.jsx");
     expect(painel).toMatch(/filter\(\(t\) => t\.posicao_id === loteId\)/);
     expect(painel).not.toMatch(/t\.lote_id === loteId/);
-    expect(painel).toMatch(/posicao_id: data\.posicao_id \|\| loteId/);
+    expect(painel).toMatch(/posicao_id: data\.posicao_id \|\| \(edicao \? null : loteId\)/);
     expect(painel).not.toMatch(/lote_id: data\.lote_id/);
     const form = ler("src/components/mapa/FormularioTarefaMapa.jsx");
-    expect(form).toMatch(/posicao_id: source\.posicao_id \|\| loteId/);
+    expect(form).toMatch(/posicao_id: source\.posicao_id \|\| lugar\.loteId/);
     expect(form).not.toMatch(/lote_id: source\.lote_id/);
     const porta = ler("src/apis/tarefas/lancamentoTarefaNativePort.js");
     expect(porta).toMatch(/'posicao_id',/);

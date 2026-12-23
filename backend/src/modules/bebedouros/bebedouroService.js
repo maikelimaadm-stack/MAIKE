@@ -4,6 +4,7 @@
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
+import { exigirVersaoEsperada, separarVersaoEsperada, travarParaEditar } from '../../shared/sincronizacao/versaoDoRegistro.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { exigirSomenteColunasGravaveis } from '../../shared/prisma/colunasGravaveis.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
@@ -16,7 +17,7 @@ import {
   motivosHistoricoBebedouro,
 } from './bebedouroRepository.js';
 import { exigirEmpresaDoCadastro, exigirEmpresaSeMudou } from '../gestao/gestaoComum.js';
-import { exigirSetorEPastosDaFazenda } from '../gestao/ligacoesDaFazenda.js';
+import { exigirPontoDoMapaDaFazenda, exigirSetorEPastosDaFazenda } from '../gestao/ligacoesDaFazenda.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 const erroNaoEncontrado = () => new AppError('BEBEDOURO_NOT_FOUND', 'Bebedouro não encontrado');
@@ -51,6 +52,12 @@ export const listar = async (contexto, filtros = {}) => {
   return registros.map(comoPublico);
 };
 
+/** Nome e tipo são obrigatórios no banco; sem um deles, a recusa diz qual. @param {Record<string, unknown>} dados */
+const exigirNomeETipo = (dados) => {
+  const campo = ['nome', 'tipo'].find((c) => dados[c] === undefined || dados[c] === null);
+  if (campo) throw new AppError('REQUEST_VALIDATION_FAILED', `informe o ${campo} do bebedouro`, { details: { entidade: 'Bebedouro', field: campo, reason: 'obrigatorio' } });
+};
+
 /**
  * Id gerado no aparelho (D-PROD-308): repetir a MESMA criação (resposta perdida com o sinal fraco) devolve o bebedouro
  * já criado. Sem id do aparelho (ou com id que não é UUID, descartado como eco do servidor), o servidor gera o id.
@@ -82,8 +89,10 @@ const criarComId = async (contexto, auth, entrada, idDoAparelho) => {
   const criado = await prisma.$transaction(async (tx) => {
     /** @type {Record<string, unknown>} */
     const dados = { ...exigirSomenteColunasGravaveis('Bebedouro', entrada), cliente_id: auth.clienteId };
+    exigirNomeETipo(dados);
     await exigirEmpresaDoCadastro(tx, auth.clienteId, dados.empresa_id);
     await exigirSetorEPastosDaFazenda(tx, auth.clienteId, { dados, campoDoPasto: 'pasto_id' });
+    await exigirPontoDoMapaDaFazenda(tx, auth.clienteId, { dados });
 
     const registro = await inserirRegistro(tx, idDoAparelho ? { ...dados, id: idDoAparelho } : dados);
     await registrarEvento(
@@ -100,11 +109,15 @@ export const atualizar = async (contexto, id, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
   const atualizado = await prisma.$transaction(async (tx) => {
+    const { versaoEsperada, resto } = separarVersaoEsperada(entrada);
+    await travarParaEditar(tx, 'Bebedouro', auth.clienteId, id);
     const existente = await buscarRegistro(auth.clienteId, id, tx);
     if (!existente) throw erroNaoEncontrado();
-    const dados = exigirSomenteColunasGravaveis('Bebedouro', entrada);
+    const dados = exigirSomenteColunasGravaveis('Bebedouro', resto);
+    await exigirVersaoEsperada(tx, { clienteId: auth.clienteId, entidade: 'Bebedouro', registro: existente, versaoEsperada, rotulo: 'o bebedouro', pedido: dados });
     await exigirEmpresaSeMudou(tx, auth.clienteId, dados.empresa_id, existente.empresa_id);
     await exigirSetorEPastosDaFazenda(tx, auth.clienteId, { dados, campoDoPasto: 'pasto_id', existente });
+    await exigirPontoDoMapaDaFazenda(tx, auth.clienteId, { dados, existente });
     const registro = await atualizarRegistroPorId(tx, auth.clienteId, id, dados);
     await registrarEvento(
       contexto,

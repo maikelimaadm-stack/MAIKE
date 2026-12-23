@@ -282,9 +282,22 @@ export const sairDaSessaoNativa = () => {
   }
 };
 
-/** Permissão do usuário informado, ou `null`. */
-export const permissaoDoUsuario = (permissoes, email) =>
-  (Array.isArray(permissoes) ? permissoes : []).find((item) => item.user_email === email) || null;
+/** O login sem espaço em volta e em minúsculas, como a conta é guardada (espelho de `normalizarLoginDaPermissao`). */
+const loginNormalizado = (valor) => (typeof valor === 'string' ? valor.trim().toLowerCase() : '');
+const mesmoLogin = (a, b) => loginNormalizado(a) !== '' && loginNormalizado(a) === loginNormalizado(b);
+
+/**
+ * Permissão do usuário informado, ou `null`. A linha exata tem prioridade; sem ela vale a antiga gravada com outra
+ * caixa ou espaço, a de menor id: a mesma escolha do servidor (`carregarAutorizacao`).
+ */
+export const permissaoDoUsuario = (permissoes, email) => {
+  const lista = Array.isArray(permissoes) ? permissoes : [];
+  if (!email) return null;
+  const exata = lista.find((item) => item.user_email === email);
+  if (exata) return exata;
+  const antigas = lista.filter((item) => mesmoLogin(item.user_email, email));
+  return antigas.sort((a, b) => (String(a.id) < String(b.id) ? -1 : 1))[0] || null;
+};
 
 /** Identificador canônico da conta no servidor (`Usuario.login`; `email` é só eco). */
 export const loginDoUsuario = (usuario) => usuario?.login || usuario?.email || null;
@@ -311,7 +324,7 @@ export const permissaoEfetiva = (usuario, registro) => {
       is_admin: true,
     });
   }
-  if (!registro || registro.user_email !== login) return null;
+  if (!registro || !mesmoLogin(registro.user_email, login)) return null;
   return normalizePermissionRecord(registro);
 };
 
@@ -335,7 +348,7 @@ const lerPermissaoLocal = (usuario) => {
     const salvo = bruto ? JSON.parse(bruto) : null;
     // Só a linha da PRÓPRIA conta e do MESMO tenant; qualquer outra coisa é descartada.
     const mesmoTenant = !salvo?.cliente_id || salvo.cliente_id === usuario.cliente_id;
-    return salvo && salvo.user_email === login && mesmoTenant ? salvo : null;
+    return salvo && mesmoLogin(salvo.user_email, login) && mesmoTenant ? salvo : null;
   } catch {
     return null;
   }
@@ -475,7 +488,7 @@ export const salvarPermissao = async ({ dados, permissoes, usuarios, userNome, n
  * atravessaria a regra sem perceber.
  */
 export const removerPermissao = async ({ userEmail, permissoes, emailDoUsuarioAtual }) => {
-  if (userEmail && emailDoUsuarioAtual && userEmail === emailDoUsuarioAtual) {
+  if (mesmoLogin(userEmail, emailDoUsuarioAtual)) {
     throw new ApiError(API_ERROR_CODES.PERMISSAO_SELF_DELETE_BLOCKED, {
       operation: 'removerPermissao',
       resource: 'Permissao',
@@ -483,9 +496,8 @@ export const removerPermissao = async ({ userEmail, permissoes, emailDoUsuarioAt
     });
   }
 
-  const permissao = permissaoDoUsuario(permissoes, userEmail);
-  if (!permissao) return { removida: false };
-
-  await deletePermissao(permissao.id);
-  return { removida: true };
+  // Todas as linhas do login: sobrando uma antiga com outra caixa, ela voltaria a valer.
+  const linhas = (Array.isArray(permissoes) ? permissoes : []).filter((item) => mesmoLogin(item.user_email, userEmail));
+  for (const linha of linhas) await deletePermissao(linha.id);
+  return { removida: linhas.length > 0 };
 };

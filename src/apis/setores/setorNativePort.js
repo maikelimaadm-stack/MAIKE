@@ -103,10 +103,14 @@ const CAMPOS_DE_CRIACAO = Object.freeze([
   'ativo',
 ]);
 
-/** Campos aceitos na ATUALIZAÇÃO: os mesmos, menos `empresa_id`. */
-const CAMPOS_DE_ATUALIZACAO = Object.freeze(
-  CAMPOS_DE_CRIACAO.filter((campo) => campo !== 'empresa_id')
-);
+/**
+ * Campos aceitos na ATUALIZAÇÃO: os mesmos, menos `empresa_id`, mais `versao_esperada` (a versão que a pessoa abriu; o
+ * servidor recusa se outra pessoa alterou o setor depois).
+ */
+const CAMPOS_DE_ATUALIZACAO = Object.freeze([
+  ...CAMPOS_DE_CRIACAO.filter((campo) => campo !== 'empresa_id'),
+  'versao_esperada',
+]);
 
 /** `''` vira `null` — o backend trata os dois igual, mas só um é honesto. */
 const valorDeEnvio = (valor) => {

@@ -7,6 +7,7 @@
 
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
+import { exigirVersaoEsperada, separarVersaoEsperada, travarParaEditar } from '../../shared/sincronizacao/versaoDoRegistro.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { reservarNumero, ESCOPO_TENANT } from '../sequencias/entidadeCodigoService.js';
 import { unidadeMedidaNotFound, unidadeMedidaSiglaConflito } from '../../shared/errors/AppError.js';
@@ -29,6 +30,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
+import { renomearUnidadeNosProdutos } from '../produtos/nomesNoProduto.js';
 
 export const ENTIDADE_SEQUENCIA = 'UnidadeMedida';
 
@@ -200,10 +202,13 @@ export const atualizar = async (contexto, id, entrada) => {
   const prisma = getPrismaClient();
 
   return prisma.$transaction(async (tx) => {
+    const { versaoEsperada, resto } = separarVersaoEsperada(entrada);
+    await travarParaEditar(tx, 'UnidadeMedida', auth.clienteId, id);
     const anterior = await buscarUnidade(auth.clienteId, id, tx);
     if (!anterior) throw unidadeMedidaNotFound();
 
-    const campos = camposDe(entrada);
+    const campos = camposDe(resto);
+    await exigirVersaoEsperada(tx, { clienteId: auth.clienteId, entidade: 'UnidadeMedida', registro: anterior, versaoEsperada, rotulo: 'a unidade', pedido: campos });
     if (campos.sigla && campos.sigla !== anterior.sigla) {
       const sigla = String(campos.sigla);
       if (await existeUnidadeComSigla(auth.clienteId, sigla, id, tx)) {
@@ -214,6 +219,7 @@ export const atualizar = async (contexto, id, entrada) => {
     const registro = Object.keys(campos).length
       ? await atualizarUnidadePorId(tx, auth.clienteId, id, campos)
       : anterior;
+    if (registro.sigla !== anterior.sigla) await renomearUnidadeNosProdutos(tx, contexto, { de: anterior.sigla, para: registro.sigla });
 
     const publica = comoUnidadePublica(registro);
 

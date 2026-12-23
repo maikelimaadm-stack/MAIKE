@@ -19,6 +19,7 @@ import { t, textoEmPortugues } from "@/lib/i18n";
  *   titulo: string,
  *   abas: React.ReactNode,
  *   queryKey: unknown[],
+ *   empresaId: string|null,
  *   carregar: () => Promise<any[]>,
  *   habilitado: boolean,
  *   colunas: Array<{ id: string, label: string }>,
@@ -47,6 +48,7 @@ export default function TelaCadastroMapa({
   titulo,
   abas,
   queryKey,
+  empresaId,
   carregar,
   habilitado,
   colunas,
@@ -80,6 +82,7 @@ export default function TelaCadastroMapa({
     listEnabled: habilitado,
     queryKey,
     fetchAll: carregar,
+    empresaId,
     duplicateLabelField: "nome",
     exportFileName: arquivoCsv,
     exportColumns: colunas,
@@ -153,14 +156,7 @@ export default function TelaCadastroMapa({
     [queryClient, queryKey, recarregarLista, setEditingItem, setIsEditing, bumpFormEpoch],
   );
 
-  // Cancelar a edição de um registro gravado descarta o digitado: o motor só sai do modo
-  // edição, então o formulário (estado inicializado do `item`) precisa remontar (formEpoch).
-  const cancelarEdicao = useCallback(() => {
-    if (controller.isEditing && controller.editingItem?.id) bumpFormEpoch();
-    controller.cancelForm();
-  }, [controller, bumpFormEpoch]);
-
-  const screenController = { ...controller, saving: salvando, openNew: onNovo, cancelForm: cancelarEdicao };
+  const screenController = { ...controller, saving: salvando, openNew: onNovo };
   const acoesDisponiveis = acoes({ selecionados, registro });
   const alvoEdicao = registro || (selecionados.length === 1 ? selecionados[0] : null);
   const editarMapa = alvoEdicao ? acoes({ selecionados, registro: alvoEdicao }).find((acao) => acao.key === "editar-no-mapa" && !acao.hidden) : null;

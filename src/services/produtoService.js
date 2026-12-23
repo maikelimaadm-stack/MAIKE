@@ -372,26 +372,26 @@ export const carregarFontesDoFormulario = async (empresaId) => {
  *
  * Best-effort, como antes: um registro que falha não interrompe os demais. A
  * diferença é que o resultado agora é explícito e a tela não precisa deduzir
- * nada de um contador solto.
+ * nada de um contador solto. `recusados` diz qual registro (posição na lista) e por quê.
  *
  * @param {Array<object>} registros
  * @param {(p: {atual: number, total: number}) => void} [onProgresso]
- * @returns {Promise<{importados: number, falhas: number, total: number}>}
+ * @returns {Promise<{importados: number, falhas: number, total: number, recusados: Array<{indice: number, erro: string}>}>}
  */
 export const importarProdutos = async (registros, onProgresso) => {
   const lista = Array.isArray(registros) ? registros : [];
   let importados = 0;
-  let falhas = 0;
+  const recusados = [];
 
-  for (const registro of lista) {
+  for (const [indice, registro] of lista.entries()) {
     try {
       await createProduto(registro);
       importados += 1;
-    } catch {
-      falhas += 1;
+    } catch (erro) {
+      recusados.push({ indice, erro: mensagemErroSalvarProduto(erro) });
     }
-    onProgresso?.({ atual: importados + falhas, total: lista.length });
+    onProgresso?.({ atual: importados + recusados.length, total: lista.length });
   }
 
-  return { importados, falhas, total: lista.length };
+  return { importados, falhas: recusados.length, total: lista.length, recusados };
 };

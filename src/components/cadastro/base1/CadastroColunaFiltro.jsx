@@ -153,6 +153,7 @@ export default function CadastroColunaFiltro({
   if (celular) {
     return (
       <MobileSheet
+        permissaoExplicita
         open
         onClose={() => fechar.current()}
         label={t("common.filtrarColuna", "Filtrar coluna {{rotulo}}", { rotulo })}
@@ -188,6 +189,7 @@ export default function CadastroColunaFiltro({
   return createPortal(
     <div
       ref={janela}
+      data-permissao-explicita=""
       className="mk-sel-pop b1-lista-pop b1-fr-pop b1-col-pop"
       role="dialog"
       aria-label={t("common.filtrarColuna", "Filtrar coluna {{rotulo}}", { rotulo })}

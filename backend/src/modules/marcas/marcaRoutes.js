@@ -7,6 +7,7 @@
  * GET /marcas é paginado por keyset (`limit`, `cursor`, `empresa_id`, `q`, `ativo`).
  */
 
+import { SCHEMA_VERSAO_ESPERADA } from '../../shared/sincronizacao/versaoDoRegistro.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { LIMITE_MAXIMO, LIMITE_PADRAO } from '../../shared/pagination/keysetCursor.js';
 import { listar, criar, atualizar, excluir } from './marcaService.js';
@@ -60,7 +61,7 @@ const ATUALIZAR_SCHEMA = {
     type: 'object',
     minProperties: 1,
     additionalProperties: false,
-    properties: { ...CAMPOS_EDITAVEIS },
+    properties: { ...CAMPOS_EDITAVEIS, versao_esperada: SCHEMA_VERSAO_ESPERADA },
   },
 };
 

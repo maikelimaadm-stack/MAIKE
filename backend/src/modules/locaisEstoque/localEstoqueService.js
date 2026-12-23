@@ -4,6 +4,7 @@
 
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
+import { exigirVersaoEsperada, separarVersaoEsperada, travarParaEditar } from '../../shared/sincronizacao/versaoDoRegistro.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { reservarNumero, ESCOPO_TENANT } from '../sequencias/entidadeCodigoService.js';
 import { AppError, localEstoqueDeleteBlocked, localEstoqueNotFound } from '../../shared/errors/AppError.js';
@@ -173,10 +174,13 @@ export const atualizar = async (contexto, id, entrada) => {
   const prisma = getPrismaClient();
 
   return prisma.$transaction(async (tx) => {
+    const { versaoEsperada, resto } = separarVersaoEsperada(entrada);
+    await travarParaEditar(tx, 'LocalEstoque', auth.clienteId, id);
     const anterior = await buscarLocal(auth.clienteId, id, tx);
     if (!anterior) throw localEstoqueNotFound();
 
-    const campos = camposDe(entrada);
+    const campos = camposDe(resto);
+    await exigirVersaoEsperada(tx, { clienteId: auth.clienteId, entidade: 'LocalEstoque', registro: anterior, versaoEsperada, rotulo: 'o local de estoque', pedido: campos });
     const extras = await extrasParaGravar(tx, contexto, 'local_estoque', entrada, { id });
     const dados = { ...campos, ...extras.dados };
     const registro = Object.keys(dados).length

@@ -2,6 +2,7 @@
  * Rotas de Produto (P5.2, D-PROD-48).
  */
 
+import { SCHEMA_VERSAO_ESPERADA } from '../../shared/sincronizacao/versaoDoRegistro.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { LIMITE_MAXIMO, LIMITE_PADRAO } from '../../shared/pagination/keysetCursor.js';
 import { listar, listarPagina, criar, atualizar, excluir } from './produtoService.js';
@@ -105,7 +106,7 @@ const ATUALIZAR_SCHEMA = {
     type: 'object',
     minProperties: 1,
     additionalProperties: false,
-    properties: { ...CAMPOS_EDITAVEIS, empresa_id: CAMPOS.empresa_id, ...CORPO_DOS_EXTRAS },
+    properties: { ...CAMPOS_EDITAVEIS, empresa_id: CAMPOS.empresa_id, ...CORPO_DOS_EXTRAS, versao_esperada: SCHEMA_VERSAO_ESPERADA },
   },
 };
 

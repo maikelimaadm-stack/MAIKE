@@ -28,6 +28,8 @@
   "configuracoes": "Configurações",
   "construir": "Construir",
   "conta": "Conta",
+  "contagemDeTelas_one": "{{count}} tela",
+  "contagemDeTelas_other": "{{count}} telas",
   "culturas": "Culturas",
   "curvasDeGanho": "Curvas de Ganho",
   "descartar": "Descartar",

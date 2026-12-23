@@ -6,24 +6,31 @@ import { simboloDaEmpresa } from "@/lib/regional/formato";
 import { t, tn } from "@/lib/i18n";
 
 /**
- * ATIVIDADES-F1 — o custo por pasto: a soma dos processos de cada área (todos, inclusive concluídos e cancelados), com
- * o R$/ha pelo tamanho da área e o rateio produto · máquina · mão de obra. Só abre para quem pode ver custo (o servidor
+ * ATIVIDADES-F1 — o custo por pasto: a soma dos processos de cada área (todos, inclusive concluídos e cancelados) e dos
+ * lançamentos sem planejamento feitos nela, com o R$/ha pelo tamanho da área e o rateio produto · máquina · mão de obra. Só abre para quem pode ver custo (o servidor
  * não manda os valores aos outros).
  *
  * D-PROD-568: no celular, uma lista agrupada (um bloco, uma linha por área: o total em destaque e o R$/ha embaixo),
  * sem a tabela de 7 colunas com rolagem para o lado.
  *
- * @param {{ aberto: boolean, processos: readonly any[], onFechar: () => void }} props
+ * `avulsos`: `undefined` enquanto carregam; `null` quando não puderam ser lidos (sem permissão ou sem rede): a soma sai só
+ * dos planejamentos e a janela diz isso.
+ *
+ * @param {{ aberto: boolean, processos: readonly any[], avulsos: readonly any[]|null|undefined, onFechar: () => void }} props
  */
-export default function DialogoCustoPorPasto({ aberto, processos, onFechar }) {
-  const linhas = custoPorPasto(processos);
+export default function DialogoCustoPorPasto({ aberto, processos, avulsos, onFechar }) {
+  const linhas = custoPorPasto(processos, avulsos ?? []);
+  const semPlanejamento = (/** @type {number} */ n) =>
+    n ? t("activities.atividadesSemPlanejamentoCount", { one: "{{count}} atividade sem planejamento", other: "{{count}} atividades sem planejamento" }, { count: n }) : null;
   const celular = useCelular();
   return (
     <B1Janela
       aberto={aberto}
       onFechar={onFechar}
       titulo={t("activities.custoPorPasto", "Custo por pasto")}
-      descricao={t("activities.somaDeTodosOsPlanejamentosDeCada", "Soma de todos os planejamentos de cada área: produtos gastos, máquinas e mão de obra.")}
+      descricao={avulsos === null
+          ? t("activities.custoPorPastoSoPlanejamentos", "Soma só dos planejamentos de cada área: não foi possível ler as atividades sem planejamento.")
+          : t("activities.custoPorPastoSomaTudo", "Soma dos planejamentos e das atividades sem planejamento de cada área: produtos gastos, máquinas e mão de obra.")}
       testId="dialogo-custo-por-pasto"
       rodape={
         <button type="button" className="tb-btn" onClick={onFechar}>
@@ -31,9 +38,11 @@ export default function DialogoCustoPorPasto({ aberto, processos, onFechar }) {
         </button>
       }
     >
-      {linhas.length === 0 ? (
+      {avulsos === undefined ? (
+        <p className="text-[12px] text-[var(--mg-text-2,#475569)]">{t("common.carregando", "Carregando…")}</p>
+      ) : linhas.length === 0 ? (
         <p className="text-[12px] text-[var(--mg-text-2,#475569)]" data-testid="custo-por-pasto-vazio">
-          {t("activities.nenhumPlanejamentoComCusto", "Nenhum planejamento com custo.")}
+          {t("activities.nenhumaAtividadeComCusto", "Nenhuma atividade com custo.")}
         </p>
       ) : (
         <div className="min-w-0 overflow-x-auto">
@@ -47,7 +56,7 @@ export default function DialogoCustoPorPasto({ aberto, processos, onFechar }) {
                         <span className="ds-linha__nome uppercase">{l.area_nome || "—"}</span>
                       </span>
                       <span className="ds-linha__detalhe">
-                        {[l.area_tamanho_ha ? formatarHectares(l.area_tamanho_ha) : null, `${l.processos} ${l.processos === 1 ? "planejamento" : "planejamentos"}`].filter(Boolean).join(" · ")}
+                        {[l.area_tamanho_ha ? formatarHectares(l.area_tamanho_ha) : null, l.processos ? `${l.processos} ${l.processos === 1 ? "planejamento" : "planejamentos"}` : null, semPlanejamento(l.avulsos)].filter(Boolean).join(" · ")}
                       </span>
                       <span className="ds-linha__detalhe tabular-nums">
                         {tn("activities.produtosMaquinasMaoDeObra", "Produtos {{produtos}} · Máquinas {{maquinas}} · Mão de obra {{mao_de_obra}}", { produtos: formatarReais(l.produtos), maquinas: formatarReais(l.maquinas), mao_de_obra: formatarReais(l.mao_de_obra) })}
@@ -79,8 +88,10 @@ export default function DialogoCustoPorPasto({ aberto, processos, onFechar }) {
                 <tr key={l.area_id} className="border-t border-[var(--ds-linha)] align-top" data-testid={`custo-por-pasto-${n}`}>
                   <td className="py-1 pr-2 uppercase">
                     {l.area_nome || "—"}
-                    {l.area_tamanho_ha ? (
-                      <span className="block text-[11px] normal-case text-[var(--mg-text-2,#475569)]">{formatarHectares(l.area_tamanho_ha)}</span>
+                    {l.area_tamanho_ha || l.avulsos ? (
+                      <span className="block text-[11px] normal-case text-[var(--mg-text-2,#475569)]">
+                        {[l.area_tamanho_ha ? formatarHectares(l.area_tamanho_ha) : null, semPlanejamento(l.avulsos)].filter(Boolean).join(" · ")}
+                      </span>
                     ) : null}
                   </td>
                   <td className="py-1 pr-2 text-right tabular-nums">{l.processos}</td>

@@ -70,14 +70,15 @@ describe('D-PROD-558 — Início sem leitura', () => {
     expect(screen.queryByText('Sem conexão: não foi possível ler agora.')).toBeNull();
   });
 
-  it('sem conseguir ler as tarefas, o número não vira zero', async () => {
-    svc.lerRebanhoDoInicio.mockResolvedValue([]);
-    svc.lerSerieDoRebanho.mockResolvedValue([]);
-    svc.lerAreasDoInicio.mockResolvedValue([]);
+  it('sem acesso à tela de origem, o número não vira zero e o cartão diz por quê', async () => {
+    svc.lerRebanhoDoInicio.mockResolvedValue(null);
+    svc.lerSerieDoRebanho.mockResolvedValue(null);
+    svc.lerAreasDoInicio.mockResolvedValue(null);
     svc.lerEstoqueDoInicio.mockResolvedValue(null);
     svc.lerTarefasDoInicio.mockResolvedValue(null);
     montar();
-    expect(await screen.findByText('Não foi possível ler')).toBeTruthy();
-    expect(screen.getByTestId('inicio-kpi-tarefas').textContent).toBe('Tarefas de hoje–Não foi possível ler');
+    expect(await screen.findAllByText('Você não tem acesso a estes dados.')).toHaveLength(4);
+    expect(screen.getByTestId('inicio-kpi-rebanho').textContent).toBe('Rebanho–Sem acesso');
+    expect(screen.getByTestId('inicio-kpi-tarefas').textContent).toBe('Tarefas de hoje–Sem acesso');
   });
 });

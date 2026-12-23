@@ -4,6 +4,7 @@ import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
 import { notifyError, notifyInfo } from "@/lib/maikeNotify";
 import { listarParceirosPagina } from "@/services/parceiroService";
+import { todasAsPaginas } from "@/lib/todasAsPaginas";
 import { corpoDaCorrecaoDaManutencao } from "@/services/manutencaoBemService";
 import TelaManutencoesDoBem, { TelaManutencaoDoBem } from "./TelaManutencoesDoBem";
 import TelaLancarManutencaoBem from "./TelaLancarManutencaoBem";
@@ -35,14 +36,13 @@ const mensagemDoErro = (e, padrao) => {
 function useOficinas(fazenda) {
   const q = useQuery({
     queryKey: [...RAIZ_DO_BEM, "oficinas", fazenda],
-    queryFn: () => listarParceirosPagina(fazenda, { limit: 100, ativo: true }),
+    queryFn: () => todasAsPaginas((cursor) => listarParceirosPagina(fazenda, { limit: 100, ativo: true, cursor })),
     enabled: Boolean(fazenda),
     retry: false,
     staleTime: 5 * 60 * 1000,
   });
-  if (q.isError || !q.data) return null;
-  const itens = /** @type {any[]} */ (/** @type {any} */ (q.data)?.items ?? []);
-  return itens.map((p) => ({ id: String(p.id), rotulo: String(p.nome || p.razao_social || "").toUpperCase(), detalhe: p.cidade ? String(p.cidade) : null }));
+  if (q.isError || !Array.isArray(q.data)) return null;
+  return q.data.map((p) => ({ id: String(p.id), rotulo: String(p.nome || p.razao_social || "").toUpperCase(), detalhe: p.cidade ? String(p.cidade) : null }));
 }
 
 /**

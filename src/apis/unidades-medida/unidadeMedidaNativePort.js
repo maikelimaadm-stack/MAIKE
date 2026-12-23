@@ -31,7 +31,8 @@ const ctx = (operation) => ({ operation, resource: RESOURCE });
 
 const CAMPOS_DE_CRIACAO = Object.freeze(['sigla', 'descricao', 'ativo']);
 
-const CAMPOS_DE_ATUALIZACAO = Object.freeze([...CAMPOS_DE_CRIACAO]);
+// `versao_esperada`: a versão que a pessoa abriu; o servidor recusa se outra pessoa alterou o registro depois.
+const CAMPOS_DE_ATUALIZACAO = Object.freeze([...CAMPOS_DE_CRIACAO, 'versao_esperada']);
 
 const valorDeEnvio = (valor) => {
   if (valor === undefined) return undefined;

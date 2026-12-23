@@ -480,7 +480,9 @@ export const CAMPOS_LOTE = [
   }),
   campo('pesPrev', 'Pesagem', () => t("livestock.pesadoPrevisto", "Pesado × previsto"), () => t("livestock.ultimaPesagemPesoQueACurvaPrevia", "última pesagem ÷ peso que a curva previa para aquele dia"), (l) => {
     const u = l.projecao?.ultima_pesagem;
-    if (!u || u.percentual_do_previsto == null) return cel(VAZIO, '');
+    const entrada = entradaNoPasto(l.raw);
+    // D-PROD-198: depois de mudar de pasto fica vazio; pesagem de antes da entrada é de gado que já saiu daqui.
+    if (!u || u.percentual_do_previsto == null || (entrada && u.dia < entrada)) return cel(VAZIO, '');
     const pct = u.percentual_do_previsto;
     // "97,7% do previsto": o percentual é do peso previsto, não a diferença.
     return cel(t("livestock.doPrevisto", "{{pct}}% do previsto", { pct: fmtNum(pct, 1) }), ordemNum(pct), { cor: pct < 100 ? COR_ATENCAO : COR_TEXTO });
@@ -612,18 +614,20 @@ export function ordenarLotes(lotes, { chave = null, dir = 1 } = {}) {
 // ─── Pesagens (do histórico de movimentações) ───────────────────────────────
 
 /**
- * Pesagens do lote, por data asc. Uma por dia (a última lançada no dia vale).
+ * Pesagens do gado que está na posição, por data asc. Uma por dia (a última lançada no dia vale). A posição é do pasto e
+ * volta a ser usada: pesagem de antes da entrada é de gado que já saiu.
  * @param {any[]} movimentacoes
  * @param {string} loteId
+ * @param {string|null} desde AAAA-MM-DD da entrada no pasto
  * @returns {Array<{ data: string, peso: number|null }>}
  */
-const pesagensDoLote = (movimentacoes, loteId) => {
+const pesagensDoLote = (movimentacoes, loteId, desde) => {
   /** @type {Map<string, { data: string, peso: number|null, criado: string }>} */
   const porDia = new Map();
   for (const mov of movimentacoes) {
     if (!mov || mov.tipo !== PESAGEM || !ehMovimentoAtivo(mov)) continue;
     const data = String(mov.data_movimentacao || '').slice(0, 10);
-    if (!dataLocal(data)) continue;
+    if (!dataLocal(data) || (desde && data < desde)) continue;
     const linha = (Array.isArray(mov.linhas) ? mov.linhas : []).find((l) => l && (l.posicao_id || l.lote_id) === loteId);
     if (!linha) continue;
     const criado = String(mov.created_date || mov.createdAt || '');
@@ -648,6 +652,9 @@ const origemDoPeso = (pesoAtual, pesagens) => {
   return !!ultima && ultima.peso !== null && Math.abs(ultima.peso - pesoAtual) < 0.01;
 };
 
+/** Dia (AAAA-MM-DD) em que o gado de hoje entrou na posição, ou null. @param {any} raw */
+const entradaNoPasto = (raw) => (dataLocal(raw?.data_entrada) ? String(raw.data_entrada).slice(0, 10) : null);
+
 /**
  * @param {any} raw lote/posição do servidor
  * @param {Date} hoje
@@ -656,12 +663,14 @@ const origemDoPeso = (pesoAtual, pesagens) => {
  */
 const pesagemDe = (raw, hoje, movimentacoes) => {
   const peso = positivo(raw?.peso_medio_kg);
-  const ps = pesagensDoLote(movimentacoes, raw?.id);
+  const ps = pesagensDoLote(movimentacoes, raw?.id, entradaNoPasto(raw));
   const n = ps.length;
-  const ultima = n ? ps[n - 1].data : null;
-  const dUlt = dataLocal(ultima);
+  // O servidor acompanha o gado de pasto em pasto; sem ele (cópia antiga do aparelho), as pesagens feitas aqui.
+  const doServidor = dataLocal(raw?.sem_pesar_desde?.dia) ? raw.sem_pesar_desde : null;
+  const ultima = doServidor ? (doServidor.pesagem ? doServidor.dia : null) : n ? ps[n - 1].data : null;
+  const dUlt = n ? dataLocal(ps[n - 1].data) : null;
   const dPen = n >= 2 ? dataLocal(ps[n - 2].data) : null;
-  const base = dUlt || dataLocal(raw?.data_entrada);
+  const base = dataLocal(doServidor?.dia ?? ultima) || dataLocal(raw?.data_entrada);
   return {
     ultima,
     medido: origemDoPeso(peso, ps),
@@ -871,16 +880,16 @@ const montarArea = (area, lista, hoje, categoriasPorId, capacidadeDoPasto = null
 
 /**
  * Status do cartão da área: OCUPADO com cabeças; vazio com saída registrada →
- * "VAZIO · descanso há N dias" desde a saída MAIS RECENTE (a mesma regra da
+ * "VAZIO · descanso há N dias" desde a última saída (a mesma leitura e regra da
  * situação do pasto no mapa, `calcularSituacaoPasto`); senão VAZIO. Vazio em cinza.
- * @param {{ areaId?: string|null, cab: number, movimentacoes?: any[]|null, hoje?: Date }} p
+ * @param {{ areaId?: string|null, cab: number, descansos?: any[]|null, hoje?: Date }} p
  * @returns {{ texto: string, cor: string, descansoDias: number|null }}
  */
-export function statusDaArea({ areaId, cab, movimentacoes, hoje }) {
+export function statusDaArea({ areaId, cab, descansos, hoje }) {
   if (cab > 0) return { texto: t("livestock.ocupado", "OCUPADO"), cor: COR_TEXTO, descansoDias: null };
   const id = areaId ? String(areaId) : '';
   const situacao = id
-    ? calcularSituacaoPasto({ areas: [{ id }], lotes: [], movimentacoes: Array.isArray(movimentacoes) ? movimentacoes : [], agora: hoje instanceof Date ? hoje : new Date() })[id]
+    ? calcularSituacaoPasto({ areas: [{ id }], lotes: [], descansos, hoje })[id]
     : null;
   const dias = situacao?.tipo === 'descanso' && situacao.dias ? situacao.dias : null;
   if (dias === null) return { texto: t("livestock.vazio", "VAZIO"), cor: COR_META, descansoDias: null };
@@ -1022,12 +1031,11 @@ const montarLote = (raw, ctx) => {
  * - `capacidade`: a capacidade do pasto (`capacidadeDoPasto`, D-PROD-465: medida nele ou a cadastrada; D-PROD-475: ou a
  *   estimada pelo capim); sem ela a capacidade fica em branco, com o que falta na dica.
  * - `faltaCapacidade` (D-PROD-470 / D-PROD-475): sem capacidade ou com a estimada, o que medir (`faltaParaCapacidade`).
- * @param {{ area: any, lotes?: any[], lotesDaArea?: any[], movimentacoes?: any[], categoriasManejo?: any[]|Map<string, any>|null, hoje?: Date, capacidade?: import('@/domain/pastagem/capacidadeDoPasto').CapacidadeDoPasto|null, faltaCapacidade?: { texto: string, medicoes: number }|null }} p
+ * @param {{ area: any, lotes?: any[], lotesDaArea?: any[], movimentacoes?: any[], categoriasManejo?: any[]|Map<string, any>|null, hoje?: Date|string, capacidade?: import('@/domain/pastagem/capacidadeDoPasto').CapacidadeDoPasto|null, faltaCapacidade?: { texto: string, medicoes: number }|null }} p
  * @returns {ModeloDetalhes}
  */
 export function montarModeloDetalhes({ area, lotes = [], lotesDaArea = [], movimentacoes = [], categoriasManejo = [], hoje, capacidade = null, faltaCapacidade = null }) {
-  const h = hoje instanceof Date && !Number.isNaN(hoje.getTime()) ? new Date(hoje) : new Date();
-  h.setHours(0, 0, 0, 0);
+  const h = dataLocal(hoje) ?? /** @type {Date} */ (dataLocal(new Date()));
   const lista = Array.isArray(lotes) ? lotes : [];
   const naArea = Array.isArray(lotesDaArea) && lotesDaArea.length ? lotesDaArea : lista;
   const movs = Array.isArray(movimentacoes) ? movimentacoes : [];

@@ -8,6 +8,7 @@ import { cancelarTransferenciaEntreDepositos, cancelarTransferenciaSemInternet, 
 import { confirmar as pedirConfirmacaoSemInternet } from "@/lib/maikeConfirmar";
 import { refreshMapaCacheEntry } from "@/services/mapaCacheService";
 import { invalidarCachesDoMapa } from "@/components/mapa/invalidarCachesMapa";
+import { invalidarEstoque } from "@/lib/invalidarEstoque";
 import PreviaRecalculoExclusao from "@/components/estoque/PreviaRecalculoExclusao";
 import { mensagemRecalculoDaExclusao } from "@/lib/gestaoErros";
 import BotaoVoltar from "@/components/common/BotaoVoltar";
@@ -205,6 +206,7 @@ export const recarregarAposCancelarTransferencia = async (queryClient, empresaId
     refreshMapaCacheEntry("estoqueLotes", empresaId, { force: true }),
   ]).catch(() => {});
   await invalidarCachesDoMapa(queryClient, [...CONSULTAS_APOS_CANCELAR_TRANSFERENCIA]);
+  void invalidarEstoque(queryClient);
 };
 
 /**

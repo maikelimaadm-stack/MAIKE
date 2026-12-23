@@ -27,6 +27,8 @@
   "configuracoes": "Configuración",
   "construir": "Construir",
   "conta": "Cuenta",
+  "contagemDeTelas_one": "{{count}} pantalla",
+  "contagemDeTelas_other": "{{count}} pantallas",
   "culturas": "Cultivos",
   "curvasDeGanho": "Curvas de ganancia",
   "descartar": "Descartar",

@@ -124,6 +124,17 @@ export const hojeDaEmpresa = async (tx, clienteId, empresaId) => {
 };
 
 /**
+ * "Hoje" da fazenda para quem só recusa data futura e nunca exigiu fuso (bebedouro, transferência de estoque): sem fuso
+ * configurado, vale o de reserva. Sem trava.
+ * @returns {Promise<{hoje: string, fuso: string}>}
+ */
+export const hojeOuReserva = async (tx, clienteId, empresaId) => {
+  const empresa = await tx.empresa.findFirst({ where: { cliente_id: clienteId, id: empresaId }, select: { fuso_horario: true } });
+  const fuso = normalizarFusoIana(empresa?.fuso_horario) || 'America/Sao_Paulo';
+  return { hoje: diaNoFuso(agoraDoServidor(), fuso), fuso };
+};
+
+/**
  * Guarda de fato REALIZADO: o dia operacional não pode ser posterior a hoje.
  * @param {{hoje: string, fuso: string}} referencia
  * @param {string} dia AAAA-MM-DD

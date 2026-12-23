@@ -13,6 +13,7 @@ import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { acaoNaoPermitida, carregarAutorizacao } from '../../shared/auth/autorizacaoTela.js';
 import { AppError } from '../../shared/errors/AppError.js';
+import { escaparCuringasLike } from '../../shared/prisma/textoIgual.js';
 import { emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
 import { registrarEvento, registrarEventoDeSistema } from '../auditoria/auditService.js';
 import { decodificarCursor, codificarCursor } from '../../shared/pagination/keysetCursor.js';
@@ -102,7 +103,7 @@ export const listar = async (contexto, filtro = {}) => {
     AND: [
       // Cadastro sem fazenda (da organização inteira) aparece em qualquer uma.
       ...(filtro.empresa_id ? [{ OR: [{ empresa_id: filtro.empresa_id }, { empresa_id: null }] }] : []),
-      ...(busca ? [{ nome: { contains: busca, mode: /** @type {const} */ ('insensitive') } }] : []),
+      ...(busca ? [{ nome: { contains: escaparCuringasLike(busca), mode: /** @type {const} */ ('insensitive') } }] : []),
     ],
   };
   const linhas = await db.itemLixeira.findMany({

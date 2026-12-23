@@ -1,14 +1,16 @@
 /**
  * ATIVIDADES-E2 — máquina e mão de obra no apontamento do processo.
  *
- * Máquina: a pessoa digita a leitura FINAL; a INICIAL, quando não é digitada, é a maior leitura do bem até a data do
- * apontamento (cadastro com data até o dia, abastecimentos confirmados e as finais das outras máquinas em vigor). Sem
- * nenhuma leitura até a data, a inicial é digitada. A final não passa da primeira leitura que vem depois da data; um
+ * Máquina: a pessoa digita a leitura FINAL; a INICIAL, quando não é digitada, é a maior leitura do bem antes do dia do
+ * apontamento (cadastro com data até o dia, abastecimentos, manutenções, diário e as finais das outras máquinas em
+ * vigor), ou o fim das horas já lançadas no próprio dia. Leitura solta do MESMO dia (abastecimento, manutenção) não é o
+ * começo das horas nem as barra: não se sabe o que veio primeiro. Sem nenhuma leitura, a inicial é digitada. A final não passa da primeira leitura que vem depois da data; um
  * uso acima do salto máximo do tipo do bem volta para a pessoa confirmar (`confirmar_salto`).
  *
  * D-PROD-560 — a hora da máquina não é obrigatória: sem a final, a linha é gravada SEM leituras (inicial, final e uso
  * nulos; a inicial que vier é ignorada), não entra na série do medidor e o custo dela é 0. Com a final, a inicial pode
- * ser digitada mesmo havendo leitura anterior, desde que não fique abaixo dela (`leitura_inicial_menor_que_anterior`).
+ * ser digitada mesmo havendo leitura anterior, desde que não fique abaixo dela nem repita horas já lançadas no dia
+ * (`leitura_inicial_menor_que_anterior`).
  *
  * Mão de obra: parceiro com o papel Funcionário, da fazenda do processo, em horas ou diárias.
  *
@@ -25,7 +27,7 @@ import { AppError, apontamentoMaquinaLeituraPosterior, processoAreaInvalido } fr
 import { dec } from '../financeiro/decimalFinanceiro.js';
 import { PAPEL_FUNCIONARIO, lerPapeis } from '../fornecedores/fornecedorDominio.js';
 import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
-import { ehContador, maiorPonto, menorPonto, pisoOperacional, pontoDoCadastro, pontosVizinhos } from '../patrimonio/abastecimentoMedidor.js';
+import { ehContador, maiorPonto, menorPonto, pisoOperacional, pontoDoCadastro, pontosVizinhos, trechosDoDia } from '../patrimonio/abastecimentoMedidor.js';
 import { paginacaoOpcoes, paginarPorNome } from '../patrimonio/patrimonioComum.js';
 import { bancoTemSemAreas } from './semAreasBanco.js';
 import { camposNovosDasMaquinas, camposNovosDoItem } from './operadorLancamento.js';
@@ -101,16 +103,26 @@ export const maoDeObraPedida = (etapa, entrada) => {
 // ─── a série do medidor ──────────────────────────────────────────────────────
 
 /**
- * As leituras em volta de `dia` para o bem: a anterior (inicial automática) e a posterior (o teto da final), com o
- * cadastro do bem. `excetoLinhas`: linhas de máquina fora da conta (as que a edição vai trocar).
+ * As leituras em volta de `dia` para o bem, com o cadastro: a `anterior` (inicial automática), a `posterior` (o teto da
+ * final), o `limite` (a maior de antes do dia: a inicial digitada não fica abaixo) e os `trechos` já lançados no dia.
+ * `excetoLinhas`: linhas de máquina fora da conta (as que a edição vai trocar).
  * @param {any} db @param {string} cli @param {Record<string, any>} bem @param {string} dia @param {string[]} [excetoLinhas]
  */
 export const leiturasDoDia = async (db, cli, bem, dia, excetoLinhas = []) => {
-  if (!ehContador(bem.medidor_tipo)) return { anterior: null, posterior: null };
+  if (!ehContador(bem.medidor_tipo)) return { anterior: null, posterior: null, limite: null, trechos: [] };
   const cadastro = pontoDoCadastro(bem);
-  const vizinhos = await pontosVizinhos(db, cli, bem.id, bem.medidor_tipo, dia, { excetoLinhas });
+  const vespera = new Date(new Date(`${dia}T00:00:00.000Z`).getTime() - 86_400_000).toISOString().slice(0, 10);
+  const [antes, vizinhos, trechos] = await Promise.all([
+    pontosVizinhos(db, cli, bem.id, bem.medidor_tipo, vespera, { excetoLinhas }),
+    pontosVizinhos(db, cli, bem.id, bem.medidor_tipo, dia, { excetoLinhas }),
+    trechosDoDia(db, cli, bem.id, bem.medidor_tipo, dia, { excetoLinhas }),
+  ]);
+  const limite = maiorPonto(cadastro && cadastro.data <= dia ? cadastro : null, antes.anterior);
   return {
-    anterior: maiorPonto(cadastro && cadastro.data <= dia ? cadastro : null, vizinhos.anterior),
+    limite,
+    trechos,
+    // Só com leitura solta no próprio dia, é ela (não há outra).
+    anterior: trechos.reduce((maior, t) => maiorPonto(maior, t.ponto), limite) ?? vizinhos.anterior,
     posterior: menorPonto(cadastro && cadastro.data > dia ? cadastro : null, vizinhos.posterior),
   };
 };
@@ -176,20 +188,24 @@ export const prepararMaquinas = async (tx, cli, processo, etapa, dia, novas, exc
       continue;
     }
 
-    const { anterior, posterior } = await leiturasDoDia(tx, cli, bem, dia, excetoLinhas);
+    const { anterior, posterior, limite, trechos } = await leiturasDoDia(tx, cli, bem, dia, excetoLinhas);
+    const final = dec(m.leitura_final);
     let inicial;
     if (m.leitura_inicial !== null) {
-      // D-PROD-560: a inicial digitada vale mesmo com leitura anterior, desde que não fique abaixo dela.
+      // D-PROD-560: a inicial digitada vale mesmo com leitura anterior, desde que não fique abaixo da de antes do dia nem
+      // repita horas já lançadas nele.
       inicial = dec(m.leitura_inicial);
-      if (anterior && inicial.lt(dec(anterior.leitura))) {
-        throw processoAreaInvalido('leitura_inicial_menor_que_anterior', { ...aqui, leitura_anterior: anterior.leitura, data_anterior: anterior.data, origem_anterior: anterior.origem });
+      const comeco = inicial;
+      const repetido = trechos.find((t) => comeco.lt(dec(t.ponto.leitura)) && (t.inicial === null || final.gt(dec(t.inicial))));
+      const barra = limite && inicial.lt(dec(limite.leitura)) ? limite : repetido?.ponto;
+      if (barra) {
+        throw processoAreaInvalido('leitura_inicial_menor_que_anterior', { ...aqui, leitura_anterior: barra.leitura, data_anterior: barra.data, origem_anterior: barra.origem });
       }
     } else if (anterior) {
       inicial = dec(anterior.leitura);
     } else {
       throw processoAreaInvalido('leitura_inicial_obrigatoria', aqui);
     }
-    const final = dec(m.leitura_final);
     if (!final.gt(inicial)) throw processoAreaInvalido('leitura_final_invalida', { ...aqui, leitura_inicial: inicial.toFixed(CASAS) });
     if (posterior && final.gt(dec(posterior.leitura))) {
       throw processoAreaInvalido('leitura_passa_posterior', {

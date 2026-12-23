@@ -241,6 +241,7 @@ function JanelaDaFaixa({ open, onOpenChange, trigger, rotulo, children }) {
           sideOffset={6}
           collisionPadding={8}
           aria-label={rotulo}
+          data-permissao-explicita=""
           className="mk-sel-pop b1-lista-pop b1-fr-pop"
           onOpenAutoFocus={(e) => {
             // Foco no campo de pesquisa quando houver; senão fica no botão (não rola a lista).
@@ -1424,7 +1425,7 @@ export default function FiltrosRapidos({
       });
     }
     folhaCelular = (
-      <MobileSheet open onClose={aoFechar} label={titulo} title={titulo} aside={aside} headerAction={acao} headerStart={inicio} className="mk-base1-sheet" role="dialog">
+      <MobileSheet open onClose={aoFechar} label={titulo} title={titulo} aside={aside} headerAction={acao} headerStart={inicio} permissaoExplicita className="mk-base1-sheet" role="dialog">
         <div className="b1-lista-pop b1-fr-sheet">{corpo}</div>
       </MobileSheet>
     );
@@ -1435,7 +1436,7 @@ export default function FiltrosRapidos({
     {folhaCelular}
     {celular && listaNoSistema ? <ListaDoFiltroNoSistema pedido={listaNoSistema} onFechar={() => setListaNoSistema(null)} /> : null}
     {createPortal(
-    <div className="b1-fr no-print" data-testid="b1-filtros-rapidos">
+    <div data-permissao-explicita="" className="b1-fr no-print" data-testid="b1-filtros-rapidos">
       {celular ? (
         <div className="b1-fr__faixa b1-fr__faixa--cel">
           <button

@@ -20,6 +20,7 @@
 
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
+import { exigirVersaoEsperada, separarVersaoEsperada } from '../../shared/sincronizacao/versaoDoRegistro.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { reservarNumero, ESCOPO_TENANT } from '../sequencias/entidadeCodigoService.js';
 import { MENSAGEM_CONFLITO_SEM_CHAVE, TRANSACAO_CURTA, emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
@@ -579,9 +580,28 @@ const criarComId = async (contexto, auth, entrada, idDoAparelho) => {
   return criado;
 };
 
+/** Casas das colunas Decimal do produto que não têm 4. */
+const ESCALAS_DO_PRODUTO = Object.freeze({ percentual_consumo_pv: 6, consumo_minimo_pv: 6, consumo_maximo_pv: 6 });
+
+/**
+ * Alguém editou o CADASTRO depois da versão que a pessoa viu? Cada movimento de estoque também muda o `updatedAt` do
+ * produto, e isso não é conflito: só conta a edição do cadastro, que deixa na auditoria a versão que gravou.
+ * @param {any} tx @param {string} clienteId @param {string} id @param {string} versaoEsperada
+ */
+const cadastroEditadoDepois = async (tx, clienteId, id, versaoEsperada) => {
+  const ultima = await tx.auditLog.findFirst({
+    where: { cliente_id: clienteId, entidade: 'Produto', entidade_id: id, acao: 'update' },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    select: { dados_novos: true },
+  });
+  const gravada = Date.parse(String(/** @type {any} */ (ultima?.dados_novos)?.updated_date ?? ''));
+  return Number.isFinite(gravada) && gravada > Date.parse(versaoEsperada);
+};
+
 /** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id @param {Record<string, unknown>} entrada */
 export const atualizar = async (contexto, id, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
+  const { versaoEsperada } = separarVersaoEsperada(entrada);
 
   // D-PROD-155 (§8.4): a linha do Produto pode estar em FOR UPDATE por uma
   // confirmação/cancelamento/suplementação: espera em vez de estourar os 5 s
@@ -644,6 +664,9 @@ export const atualizar = async (contexto, id, entrada) => {
       throw new AppError('CONCURRENCY_CONFLICT', 'a unidade de estoque ou a fazenda do produto mudou durante a gravação; recarregue e tente de novo; nada foi gravado', {
         details: { id },
       });
+    }
+    if (versaoEsperada && (await cadastroEditadoDepois(tx, auth.clienteId, id, versaoEsperada))) {
+      await exigirVersaoEsperada(tx, { clienteId: auth.clienteId, entidade: 'Produto', registro: anterior, versaoEsperada, rotulo: 'o produto', pedido: campos, escalas: ESCALAS_DO_PRODUTO });
     }
     exigirEstoqueIgualAoAtual(entrada, anterior);
     if (trocaLote) {

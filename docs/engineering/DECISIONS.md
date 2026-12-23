@@ -17622,3 +17622,73 @@ Sem migração.
 - **Decisão, o que cabe:** a resposta que ensina a IA nunca é cortada no meio. Passando do tamanho, sai primeiro o exemplo; por último, cada campo vira uma linha, e a IA é avisada de onde ver o resto.
 - **Assinatura:** quem assina faz isso na tela; a conversa não assina por ninguém.
 - **R10:** nada muda em quem pode.
+
+## D-PROD-822 — Estoque e pecuária: nome novo chega a quem usa, e o servidor recusa o que não combina
+
+- **Data:** 2026-12-23. **Origem:** revisão do sistema (itens A-09, A-12 a A-15, B-05, B-08 a B-21, E-10).
+- **Renomear:** categoria, marca e unidade levam o nome novo aos produtos, às conversões, às linhas de documento e às peças e insumos já lançados (atividade, diário e manutenção). Cada produto que muda ganha a linha da trilha, e a ficha aberta antes da troca é recusada com "foi alterado", em vez de devolver o nome antigo. O que ainda está na fila do aparelho ou na lixeira com a sigla antiga é recusado com o motivo, e a pessoa corrige a unidade. Se outra categoria tem o mesmo nome antigo, os produtos ficam como estão. KG, L e SACO em uso não mudam de nome (`UNIDADE_MEDIDA_RENAME_BLOCKED`). Movimento gravado guarda o nome da época na conta, e a lista mostra o nome de hoje do depósito.
+- **Categoria de manejo com animais** não muda de sexo nem de faixa (`CATEGORIA_MANEJO_COM_ANIMAIS`): mudaria o gado de grupo sem ninguém ter feito manejo. O nome muda, e vai para os animais e as entradas.
+- **Entrada de animais** recusa categoria de outra fazenda e pasto inativo. Categoria inativa continua aceita, por causa do que está guardado no aparelho.
+- **Cocho:** pesagem e troca de nome do lote não prendem mais o lançamento errado. A sobra não passa do que havia, quando essa quantidade é conhecida. Leitura feita no dia do abastecimento não entra na conta do aparelho, igual ao servidor: só pela data não dá para saber qual veio antes. Fecha o ponto aberto do D-PROD-441.
+- **Bebedouro:** um serviço concluído depois, do mesmo assunto, encerra o vazamento ou a emergência. Valor negativo e data futura são recusados.
+- **Ligações:** cocho, depósito e bebedouro só se ligam a cadastro do mesmo cliente e da mesma fazenda. O que já estava gravado continua aceito na edição.
+- **Reversão:** reverter o commit.
+
+## D-PROD-823 — Atividades e máquinas: corrigir registro antigo só confere o que mudou
+
+- **Data:** 2026-12-23. **Origem:** revisão do sistema (itens C-07 a C-11, C-13 a C-15, C-17, C-19 a C-24).
+- **Corrigir registro antigo:** funcionário ou oficina inativada, plano desligado e atividade excluída não travam mais a correção do que já existia. Trocar para um inativo continua recusado.
+- **Deslocamento** pode passar da meia-noite. Os outros registros do diário continuam no mesmo dia.
+- **Horas da máquina (muda D-PROD-560 e 561):** a leitura solta do mesmo dia, de abastecimento ou manutenção, não corta o trabalho que começou antes. Contam o cadastro, as leituras dos dias anteriores e os trechos já lançados no dia.
+- **Plano de manutenção:** leitura apagada ou manutenção excluída deixa de valer. A leitura que a pessoa corrigiu no plano não é derrubada.
+- **Data da atividade** não passa do primeiro registro do diário, do primeiro abastecimento nem da conclusão.
+- **Uma conta só** para prazo e atraso, no pasto e no Planejamento (`andamentoDoProcesso`). Listas de escolha seguem todas as páginas (`src/lib/todasAsPaginas.js`).
+- **Reversão:** reverter o commit.
+
+## D-PROD-824 — Cadastros sem internet e edição de duas pessoas
+
+- **Data:** 2026-12-23. **Origem:** revisão do sistema (itens D-06, D-08 a D-11).
+- **Cadastro recusado** continua na lista e em Sincronização: editar corrige e reenvia, excluir tira da fila. Antes, com internet, os dois davam "não encontrado". Escondê-lo deixaria a pessoa sem onde corrigir.
+- **Duas pessoas no mesmo registro:** produto, setor, marca, local, unidade e bebedouro mandam a versão que a pessoa abriu, e a segunda é avisada. App antigo, sem versão, continua aceito. No produto, movimento de estoque não conta como conflito.
+- **Banco do navegador** que cai em segundo plano se reabre e repete a operação uma vez.
+- **Saldo do depósito** é relido depois de manutenção, atividade, diário e abastecimento.
+- **Reversão:** reverter o commit.
+
+## D-PROD-825 — Permissões: a tela diz e faz o que o servidor confere
+
+- **Data:** 2026-12-23. **Origem:** revisão do sistema (itens E-04 a E-09, E-11 a E-13, F-12, F-13, G-08, G-15, G-16).
+- **Menu Lixeira, Salvar, menus da linha e janelas** seguem a mesma regra do servidor. Quem só vê usa filtro, pesquisa e colunas.
+- **Excluir pasto ou linha** pede a permissão de excluir. Pasto com gado não sai do ar, nem inativado.
+- **Novo** para quem já tem permissão abre a que existe. Conta sem permissão aparece como "Sem acesso".
+- **Permissão antiga com o login em outra caixa** é a mesma da pessoa: salvar atualiza a mesma linha, e remover apaga todas as linhas daquele login.
+- **Lixeira:** restaurar não deixa duas estações no mesmo período nem dois bebedouros no mesmo ponto.
+- **Reversão:** reverter o commit.
+
+## D-PROD-826 — Mapa Geral: dias, peso e cor vêm da mesma conta do servidor
+
+- **Data:** 2026-12-23. **Origem:** revisão do sistema (itens F-02 a F-11, F-14 a F-20, G-11).
+- **Situação do pasto:** ocupação e descanso vêm do servidor. A conta feita no aparelho com as 500 últimas movimentações saiu.
+- **Última pesagem** acompanha o gado de pasto em pasto (`sem_pesar_desde`, campo novo de `GET /rebanho/posicoes`). Grupos que se juntam ficam com a data da maior parte.
+- **Peso médio** conta só quem tem peso. Gado sem peso sai na cor de "sem dado", e fica fora do filtro de peso.
+- **Área dentro de área:** ponto, tarefa e lote arrastado caem na menor.
+- **Prazo 0 e estoque mínimo 0** são valores, não falta de valor.
+- **Reversão:** reverter o commit.
+
+## D-PROD-827 — Cadastros e listas: o que o filtro mostra é o que vale
+
+- **Data:** 2026-12-23. **Origem:** revisão do sistema (itens G-01 a G-07, G-09, G-17 a G-24, G-26 a G-32).
+- **Listas:** exportar, imprimir, excluir em lote, ‹ › e o rodapé usam o que o filtro mostra, e voltar do registro mantém filtro e ordem. Com filtro ou ordem, a lista carrega o resto até 2.000 linhas; passando disso, avisa.
+- **Sair de um registro mexido** pelo menu, ‹, gesto ou voltar do Android pergunta antes. O ✕ Descartar continua direto.
+- **Cancelar** volta ao gravado, e trocar de fazenda fecha o registro da anterior.
+- **Empresa:** Salvar grava primeiro o fuso trocado e depois o resto. Se o fuso não gravar, nada é salvo.
+- **Leitura que falha** diz que falhou, em vez de mostrar zero ou lista vazia.
+- **Páginas legais** continuam só em português: texto jurídico traduzido precisa de revisão.
+- **Reversão:** reverter o commit.
+
+## D-PROD-828 — O total digitado da linha vale ao centavo no Financeiro
+
+- **Data:** 2026-12-23. **Origem:** revisão do sistema (item A-08); completa o D-PROD-551 e o 552, que resolveram só o Estoque.
+- **O que havia:** o Financeiro guarda o valor unitário com 6 casas e refazia o total. Uma nota de 100.000 kg a R$ 77.777,77 virava conta de R$ 77.777,80, e as parcelas da nota eram recusadas.
+- **Decisão:** a linha leva também o total (`valor_total`, opcional) quando ele não sai do unitário. O servidor usa esse total na conta, nos títulos e no custo do estoque, se a diferença couber no arredondamento da 6ª casa. Fora disso recusa (`total_do_item_nao_confere`): a linha diria um preço e cobraria outro.
+- **Sem mudança no banco:** a coluna do total da linha já existia. App antigo não manda o campo e continua como antes. Documento já gravado não muda.
+- **Reversão:** reverter o commit.

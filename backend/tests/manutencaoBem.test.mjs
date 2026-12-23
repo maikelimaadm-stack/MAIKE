@@ -238,6 +238,24 @@ describe('Manutenção do bem — tenancy e antes da migration', () => {
     assert.deepEqual([c2.leitura, c2.medidor_tipo, c2.medidor_unidade], ['1150.0000', 'ODOMETRO', 'km']);
   });
 
+  test('plano desligado ou oficina inativada depois: corrige o resto; escolher um desses de novo segue recusado', async () => {
+    const x = await cenario();
+    const criarPlano = (nome) => x.ok(x.req('POST', URL_P, { empresa_id: x.e.id, bem_id: x.trator.id, nome, intervalo_dias: 90 }), 201);
+    const plano = await criarPlano('Óleo');
+    const outro = await criarPlano('Filtro');
+    const m = await x.ok(x.req('POST', URL_M, x.corpoM({ tipo: 'PREVENTIVA', plano_id: plano.id, oficina_id: x.oficina.id })), 201);
+    for (const p of [plano, outro]) await x.ok(x.req('DELETE', `${URL_P}/${p.id}`));
+    const outra = await prisma().fornecedor.create({ data: { cliente_id: x.c, empresa_id: x.e.id, numero_cadastro: `P-${++seq}`, tipo_pessoa: 'Física', nome: 'Oficina velha', tipos: ['fornecedor'], ativo: false } });
+    await prisma().fornecedor.update({ where: { id: x.oficina.id }, data: { ativo: false } });
+    // A tela reenvia o plano e a oficina junto.
+    const c = await x.ok(x.req('PATCH', `${URL_M}/${m.id}`, { descricao: 'Troca de óleo', plano_id: plano.id, oficina_id: x.oficina.id }));
+    assert.deepEqual([c.descricao, c.plano_id, c.oficina_id], ['Troca de óleo', plano.id, x.oficina.id]);
+    const trocaPlano = await x.req('PATCH', `${URL_M}/${m.id}`, { plano_id: outro.id });
+    assert.deepEqual([trocaPlano.statusCode, razao(trocaPlano)], [422, 'plano_invalido']);
+    const trocaOficina = await x.req('PATCH', `${URL_M}/${m.id}`, { oficina_id: outra.id });
+    assert.deepEqual([trocaOficina.statusCode, razao(trocaOficina)], [422, 'oficina_inativa']);
+  });
+
   test('outra conta não lê, não corrige, não conclui e não exclui; não lança no bem de outra conta', async () => {
     const x = await cenario();
     const m = await x.ok(x.req('POST', URL_M, x.corpoM({ itens: [{ produto_id: x.filtro.id, local_estoque_id: x.galpao.id, quantidade: '1', unidade: 'UN' }] })), 201);
@@ -466,6 +484,24 @@ describe('INT-11 (D-PROD-703) — excluída a única manutenção do plano, ele 
     assert.deepEqual(await guardada(p), ['950.0000', '2027-01-10']);
     await x.ok(x.req('DELETE', `${URL_M}/${m.id}`));
     assert.deepEqual(base(await planoDe(x)), ['950.0000', '2027-01-10']);
+  });
+
+  test('apagada a leitura (ou excluída a manutenção que a tinha), o plano volta à última leitura que ainda vale', async () => {
+    const x = await cenario();
+    const p = await criar(x);
+    const a = await cumprir(x, p, '1100', '2027-06-01');
+    await cumprir(x, p, null, '2027-06-05');
+    assert.deepEqual(base(await planoDe(x)), ['1100.0000', '2027-06-05'], 'a mais recente sem leitura não apaga a anterior');
+    const c = await cumprir(x, p, '10500', '2027-06-10');
+    assert.equal((await planoDe(x)).ultima_leitura, '10500.0000');
+    await x.ok(x.req('PATCH', `${URL_M}/${c.id}`, { leitura: null }));
+    assert.deepEqual(base(await planoDe(x)), ['1100.0000', '2027-06-10'], 'leitura errada apagada');
+    await x.ok(x.req('DELETE', `${URL_M}/${a.id}`));
+    assert.deepEqual(base(await planoDe(x)), ['900.0000', '2027-06-10'], 'nenhuma com leitura: a base informada');
+    // A pessoa corrige a leitura do plano na mão: mexer numa manutenção sem leitura não a derruba.
+    await x.ok(x.req('PATCH', `${URL_P}/${p.id}`, { ultima_leitura: '1150' }));
+    await x.ok(x.req('PATCH', `${URL_M}/${c.id}`, { descricao: 'Óleo e filtro' }));
+    assert.deepEqual(base(await planoDe(x)), ['1150.0000', '2027-06-10']);
   });
 
   test('trocar a manutenção de plano devolve a base ao plano que ficou sem nenhuma', async () => {

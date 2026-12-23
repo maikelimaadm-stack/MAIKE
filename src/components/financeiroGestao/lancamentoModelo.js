@@ -139,6 +139,15 @@ const produtoDoCadastroGravado = (i, sigla) => ({
   unidades_conversao: i.unidade && i.unidade !== sigla && i.fator_kg != null ? [{ sigla: String(i.unidade), operacao: 'MULTIPLICA', fator: tt(i.fator_kg), ativa: true }] : [],
 });
 
+/** D-PROD-828: o total gravado da linha não é quantidade × unitário arredondado na moeda? @param {any} i item do detalhe @param {number} casas */
+const totalForaDoUnitario = (i, casas) => {
+  try {
+    return comparar(multiplicarArredondar(tt(i.quantidade), tt(i.valor_unitario), casas), tt(i.valor_total)) !== 0;
+  } catch {
+    return false; // detalhe sem um dos três (servidor antigo): o total segue calculado
+  }
+};
+
 /**
  * Formulário a partir do DETALHE do servidor (rascunho a editar ou consultar).
  * @param {any} d
@@ -169,8 +178,8 @@ export const formularioDoDetalhe = (d, ctx) => {
     unidade: i.unidade === 'SACO' || i.unidade === 'UN' || i.unidade === 'L' || ehSiglaDeConversao(i.unidade) ? i.unidade : 'KG',
     quantidade: numero(i.quantidade, 4),
     valor_unitario: numero(i.valor_unitario, 6),
-    valor_total: '',
-    origem_valor: 'unitario',
+    // D-PROD-828: o total que não sai de quantidade × unitário foi digitado, e volta como digitado.
+    ...(totalForaDoUnitario(i, ctx.casas) ? { valor_total: numero(i.valor_total, ctx.casas), origem_valor: 'total' } : { valor_total: '', origem_valor: 'unitario' }),
     desconto: ajusteParaCampo(i.desconto, ctx.locale, { casasMin: ctx.casas, casas: ctx.casas }),
     acrescimo: ajusteParaCampo(i.acrescimo, ctx.locale, { casasMin: ctx.casas, casas: ctx.casas }),
     lote: tt(i.lote_fabricante),
@@ -983,9 +992,15 @@ export const calcularResumo = (form, ctx) => {
     if (totalDigitado?.erro) e.valor_total = totalDigitado.erro;
     else if (vu.erro) e.valor_unitario = vu.erro;
     let subtotal = null;
+    let totalInformado = null;
     let kg = null;
     if (q.valor && vu.valor && !q.erro && !vu.erro) {
       subtotal = multiplicarArredondar(q.valor, vu.valor, casas);
+      // D-PROD-828: vale o total digitado; o unitário de 6 casas é só a aproximação dele.
+      if (totalDigitado?.valor && !totalDigitado.erro && comparar(totalDigitado.valor, subtotal) !== 0) {
+        subtotal = totalDigitado.valor;
+        totalInformado = totalDigitado.valor;
+      }
       if (!ehPositivo(subtotal)) e.subtotal = t("finance.subtotalZeroConfiraQuantidadeEValorUnitario", "Subtotal zero: confira quantidade e valor unitário");
     }
     if (mercadoria) {
@@ -1028,7 +1043,7 @@ export const calcularResumo = (form, ctx) => {
       ajustes[campo] = lido.ajuste;
     }
     for (const [campo, msg] of Object.entries(e)) erros[`itens.${i}.${campo}`] = msg;
-    return { subtotal, kg, quantidade: q.valor, valor_unitario: vu.valor, desconto: ajustes.desconto, acrescimo: ajustes.acrescimo, erros: e };
+    return { subtotal, kg, quantidade: q.valor, valor_unitario: vu.valor, valor_total: totalInformado, desconto: ajustes.desconto, acrescimo: ajustes.acrescimo, erros: e };
   });
   if (comProdutos && !form.itens.length) erros.itens = t("finance.incluaPeloMenosUmItem", "Inclua pelo menos um item");
   if (form.itens.length > MAX_ITENS) erros.itens = t("finance.noMaximoItens", "No máximo {{maximo}} itens", { maximo: MAX_ITENS });
@@ -1323,7 +1338,7 @@ export const montarDocumento = (form, resumo, { edicao = false } = {}) => {
     doc.itens = form.itens.map((/** @type {any} */ item, /** @type {number} */ i) => {
       const r = resumo.itens[i];
       /** @type {Record<string, unknown>} */
-      const linha = { tipo_item: item.tipo_item, unidade: item.tipo_item === 'SERVICO' ? 'UN' : item.unidade, quantidade: r.quantidade, valor_unitario: r.valor_unitario };
+      const linha = { tipo_item: item.tipo_item, unidade: item.tipo_item === 'SERVICO' ? 'UN' : item.unidade, quantidade: r.quantidade, valor_unitario: r.valor_unitario, ...(r.valor_total ? { valor_total: r.valor_total } : {}) };
       if (item.tipo_item === 'MERCADORIA') {
         linha.produto_id = item.produto?.id;
         linha.local_estoque_id = item.local?.id;

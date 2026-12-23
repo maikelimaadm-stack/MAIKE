@@ -259,6 +259,13 @@ describe("o detalhe da lançada", () => {
     expect(dados["Máquinas"]).toBe("TRATOR 1 + GRADE — JOÃO · GRADAGEM · 12,5 ha");
   });
 
+  it("o que a máquina fez vem na unidade da atividade, não sempre em ha", () => {
+    const maquinas = [{ bem_nome: "TRATOR 1", area_feita: "300" }, { bem_nome: "TRATOR 2", area_feita: "50" }];
+    render(<DetalheDaLancada item={{ origem: "avulsa", tipo_nome: "CERCA", area_id: "a1", area_nome: "P", data: "2026-12-05", quantidade: 350, medido_em: "METRO", produtos: [], maquinas, mao_de_obra: [] }} />);
+    const dt = Array.from(screen.getByTestId("atividade-lancada-detalhe").querySelectorAll("dt")).find((e) => e.textContent === "Máquinas");
+    expect(dt?.nextElementSibling?.textContent).toBe("TRATOR 1 — 300 m\nTRATOR 2 — 50 m");
+  });
+
   it("a máquina com a leitura final mostra as horas depois do que fez", () => {
     expect(textoDaMaquinaDaLancada({ bem_nome: "TRATOR 1", leitura_inicial: 100, leitura_final: 108, medidor_unidade: "h" })).toBe("TRATOR 1 — 100 → 108 h");
     expect(textoDaMaquinaDaLancada({ bem_nome: "TRATOR 1" })).toBe("TRATOR 1");

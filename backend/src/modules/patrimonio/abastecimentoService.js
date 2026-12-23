@@ -73,7 +73,7 @@ import {
   fingerprintDoCancelamento, normalizarCancelamento, normalizarConfirmacao, normalizarPrevia, paraAuditoria, planejarAbastecimento,
 } from './abastecimentoPlano.js';
 import { abastecimentoParecido, acharTanque, resolverVinculos, tanqueEscolhido, travarMaquinasServico } from './abastecimentoVinculos.js';
-import { servicoConcluidoEm } from '../processosArea/servicoComum.js';
+import { servicoConcluidoEm, servicoEmVigor } from '../processosArea/servicoComum.js';
 import { atualizarComVersao, comoData, diaDe, diaDoCorpo, listarKeyset, termoDeBusca, versaoConflito } from './patrimonioComum.js';
 import { UNIDADES_ABASTECIMENTO, UNIDADE_DO_MEDIDOR, unidadeEfetivaDoEstoque } from './patrimonioDominio.js';
 
@@ -786,13 +786,13 @@ export const cancelarAbastecimentoTravado = async (tx, contexto, { cli, empresaI
 const MENSAGEM_CONCLUIDA = 'a atividade deste abastecimento já foi concluída: ele não pode mais ser corrigido nem cancelado; nada foi alterado';
 /**
  * D-PROD-760 — trava a máquina da atividade do registro (antes da Empresa) e recusa quando a atividade já foi concluída:
- * o custo dela está fechado.
+ * o custo dela está fechado. A atividade excluída não prende o abastecimento.
  * @param {any} tx @param {string} cli @param {string} id @param {string|null} [outra] a atividade nova, na correção
  */
 export const travarAtividadeDoRegistro = async (tx, cli, id, outra = null) => {
   const r = await tx.abastecimentoBem.findFirst({ where: { cliente_id: cli, id }, select: { maquina_servico_id: true, servico_id: true } });
   await travarMaquinasServico(tx, cli, [r?.maquina_servico_id, outra]);
-  if (r?.servico_id && (await servicoConcluidoEm(tx, cli, r.servico_id))) {
+  if (r?.servico_id && (await servicoConcluidoEm(tx, cli, r.servico_id)) && (await servicoEmVigor(tx, cli, r.servico_id))) {
     throw new AppError('ABASTECIMENTO_CORRECAO_BLOQUEADA', MENSAGEM_CONCLUIDA, { details: { field: 'id', reason: 'atividade_concluida' } });
   }
 };

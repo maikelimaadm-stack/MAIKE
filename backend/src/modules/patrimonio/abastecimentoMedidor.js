@@ -308,6 +308,29 @@ export const pontosVizinhos = async (db, clienteId, bemId, medidorTipo, dia, { e
 };
 
 /**
+ * Os trechos de horas (ou km) já lançados NO dia: as máquinas de apontamento e o diário, em vigor. É o que uma máquina
+ * lançada no mesmo dia não pode repetir. O diário só com a leitura final não diz onde começou: `inicial` nula.
+ * @param {any} db @param {string} clienteId @param {string} bemId @param {string} medidorTipo @param {string} dia AAAA-MM-DD
+ * @param {{ excetoLinhas?: string[] }} [opcoes]
+ * @returns {Promise<Array<{ inicial: string|null, ponto: any }>>} `ponto`: a leitura final do trecho
+ */
+export const trechosDoDia = async (db, clienteId, bemId, medidorTipo, dia, { excetoLinhas = [] } = {}) => {
+  if (!ehContador(medidorTipo)) return [];
+  const data = { equals: comoData(dia) };
+  const [linhas, registros] = await Promise.all([
+    db.apontamentoAtividadeMaquina.findMany({ where: ondeLinhasEmVigor(clienteId, bemId, medidorTipo, { exceto: excetoLinhas, data }), select: SELECAO_LINHA }),
+    db.diarioMaquina
+      ? db.diarioMaquina.findMany({ where: ondeDiarioComLeitura(clienteId, bemId, medidorTipo, 'horimetro_final', { data, semExcluidos: await bancoTemManutencao(db) }), select: SELECAO_DIARIO })
+      : [],
+  ]);
+  const inicio = (/** @type {any} */ v) => (v === null || v === undefined ? null : dec(v).toFixed(CASAS_LEITURA));
+  return [
+    ...linhas.map((/** @type {any} */ l) => ({ inicial: inicio(l.leitura_inicial), ponto: pontoDaLinhaMaquina(l, 'leitura_final') })),
+    ...registros.map((/** @type {any} */ d) => ({ inicial: inicio(d.horimetro_inicial), ponto: pontoDoDiario(d, 'horimetro_final') })),
+  ];
+};
+
+/**
  * Leitura VIGENTE = maior entre cadastro e operacional por (leitura, data);
  * empate total → ABASTECIMENTO. Pura.
  * @param {any} cadastro ponto|null @param {any} operacional ponto|null

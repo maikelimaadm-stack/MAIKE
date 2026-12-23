@@ -13,6 +13,7 @@ import { avisar, confirmar } from "@/lib/maikeConfirmar";
 import { notifyError, notifySuccess, notifyWarning } from "@/lib/maikeNotify";
 import { NA_LIXEIRA, RESTAURADOS, listarLixeiraPagina, restaurarDaLixeira } from "@/services/lixeiraService";
 import { t } from "@/lib/i18n";
+import AreaPermissaoExplicita from "@/components/common/PermissaoExplicita";
 
 /** @typedef {import('@/apis/lixeira').ItemDaLixeira} Item */
 
@@ -162,7 +163,7 @@ export default function LixeiraTela({ empresaId }) {
 
   return (
     // Os botões seguem a resposta do servidor; a heurística de texto do Layout não se aplica.
-    <div data-permissao-explicita="" className="contents">
+    <AreaPermissaoExplicita>
       <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
         <CadastroBase1Screen
           permissaoExplicita
@@ -213,6 +214,6 @@ export default function LixeiraTela({ empresaId }) {
           }
         />
       </FiltrosDaTelaContext.Provider>
-    </div>
+    </AreaPermissaoExplicita>
   );
 }

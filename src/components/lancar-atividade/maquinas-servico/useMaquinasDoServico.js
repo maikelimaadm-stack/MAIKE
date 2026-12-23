@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { notifyError, notifySuccess } from "@/lib/maikeNotify";
+import { invalidarEstoque } from "@/lib/invalidarEstoque";
 import { RAIZ_ATIVIDADES, comoLista } from "@/components/lancar-atividade/chavesDasAtividades";
 import {
   concluirServico,
@@ -108,6 +109,7 @@ export function useMaquinasDoServico(fazenda) {
     onSuccess: (resposta, dados) => {
       reler();
       if (avisarGuardado(resposta)) return;
+      void invalidarEstoque(queryClient, fazenda);
       notifySuccess(t("common.sucesso", "Sucesso"), MENSAGEM_DO_REGISTRO[/** @type {keyof typeof MENSAGEM_DO_REGISTRO} */ (dados?.tipo)] || t("machinery.diaDaMaquinaGravado", "Dia da máquina gravado."));
     },
   });
@@ -139,14 +141,16 @@ export function useMaquinasDoServico(fazenda) {
     mutationFn: (vars) => corrigirRegistroDoDiario(vars.id, vars.campos, { operationId: `corrigir-${novoOperationIdDoDiario()}`, confirmarSalto: vars.confirmarSalto }),
     onSuccess: () => {
       reler();
+      void invalidarEstoque(queryClient, fazenda);
       notifySuccess(t("common.sucesso", "Sucesso"), t("machinery.registroCorrigido", "Registro corrigido."));
     },
   });
   const excluirRegistro = useMutation({
     /** @param {string} id */
     mutationFn: (id) => (soNoAparelho(id) ? excluirDoAparelho(id) : excluirRegistroDoDiario(id)),
-    onSuccess: () => {
+    onSuccess: (_resposta, id) => {
       reler();
+      if (!soNoAparelho(id)) void invalidarEstoque(queryClient, fazenda);
       notifySuccess(t("common.sucesso", "Sucesso"), t("machinery.registroExcluido", "Registro excluído."));
     },
   });

@@ -14,6 +14,7 @@ import { usaSQLite } from '@/lib/armazenamento/plataforma';
 import { armazenamentoPronto } from '@/lib/armazenamento/armazenamentoPronto';
 import { eLojaDeCopia } from '@/lib/armazenamento/definicoesDasLojas';
 import { abrirNaVersaoQueEstiver } from '@/lib/armazenamento/indexedDBNaVersaoQueEstiver';
+import { criarLigacaoComBanco } from '@/lib/armazenamento/ligacaoComBanco';
 import * as lojaSQLite from '@/lib/armazenamento/lojaGenerica';
 
 const DB_NAME = 'pesagens_offline_db';
@@ -36,9 +37,6 @@ const STORES = {
   PENDING_TAREFAS: 'pending_tarefas',
   PENDING_TAREFA_IMAGES: 'pending_tarefa_images',
 };
-
-/** @type {Promise<IDBDatabase>|null} */
-let abrindo = null;
 
 /**
  * Esta loja, nesta abertura do app, fica no SQLite? Só no app que passou para o SQLite, e nunca as cópias do servidor
@@ -188,40 +186,40 @@ const criarLojas = (database) => {
   }
 };
 
-export const initDB = () => {
-  if (!abrindo) {
-    abrindo = abrirNaVersaoQueEstiver({
-      fabrica: indexedDB,
-      nome: DB_NAME,
-      versaoMinima: DB_VERSION,
-      lojas: Object.values(STORES),
-      criarLojas,
-    }).then(
-      (database) => {
-        // Outra conexão pediu troca de versão (outra aba, um pacote do app mais novo): fecha e abre de novo na próxima.
-        database.onversionchange = () => {
-          database.close();
-          abrindo = null;
-        };
-        return database;
-      },
-      (erro) => {
-        console.error('Erro ao abrir IndexedDB:', erro);
-        abrindo = null;
-        throw erro;
-      },
-    );
-  }
-  return abrindo;
-};
+const ligacao = criarLigacaoComBanco(() =>
+  abrirNaVersaoQueEstiver({
+    fabrica: indexedDB,
+    nome: DB_NAME,
+    versaoMinima: DB_VERSION,
+    lojas: Object.values(STORES),
+    criarLojas,
+  }).catch((erro) => {
+    console.error('Erro ao abrir IndexedDB:', erro);
+    throw erro;
+  }),
+);
+
+export const initDB = () => ligacao.abrir();
+
+/**
+ * Uma operação numa loja do IndexedDB (a ligação que caiu se refaz sozinha: `criarLigacaoComBanco`).
+ * @param {string} storeName @param {'readonly'|'readwrite'} modo
+ * @param {(store: IDBObjectStore, resolve: (v?: any) => void, reject: (e: any) => void) => void} operar
+ */
+const naLoja = (storeName, modo, operar) =>
+  ligacao.comTransacao(
+    storeName,
+    modo,
+    (tx) => new Promise((resolve, reject) => operar(tx.objectStore(storeName), resolve, reject)),
+    () => {
+      throw new Error('banco do aparelho indisponível');
+    },
+  );
 
 // Funções genéricas CRUD
 export const addItem = async (storeName, item) => {
   if (await noSQLite(storeName)) return gravandoNoSQLite(storeName, () => lojaSQLite.adicionar(DB_NAME, storeName, item));
-  const database = await initDB();
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction(storeName, 'readwrite');
-    const store = transaction.objectStore(storeName);
+  return naLoja(storeName, 'readwrite', (store, resolve, reject) => {
     const request = store.add(item);
 
     request.onsuccess = () => resolve(request.result);
@@ -231,10 +229,7 @@ export const addItem = async (storeName, item) => {
 
 export const putItem = async (storeName, item) => {
   if (await noSQLite(storeName)) return gravandoNoSQLite(storeName, () => lojaSQLite.gravar(DB_NAME, storeName, item));
-  const database = await initDB();
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction(storeName, 'readwrite');
-    const store = transaction.objectStore(storeName);
+  return naLoja(storeName, 'readwrite', (store, resolve, reject) => {
     const request = store.put(item);
 
     request.onsuccess = () => resolve(request.result);
@@ -244,10 +239,7 @@ export const putItem = async (storeName, item) => {
 
 export const getItem = async (storeName, key) => {
   if (await noSQLite(storeName)) return lojaSQLite.ler(DB_NAME, storeName, key);
-  const database = await initDB();
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction(storeName, 'readonly');
-    const store = transaction.objectStore(storeName);
+  return naLoja(storeName, 'readonly', (store, resolve, reject) => {
     const request = store.get(key);
 
     request.onsuccess = () => resolve(request.result);
@@ -257,10 +249,7 @@ export const getItem = async (storeName, key) => {
 
 export const getAllItems = async (storeName) => {
   if (await noSQLite(storeName)) return storeName === STORES.ENTITY_QUEUE ? lerFilaAntiga() : lojaSQLite.lerTodos(DB_NAME, storeName);
-  const database = await initDB();
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction(storeName, 'readonly');
-    const store = transaction.objectStore(storeName);
+  return naLoja(storeName, 'readonly', (store, resolve, reject) => {
     const request = store.getAll();
 
     request.onsuccess = () => resolve(request.result || []);
@@ -270,10 +259,7 @@ export const getAllItems = async (storeName) => {
 
 export const getItemsByIndex = async (storeName, indexName, value) => {
   if (await noSQLite(storeName)) return lojaSQLite.lerPorIndice(DB_NAME, storeName, indexName, value);
-  const database = await initDB();
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction(storeName, 'readonly');
-    const store = transaction.objectStore(storeName);
+  return naLoja(storeName, 'readonly', (store, resolve, reject) => {
     const index = store.index(indexName);
     const request = index.getAll(value);
 
@@ -287,10 +273,7 @@ export const deleteItem = async (storeName, key) => {
     await gravandoNoSQLite(storeName, () => lojaSQLite.apagar(DB_NAME, storeName, key));
     return;
   }
-  const database = await initDB();
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction(storeName, 'readwrite');
-    const store = transaction.objectStore(storeName);
+  return naLoja(storeName, 'readwrite', (store, resolve, reject) => {
     const request = store.delete(key);
 
     request.onsuccess = () => resolve();
@@ -303,10 +286,7 @@ export const clearStore = async (storeName) => {
     await gravandoNoSQLite(storeName, () => lojaSQLite.limpar(DB_NAME, storeName));
     return;
   }
-  const database = await initDB();
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction(storeName, 'readwrite');
-    const store = transaction.objectStore(storeName);
+  return naLoja(storeName, 'readwrite', (store, resolve, reject) => {
     const request = store.clear();
 
     request.onsuccess = () => resolve();
@@ -316,11 +296,7 @@ export const clearStore = async (storeName) => {
 
 export const bulkPut = async (storeName, items) => {
   if (await noSQLite(storeName)) return gravandoNoSQLite(storeName, () => lojaSQLite.gravarVarios(DB_NAME, storeName, items));
-  const database = await initDB();
-  return new Promise((resolve, reject) => {
-    const transaction = database.transaction(storeName, 'readwrite');
-    const store = transaction.objectStore(storeName);
-
+  return naLoja(storeName, 'readwrite', (store, resolve, reject) => {
     let completed = 0;
     let errors = [];
 

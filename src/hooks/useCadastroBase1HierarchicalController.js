@@ -1,7 +1,9 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { naOrdemDaLista, todasCasam } from "@/components/cadastro/base1/ordemDaListaBase1";
+import { todasCasam } from "@/components/cadastro/base1/ordemDaListaBase1";
 import { useCadastroListaChromeState } from "@/hooks/useCadastroListaChromeState";
 import { useCadastroCardsPrefs } from "@/hooks/useCadastroCardsPrefs";
+import { useFecharNaTrocaDeEmpresa } from "@/hooks/useFecharNaTrocaDeEmpresa";
+import { useOrdemDaLista } from "@/hooks/useOrdemDaLista";
 import { useCadastroBase1FullList } from "@/hooks/useCadastroBase1FullList";
 import { clearCadastroListaFiltersAndSearch } from "@/lib/cadastroListaClearFilters";
 import { prepareCadastroDuplicate } from "@/components/cadastro/base1/cadastroDuplicateHelpers";
@@ -39,7 +41,8 @@ import { exportCadastroCsv } from "@/components/cadastro/base1/cadastroExportCsv
  *   onSubmitRecord: (data: object, editingItem: T|null) => void,
  *   onRequestDeleteMutation: (ids: string[]) => void,
  *   onRevealRowId?: (id: string|null) => void,
- * }} config
+ *   empresaId?: string|null,
+ * }} config `empresaId`: na lista que é de uma empresa, trocar a empresa fecha o registro aberto (D-PROD-647)
  */
 export function useCadastroBase1HierarchicalController(config) {
   const [showForm, setShowForm] = useState(false);
@@ -79,17 +82,11 @@ export function useCadastroBase1HierarchicalController(config) {
   // Linhas da lista: a ordem dos dados (a grade ordena e filtra por conta própria).
   const visibleRows = linhasFiltradas;
 
-  // ‹ › do registro seguem a ordem que a grade mostra (D-PROD-164), publicada por OrdemDaListaContext.
-  const [ordemDaLista, setOrdemDaLista] = useState(/** @type {object[] | null} */ (null));
-  const definirOrdemDaLista = useCallback((/** @type {object[]} */ linhas) => {
-    setOrdemDaLista((atual) =>
-      atual && atual.length === linhas.length && atual.every((l, i) => l === linhas[i]) ? atual : linhas,
-    );
-  }, []);
-  const recordNavRows = useMemo(
-    () => naOrdemDaLista(ordemDaLista, linhasFiltradas, config.getRowId),
-    [ordemDaLista, linhasFiltradas, config],
-  );
+  const { definirOrdemDaLista, recordNavRows, paraExportar, filtradasNaGrade } = useOrdemDaLista({
+    linhas: linhasFiltradas,
+    getRowId: config.getRowId,
+    idAberto: showForm ? editingItem?.id : null,
+  });
 
   const searchMatchCount = useMemo(() => {
     const q = chrome.appliedSearch.trim().toLowerCase();
@@ -114,8 +111,12 @@ export function useCadastroBase1HierarchicalController(config) {
     chrome.exitRecordView();
   }, [chrome]);
 
+  useFecharNaTrocaDeEmpresa(config.empresaId, closeForm);
+
   const cancelForm = useCallback(() => {
     if (isEditing && editingItem?.id) {
+      // O formulário guarda o digitado: descartar é montar de novo com o que está gravado.
+      bumpFormEpoch();
       setIsEditing(false);
       return;
     }
@@ -289,14 +290,14 @@ export function useCadastroBase1HierarchicalController(config) {
   }, [visibleRows, chrome.selectedIds, editingItem, showForm, chrome, config]);
 
   const exportCsv = useCallback(() => {
-    const rows = config.prepareExportRows(lista.items, listCtx);
+    const rows = paraExportar(config.prepareExportRows(lista.items, listCtx));
     exportCadastroCsv(
       config.exportFileName,
       config.exportColumns,
       rows,
       config.getExportFieldValue,
     );
-  }, [config, lista.items, listCtx]);
+  }, [config, lista.items, listCtx, paraExportar]);
 
   const footerMetrics = useMemo(() => {
     if (config.getListFooterMetrics) {
@@ -318,7 +319,7 @@ export function useCadastroBase1HierarchicalController(config) {
     loadingMore: false,
     onLoadMore: () => {},
     listados: footerMetrics.listados,
-    filtrados: footerMetrics.filtrados,
+    filtrados: filtradasNaGrade ?? footerMetrics.filtrados,
     totais: footerMetrics.totais,
   };
 

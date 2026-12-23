@@ -31,7 +31,7 @@ import { EVENTOS_DE_EXECUCAO } from '../lancamentosTarefa/tarefaRegras.js';
 const quemVe = (...telas) => (/** @type {Autorizacao} */ aut) => telas.some((t) => telaPermite(aut, t, 'visualizar'));
 
 /** O valor de texto é igual, sem diferença de maiúsculas (e sem os curingas do ILIKE). @param {unknown} v */
-const igual = (v) => ({ equals: String(v ?? '').trim().replace(/[\\%_]/g, '\\$&'), mode: /** @type {'insensitive'} */ ('insensitive') });
+export const igual = (v) => ({ equals: String(v ?? '').trim().replace(/[\\%_]/g, '\\$&'), mode: /** @type {'insensitive'} */ ('insensitive') });
 const comTexto = (/** @type {unknown} */ v) => typeof v === 'string' && v.trim() !== '';
 /** `dados.<campo> = valor` em qualquer um dos campos. @param {string[]} campos @param {unknown} valor */
 const noDocumento = (campos, valor) => ({ OR: campos.map((c) => ({ dados: { path: [c], equals: valor } })) });
@@ -198,7 +198,7 @@ export const TIPOS_COM_VINCULOS = /** @type {Readonly<Record<string, TipoComVinc
     { chave: 'historico', doc: 'BebedouroHistorico', onde: (r) => noDocumento(['bebedouro_id'], r.id) },
     { chave: 'sanidade', doc: 'BebedouroSanidade', onde: (r) => noDocumento(['bebedouro_id'], r.id) },
   ]),
-  // Excluir a área é inativar: o servidor recusa só com planejamento; o resto quem confere é a tela.
+  // Excluir a área é inativar: o servidor recusa com planejamento ou com gado dentro; o resto quem confere é a tela.
   AreaPastagem: tipo('areaPastagem', 'Área', 'nome', quemVe(T.MAPA_GERAL, T.MAPA_CADASTRO, T.SETORES), [
     { chave: 'planejamentos', doc: 'ProcessoArea', onde: (r) => ({ area_id: r.id }), fks: ['ProcessoArea.area_id'] },
     { chave: 'entradas_animais', doc: 'EntradaAnimais', soNaTela: true, onde: (r) => ({ area_destino_id: r.id }), fks: ['CADANIMAIS.area_destino_id'] },
@@ -209,7 +209,8 @@ export const TIPOS_COM_VINCULOS = /** @type {Readonly<Record<string, TipoComVinc
     { chave: 'tarefas', doc: 'LancamentoTarefa', soNaTela: true, onde: (r) => ({ area_id: r.id }), fks: ['LancamentoTarefa.area_id'] },
     { chave: 'manejos_tecnicos', doc: 'ManejoTecnicoRebanho', soNaTela: true, onde: (r) => ({ empresa_id: r.empresa_id, ...noDocumento(['area_id'], r.id) }) },
     { chave: 'bebedouros', doc: 'Bebedouro', soNaTela: true, onde: (r) => ({ ativo: true, OR: [{ pasto_id: r.id }, { area_vinculada_ids: { has: r.id } }] }) }, // como a tela: o inativo não prende
-    usadoPor('PosicaoRebanho', 'animais_no_pasto', 'PosicaoRebanho', 'area_id'),
+    // Só o grupo com cabeças: o que ficou zerado não é gado no pasto.
+    { chave: 'animais_no_pasto', doc: 'PosicaoRebanho', onde: (r) => ({ area_id: r.id, quantidade_cabecas: { gt: 0 } }), fks: ['PosicaoRebanho.area_id'] },
     usadoPor('ApontamentoAtividade', 'atividades', 'ApontamentoAtividade', 'area_id'),
     usadoPor('MedicaoForragem', 'medicoes_forragem', 'MEDICAOFORRAGEM', 'area_id'),
     usadoPor('BemPatrimonial', 'bens', 'BemPatrimonial', 'area_id'),

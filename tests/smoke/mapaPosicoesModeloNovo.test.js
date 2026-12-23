@@ -125,9 +125,10 @@ describe('etapa 3A — itens do modelo novo nas derivações do mapa', () => {
     const filtro = { filtroAreaAtivo: true, areaIdsFiltrados: new Set(['A']) };
     expect(filtrarLotesPorArea(NOVOS, filtro).map((l) => l.id)).toEqual(filtrarLotesPorArea(ANTIGOS, filtro).map((l) => l.id));
     expect(statusOcupacaoPorArea(AREAS, NOVOS)).toEqual(statusOcupacaoPorArea(AREAS, ANTIGOS));
-    const agora = new Date(2026, 11, 1, 12);
-    const sa = calcularSituacaoPasto({ areas: AREAS, lotes: ANTIGOS, movimentacoes: MOVIMENTACOES, agora });
-    const sn = calcularSituacaoPasto({ areas: AREAS, lotes: NOVOS, movimentacoes: MOVIMENTACOES, agora });
+    const descansos = [{ area_id: 'C', ocupada: false, ultima_saida: '2026-11-01' }];
+    const hoje = '2026-12-01';
+    const sa = calcularSituacaoPasto({ areas: AREAS, lotes: ANTIGOS, descansos, hoje });
+    const sn = calcularSituacaoPasto({ areas: AREAS, lotes: NOVOS, descansos, hoje });
     expect(sn).toEqual(sa);
     // data_entrada do modelo novo já é o início da ocupação contínua: A desde 05/10, B desde 01/11.
     expect(sn.A).toEqual({ tipo: 'ocupado', dias: 57 });

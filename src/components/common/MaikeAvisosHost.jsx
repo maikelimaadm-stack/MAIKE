@@ -11,13 +11,18 @@ import { t } from "@/lib/i18n";
  * No app do iPhone o aviso de exclusão bloqueada abre na caixa do sistema (D-PROD-568).
  */
 export default function MaikeAvisosHost() {
-  const [fila, setFila] = React.useState(/** @type {Array<{ pedido: import("@/lib/maikeConfirmar").PedidoConfirmacao, resolver: (ok: boolean) => void }>} */ ([]));
+  const proximoId = React.useRef(0);
+  const [fila, setFila] = React.useState(/** @type {Array<{ id: number, pedido: import("@/lib/maikeConfirmar").PedidoConfirmacao, resolver: (ok: boolean) => void }>} */ ([]));
   const atual = fila[0];
 
   React.useEffect(
     () =>
       registrarHostDeAvisos(
-        (pedido) => new Promise((resolver) => setFila((f) => [...f, { pedido, resolver }])),
+        (pedido) =>
+          new Promise((resolver) => {
+            const id = (proximoId.current += 1);
+            setFila((f) => [...f, { id, pedido, resolver }]);
+          }),
       ),
     [],
   );
@@ -27,23 +32,25 @@ export default function MaikeAvisosHost() {
       const { title, description } = e.detail || {};
       const pedido = { titulo: title, descricao: description, textoConfirmar: t("common.entendi", "Entendi"), soInformar: true };
       if (confirmarNoIphone(pedido)) return;
-      setFila((f) => [...f, { pedido, resolver: () => {} }]);
+      const id = (proximoId.current += 1);
+      setFila((f) => [...f, { id, pedido, resolver: () => {} }]);
     };
     window.addEventListener(EVENTO_EXCLUSAO_BLOQUEADA, aoBloquear);
     return () => window.removeEventListener(EVENTO_EXCLUSAO_BLOQUEADA, aoBloquear);
   }, []);
 
+  // O diálogo avisa duas vezes no Confirmar (confirmou e fechou): sai da fila só o pedido respondido, nunca o seguinte.
   const responder = (ok) => {
     if (!atual) return;
     atual.resolver(ok);
-    setFila((f) => f.slice(1));
+    setFila((f) => f.filter((item) => item !== atual));
   };
 
   if (!atual) return null;
   const { pedido } = atual;
   return (
     <ConfirmDialog
-      key={fila.length}
+      key={atual.id}
       open
       onOpenChange={(v) => !v && responder(false)}
       onConfirm={() => responder(true)}

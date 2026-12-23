@@ -272,6 +272,18 @@ describe('D-PROD-443 — devolução e perda da sobra do cocho', () => {
     assert.deepEqual([M.perda_descarte_kg, M.perda_custo_kg, M.perda_valor, M.perda_ciclo_evento_id], [30, null, null, des.anterior.id]);
   });
 
+  test('B-15 sobra medida maior que o que havia no cocho → 400, nada é gravado e o depósito não ganha saldo; a sobra inteira passa', async () => {
+    const x = await cenario();
+    await entrar(x, '1000', '2');
+    const a = ok((await lancar(x, { kg: 100, data: '2027-06-05' })).r, 201).evento;
+    const antes = await estoqueAtual(x);
+    const demais = await lancar(x, { kg: 50, data: '2027-06-12', anterior: a, comDeposito: false, sobra: { sobra_medida_kg: 400, sobra_devolvida_estoque_kg: 400, sobra_kg: 0 } });
+    assert.deepEqual([demais.r.statusCode, demais.r.json().details?.reason ?? demais.r.json().reason], [400, 'sobra_maior_que_o_cocho'], demais.r.body);
+    assert.equal(await estoqueAtual(x), antes);
+    ok((await lancar(x, { kg: 50, data: '2027-06-12', anterior: a, comDeposito: false, sobra: { sobra_medida_kg: 100, sobra_devolvida_estoque_kg: 100, sobra_kg: 0 } })).r, 201);
+    assert.equal(await estoqueAtual(x), antes + 100);
+  });
+
   test('T6-06 os campos da perda e da devolução são do servidor: o corpo que os traz é recusado, nada é gravado', async () => {
     const x = await cenario();
     for (const campo of ['perda_valor', 'devolucao_movimentacao_id', 'devolucao_situacao']) {
