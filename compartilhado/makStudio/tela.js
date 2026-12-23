@@ -79,8 +79,10 @@ export const formularioDoRegistro = (def, { registro = null, entrada = {}, conte
   const campos = camposVivos(def);
   const motor = motorDe(campos, { hoje: contexto.hoje });
   const cobra = (/** @type {any} */ m, /** @type {any} */ c, /** @type {any} */ valores) => c.obrigatorio === true || (c.obrigatorio_se !== undefined && m.vale(c.obrigatorio_se, valores));
-  // O valor recusado continua na tela, para a pessoa corrigir em vez de digitar de novo.
-  const comoDigitou = (/** @type {string} */ id) => (Object.hasOwn(entrada, id) && r.erros.some((e) => e.campo === id && !e.linha && e.codigo !== 'obrigatorio') ? entrada[id] : r.valores[id]);
+  // O valor recusado continua na tela, para a pessoa corrigir em vez de digitar de novo; o texto também: o que se grava vai sem
+  // o espaço do fim, e tirá-lo enquanto ela digita juntaria as palavras.
+  const emTexto = (/** @type {any} */ c, /** @type {any} */ v) => typeof v === 'string' && ['texto', 'texto_longo'].includes(String(tipoDe(c?.tipo)?.base));
+  const comoDigitou = (/** @type {string} */ id) => (Object.hasOwn(entrada, id) && (emTexto(campoDe(def, id), entrada[id]) || r.erros.some((e) => e.campo === id && !e.linha && e.codigo !== 'obrigatorio')) ? entrada[id] : r.valores[id]);
   /** @param {string} id */
   const montar = (id) => {
     const c = /** @type {Record<string, any>} */ (campoDe(def, id));
@@ -91,12 +93,13 @@ export const formularioDoRegistro = (def, { registro = null, entrada = {}, conte
     if (c.tipo !== 'subtabela') return [pronto];
     const doItem = (c.campos ?? []).filter((/** @type {any} */ f) => f.aposentado !== true);
     const motorDoItem = motorDe(doItem, { hoje: contexto.hoje });
+    const digitadas = new Map(Array.isArray(entrada[id]) ? entrada[id].map((/** @type {any} */ l) => [l?.linha_id, l?.valores ?? {}]) : []);
     return [{
       ...pronto, valor: undefined, colunas: doItem.map((/** @type {any} */ f) => ({ id: f.id, rotulo: f.rotulo })),
       itens: (r.valores[id] ?? []).map((/** @type {any} */ l) => ({
         linha_id: l.linha_id,
         campos: doItem.filter((/** @type {any} */ f) => f.visivel !== false && (f.visivel_se === undefined || motorDoItem.vale(f.visivel_se, l.valores)))
-          .map((/** @type {any} */ f) => campoDaTela(f, l.valores[f.id], { obrigatorio: cobra(motorDoItem, f, l.valores), editavel: editavel && !campoAutomatico(f) && f.somente_leitura !== true, erros: erros.filter((e) => e.linha === l.linha_id && e.item === f.id).map((e) => ({ mensagem: e.mensagem })) })),
+          .map((/** @type {any} */ f) => campoDaTela(f, emTexto(f, digitadas.get(l.linha_id)?.[f.id]) ? digitadas.get(l.linha_id)[f.id] : l.valores[f.id], { obrigatorio: cobra(motorDoItem, f, l.valores), editavel: editavel && !campoAutomatico(f) && f.somente_leitura !== true, erros: erros.filter((e) => e.linha === l.linha_id && e.item === f.id).map((e) => ({ mensagem: e.mensagem })) })),
       })),
     }];
   };
