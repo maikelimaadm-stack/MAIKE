@@ -248,4 +248,27 @@ describe('FormularioPonto — ligações (G2)', () => {
     await act(async () => {});
     expect(svc.atualizarPontoSuplementacao.mock.calls.some(([id]) => id === 'd1')).toBe(false);
   });
+
+  it('F10 — nome trocado pela metade: o depósito falha, e abrir de novo e salvar acha o MESMO depósito pelo lugar', async () => {
+    const dep = { id: 'd1', empresa_id: 'emp-1', status: 'Ativo', nome_ponto: 'DEP 1', categoria_ponto: 'DEPOSITO', local_estoque_id: 'loc1', setor_id: 's1', capacidade_cocho_kg: 100, estoque_minimo_kg: 10, coordenadas: AQUI };
+    svc.listarTodosPontosSuplementacao.mockResolvedValue([dep]);
+    svc.atualizarPonto.mockImplementation(async (id, d) => ({ id, ...d, updated_date: 'v2' }));
+    svc.atualizarPontoSuplementacao.mockRejectedValueOnce(new Error('falhou no meio'));
+    await montar({ id: 'p1', empresa_id: 'emp-1', nome: 'DEP 1', tipo: 'DEPÓSITO', setor_id: 's1', coordenadas: AQUI, updated_date: 'v1' });
+    await waitFor(() => expect(campo('Limite do depósito (kg)').value).toBe('100'));
+    fireEvent.change(campo('Nome do ponto'), { target: { value: 'DEP NORTE' } });
+    await enviar();
+    await waitFor(() => expect(svc.toastError).toHaveBeenCalled());
+    // salvar de novo na mesma tela parte da versão que a 1ª tentativa deixou, não da que a pessoa abriu
+    await enviar();
+    await waitFor(() => expect(svc.atualizarPonto).toHaveBeenCalledTimes(2));
+    expect(svc.atualizarPonto.mock.calls.map(([, d]) => d.versao_esperada)).toEqual(['v1', 'v2']);
+    cleanup();
+    const onSave = await montar({ id: 'p1', empresa_id: 'emp-1', nome: 'DEP NORTE', tipo: 'DEPÓSITO', setor_id: 's1', coordenadas: AQUI });
+    await waitFor(() => expect(campo('Limite do depósito (kg)').value).toBe('100'));
+    await enviar();
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(svc.criarPontoSuplementacao).not.toHaveBeenCalled();
+    expect(svc.atualizarPontoSuplementacao.mock.calls.at(-1)[0]).toBe('d1');
+  });
 });

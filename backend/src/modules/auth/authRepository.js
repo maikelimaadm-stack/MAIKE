@@ -10,6 +10,7 @@
  */
 
 import { getPrismaClient } from '../../database/prismaClient.js';
+import { igualSemCaixa } from '../../shared/prisma/textoIgual.js';
 
 /**
  * @param {string} codigo identificador operacional do tenant
@@ -71,7 +72,7 @@ export const buscarUsuarioAtivoPorLogin = async (login) => {
 
   const candidatos = await prisma.usuario.findMany({
     where: {
-      login: { equals: loginNormalizado, mode: 'insensitive' },
+      login: igualSemCaixa(loginNormalizado),
       ativo: true,
       cliente: { ativo: true },
     },
@@ -92,7 +93,7 @@ export const buscarDonoDeOrganizacaoNaLixeira = async (login, excluidaDepoisDe) 
   if (!loginNormalizado) return null;
   const candidatos = await getPrismaClient().usuario.findMany({
     where: {
-      login: { equals: loginNormalizado, mode: 'insensitive' },
+      login: igualSemCaixa(loginNormalizado),
       ativo: true,
       excluido_em: null,
       cliente: { ativo: false, excluido_em: { gt: excluidaDepoisDe } },

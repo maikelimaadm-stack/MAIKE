@@ -11,6 +11,7 @@
 
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { revogarSessoesUsuario } from '../../shared/auth/sessaoEpoca.js';
+import { igualSemCaixa } from '../../shared/prisma/textoIgual.js';
 import { NOME_ANONIMO } from './copiasDoNome.js';
 
 export { NOME_ANONIMO };
@@ -112,7 +113,7 @@ export const anonimizarUsuario = async (tx, usuario, agora) => {
   await revogarSessoesUsuario(tx, clienteId, id);
 
   const permissoes = await tx.permissao.findMany({
-    where: { cliente_id: clienteId, user_email: { equals: login, mode: 'insensitive' } },
+    where: { cliente_id: clienteId, user_email: igualSemCaixa(login) },
     select: { id: true },
   });
   const idsPermissao = permissoes.map((p) => p.id);

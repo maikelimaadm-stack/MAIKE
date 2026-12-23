@@ -5,6 +5,7 @@
  */
 
 import { getPrismaClient } from '../../database/prismaClient.js';
+import { escaparCuringasLike } from '../../shared/prisma/textoIgual.js';
 
 const SELECAO_PUBLICA = Object.freeze({
   id: true,
@@ -50,7 +51,7 @@ export const listarPermissoesParaElegibilidade = async (clienteId) =>
  *
  * @param {string} texto
  */
-export const escaparCuringasLike = (texto) => texto.replace(/[\\%_]/g, (c) => `\\${c}`);
+export { escaparCuringasLike };
 
 /**
  * Keyset DESC em (createdAt, id), na forma que o índice

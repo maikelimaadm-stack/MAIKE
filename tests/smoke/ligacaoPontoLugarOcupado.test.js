@@ -105,4 +105,15 @@ describe('exclusão do ponto nº 1 em produção', () => {
     expect(api.deletePontoSuplementacao).toHaveBeenCalledWith('dep1');
     expect(api.deletePonto).toHaveBeenCalledWith('p4');
   });
+
+  it('LO11 — ponto que trocou de nome acha o depósito que ficou com o nome antigo, no mesmo lugar', () => {
+    const trocado = { ...ponto1, nome: 'NOVO', coordenadas: LUGAR_4 };
+    expect(resolverSuplementacaoDoPonto(trocado, [deposito, cocho], { outrosPontos: [trocado, ponto5] }).registro?.id).toBe('dep1');
+    // outro ponto com o nome do depósito, ou outro no mesmo lugar: é dele, não deste
+    expect(resolverSuplementacaoDoPonto(trocado, [deposito], { outrosPontos: [trocado, { ...ponto4, coordenadas: LUGAR_1 }] }).registro).toBeNull();
+    expect(resolverSuplementacaoDoPonto(trocado, [deposito], { outrosPontos: [trocado, { ...ponto4, nome: 'OUTRO' }] }).registro).toBeNull();
+    // sem saber dos outros pontos, ou fora do lugar, não liga
+    expect(resolverSuplementacaoDoPonto(trocado, [deposito]).registro).toBeNull();
+    expect(resolverSuplementacaoDoPonto({ ...trocado, coordenadas: LUGAR_1 }, [deposito], { outrosPontos: [] }).registro).toBeNull();
+  });
 });

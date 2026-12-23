@@ -386,6 +386,8 @@ export default function FormularioPonto({
   const ehBebedouro = normalizeText(formData.tipo).includes("BEBEDOURO");
   const areasDoSetor = formData.setor_id ? getAreasBySetor(formData.setor_id) : [];
 
+  /** O ponto como a última tentativa de salvar o deixou (os passos seguintes podem falhar). */
+  const pontoJaGravado = useRef(null);
   const createPontoMutation = useMutation({
     mutationFn: async (/** @type {any} */ data) => {
       if (!item) {
@@ -446,7 +448,9 @@ export default function FormularioPonto({
       };
 
       // D-PROD-344: a versão do ponto que a pessoa abriu; o servidor só grava se ele ainda está nela.
-      const pontoReferencia = await atualizarPonto(item.id, { ...payloadPonto, ...versaoVista(item) });
+      const pontoReferencia = await atualizarPonto(item.id, { ...payloadPonto, ...versaoVista(pontoJaGravado.current ?? item) });
+      // se o cocho/depósito falhar adiante, salvar de novo aqui parte desta versão, não da que a pessoa abriu
+      if (pontoReferencia?.updated_date) pontoJaGravado.current = pontoReferencia;
       const pontoReferenciaId = pontoReferencia?.id || item.id;
       /** Local do depósito NOVO, criado pelo servidor junto com o depósito. */
       let localNovo = null;
