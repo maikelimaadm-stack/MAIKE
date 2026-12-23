@@ -28,6 +28,7 @@
 
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { AppError } from '../errors/AppError.js';
+import { igualSemCaixa } from '../prisma/textoIgual.js';
 import { exigirAuthContext } from './authContext.js';
 import { atorDoTenant, ehAdminTenantAtivo, tenantAdminRequired } from './exigirAdminTenant.js';
 
@@ -241,7 +242,7 @@ export const carregarAutorizacao = async (contexto, tx) => {
   const registro =
     exata ??
     (await cliente.permissao.findFirst({
-      where: { cliente_id: auth.clienteId, user_email: { equals: String(auth.login ?? '').trim(), mode: 'insensitive' } },
+      where: { cliente_id: auth.clienteId, user_email: igualSemCaixa(String(auth.login ?? '').trim()) },
       orderBy: { id: 'asc' },
     }));
   return { usuarioId, ativo: true, adminReal: false, registro };

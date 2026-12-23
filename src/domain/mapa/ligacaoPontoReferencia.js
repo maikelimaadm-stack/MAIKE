@@ -13,8 +13,9 @@
  *  - Bebedouro: SOMENTE `ponto_referencia_id === ponto.id`.
  *  - Cocho/depósito: mesma empresa + categoria compatível com o tipo do ponto
  *    (COCHO ↔ cocho, DEPÓSITO ↔ depósito; bebedouro nunca casa com cocho) +
- *    nome igual (normalizado). Coordenadas só desempatam. Sigla sozinha nunca
- *    liga. Mais de um candidato depois do desempate = ambíguo: quem chama não
+ *    nome igual (normalizado). Coordenadas desempatam e, sem ninguém com o
+ *    nome, ligam o único registro que está no lugar do ponto e não é de outro
+ *    (nome trocado pela metade). Sigla sozinha nunca liga. Mais de um candidato depois do desempate = ambíguo: quem chama não
  *    altera nem apaga nada e avisa.
  *
  * Puro: sem React, sem provider, sem `window`, sem storage.
@@ -79,6 +80,31 @@ export const mesmasCoordenadas = (a, b) => {
 const SEM_LIGACAO = Object.freeze({ registro: null, ambiguo: false, candidatos: [] });
 
 /**
+ * O ponto que trocou de nome e o cocho/depósito que ficou com o antigo (a gravação parou no meio). Sem isto o cadastro
+ * abria vazio e o salvar criava OUTRO cocho/depósito, com o saldo preso no primeiro. Só liga quando não há dúvida: um
+ * único registro da categoria exatamente no lugar do ponto, e nenhum outro ponto da categoria com o nome dele ou no
+ * mesmo lugar. Quem não sabe dos outros pontos não liga pelo lugar.
+ * @param {any} ponto @param {any[]} compativeis @param {any[]|undefined} outrosPontos @param {'COCHO'|'DEPOSITO'} categoria
+ * @returns {ResultadoLigacao}
+ */
+const ligacaoPeloLugar = (ponto, compativeis, outrosPontos, categoria) => {
+  if (!Array.isArray(outrosPontos)) return SEM_LIGACAO;
+  const noLugar = compativeis.filter((sup) => mesmasCoordenadas(sup.coordenadas, ponto.coordenadas));
+  if (noLugar.length !== 1) return SEM_LIGACAO;
+  const [sup] = noLugar;
+  const temOutroDono = outrosPontos.some(
+    (p) =>
+      p &&
+      p.ativo !== false &&
+      (ponto.id == null || p.id !== ponto.id) &&
+      (p.empresa_id ?? null) === (sup.empresa_id ?? null) &&
+      categoriaSuplementacaoDoTipo(p.tipo) === categoria &&
+      (normalizarLigacao(p.nome) === normalizarLigacao(sup.nome_ponto) || mesmasCoordenadas(p.coordenadas, sup.coordenadas)),
+  );
+  return temOutroDono ? SEM_LIGACAO : { registro: sup, ambiguo: false, candidatos: noLugar };
+};
+
+/**
  * Cocho/depósito ligado ao ponto de referência.
  *
  * `pontosSuplementacao` é a lista que o chamador quer considerar (em geral os
@@ -134,7 +160,7 @@ export const resolverSuplementacaoDoPonto = (ponto, pontosSuplementacao, opcoes 
   const candidatos = lista.filter(
     (sup) => compativel(sup) && normalizarLigacao(sup.nome_ponto) === nome && !doLugarDeOutroPonto(sup)
   );
-  if (candidatos.length === 0) return SEM_LIGACAO;
+  if (candidatos.length === 0) return ligacaoPeloLugar(ponto, lista.filter(compativel), opcoes.outrosPontos, categoria);
   if (candidatos.length === 1) return { registro: candidatos[0], ambiguo: false, candidatos };
 
   const noMesmoLugar = candidatos.filter((sup) => mesmasCoordenadas(sup.coordenadas, ponto.coordenadas));
