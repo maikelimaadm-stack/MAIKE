@@ -240,6 +240,37 @@ describe("Entrada de animais — compra", () => {
     expect(payload).not.toHaveProperty("nome");
   });
 
+  it('preço digitado "3.200" por cabeça vale três mil e duzentos, na conta da tela e no que é gravado', async () => {
+    const { onSubmit } = await renderForm();
+    await preencher({ tipo: "COMPRA", linhas: [{ categoria: "GARROTE", cabecas: "100", peso: "290" }] });
+    await escolherNaLista("Forma do preço", "POR CABEÇA");
+    fireEvent.change(screen.getByLabelText("Valor do preço (R$)"), { target: { value: "3.200" } });
+    fireEvent.change(screen.getByLabelText("Frete (R$)"), { target: { value: "1.250,50" } });
+    expect(/** @type {HTMLElement} */ (screen.getByTestId("contas-da-compra").querySelector('[data-conta="preco_total"]')).textContent).toMatch(/R\$ 320\.000,00/);
+    fireEvent.click(screen.getByRole("tab", { name: "Identificação" }));
+    salvar();
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ preco_valor: 3200, valor_frete: 1250.5 });
+  });
+
+  it("duplicar uma compra gravada com 3 casas não multiplica por mil: o campo abre com vírgula e volta igual", async () => {
+    const origem = {
+      _isDuplicate: true, tipo: "Compra", fornecedor_id: "f1", fornecedor_nome: "FAZ. X", cidade_origem: "X", estado_origem: "MT", setor_id: "s1", area_destino_id: "a1",
+      sistema_produtivo: "Cria", data_entrada: "2026-08-10", preco_forma: "por_kg", preco_valor: "12.500", valor_frete: 1.125, valor_comissao: "0.300", divisor_arroba: 30,
+      linhas: [{ categoria: "Garrote", categoria_manejo_id: "cm-garrote", categoria_manejo_nome: "GARROTE", sexo: "Macho", cabecas: 10, peso_medio_kg: 320.125, peso_origem_medio_kg: "325.500" }],
+    };
+    const { onSubmit } = await renderForm({ initialData: origem });
+    expect(screen.getByLabelText("Peso de chegada da linha 1").value).toBe("320,125");
+    fireEvent.click(screen.getByRole("tab", { name: "Motivo" }));
+    expect(["Valor do preço (R$)", "Frete (R$)", "Comissão (R$)"].map((r) => screen.getByLabelText(r).value)).toEqual(["12,5", "1,125", "0,3"]);
+    fireEvent.click(screen.getByRole("tab", { name: "Identificação" }));
+    salvar();
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    const payload = onSubmit.mock.calls[0][0];
+    expect(payload).toMatchObject({ preco_valor: 12.5, valor_frete: 1.125, valor_comissao: 0.3, divisor_arroba: 30 });
+    expect(payload.linhas[0]).toMatchObject({ peso_medio_kg: 320.125, peso_origem_medio_kg: 325.5 });
+  });
+
   it("QUARENTENA na chegada: o atalho preenche o identificador (nome QUARENTENA, sigla Q)", async () => {
     const { onSubmit } = await renderForm();
     await preencher({ linhas: [{ categoria: "GARROTE", cabecas: "5" }] });

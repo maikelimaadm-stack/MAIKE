@@ -232,6 +232,16 @@ describe("D-PROD-439 — passo 2 (abastecer): sugestão e avisos", () => {
     expect(enviado().evento).toMatchObject({ quantidade_total_kg: 200, quantidade_sugerida_kg: 450, dias_ate_voltar: 7 });
   });
 
+  it.each([["1.000", 1000], ["1.250,5", 1250.5], ["12.5", 12.5]])('2P-6b — quantidade colocada em kg "%s" grava %s', async (digitado, kg) => {
+    await montar();
+    await passo1({ sobra: "10", destino: "Manter no cocho" });
+    await noPasso2();
+    await digitar(quantidade(), digitado);
+    expect(quantidade().value).toBe(digitado);
+    await salvar();
+    expect(enviado().evento).toMatchObject({ quantidade_total_kg: kg });
+  });
+
   it("2P-7 — lançamento atrasado: aviso, sem sugestão e sem volto em; dá para pela data e hoje restam; payload sem os dois", async () => {
     await montar();
     await passo1({ sobra: "10", destino: "Manter no cocho" });

@@ -14,7 +14,8 @@
 
 import { listFormulacoes, createFormulacao, updateFormulacao, deleteFormulacao } from '@/apis/formulacoes';
 import { API_ERROR_CODES } from '@/apis/_core/ApiError';
-import { digitadoComVirgula, numeroNaTela } from '@/lib/regional/formato';
+import { lerDigitado } from '@/domain/numeroPtBR';
+import { numeroNaTela } from '@/lib/regional/formato';
 import { t } from '@/lib/i18n';
 
 export const TIPOS_FORMULACAO = Object.freeze([
@@ -38,15 +39,11 @@ export const rotuloDoTipo = (tipo) => TIPOS_FORMULACAO.find((t) => t.valor === t
  * @returns {number | null | undefined}
  */
 export const lerDecimal = (texto, { casas, maximo }) => {
-  if (typeof texto === 'number') return lerDecimal(String(texto), { casas, maximo });
-  const t = digitadoComVirgula(String(texto ?? '').trim());
-  if (!t) return undefined;
-  // Milhar pt-BR ("1.000", "1.250,5") é milhar, não decimal: "1.000" kg na batida é mil quilos.
-  const normal = /^\d{1,3}(\.\d{3})+(,\d+)?$/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t.replace(',', '.');
-  if (!new RegExp(`^\\d+(\\.\\d{1,${casas}})?$`).test(normal)) return null;
-  const n = Number(normal);
-  if (!Number.isFinite(n) || n <= 0 || (maximo !== undefined && n > maximo)) return null;
-  return Number(n.toFixed(casas));
+  if (typeof texto !== 'number' && !String(texto ?? '').trim()) return undefined;
+  // Número da API passa direto (1.125 kg não é "1.125" digitado); texto é lido como a pessoa digitou.
+  const n = lerDigitado(texto);
+  if (n === null || Number(n.toFixed(casas)) !== n || n <= 0 || (maximo !== undefined && n > maximo)) return null;
+  return n;
 };
 
 /** %PV (0, 5], até 4 casas. @param {unknown} texto */
