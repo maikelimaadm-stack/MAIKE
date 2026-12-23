@@ -24,6 +24,8 @@
  *     esperado/dia × dias de cada uma (não por cabeças × dias). Rel do ciclo = consumo do ciclo ÷
  *     Σ(esperado/dia × dias) de TODAS as passagens (6 casas) (`ratearCicloPelasPassagens`). Os dias de
  *     cada passagem ficam limitados ao ciclo e aos dias de consumo (vazio e sem grupo saem do ciclo).
+ *     O g/cab/dia, o %PV e o custo por cabeça/dia do ciclo dividem pelo animal-dia das passagens de quem
+ *     consome (`animalDiasDeConsumo`), não pelas cabeças do lançamento × dias.
  *  5. NÍVEL: o evento aberto com `ritmo_trechos` tem o saldo pelo ritmo de cada trecho a partir do
  *     último ponto medido (`saldo_ponto`) ou da base; sem `ritmo_trechos` → null (regra de antes).
  *     D-PROD-441 (fatia 5): ponto medido = o abastecimento ou a última leitura FORA da tolerância
@@ -336,6 +338,36 @@ export const ratearCicloPelasPassagens = ({ baseKg, sobraMedidaKg, passagens, in
         estimada: l.p.consumoFixoKg !== null,
       };
     }),
+  };
+};
+
+/**
+ * Animal-dia de quem CONSOME no ciclo (Σ cabeças × dias das passagens): o divisor do g/cab/dia, do %PV e do custo por
+ * cabeça/dia. Quem saiu no meio conta só os dias em que esteve no pasto. Consome a passagem com esperado (a categoria
+ * que não consome a formulação não tem). Ciclo sem esperado nenhum: todas — a não ser que o lançamento diga que parte
+ * das cabeças não consome, porque aí não dá para saber quais são (null: vale a conta pelas cabeças do lançamento).
+ * @param {{ rateio: ReturnType<typeof ratearCicloPelasPassagens>, evento: any }} p
+ * @returns {number|null}
+ */
+export const animalDiasDeConsumo = ({ rateio, evento }) => {
+  const temEsperado = rateio.esperadoPeriodoKg !== null;
+  if (!temEsperado && naoNegativo(evento?.cabecas_nao_consomem) > 0) return null;
+  const total = rateio.linhas.filter((l) => !temEsperado || l.esperadoKg > 0).reduce((t, l) => t + l.cabecas * l.dias, 0);
+  return total > 0 ? total : null;
+};
+
+/**
+ * g/cab/dia (1 casa) e %PV (4 casas) reais pelo animal-dia do ciclo. `pesoMedioKg`: o peso médio por cabeça do período
+ * (`peso_medio_periodo_kg`); sem ele, %PV null.
+ * @param {{ consumoKg: number, animalDias: number, pesoMedioKg?: unknown }} p
+ * @returns {{ consumo_g_cab_dia: number, consumo_real_pv_percentual: number|null }}
+ */
+export const consumoPorAnimalDia = ({ consumoKg, animalDias, pesoMedioKg = null }) => {
+  const kg = arred(consumoKg, 4);
+  const peso = naoNegativo(pesoMedioKg);
+  return {
+    consumo_g_cab_dia: arred((kg * 1000) / animalDias, 1),
+    consumo_real_pv_percentual: peso > 0 ? arred((kg * 100) / (animalDias * peso), 4) : null,
   };
 };
 

@@ -72,7 +72,7 @@ import { aplicarPatchDoEvento } from './suplementacaoEventoService.js';
 import { exigirCamposDoPatchDoLote, gravarPatchDoLote } from '../suplementacaoLotes/suplementacaoLoteService.js';
 import { FUSO_RESERVA } from '../leiturasCocho/leituraCochoService.js';
 import { agoraDoServidor, diaNoFuso, normalizarFusoIana } from '../rebanhoLedger/rebanhoLedgerTempo.js';
-import { passagensDoCiclo, sincronizarPassagensDoCiclo } from './passagensCocho.js';
+import { metricasPorAnimalDia, passagensDoCiclo, sincronizarPassagensDoCiclo } from './passagensCocho.js';
 import { reajustarNoAbastecimento } from './reajusteCocho.js';
 import { farolDoCiclo, presencaNoCiclo, ratearCicloPelasPassagens } from './saldoDoCocho.js';
 import { CAMPO_BASE_CICLO, CAMPO_SOBRA_MEDIDA_FECHAMENTO } from './fatorDoGrupoCocho.js';
@@ -324,14 +324,17 @@ const fechamentoPelasPassagens = async (tx, contexto, cli, anterior, { patch, no
     linhas.set(l.passagemId, campos);
   }
 
+  const doServidor = { [CAMPO_BASE_CICLO]: Number(baseKg.toFixed(4)), [CAMPO_SOBRA_MEDIDA_FECHAMENTO]: sobraMedidaKg };
   return {
     patchEvento: {
+      // O g/cab/dia, o %PV e o custo por cabeça/dia pelo animal-dia das passagens (o app antigo dividia pelas cabeças do lançamento).
+      ...(await metricasPorAnimalDia(tx, cli, { evento: anterior, d: { ...d, ...patch, ...doServidor, dias_consumo: rateio.diasConsumo }, rateio })),
       dias_consumo: rateio.diasConsumo,
       consumo_diario_grupo_kg: rateio.consumoCicloKg / rateio.diasConsumo,
       consumo_relacao_esperado: relacao,
       ...(compartilhado || semEsperadoDasPassagens ? {} : { farol_consumo: farolDoCiclo(relacao, patch.faixa_tolerancia_aplicada), farol_consumo_motivo: relacao === null ? 'sem_esperado' : null }),
     },
-    doServidor: { [CAMPO_BASE_CICLO]: Number(baseKg.toFixed(4)), [CAMPO_SOBRA_MEDIDA_FECHAMENTO]: sobraMedidaKg },
+    doServidor,
     linhas,
     presenca: {
       relacao,

@@ -18,7 +18,7 @@ import { safeDivide } from "./pecuariaUtils";
 import { buildTimeWeightedLoteAllocations } from "../suplementacao/timeWeightedAllocation";
 import { calcularFechamentoConsumo, pesoMedioDoPeriodo, PATCH_REABERTURA_CONSUMO } from "@/domain/suplementacao/fechamentoConsumo";
 import { diasDeConsumo } from "@/domain/suplementacao/contasDoCocho";
-import { ratearCicloPelasPassagens, linhaTemPassagem } from "@/domain/suplementacao/saldoDoCocho";
+import { animalDiasDeConsumo, ratearCicloPelasPassagens, linhaTemPassagem } from "@/domain/suplementacao/saldoDoCocho";
 import { linhaDoServidor } from "@/domain/suplementacao/passagensDoCocho";
 import { somarDias } from "@/lib/diaCivil";
 
@@ -219,6 +219,8 @@ export function calcularFechamentoDePeriodo({
     })
     : null;
   const diasConsumo = rateio ? rateio.diasConsumo : diasDeConsumo({ diasPeriodo, vazioDias, diasSemGrupo });
+  // O gado que entrou ou saiu no meio conta só os dias em que esteve no pasto (g/cab/dia, %PV e custo por cabeça/dia).
+  const animalDias = rateio ? animalDiasDeConsumo({ rateio, evento }) : null;
   const rateioDaLinha = new Map((rateio?.linhas || []).map((l) => [l.passagemId, l]));
   const { consumoTotal, consumoDiarioGrupo, consumoPorCabecaDia } = calcularConsumo({
     fornecido: evento.quantidade_total_kg,
@@ -238,7 +240,7 @@ export function calcularFechamentoDePeriodo({
   const patchesDeLote = (lotesDoEvento || []).map((loteSupl) => {
     const daPassagem = rateioDaLinha.get(String(loteSupl.id));
     if (daPassagem) {
-      return { id: loteSupl.id, patch: patchDoRateioDaLinha(daPassagem, { diasPeriodo, consumoUnitarioDia: consumoPorCabecaDia }) };
+      return { id: loteSupl.id, patch: patchDoRateioDaLinha(daPassagem, { diasPeriodo, consumoUnitarioDia: animalDias ? consumoTotal / animalDias : consumoPorCabecaDia }) };
     }
     const alocacao = alocacaoMap.get(String(loteSupl.id)) ?? alocacaoMap.get(chaveDaLinha(loteSupl));
     const percentualLote = alocacao?.percentualParticipacao ?? safeDivide(loteSupl.cabecas_na_area, evento.total_cabecas_afetadas);
@@ -286,6 +288,7 @@ export function calcularFechamentoDePeriodo({
     sobraInicialKg,
     sobraHerdada,
     esperadoPeriodoPorPassagensKg: rateio?.esperadoPeriodoKg ?? null,
+    animalDias,
   });
 
   return {
