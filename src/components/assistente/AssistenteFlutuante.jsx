@@ -42,6 +42,7 @@ import { ArquivosDaFala, BandejaDeAnexos, BotaoDeAnexar } from '@/components/ass
 import useAvisosDoAssistente from '@/hooks/useAvisosDoAssistente';
 import { avisarPainelDoChat, conversaDaTela, registrarPainelDoChat, valeDaTela } from '@/domain/assistente/conversaDaTela';
 import { TELAS_COM_FILTRO, avisarFiltroDoAssistente, urlDoFiltro } from '@/domain/assistente/filtroTela';
+import { CONSULTAS_DE_TELA } from '@/lib/tela/faixas';
 import { ehConsultaDoStudio, noStudioValido, urlNoStudio } from '@/domain/assistente/noStudio';
 import { dataHoraNaTela } from '@/lib/regional/formato';
 import { t, tn } from '@/lib/i18n';
@@ -597,7 +598,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
   /** D-PROD-781: no celular o painel cobre a tela; sai da frente do que acabou de abrir. @param {import('@/domain/assistente/noStudio').NoStudio} noStudio */
   const abrirNoStudio = (noStudio) => {
     navegar(urlNoStudio(noStudio));
-    if (globalThis.matchMedia?.('(max-width: 767px)')?.matches) fechar();
+    if (globalThis.matchMedia?.(CONSULTAS_DE_TELA.celular)?.matches) fechar();
   };
 
   /** @param {number} indiceFala @param {number} indiceAcao */
