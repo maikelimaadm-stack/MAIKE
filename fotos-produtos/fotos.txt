@@ -1,0 +1,216 @@
+tos: a tabela
+[tablet-claro] › tests/visual/camposExtras.spec.mjs:7:1 › campos em produtos: criar no studio
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/campos-produtos-studio.png, writing actual.
+
+[tablet-claro] › tests/visual/camposExtras.spec.mjs:16:1 › campos em produtos: a tabela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/campos-produtos-tabela.png, writing actual.
+
+[109/280] [tablet-claro] › tests/visual/camposExtras.spec.mjs:25:1 › campos em produtos: a ficha
+[tablet-claro] › tests/visual/camposExtras.spec.mjs:7:1 › campos em produtos: criar no studio
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/campos-produtos-novo.png, writing actual.
+
+[110/280] [tablet-claro] › tests/visual/makAutomacoes.spec.mjs:19:1 › automações: a lista
+[111/280] [tablet-claro] › tests/visual/makAutomacoes.spec.mjs:26:1 › automações: uma aberta e simulada
+[tablet-claro] › tests/visual/camposExtras.spec.mjs:25:1 › campos em produtos: a ficha
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/campos-produtos-ficha.png, writing actual.
+
+[112/280] [tablet-claro] › tests/visual/makAutomacoes.spec.mjs:43:1 › automações: publicar e ligar
+[113/280] [tablet-claro] › tests/visual/makAutomacoes.spec.mjs:51:1 › automações: lançamentos prontos
+[114/280] [tablet-claro] › tests/visual/makImportador.spec.mjs:22:1 › importar: a lista
+[115/280] [tablet-claro] › tests/visual/makImportador.spec.mjs:28:1 › importar: a janela de enviar
+[116/280] [tablet-claro] › tests/visual/makImportador.spec.mjs:38:1 › importar: as colunas
+[117/280] [tablet-claro] › tests/visual/makImportador.spec.mjs:43:1 › importar: conferir e gravar
+[118/280] [tablet-claro] › tests/visual/makRelatorios.spec.mjs:17:1 › relatórios: a lista
+[119/280] [tablet-claro] › tests/visual/makRelatorios.spec.mjs:24:1 › relatórios: um aberto
+[120/280] [tablet-claro] › tests/visual/makRelatorios.spec.mjs:31:1 › relatórios: montar
+[121/280] [tablet-claro] › tests/visual/makRelatorios.spec.mjs:43:1 › relatórios: os indicadores
+[122/280] [tablet-claro] › tests/visual/makStudio.spec.mjs:9:1 › mak studio: a lista
+[123/280] [tablet-claro] › tests/visual/makStudio.spec.mjs:16:1 › mak studio: um módulo aberto
+[124/280] [tablet-claro] › tests/visual/makStudioUso.spec.mjs:7:1 › módulo criado: a lista
+[125/280] [tablet-claro] › tests/visual/makStudioUso.spec.mjs:14:1 › módulo criado: um lançamento novo
+[126/280] [tablet-claro] › tests/visual/telas.spec.mjs:17:3 › inicio
+[127/280] [tablet-claro] › tests/visual/telas.spec.mjs:17:3 › produtos
+[128/280] [tablet-claro] › tests/visual/telas.spec.mjs:17:3 › configuracoes
+[129/280] [tablet-claro] › tests/visual/telas.spec.mjs:17:3 › lixeira
+[130/280] [tablet-claro] › tests/visual/telas.spec.mjs:26:1 › vínculos do produto
+[131/280] [tablet-claro] › tests/visual/telas.spec.mjs:50:1 › início no monitor
+[132/280] [tablet-claro] › tests/visual/telas.spec.mjs:59:1 › mapa
+[133/280] [tablet-claro] › tests/visual/telas.spec.mjs:73:1 › mapa: ponto comum
+[134/280] [tablet-claro] › tests/visual/telas.spec.mjs:96:1 › mapa: filtros das tarefas
+[135/280] [tablet-claro] › tests/visual/telas.spec.mjs:109:1 › formulário de lançamento
+[136/280] [tablet-claro] › tests/visual/telas.spec.mjs:138:1 › entrada do estoque com desconto e frete
+[137/280] [tablet-claro] › tests/visual/telas.spec.mjs:158:1 › compra com produtos no financeiro
+[138/280] [tablet-claro] › tests/visual/telas.spec.mjs:201:1 › saída do estoque que gera a conta a receber
+[139/280] [tablet-claro] › tests/visual/telas.spec.mjs:226:1 › compra confirmada ligada à entrada do estoque
+[140/280] [tablet-claro] › tests/visual/telas.spec.mjs:254:1 › venda com o resultado
+[141/280] [tablet-claro] › tests/visual/telas.spec.mjs:267:3 › sem sessão › entrada
+[142/280] [tablet-claro] › tests/visual/telas.spec.mjs:276:1 › menu do administrador
+[143/280] [tablet-claro] › tests/visual/telas.spec.mjs:293:1 › minha conta
+[144/280] [tablet-claro] › tests/visual/telas.spec.mjs:313:1 › minha conta: whatsapp
+[145/280] [larguras] › tests/visual/larguras.spec.mjs:52:3 › inicio cabe no celular e no tablet
+[146/280] [larguras] › tests/visual/larguras.spec.mjs:52:3 › produtos cabe no celular e no tablet
+[147/280] [larguras] › tests/visual/larguras.spec.mjs:52:3 › configuracoes cabe no celular e no tablet
+[148/280] [larguras] › tests/visual/larguras.spec.mjs:52:3 › lixeira cabe no celular e no tablet
+[149/280] [larguras] › tests/visual/larguras.spec.mjs:52:3 › lancamentos cabe no celular e no tablet
+[150/280] [larguras] › tests/visual/larguras.spec.mjs:65:5 › inicio cabe em en-US
+[151/280] [larguras] › tests/visual/larguras.spec.mjs:65:5 › produtos cabe em en-US
+[152/280] [larguras] › tests/visual/larguras.spec.mjs:65:5 › configuracoes cabe em en-US
+[153/280] [larguras] › tests/visual/larguras.spec.mjs:65:5 › lixeira cabe em en-US
+[154/280] [larguras] › tests/visual/larguras.spec.mjs:65:5 › lancamentos cabe em en-US
+[155/280] [larguras] › tests/visual/larguras.spec.mjs:65:5 › inicio cabe em es-419
+[156/280] [larguras] › tests/visual/larguras.spec.mjs:65:5 › produtos cabe em es-419
+[157/280] [larguras] › tests/visual/larguras.spec.mjs:65:5 › configuracoes cabe em es-419
+[158/280] [larguras] › tests/visual/larguras.spec.mjs:65:5 › lixeira cabe em es-419
+[159/280] [larguras] › tests/visual/larguras.spec.mjs:65:5 › lancamentos cabe em es-419
+[160/280] [larguras] › tests/visual/larguras.spec.mjs:91:3 › girar o celular no meio de um lançamento não perde o digitado nem esconde o Salvar
+[161/280] [larguras] › tests/visual/larguras.spec.mjs:91:3 › girar o tablet no meio de um lançamento não perde o digitado nem esconde o Salvar
+[162/280] [larguras] › tests/visual/larguras.spec.mjs:130:3 › produtos no tablet: os botões da lista têm área de toque de 44px
+[163/280] [larguras] › tests/visual/larguras.spec.mjs:130:3 › lancamentos no tablet: os botões da lista têm área de toque de 44px
+[164/280] [larguras] › tests/visual/larguras.spec.mjs:141:3 › caixa de marcar no celular: o toque nela e em volta marca a linha
+[165/280] [larguras] › tests/visual/larguras.spec.mjs:141:3 › caixa de marcar no tablet: o toque nela e em volta marca a linha
+[166/280] [larguras] › tests/visual/larguras.spec.mjs:165:1 › mapa: o cartão das tarefas cabe inteiro em qualquer aparelho
+[167/280] [larguras] › tests/visual/larguras.spec.mjs:181:1 › registro aberto no tablet: os botões de passar de um registro a outro têm área de toque de 44px
+[168/280] [larguras] › tests/visual/larguras.spec.mjs:192:1 › novo movimento no tablet: os botões da tabela de produtos têm área de toque de 44px
+[169/280] [larguras] › tests/visual/larguras.spec.mjs:204:5 › no monitor › inicio cabe na janela
+[170/280] [larguras] › tests/visual/larguras.spec.mjs:204:5 › no monitor › produtos cabe na janela
+[171/280] [larguras] › tests/visual/larguras.spec.mjs:204:5 › no monitor › configuracoes cabe na janela
+[172/280] [larguras] › tests/visual/larguras.spec.mjs:204:5 › no monitor › lixeira cabe na janela
+[173/280] [larguras] › tests/visual/larguras.spec.mjs:204:5 › no monitor › lancamentos cabe na janela
+[174/280] [larguras] › tests/visual/larguras.spec.mjs:212:3 › no monitor › o Início ocupa a largura toda
+[175/280] [computador-claro] › tests/visual/camposExtras.spec.mjs:7:1 › campos em produtos: criar no studio
+[176/280] [computador-claro] › tests/visual/camposExtras.spec.mjs:16:1 › campos em produtos: a tabela
+[computador-claro] › tests/visual/camposExtras.spec.mjs:7:1 › campos em produtos: criar no studio
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-produtos-studio.png, writing actual.
+
+[computador-claro] › tests/visual/camposExtras.spec.mjs:16:1 › campos em produtos: a tabela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-produtos-tabela.png, writing actual.
+
+[177/280] [computador-claro] › tests/visual/camposExtras.spec.mjs:25:1 › campos em produtos: a ficha
+[computador-claro] › tests/visual/camposExtras.spec.mjs:7:1 › campos em produtos: criar no studio
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-produtos-novo.png, writing actual.
+
+[178/280] [computador-claro] › tests/visual/componentes.spec.mjs:24:1 › todo quadro do laboratório tem imagem de referência
+[179/280] [computador-claro] › tests/visual/componentes.spec.mjs:29:3 › botoes
+[180/280] [computador-claro] › tests/visual/componentes.spec.mjs:29:3 › campos
+[181/280] [computador-claro] › tests/visual/componentes.spec.mjs:29:3 › chaves
+[computador-claro] › tests/visual/camposExtras.spec.mjs:25:1 › campos em produtos: a ficha
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-produtos-ficha.png, writing actual.
+
+[182/280] [computador-claro] › tests/visual/componentes.spec.mjs:29:3 › menus
+[183/280] [computador-claro] › tests/visual/componentes.spec.mjs:29:3 › listas
+[184/280] [computador-claro] › tests/visual/componentes.spec.mjs:29:3 › estados
+[185/280] [computador-claro] › tests/visual/componentes.spec.mjs:29:3 › datas-e-valores
+[186/280] [computador-claro] › tests/visual/componentes.spec.mjs:29:3 › escolhas-e-selos
+[187/280] [computador-claro] › tests/visual/componentes.spec.mjs:29:3 › botoes-e-menus
+[188/280] [computador-claro] › tests/visual/componentes.spec.mjs:29:3 › icones
+[189/280] [computador-claro] › tests/visual/componentes.spec.mjs:35:1 › campo com erro
+[190/280] [computador-claro] › tests/visual/componentes.spec.mjs:42:1 › janela aberta
+[computador-claro] › tests/visual/componentes.spec.mjs:29:3 › icones
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/componente-icones.png is re-generated, writing actual.
+
+[191/280] [computador-claro] › tests/visual/componentes.spec.mjs:49:1 › menu aberto
+[192/280] [computador-claro] › tests/visual/componentes.spec.mjs:56:1 › menu da conta
+[193/280] [computador-claro] › tests/visual/makAutomacoes.spec.mjs:19:1 › automações: a lista
+[194/280] [computador-claro] › tests/visual/makAutomacoes.spec.mjs:26:1 › automações: uma aberta e simulada
+[195/280] [computador-claro] › tests/visual/makAutomacoes.spec.mjs:43:1 › automações: publicar e ligar
+[196/280] [computador-claro] › tests/visual/makAutomacoes.spec.mjs:51:1 › automações: lançamentos prontos
+[197/280] [computador-claro] › tests/visual/makImportador.spec.mjs:22:1 › importar: a lista
+[198/280] [computador-claro] › tests/visual/makImportador.spec.mjs:28:1 › importar: a janela de enviar
+[199/280] [computador-claro] › tests/visual/makImportador.spec.mjs:38:1 › importar: as colunas
+[200/280] [computador-claro] › tests/visual/makImportador.spec.mjs:43:1 › importar: conferir e gravar
+[201/280] [computador-claro] › tests/visual/makRelatorios.spec.mjs:17:1 › relatórios: a lista
+[202/280] [computador-claro] › tests/visual/makRelatorios.spec.mjs:24:1 › relatórios: um aberto
+[203/280] [computador-claro] › tests/visual/makRelatorios.spec.mjs:31:1 › relatórios: montar
+[204/280] [computador-claro] › tests/visual/makRelatorios.spec.mjs:43:1 › relatórios: os indicadores
+[205/280] [computador-claro] › tests/visual/makStudio.spec.mjs:9:1 › mak studio: a lista
+[206/280] [computador-claro] › tests/visual/makStudio.spec.mjs:16:1 › mak studio: um módulo aberto
+[207/280] [computador-claro] › tests/visual/makStudioUso.spec.mjs:7:1 › módulo criado: a lista
+[208/280] [computador-claro] › tests/visual/makStudioUso.spec.mjs:14:1 › módulo criado: um lançamento novo
+[209/280] [computador-claro] › tests/visual/telas.spec.mjs:17:3 › inicio
+[210/280] [computador-claro] › tests/visual/telas.spec.mjs:17:3 › produtos
+[211/280] [computador-claro] › tests/visual/telas.spec.mjs:17:3 › configuracoes
+[212/280] [computador-claro] › tests/visual/telas.spec.mjs:17:3 › lixeira
+[213/280] [computador-claro] › tests/visual/telas.spec.mjs:26:1 › vínculos do produto
+[214/280] [computador-claro] › tests/visual/telas.spec.mjs:50:1 › início no monitor
+[215/280] [computador-claro] › tests/visual/telas.spec.mjs:59:1 › mapa
+[216/280] [computador-claro] › tests/visual/telas.spec.mjs:73:1 › mapa: ponto comum
+[217/280] [computador-claro] › tests/visual/telas.spec.mjs:96:1 › mapa: filtros das tarefas
+[218/280] [computador-claro] › tests/visual/telas.spec.mjs:109:1 › formulário de lançamento
+[219/280] [computador-claro] › tests/visual/telas.spec.mjs:138:1 › entrada do estoque com desconto e frete
+[220/280] [computador-claro] › tests/visual/telas.spec.mjs:158:1 › compra com produtos no financeiro
+[221/280] [computador-claro] › tests/visual/telas.spec.mjs:201:1 › saída do estoque que gera a conta a receber
+[222/280] [computador-claro] › tests/visual/telas.spec.mjs:226:1 › compra confirmada ligada à entrada do estoque
+[223/280] [computador-claro] › tests/visual/telas.spec.mjs:254:1 › venda com o resultado
+[224/280] [computador-claro] › tests/visual/telas.spec.mjs:267:3 › sem sessão › entrada
+[225/280] [computador-claro] › tests/visual/telas.spec.mjs:276:1 › menu do administrador
+[226/280] [computador-claro] › tests/visual/telas.spec.mjs:293:1 › minha conta
+[227/280] [computador-claro] › tests/visual/telas.spec.mjs:313:1 › minha conta: whatsapp
+[228/280] [computador-escuro] › tests/visual/camposExtras.spec.mjs:7:1 › campos em produtos: criar no studio
+[229/280] [computador-escuro] › tests/visual/camposExtras.spec.mjs:16:1 › campos em produtos: a tabela
+[computador-escuro] › tests/visual/camposExtras.spec.mjs:7:1 › campos em produtos: criar no studio
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-produtos-studio.png, writing actual.
+
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-produtos-novo.png, writing actual.
+
+[230/280] [computador-escuro] › tests/visual/camposExtras.spec.mjs:25:1 › campos em produtos: a ficha
+[computador-escuro] › tests/visual/camposExtras.spec.mjs:16:1 › campos em produtos: a tabela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-produtos-tabela.png, writing actual.
+
+[231/280] [computador-escuro] › tests/visual/componentes.spec.mjs:24:1 › todo quadro do laboratório tem imagem de referência
+[232/280] [computador-escuro] › tests/visual/componentes.spec.mjs:29:3 › botoes
+[233/280] [computador-escuro] › tests/visual/componentes.spec.mjs:29:3 › campos
+[computador-escuro] › tests/visual/camposExtras.spec.mjs:25:1 › campos em produtos: a ficha
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-produtos-ficha.png, writing actual.
+
+[234/280] [computador-escuro] › tests/visual/componentes.spec.mjs:29:3 › chaves
+[235/280] [computador-escuro] › tests/visual/componentes.spec.mjs:29:3 › menus
+[236/280] [computador-escuro] › tests/visual/componentes.spec.mjs:29:3 › listas
+[237/280] [computador-escuro] › tests/visual/componentes.spec.mjs:29:3 › estados
+[238/280] [computador-escuro] › tests/visual/componentes.spec.mjs:29:3 › datas-e-valores
+[239/280] [computador-escuro] › tests/visual/componentes.spec.mjs:29:3 › escolhas-e-selos
+[240/280] [computador-escuro] › tests/visual/componentes.spec.mjs:29:3 › botoes-e-menus
+[241/280] [computador-escuro] › tests/visual/componentes.spec.mjs:29:3 › icones
+[242/280] [computador-escuro] › tests/visual/componentes.spec.mjs:35:1 › campo com erro
+[243/280] [computador-escuro] › tests/visual/componentes.spec.mjs:42:1 › janela aberta
+[computador-escuro] › tests/visual/componentes.spec.mjs:29:3 › icones
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/componente-icones.png is re-generated, writing actual.
+
+[244/280] [computador-escuro] › tests/visual/componentes.spec.mjs:49:1 › menu aberto
+[245/280] [computador-escuro] › tests/visual/componentes.spec.mjs:56:1 › menu da conta
+[246/280] [computador-escuro] › tests/visual/makAutomacoes.spec.mjs:19:1 › automações: a lista
+[247/280] [computador-escuro] › tests/visual/makAutomacoes.spec.mjs:26:1 › automações: uma aberta e simulada
+[248/280] [computador-escuro] › tests/visual/makAutomacoes.spec.mjs:43:1 › automações: publicar e ligar
+[249/280] [computador-escuro] › tests/visual/makAutomacoes.spec.mjs:51:1 › automações: lançamentos prontos
+[250/280] [computador-escuro] › tests/visual/makImportador.spec.mjs:22:1 › importar: a lista
+[251/280] [computador-escuro] › tests/visual/makImportador.spec.mjs:28:1 › importar: a janela de enviar
+[252/280] [computador-escuro] › tests/visual/makImportador.spec.mjs:38:1 › importar: as colunas
+[253/280] [computador-escuro] › tests/visual/makImportador.spec.mjs:43:1 › importar: conferir e gravar
+[254/280] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:17:1 › relatórios: a lista
+[255/280] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:24:1 › relatórios: um aberto
+[256/280] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:31:1 › relatórios: montar
+[257/280] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:43:1 › relatórios: os indicadores
+[258/280] [computador-escuro] › tests/visual/makStudio.spec.mjs:9:1 › mak studio: a lista
+[259/280] [computador-escuro] › tests/visual/makStudio.spec.mjs:16:1 › mak studio: um módulo aberto
+[260/280] [computador-escuro] › tests/visual/makStudioUso.spec.mjs:7:1 › módulo criado: a lista
+[261/280] [computador-escuro] › tests/visual/makStudioUso.spec.mjs:14:1 › módulo criado: um lançamento novo
+[262/280] [computador-escuro] › tests/visual/telas.spec.mjs:17:3 › inicio
+[263/280] [computador-escuro] › tests/visual/telas.spec.mjs:17:3 › produtos
+[264/280] [computador-escuro] › tests/visual/telas.spec.mjs:17:3 › configuracoes
+[265/280] [computador-escuro] › tests/visual/telas.spec.mjs:17:3 › lixeira
+[266/280] [computador-escuro] › tests/visual/telas.spec.mjs:26:1 › vínculos do produto
+[267/280] [computador-escuro] › tests/visual/telas.spec.mjs:50:1 › início no monitor
+[268/280] [computador-escuro] › tests/visual/telas.spec.mjs:59:1 › mapa
+[269/280] [computador-escuro] › tests/visual/telas.spec.mjs:73:1 › mapa: ponto comum
+[270/280] [computador-escuro] › tests/visual/telas.spec.mjs:96:1 › mapa: filtros das tarefas
+[271/280] [computador-escuro] › tests/visual/telas.spec.mjs:109:1 › formulário de lançamento
+[272/280] [computador-escuro] › tests/visual/telas.spec.mjs:138:1 › entrada do estoque com desconto e frete
+[273/280] [computador-escuro] › tests/visual/telas.spec.mjs:158:1 › compra com produtos no financeiro
+[274/280] [computador-escuro] › tests/visual/telas.spec.mjs:201:1 › saída do estoque que gera a conta a receber
+[275/280] [computador-escuro] › tests/visual/telas.spec.mjs:226:1 › compra confirmada ligada à entrada do estoque
+[276/280] [computador-escuro] › tests/visual/telas.spec.mjs:254:1 › venda com o resultado
+[277/280] [computador-escuro] › tests/visual/telas.spec.mjs:267:3 › sem sessão › entrada
+[278/280] [computador-escuro] › tests/visual/telas.spec.mjs:276:1 › menu do administrador
+[279/280] [computador-escuro] › tests/visual/telas.spec.mjs:293:1 › minha conta
+[280/280] [computador-escuro] › tests/visual/telas.spec.mjs:313:1 › minha conta: whatsapp
+  3 skipped
+  277 passed (4.8m)

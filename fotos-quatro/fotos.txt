@@ -1,0 +1,220 @@
+ 44px
+[191/325] [larguras] › tests/visual/larguras.spec.mjs:141:3 › caixa de marcar no celular: o toque nela e em volta marca a linha
+[192/325] [larguras] › tests/visual/larguras.spec.mjs:141:3 › caixa de marcar no tablet: o toque nela e em volta marca a linha
+[193/325] [larguras] › tests/visual/larguras.spec.mjs:165:1 › mapa: o cartão das tarefas cabe inteiro em qualquer aparelho
+[194/325] [larguras] › tests/visual/larguras.spec.mjs:181:1 › registro aberto no tablet: os botões de passar de um registro a outro têm área de toque de 44px
+[195/325] [larguras] › tests/visual/larguras.spec.mjs:192:1 › novo movimento no tablet: os botões da tabela de produtos têm área de toque de 44px
+[196/325] [larguras] › tests/visual/larguras.spec.mjs:204:5 › no monitor › inicio cabe na janela
+[197/325] [larguras] › tests/visual/larguras.spec.mjs:204:5 › no monitor › produtos cabe na janela
+[198/325] [larguras] › tests/visual/larguras.spec.mjs:204:5 › no monitor › configuracoes cabe na janela
+[199/325] [larguras] › tests/visual/larguras.spec.mjs:204:5 › no monitor › lixeira cabe na janela
+[200/325] [larguras] › tests/visual/larguras.spec.mjs:204:5 › no monitor › lancamentos cabe na janela
+[201/325] [larguras] › tests/visual/larguras.spec.mjs:212:3 › no monitor › o Início ocupa a largura toda
+[202/325] [computador-claro] › tests/visual/camposExtras.spec.mjs:7:1 › campos em produtos: criar no studio
+[203/325] [computador-claro] › tests/visual/camposExtras.spec.mjs:16:1 › campos em produtos: a tabela
+[computador-claro] › tests/visual/camposExtras.spec.mjs:7:1 › campos em produtos: criar no studio
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-produtos-studio.png, writing actual.
+
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-produtos-novo.png, writing actual.
+
+[computador-claro] › tests/visual/camposExtras.spec.mjs:16:1 › campos em produtos: a tabela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-produtos-tabela.png, writing actual.
+
+[204/325] [computador-claro] › tests/visual/camposExtras.spec.mjs:25:1 › campos em produtos: a ficha
+[205/325] [computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em maquinas: a tabela
+[computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em maquinas: a tabela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-maquinas-tabela.png, writing actual.
+
+[206/325] [computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em maquinas: a ficha
+[computador-claro] › tests/visual/camposExtras.spec.mjs:25:1 › campos em produtos: a ficha
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-produtos-ficha.png, writing actual.
+
+[207/325] [computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em parceiros: a tabela
+[computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em parceiros: a tabela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-parceiros-tabela.png, writing actual.
+
+[208/325] [computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em parceiros: a ficha
+[computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em maquinas: a ficha
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-maquinas-ficha.png, writing actual.
+
+[209/325] [computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em setores: a tabela
+[computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em setores: a tabela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-setores-tabela.png, writing actual.
+
+[210/325] [computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em setores: a ficha
+[computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em parceiros: a ficha
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-parceiros-ficha.png, writing actual.
+
+[211/325] [computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em depositos: a tabela
+[computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em depositos: a tabela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-depositos-tabela.png, writing actual.
+
+[computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em setores: a ficha
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-setores-ficha.png, writing actual.
+
+[212/325] [computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em depositos: a ficha
+[213/325] [computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:38:1 › campos em máquinas: no studio
+[computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:38:1 › campos em máquinas: no studio
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-maquinas-studio.png, writing actual.
+
+[214/325] [computador-claro] › tests/visual/componentes.spec.mjs:24:1 › todo quadro do laboratório tem imagem de referência
+[215/325] [computador-claro] › tests/visual/componentes.spec.mjs:29:3 › botoes
+[computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em depositos: a ficha
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-depositos-ficha.png, writing actual.
+
+[216/325] [computador-claro] › tests/visual/componentes.spec.mjs:29:3 › campos
+[217/325] [computador-claro] › tests/visual/componentes.spec.mjs:29:3 › chaves
+[218/325] [computador-claro] › tests/visual/componentes.spec.mjs:29:3 › menus
+[219/325] [computador-claro] › tests/visual/componentes.spec.mjs:29:3 › listas
+[220/325] [computador-claro] › tests/visual/componentes.spec.mjs:29:3 › estados
+[221/325] [computador-claro] › tests/visual/componentes.spec.mjs:29:3 › datas-e-valores
+[222/325] [computador-claro] › tests/visual/componentes.spec.mjs:29:3 › escolhas-e-selos
+[223/325] [computador-claro] › tests/visual/componentes.spec.mjs:29:3 › botoes-e-menus
+[224/325] [computador-claro] › tests/visual/componentes.spec.mjs:29:3 › icones
+[225/325] [computador-claro] › tests/visual/componentes.spec.mjs:35:1 › campo com erro
+[226/325] [computador-claro] › tests/visual/componentes.spec.mjs:42:1 › janela aberta
+[computador-claro] › tests/visual/componentes.spec.mjs:29:3 › icones
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/componente-icones.png is re-generated, writing actual.
+
+[227/325] [computador-claro] › tests/visual/componentes.spec.mjs:49:1 › menu aberto
+[228/325] [computador-claro] › tests/visual/componentes.spec.mjs:56:1 › menu da conta
+[229/325] [computador-claro] › tests/visual/makAutomacoes.spec.mjs:19:1 › automações: a lista
+[230/325] [computador-claro] › tests/visual/makAutomacoes.spec.mjs:26:1 › automações: uma aberta e simulada
+[231/325] [computador-claro] › tests/visual/makAutomacoes.spec.mjs:43:1 › automações: publicar e ligar
+[232/325] [computador-claro] › tests/visual/makAutomacoes.spec.mjs:51:1 › automações: lançamentos prontos
+[233/325] [computador-claro] › tests/visual/makImportador.spec.mjs:22:1 › importar: a lista
+[234/325] [computador-claro] › tests/visual/makImportador.spec.mjs:28:1 › importar: a janela de enviar
+[235/325] [computador-claro] › tests/visual/makImportador.spec.mjs:38:1 › importar: as colunas
+[236/325] [computador-claro] › tests/visual/makImportador.spec.mjs:43:1 › importar: conferir e gravar
+[237/325] [computador-claro] › tests/visual/makRelatorios.spec.mjs:17:1 › relatórios: a lista
+[238/325] [computador-claro] › tests/visual/makRelatorios.spec.mjs:24:1 › relatórios: um aberto
+[239/325] [computador-claro] › tests/visual/makRelatorios.spec.mjs:31:1 › relatórios: montar
+[240/325] [computador-claro] › tests/visual/makRelatorios.spec.mjs:43:1 › relatórios: os indicadores
+[241/325] [computador-claro] › tests/visual/makStudio.spec.mjs:9:1 › mak studio: a lista
+[242/325] [computador-claro] › tests/visual/makStudio.spec.mjs:16:1 › mak studio: um módulo aberto
+[243/325] [computador-claro] › tests/visual/makStudioUso.spec.mjs:7:1 › módulo criado: a lista
+[244/325] [computador-claro] › tests/visual/makStudioUso.spec.mjs:14:1 › módulo criado: um lançamento novo
+[245/325] [computador-claro] › tests/visual/telas.spec.mjs:17:3 › inicio
+[246/325] [computador-claro] › tests/visual/telas.spec.mjs:17:3 › produtos
+[247/325] [computador-claro] › tests/visual/telas.spec.mjs:17:3 › configuracoes
+[248/325] [computador-claro] › tests/visual/telas.spec.mjs:17:3 › lixeira
+[249/325] [computador-claro] › tests/visual/telas.spec.mjs:26:1 › vínculos do produto
+[250/325] [computador-claro] › tests/visual/telas.spec.mjs:50:1 › início no monitor
+[251/325] [computador-claro] › tests/visual/telas.spec.mjs:59:1 › mapa
+[252/325] [computador-claro] › tests/visual/telas.spec.mjs:73:1 › mapa: ponto comum
+[253/325] [computador-claro] › tests/visual/telas.spec.mjs:96:1 › mapa: filtros das tarefas
+[254/325] [computador-claro] › tests/visual/telas.spec.mjs:109:1 › formulário de lançamento
+[255/325] [computador-claro] › tests/visual/telas.spec.mjs:138:1 › entrada do estoque com desconto e frete
+[256/325] [computador-claro] › tests/visual/telas.spec.mjs:158:1 › compra com produtos no financeiro
+[257/325] [computador-claro] › tests/visual/telas.spec.mjs:201:1 › saída do estoque que gera a conta a receber
+[258/325] [computador-claro] › tests/visual/telas.spec.mjs:226:1 › compra confirmada ligada à entrada do estoque
+[259/325] [computador-claro] › tests/visual/telas.spec.mjs:254:1 › venda com o resultado
+[260/325] [computador-claro] › tests/visual/telas.spec.mjs:267:3 › sem sessão › entrada
+[261/325] [computador-claro] › tests/visual/telas.spec.mjs:276:1 › menu do administrador
+[262/325] [computador-claro] › tests/visual/telas.spec.mjs:293:1 › minha conta
+[263/325] [computador-claro] › tests/visual/telas.spec.mjs:313:1 › minha conta: whatsapp
+[264/325] [computador-escuro] › tests/visual/camposExtras.spec.mjs:7:1 › campos em produtos: criar no studio
+[265/325] [computador-escuro] › tests/visual/camposExtras.spec.mjs:16:1 › campos em produtos: a tabela
+[computador-escuro] › tests/visual/camposExtras.spec.mjs:7:1 › campos em produtos: criar no studio
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-produtos-studio.png, writing actual.
+
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-produtos-novo.png, writing actual.
+
+[266/325] [computador-escuro] › tests/visual/camposExtras.spec.mjs:25:1 › campos em produtos: a ficha
+[computador-escuro] › tests/visual/camposExtras.spec.mjs:16:1 › campos em produtos: a tabela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-produtos-tabela.png, writing actual.
+
+[267/325] [computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em maquinas: a tabela
+[computador-escuro] › tests/visual/camposExtras.spec.mjs:25:1 › campos em produtos: a ficha
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-produtos-ficha.png, writing actual.
+
+[268/325] [computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em maquinas: a ficha
+[computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em maquinas: a tabela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-maquinas-tabela.png, writing actual.
+
+[269/325] [computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em parceiros: a tabela
+[computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em parceiros: a tabela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-parceiros-tabela.png, writing actual.
+
+[270/325] [computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em parceiros: a ficha
+[computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em maquinas: a ficha
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-maquinas-ficha.png, writing actual.
+
+[271/325] [computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em setores: a tabela
+[computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em setores: a tabela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-setores-tabela.png, writing actual.
+
+[272/325] [computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em setores: a ficha
+[computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em parceiros: a ficha
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-parceiros-ficha.png, writing actual.
+
+[273/325] [computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em depositos: a tabela
+[computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em setores: a ficha
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-setores-ficha.png, writing actual.
+
+[274/325] [computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em depositos: a ficha
+[computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em depositos: a tabela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-depositos-tabela.png, writing actual.
+
+[275/325] [computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:38:1 › campos em máquinas: no studio
+[computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:38:1 › campos em máquinas: no studio
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-maquinas-studio.png, writing actual.
+
+[276/325] [computador-escuro] › tests/visual/componentes.spec.mjs:24:1 › todo quadro do laboratório tem imagem de referência
+[computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em depositos: a ficha
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-depositos-ficha.png, writing actual.
+
+[277/325] [computador-escuro] › tests/visual/componentes.spec.mjs:29:3 › botoes
+[278/325] [computador-escuro] › tests/visual/componentes.spec.mjs:29:3 › campos
+[279/325] [computador-escuro] › tests/visual/componentes.spec.mjs:29:3 › chaves
+[280/325] [computador-escuro] › tests/visual/componentes.spec.mjs:29:3 › menus
+[281/325] [computador-escuro] › tests/visual/componentes.spec.mjs:29:3 › listas
+[282/325] [computador-escuro] › tests/visual/componentes.spec.mjs:29:3 › estados
+[283/325] [computador-escuro] › tests/visual/componentes.spec.mjs:29:3 › datas-e-valores
+[284/325] [computador-escuro] › tests/visual/componentes.spec.mjs:29:3 › escolhas-e-selos
+[285/325] [computador-escuro] › tests/visual/componentes.spec.mjs:29:3 › botoes-e-menus
+[286/325] [computador-escuro] › tests/visual/componentes.spec.mjs:29:3 › icones
+[287/325] [computador-escuro] › tests/visual/componentes.spec.mjs:35:1 › campo com erro
+[288/325] [computador-escuro] › tests/visual/componentes.spec.mjs:42:1 › janela aberta
+[computador-escuro] › tests/visual/componentes.spec.mjs:29:3 › icones
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/componente-icones.png is re-generated, writing actual.
+
+[289/325] [computador-escuro] › tests/visual/componentes.spec.mjs:49:1 › menu aberto
+[290/325] [computador-escuro] › tests/visual/componentes.spec.mjs:56:1 › menu da conta
+[291/325] [computador-escuro] › tests/visual/makAutomacoes.spec.mjs:19:1 › automações: a lista
+[292/325] [computador-escuro] › tests/visual/makAutomacoes.spec.mjs:26:1 › automações: uma aberta e simulada
+[293/325] [computador-escuro] › tests/visual/makAutomacoes.spec.mjs:43:1 › automações: publicar e ligar
+[294/325] [computador-escuro] › tests/visual/makAutomacoes.spec.mjs:51:1 › automações: lançamentos prontos
+[295/325] [computador-escuro] › tests/visual/makImportador.spec.mjs:22:1 › importar: a lista
+[296/325] [computador-escuro] › tests/visual/makImportador.spec.mjs:28:1 › importar: a janela de enviar
+[297/325] [computador-escuro] › tests/visual/makImportador.spec.mjs:38:1 › importar: as colunas
+[298/325] [computador-escuro] › tests/visual/makImportador.spec.mjs:43:1 › importar: conferir e gravar
+[299/325] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:17:1 › relatórios: a lista
+[300/325] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:24:1 › relatórios: um aberto
+[301/325] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:31:1 › relatórios: montar
+[302/325] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:43:1 › relatórios: os indicadores
+[303/325] [computador-escuro] › tests/visual/makStudio.spec.mjs:9:1 › mak studio: a lista
+[304/325] [computador-escuro] › tests/visual/makStudio.spec.mjs:16:1 › mak studio: um módulo aberto
+[305/325] [computador-escuro] › tests/visual/makStudioUso.spec.mjs:7:1 › módulo criado: a lista
+[306/325] [computador-escuro] › tests/visual/makStudioUso.spec.mjs:14:1 › módulo criado: um lançamento novo
+[307/325] [computador-escuro] › tests/visual/telas.spec.mjs:17:3 › inicio
+[308/325] [computador-escuro] › tests/visual/telas.spec.mjs:17:3 › produtos
+[309/325] [computador-escuro] › tests/visual/telas.spec.mjs:17:3 › configuracoes
+[310/325] [computador-escuro] › tests/visual/telas.spec.mjs:17:3 › lixeira
+[311/325] [computador-escuro] › tests/visual/telas.spec.mjs:26:1 › vínculos do produto
+[312/325] [computador-escuro] › tests/visual/telas.spec.mjs:50:1 › início no monitor
+[313/325] [computador-escuro] › tests/visual/telas.spec.mjs:59:1 › mapa
+[314/325] [computador-escuro] › tests/visual/telas.spec.mjs:73:1 › mapa: ponto comum
+[315/325] [computador-escuro] › tests/visual/telas.spec.mjs:96:1 › mapa: filtros das tarefas
+[316/325] [computador-escuro] › tests/visual/telas.spec.mjs:109:1 › formulário de lançamento
+[317/325] [computador-escuro] › tests/visual/telas.spec.mjs:138:1 › entrada do estoque com desconto e frete
+[318/325] [computador-escuro] › tests/visual/telas.spec.mjs:158:1 › compra com produtos no financeiro
+[319/325] [computador-escuro] › tests/visual/telas.spec.mjs:201:1 › saída do estoque que gera a conta a receber
+[320/325] [computador-escuro] › tests/visual/telas.spec.mjs:226:1 › compra confirmada ligada à entrada do estoque
+[321/325] [computador-escuro] › tests/visual/telas.spec.mjs:254:1 › venda com o resultado
+[322/325] [computador-escuro] › tests/visual/telas.spec.mjs:267:3 › sem sessão › entrada
+[323/325] [computador-escuro] › tests/visual/telas.spec.mjs:276:1 › menu do administrador
+[324/325] [computador-escuro] › tests/visual/telas.spec.mjs:293:1 › minha conta
+[325/325] [computador-escuro] › tests/visual/telas.spec.mjs:313:1 › minha conta: whatsapp
+  3 skipped
+  322 passed (5.0m)
