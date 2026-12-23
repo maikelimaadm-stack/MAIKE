@@ -27,7 +27,11 @@ test('automações: uma aberta e simulada', async ({ page }) => {
   await montar(page);
   await page.getByTestId('automacao-simular').click();
   await esperarTela(page, page.getByText('O aviso chega assim'));
-  await page.locator('.mk-studio__corpo').evaluate((el) => { el.scrollTop = 0; });
+  // No celular a tela desce até a simulação: espera parar antes de voltar ao alto.
+  const corpo = page.locator('.mk-studio__corpo');
+  let antes = -1;
+  await expect.poll(async () => { const agora = await corpo.evaluate((el) => el.scrollTop); const parou = agora === antes; antes = agora; return parou; }, { intervals: [250] }).toBe(true);
+  await corpo.evaluate((el) => { el.scrollTop = 0; });
   await semRolagemLateral(page);
   await esperarMovimento(page);
   await expect(page).toHaveScreenshot('mak-automacoes-aberta.png');
