@@ -73,8 +73,9 @@ export const criarConversaSimulada = ({ hoje, modelos = [], catalogo = CATALOGO_
     if (feito.ok !== true) return { mesa, problemas: feito.problemas };
     const problemas = c.conferir(feito.definicao, { catalogo, modulos }).problemas.filter((x) => x.impede === 'rascunho');
     if (problemas.length) return { mesa, problemas };
-    const guardar = p.id === undefined ? p.alteracoes : [...(p.alteracoes ?? []), ...alteracoes];
-    return { mesa: { ...mesa, pecas: mesa.pecas.map((x, n) => (n === i ? { ...x, documento: feito.definicao, ...(guardar ? { alteracoes: guardar } : {}) } : x)) }, problemas: [] };
+    // Quem ainda não existe é gravado inteiro; os passos ficam anotados para o caso de ele já ter nascido (`guardado`).
+    const onde = p.id === undefined ? 'passos' : 'alteracoes';
+    return { mesa: { ...mesa, pecas: mesa.pecas.map((x, n) => (n === i ? { ...x, documento: feito.definicao, [onde]: [...(p[onde] ?? []), ...alteracoes] } : x)) }, problemas: [] };
   };
 
   /** Aplica os passos, um a um: o que não passa na conferência não entra e é dito. @param {Mesa} mesa @param {import('./interprete.js').Lido} lido @param {Resposta} r @returns {Mesa} */
@@ -194,6 +195,23 @@ export const criarConversaSimulada = ({ hoje, modelos = [], catalogo = CATALOGO_
     emBranco: (nome) => mesaNova({ pecas: [{ chave: 'principal', documento: CONSTRUTOR_DO_MODULO.vazia(nome) }] }),
     /** Uma mesa com um modelo pronto. @param {Modelo} modelo @returns {Mesa} */
     doModelo: (modelo) => mesaNova({ pecas: pecasDoModelo(modelo), modelo: modelo.id }),
+    /**
+     * O serviço gravou estas peças: a mesa continua do que ficou lá, e o que mudou desde o envio segue por guardar.
+     * @param {Mesa} mesa a de agora @param {readonly Peca[]} enviadas @param {Array<{ chave: string, definicao: any }>} feitas @returns {Mesa}
+     */
+    guardado: (mesa, enviadas, feitas) => {
+      const novas = new Map(feitas.map((f) => [f.chave, f.definicao]));
+      const passosDe = (/** @type {Peca|undefined} */ p) => (p?.id === undefined ? p?.passos : p.alteracoes) ?? [];
+      return mesaNova({
+        ...mesa, antes: null, gravadas: { ...mesa.gravadas, ...Object.fromEntries([...novas].map(([chave, d]) => [chave, d.rascunho])) },
+        pecas: mesa.pecas.map((p) => {
+          const d = novas.get(p.chave);
+          if (!d) return p;
+          const alteracoes = passosDe(p).slice(passosDe(enviadas.find((x) => x.chave === p.chave)).length);
+          return { chave: p.chave, id: d.id, versao: d.versao, documento: alteracoes.length ? p.documento : d.rascunho, alteracoes };
+        }),
+      });
+    },
     /** O que mandar para o serviço quando a PESSOA apertar Guardar (`guardarPecas`): só rascunho, sem publicar. @param {Mesa} mesa @returns {Peca[]} */
     paraGuardar: (mesa) => mesa.pecas.filter((p) => p.id === undefined || p.alteracoes?.length),
   });

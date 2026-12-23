@@ -1281,11 +1281,11 @@ const tentarDeNovoJa = async (id) => {
  * Descartar: a pessoa decidiu que este registro não vai ao servidor. Única
  * forma de um item não enviado sair da fila. Quem dependia dele vai para
  * "precisa de atenção" na próxima passada.
- * @param {string} id
+ * @param {string} id @param {{ mesmoSemResposta?: boolean, juntando?: string[] }} [opcoes] `juntando`: ver `alterarNaFila`
  */
 export const descartarDaFila = (id, opcoes = {}) => exclusivo(() => descartarDaFilaJa(id, opcoes));
 
-/** @param {string} id @param {{ mesmoSemResposta?: boolean }} [opcoes] */
+/** @param {string} id @param {{ mesmoSemResposta?: boolean, juntando?: string[] }} [opcoes] */
 const descartarDaFilaJa = async (id, opcoes = {}) => {
   const fila = portaDaFila();
   const item = fila ? await fila.ler(id, LEVE) : undefined;
@@ -1298,10 +1298,20 @@ const descartarDaFilaJa = async (id, opcoes = {}) => {
   // D-PROD-311: só o ÚLTIMO da sequência sai. Com um registro posterior que depende deste
   // (o lançamento seguinte do mesmo cocho), excluir este deixaria o outro órfão ("precisa de
   // atenção" ao voltar a internet): a pessoa exclui primeiro o mais recente.
-  if (dependentesDe(id, (await fila.listarResumo()).filter(eDaSessao)).length > 0) return false;
-  await fila.remover(id);
+  const saem = await quemSaiJunto(fila, id, opcoes.juntando);
+  if (!saem) return false;
+  for (const outro of [...saem.reverse(), id]) await fila.remover(outro);
   emitir();
   return true;
+};
+
+/**
+ * Os dependentes deste registro, quando todos podem sair com ele; `null` = há um que não foi citado, ou que já pode ter subido.
+ * @param {PortaDaFila} fila @param {string} id @param {string[]} [juntando] @returns {Promise<string[]|null>}
+ */
+const quemSaiJunto = async (fila, id, juntando = []) => {
+  const dependentes = dependentesDe(id, (await fila.listarResumo()).filter(eDaSessao));
+  return dependentes.every((i) => juntando.includes(i.id) && podeAlterar(i)) ? dependentes.map((i) => i.id) : null;
 };
 
 /**
@@ -1324,18 +1334,20 @@ const podeAlterar = (item) =>
  *
  * @param {string} id
  * @param {unknown} payload
- * @param {{ rotulo?: string }} [opcoes]
+ * @param {{ rotulo?: string, juntando?: string[] }} [opcoes] `juntando`: os que dependem deste e já estão no payload novo;
+ *   saem da fila com a correção gravada. Qualquer outro dependente continua impedindo.
  */
 export const alterarNaFila = (id, payload, opcoes = {}) => exclusivo(() => alterarNaFilaJa(id, payload, opcoes));
 
-/** @param {string} id @param {unknown} payload @param {{ rotulo?: string }} opcoes */
+/** @param {string} id @param {unknown} payload @param {{ rotulo?: string, juntando?: string[] }} opcoes */
 const alterarNaFilaJa = async (id, payload, opcoes) => {
   const fila = portaDaFila();
   const item = fila ? await fila.ler(id, LEVE) : undefined;
   if (!fila || !item || !eDaSessao(item) || !podeAlterar(item)) return false;
   // D-PROD-311: com um registro posterior que depende deste (o lançamento seguinte do cocho
   // foi feito com o fechamento e a sobra DESTE), editar este deixaria o outro errado.
-  if (dependentesDe(id, (await fila.listarResumo()).filter(eDaSessao)).length > 0) return false;
+  const saem = await quemSaiJunto(fila, id, opcoes.juntando);
+  if (!saem) return false;
   const def = TIPOS.get(item.tipo);
   if (!def) return false;
   const referencias = [...referenciasNoPayload(payload)];
@@ -1357,6 +1369,7 @@ const alterarNaFilaJa = async (id, payload, opcoes) => {
     proxima_tentativa_em: 0,
     ultimo_erro: null,
   });
+  for (const outro of saem.reverse()) await fila.remover(outro);
   emitir();
   agendarSincronizacao();
   return true;

@@ -40,7 +40,7 @@ const ABAS = [
 export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMudarSecao, aoVoltar }) {
   const { modulo, aplicativo } = mesa;
   // Em branco não há o que ver na prévia: começa pelos campos.
-  const [aba, setAba] = useState(() => (modulo && !camposVivos(modulo).length ? "campos" : "previa"));
+  const [escolhida, setAba] = useState(() => (modulo && !camposVivos(modulo).length ? "campos" : "previa"));
   const chat = useChatDaTela();
   const navegar = useNavigate();
   const nome = String((modulo ?? aplicativo)?.nome ?? t("studio.novoModulo", "Novo módulo"));
@@ -49,6 +49,8 @@ export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMud
   const doModulo = mesa.conjunto?.pecas.find((p) => p.chave === "modulo")?.definicao;
   const prontoParaPublicar = Boolean(mesa.conjunto && doModulo && !mesa.pendente && situacao !== "desativado" && !faltaTestar(mesa.conjunto) && doModulo.versao_teste !== doModulo.versao_real);
   const abas = ABAS.filter((a) => modulo || !["campos", "regras"].includes(a.id));
+  // Descartou o módulo que estava nascendo: a parte dele que estava aberta deixa de existir.
+  const aba = abas.some((a) => a.id === escolhida) ? escolhida : "previa";
 
   /** Abre o módulo já no lançamento novo. @param {string|undefined} id @param {"teste"|"real"} ambiente */
   const lancar = (id, ambiente) => { if (id) navegar(`${createPageUrl(urlDoModuloCriado(id))}${ambiente === "teste" ? "&teste=1" : ""}&lancar=1`); };
