@@ -82,8 +82,9 @@ const lista = (v) => (Array.isArray(v) ? v : []);
  * @typedef {{ cadastro: string, campo: string }} AlvoDeclarado
  * @typedef {{ campo: string, modelo: string, nome: string, por_empresa: boolean, codigos?: string[], outros_nomes?: string[], ativo?: string, tambem?: string[], unidades?: boolean }} LeitorDeclarado D-PROD-753: como achar o nome de um item: o campo do corpo que leva o id, o modelo do banco e a coluna do nome. D-PROD-757, para achar pelo papel: as colunas de código impresso (CNPJ, código de barras), outros nomes, a coluna que diz se está ativo, outros campos que apontam o mesmo cadastro, e se o item tem unidades próprias
  * @typedef {{ id: string, entidade: string, descricao: string, leitor?: LeitorDeclarado }} CadastroDeclarado
- * @typedef {{ id: string, descricao: string, entidade: string, origem: string, onde?: { campo: string, valor: string, sem?: string }, tambem?: string[], registro?: { entidade: string, em: string } }} EventoDeclarado
+ * @typedef {{ id: string, descricao: string, entidade: string, origem: string, onde?: { campo: string, valor: string, sem?: string }, tambem?: string[], registro?: { entidade: string, em: string }, exige?: Array<[string, string]> }} EventoDeclarado
  *   D-PROD-808: `onde` = só o registro com esse tipo (`sem`: e sem esta marca em `dados`); `tambem` = outras operações que às vezes criam o mesmo registro; `registro` = o fato é sobre outro registro, que a auditoria da operação cita em `em`
+ *   D-PROD-842: `exige` = quem vê o fato, quando não é quem lê o módulo onde ele se lança (a entrada de animais é um cadastro, e quem a vê é quem vê o rebanho)
  * @typedef {{
  *   id: string, nome: string, versao: number, descricao: string,
  *   dados: DadoDeclarado[], cadastros?: CadastroDeclarado[], operacoes: OperacaoDeclarada[], eventos: EventoDeclarado[],
@@ -151,6 +152,7 @@ export const problemasDoModulo = (modulo, { guardas, telas, acoes, mapa = [] }) 
     if (ev?.onde !== undefined && !(texto(ev.onde?.campo) && texto(ev.onde?.valor))) erro(`evento ${ev?.id}: onde precisa de campo e valor`);
     if (ev?.registro !== undefined && !(entidades.has(ev.registro?.entidade) && texto(ev.registro?.em))) erro(`evento ${ev?.id}: registro precisa de entidade declarada e do campo da auditoria`);
     for (const id of lista(ev?.tambem)) if (!ev.registro || !lista(porId.get(id)?.emite).includes(ev.id)) erro(`evento ${ev?.id}: também nasce de ${id}, que não o emite, ou falta dizer o registro`);
+    for (const [tela, acao] of lista(ev?.exige)) if (!telas?.[tela] || !acoes.includes(acao)) erro(`evento ${ev?.id}: permissão desconhecida ${tela}/${acao}`);
     const origem = porId.get(ev?.origem);
     if (!origem) erro(`evento ${ev?.id} sem operação de origem declarada`);
     else if (!lista(origem.emite).includes(ev.id)) erro(`evento ${ev.id}: a operação ${ev.origem} não o emite`);

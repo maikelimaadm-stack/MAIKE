@@ -14,6 +14,9 @@ import { TIPO_AVULSO_LANCAR } from '../../modules/processosArea/apontamentoAvuls
 
 /** @param {[string, string]} guarda @param {Array<[string, string]>} exige */
 const perm = (guarda, exige) => ({ guarda, exige });
+/** Quem vê o rebanho e o cocho no mapa. */
+const REBANHO = /** @type {Array<[string, string]>} */ ([['MAPA_GERAL', 'visualizar'], ['LOTES', 'visualizar']]);
+const MAPA = /** @type {Array<[string, string]>} */ ([['MAPA_GERAL', 'visualizar'], ['MAPA_CADASTRO', 'visualizar']]);
 /** Criação na tela: `novo` ou `salvar`. @param {string} tela */
 const naTela = (tela) => /** @type {Array<[string, string]>} */ ([[tela, 'novo'], [tela, 'salvar']]);
 /** @param {string} entidade */
@@ -39,6 +42,7 @@ export const MODULO_CADASTROS = Object.freeze({
     { entidade: 'BemPatrimonial', descricao: 'Máquina, veículo, implemento ou outro bem, com o tipo.' },
     { entidade: 'Marca', descricao: 'Marca de produto.' },
     { entidade: 'Categoria', descricao: 'Categoria de produto (vale para todas as fazendas do tenant).' },
+    { entidade: 'EventoRebanho', descricao: 'O que a entrada de animais grava no livro do rebanho.' },
     { entidade: 'LeituraCocho', descricao: 'Nota do cocho de um ponto de suplementação num dia.' },
     { entidade: 'ApontamentoAvulso', descricao: 'Atividade feita num pasto (roçada, adubação, reforma), com produtos, máquinas e mão de obra.' },
   ],
@@ -54,7 +58,7 @@ export const MODULO_CADASTROS = Object.freeze({
     criar('cadastros.setor.criar', 'Cadastra um setor (nome e tipo).',
       '/setores', perm(['setor', 'criar'], [...naTela('SETORES'), ['LOTES', 'novo'], ['LOTES', 'editar'], ['LOTES', 'salvar']]), 'Setor'),
     criar('cadastros.lote.criar', 'Lança a entrada de animais na fazenda (tipo: compra, transferência…; linhas com categoria e cabeças; pasto de destino).',
-      '/lotes', perm(['loteEntrada', 'criar'], [['LOTES', 'novo']]), 'LoteOperacional'),
+      '/lotes', perm(['loteEntrada', 'criar'], [['LOTES', 'novo']]), 'LoteOperacional', { emite: ['cadastros.animais_entraram'] }),
     criar('cadastros.bem.criar', 'Cadastra uma máquina, veículo ou outro bem (nome e tipo_id da consulta de tipos).',
       '/bens-patrimoniais', perm(['patrimonioBens', 'criar'], naTela('PATRIMONIO_BENS')), 'BemPatrimonial'),
     criar('cadastros.marca.criar', 'Cadastra uma marca de produto (nome).',
@@ -68,7 +72,7 @@ export const MODULO_CADASTROS = Object.freeze({
     {
       id: 'cadastros.leitura_cocho.confirmar', tipo: 'confirmacao', descricao: 'Lança a leitura de cocho de um ponto de suplementação (data_leitura e escore).',
       rota: { metodo: 'POST', url: '/leituras-cocho' }, permissao: perm(['leituraCocho', 'criar'], [['MAPA', 'lancar_suplementacao']]),
-      recibo: { tipo_operacao: TIPO_LEITURA_COCHO, campo: CAMPO_RECIBO }, auditoria: ['create'],
+      recibo: { tipo_operacao: TIPO_LEITURA_COCHO, campo: CAMPO_RECIBO }, auditoria: ['create'], emite: ['cadastros.cocho_lido'],
     },
     {
       id: 'cadastros.atividade.confirmar', tipo: 'confirmacao', descricao: 'Lança uma atividade feita num pasto (tipo_atividade_id, data, pasto; produtos, máquinas e mão de obra opcionais).',
@@ -76,7 +80,11 @@ export const MODULO_CADASTROS = Object.freeze({
       recibo: { tipo_operacao: TIPO_AVULSO_LANCAR, campo: CAMPO_RECIBO }, auditoria: ['create'],
     },
   ],
-  eventos: [],
+  // D-PROD-842: a entrada grava o acontecimento no livro do rebanho; a que só abriu o livro (saldo antigo) não é compra nem chegada.
+  eventos: [
+    { id: 'cadastros.animais_entraram', descricao: 'Animais entraram na fazenda.', entidade: 'EventoRebanho', origem: 'cadastros.lote.criar', onde: { campo: 'tipo', valor: 'ENTRADA', sem: 'ativacao' }, exige: REBANHO },
+    { id: 'cadastros.cocho_lido', descricao: 'Um cocho foi lido.', entidade: 'LeituraCocho', origem: 'cadastros.leitura_cocho.confirmar', exige: MAPA },
+  ],
   // D-PROD-753: como a conversa conhece este módulo. Tipo, obrigatório e limites dos campos vêm do schema da rota.
   conversa: {
     nomes: { 'pt-BR': 'Cadastros', en: 'Records' },

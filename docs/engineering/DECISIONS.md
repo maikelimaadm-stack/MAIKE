@@ -17900,3 +17900,15 @@ Sem migração.
 - **Permissão:** a mesma. O campo que a pessoa não vê não vira coluna, e o relatório é recusado como já era.
 - **Conversa do MAK IA:** a alteração `cruzar` vale também lá, e o cartão mostra "Cruza".
 - **Reversão:** reverter o commit; um relatório guardado com `cruzar` volta a ser recusado como chave desconhecida, sem perder dado.
+
+## D-PROD-842 — Compra de animais e leitura de cocho
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-588, 731 e 808
+
+- **Dois fatos novos:** entraram animais na fazenda e um cocho foi lido. Com eles, uma automação pode avisar da compra cara, do cocho vazio ou do que precisa de conserto.
+- **A entrada aponta para o acontecimento** no livro do rebanho, que ela já gravava na mesma transação. A que só abriu o livro com o saldo antigo (`dados.ativacao`) não é chegada de ninguém e não dispara. Corrigir uma entrada não dispara de novo.
+- **Quem vê o fato pode não ser quem lê o módulo dele:** entrada e leitura se lançam pelos Cadastros, e quem as vê é quem vê o rebanho ou o mapa. O evento do catálogo passa a aceitar `exige`, conferido como a permissão das operações.
+- **Lista nova, "Compras e entradas de animais":** uma linha por entrada, com fornecedor, origem, categorias, cabeças, peso, quebra, arrobas, valor, despesas e custo por cabeça e por arroba. As contas de peso são as da tela da entrada. Sem preço, o custo fica vazio, e não zero. Nascimento cria uma origem na mesma tabela e fica de fora.
+- **O preço é de quem abre as entradas:** quem só vê o mapa vê cabeças e peso, e os campos de dinheiro não existem para ele.
+- **Também viram listas:** cochos, leituras de cocho e bebedouros, com a permissão do mapa.
+- **Reversão:** reverter o commit. Regra publicada com um destes fatos para de rodar e avisa quem cuida dela; relatório sobre uma destas listas deixa de abrir, sem perder o que foi montado.

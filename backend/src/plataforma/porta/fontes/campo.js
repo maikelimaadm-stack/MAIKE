@@ -1,8 +1,12 @@
 /** Fontes do rebanho, dos pastos, das tarefas e das atividades. */
+import { TIPOS_DE_ENTRADA } from '../../../modules/lotes/compraDaEntrada.js';
+import { ESCORES, ESTRUTURAS, MOTIVOS_DESVIO, COCHO_PRECISA } from '../../../modules/leiturasCocho/leituraCochoService.js';
+import { lerEntradasDeAnimais } from '../entradasDeAnimais.js';
 import { lerAcontecimentosDoRebanho } from '../rebanhoAcontecimentos.js';
 import { lerRebanhoPorDia } from '../rebanhoPorDia.js';
 
 const MAPA = /** @type {Array<[string, string]>} */ ([['MAPA_GERAL', 'visualizar'], ['LOTES', 'visualizar']]);
+const LOTES = /** @type {Array<[string, string]>} */ ([['LOTES', 'visualizar']]);
 const PASTOS = /** @type {Array<[string, string]>} */ ([['MAPA_CADASTRO', 'visualizar'], ['MAPA_GERAL', 'visualizar']]);
 /** 1 UA = 450 kg de peso vivo: a regra única do sistema (`shared/pecuaria/unidadeAnimal.js`). */
 const KG_POR_UA = '450';
@@ -73,6 +77,36 @@ export const FONTES_CAMPO = [
     ],
   },
   {
+    id: 'rebanho.entradas', modulo: 'rebanho', nome: 'Compras e entradas de animais', versao: 1, natureza: 'fato', data: 'data',
+    descricao: 'Cada entrada de animais na fazenda: de quem, quantas cabeças, peso, arrobas e o que se pagou. Nascimento não entra aqui.',
+    // O valor pago é da tela de entradas: quem só vê o mapa vê as cabeças, e não o preço.
+    ler: lerEntradasDeAnimais, por_registro: true, registro: 'EventoRebanho', chave: ['entrada_id'], exige: MAPA,
+    campos: [
+      { id: 'data', nome: 'Data', tipo: 'data' },
+      { id: 'motivo', nome: 'Motivo', tipo: 'opcao', opcoes: TIPOS_DE_ENTRADA },
+      { id: 'numero', nome: 'Número da entrada', tipo: 'texto' },
+      { id: 'fornecedor', nome: 'Fornecedor', tipo: 'texto' },
+      { id: 'cidade', nome: 'Cidade de origem', tipo: 'texto' },
+      { id: 'estado', nome: 'Estado de origem', tipo: 'texto' },
+      { id: 'pasto', nome: 'Pasto', tipo: 'texto' },
+      { id: 'setor', nome: 'Setor', tipo: 'texto' },
+      { id: 'categorias', nome: 'Categorias', tipo: 'texto' },
+      { id: 'cabecas', nome: 'Cabeças', tipo: 'inteiro', grandeza: 'cabecas' },
+      { id: 'peso_pago', nome: 'Peso na origem', tipo: 'decimal', casas: 4, grandeza: 'massa', descricao: 'O peso que se pagou; sem ele, o da chegada.' },
+      { id: 'peso_chegada', nome: 'Peso na chegada', tipo: 'decimal', casas: 4, grandeza: 'massa' },
+      { id: 'quebra', nome: 'Quebra de peso', tipo: 'decimal', casas: 4, grandeza: 'massa', conta: { op: 'subtrair', args: [{ campo: 'peso_pago' }, { campo: 'peso_chegada' }] } },
+      { id: 'arrobas', nome: 'Arrobas', tipo: 'decimal', casas: 4 },
+      { id: 'valor', nome: 'Valor dos animais', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', exige: LOTES },
+      { id: 'frete', nome: 'Frete', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', exige: LOTES },
+      { id: 'comissao', nome: 'Comissão', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', exige: LOTES },
+      { id: 'outras', nome: 'Outras despesas', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', exige: LOTES },
+      { id: 'custo', nome: 'Custo com despesas', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', exige: LOTES },
+      { id: 'custo_por_cabeca', nome: 'Custo por cabeça', tipo: 'decimal', casas: 4, grandeza: { dinheiro: 1, cabecas: -1 }, conta: { op: 'dividir', args: [{ campo: 'custo' }, { campo: 'cabecas' }] }, exige: LOTES },
+      { id: 'custo_por_arroba', nome: 'Custo por arroba', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', conta: { op: 'dividir', args: [{ campo: 'custo' }, { campo: 'arrobas' }] }, exige: LOTES },
+      { id: 'entrada_id', nome: 'Entrada (código interno)', tipo: 'texto', interno: true },
+    ],
+  },
+  {
     id: 'rebanho.por_dia', modulo: 'rebanho', nome: 'Mudança do rebanho por dia', versao: 1, natureza: 'fato', data: 'data',
     descricao: 'Quantas cabeças entraram (+) ou saíram (−) da fazenda em cada dia, por categoria. Transferência entre pastos não aparece.',
     ler: lerRebanhoPorDia, exige: MAPA,
@@ -94,6 +128,59 @@ export const FONTES_CAMPO = [
       { id: 'hectares', nome: 'Tamanho', tipo: 'decimal', casas: 4, grandeza: 'area', caminho: 'tamanho_hectares' },
       { id: 'hectares_pastejados', nome: 'Área pastejada', tipo: 'decimal', casas: 4, grandeza: 'area', caminho: 'area_pastejada' },
       { id: 'cabecas', nome: 'Cabeças agora', tipo: 'inteiro', grandeza: 'cabecas', caminho: 'quantidade_atual' },
+      { id: 'ativo', nome: 'Ativo', tipo: 'booleano', caminho: 'ativo' },
+    ],
+  },
+  {
+    id: 'pastos.cochos', modulo: 'pastos', nome: 'Cochos', versao: 1, natureza: 'cadastro',
+    descricao: 'Os cochos e depósitos de sal cadastrados, com o pasto, o produto e a capacidade.',
+    modelo: 'PontoSuplementacao', exige: PASTOS,
+    campos: [
+      { id: 'nome', nome: 'Cocho', tipo: 'texto', caminho: 'nome_ponto' },
+      { id: 'numero', nome: 'Número', tipo: 'texto', caminho: 'numero_ponto' },
+      { id: 'tipo', nome: 'Tipo', tipo: 'texto', caminho: 'categoria_ponto' },
+      { id: 'pasto', nome: 'Pasto', tipo: 'texto', caminho: 'area_vinculada_nome' },
+      { id: 'setor', nome: 'Setor', tipo: 'texto', caminho: 'setor_nome' },
+      { id: 'produto', nome: 'Produto', tipo: 'texto', caminho: 'produto_padrao' },
+      { id: 'capacidade', nome: 'Capacidade', tipo: 'decimal', casas: 4, grandeza: 'massa', caminho: 'capacidade_cocho_kg' },
+      { id: 'minimo', nome: 'Mínimo no cocho', tipo: 'decimal', casas: 4, grandeza: 'massa', caminho: 'estoque_minimo_kg' },
+      { id: 'metros', nome: 'Metragem do cocho', tipo: 'decimal', casas: 4, grandeza: 'distancia', unidade: 'm', caminho: 'metragem_cocho_m' },
+      { id: 'situacao', nome: 'Situação', tipo: 'texto', caminho: 'status' },
+    ],
+  },
+  {
+    id: 'pastos.leituras_de_cocho', modulo: 'pastos', nome: 'Leituras de cocho', versao: 1, natureza: 'fato', data: 'data',
+    descricao: 'Cada leitura: como estava o cocho, a sobra, o quanto ela saiu do esperado e o que ele precisa.',
+    modelo: 'LeituraCocho', exige: PASTOS,
+    campos: [
+      { id: 'data', nome: 'Data', tipo: 'data', caminho: 'data_leitura' },
+      { id: 'cocho', nome: 'Cocho', tipo: 'texto', caminho: 'ponto.nome_ponto' },
+      { id: 'pasto', nome: 'Pasto', tipo: 'texto', caminho: 'ponto.area_vinculada_nome' },
+      { id: 'setor', nome: 'Setor', tipo: 'texto', caminho: 'ponto.setor_nome' },
+      { id: 'escore', nome: 'Como estava', tipo: 'opcao', opcoes: ESCORES, caminho: 'escore' },
+      { id: 'estrutura', nome: 'Estrutura do cocho', tipo: 'opcao', opcoes: ESTRUTURAS, caminho: 'estrutura' },
+      { id: 'precisa', nome: 'O cocho precisa', tipo: 'opcao', opcoes: COCHO_PRECISA, caminho: 'cocho_precisa' },
+      { id: 'sobra', nome: 'Sobra vista', tipo: 'decimal', casas: 3, grandeza: 'massa', caminho: 'sobra_estimada_kg' },
+      { id: 'sobra_esperada', nome: 'Sobra esperada', tipo: 'decimal', casas: 3, grandeza: 'massa', caminho: 'sobra_esperada_kg' },
+      { id: 'desvio', nome: 'Diferença do esperado (%)', tipo: 'decimal', casas: 3, caminho: 'desvio_percentual' },
+      { id: 'motivo', nome: 'Motivo da diferença', tipo: 'opcao', opcoes: MOTIVOS_DESVIO, caminho: 'motivo_desvio' },
+      { id: 'quem', nome: 'Quem leu', tipo: 'texto', caminho: 'registrado_por_nome' },
+    ],
+  },
+  {
+    id: 'pastos.bebedouros', modulo: 'pastos', nome: 'Bebedouros', versao: 1, natureza: 'cadastro',
+    descricao: 'Os bebedouros cadastrados, com o pasto, a capacidade e de quanto em quanto tempo se limpa e se olha.',
+    modelo: 'Bebedouro', exige: PASTOS,
+    campos: [
+      { id: 'nome', nome: 'Bebedouro', tipo: 'texto', caminho: 'nome' },
+      { id: 'tipo', nome: 'Tipo', tipo: 'texto', caminho: 'tipo' },
+      { id: 'pasto', nome: 'Pasto', tipo: 'texto', caminho: 'pasto_nome' },
+      { id: 'setor', nome: 'Setor', tipo: 'texto', caminho: 'setor_nome' },
+      { id: 'capacidade', nome: 'Capacidade', tipo: 'decimal', casas: 4, grandeza: 'volume', caminho: 'capacidade_litros' },
+      { id: 'agua', nome: 'Origem da água', tipo: 'texto', caminho: 'origem_agua' },
+      { id: 'limpeza', nome: 'Limpeza', tipo: 'texto', caminho: 'periodicidade_limpeza' },
+      { id: 'inspecao', nome: 'Inspeção', tipo: 'texto', caminho: 'periodicidade_inspecao' },
+      { id: 'situacao', nome: 'Situação', tipo: 'texto', caminho: 'status' },
       { id: 'ativo', nome: 'Ativo', tipo: 'booleano', caminho: 'ativo' },
     ],
   },

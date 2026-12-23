@@ -148,6 +148,44 @@ describe('rebanho', () => {
     assert.match(peso.texto, /^420/);
   });
 
+  test('a compra de animais é um fato, e a lista diz de quem, quanto pesou e quanto custou (D-PROD-842)', async () => {
+    const p = prisma();
+    const fornecedor = await p.fornecedor.create({ data: { cliente_id: adm.cliente.id, empresa_id: c.empresa.id, numero_cadastro: '77', nome: 'SÍTIO DO JOÃO', tipo_pessoa: 'Física', tipos: ['fornecedor'] } });
+    const lote = (extra) => ok('POST', '/lotes', c.token, {
+      empresa_id: c.empresa.id, setor_id: c.setor.id, area_destino_id: c.B.id, area_atual_id: c.B.id, data_entrada: '2026-10-28', status: 'Ativo', ...extra,
+    });
+    await lote({ tipo: 'Compra', fornecedor_id: fornecedor.id, cidade_origem: 'Sorriso', estado_origem: 'MT', peso_origem_total_kg: 6000, peso_chegada_total_kg: 5880, preco_forma: 'por_cabeca', preco_valor: 2500, valor_frete: 800, valor_comissao: 200,
+      linhas: [{ categoria: BOI, sexo: 'Macho', cabecas: 15, peso_medio_kg: 300 }, { categoria: VACA, sexo: 'Fêmea', cabecas: 5, peso_medio_kg: 276 }] });
+    await lote({ tipo: 'Transferência', quantidade_cabecas: 3, categoria: BOI, sexo: 'Macho', peso_medio_kg: 400 });
+    const f = portaMaike.oQueExiste().catalogo.get('rebanho.entradas');
+    const campos = f.campos.map((x) => x.id);
+    const linhas = await portaMaike.emLeitura({ clienteId: adm.cliente.id }, c.empresa.id, (x) => lerFonte(f, { ...x, clienteId: adm.cliente.id, campos, periodo: { de: '2026-10-28', ate: '2026-10-28' }, hoje: '2026-10-31' }));
+    assert.deepEqual(linhas.map((l) => [l.motivo, l.fornecedor, l.cidade, l.pasto, l.cabecas]), [['Compra', 'SÍTIO DO JOÃO', 'Sorriso', 'Pasto B', '20'], ['Transferência', null, null, 'Pasto B', '3']]);
+    const [compra, veio] = linhas;
+    assert.deepEqual(['peso_pago', 'peso_chegada', 'quebra', 'arrobas', 'valor', 'custo', 'custo_por_cabeca', 'custo_por_arroba'].map((k) => Number(compra[k])), [6000, 5880, 120, 200, 50000, 51000, 2550, 255]);
+    assert.deepEqual([veio.valor, veio.custo, veio.custo_por_cabeca], [null, null, null], 'sem preço não é zero');
+    const avisos = await avisosDa(adm, c.empresa.id, montar(
+      { op: 'quando_acontecer', fatos: ['cadastros.animais_entraram'] }, { op: 'olhar_dados', fonte: 'rebanho.entradas', so_do_fato: true },
+      { op: 'definir_condicao', condicao: { campo: 'motivo', op: 'igual', valor: 'Compra' } }, avisar('Compra de {fornecedor}', '{cabecas} por {custo_por_cabeca}'),
+    ));
+    assert.deepEqual(avisos.filter((a) => a.titulo.includes('JOÃO')).map((a) => a.titulo), ['Compra de SÍTIO DO JOÃO']);
+    const aviso = avisos.find((a) => a.titulo.includes('JOÃO'));
+    assert.match(aviso.texto, /20.*2\.550,00/);
+    assert.deepEqual([aviso.registro_tipo, (await p.eventoRebanho.findUnique({ where: { id: aviso.registro_id } }))?.tipo], ['EventoRebanho', 'ENTRADA']);
+  });
+
+  test('a leitura de cocho é um fato: a regra avisa do cocho vazio, com o nome e o pasto (D-PROD-842)', async () => {
+    const cocho = await prisma().pontoSuplementacao.create({ data: { cliente_id: adm.cliente.id, empresa_id: c.empresa.id, numero_ponto: '1', nome_ponto: 'Cocho da sede', categoria_ponto: 'COCHO', area_vinculada_id: c.A.id, area_vinculada_nome: 'Pasto A' } });
+    const ler = (dia, escore, extra = {}) => ok('POST', '/leituras-cocho', c.token, { empresa_id: c.empresa.id, ponto_suplementacao_id: cocho.id, data_leitura: dia, escore, operation_id: op(), ...extra });
+    await ler('2026-10-28', 'CHEIO');
+    await ler('2026-10-29', 'VAZIO', { cocho_precisa: 'LIMPAR' });
+    const avisos = await avisosDa(adm, c.empresa.id, montar(
+      { op: 'quando_acontecer', fatos: ['cadastros.cocho_lido'] }, { op: 'olhar_dados', fonte: 'pastos.leituras_de_cocho', so_do_fato: true },
+      { op: 'definir_condicao', condicao: { campo: 'escore', op: 'igual', valor: 'VAZIO' } }, avisar('{cocho}: {escore}', '{pasto}. Precisa: {precisa}'),
+    ));
+    assert.deepEqual(avisos.map((a) => [a.titulo, a.texto, a.registro_tipo]), [['Cocho da sede: Vazio', 'Pasto A. Precisa: Limpar', 'LeituraCocho']]);
+  });
+
   test('quem não vê o rebanho não recebe o fato', async () => {
     const login = `p-${randomUUID().slice(0, 8)}`;
     const u = await prisma().usuario.create({ data: { cliente_id: adm.cliente.id, nome: login, login, senha_hash: 'x' } });
