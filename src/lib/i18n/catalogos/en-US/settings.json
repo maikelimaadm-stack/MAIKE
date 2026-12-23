@@ -659,5 +659,14 @@
   "whatsappPedirOutro": "Request another code",
   "whatsappReceber": "Receive",
   "whatsappSemCodigo": "I could not generate the code now. Try again.",
-  "whatsappSeuNumero": "Your number"
+  "whatsappSeuNumero": "Your number",
+  "acaoCriar": "Create",
+  "acaoCancelar": "Cancel a confirmed record",
+  "criadosNoStudio": "Created in MAK Studio",
+  "studioSoLigado": "For now, this only applies to people with MAK Studio turned on.",
+  "camposNovosDe": "New fields: {{nome}}",
+  "usarNome": "Use {{nome}}",
+  "camposRestritos": "Restricted fields: {{grupo}}",
+  "verCampos": "View",
+  "alterarCampos": "View and change"
 }

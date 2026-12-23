@@ -6,7 +6,7 @@ import SeloDaSituacao from "./SeloDaSituacao";
 import { Botao, Cartao, Linha, Linhas, Nota } from "./PecasDoStudio";
 import { CHAVE_DO_STUDIO } from "./useMesaDoStudio";
 import { compararVersoesDaPeca, fraseDaRecusa, mudarSituacaoDoConjunto, voltarParaVersao } from "@/services/makStudioService";
-import { soOAdministrador, soQuemTemOStudio } from "@/domain/makStudio/textosDoStudio";
+import { quemUsaOModulo, soQuemTemOStudio } from "@/domain/makStudio/textosDoStudio";
 import { CHAVES_DOS_MONTADORES } from "@/domain/makStudio/chaves";
 import { CHAVE_DO_USO } from "@/services/usoDoStudioService";
 import { urlDoModuloCriado } from "@/lib/menuConfig";
@@ -115,7 +115,7 @@ export default function AbaVersoes({ mesa, empresaId }) {
             </div>
           ) : null}
         >
-          {definicao.situacao === "desativado" ? null : <Nota>{cadastro ? soQuemTemOStudio() : soOAdministrador()}</Nota>}
+          {definicao.situacao === "desativado" ? null : <Nota>{cadastro ? soQuemTemOStudio() : quemUsaOModulo()}</Nota>}
           <Linhas>
             <Linha
               nome={definicao.situacao === "desativado" ? t("studio.estaDesativado", "Está desativado") : t("studio.estaAtivo", "Está ativo")}

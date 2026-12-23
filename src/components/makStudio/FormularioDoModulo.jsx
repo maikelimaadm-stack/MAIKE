@@ -5,9 +5,12 @@ import CampoDoModulo from "./CampoDoModulo";
 import { novoIdDoAparelho } from "@/lib/offline/idDoAparelho";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { t } from "@/lib/i18n";
+import { LIMITES } from "../../../compartilhado/makStudio/constantes.js";
+import { escolherCadastro } from "../../../compartilhado/makStudio/tela.js";
 
 const Mais = ICONE_DA_ACAO.novo.web;
 const Tirar = ICONE_DA_ACAO.excluir.web;
+const Duplicar = ICONE_DA_ACAO.duplicar.web;
 
 /** O nome da seção, com o número dela. @param {any[]} secoes @param {number} i */
 const nomeDaSecao = (secoes, i) => `${i + 1}. ${secoes[i].rotulo ?? (secoes.length === 1 ? t("studio.dados", "Dados") : t("studio.outrosDados", "Outros dados"))}`;
@@ -21,24 +24,35 @@ const nomeDaSecao = (secoes, i) => `${i + 1}. ${secoes[i].rotulo ?? (secoes.leng
 export default function FormularioDoModulo({ tela, secao, aoMudarSecao, por, novos = [], emUso = undefined, depoisDaSecao = undefined, formId = undefined, aoEnviar = undefined, testId }) {
   const secoes = /** @type {any[]} */ (tela.secoes);
   const abas = secoes.map((s, i) => ({ id: s.id, label: nomeDaSecao(secoes, i) }));
-  const linhasDe = (/** @type {string} */ id) => /** @type {any[]} */ (tela.valores[id] ?? []);
-  const porNaLinha = (/** @type {any} */ campo, /** @type {string} */ linha, /** @type {string} */ item, /** @type {any} */ valor) =>
-    por(campo, linhasDe(campo.id).map((l) => (l.linha_id === linha ? { ...l, valores: { ...l.valores, [item]: valor } } : l)));
+  /** Os itens como estão na tela, com o que ainda está errado. @param {any} campo @returns {any[]} */
+  const linhasDe = (campo) => campo.itens.map((/** @type {any} */ l) => ({ linha_id: l.linha_id, valores: l.valores }));
+  // O cadastro escolhido no item leva junto o que, no mesmo item, depende dele, também o que uma condição escondeu.
+  const porNaLinha = (/** @type {any} */ campo, /** @type {any} */ item, /** @type {any} */ f, /** @type {any} */ valor) => {
+    const muda = f.controle === "cadastro" && !f.multiplo ? escolherCadastro({ campos: campo.colunas }, f.id, valor, item.valores).entrada : { [f.id]: valor };
+    por(campo, linhasDe(campo).map((l) => (l.linha_id === item.linha_id ? { ...l, valores: { ...l.valores, ...muda } } : l)));
+  };
+  const cabeMais = (/** @type {any} */ campo) => campo.itens.length < LIMITES.linhas;
   const itens = (/** @type {any} */ campo) => (
     <React.Fragment key={campo.id}>
       <B1TituloGrupo titulo={campo.rotulo}>
         {campo.editavel ? (
-          <button type="button" className="tb-btn tb-btn-gray" onClick={() => por(campo, [...linhasDe(campo.id), { linha_id: novoIdDoAparelho(), valores: {} }])}>
+          <button type="button" className="tb-btn tb-btn-gray" disabled={!cabeMais(campo)} onClick={() => por(campo, [...linhasDe(campo), { linha_id: novoIdDoAparelho(), valores: {} }])}>
             <Mais className="h-4 w-4" aria-hidden /> {t("studio.item", "Item")}
           </button>
         ) : null}
       </B1TituloGrupo>
+      {campo.erro ? <p className="col-span-12 mg-b1-field-msg" role="alert">{campo.erro}</p> : campo.ajuda ? <p className="col-span-12 mk-studio__nota">{campo.ajuda}</p> : null}
       {campo.itens.map((/** @type {any} */ l, /** @type {number} */ n) => [...l.campos.map((/** @type {any} */ f) => (
-        <CampoDoModulo key={`${l.linha_id}.${f.id}`} campo={{ ...f, id: `${l.linha_id}.${f.id}`, origem: `${campo.id}.${f.id}`, valores_do_item: linhasDe(campo.id).find((x) => x.linha_id === l.linha_id)?.valores ?? {} }} emUso={emUso} onChange={(v) => porNaLinha(campo, l.linha_id, f.id, v)} />
+        <CampoDoModulo key={`${l.linha_id}.${f.id}`} campo={{ ...f, id: `${l.linha_id}.${f.id}`, origem: `${campo.id}.${f.id}`, valores_do_item: l.valores }} emUso={emUso} onChange={(v) => porNaLinha(campo, l, f, v)} />
       )), campo.editavel ? (
-        <button key={`${l.linha_id}.tirar`} type="button" className="tb-btn tb-btn-gray mk-studio__tirar-item" aria-label={t("studio.tirarItem", "Tirar o item {{numero}}", { numero: n + 1 })} onClick={() => por(campo, linhasDe(campo.id).filter((x) => x.linha_id !== l.linha_id))}>
-          <Tirar className="h-4 w-4" aria-hidden /> {t("studio.tirar", "Tirar")}
-        </button>
+        <div key={`${l.linha_id}.acoes`} className="col-span-12 md:col-span-6 mk-studio__conta-acoes mk-studio__tirar-item">
+          <button type="button" className="tb-btn tb-btn-gray" disabled={!cabeMais(campo)} aria-label={t("studio.duplicarItem", "Duplicar o item {{numero}}", { numero: n + 1 })} onClick={() => por(campo, linhasDe(campo).flatMap((x, i) => (i === n ? [x, { linha_id: novoIdDoAparelho(), valores: { ...x.valores } }] : [x])))}>
+            <Duplicar className="h-4 w-4" aria-hidden /> {t("common.duplicar", "Duplicar")}
+          </button>
+          <button type="button" className="tb-btn tb-btn-gray" aria-label={t("studio.tirarItem", "Tirar o item {{numero}}", { numero: n + 1 })} onClick={() => por(campo, linhasDe(campo).filter((x) => x.linha_id !== l.linha_id))}>
+            <Tirar className="h-4 w-4" aria-hidden /> {t("studio.tirar", "Tirar")}
+          </button>
+        </div>
       ) : null])}
     </React.Fragment>
   );

@@ -1,4 +1,4 @@
-/** Quem está usando o que foi criado no MAK Studio, em que fazenda e em que dia (o da fazenda, não o do aparelho). */
+/** Quem está usando o que foi criado no MAK Studio, em que fazenda e em que dia e fuso (os da fazenda, não os do aparelho). */
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useDiaCivil } from '@/hooks/useDiaCivil';
@@ -16,5 +16,5 @@ export function useQuemUsa(ambiente = 'real') {
   const hoje = useDiaCivil(fuso);
   const id = String(user?.id ?? '');
   const rotulo = String(user?.nome || t('studio.voce', 'Você'));
-  return useMemo(() => ({ empresa_id: String(empresaId ?? ''), ambiente, hoje, usuario: { id, rotulo } }), [empresaId, ambiente, hoje, id, rotulo]);
+  return useMemo(() => ({ empresa_id: String(empresaId ?? ''), ambiente, hoje, fuso, usuario: { id, rotulo } }), [empresaId, ambiente, hoje, fuso, id, rotulo]);
 }

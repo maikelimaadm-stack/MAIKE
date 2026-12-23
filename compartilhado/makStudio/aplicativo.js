@@ -95,7 +95,7 @@ export const conferirAplicativo = (documento, contexto = {}) => {
  */
 export const offlineNoAplicativo = (app, modulo) => {
   const doModulo = politicaOffline(modulo);
-  if (app.funcionamento === 'online') return { ...Object.fromEntries(Object.entries(doModulo).map(([k, v]) => [k, typeof v === 'boolean' && k !== 'arquivos_so_wifi' ? false : v])), dados: doModulo.dados, sincronizar: 'manual', ligado: false };
+  if (app.funcionamento === 'online') return { ...Object.fromEntries(Object.entries(doModulo).map(([k, v]) => [k, typeof v === 'boolean' && k !== 'arquivos_so_wifi' ? false : v])), dados: doModulo.dados, sincronizar: 'automatica', ligado: false };
   const proprio = ehObjeto(app.offline) ? app.offline : {};
   return {
     ...Object.fromEntries(Object.entries(doModulo).map(([k, v]) => [k, typeof v === 'boolean' && k !== 'arquivos_so_wifi' ? v && proprio[k] !== false : v])),

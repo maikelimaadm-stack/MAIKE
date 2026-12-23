@@ -66,7 +66,7 @@ const naoDa = () => [
   'Aparecer desenhado no Mapa Geral ou ser lançado tocando no mapa: ainda não dá. Ofereça o controle fora do mapa, com o campo Área ou pasto e, se servir, a Posição GPS de onde a pessoa está.',
   ...Object.entries(CATALOGO_DO_MAIKE.integracoes).filter(([t]) => !efeitoDeVerdade(t)).length
     ? [`${Object.entries(CATALOGO_DO_MAIKE.integracoes).filter(([t]) => !efeitoDeVerdade(t)).map(([, i]) => i.nome).join('; ')}: ainda não dá de verdade, só simulado. Não ponha sem a pessoa pedir; se pedir, diga que fica simulado e que assim o módulo só abre em teste.`] : [],
-  'Mandar mensagem, imprimir, assinar na tela, ler QR ou código de barras, anexar PDF: ainda não dá.',
+  'Mandar mensagem e anexar PDF ou planilha num campo: ainda não dá. Assinar na tela, marcar um ponto e ler código de barras dá, com os tipos assinatura, ponto_geografico e codigo_lido. A ficha de um lançamento se imprime pelo computador, com ele aberto.',
   `Campo novo numa tela que já existe: dá em ${EXTENSIVEIS.map((c) => c.nome).join(', ')}, pelo tipo ${TIPO_EXTENSAO}. Nas outras (Lotes, Abastecimento, Atividades, Áreas) ainda não; ofereça um controle novo ligado ao cadastro.`,
   NAO_PUBLICA,
 ];
@@ -76,6 +76,8 @@ const atualDoModulo = (d) => ({
   campos: (d.campos ?? []).map((/** @type {any} */ c) => ({ ...c })),
   ...Object.fromEntries(['titulo', 'regras', 'integracoes', 'fluxo', 'grupos_acesso', 'telas', 'offline'].filter((k) => d[k] !== undefined && !(Array.isArray(d[k]) && !d[k].length)).map((k) => [k, d[k]])),
 });
+/** `*` = o destino não aceita sem ela; entre parênteses, os valores que ele conhece. @param {string} k @param {any} x @param {boolean} deVerdade */
+const parametroParaIA = (k, x, deVerdade) => `${k}${x.obrigatorio || (x.para_lancar && deVerdade) ? '*' : ''}${x.opcoes ? ` (${x.opcoes.join(' ou ')})` : ''}`;
 /** @param {any} peca @param {boolean} modulo */
 const vocabularioCom = (peca, modulo) => (/** @type {any} */ ctx) => {
   const v = peca.vocabulario(ctx);
@@ -88,7 +90,8 @@ const vocabularioCom = (peca, modulo) => (/** @type {any} */ ctx) => {
     categorias: Object.keys(CATEGORIAS),
     icones: CATALOGO_DO_MAIKE.icones,
     cadastros: v.cadastros.map((/** @type {any} */ c) => ({ alvo: c.id, nome: c.nome, ...(c.dados.length ? { dados: c.dados } : {}), ...(c.listas.length ? { listas: c.listas } : {}) })),
-    ligacoes: v.integracoes.map((/** @type {any} */ i) => ({ tipo: i.id, nome: i.nome, vale: efeitoDeVerdade(i.id) ? 'deixa pronto para uma pessoa confirmar; pede fluxo com confirmacao: true' : 'só simulado', liga: Object.entries(i.parametros).map(([k, x]) => (/** @type {any} */ (x).obrigatorio ? `${k}*` : k)) })),
+    ligacoes: v.integracoes.map((/** @type {any} */ i) => ({ tipo: i.id, nome: i.nome, vale: efeitoDeVerdade(i.id) ? 'deixa pronto para uma pessoa confirmar; pede fluxo com confirmacao: true' : 'só simulado', liga: Object.entries(i.parametros).map(([k, x]) => parametroParaIA(k, x, efeitoDeVerdade(i.id))),
+      ...(Object.values(i.parametros).some((/** @type {any} */ x) => x.no_item) ? { de_lista_de_itens: `cada item vira uma linha: { "itens": "<id da lista>", "campo": "<id do campo do item>" } em ${Object.entries(i.parametros).filter(([, x]) => /** @type {any} */ (x).no_item).map(([k]) => k).join(', ')}` } : {}) })),
     ja_existem: jaExistem,
     nao_da: naoDa(),
   };
@@ -146,7 +149,12 @@ const simularCom = (peca) => (/** @type {any} */ d, /** @type {any} */ ctx) => {
     ...(trava.length ? { avisos: [`com dados de exemplo, o lançamento seria recusado: ${trava.join('; ')}. Confira se é isso que a pessoa quer.`] } : {}),
   };
 };
-const MODULO = Object.freeze({ ...CONSTRUTOR_DO_MODULO, vazia: () => CONSTRUTOR_DO_MODULO.vazia(''), conferir: conferirCom(CONSTRUTOR_DO_MODULO), vocabulario: vocabularioCom(CONSTRUTOR_DO_MODULO, true), simular: simularCom(CONSTRUTOR_DO_MODULO) });
+/** As de dentro de uma lista de itens são as de campo e opção com `_do_item`: uma linha só, em vez de repetir as oito. */
+const semRepetirOsItens = (/** @type {readonly any[]} */ lista) => {
+  const doItem = lista.filter((a) => a.op.endsWith('_do_item'));
+  return [...lista.filter((a) => !doItem.includes(a)), ...doItem.slice(0, 1).map((a) => ({ ...a, descricao: `Mexe num campo de dentro de uma lista de itens que já existe: as mesmas de campo e de opção, com lista a mais. São ${doItem.map((x) => x.op).join(', ')}` }))];
+};
+const MODULO = Object.freeze({ ...CONSTRUTOR_DO_MODULO, alteracoes: semRepetirOsItens(CONSTRUTOR_DO_MODULO.alteracoes), vazia: () => CONSTRUTOR_DO_MODULO.vazia(''), conferir: conferirCom(CONSTRUTOR_DO_MODULO), vocabulario: vocabularioCom(CONSTRUTOR_DO_MODULO, true), simular: simularCom(CONSTRUTOR_DO_MODULO) });
 const APLICATIVO = Object.freeze({ ...CONSTRUTOR_DO_APLICATIVO, vazia: () => CONSTRUTOR_DO_APLICATIVO.vazia(''), conferir: conferirCom(CONSTRUTOR_DO_APLICATIVO), vocabulario: vocabularioCom(CONSTRUTOR_DO_APLICATIVO, false), simular: simularCom(CONSTRUTOR_DO_APLICATIVO) });
 
 /** @type {import('./contratoConstrutor.js').Construtor} */
@@ -174,7 +182,7 @@ const nomeDoCadastro = (/** @type {any} */ alvo) => EXTENSIVEIS.find((c) => c.id
 const ALTERACOES_DA_EXTENSAO = Object.freeze([
   { op: 'definir_cadastro', descricao: 'Em que cadastro os campos entram; mande sempre, mesmo se ele já tem campos criados', exemplo: { cadastro: 'produto' } },
   { ...doModulo('adicionar_campo'), descricao: 'Cria um campo (sem id: ele nasce do rótulo), antes de outro ou no fim', exemplo: { campo: { tipo: 'texto_curto', rotulo: 'Registro no ministério', filtro: true } } },
-  ...['alterar_campo', 'mover_campo', 'remover_campo', 'reativar_campo', 'substituir_campo', 'adicionar_opcao', 'alterar_opcao', 'definir_grupo', 'remover_grupo'].map(doModulo),
+  ...['alterar_campo', 'mover_campo', 'remover_campo', 'reativar_campo', 'substituir_campo', 'adicionar_opcao', 'alterar_opcao', 'ordenar_opcoes', 'definir_grupo', 'remover_grupo'].map(doModulo),
 ]);
 const EXTENSAO = Object.freeze({
   tipo: TIPO_EXTENSAO, nome: 'Campos de um cadastro', alteracoes: ALTERACOES_DA_EXTENSAO, vazia: () => extensaoVazia(''),

@@ -13,7 +13,7 @@
  *   acoesDoModulo: (definicaoId: string) => readonly string[],
  *   acoesDoCadastro: (alvo: string) => readonly string[], fazendaPadrao: () => string,
  *   gruposDoModulo: (definicaoId: string) => import('../acesso.js').GruposDaPessoa,
- *   hoje: (empresaId: string, instante: string) => string,
+ *   hoje: (empresaId: string, instante: string) => string, fuso?: (empresaId: string) => string|null,
  * }} Acesso  `acoesDoCadastro`: o que a pessoa pode num cadastro do sistema (visualizar, novo, editar); `fazendaPadrao`: a primeira, para o que é de todas; relido do sistema DENTRO da transação de cada pedido, nunca do corpo
  *
  * @typedef {{
@@ -31,7 +31,7 @@
  * @typedef {{ definicao_id: string, ambiente: string, empresa_id: string }} Escopo
  * @typedef {Escopo & { nenhum: boolean, mexido_desde: string|null, pendentes: string[], criado_por: string|null, maximo: number }} Recorte  o que o aparelho guarda: o mexido desde a data, mais o pendente de qualquer data, até `maximo`
  * @typedef {{ id: string, rotulo: string, ativo?: boolean, dados: Record<string, any>, listas?: Record<string, string[]> }} ItemDeCadastro
- * @typedef {{ chave: string, registro_id: string, integracao_id: string, tipo: string, modo: 'simulado'|'proposta', estado: 'simulado'|'proposto'|'lancado'|'recusado'|'vencido'|'desfeito', pedido: any, criado_em: string }} LinhaDoEfeito
+ * @typedef {{ chave: string, registro_id: string, integracao_id: string, tipo: string, modo: 'simulado'|'proposta', estado: 'simulado'|'proposto'|'lancado'|'recusado'|'vencido'|'desfeito'|'desligado', rascunho?: boolean, pedido: any, criado_em: string }} LinhaDoEfeito  `rascunho`: lançado, e ainda falta alguém confirmar no destino
  *
  * @typedef {{
  *   lerDefinicao: (id: string) => Promise<LinhaDaDefinicao|null>, listarDefinicoes: () => Promise<ResumoDaDefinicao[]>,
@@ -57,6 +57,7 @@
  *   listarCadastro: (alvo: string, empresaId: string, o: { so_nome: boolean, busca?: string, limite: number }) => Promise<{ itens: ItemDeCadastro[], completo: boolean }>,
  *   umaVezSo: (tipo: string, operationId: string, conteudo: any, fazer: () => Promise<any>) => Promise<{ repetido: boolean, resposta: any }>,
  *   anotar: (evento: { acao: string, entidade: string, id: string, antes?: any, depois?: any }) => Promise<void>,
+ *   trilhaDoRegistro: (id: string, o: { entidade: string, cursor: string|null, limite: number }) => Promise<{ linhas: Array<{ id: string, acao: string, quem: string|null, em: string, antes: any, depois: any }>, proximo: string|null }>,
  *   contexto?: () => Promise<Record<string, any>>,
  *   proporEfeito?: (e: { chave: string, tipo: string, pedido: any, unidades: Record<string, string>, campos: string[], registro: LinhaDoRegistro, modulo: { id: string, nome: string, documento: any }, hoje: string }) => Promise<void>,
  *   desfazerProposta?: (e: LinhaDoEfeito) => Promise<{ impede: string|null }>,

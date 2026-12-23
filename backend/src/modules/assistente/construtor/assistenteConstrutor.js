@@ -59,6 +59,27 @@ export const definicoesDoConstrutor = (construtores = CONSTRUTORES) => {
 };
 export const NOMES_CONSTRUTOR = Object.freeze(['vocabulario_construcao', 'propor_construcao', ...NOMES_DOS_REGISTROS]);
 
+/** O que a IA lê de uma vez: acima disto a resposta seria cortada no meio, e ela leria uma lista pela metade. */
+const LETRAS = 14_500;
+/** Um campo numa linha, para quem tem muitos: "c_praga: Praga (lista: o_formiga, o_lagarta)". @param {any} c @returns {string} */
+const campoCurto = (c) => {
+  const dentro = Array.isArray(c.opcoes) ? c.opcoes.slice(0, 12).map((/** @type {any} */ o) => o.id) : Array.isArray(c.campos) ? c.campos.map(campoCurto) : [];
+  return `${c.id}: ${c.rotulo} (${c.tipo}${c.aposentado ? ', retirado' : ''}${dentro.length ? `: ${dentro.join(', ')}` : ''})`;
+};
+/** Tira do vocabulário o que menos faz falta até caber; por último, os detalhes de cada campo. O que saiu é dito. @param {any} v */
+export const queCabe = (v) => {
+  const cabe = () => JSON.stringify(v).length <= LETRAS;
+  const tirar = (/** @type {string} */ k) => { if (!cabe()) v = Object.fromEntries(Object.entries(v).filter(([x]) => x !== k)); };
+  ['exemplo', 'icones', ...(v.atual ? ['categorias', 'ja_existem', 'nao_da'] : [])].forEach(tirar);
+  if (cabe() || !Array.isArray(v.atual?.campos)) return v;
+  v = { ...v, atual: { ...v.atual, campos: v.atual.campos.map(campoCurto) }, observacao: 'São muitos campos: de cada um vai só o código, o nome, o tipo e as opções. Para ver o resto, consultar_sistema com studio.definicao.abrir.' };
+  tirar('tipos');
+  if (cabe()) return v;
+  const { campos, ...resto } = v.atual;
+  while (!cabe() && campos.length) { campos.pop(); v = { ...v, atual: { ...resto, campos }, observacao: 'São campos demais para uma resposta: faltam os últimos. Para ver todos, consultar_sistema com studio.definicao.abrir.' }; }
+  return v;
+};
+
 /** D-PROD-751 — vai junto só quando o pedido é de criar ou mudar uma definição e a pessoa tem algum construtor. */
 export const INSTRUCAO_CONSTRUIR = `Instrução de criação. Para criar ou mudar o que o vocabulario_construcao listar, use vocabulario_construcao e propor_construcao, e não formato_lancamento nem preparar_lancamento (nem automacoes.criar); o resto, e excluir, continuam por preparar_lancamento. Traduza o pedido em alterações da lista; o que a lista não tem, diga em uma frase que ainda não dá e proponha o mais próximo. Falta algo que muda o resultado (que fato, que hora, que campo é obrigatório)? Pergunte uma vez, com opções, antes de propor. Voltou com problemas: corrija você mesmo e proponha de novo; só pergunte se depender da pessoa. Com o cartão na tela, diga em uma ou duas frases o que ele faz e o que a simulação mostrou, e peça para conferir e tocar em Confirmar. Se a pessoa pedir ajuste antes de confirmar, proponha com continuar = true. Nunca diga que criou, ligou ou publicou: só a pessoa confirma.`;
 
@@ -138,14 +159,14 @@ export const criarExecutorConstrutor = (contexto, empresaId, { chamarRota = null
       const c = /** @type {import('./contratoConstrutor.js').Construtor} */ (construtores.get(e.tipo));
       const registro = e.id ? await carregar(c, e.id) : null;
       const atual = registro ? atualDe(c, registro) : null;
-      return {
+      return queCabe({
         tipo: c.tipo,
         // Quem volta para ver os campos de uma lista já leu as alterações.
         ...(e.dados?.length ? {} : { alteracoes: c.alteracoes }),
         ...(await c.vocabulario(await ctxDe(e.id ?? null, { dados: e.dados, atual }))),
         ...(atual ? { atual } : {}),
         ...(c.operacoes ? {} : { observacao: 'Por enquanto dá para desenhar e mostrar a prévia; gravar ainda não está ligado. Diga isso à pessoa.' }),
-      };
+      });
     },
     propor_construcao: async (/** @type {any} */ e) => {
       const c = /** @type {import('./contratoConstrutor.js').Construtor} */ (construtores.get(e.tipo));

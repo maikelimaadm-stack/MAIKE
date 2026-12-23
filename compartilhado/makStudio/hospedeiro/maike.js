@@ -48,41 +48,40 @@ const ALVOS = Object.freeze({
   animal: { nome: 'Animal', tela: 'LOTES', porEmpresa: true, dados: {}, listas: {}, estado: 'preparado' },
 });
 
+/** Receita e despesa pedem as mesmas informações; no Financeiro nascem como rascunho, sem título em aberto nem baixa. @type {Readonly<Record<string, import('../catalogo.js').ParametroDaIntegracao>>} */
+const DO_FINANCEIRO = Object.freeze({
+  valor: { nome: 'Valor', base: 'numero', obrigatorio: true, positivo: true, medida: 'dinheiro' }, data: { nome: 'Data', base: 'data', obrigatorio: true },
+  vencimento: { nome: 'Vencimento', base: 'data' }, descricao: { nome: 'Descrição', base: 'texto' },
+  parceiro: { nome: 'Parceiro', base: 'vinculo', alvo: 'parceiro', para_lancar: true }, natureza: { nome: 'Categoria financeira', base: 'vinculo', alvo: 'categoria_financeira', para_lancar: true },
+  centro_custo: { nome: 'Centro de custo', base: 'vinculo', alvo: 'centro_custo' }, centro_resultado: { nome: 'Centro de resultado', base: 'vinculo', alvo: 'centro_resultado' },
+});
 /**
  * Integrações que um módulo pode pedir. `parametros` são as informações que a definição liga a campos (ou a um valor
- * fixo). `modo: 'simulado'` = o pedido é conferido, gravado e pode ser desfeito, mas NENHUM lançamento é criado no
+ * fixo); `positivo`: só acima de zero. `modo: 'simulado'` = o pedido é conferido, gravado e pode ser desfeito, mas NENHUM lançamento é criado no
  * módulo de destino. `proposta` = o servidor sabe deixar o lançamento pronto para uma pessoa confirmar; enquanto o destino
  * não estiver ligado nele (`efeitoLigado`), vale como simulado.
+ *  - `para_lancar`: o destino não aceita sem ela. Só se cobra com o destino ligado, para o módulo que só simula continuar valendo;
+ *  - `no_item`: pode sair de um item de lista (cada item vira uma linha do lançamento); `por_item`: se alguma sai, esta também;
+ *  - `medida`: a que o número precisa ter; `base: 'nome'`: um texto que o destino já conhece (a unidade, o motivo), nunca o nome do módulo; `base: 'escolha'`: uma das `opcoes`;
+ *  - `maximo_de_itens`: quantas linhas o destino aceita num lançamento.
  * @type {Readonly<Record<string, import('../catalogo.js').IntegracaoDeclarada>>}
  */
 const INTEGRACOES = Object.freeze({
-  'financeiro.receita': {
-    nome: 'Gerar receita no Financeiro', destino: 'Lançamentos financeiros', operacao: 'financeiro.criar', modo: 'simulado',
-    parametros: {
-      valor: { nome: 'Valor', base: 'numero', obrigatorio: true }, data: { nome: 'Data', base: 'data', obrigatorio: true },
-      descricao: { nome: 'Descrição', base: 'texto' }, parceiro: { nome: 'Parceiro', base: 'vinculo', alvo: 'parceiro' },
-    },
-  },
-  'financeiro.despesa': {
-    nome: 'Gerar despesa no Financeiro', destino: 'Lançamentos financeiros', operacao: 'financeiro.criar', modo: 'simulado',
-    parametros: {
-      valor: { nome: 'Valor', base: 'numero', obrigatorio: true }, data: { nome: 'Data', base: 'data', obrigatorio: true },
-      descricao: { nome: 'Descrição', base: 'texto' }, parceiro: { nome: 'Parceiro', base: 'vinculo', alvo: 'parceiro' },
-    },
-  },
+  'financeiro.receita': { nome: 'Gerar receita no Financeiro', destino: 'Lançamentos financeiros', operacao: 'financeiro.criar', modo: 'proposta', parametros: DO_FINANCEIRO },
+  'financeiro.despesa': { nome: 'Gerar despesa no Financeiro', destino: 'Lançamentos financeiros', operacao: 'financeiro.criar', modo: 'proposta', parametros: DO_FINANCEIRO },
   'estoque.saida': {
-    nome: 'Dar saída no Estoque', destino: 'Movimentos de estoque', operacao: 'estoque.saida.confirmar', modo: 'proposta',
+    nome: 'Dar saída no Estoque', destino: 'Movimentos de estoque', operacao: 'estoque.saida.confirmar', modo: 'proposta', maximo_de_itens: 50,
     parametros: {
-      produto: { nome: 'Produto', base: 'vinculo', alvo: 'produto', obrigatorio: true }, deposito: { nome: 'Depósito', base: 'vinculo', alvo: 'local_estoque', obrigatorio: true },
-      quantidade: { nome: 'Quantidade', base: 'numero', obrigatorio: true }, data: { nome: 'Data', base: 'data' },
-      motivo: { nome: 'Motivo da saída', base: 'texto' },
+      produto: { nome: 'Produto', base: 'vinculo', alvo: 'produto', obrigatorio: true, no_item: true, por_item: true }, deposito: { nome: 'Depósito', base: 'vinculo', alvo: 'local_estoque', obrigatorio: true, no_item: true },
+      quantidade: { nome: 'Quantidade', base: 'numero', obrigatorio: true, positivo: true, medida: 'estoque', no_item: true, por_item: true }, unidade: { nome: 'Unidade', base: 'nome', no_item: true },
+      data: { nome: 'Data', base: 'data' }, motivo: { nome: 'Motivo da saída', base: 'nome' },
     },
   },
   'manutencao.tarefa': {
-    nome: 'Abrir tarefa de manutenção', destino: 'Tarefas', operacao: null, modo: 'simulado',
+    nome: 'Abrir tarefa de manutenção', destino: 'Manutenção de máquinas', operacao: 'manutencao.confirmar', modo: 'proposta',
     parametros: {
       maquina: { nome: 'Máquina', base: 'vinculo', alvo: 'bem_patrimonial', obrigatorio: true }, descricao: { nome: 'O que fazer', base: 'texto', obrigatorio: true },
-      data: { nome: 'Data', base: 'data' },
+      data: { nome: 'Data', base: 'data' }, responsavel: { nome: 'Responsável', base: 'vinculo', alvo: 'usuario' }, tipo: { nome: 'Tipo', base: 'escolha', opcoes: ['Corretiva', 'Preventiva'] },
     },
   },
 });

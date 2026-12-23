@@ -3,13 +3,16 @@
  * gravação, nunca aceitos como o pedido os escreveu.
  */
 
-import { LIMITES } from '../constantes.js';
+import { LIMITES, iguais } from '../constantes.js';
 import { campoDe, camposVivos } from '../definicao.js';
 import { tituloDoRegistro } from '../registro.js';
 import { vazio } from '../tipos.js';
 import { RecusaDoStudio } from './porta.js';
 
 /** @typedef {import('./porta.js').Acesso} Acesso @typedef {import('./porta.js').Armazem} Armazem */
+
+/** Os códigos de um vínculo, de uma escolha ou de várias. @param {any} v @returns {string[]} */
+const idsDe = (v) => (vazio(v) ? [] : (Array.isArray(v) ? v : [v]).map((/** @type {any} */ x) => x?.id));
 
 /** O documento que vale agora num módulo citado por outro. @param {Armazem} a @param {string} id @param {string} ambiente */
 export const emVigor = async (a, id, ambiente) => {
@@ -62,6 +65,11 @@ export const lerVinculos = async (def, entrada, antes, acesso, a, empresaId, amb
     for (const x of v.slice(0, LIMITES.linhas + 1)) saida.push(await um(campo, x, anterior, onde));
     return saida;
   };
+  /** O cadastro escolhido aceita o que depende dele? @param {Record<string, any>} campo @param {any} v @param {{ lista: string }} r @param {any} c @param {Record<string, any>} onde */
+  const serve = (campo, v, r, c, onde) => {
+    const aceitos = c?.listas?.[r.lista];
+    if (aceitos && idsDe(v).some((id) => !aceitos.includes(id))) throw new RecusaDoStudio('registro_invalido', `${campo.rotulo} não serve para o cadastro escolhido`, { erros: [{ ...onde, codigo: 'fora_da_lista', mensagem: 'não é aceito pelo cadastro escolhido' }] });
+  };
   for (const campo of camposVivos(def)) {
     const v = entrada[campo.id];
     if (vazio(v)) continue;
@@ -72,14 +80,26 @@ export const lerVinculos = async (def, entrada, antes, acesso, a, empresaId, amb
     for (const l of v.slice(0, LIMITES.linhas + 1)) {
       const antiga = (Array.isArray(antes[campo.id]) ? antes[campo.id] : []).find((/** @type {any} */ x) => x.linha_id === l?.linha_id);
       const novos = { ...(l?.valores ?? {}) };
-      for (const f of doItem) if (!vazio(novos[f.id])) novos[f.id] = await doCampo(f, novos[f.id], antiga?.valores?.[f.id], { campo: campo.id, linha: l?.linha_id, item: f.id });
+      const onde = { campo: campo.id, linha: l?.linha_id };
+      for (const f of doItem) if (!vazio(novos[f.id])) novos[f.id] = await doCampo(f, novos[f.id], antiga?.valores?.[f.id], { ...onde, item: f.id });
+      const era = antiga?.valores ?? {};
+      // A lista vai inteira em cada envio: só se confere o item em que a pessoa mexeu no cadastro ou no que depende dele.
+      const mudou = (/** @type {string} */ id) => novos[id] !== undefined && !iguais(idsDe(novos[id]), idsDe(era[id]));
+      for (const f of doItem) {
+        const r = f.restrito_por;
+        if (!r || !(mudou(f.id) || mudou(r.vinculo))) continue;
+        const v = novos[r.vinculo] === undefined ? era[r.vinculo] : novos[r.vinculo];
+        const origem = campoDe(campo, r.vinculo);
+        if (origem && v?.id) serve(f, novos[f.id] === undefined ? era[f.id] : novos[f.id], r, await achar(origem, v.id), { ...onde, item: f.id });
+      }
       valores[campo.id].push({ ...l, valores: novos });
     }
   }
   const escolhidoEm = async (/** @type {string} */ id) => { const v = valores[id] ?? (Object.hasOwn(entrada, id) ? null : antes[id]); return v && !Array.isArray(v) ? achar({ ...campoDe(def, id), so_nome: campoDe(def, id).so_nome === true }, v.id) : null; };
   for (const campo of camposVivos(def)) {
     const origem = campo.copiado_de?.vinculo;
-    if (origem && Object.hasOwn(entrada, origem)) {
+    // Escondida por condição, a cópia ficou vazia: relê, para ela se preencher quando o campo aparecer.
+    if (origem && (Object.hasOwn(entrada, origem) || (vazio(antes[campo.id]) && !vazio(antes[origem])))) {
       const c = await escolhidoEm(origem);
       // O mesmo cadastro, que saiu do alcance da pessoa: a cópia fica como estava.
       const mesmo = !c && valores[origem]?.id !== undefined && valores[origem].id === antes[origem]?.id;
@@ -90,10 +110,7 @@ export const lerVinculos = async (def, entrada, antes, acesso, a, empresaId, amb
     if (!r || !(Object.hasOwn(entrada, campo.id) || Object.hasOwn(entrada, r.vinculo))) continue;
     const escolhido = Object.hasOwn(entrada, campo.id) ? valores[campo.id] : antes[campo.id];
     if (vazio(escolhido)) continue;
-    const c = await escolhidoEm(r.vinculo);
-    const aceitos = c?.listas?.[r.lista];
-    const ids = (Array.isArray(escolhido) ? escolhido : [escolhido]).map((/** @type {any} */ v) => v.id);
-    if (aceitos && ids.some((/** @type {string} */ id) => !aceitos.includes(id))) throw new RecusaDoStudio('registro_invalido', `${campo.rotulo} não serve para ${c.rotulo}`, { erros: [{ campo: campo.id, codigo: 'fora_da_lista', mensagem: 'não é aceito pelo cadastro escolhido' }] });
+    serve(campo, escolhido, r, await escolhidoEm(r.vinculo), { campo: campo.id });
   }
   return { valores, copias, avisos };
 };

@@ -6,7 +6,7 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 
-import { textoEstavel } from '../../compartilhado/makStudio/index.js';
+import { guardarPecas, iguais, pecasDaCopia, textoEstavel } from '../../compartilhado/makStudio/index.js';
 import { MODULOS_DECLARADOS, catalogoPermitido, montarCatalogo, operacaoPermitida } from '../src/catalogoSistema/catalogoSistema.js';
 import { MODULO_STUDIO } from '../src/catalogoSistema/modulos/studio.js';
 import { studioLigado, studioLigadoPara } from '../src/plataforma/porta/studioLigado.js';
@@ -65,7 +65,7 @@ describe('a chave do servidor', () => {
     assert.deepEqual(pode(['visualizar', 'configurar']), ['listar', 'abrir', 'criar', 'alterar']);
     assert.deepEqual(pode(['visualizar', 'publicar']), ['listar', 'abrir', 'publicar']);
     // Lançar num módulo criado: aqui basta ter o Studio; quem pode o quê é a linha do módulo, conferida no serviço dos registros.
-    assert.deepEqual([pode(['visualizar'], 'studio.registro.').length, pode([], 'studio.registro.').length], [7, 0]);
+    assert.deepEqual([pode(['visualizar'], 'studio.registro.').length, pode([], 'studio.registro.').length], [8, 0]);
     // Ligado para uma pessoa: o administrador de outra conta não vê nem o nome do Studio no chat.
     const ve = (usuarioId) => catalogoPermitido({ usuarioId, ativo: true, adminReal: true, registro: null }, catalogo).some((m) => m.id === 'studio');
     assert.deepEqual([ve('u1'), ve('u2'), ve(undefined)], [true, false, false]);
@@ -74,6 +74,24 @@ describe('a chave do servidor', () => {
 });
 
 describe('definições', () => {
+  test('copiar um módulo com o aplicativo dele e desfazer uma mudança, no banco (D-PROD-811)', async () => {
+    const servico = { criar: async (p) => { const r = await chamar(A.admin, 'POST', '/studio/definicoes', p); assert.ok([200, 201].includes(r.status), JSON.stringify(r.corpo)); return r.corpo; }, alterar: async ({ id, ...p }) => certo(await chamar(A.admin, 'PATCH', `/studio/definicoes/${id}`, p)) };
+    const curral = { formato: 1, tipo: 'modulo', nome: 'Curral', categoria: 'operacao', campos: [{ id: 'c_nome', tipo: 'texto_curto', rotulo: 'Nome' }, { id: 'c_pai', tipo: 'vinculo', alvo: 'modulo:modelo:modulo', rotulo: 'Curral de origem' }] };
+    const [m] = await guardarPecas(servico, { operation_id: op(), empresa_id: A.empresa.id, pecas: [{ chave: 'modulo', documento: curral }] });
+    assert.equal(m.definicao.rascunho.campos[1].alvo, `modulo:${m.definicao.id}`);
+    const [c] = await guardarPecas(servico, { operation_id: op(), empresa_id: A.empresa.id, pecas: pecasDaCopia([{ chave: 'modulo', id: m.definicao.id, documento: m.definicao.rascunho }], 'Curral novo') });
+    assert.notEqual(c.definicao.id, m.definicao.id);
+    assert.deepEqual([c.definicao.nome, c.definicao.situacao, c.definicao.versao_teste, c.definicao.rascunho.campos[1].alvo, c.problemas], ['Curral novo', 'rascunho', null, `modulo:${c.definicao.id}`, []]);
+    assert.equal(certo(await chamar(A.admin, 'GET', '/studio/definicoes')).definicoes.find((d) => d.id === c.definicao.id).categoria, 'operacao');
+
+    const caminho = `/studio/definicoes/${c.definicao.id}`;
+    const mudado = certo(await chamar(A.admin, 'PATCH', caminho, { operation_id: op(), versao: c.definicao.versao, alteracoes: [{ op: 'alterar_campo', campo: 'c_nome', dados: { rotulo: 'Outro' } }] })).definicao;
+    const volta = { operation_id: op(), versao: mudado.versao, documento: c.definicao.rascunho };
+    const desfeito = certo(await chamar(A.admin, 'PUT', `${caminho}/rascunho`, volta)).definicao;
+    assert.ok(iguais(desfeito.rascunho, c.definicao.rascunho), 'o banco reordena as chaves, e o documento é o mesmo');
+    recusou(await chamar(A.admin, 'PUT', `${caminho}/rascunho`, { ...volta, operation_id: op() }), 409, 'definicao_desatualizada');
+  });
+
   test('do rascunho à versão para todos: guarda, altera, publica, compara e volta', async () => {
     let d = await criar(A.admin, { documento: checklist(), empresa_id: A.empresa.id });
     assert.deepEqual([d.situacao, d.versao, d.tipo], ['rascunho', 1, 'modulo']);

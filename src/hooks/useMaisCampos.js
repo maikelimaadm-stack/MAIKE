@@ -53,7 +53,7 @@ export function useGradeComMaisCampos({ colunas, valor, celula, mais = null }) {
     chave: mais ? `v${mais.extensao.versao}` : '',
     colunas: comMaisColunas(colunas, mais),
     valor: comMaisValores(valor, mais),
-    celula: mais ? (/** @type {any} */ item, /** @type {string} */ id) => (mais.temColuna(id) ? mais.valor(item, id) || '–' : celula(item, id)) : celula,
+    celula: mais ? (/** @type {any} */ item, /** @type {string} */ id) => (mais.temColuna(id) ? mais.celula(item, id) || '–' : celula(item, id)) : celula,
     naLinha: celular && mais ? (/** @type {any} */ item) => mais.naLinha(item).join(' · ') : undefined,
   }), [colunas, valor, celula, mais, celular]);
 }

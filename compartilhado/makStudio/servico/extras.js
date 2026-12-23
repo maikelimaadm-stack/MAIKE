@@ -56,13 +56,13 @@ export const prepararExtras = async (a, x, p) => {
   const [def, defAtual] = [moduloDaExtensao(feita.documento), moduloDaExtensao(atual.documento)];
   // Campo preenchido na versão antiga e retirado depois segue com a restrição de quando saiu, aqui e no histórico.
   const comOsDeAntes = feita === atual ? defAtual : comRetirados(defAtual, def);
-  const negados = feita === atual ? [] : mudancasSemPermissao(comOsDeAntes, p.valores, p.novo ? null : p.antes, grupos);
+  const negados = feita === atual ? [] : mudancasSemPermissao(comOsDeAntes, p.valores, p.novo ? null : p.antes, grupos, def);
   if (negados.length) invalidos(negados);
 
   // Cadastro de todas as fazendas: o que ele cita também é de todas, e o dia é o da primeira fazenda da conta.
   const fazenda = p.empresaId ?? acesso.fazendaPadrao();
   const { valores: entrada } = await lerVinculos(def, p.valores, p.antes, acesso, a, fazenda, 'real');
-  const ctx = { grupos, anteriores: p.novo ? null : p.antes, hoje: acesso.hoje(fazenda, p.agora), agora: p.agora, usuario: acesso.usuario };
+  const ctx = { grupos, anteriores: p.novo ? null : p.antes, hoje: acesso.hoje(fazenda, p.agora), fuso: acesso.fuso?.(fazenda), agora: p.agora, usuario: acesso.usuario };
   const r = prepararRegistro(await comPadroesRelidos(def, p.valores, p.novo, acesso, a, fazenda, 'real'), entrada, ctx);
   if (!r.ok) invalidos(r.erros);
   let { valores } = r;

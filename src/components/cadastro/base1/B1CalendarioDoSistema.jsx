@@ -37,8 +37,9 @@ const lerIso = (v) => (/^\d{4}-\d{2}-\d{2}/.test(v) ? new Date(`${v.slice(0, 10)
  * @param {Date} [props.inicial]
  * @param {string} [props.min] primeiro dia que pode ser escolhido (AAAA-MM-DD); os de antes ficam apagados
  * @param {string} [props.max] último dia que pode ser escolhido (AAAA-MM-DD)
+ * @param {ReadonlyMap<string, string>} [props.marcas] opt-in (D-PROD-785): dia (AAAA-MM-DD) → o que há nele, dito a quem não vê; o dia sai sublinhado
  */
-export function B1CalendarioDoSistema({ valor, escolher, inicial = undefined, min = undefined, max = undefined }) {
+export function B1CalendarioDoSistema({ valor, escolher, inicial = undefined, min = undefined, max = undefined, marcas = undefined }) {
   const hoje = new Date();
   // D-PROD-448: fora do limite (ex.: "data não pode ser futura") o dia não se escolhe.
   const pode = (/** @type {string} */ iso) => (!min || iso >= min) && (!max || iso <= max);
@@ -108,12 +109,14 @@ export function B1CalendarioDoSistema({ valor, escolher, inicial = undefined, mi
           {dias.map((d) => {
             const marcado = mesmoDia(escolhido, d);
             const fora = d.getMonth() !== mesAtual;
+            const marca = marcas?.get(isoDe(d));
             return (
               <button
                 type="button"
                 key={isoDe(d)}
                 className="b1-cal-dia"
-                aria-label={brDe(d)}
+                aria-label={marca ? `${brDe(d)}, ${marca}` : brDe(d)}
+                style={marca ? { textDecoration: "underline 2px", textUnderlineOffset: 5 } : undefined}
                 aria-pressed={marcado}
                 data-fora={fora ? "" : undefined}
                 data-hoje={!marcado && mesmoDia(hoje, d) ? "" : undefined}

@@ -3,10 +3,10 @@
  * coisa vista de dois lados.
  *
  * @typedef {{ id: string, tipo: string, alvo?: string, nome: string, situacao: string, versao_teste: number|null, versao_real: number|null,
- *   modulos: string[], sem_internet: boolean, registros: number, alterado_em: string|null }} DefinicaoDaLista
+ *   modulos: string[], sem_internet: boolean, registros: number, alterado_em: string|null, categoria?: string|null }} DefinicaoDaLista
  * @typedef {'rascunho'|'teste'|'publicado'|'desativado'|'arquivado'} SituacaoDaLinha
  * @typedef {{ id: string, modulo_id: string|null, aplicativo_id: string|null, nome: string, alvo?: string, tipo: 'modulo'|'aplicativo'|'modulo_e_aplicativo'|'extensao',
- *   situacao: SituacaoDaLinha, versao: number|null, sem_internet: boolean, registros: number, alterado_em: string|null }} LinhaDoStudio
+ *   situacao: SituacaoDaLinha, versao: number|null, sem_internet: boolean, registros: number, alterado_em: string|null, categoria?: string|null }} LinhaDoStudio
  */
 import { cadastroDoStudio } from './cadastrosDoStudio.js';
 
@@ -30,7 +30,7 @@ export const linhasDoStudio = (todas) => {
     return {
       id: d.id, modulo_id: d.tipo === 'modulo' ? d.id : null, aplicativo_id: app?.id ?? (d.tipo === 'aplicativo' ? d.id : null),
       nome: d.nome, tipo: app ? 'modulo_e_aplicativo' : d.tipo === 'aplicativo' ? 'aplicativo' : 'modulo',
-      situacao: situacaoDaDefinicao(d), versao: d.versao_real, sem_internet: app ? app.sem_internet : d.sem_internet, registros: d.registros,
+      situacao: situacaoDaDefinicao(d), versao: d.versao_real, sem_internet: app ? app.sem_internet : d.sem_internet, registros: d.registros, categoria: d.categoria ?? null,
       alterado_em: [d.alterado_em, app?.alterado_em].filter((x) => typeof x === 'string').sort().at(-1) ?? null,
       ...cadastro,
     };

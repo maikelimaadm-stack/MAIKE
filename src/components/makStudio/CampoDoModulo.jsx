@@ -5,7 +5,8 @@ import B1MultiSelecao from "@/components/cadastro/base1/B1MultiSelecao";
 import B1HoraPicker from "@/components/cadastro/base1/B1HoraPicker";
 import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { B1Switch } from "@/components/cadastro/base1/Base1Ui";
-import { exemploDoLocale, formatarMoeda, lerNumeroLocal, paraTextoDeEdicao } from "@/lib/dinheiroDecimal";
+import { exemploDoLocale, formatarMoeda, paraTextoDeEdicao } from "@/lib/dinheiroDecimal";
+import { lerNumero, tecladoDoNumero } from "@/domain/makStudio/lerNumero";
 import { ehDinheiro, valorNoRegistro } from "@/domain/makStudio/usoNaTela";
 import { t } from "@/lib/i18n";
 
@@ -20,7 +21,7 @@ const doExemplo = (/** @type {string} */ rotulo) => ({ id: EXEMPLO, rotulo: t("s
  * @param {{ campo: any, onChange: (v: any) => void } & Record<string, any>} props
  */
 function Numero({ campo, onChange, ...resto }) {
-  const deFora = campo.valor === null ? "" : /^-?\d+(\.\d+)?$/.test(String(campo.valor)) ? paraTextoDeEdicao(String(campo.valor), undefined, { casasMin: campo.casas ?? 0, casasMax: campo.casas }) : String(campo.valor);
+  const deFora = campo.valor === null ? "" : /^-?\d+(\.\d+)?$/.test(String(campo.valor)) ? paraTextoDeEdicao(String(campo.valor), undefined, { casasMin: campo.casas_a_vista ?? campo.casas ?? 0, casasMax: campo.casas }) : String(campo.valor);
   const [digitado, setDigitado] = useState(/** @type {string|null} */ (null));
   // Parado, o dinheiro mostra a moeda; ao tocar, vira o número para corrigir.
   const [dentro, setDentro] = useState(false);
@@ -29,15 +30,14 @@ function Numero({ campo, onChange, ...resto }) {
     <input
       {...resto}
       type="text"
-      inputMode="decimal"
+      inputMode={tecladoDoNumero(campo)}
       autoComplete="off"
       className={`${CTL} tabular-nums`}
       value={digitado ?? parado ?? deFora}
       placeholder={exemploDoLocale(/** @type {any} */ (undefined), Math.min(campo.casas ?? 0, 2))}
       onChange={(e) => {
         setDigitado(e.target.value);
-        const lido = lerNumeroLocal(e.target.value, undefined, { casas: campo.casas ?? 0, inteiros: 14 });
-        onChange(lido.ok ? lido.valor : e.target.value.trim() || null);
+        onChange(lerNumero(e.target.value, campo.casas ?? 0) ?? (e.target.value.trim() || null));
       }}
       onFocus={() => setDentro(true)}
       onBlur={() => { setDigitado(null); setDentro(false); }}
@@ -55,7 +55,7 @@ export default function CampoDoModulo({ campo, novo = false, onChange, emUso = u
   const { controle, valor, editavel, rotulo } = campo;
   if (emUso?.[controle]) return emUso[controle](campo, onChange);
   const cheio = !(valor === null || valor === undefined || valor === "" || (Array.isArray(valor) && !valor.length));
-  const soLer = !editavel || ["numero_automatico", "fotos", "posicao"].includes(controle);
+  const soLer = !editavel || ["numero_automatico", "fotos", "assinatura", "posicao", "ponto"].includes(controle);
   const comum = { "aria-label": rotulo, "data-testid": `previa-${campo.id}` };
   const texto = (/** @type {string} */ v) => <input {...comum} type="text" readOnly value={v} className={CTL} />;
   const opcoes = (campo.opcoes ?? []).map((/** @type {any} */ o) => ({ value: o.id, label: o.rotulo }));
@@ -71,12 +71,14 @@ export default function CampoDoModulo({ campo, novo = false, onChange, emUso = u
   const controleDoCampo = () => {
     if (controle === "numero_automatico") return texto(valor ? String(valor) : t("studio.automatico", "Automático"));
     if (controle === "fotos") return texto(t("studio.tirarOuEscolherFoto", "Tirar ou escolher foto"));
+    if (controle === "assinatura") return texto(t("studio.assinarNaTela", "Assinar na tela"));
     if (controle === "posicao") return texto(t("studio.posicaoDoAparelho", "Posição do aparelho"));
+    if (controle === "ponto") return texto(t("studio.posicaoOuCoordenada", "Posição do aparelho ou coordenada"));
     if (soLer) return texto(valorNoRegistro(campo, valor));
     switch (controle) {
       case "texto_longo": return <textarea {...comum} rows={2} className={`${CTL} min-h-[2.5rem] resize-y`} value={valor ?? ""} maxLength={campo.max_caracteres ?? undefined} onChange={(e) => onChange(e.target.value)} />;
       case "numero": return <Numero {...comum} campo={campo} onChange={onChange} />;
-      case "data": return <B1DatePicker {...comum} value={valor ?? ""} onChange={onChange} className={CTL} />;
+      case "data": return <B1DatePicker {...comum} value={valor ?? ""} onChange={onChange} min={campo.minimo ?? undefined} max={campo.maximo ?? undefined} className={CTL} />;
       case "hora": return <B1HoraPicker {...comum} value={valor ?? ""} onChange={onChange} />;
       case "data_hora": return <input {...comum} type="datetime-local" className={CTL} value={paraOCampoDeInstante(valor)} onChange={(e) => onChange(e.target.value ? new Date(e.target.value).toISOString() : null)} />;
       case "escolha": return daLista(opcoes, valor ?? "", (v) => onChange(v || null));
@@ -94,7 +96,7 @@ export default function CampoDoModulo({ campo, novo = false, onChange, emUso = u
 
   if (controle === "periodo" && !soLer) {
     const parte = (/** @type {"de"|"ate"} */ k, /** @type {string} */ nome) => (
-      <B1Field label={nome} required={campo.obrigatorio} hasValue error={campo.erro ?? undefined} fieldClassName={novo ? "mk-studio__novo" : undefined}>
+      <B1Field label={nome} required={campo.obrigatorio} hasValue error={campo.erro ?? undefined} dica={k === "ate" ? campo.ajuda ?? undefined : undefined} fieldClassName={novo ? "mk-studio__novo" : undefined}>
         <B1DatePicker aria-label={nome} value={valor?.[k] ?? ""} onChange={(/** @type {string} */ v) => { const p = { ...(valor ?? {}), [k]: v }; onChange(p.de || p.ate ? p : null); }} className={CTL} />
       </B1Field>
     );

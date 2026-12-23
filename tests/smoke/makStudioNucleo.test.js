@@ -178,6 +178,13 @@ describe('aplicativo', () => {
     expect(S.conferirDefinicao(app(), { catalogo, modulos }).problemas).toEqual([]);
     expect(S.conferirDefinicao({ ...app(), itens: [{ id: 'a_x', modulo: 'm2' }, { id: 'a_y', tela: 'AdminTenant' }], acoes_rapidas: [] }, { catalogo, modulos }).problemas.map((p) => p.codigo)).toEqual(['modulo_nao_publicado', 'tela_desconhecida', 'tela_inicial']);
   });
+  it('a ordem dos itens muda com todos, uma vez cada; tirar um item leva o atalho e a tela inicial dele', () => {
+    const mudar = (...alteracoes) => S.CONSTRUTOR_DO_APLICATIVO.aplicar(app(), alteracoes);
+    expect(mudar({ op: 'ordenar_itens', ordem: ['a_mapa', 'a_saidas'] }).definicao.itens.map((i) => i.id)).toEqual(['a_mapa', 'a_saidas']);
+    expect(S.compararVersoes(app(), mudar({ op: 'ordenar_itens', ordem: ['a_mapa', 'a_saidas'] }).definicao).map((m) => m.codigo)).toEqual(['itens']);
+    for (const ordem of [['a_mapa'], ['a_mapa', 'a_mapa'], ['a_mapa', 'a_nada'], undefined]) expect(mudar({ op: 'ordenar_itens', ordem }).ok).toBe(false);
+    expect(mudar({ op: 'remover_item', id: 'a_saidas' }).definicao).toMatchObject({ itens: [{ id: 'a_mapa' }], acoes_rapidas: [] });
+  });
   it('sem internet vale só o que o módulo e o aplicativo permitem', () => {
     const m = { offline: { excluir: true, gps: false } };
     expect(S.offlineNoAplicativo({ ...app(), offline: { editar: false } }, m)).toMatchObject({ criar: true, editar: false, excluir: true, gps: false, confirmar: false, ligado: true });
@@ -234,7 +241,7 @@ describe('construtor para a conversa e fonte para as outras partes', () => {
   it('o vocabulário só traz o que a pessoa pode abrir', () => {
     const v = S.CONSTRUTOR_DO_MODULO.vocabulario({ catalogo, podeAbrir: (t) => t === 'PRODUTOS' });
     expect(v.cadastros.map((x) => x.id)).toEqual(['produto']);
-    expect(v.tipos.some((t) => t.id === 'assinatura')).toBe(false);
+    expect(['assinatura', 'documento'].map((id) => v.tipos.some((t) => t.id === id))).toEqual([true, false]);
   });
   it('vira fonte sem o campo restrito e sem contato pessoal', () => {
     const def = saidaDeMadeira();

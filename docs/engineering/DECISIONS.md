@@ -17420,6 +17420,209 @@ Sem migração.
 - **R10:** o módulo, a fazenda e a permissão vêm da sessão de quem publicou e, na confirmação, de quem confirma. **Reversão:** reverter o commit; as propostas pendentes vencem sozinhas em sete dias.
 - **Testes:** `plataformaAutomacoesStudio`, `makLancamentoNoModuloD803`.
 
+## D-PROD-786 — MAK Studio: a aba "Lista", e a lista em uso que segue o que se monta
+
+**Data:** 2026-12-23 · **Tipo:** tela (web, Android e iPhone), sem migração · **Base:** D-PROD-741, D-PROD-743, D-PROD-744, D-PROD-776
+
+- **Contexto:** a definição já guardava colunas, ordem, filtros rápidos, somas, cartões e nome do registro, mas só a conversa ou um modelo os mudava. E a lista em uso ignorava parte disso.
+- **Aba "Lista"**, entre Campos e Regras: o que aparece (subir, descer, tirar, mostrar), o nome de cada registro (até 4 campos, sem campo de acesso restrito), a ordem em palavras, filtros rápidos, somas, cartões com agrupamento, e uma prévia com três registros inventados. Tudo por `alterar_campo`, `definir_telas` e `definir_titulo`; a lógica está em `src/domain/makStudio/lista.js`.
+- **Índice:** o campo que passa a filtrar, somar ou ordenar é marcado na mesma mudança. No máximo de 16, quem a lista não usa mais cede a marca; se todos estão em uso, a tela diz o que desligar e nada é gravado. A marca só sai quando falta lugar.
+- **Lista em uso, corrigida:** o aparelho guardava as colunas da primeira vez que a pessoa abriu e nunca mostrava as novas; agora a preferência vale enquanto o módulo não muda colunas nem filtros rápidos (`chaveDasColunas`). "Mais novo primeiro", o número e o campo que não é coluna passam a ordenar de verdade. Filtro rápido de campo fora das colunas aparece na faixa. `modo` cartões é obedecido no computador. A busca traz sempre os mais novos primeiro, para o corte dos 2.000 tirar os antigos, como o aviso diz.
+- **Agrupar:** vale nos cartões e nas linhas do celular, com a faixa de grupo que o Base1 já tinha (`cardsSeparador`). A tabela do computador não tem linha de grupo; por isso a opção só aparece com os cartões ligados.
+- **Motor Base1:** dois acréscimos opcionais, sem mudar nenhuma outra tela: `initialViewMode` no controlador e o sentido como quarto argumento de `compararParaOrdenar`.
+- **Prova:** `makStudioListaD786.test.jsx`.
+
+## D-PROD-779 — MAK Studio: campo Assinatura e a ficha impressa de um registro
+
+**Data:** 2026-12-23 · **Tipo:** funcionalidade (servidor, web, Android e iPhone), sem migração · **Base:** D-PROD-388, D-PROD-567, D-PROD-741, D-PROD-744
+
+- **Assinatura:** o tipo `assinatura` passa a funcional: um PNG só, guardado, enviado, posto na fila e lido pelo mesmo caminho da foto (a tabela já aceita). Fica fora de item de lista e dos campos a mais dos cadastros. O servidor confere o conteúdo pelos primeiros bytes.
+- **Na tela:** "Assinar" abre um quadro (canvas, sem biblioteca) para dedo, caneta ou mouse; o quadro só abre a pedido, para o dedo que rola a página não riscar. Cada risco já guarda: salvar sem tocar em "Pronto" não perde a assinatura. Quadro vazio ou um toque sem querer não valem. Tinta escura em fundo branco, nos dois temas. Pelo teclado: foco no quadro, Delete ou o botão Limpar.
+- **Imprimir:** com um registro aberto, o Imprimir que o Base1 já tem faz a ficha dele (na lista, continua a da lista). A ficha sai do mesmo `formularioDoRegistro` da tela: grupos de acesso, condições e contas iguais. O total do pé da lista é o campo de total do módulo; sem ele, sai só a quantidade de itens (somar preço unitário enganaria).
+- **Não depende da ação `exportar`:** é um registro que a pessoa já vê. `exportar` continua para levar a lista.
+- **Quem lançou:** ler um registro (`GET /studio/registros/:id`) devolve também `lancado_por`, só o nome. Sem internet, sai o nome se foi a própria pessoa; senão, só a data.
+- **No aplicativo (iPhone e Android):** Imprimir não aparece, como em todo o sistema (D-PROD-567: o WebView não imprime). Só com peça nativa, em build novo.
+- **Prova:** `makStudioAssinaturaD779.test.jsx`, `makStudioImpressaoD779.test.jsx`, `makStudioRegistros.test.mjs`.
+
+## D-PROD-787 — MAK Studio: os outros erros da revisão, no servidor, ao montar, ao usar e sem internet
+
+**Data:** 2026-12-23 · **Tipo:** correção (servidor, web, Android e iPhone), sem migração · **Base:** D-PROD-741, D-PROD-743, D-PROD-744, D-PROD-748, D-PROD-749, D-PROD-775, D-PROD-776
+
+- **Contexto:** a segunda parte dos 60 erros provados na revisão do Studio; cada um tem teste. Registros e definições já gravados continuam abrindo; o que passou a ser recusado é recusado ao publicar a versão seguinte ou ao gravar de novo.
+
+**No servidor e no núcleo**
+
+- **Confirmação desligada:** só "Confirmar" depende dela. Aprovar, recusar e cancelar seguem a situação do registro, no servidor e na tela, e o que espera alguém continua no aparelho em qualquer data.
+- **Número:** para contas, regras e relatórios todo campo numérico é decimal, porque o campo que hoje é inteiro pode ter registro antigo com casas. O total que não diz as suas casas usa pelo menos as do campo que soma. Conta com mais de 30 algarismos antes da vírgula "não pôde ser calculada". Conta ou condição com o número automático não publica: ele só nasce ao salvar.
+- **Lançamento pronto:** a proposta guarda todos os campos citados, e quem a vê é quem vê esses campos no próprio registro, inclusive o aposentado (com a restrição de quando saiu) e o que não vai a relatório. Saída excluída no Estoque depois de lançada aparece como desfeita. Quantidade zero ou negativa não confirma. Campo de várias escolhas não se liga a um destino.
+- **Publicar:** para teste, o módulo desativado continua desativado; para todos, o vínculo obrigatório precisa apontar para um módulo que já chegou a todos. O campo aposentado só precisa continuar legível. Cópia e lista restrita precisam de um campo de origem vivo; cópia dentro de lista de itens e mínimo maior que máximo são recusados.
+- **Voltar a uma versão:** as opções e os campos de item que nasceram depois voltam junto, inativas e aposentados.
+- **Gravar:** opção inativa só vale onde já estava; mínimo vazio não libera negativo; cadastro renomeado não conta como mudança para quem só vê o campo; a cópia que estava escondida se preenche quando o campo aparece; a mesma foto duas vezes é uma foto só; testador desativado não impede de salvar o acesso; o total da lista não soma os cancelados.
+
+**Ao montar**
+
+- **Integração desligada não prende o módulo:** o que falta nela só se cobra quando ligar. Dá para retirá-la. Desligar a confirmação diz antes que a aprovação se perde e desliga junto o que o módulo faz em outros módulos.
+- **Valor restrito:** conta ou condição sobre campo restrito herda o grupo de acesso dele, e quem já dependia do campo vai junto. Grupos diferentes, ou campo que dá nome ao registro, são recusados na janela.
+- **Retirar e trazer de volta:** o aviso diz onde o campo é usado (`ondeSeUsa`, comum à tela e à conversa) e se ele some de vez ou pode voltar. O campo aposentado continua citado nas partes do formulário e nas colunas, filtros e totais da lista, e por isso volta ao mesmo lugar. Sem chave nova no contrato: nenhuma tela mostra campo aposentado, e a conferência passa a aceitá-lo ali. Os aposentados antes disto voltam em "Outros dados", como hoje.
+- **Ordem das opções:** operação nova na lista fechada, `ordenar_opcoes`, no módulo e na extensão. Pede todas as opções, uma vez cada.
+- **Número negativo:** uma leitura só (`lerNumero`), aceita onde o tipo aceita. No iPhone, esses campos abrem o teclado com o sinal de menos, que o de números não tem.
+- **Sair no meio:** o que estava gravando termina no servidor, sem trazer a pessoa de volta nem mexer no que ela abriu depois. A aba aberta mora na mesa e sobrevive ao primeiro Salvar e à criação do aplicativo.
+- **Cadastro existente:** retirar todos os campos já publicados pode ser publicado; é o que os tira da ficha.
+
+**Ao usar e sem internet**
+
+- **Salvar que não fazia nada:** o erro de um campo que a condição escondeu some com ele (e com os itens dele); a lista de itens vazia e a regra sem campo passam a dizer o motivo; o campo que saiu do módulo com o formulário aberto não vai no envio, e a tela avisa. A recusa por permissão nunca some.
+- **Cópia de cadastro:** sem o cadastro (tirado, escondido por condição ou trocado), a cópia dele sai junto, no aparelho e no servidor. Se a pessoa não vê o cadastro, o aparelho não mexe na cópia.
+- **Fila:** a tela aberta desde antes de o envio subir usa a versão que o próprio envio gravou, só em sequência; com mudança de outra pessoa no meio, o servidor continua recusando. Envio recusado com a edição aberta: salvar corrige o mesmo lançamento. Um toque repetido não vira segundo pedido. Excluir vários segue com os outros e diz quais ficaram.
+- **Excluído por outra pessoa:** o que este aparelho gravou há pouco sai da lista quando ela foi lida do servidor depois do envio e não o traz.
+- **Busca:** a sugestão e o Enter procuram no mesmo texto: os campos marcados para busca ou, sem nenhum marcado (módulo montado à mão), todos os que se leem, nunca os restritos. Registro antigo desses módulos entra na busca do servidor ao ser salvo ou refeito; na lista do aparelho, na hora. Tocar numa sugestão mostra só aquele registro e não trava mais a tela.
+- **Lista:** sem ordem escolhida, o mais novo primeiro; a contagem é a do servidor na primeira página; "Exportar (CSV)" fica desligado para quem não tem a ação (o administrador tem todas).
+- **Preenchimento:** número negativo com vírgula; hora com padrão "agora" no fuso da fazenda; cadastro grande de marcar vários abre a lista com pesquisa.
+- **Idioma:** o núcleo segue dizendo código e frase em português; a tela traduz pelo código (`frasesDoUso.js`). Código que ela não conhece mostra a frase que veio.
+
+- **R14/R15/R16:** a mesma tela no site, no Android e no iPhone, com os componentes que já existem.
+- **Reversão:** reverter o commit; nada do que foi gravado muda de formato. Um módulo com campo aposentado no lugar volta a acusar "campo que não existe" até o lugar ser refeito.
+- **Prova:** `makStudioErrosDaRevisao`, `makStudioRegistros` (banco e rotas reais), `makStudioErrosNoAparelho`, `makStudioErrosNoNucleo`, `makStudioErrosDeMontar`, `makStudioErrosDeUso`, `makStudioErrosDeEnvio`.
+
+## D-PROD-782 — MAK Studio: o campo completo e quem vê cada campo, pela tela
+**Data:** 2026-12-23 · **Tipo:** produto + correções · **Base:** D-PROD-743, 744, 749 e 774
+
+- **Contexto:** o contrato já aceitava valor inicial, limites, só leitura, cor da opção e grupo de acesso, mas só pela conversa. E parte do que ele aceitava não valia no uso.
+- **O campo:** a janela ganhou "Mais ajustes", recolhido: valor inicial (fixo, hoje, agora, quem está usando), mínimo e máximo, casas, unidade, letras, fotos, só leitura, obrigatório só em alguns casos, várias escolhas, filtro rápido, ordem e busca. Unidade e várias escolhas travam depois de publicar, como em `versoes.js`. Só leitura pede valor inicial.
+- **As opções da lista:** nome, cor, ordem, retirar e trazer de volta, sem trocar o código da opção. A cor sai nos selos que já existem.
+- **Quem vê:** cartão "Quem vê os campos restritos" em Campos e "Quem vê" em cada campo. Conta e condição que usam o campo ficam restritas junto, e a tela diz quais; campo do nome do registro não pode ser restrito, porque o nome é de todos.
+- **A pessoa:** Permissões ganhou "Criados no MAK Studio" (usar, ações e "Ver" ou "Ver e alterar" por grupo). Usa a linha `studio:<id>` que o servidor já lia, sem mudar o banco. A chave do servidor que liga o Studio por pessoa continua valendo por cima.
+- **O que não valia e passou a valer:** campo só leitura com "agora" era recusado pelo servidor; quem só via um grupo não conseguia criar registro se o campo tinha valor inicial; "quem está usando" em campo de várias escolhas guardava errado; o texto de ajuda sumia em cadastro, período e itens; os limites de data não chegavam ao formulário.
+- **Prova:** `tests/smoke/makStudioCampoCompletoD782.test.jsx` e `backend/tests/makStudioCampoCompleto.test.mjs`.
+
+## D-PROD-783 — MAK Studio: a lista de itens e o total dela montados pela tela
+
+**Data:** 2026-12-23 · **Tipo:** funcionalidade e correção (servidor, web, Android e iPhone), sem migração · **Base:** D-PROD-740, D-PROD-741, D-PROD-744, D-PROD-776, D-PROD-779
+
+- **Contexto:** os itens de uma nota, de uma carga ou de um romaneio (`subtabela`) e o total deles (`totalizador`) só nasciam pela conversa ou de um modelo.
+- **Na aba Campos:** um cartão por lista, com os campos do item (incluir, alterar, subir, descer, retirar, trazer de volta) e os totais dela. A lista nova pede só o nome e o que cada item tem, um por linha; o tipo nasce do nome, como na conversa. Peças: `ListasDeItens`, `JanelaDaLista`, `JanelaDoCampoDoItem`, `JanelaDoTotal` e `src/domain/makStudio/listaDeItens.js`.
+- **Contrato:** oito operações a mais na lista fechada, as mesmas de campo e de opção com o sufixo `_do_item`, com `lista` e `campo`. Os publicados passam a trazer também `lista.campo` (`camposPublicados`): o que já saiu numa versão se aposenta, o que nunca saiu some. Só os campos vivos contam no limite de 20 por item.
+- **Total:** soma, quantos itens, média, menor e maior. A medida e as casas são copiadas do campo somado e acompanham quando ele muda, no mesmo pedido. O total entra nas contas do módulo e herda a restrição de acesso da lista.
+- **Cadastro que depende de outro, no item (`restrito_por`):** era aceito e ignorado. Agora vale entre campos do MESMO item: a escolha filtra (com e sem internet), trocar o cadastro tira o que não serve, e o servidor recusa no item e no campo certos. Quem não foi mexido não é cobrado de novo. Citar um campo de fora do item, um cadastro de várias escolhas ou já vir preenchido não publica, com o motivo.
+- **Erros achados e corrigidos:** (1) em qualquer campo de texto de um módulo criado, o espaço no fim sumia enquanto se digitava, e "João Silva" virava "JoãoSilva"; no texto longo, a linha nova também; (2) no item, o número errado sumia sem aviso ao mexer em outro campo, e ao corrigir um registro voltava o valor antigo; (3) o que uma condição escondia no item se perdia; (4) quantidade sem casas escolhidas aparecia como 12,0000 no formulário; (5) o aviso de "onde se usa" confundia o campo do módulo com o do item de mesmo código.
+- **Modelo:** "Romaneio de carga" (produto, quantidade, unidade, preço, valor, total).
+- **Prova:** `makStudioListaDeItensD783.test.js`, `makStudioListaDeItensNaTelaD783.test.jsx`, `makStudioRegistros.test.mjs`, `assistenteConstrutorStudio.test.mjs`.
+
+## D-PROD-784 — MAK Studio: regras e contas completas montadas pela tela
+
+**Data:** 2026-12-23 · **Tipo:** funcionalidade (web, Android e iPhone; o servidor ganha uma função no motor), sem migração · **Base:** D-PROD-741, D-PROD-743, D-PROD-776, D-PROD-781
+
+- **Contexto:** o motor já lia condições e contas em árvore, mas a tela só montava "número acima ou abaixo de um limite", uma condição só e uma sequência de quatro operações. O resto dependia da conversa, e uma regra pronta só dava para retirar.
+- **Condição:** uma peça só (`CondicaoDoCampo`) para "aparece quando", regra, aprovação e o "se" da conta: todas ou qualquer uma, um nível de grupo, todos os tipos que o motor lê, valor escrito, o dia de hoje com dias a mais ou a menos, ou outro campo da mesma medida (cadastro com cadastro igual). Outros usos: `condicaoNaTela` abre, `condicaoPronta` guarda.
+- **"Não" num interruptor que ninguém tocou:** o valor fica vazio, mas a tela mostra desligado. Escolher "Não" grava `diferente de sim`, que vale nos dois casos; no campo obrigatório, em que a pessoa sempre responde, continua `igual a não`. Condição já gravada não muda.
+- **Regra:** criar e mudar, avisar ou recusar, mensagem e em que campo ela aparece; vale também em módulo sem número. Aprovação por qualquer condição, sempre ou nunca. O `id` da regra e o resto do fluxo se mantêm.
+- **Conta:** parênteses, se/então/senão, dias entre datas (com dias somados), porcentagem, menor e maior, arredondar e "vazio vale zero", com o exemplo calculado na hora. Quilo com tonelada é recusado com o nome do valor, e um toque grava a conversão na conta.
+- **O que a tela não monta** (três níveis, "não", total de itens, cadastro fixo) continua gravado igual e aparece em palavras; só muda se a pessoa pedir para montar outra.
+- **Motor:** `somar_dias` (data + número de dias = data; a parte quebrada não conta). Nada do que existia muda de resultado, por isso `VERSAO_MOTOR` continua 1.
+- **Prova:** `tests/apoio/regrasEContas.js` tem 22 condições e 15 contas com o resultado escrito à mão; `makStudioRegrasEContasD784.test.jsx` confere tela, aparelho e serviço, e `makStudioRegrasEContas.test.mjs` confere o servidor com PostgreSQL.
+
+## D-PROD-785 — MAK Studio: etapas do processo, quadro, calendário, cartões com foto e ação em vários
+
+**Data:** 2026-12-23 · **Tipo:** funcionalidade (servidor, web, Android e iPhone), sem migração · **Base:** D-PROD-741, D-PROD-744, D-PROD-776, D-PROD-778
+
+- **Contexto:** faltava dizer por onde um registro passa (Pedido, Cortado, Entregue) e ver isso de outro jeito que não a tabela.
+- **A etapa é o valor de um campo de escolha**, e não a situação do registro. `fluxo.etapas` diz qual é o campo, em que etapa começa, quais encerram e as passagens (`de`, `para`, `acao` ou `grupo`, `quando`). Nome, cor e ordem são os das opções do campo. Sem `passagens`, de qualquer uma para qualquer outra, menos das que encerram. Registro de antes das etapas está na primeira. Módulo sem `fluxo.etapas` não muda em nada.
+- **Só se muda passando.** A ação `passar` entra no comando único dos registros (`etapa` no corpo). O campo vem travado no formulário, e a etapa mandada junto com os outros campos não vale (o servidor avisa). Quem chega com uma versão de antes das etapas segue as mesmas passagens de hoje.
+- **O servidor decide, sempre pela definição de hoje:** passagem que não existe, pessoa que não pode, condição que falta e regra do módulo que a etapa nova faz valer são recusadas com motivo próprio. Fica na trilha como `studio.registro.mudou_de_etapa`.
+- **Depois de confirmar, a etapa continua andando:** muda só ela, nem as contas são refeitas. Esperando aprovação ou cancelado, não anda.
+- **Sem internet** vai pela mesma fila, onde o módulo deixa alterar sem internet. No conflito, a pessoa decide. Passar de etapa não joga fora um envio recusado que tem dado digitado; a etapa que esperava atrás dele segue depois da correção.
+- **`definir_etapas`** é a operação da lista fechada. `definir_fluxo` nulo tira a confirmação e a aprovação e não leva as etapas.
+- **Formas de ver:** `telas.listagem.modo` aceita também `quadro` (`quadro_por`) e `calendario` (`calendario_por`). Quem usa troca, e o aparelho lembra por módulo. O quadro serve a qualquer lista de opção única: na etapa, soltar é passar; nas outras, é alterar o campo. Valem a busca e os filtros rápidos da lista.
+- **Vários de uma vez:** confirmar, aprovar, recusar e passar vão um por um pelo mesmo caminho, e no fim a tela diz quantos foram e por que os outros não.
+- **Motor Base1:** dois acréscimos opcionais, sem mudar outra tela: `corpoProprio` na grade e `marcas` no calendário do sistema.
+- **Ficou fora:** a visão de mapa. O Mapa Geral usa os mapas do Google, que são cobrados, e é grande demais para vir junto.
+- **Reversão:** reverter o commit. O módulo que já tiver `fluxo.etapas`, ou abrir em quadro ou calendário, não passa na conferência do código antigo até essas partes saírem.
+- **Prova:** `makStudioEtapasD785.test.js`, `makStudioEtapasNaTelaD785.test.jsx`, `makStudioEtapas.test.mjs`.
+
+## D-PROD-814 — MAK Studio: revisão do encontro das partes (etapas, contas, campos restritos, itens e fila)
+
+**Data:** 2026-12-23 · **Tipo:** correção (servidor, web, Android e iPhone), sem migração · **Base:** D-PROD-779, D-PROD-782, D-PROD-783, D-PROD-784, D-PROD-785, D-PROD-786, D-PROD-787
+
+- **Contexto:** as partes foram feitas separadas e juntadas; a revisão procurou erro nos encontros. Cada um foi provado com teste que falhava antes.
+- **Etapa:** registro sem etapa gravada (de antes das etapas) está na primeira em todo lugar: lista, filtro, aparelho, relatório, quadro e ficha (`comEtapa`). Versão antiga do aparelho que esvazia a etapa não volta o registro. Etapa recusada por conflito não é refeita sozinha ao corrigir outra coisa, e a que esperava e não pôde seguir gera aviso. Campo que a etapa nova torna obrigatório é cobrado ao passar. Etapa desligada sem passagem de saída deixa o registro sair para qualquer etapa ligada.
+- **Quem vê:** quem não vê o campo das etapas recebe sempre a mesma recusa, sem saber a etapa atual. Aviso de regra e recusa de "fora da lista" não dizem valor nem nome restrito.
+- **Conta:** quem só olha ou imprime vê a conta gravada, não refeita com o dia ou a etapa de agora, também nos itens.
+- **Montagem:** condição da passagem com 3 casas não troca de número ao salvar. Módulo com mais de 16 filtros volta ao limite ao mudar a lista. Retirar a opção com que o item começa tira também o padrão.
+- **Campo escondido:** trocar o cadastro solta o campo dependente que a condição esconde, no registro e no item. O quadro não diz "Salvo" quando a condição esconde o campo do quadro.
+- **Fica assim:** desligar uma etapa que era a única saída de outra ligada deixa os registros desta sem passagem até alguém ajustar as passagens. Campo retirado e trazido de volta precisa ser escolhido de novo no quadro, no calendário e no agrupamento.
+- **Com o que a PR 831 trouxe:** a etapa não vem da planilha nem do registro que uma automação deixa pronto (todo registro começa na primeira), a automação reage quando alguém passa de etapa, e o código lido por câmera entra pela planilha sem perder zeros.
+- **Prova:** `makStudioRevisaoD814.test.jsx`, `makStudioRevisao.test.mjs`.
+
+## D-PROD-789 — MAK Studio: registros ligados, abrir pela ligação, duplicar, histórico e exportar o que está na tela
+
+**Data:** 2026-12-23 · **Tipo:** funcionalidade e correção (servidor, web, Android e iPhone), sem migração · **Base:** D-PROD-741, D-PROD-744, D-PROD-782, D-PROD-785, D-PROD-786
+
+- **Registros ligados:** o registro aberto mostra, embaixo, um cartão por campo de outro módulo que aponta para ele (várias escolhas também): quantos, as somas da lista daquele módulo, os 5 mais novos, "Ver mais", "Abrir" e "Incluir". Com internet, quem responde é `GET /studio/registros` pelo índice da ligação; sem ela, o que está no aparelho, e a tela diz. Só entra módulo que a pessoa usa e campo que ela vê. Não aparece em registro que ainda não subiu, porque o servidor não o conhece para ligar a ele. Campo de vínculo dentro de um item de lista fica de fora: não tem índice.
+- **Abrir pela ligação:** o registro a abrir vai no endereço (`&r=<id>`), que sai dele logo que abre; de onde se veio e o que já vai preenchido vão no estado da navegação. "Voltar para…", o Voltar do navegador, salvar e desistir trazem de volta ao registro de origem.
+- **Duplicar:** abre um novo já preenchido (`duplicar.js`). Não copia número, conta, foto, assinatura, posição, situação, etapa, só leitura, campo que a pessoa não preenche, data com valor inicial nem "quem está usando". Os cadastros são relidos; o que não serve mais (e o que dependia dele) fica vazio, e a tela diz quais.
+- **Histórico:** `GET /studio/registros/:id/historico` lê a trilha (`AuditLog`), que guarda o antes e o depois de cada gravação desde a D-PROD-741: vale para todos os registros que já existem. Só campos que a pessoa vê hoje; mudança em campo restrito aparece sem detalhe, igual à de quem salvou sem mudar nada. Documento e segredo a trilha mascara: a tela diz só que mudou. A partir desta versão, o que foi feito sem internet guarda também a hora do aparelho (`feito_em`), na mesma linha. Precisa de internet.
+- **Exportar, corrigido:** a planilha levava todas as linhas carregadas e as colunas de fábrica. Agora leva as colunas à vista, na ordem da pessoa, e só as linhas que passaram pelos filtros, na ordem da tela; avisa quando a lista está cortada ou é só a do aparelho. A etapa de um registro anterior às etapas sai como no quadro (a primeira).
+- **Prova:** `makStudioRegistrosLigadosD789.test.jsx`, `makStudioDuplicarD789.test.js`, `makStudioRegistrosLigados.test.mjs`.
+
+## D-PROD-811 — MAK Studio: duplicar, arquivo, desfazer, o que falta para publicar e oito modelos novos
+
+**Data:** 2026-12-23 · **Tipo:** funcionalidade (servidor, web, Android e iPhone), sem migração · **Base:** D-PROD-740, 742, 743, 746, 749, 776, 783, 785
+
+- **Copiar é usar um modelo:** a cópia são peças soltas que passam por `guardarPecas`, como um modelo pronto. Nada grava antes do Salvar, e o que nasce é rascunho, sem versões, acessos nem registros. Campo retirado não vai. O vínculo do módulo com ele mesmo vira `modelo:<chave>` e é apontado para a cópia logo depois de ela nascer; repetir após uma queda termina o que faltou. Núcleo em `compartilhado/makStudio/copia.js`.
+- **Onde:** Duplicar na barra da lista; "A partir de um que já existe" na janela dos modelos (é o modelo da casa, sem tabela nova); Duplicar no menu de cada campo, em módulo e em campo de cadastro.
+- **Arquivo (.json):** `tipo`, `formato` 1, as peças e o nome dos módulos citados que ficaram de fora. Não leva código de módulo ou de cadastro, cadastro já escolhido (valor inicial, condição, conta), registro, versão nem acesso; a tela diz o que ficou. Aprovação com condição desse tipo passa a pedir sempre. O texto escrito pela pessoa vai como está, e ela é avisada. Ao trazer: tamanho, versão, chave desconhecida e conferência inteira antes de mostrar; código solto nunca se liga sozinho a um módulo da conta; a pessoa escolhe o módulo, ou o campo sai. Nada é executado. Guardar só no site (D-PROD-567); trazer funciona também no aplicativo.
+- **Desfazer e refazer:** até 50 mudanças desta visita, pela mesma fila de gravação. O que ainda não foi guardado volta só na tela; o guardado troca o rascunho (`PUT …/rascunho` com o documento), com a versão que se viu. Só vale se o que está aberto é exatamente o que aquele passo deixou: se outra pessoa mudou, avisa e não toca. Ctrl+Z num campo de texto continua sendo do texto.
+- **O que falta:** `oQueFalta.js` confere na tela com o mesmo núcleo do servidor e lista tudo, em palavras, com o botão que leva à linha. Testar e Publicar abrem a lista em vez de receber uma recusa por vez. Efeito só simulado aparece e não impede testar.
+- **Modelos:** ordem de serviço, frete, compra de insumo, visita técnica, ocorrência, controle de pragas, controle de chuva, folga e hora extra. A conversa passa a achar modelo por expressão inteira ("ordem de servico"), para não roubar "ordem de compra".
+- **Categoria e ícone:** na janela do nome, também a partir da lista. A categoria é uma coluna opcional da lista.
+- **Tamanho:** o JavaScript total cresce 14,6 KB (gzip), 5 deles dos modelos.
+- **Prova:** `makStudioCopiaD811.test.js`, `makStudioMontagemD811.test.jsx`, `makStudioDefinicoes.test.mjs`.
+
+## D-PROD-812 — MAK Studio: o aplicativo com início próprio, fotos só no Wi-Fi, envio manual, ponto no mapa e código lido
+
+**Data:** 2026-12-23 · **Tipo:** funcionalidade (servidor, web, Android e iPhone), sem migração · **Base:** D-PROD-445, D-PROD-741, D-PROD-744, D-PROD-776, D-PROD-779
+
+- **Contexto:** o aplicativo guardava itens, atalhos, plataformas e política sem internet, e quase nada disso aparecia. "Fotos só no Wi-Fi" e "sincronizar manualmente" podiam ser escolhidos e não mudavam nada.
+- **Início:** `ModuloCriado?a=<id>`: nome, ícone, atalhos, cada item com o que há a enviar e o que espera aprovação, os números de hoje (só do que a pessoa vê) e a sincronização em palavras. Abre com a cópia do aparelho. Está no menu só com mais de um item ou atalho, e só na plataforma marcada. "Abre primeiro" vale uma vez por abertura; o Voltar leva ao início.
+- **Montar:** a aba Aplicativo inclui, ordena e retira módulos publicados e telas do catálogo, e escolhe ícone, o que abre primeiro, atalhos, plataformas e envio, com prévia. Operação nova `ordenar_itens`. Um aplicativo sozinho já pode ser testado e publicado.
+- **Fotos só no Wi-Fi:** o registro sobe com `arquivos_depois` (quais fotos ainda vêm) e fica para revisar no campo da foto; confirmar é recusado até ela chegar, porque depois de confirmado ela não entraria. Abrir o registro e salvar dispensa a espera. A foto é um envio próprio, guardado antes do registro. Se a regra do módulo precisa dela, ou a pessoa não pode alterar, o registro inteiro espera o Wi-Fi. A assinatura nunca se separa.
+- **Tipo de rede:** `navigator.connection.type`, sem pacote novo. O Android diz; o iPhone e quase todo computador não dizem, e então a foto sobe e a tela avisa.
+- **Envio manual:** o item espera o "Enviar agora" (no aplicativo, no módulo ou na janela Sincronização) sem prender as outras filas do sistema.
+- **Mesmo aparelho, outra pessoa:** a cópia sem internet passa a ter dono; quem entra depois não vê a lista nem o conteúdo da fila do outro.
+- **Ponto no mapa:** a posição do aparelho ou a coordenada digitada, com link para o aplicativo de mapas do sistema (no site, o Google Maps numa aba). **Código lido:** digitado, ou lido de uma foto onde o navegador tem `BarcodeDetector`; o iPhone não tem. As etiquetas QR/NFC seguem pausadas e não foram tocadas.
+- **Paridade (R14):** `src/lib/nativo/ondeRoda.js` entra na lista de quem pergunta pela plataforma.
+- **Tamanho:** o JavaScript total cresceu cerca de 10 KB e passa do limite de 2.840 KB.
+- **Prova:** `makStudioAplicativoSemInternetD812.test.js`, `makStudioAplicativoD812.test.jsx`, `makStudioNucleo.test.js`, `makStudioRegistros.test.mjs`.
+
+## D-PROD-813 — MAK Studio: saída com lista de itens, manutenção e Financeiro como lançamento pronto, e erros da saída que está no ar
+
+**Data:** 2026-12-23 · **Tipo:** funcionalidade e correção (servidor, web, Android e iPhone), sem migração, destinos novos desligados · **Base:** D-PROD-599, D-PROD-750, D-PROD-775, D-PROD-776, D-PROD-783
+
+- **Contexto:** a saída de estoque só aceitava um produto por registro, e receita, despesa e manutenção eram sempre simuladas. A revisão do caminho que já está no ar achou sete erros, provados com teste antes de corrigir.
+- **Corrigido na saída que está no ar:** (1) quantidade com mais de 4 casas nunca era aceita; entra arredondada como o Estoque arredonda, e a que some não confirma. (2) Conta que mistura medidas (kg × R$) virava quantidade em KG; não publica. (3) Sem campo de data, a saída confirmada sem internet saía com o dia em que subiu; sai com o dia da confirmação. (4) "m³" e "M3" são a mesma unidade, e o nome escrito acha a sigla no cadastro de Unidades. (5) Registro cancelado cuja saída volta da lixeira diz que ela vale. (6) Proposta vencida não é mais dita como esperando, e a de data futura não vence antes do dia dela. (7) Confirmação que ficou pela metade diz o que fazer ao cancelar. E ainda: a conversa do Studio punha o nome do módulo como motivo da saída, o que impedia confirmar qualquer registro; e mudar os campos na janela perdia o motivo que saía de um campo.
+- **Lista de itens:** a ligação aceita `{ itens: 'c_itens', campo: 'i_produto' }`. Uma proposta e uma saída por registro, uma linha por item, na mesma transação da rota: entra tudo ou nada, e a recusa diz qual item. Produto e quantidade saem do mesmo lugar; depósito e unidade podem sair do item ou do registro; data e motivo são do registro. O lote é o automático do Estoque. Até 50 itens, que é o limite dele; acima, o registro não confirma e pede para dividir. Lista vazia não deixa nada pronto.
+- **Unidade:** a do campo; sem ela, a informação `unidade` (texto ou lista); sem as duas, a do produto. O produto converte pelas unidades do cadastro dele; a que ele não tem é recusada em palavras.
+- **Manutenção (`manutencao.tarefa`):** deixa pronta uma manutenção aberta da máquina, pela rota `POST /manutencoes-bem`. O responsável vai na observação, porque a manutenção não tem esse campo. Marcada para depois, a rota só aceita no dia; a proposta espera.
+- **Financeiro (`financeiro.receita`, `financeiro.despesa`):** a confirmação cria só o RASCUNHO (`financeiro.criar`), que alguém ainda confirma no Financeiro. Nada altera lançamento existente nem dá baixa. Parceiro e categoria são exigidos quando o destino está ligado; módulo que só simula continua valendo sem eles.
+- **Desligado por padrão:** só `MAK_STUDIO_EFEITOS_LIGADOS` liga cada um. Nesses três, desligar também fecha o que já estava pronto: ninguém vê nem confirma. A saída de estoque segue a D-PROD-775. Ligar depois não lança o que já tinha sido confirmado.
+- **Comum aos quatro:** cancelar o registro depois de lançado é recusado e diz tudo o que foi lançado; excluir, restaurar, cancelar ou retificar no destino aparece no registro; dois toques e resposta perdida gravam uma vez; só decide quem tem a permissão do destino e vê os campos citados.
+- **Alternativa recusada:** confirmar o lançamento no Financeiro direto da proposta. O título em aberto nasceria com um toque só, fora da tela que mostra a prévia.
+- **R14/R15/R16:** a mesma janela no site, no Android e no iPhone, com os componentes que já existem.
+- **Reversão:** esvaziar a chave; reverter o commit deixa sem publicar o módulo que já ligou item de lista, até a ligação sair.
+- **Prova:** `makStudioSaidaNoAr.test.mjs`, `makStudioDestinos.test.mjs`, `makStudioDestinosD813.test.jsx`, `assistenteConstrutorStudio.test.mjs`.
+- **Tamanho do app:** o JavaScript total foi a 2881 KB, somando as decisões 779 a 813, e o limite subiu de 2840 para 2960 de propósito. O que se baixa antes da primeira tela e o CSS continuam nos limites de antes: tudo do Studio só é baixado por quem o abre.
+
+## D-PROD-815 — A conversa do MAK IA acompanha etapas, quadro, calendário, assinatura e listas de itens
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-810, D-PROD-785, D-PROD-812
+
+- **Contexto:** o MAK Studio passou a aceitar etapas com passagens, lista em quadro e em calendário, assinatura, ponto no mapa, código lido e mudança dentro de uma lista de itens. A conversa ainda não sabia pedir nada disso nem passar um lançamento de etapa.
+- **Decisão, montar:** `definir_etapas` e as operações `_do_item` entram com os mesmos cuidados de D-PROD-810: etapa e grupo pelo nome, e cada coisa em palavras no cartão, sem código.
+- **Decisão, usar:** `preparar_registro` ganha a ação `passar`, com a etapa pelo nome. O cartão mostra de onde para onde. Mudar a etapa junto com outros campos é recusado: é sempre um cartão só dela. A passagem, a permissão e a condição seguem conferidas pelo servidor no ensaio e no Confirmar.
+- **Decisão, o que cabe:** a resposta que ensina a IA nunca é cortada no meio. Passando do tamanho, sai primeiro o exemplo; por último, cada campo vira uma linha, e a IA é avisada de onde ver o resto.
+- **Assinatura:** quem assina faz isso na tela; a conversa não assina por ninguém.
+- **R10:** nada muda em quem pode.
+
 ## D-PROD-822 — Estoque e pecuária: nome novo chega a quem usa, e o servidor recusa o que não combina
 
 - **Data:** 2026-12-23. **Origem:** revisão do sistema (itens A-09, A-12 a A-15, B-05, B-08 a B-21, E-10).

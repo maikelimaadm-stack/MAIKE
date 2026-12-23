@@ -5,7 +5,7 @@
  * comparação de versões do Studio ("muda a categoria").
  */
 import {
-  campoDe, camposVivos, compararVersoes, ehObjeto, iguais, politicaOffline, tipoDe, unidadeDoCampo,
+  campoDe, camposVivos, compararVersoes, ehObjeto, etapasEmPalavras, iguais, politicaOffline, tipoDe, unidadeDoCampo,
 } from '../../../../../compartilhado/makStudio/index.js';
 import { CATALOGO_DO_MAIKE } from '../../../../../compartilhado/makStudio/hospedeiro/maike.js';
 import { condicaoEmPalavras } from '../../../../../compartilhado/plataforma/palavras.js';
@@ -83,31 +83,33 @@ export const campoEmPalavras = (c, campos, grupos = []) => {
 /** A ligação com outro módulo: o que ela faz hoje de verdade, e de que campo sai cada informação. @param {any} x @param {(id: string) => string} nome @param {any[]} campos */
 const ligacaoEmPalavras = (x, nome, campos) => {
   const i = /** @type {any} */ (CATALOGO_DO_MAIKE.integracoes)[x.tipo];
-  const de = Object.entries(ehObjeto(x.liga) ? x.liga : {}).map(([k, v]) => `${i?.parametros[k]?.nome ?? k}: ${v?.campo ? nome(v.campo) : `"${v?.fixo ?? ''}"`}`).join(', ');
+  const de = Object.entries(ehObjeto(x.liga) ? x.liga : {}).map(([k, v]) => `${i?.parametros[k]?.nome ?? k}: ${v?.itens ? nome(`${v.itens}.${v.campo}`) : v?.campo ? nome(v.campo) : String(v?.fixo ?? '')}`).join(', ');
   const faz = x.ativa === false ? 'desligada' : efeitoDeVerdade(x.tipo) ? 'deixa pronto, e só entra lá quando uma pessoa confirmar' : 'só simulado, não lança de verdade';
   return `${i?.nome ?? x.tipo}${x.quando ? `, quando ${quando(x.quando, campos)}` : ''}: ${faz}${de ? ` (${de})` : ''}`;
 };
 
 const ORDENS = Object.freeze(/** @type {Record<string, string>} */ ({ numero: 'Número', criado_em: 'Quando foi lançado', atualizado_em: 'Última mudança' }));
-/** A tabela de lançamentos: colunas, ordem, filtros à mão, totais e agrupamento. @param {any} l @param {(id: string) => string} nome @param {any} d @returns {Linha[]} */
-const listaEmPalavras = (l, nome, d) => {
+const MODOS = Object.freeze(/** @type {Record<string, string>} */ ({ tabela: 'tabela', cartoes: 'cartões', quadro: 'quadro', calendario: 'calendário' }));
+/** A tabela de lançamentos: colunas, ordem, filtros à mão, totais e agrupamento. @param {any} l @param {(id: string) => string} nome @param {any} d @param {(id: any) => boolean} vale @returns {Linha[]} */
+const listaEmPalavras = (l, nome, d, vale) => {
   if (!ehObjeto(l)) return [];
-  const nomes = (/** @type {any} */ ids) => (Array.isArray(ids) ? ids.map(nome).join(', ') : '');
+  const nomes = (/** @type {any} */ ids) => (Array.isArray(ids) ? ids.filter(vale).map(nome).join(', ') : '');
   const deData = tipoDe(campoDe(d, l.ordem?.campo)?.tipo)?.indice === 'data' || ['criado_em', 'atualizado_em'].includes(l.ordem?.campo);
   const [sobe, desce] = deData ? ['do mais antigo para o mais novo', 'do mais novo para o mais antigo'] : tipoDe(campoDe(d, l.ordem?.campo)?.tipo)?.indice === 'numero' || l.ordem?.campo === 'numero' ? ['do menor para o maior', 'do maior para o menor'] : ['de A a Z', 'de Z a A'];
-  const colunas = Array.isArray(l.colunas) ? l.colunas.filter((/** @type {any} */ c) => c?.visivel !== false).map((/** @type {any} */ c) => `${nome(c.campo)}${c.largura ? ` (largura ${c.largura})` : ''}`).join(', ') : '';
+  const colunas = Array.isArray(l.colunas) ? l.colunas.filter((/** @type {any} */ c) => c?.visivel !== false && vale(c?.campo)).map((/** @type {any} */ c) => `${nome(c.campo)}${c.largura ? ` (largura ${c.largura})` : ''}`).join(', ') : '';
   return [
     { rotulo: 'Colunas da lista', valor: colunas },
     { rotulo: 'Ordem da lista', valor: l.ordem ? `${ORDENS[l.ordem.campo] ?? nome(l.ordem.campo)}, ${l.ordem.direcao === 'desc' ? desce : sobe}` : '' },
     { rotulo: 'Filtros à mão', valor: nomes(l.filtros_rapidos) },
     { rotulo: 'Totais no pé da lista', valor: nomes(l.totais) },
     { rotulo: 'Lista agrupada por', valor: l.agrupar ? nome(l.agrupar) : '' },
-    { rotulo: 'Lista em', valor: l.modo === 'cartoes' ? 'cartões' : l.modo === 'tabela' ? 'tabela' : '' },
+    { rotulo: 'Lista em', valor: MODOS[l.modo] ?? '' },
+    { rotulo: 'Quadro por', valor: l.quadro_por ? nome(l.quadro_por) : '' }, { rotulo: 'Calendário por', valor: l.calendario_por ? nome(l.calendario_por) : '' },
   ].filter((x) => x.valor);
 };
-/** As partes do formulário e o que vai em cada uma; o que divide a mesma linha aparece com "ao lado de". @param {any} secoes @param {(id: string) => string} nome */
-const partesDoFormulario = (secoes, nome) => secoes.map((/** @type {any} */ s) => {
-  const dentro = (s.grupos ?? []).map((/** @type {any} */ g) => (Array.isArray(g) ? g.map(nome).join(' ao lado de ') : '')).filter(Boolean).join(', ');
+/** As partes do formulário e o que vai em cada uma; o que divide a mesma linha aparece com "ao lado de". @param {any} secoes @param {(id: string) => string} nome @param {(id: any) => boolean} vale */
+const partesDoFormulario = (secoes, nome, vale) => secoes.map((/** @type {any} */ s) => {
+  const dentro = (s.grupos ?? []).map((/** @type {any} */ g) => (Array.isArray(g) ? g.filter(vale).map(nome).join(' ao lado de ') : '')).filter(Boolean).join(', ');
   return `${s.rotulo || 'sem nome'}${dentro ? ` (${dentro})` : ''}`;
 }).join('; ');
 
@@ -142,16 +144,24 @@ const confirmacaoEmPalavras = (fluxo, campos) => {
 /** O que não é campo. @param {any} d @returns {Linha[]} */
 const partesDoModulo = (d) => {
   const vivos = camposVivos(d);
-  const nome = (/** @type {string} */ id) => vivos.find((c) => c.id === id)?.rotulo ?? id;
+  const nome = (/** @type {string} */ id) => {
+    const [campo, item] = String(id).split('.');
+    const c = vivos.find((x) => x.id === campo);
+    return item ? `${campoDe(c ?? {}, item)?.rotulo ?? item} de cada item de ${c?.rotulo ?? campo}` : c?.rotulo ?? id;
+  };
+  // O campo retirado guarda o lugar dele nas telas, e nenhuma o mostra.
+  const vale = (/** @type {any} */ id) => campoDe(d, id)?.aposentado !== true;
+  const etapas = etapasEmPalavras(d, (c) => quando(c, vivos));
   const secoes = d.telas?.formulario?.secoes;
   return [
     ...(d.descricao ? [{ rotulo: 'Descrição', valor: String(d.descricao) }] : []),
     ...(d.fluxo?.confirmacao ? [{ rotulo: 'Confirmação', valor: confirmacaoEmPalavras(d.fluxo, vivos) }] : []),
+    ...(etapas ? [{ rotulo: 'Etapas', valor: etapas }] : []),
     ...(d.regras ?? []).map((/** @type {any} */ r, /** @type {number} */ i) => ({ rotulo: `Regra ${i + 1}`, valor: `${r.entao === 'recusar' ? 'não deixa gravar' : 'avisa'} quando ${quando(r.quando, vivos)}: ${r.mensagem}${r.campo ? ` (mostra em ${nome(r.campo)})` : ''}` })),
     ...(d.integracoes ?? []).map((/** @type {any} */ x, /** @type {number} */ i) => ({ rotulo: `Ligação ${i + 1}`, valor: ligacaoEmPalavras(x, nome, vivos) })),
     ...(d.grupos_acesso?.length ? [{ rotulo: 'Grupos de quem vê', valor: `${d.grupos_acesso.map((/** @type {any} */ g) => g.nome).join(', ')}; quem entra em cada um você escolhe no MAK Studio` }] : []),
-    ...(Array.isArray(secoes) && secoes.length ? [{ rotulo: 'Partes do formulário', valor: partesDoFormulario(secoes, nome) }] : []),
-    ...listaEmPalavras(d.telas?.listagem, nome, d),
+    ...(Array.isArray(secoes) && secoes.length ? [{ rotulo: 'Partes do formulário', valor: partesDoFormulario(secoes, nome, vale) }] : []),
+    ...listaEmPalavras(d.telas?.listagem, nome, d, vale),
     ...(d.titulo?.length ? [{ rotulo: 'Nome de cada lançamento', valor: d.titulo.map(nome).join(' · ') }] : []),
     { rotulo: 'Sem internet', valor: semInternetEmPalavras(d) },
   ];
@@ -164,8 +174,8 @@ export const resumirModulo = (d) => [
 ];
 /** Partes que a comparação cita e o cartão já mostra em linha própria. @type {Readonly<Record<string, readonly string[]>>} */
 const JA_NO_CARTAO = Object.freeze({
-  nome: ['Nome'], descricao: ['Descrição'], titulo: ['Nome de cada lançamento'], regras: ['Regra'], integracoes: ['Ligação'], fluxo: ['Confirmação'], offline: ['Sem internet'], grupos_acesso: ['Grupos de quem vê'],
-  telas: ['Partes do formulário', 'Colunas da lista', 'Ordem da lista', 'Filtros à mão', 'Totais no pé', 'Lista '],
+  nome: ['Nome'], descricao: ['Descrição'], titulo: ['Nome de cada lançamento'], regras: ['Regra'], integracoes: ['Ligação'], fluxo: ['Confirmação'], etapas: ['Etapas'], offline: ['Sem internet'], grupos_acesso: ['Grupos de quem vê'],
+  telas: ['Partes do formulário', 'Colunas da lista', 'Ordem da lista', 'Filtros à mão', 'Totais no pé', 'Lista ', 'Quadro por', 'Calendário por'],
 });
 
 /** Campo por campo, pelo id: trocar o nome de um campo não parece tirar um e pôr outro. @param {any} antes @param {any} depois @returns {Linha[]} */
@@ -181,7 +191,10 @@ export const mudancasDosCampos = (antes, depois) => {
     const era = campoEmPalavras(a, antes.campos, antes.grupos_acesso);
     if (a.rotulo !== c.rotulo) campos.push({ rotulo: a.rotulo, valor: `passa a se chamar ${c.rotulo}` });
     if (era !== agora) campos.push({ rotulo: c.rotulo, valor: `${era} → ${agora}` });
-    else if (a.rotulo === c.rotulo && !iguais(a, c)) campos.push({ rotulo: c.rotulo, valor: 'muda só na aparência ou no preenchimento' });
+    // O que muda dentro dos itens é dito campo a campo: um obrigatório que nasce ali não é "aparência".
+    const nosItens = c.tipo === 'subtabela' && a.tipo === 'subtabela' ? mudancasDosCampos(a, c) : [];
+    campos.push(...nosItens.map((l) => ({ rotulo: `${c.rotulo}: ${l.rotulo}`, valor: l.valor })));
+    if (!nosItens.length && era === agora && a.rotulo === c.rotulo && !iguais(a, c)) campos.push({ rotulo: c.rotulo, valor: 'muda só na aparência ou no preenchimento' });
   }
   for (const a of velhos.values()) if (!novos.has(a.id)) campos.push({ rotulo: a.rotulo, valor: 'sai do formulário; o que já foi lançado continua guardado' });
   return campos;
