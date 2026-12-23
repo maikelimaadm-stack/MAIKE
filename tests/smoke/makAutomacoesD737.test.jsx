@@ -142,6 +142,20 @@ describe('montar', () => {
     expect(rascunho).toMatchObject({ nome: 'Saldo alto', quando: { tipo: 'horario', hora: 7 }, olhar: { fonte: 'estoque.camadas' }, se: { campo: 'quantidade', op: 'maior', valor: '10.5' }, entao: [{ tipo: 'avisar', titulo: 'Saldo alto', texto: '{produto}: {quantidade}, {validade}' }] });
   });
 
+  it('um módulo criado no MAK Studio serve de dados, com a situação e a escolha em palavras (D-PROD-773)', async () => {
+    await abrirTela();
+    await comecar(null);
+    await escolherOpcao(screen.getByRole('combobox', { name: /Olhar/ }), 'Saídas de madeira');
+    await clicar(screen.getByTestId('automacao-condicao-mais'));
+    await escolherOpcao(screen.getByRole('combobox', { name: /Campo/ }), 'Espécie');
+    await escolherOpcao(within(screen.getByTestId('automacao-condicao')).getAllByRole('combobox').at(-1), 'Teca');
+    await digitar(screen.getByTestId('automacao-nome'), 'Saiu teca');
+    await clicar(screen.getByTestId('automacao-salvar'));
+    await waitFor(() => expect(endereco()).toContain('automacao=aut_1'));
+    const { rascunho } = (await servidor.defs.abrir(servidor.EU, 'aut_1')).definicao;
+    expect(rascunho).toMatchObject({ olhar: { fonte: 'studio.mod_madeira', periodo: { tipo: 'hoje' } }, se: { campo: 'c_especie_nome', op: 'igual', valor: 'Teca' }, entao: [{ texto: '{c_responsavel_nome}: {c_quantidade}, {c_data}' }] });
+  });
+
   it('enquanto salva, nada muda; o que foi salvo é o que fica', async () => {
     await abrirTela();
     await comecar('Tarefa atrasada');

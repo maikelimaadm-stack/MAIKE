@@ -18,6 +18,21 @@ describe('escolher os dados', () => {
   it('toda lista de dados começa com um relatório que abre', () => {
     for (const fonte of Object.keys(existe.fontes)) expect([fonte, problemas(de(fonte))]).toEqual([fonte, []]);
   });
+  it('campo criado com nome comprido: a coluna ganha um id que cabe, e continua olhando o campo inteiro (D-PROD-773)', () => {
+    const [escolha, data, numero, outro] = ['c_classificacao_da_madeira_para_transpor_nome', 'c_data_em_que_a_carga_saiu_da_propriedade_x', 'c_quantidade_de_madeira_pesada_na_balanc_x', 'c_quantidade_de_madeira_pesada_na_balanc_y'];
+    const nome = 'Quantidade de madeira pesada na balança da propriedade antes de sair';
+    const com = { ...existe, fontes: { 'studio.longo': { nome: 'Longo', modulo: 'studio', natureza: 'fato', data, registro: null, chave: ['registro'], campos: [{ id: escolha, nome: 'Classificação', tipo: 'texto' }, { id: data, nome: 'Saída', tipo: 'data' }, { id: numero, nome, tipo: 'decimal' }, { id: outro, nome: `${nome} 2`, tipo: 'decimal' }] } } };
+    const limpo = (d) => conferirRelatorio(d, { existe: com }).problemas.map((x) => x.mensagem);
+    const d = fazer(relatorioVazio('Teste'), escolherDados(relatorioVazio('Teste'), com, 'studio.longo'));
+    expect(limpo(d)).toEqual([]);
+    expect(d.colunas.map((c) => c.campo)).toEqual(expect.arrayContaining([escolha, numero, outro]));
+    expect(new Set(d.colunas.map((c) => c.id)).size).toBe(d.colunas.length);
+    for (const g of [{ campo: escolha }, { campo: data, por: 'mes' }]) {
+      const junto = fazer(d, agruparPor(d, com, [g]));
+      expect(limpo(junto)).toEqual([]);
+      expect(limpo(fazer(junto, agruparPor(junto, com, [])))).toEqual([]);
+    }
+  });
   it('agrupar por qualquer campo que a tela oferece também abre, e voltar ao registro também', () => {
     for (const fonte of Object.keys(existe.fontes)) {
       const d = de(fonte);

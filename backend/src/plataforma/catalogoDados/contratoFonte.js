@@ -18,6 +18,9 @@
  * Uma fonte CALCULADA não tem `modelo`: `ler` devolve as linhas prontas (ex.: o consumo entre dois tanques cheios);
  * `chave` diz que campos juntos identificam uma linha (sem ela, a automação só usa a fonte agrupada).
  *
+ * As dos módulos criados no MAK Studio não passam por aqui: nascem por pessoa, já sem o que ela não vê, e no lugar de `exige`
+ * trazem `exportavel` (D-PROD-773).
+ *
  * `unidade_de`: o valor está na unidade que OUTRO campo da linha diz (a quantidade do movimento está em kg ou em L,
  * conforme o produto; o valor está na moeda do título). O motor recusa somar linhas de unidades diferentes.
  * `cadastro`: o campo é o id de um item do catálogo do sistema (`produto`, `bem_patrimonial`): dá para recortar por ele.
@@ -47,7 +50,7 @@ const PROIBIDOS = /(^|_)(cpf|cnpj|rg|senha|token|telefone|email|endereco|data_na
  * @typedef {{
  *   id: string, modulo: string, nome: string, descricao: string, versao: number, natureza: string, modelo?: string,
  *   ler?: (pedido: PedidoDeLeitura) => Promise<Array<Record<string, any>>>, chave?: string[],
- *   exige: Exigencia[], filtro_base?: Record<string, any>, data?: string, campos: CampoDaFonte[],
+ *   exige: Exigencia[], exportavel?: boolean, filtro_base?: Record<string, any>, data?: string, campos: CampoDaFonte[],
  * }} Fonte
  * @typedef {Map<string, { fields: ReadonlyArray<any> }>} Modelos  metadados do banco, por nome do modelo
  * @typedef {{ telas: Record<string, any>, acoes: readonly string[], modelos: Modelos, cadastros: readonly string[] }} Referencias

@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { abrirRelatorio, fraseDaRecusa, guardarParaMim, lerMontador, publicarRelatorio } from "@/services/makRelatoriosService";
 import { fonteDo } from "@/domain/makRelatorios/editor";
+import { CHAVE_DOS_RELATORIOS } from "@/domain/makStudio/chaves";
 import { novoIdDoAparelho } from "@/lib/offline/idDoAparelho";
 import { t } from "@/lib/i18n";
 import { aplicarNoRelatorio, conferirRelatorio } from "../../../compartilhado/plataforma/relatorios/index.js";
 
-export const CHAVE_DOS_RELATORIOS = "mak-relatorios";
+export { CHAVE_DOS_RELATORIOS };
 export const semInternet = () => t("automation.confiraAInternet", "Confira a internet e tente de novo.");
 const frase = (/** @type {string} */ m) => `${m.charAt(0).toUpperCase()}${m.slice(1)}`;
 

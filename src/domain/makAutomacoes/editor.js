@@ -87,7 +87,7 @@ export const operadoresDaTela = (tipo) => DA_TELA[tipo] ?? DA_TELA.texto;
 export const SEM_VALOR = Object.freeze(['vazio', 'nao_vazio']);
 export const DE_LISTA = Object.freeze(['em', 'nao_em']);
 /** Os que a pessoa entende: o código interno fica para o sistema. @param {readonly CampoVisto[]} campos */
-export const camposParaEscolher = (campos) => campos.filter((c) => !c.cadastro);
+export const camposParaEscolher = (campos) => campos.filter((c) => !c.cadastro && !c.interno);
 
 const ehHoje = (/** @type {any} */ v) => v?.hoje === true && Object.keys(v).every((k) => k === 'hoje' || k === 'dias');
 /** A tela sabe desenhar esta regra? @param {any} r @param {readonly CampoVisto[]} campos */

@@ -54,7 +54,7 @@ export const registrarRotasDaCentral = async (app, porta) => {
 
   // ── Só com o módulo ligado ──
   const entrar = async (/** @type {any} */ request, /** @type {string} */ empresaPedida) => {
-    const pessoa = await porta.pessoa(request.contexto);
+    const pessoa = await porta.pessoaComModulos(request.contexto, empresaPedida || null);
     if (!porta.ligado(pessoa.usuarioId)) throw porta.recusa('MODULO_DESLIGADO', 'as automações por regra ainda não estão ligadas para você', null, { especie: 'proibido' });
     return { pessoa, empresaId: empresaPedida ? await porta.empresa(pessoa, empresaPedida) : '' };
   };
@@ -81,7 +81,7 @@ export const registrarRotasDaCentral = async (app, porta) => {
 
   app.get('/plataforma/automacoes', { ...comSessao, schema: { querystring: FAZENDA } }, async (request) => {
     const { pessoa, empresaId } = await entrarComoMontador(request, /** @type {any} */ (request.query).empresa_id);
-    const nomes = porta.existePara();
+    const nomes = porta.nomesPara(pessoa);
     const emResumo = (/** @type {any} */ doc) => ({ quando: doc?.quando ?? null, faz: [...new Set((doc?.entao ?? []).map((/** @type {any} */ a) => a.tipo))], resumo: doc ? resumirAutomacao(doc, nomes) : [] });
     const [linhas, definicoes] = await Promise.all([porta.regras.listar(pessoa, empresaId), porta.regras.definicoes(pessoa, empresaId)]);
     return {

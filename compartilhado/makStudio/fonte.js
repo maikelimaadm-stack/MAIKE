@@ -27,8 +27,12 @@ const camposDeFora = (def, grupos) => camposVivos(def).filter((c) => {
 /** Escolha e cadastro saem como código e como nome: para filtrar por um e mostrar o outro. @param {Record<string, any>} c */
 const temNome = (c) => ['vinculo', 'opcao'].includes(String(tipoDe(c.tipo)?.base));
 
+/** Em palavras, porque é assim que a pessoa lê no relatório e no aviso, e escolhe na condição. */
+const SITUACAO = Object.freeze(/** @type {Record<string, string>} */ ({ aberto: 'Aberto', aguardando_aprovacao: 'Espera aprovação', recusado: 'Recusado', confirmado: 'Confirmado', cancelado: 'Cancelado' }));
+/** `interno`: o código que o sistema usa para ligar uma coisa a outra; quem monta na tela não o vê. */
 const DO_REGISTRO = Object.freeze([
-  { id: 'registro', nome: 'Código do registro', tipo: 'texto' }, { id: 'numero', nome: 'Número', tipo: 'inteiro' }, { id: 'situacao', nome: 'Situação', tipo: 'texto' },
+  { id: 'registro', nome: 'Código do registro', tipo: 'texto', interno: true }, { id: 'numero', nome: 'Número', tipo: 'inteiro' },
+  { id: 'situacao', nome: 'Situação', tipo: 'opcao', opcoes: Object.values(SITUACAO).filter((s) => s !== SITUACAO.cancelado) },
   { id: 'criado_em', nome: 'Criado em', tipo: 'instante' }, { id: 'alterado_em', nome: 'Alterado em', tipo: 'instante' },
 ]);
 
@@ -50,10 +54,12 @@ export const fonteDoModulo = ({ id, versao, documento }, grupos, cadastros = [])
   return {
     id: `studio.${id}`, modulo: 'studio', nome: documento.nome_plural ?? documento.nome, versao, natureza: data ? 'fato' : 'cadastro', ...(data ? { data } : {}), chave: ['registro'],
     descricao: documento.descricao || `Registros do módulo ${documento.nome}, sem os cancelados.`,
-    campos: [...DO_REGISTRO, ...camposDeFora(documento, grupos).flatMap((c) => {
-      const base = { id: c.id, nome: c.rotulo, .../** @type {any} */ (campoNoMotor(c)), ...medida(c), ...(cadastros.includes(c.alvo) ? { cadastro: c.alvo } : {}) };
-      return temNome(c) ? [base, { id: `${c.id}_nome`, nome: `${c.rotulo} (nome)`, tipo: 'texto' }] : [base];
-    })],
+    campos: [...camposDeFora(documento, grupos).flatMap((c) => {
+      const base = { id: c.id, nome: c.rotulo, .../** @type {any} */ (campoNoMotor(c)), ...medida(c), ...(['formula', 'totalizador'].includes(c.tipo) ? { calculado: true } : {}), ...(cadastros.includes(c.alvo) ? { cadastro: c.alvo } : {}) };
+      if (!temNome(c)) return [base];
+      const nomes = [...new Set((c.opcoes ?? []).map((/** @type {any} */ o) => o.rotulo))];
+      return [{ ...base, nome: `${c.rotulo} (código)`, interno: true }, { id: `${c.id}_nome`, nome: c.rotulo, ...(nomes.length ? { tipo: 'opcao', opcoes: nomes } : { tipo: 'texto' }) }];
+    }), ...DO_REGISTRO],
   };
 };
 
@@ -61,7 +67,7 @@ export const fonteDoModulo = ({ id, versao, documento }, grupos, cadastros = [])
 export const linhaDaFonte = (documento, registro, grupos) => {
   const campos = camposDeFora(documento, grupos);
   return {
-    ...Object.fromEntries(DO_REGISTRO.map(({ id }) => [id, (id === 'registro' ? registro.id : registro[id]) ?? null])), ...valoresNoMotor(campos, registro.valores),
+    ...Object.fromEntries(DO_REGISTRO.map(({ id }) => [id, (id === 'registro' ? registro.id : id === 'situacao' ? SITUACAO[registro.situacao] : registro[id]) ?? null])), ...valoresNoMotor(campos, registro.valores),
     ...Object.fromEntries(campos.filter(temNome).map((c) => [`${c.id}_nome`, textoDoValor(c, registro.valores?.[c.id]) || null])),
   };
 };
