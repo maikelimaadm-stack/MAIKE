@@ -127,7 +127,8 @@ describe('login da permissão normalizado no servidor', () => {
     expect(servico).toMatch(/dados\.user_email = normalizarLoginDaPermissao\(dados\.user_email\)/);
     expect(servico).toMatch(/normalizarLoginDaPermissao\(r\.user_email\) === normalizarLoginDaPermissao\(auth\.login\)/);
     const autorizacao = readFileSync('backend/src/shared/auth/autorizacaoTela.js', 'utf8');
-    expect(autorizacao).toMatch(/mode: 'insensitive'/);
+    expect(autorizacao).toMatch(/user_email: igualSemCaixa\(/);
+    expect(readFileSync('backend/src/shared/prisma/textoIgual.js', 'utf8')).toMatch(/mode: 'insensitive'/);
     const usuarios = readFileSync('backend/src/modules/usuarios/usuarioService.js', 'utf8');
     expect(usuarios).toMatch(/normalizarLoginDaPermissao\(p\.user_email\)/);
   });

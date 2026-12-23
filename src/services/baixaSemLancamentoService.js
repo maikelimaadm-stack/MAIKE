@@ -6,7 +6,6 @@
 import { devolverBaixaDoCocho } from '@/apis/suplementacao-eventos';
 import { classificarFalhaDeEnvio, registroNaFila } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import { TIPO_LANCAMENTO_COCHO } from '@/lib/offline/sincronizacao/tiposDeEnvio';
-import { mensagemRecalculoDaExclusao } from '@/lib/gestaoErros';
 import { getApiErrorMessage } from '@/apis/_core/ApiError';
 
 /** O servidor não tem o que devolver: a baixa não existe, já voltou, ou é de um lançamento que entrou. */
@@ -30,6 +29,8 @@ export const devolverBaixaDoRegistro = async (operationId) => {
     if (classificarFalhaDeEnvio(erro) !== 'recusado') throw erro;
     const e = /** @type {any} */ (erro);
     if (e?.cause?.code === 'SUPLEMENTACAO_CANCELAMENTO_BLOQUEADO' && NADA_A_DEVOLVER.has(String(e?.details?.reason))) return false;
+    // Só aqui, com o servidor já respondendo: as mensagens da gestão pesariam na abertura do app (gate:tamanho-do-app).
+    const { mensagemRecalculoDaExclusao } = await import('@/lib/gestaoErros');
     throw Object.assign(new Error(mensagemRecalculoDaExclusao(e?.cause?.code, e?.details?.reason, e?.details ?? {}) ?? getApiErrorMessage(erro)), {
       code: 'BAIXA_NAO_DEVOLVIDA',
       quantidade: Number(baixa.quantidade),
