@@ -4,6 +4,7 @@ import { useCamposEmUso } from "./CamposEmUso";
 import { colunaDaTabela } from "./TabelaDoModulo";
 import { ehDinheiro, valorNoRegistro } from "@/domain/makStudio/usoNaTela";
 import { useQuemUsa } from "@/hooks/useQuemUsa";
+import { cn } from "@/lib/utils";
 import { usoDoStudio } from "@/services/usoDoStudioService";
 import { podeVerCampo } from "../../../compartilhado/makStudio/acesso.js";
 import { camposVivos } from "../../../compartilhado/makStudio/definicao.js";
@@ -66,8 +67,8 @@ export const prepararMaisCampos = (extensao) => {
  * a pessoa mexeu: assim duas pessoas que mudam campos diferentes não apagam uma à outra.
  */
 const BlocoMaisCampos = forwardRef(
-  /** @param {{ mais: MaisCamposDoCadastro, registro: any|null, editando: boolean }} props @param {React.ForwardedRef<ControleDoBloco>} ref */
-  function BlocoMaisCampos({ mais, registro, editando }, ref) {
+  /** @param {{ mais: MaisCamposDoCadastro, registro: any|null, editando: boolean, className?: string }} props @param {React.ForwardedRef<ControleDoBloco>} ref */
+  function BlocoMaisCampos({ mais, registro, editando, className = undefined }, ref) {
     const { extensao, def, modulo } = mais;
     const quem = useQuemUsa();
     const existe = Boolean(registro?.id);
@@ -103,7 +104,7 @@ const BlocoMaisCampos = forwardRef(
     }), [tela.pronto, entrada, existe, extensao.versao]);
 
     return (
-      <div className="mg-b1-form-grid w-full min-h-0" data-testid="mais-campos">
+      <div className={cn("mg-b1-form-grid w-full min-h-0", className)} data-testid="mais-campos">
         {tela.secoes.flatMap((/** @type {any} */ s) => s.grupos.flat()).map((/** @type {any} */ c) => <CampoDoModulo key={c.id} campo={c} emUso={emUso} onChange={(v) => por(c, v)} />)}
       </div>
     );
