@@ -1411,6 +1411,7 @@
         "corpo.versao"
       ],
       "eventos": [
+        "financeiro.baixado",
         "financeiro.confirmado"
       ],
       "tipos_aceitos": []

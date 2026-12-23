@@ -19,7 +19,7 @@
  * Quem abre vê com a própria permissão: a coluna que ela não vê sai, e o relatório que filtra ou agrupa por ela é recusado.
  */
 import { AGREGACOES, TIPOS_COMPARACAO, agregacoesDoTipo, ehNumerico, validarCondicao, validarFormula } from '../index.js';
-import { camposDoMotor, conferirLeitura, doMapa, limitaData } from '../leitura.js';
+import { camposDoMotor, conferirLeitura, doMapa, limitaData, nomeDoRecorte } from '../leitura.js';
 import { grandezaDoCampo } from '../campos.js';
 import { conferirGrafico } from './grafico.js';
 
@@ -299,7 +299,7 @@ export const conferirRelatorio = (doc, { existe, publicado = false }) => {
       const achado = doMapa(existe.indicadores, id);
       if (!achado) falta('dados_desconhecidos', `indicadores[${i}]`, `este indicador não existe ou você não pode ver: ${id}`);
       else if (achado.com_periodo && fonte?.data && !doc.periodo) falta('periodo', `indicadores[${i}]`, `diga o período do relatório: sem ele, "${achado.nome}" seria de outro período`);
-      else for (const k of Object.keys(ehObjeto(doc.recorte) ? doc.recorte : {})) if (!achado.recortes.includes(k)) falta('recorte', `indicadores[${i}]`, `"${achado.nome}" não pode ser recortado por ${k}`);
+      else for (const k of Object.keys(ehObjeto(doc.recorte) ? doc.recorte : {})) if (!achado.recortes.includes(k)) falta('recorte', `indicadores[${i}]`, `"${achado.nome}" não se separa por ${nomeDoRecorte(k).toLowerCase()}: tire este indicador do alto, ou olhe todos`);
     }
   });
   if (new Set(doc.indicadores).size !== doc.indicadores.length) barra('repetido', 'indicadores', 'indicador repetido');

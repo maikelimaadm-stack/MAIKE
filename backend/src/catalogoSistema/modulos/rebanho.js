@@ -65,11 +65,12 @@ export const MODULO_REBANHO = Object.freeze({
     },
   ],
   // D-PROD-808: os seis gravam o mesmo registro (`EventoRebanho`); o que os separa é o tipo dele.
+  // Pôr um identificador ou mudar de lote operacional também grava uma mudança de grupo, com `dados.comando`: não é de categoria.
   eventos: [
     { id: 'rebanho.transferido', descricao: 'Um grupo mudou de pasto.', entidade: 'EventoRebanho', origem: 'rebanho.transferencia.confirmar', onde: { campo: 'tipo', valor: 'TRANSFERENCIA' } },
     { id: 'rebanho.pesado', descricao: 'Um grupo foi pesado.', entidade: 'EventoRebanho', origem: 'rebanho.pesagem.confirmar', onde: { campo: 'tipo', valor: 'PESAGEM' } },
     { id: 'rebanho.nascido', descricao: 'Nasceram animais.', entidade: 'EventoRebanho', origem: 'rebanho.nascimento.confirmar', onde: { campo: 'tipo', valor: 'NASCIMENTO' } },
-    { id: 'rebanho.categoria_mudada', descricao: 'Animais mudaram de categoria.', entidade: 'EventoRebanho', origem: 'rebanho.mudanca_categoria.confirmar', onde: { campo: 'tipo', valor: 'MUDANCA_CATEGORIA' } },
+    { id: 'rebanho.categoria_mudada', descricao: 'Animais mudaram de categoria.', entidade: 'EventoRebanho', origem: 'rebanho.mudanca_categoria.confirmar', onde: { campo: 'tipo', valor: 'MUDANCA_CATEGORIA', sem: 'comando' } },
     { id: 'rebanho.morte_registrada', descricao: 'Animais morreram.', entidade: 'EventoRebanho', origem: 'rebanho.morte.confirmar', onde: { campo: 'tipo', valor: 'MORTE' } },
     { id: 'rebanho.abate_registrado', descricao: 'Animais foram abatidos.', entidade: 'EventoRebanho', origem: 'rebanho.abate.confirmar', onde: { campo: 'tipo', valor: 'ABATE' } },
   ],

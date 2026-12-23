@@ -39,3 +39,7 @@ export const conferirLeitura = ({ periodo, recorte }, { fonte, indicador, caminh
     else for (const k of Object.keys(recorte)) if ((fonte || indicador) && !aceitos.includes(k)) falta('recorte', `${caminho}recorte.${k}`, `não dá para recortar por ${k}`);
   }
 };
+
+const DO_RECORTE = Object.freeze(/** @type {Record<string, string>} */ ({ bem_id: 'Máquina ou bem', produto_id: 'Produto', local_id: 'Depósito', parceiro_id: 'Parceiro' }));
+/** Por qual cadastro se separa, com o nome que a pessoa lê. @param {string} campo */
+export const nomeDoRecorte = (campo) => (Object.hasOwn(DO_RECORTE, campo) ? DO_RECORTE[campo] : campo);

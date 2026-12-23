@@ -43,7 +43,7 @@ export const MODULO_FINANCEIRO = Object.freeze({
     {
       id: 'financeiro.confirmar', tipo: 'confirmacao', descricao: 'Confirma o rascunho: gera os títulos e, se tiver produto, a entrada ou saída do estoque. Pede a versão lida no detalhe.',
       rota: { metodo: 'POST', url: '/operacoes-financeiras/:id/confirmar' }, permissao: perm('confirmar', 'confirmar'), previa: 'financeiro.previa',
-      recibo: recibo(TIPO_CONFIRMAR), auditoria: ['operacao_financeira.confirmar'], emite: ['financeiro.confirmado'],
+      recibo: recibo(TIPO_CONFIRMAR), auditoria: ['operacao_financeira.confirmar'], emite: ['financeiro.confirmado', 'financeiro.baixado'],
     },
     {
       id: 'financeiro.cancelar', tipo: 'cancelamento', descricao: 'Cancela um lançamento confirmado, com motivo, desfazendo títulos e estoque.',
@@ -71,8 +71,8 @@ export const MODULO_FINANCEIRO = Object.freeze({
   eventos: [
     { id: 'financeiro.confirmado', descricao: 'Um lançamento financeiro foi confirmado.', entidade: ENTIDADE, origem: 'financeiro.confirmar' },
     { id: 'financeiro.cancelado', descricao: 'Um lançamento financeiro foi cancelado.', entidade: ENTIDADE, origem: 'financeiro.cancelar' },
-    // D-PROD-808: a auditoria da baixa é do lançamento; o fato é a baixa, que ela cita.
-    { id: 'financeiro.baixado', descricao: 'Uma conta foi paga ou recebida.', entidade: ENTIDADE, origem: 'financeiro.liquidar', registro: { entidade: 'LiquidacaoFinanceira', em: 'liquidacao_id' } },
+    // D-PROD-808: a auditoria da baixa é do lançamento; o fato é a baixa, que ela cita. O pago no ato nasce da confirmação.
+    { id: 'financeiro.baixado', descricao: 'Uma conta foi paga ou recebida.', entidade: ENTIDADE, origem: 'financeiro.liquidar', tambem: ['financeiro.confirmar'], registro: { entidade: 'LiquidacaoFinanceira', em: 'liquidacao_id' } },
   ],
   // D-PROD-753: como a conversa conhece este módulo. Tipo, obrigatório e limites dos campos vêm do schema da rota.
   conversa: {

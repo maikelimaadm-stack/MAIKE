@@ -56,6 +56,10 @@ describe('central de eventos — sem banco (D-PROD-588)', () => {
     erra((m) => { m.eventos[0].onde.campo = 'nao_existe'; }, 'sem o campo de texto');
     erra((m) => { m.eventos[0].onde.campo = 'dados'; }, 'sem o campo de texto');
     erra((m) => { m.eventos[0].registro = { entidade: 'Inexistente', em: 'x' }; }, 'registro de entidade inexistente');
+    const financeiro = CATALOGO.modulos.findIndex((m) => m.id === 'financeiro');
+    const outro = structuredClone({ modulos: CATALOGO.modulos });
+    outro.modulos[financeiro].eventos.find((e) => e.tambem).tambem = ['financeiro.nao_existe'];
+    assert.throws(() => montarFontes({ modulos: outro.modulos, operacoes: outro.modulos.flatMap((m) => m.operacoes.map((op) => ({ ...op, modulo: m.id }))) }), /outra origem sem exatamente uma ação/);
   });
 
   test('cursor: ida e volta; texto estranho é 400', () => {

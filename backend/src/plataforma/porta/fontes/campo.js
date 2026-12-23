@@ -54,7 +54,7 @@ export const FONTES_CAMPO = [
   {
     id: 'rebanho.acontecimentos', modulo: 'rebanho', nome: 'Acontecimentos do rebanho', versao: 1, natureza: 'fato', data: 'data',
     descricao: 'Cada morte, abate, nascimento, pesagem, mudança de categoria, transferência e entrada, por grupo de animais. A transferência aparece duas vezes: saiu de um pasto e entrou no outro.',
-    ler: lerAcontecimentosDoRebanho, por_registro: true, registro: 'EventoRebanho', chave: ['evento_id', 'grupo_id'], exige: MAPA,
+    ler: lerAcontecimentosDoRebanho, por_registro: true, registro: 'EventoRebanho', chave: ['evento_id', 'grupo_id', 'causa', 'destino'], exige: MAPA,
     campos: [
       { id: 'data', nome: 'Data', tipo: 'data' },
       { id: 'tipo', nome: 'O que aconteceu', tipo: 'opcao', opcoes: TIPOS_DO_REBANHO },

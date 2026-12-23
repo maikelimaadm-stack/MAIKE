@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { aplicarNaAutomacao, automacaoVazia } from '../../compartilhado/plataforma/automacoes/index.js';
 import { codificarCursor, lerEventos } from '../src/centralEventos/centralEventos.js';
 import { lerFonte } from '../src/plataforma/catalogoDados/leitorFonte.js';
+import { partesDaBaixa } from '../src/plataforma/porta/rebanhoAcontecimentos.js';
 import { rodarRegrasDaPlataforma } from '../src/plataforma/porta/index.js';
 import { portaMaike } from '../src/plataforma/porta/portaMaike.js';
 import { usarRegras } from '../src/plataforma/porta/regrasPublicadas.js';
@@ -63,6 +64,16 @@ after(async () => {
   await encerrar();
 });
 
+describe('a baixa separada por causa, sem banco', () => {
+  const L = (causa, ...d) => ({ causa_morte: causa, distribuicao: d.map(([lote_id, quantidade]) => ({ lote_id, quantidade })) });
+  test('cada causa com as cabeças do grupo; o que não fecha com o livro fica inteiro, sem causa', () => {
+    const linhas = [L('Doença', ['g1', 3], ['g2', 1]), L('Acidente', ['g1', 2]), L('Doença', ['g1', 1])];
+    assert.deepEqual(partesDaBaixa(linhas, 'g1', -6).map((p) => [p.causa, p.cabecas]), [['Doença', -4], ['Acidente', -2]]);
+    assert.deepEqual(partesDaBaixa(linhas, 'g2', -1).map((p) => [p.causa, p.cabecas]), [['Doença', -1]]);
+    for (const [l, n] of [[linhas, -5], [null, -5], [[{}], -5], ['x', -5], [linhas, null]]) assert.deepEqual(partesDaBaixa(l, 'g1', n), [{ cabecas: n, causa: null, destino: null }]);
+  });
+});
+
 describe('rebanho', () => {
   let adm;
   let c;
@@ -84,12 +95,15 @@ describe('rebanho', () => {
     await ativacaoJaFeita({ operation_id: op(), empresa_id: empresa.id, modo: 'entradas' });
     const mapa = (rota, tipo, linhas, extra = {}) => ok('POST', `/movimentacoes-mapa/comandos/${rota}`, token, { operation_id: op(), tipo, empresa_id: empresa.id, area_id: c.A.id, data_movimentacao: '2026-10-20', linhas, ...extra });
     const boi = await p.posicaoRebanho.findFirst({ where: { cliente_id: adm.cliente.id, categoria: BOI } });
-    await mapa('baixa-rebanho', 'Morte', [{ categoria: BOI, quantidade: 4, causa_morte: 'Doença' }]);
+    await mapa('baixa-rebanho', 'Morte', [{ categoria: BOI, quantidade: 4, causa_morte: 'Doença' }, { categoria: BOI, quantidade: 1, causa_morte: 'Acidente' }]);
     await mapa('baixa-rebanho', 'Morte', [{ categoria: VACA, quantidade: 1, causa_morte: 'Acidente' }]);
     await mapa('baixa-rebanho', 'Abate', [{ categoria: BOI, quantidade: 2, destino: 'Consumo Próprio' }]);
     await mapa('manejo-rebanho', 'Nascimento', [{ sexo: 'Macho', categoria_mae: VACA, quantidade: 2, peso_medio_kg: 30 }]);
     await mapa('manejo-rebanho', 'Pesagem', [{ lote_id: boi.id, peso_medio_kg: 420 }], { modo_pesagem: 'por_lote' });
     await ok('POST', '/rebanho/comandos/transferencia', token, { operation_id: op(), empresa_id: empresa.id, area_destino_id: c.B.id, data_movimentacao: '2026-10-21', itens: [{ posicao_id: boi.id, quantidade: 3 }] });
+    // Dar um identificador a parte do grupo grava uma mudança de grupo com o mesmo tipo da mudança de categoria.
+    const vaca = await p.posicaoRebanho.findFirst({ where: { cliente_id: adm.cliente.id, categoria: VACA } });
+    await ok('POST', '/rebanho/comandos/identificador', token, { operation_id: op(), empresa_id: empresa.id, posicao_id: vaca.id, quantidade: 2, data_movimentacao: '2026-10-25', identificador: { nome: 'TERMINAÇÃO' } });
   });
 
   test('cada tipo de acontecimento é um fato, e só o pedido vem', async () => {
@@ -104,11 +118,13 @@ describe('rebanho', () => {
     const linhas = (await ler({ periodo: { de: '2026-10-20', ate: '2026-10-31' } })).map((l) => [l.tipo, l.pasto, l.categoria_oficial, l.cabecas, l.sentido, l.causa, l.destino]);
     assert.deepEqual(linhas.filter(([t]) => ['MORTE', 'ABATE', 'TRANSFERENCIA'].includes(t)).sort(), [
       ['ABATE', 'Pasto A', BOI, '2', 'SAIU', null, 'Consumo Próprio'],
+      ['MORTE', 'Pasto A', BOI, '1', 'SAIU', 'Acidente', null],
       ['MORTE', 'Pasto A', BOI, '4', 'SAIU', 'Doença', null],
       ['MORTE', 'Pasto A', VACA, '1', 'SAIU', 'Acidente', null],
       ['TRANSFERENCIA', 'Pasto A', BOI, '3', 'SAIU', null, null],
       ['TRANSFERENCIA', 'Pasto B', BOI, '3', 'ENTROU', null, null],
     ]);
+    assert.deepEqual(linhas.filter(([t]) => t === 'MUDANCA_CATEGORIA'), [], 'o identificador não é mudança de categoria');
     const pesagem = (await ler({ periodo: { de: null, ate: '2026-10-31' } })).filter((l) => l.tipo === 'PESAGEM');
     assert.deepEqual(pesagem.map((l) => [l.setor, l.cabecas, l.sentido, Number(l.peso_medio)]), [['Retiro 1', null, null, 420]]);
     assert.deepEqual(await ler({ registros: [], com_id: true }), []);
@@ -158,5 +174,17 @@ describe('financeiro', () => {
     const { eventos } = await lerEventos(contexto(s.adm), { empresa_id: s.e1.id, atraso_segundos: 0, limite: 200 });
     assert.equal(eventos.filter((e) => e.tipo === 'financeiro.confirmado').length >= 1, true);
     assert.equal(eventos.filter((e) => e.tipo === 'financeiro.baixado').length, 2);
+  });
+
+  test('a conta paga na hora de confirmar também: a mesma confirmação dá os dois fatos, e a sem baixa só um', async () => {
+    const s = await montarAbastecimento(app);
+    const doc = await s.docCompraP3(s.e1, s.diesel, s.local2, { quantidade: '10', preco: '7.33' });
+    const criada = await ok('POST', '/operacoes-financeiras', s.token, { ...doc, condicao: 'AVISTA', parcelas: [{ ...doc.parcelas[0], vencimento: '2027-06-10' }], operation_id: op() });
+    await ok('POST', `/operacoes-financeiras/${criada.id}/confirmar`, s.token, { empresa_id: s.e1.id, operation_id: op(), versao: criada.versao, baixa_no_ato: { metodo: 'PIX', data: '2027-06-10' } }, 200);
+    const { eventos } = await lerEventos(contexto(s.adm), { empresa_id: s.e1.id, atraso_segundos: 0, limite: 200 });
+    const baixas = eventos.filter((e) => e.tipo === 'financeiro.baixado');
+    assert.deepEqual(baixas.map((e) => e.entidade), ['LiquidacaoFinanceira']);
+    assert.equal(eventos.filter((e) => e.tipo === 'financeiro.confirmado' && e.entidade_id === criada.id).length, 1);
+    assert.equal((await prisma().liquidacaoFinanceira.findUnique({ where: { id: baixas[0].entidade_id } })).metodo, 'PIX');
   });
 });
