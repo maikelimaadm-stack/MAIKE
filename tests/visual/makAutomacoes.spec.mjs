@@ -75,7 +75,6 @@ test('automações: os avisos e o que me avisa', async ({ page }) => {
   await page.getByRole('button', { name: 'O que me avisa' }).click();
   await esperarTela(page, page.getByTestId('automacao-janela-preferencias').getByRole('switch').first());
   await page.getByRole('switch', { name: 'Horário de silêncio' }).click();
-  await page.getByRole('switch', { name: 'Horário de silêncio' }).scrollIntoViewIfNeeded();
   await esperarMovimento(page);
   await expect(page).toHaveScreenshot('mak-automacoes-preferencias.png');
 });

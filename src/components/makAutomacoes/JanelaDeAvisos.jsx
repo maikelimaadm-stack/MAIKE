@@ -104,13 +104,13 @@ export default function JanelaDeAvisos({ empresaId, aoVerPropostas, aoFechar }) 
           const para = destinoDoAviso(a, empresaId);
           return (
             <li key={a.id} className={a.novo ? "mk-aut__proposta is-novo" : "mk-aut__proposta"} data-testid="automacao-aviso">
-              <b>{a.novo ? <span className="mk-aut__ponto" role="img" aria-label={t("automation.novoAviso", "Novo")} /> : null}{a.titulo}</b>
-              <small>{detalhe(a)}</small>
-              {a.texto ? <p>{a.texto}</p> : null}
-              <div className="mk-aut__decidir">
-                {para ? <Botao rotulo={para.tipo === "propostas" ? t("automation.verLancamentos", "Ver lançamentos") : t("automation.abrirRegistro", "Abrir registro")} nome={`${t("automation.abrirRegistro", "Abrir registro")}: ${a.titulo}`} onClick={() => abrir(a, para)} /> : null}
+              <div className="mk-aut__cab-aviso">
+                <b>{a.novo ? <span className="mk-aut__ponto" role="img" aria-label={t("automation.novoAviso", "Novo")} /> : null}{a.titulo}</b>
                 <MenuDaLinha rotulo={t("automation.opcoesDoAviso", "Opções de {{titulo}}", { titulo: a.titulo })} itens={itensDo(a)} />
               </div>
+              <small>{detalhe(a)}</small>
+              {a.texto ? <p>{a.texto}</p> : null}
+              {para ? <div className="mk-aut__decidir"><Botao rotulo={para.tipo === "propostas" ? t("automation.verLancamentos", "Ver lançamentos") : t("automation.abrirRegistro", "Abrir registro")} nome={`${t("automation.abrirRegistro", "Abrir registro")}: ${a.titulo}`} onClick={() => abrir(a, para)} /></div> : null}
             </li>
           );
         })}

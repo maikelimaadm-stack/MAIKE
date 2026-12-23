@@ -62,6 +62,9 @@
 .mk-aut__proposta > small { color: var(--ds-texto-2); font-size: 12.5px; }
 .mk-aut__avisos { display: grid; gap: 10px; margin: 12px 0; padding: 0; list-style: none; }
 .mk-aut__avisos > .mk-aut__proposta { margin: 0; }
+.mk-aut__cab-aviso { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mk-aut__cab-aviso > b { min-width: 0; overflow-wrap: anywhere; color: var(--ds-texto); font-size: 14px; }
+.mk-aut__cab-aviso > button { flex: none; margin: -4px -4px -4px 0; }
 .mk-aut__avisos p { margin: 6px 0 0; overflow-wrap: anywhere; color: var(--ds-texto-2); font-size: 13px; white-space: pre-line; }
 .mk-aut__avisos > .is-novo { border-color: color-mix(in srgb, var(--ds-acento) 45%, var(--ds-borda)); }
 .mk-aut__ponto { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 999px; background: var(--ds-acento); vertical-align: 1px; }

@@ -52,10 +52,6 @@ export default function OQueMeAvisa({ aoGuardar, aoFechar }) {
       {guardadas.error && !p ? <><Nota>{fraseDaRecusa(guardadas.error, semNet())}</Nota><Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void guardadas.refetch()} /></> : null}
       {p ? (
         <>
-          <Nota>{t("automation.criticoSempre", "O aviso crítico aparece sempre, mesmo com o assunto desligado.")}</Nota>
-          <div className="mk-aut__chaves">
-            {p.categorias.map((/** @type {string} */ c) => chaveDe(nomeDaCategoria(c), !p.desligadas.includes(c), (v) => mudar({ desligadas: v ? p.desligadas.filter((/** @type {string} */ x) => x !== c) : [...p.desligadas, c] })))}
-          </div>
           <div className="mk-aut__chaves">
             {chaveDe(t("automation.horarioDeSilencio", "Horário de silêncio"), silencio, (v) => mudar({ silencio_de: v ? PADRAO.de : null, silencio_ate: v ? PADRAO.ate : null }), t("automation.silencioNota", "Nessas horas nenhum aviso é enviado por mensagem. Aqui eles continuam aparecendo."))}
           </div>
@@ -66,6 +62,10 @@ export default function OQueMeAvisa({ aoGuardar, aoFechar }) {
             </Campos>
           ) : null}
           {iguais ? <p role="alert" className="mg-b1-field-msg">{t("automation.horasDiferentes", "Escolha duas horas diferentes.")}</p> : null}
+          <Nota>{t("automation.criticoSempre", "O aviso crítico aparece sempre, mesmo com o assunto desligado.")}</Nota>
+          <div className="mk-aut__chaves">
+            {p.categorias.map((/** @type {string} */ c) => chaveDe(nomeDaCategoria(c), !p.desligadas.includes(c), (v) => mudar({ desligadas: v ? p.desligadas.filter((/** @type {string} */ x) => x !== c) : [...p.desligadas, c] })))}
+          </div>
         </>
       ) : null}
       {recusa ? <p role="alert" className="mg-b1-field-msg">{recusa}</p> : null}
