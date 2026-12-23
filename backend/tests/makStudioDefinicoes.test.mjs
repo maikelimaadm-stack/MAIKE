@@ -58,12 +58,14 @@ describe('a chave do servidor', () => {
     assert.equal(MODULOS_DECLARADOS.some((m) => m.id === 'studio'), false, 'os testes rodam com ele desligado');
     const catalogo = montarCatalogo([...MODULOS_DECLARADOS, MODULO_STUDIO]);
     const quem = (acoes) => ({ usuarioId: 'u1', ativo: true, adminReal: false, registro: { modulos_permitidos: ['mak-studio'], permissoes_telas: [linha('mak-studio', acoes)] } });
-    const pode = (acoes) => catalogo.operacoes.filter((o) => o.modulo === 'studio' && operacaoPermitida(quem(acoes), o)).map((o) => o.id.split('.').pop());
+    const pode = (acoes, de = 'studio.definicao.') => catalogo.operacoes.filter((o) => o.id.startsWith(de) && operacaoPermitida(quem(acoes), o)).map((o) => o.id.split('.').pop());
     const antes = process.env[CHAVE];
     process.env[CHAVE] = 'u1';
     assert.deepEqual(pode(['visualizar']), ['listar', 'abrir']);
     assert.deepEqual(pode(['visualizar', 'configurar']), ['listar', 'abrir', 'criar', 'alterar']);
     assert.deepEqual(pode(['visualizar', 'publicar']), ['listar', 'abrir', 'publicar']);
+    // Lançar num módulo criado: aqui basta ter o Studio; quem pode o quê é a linha do módulo, conferida no serviço dos registros.
+    assert.deepEqual([pode(['visualizar'], 'studio.registro.').length, pode([], 'studio.registro.').length], [7, 0]);
     // Ligado para uma pessoa: o administrador de outra conta não vê nem o nome do Studio no chat.
     const ve = (usuarioId) => catalogoPermitido({ usuarioId, ativo: true, adminReal: true, registro: null }, catalogo).some((m) => m.id === 'studio');
     assert.deepEqual([ve('u1'), ve('u2'), ve(undefined)], [true, false, false]);

@@ -25,7 +25,8 @@ import { formatoDaRota } from './assistenteEnsaio.js';
 import { validarEntrada } from './assistenteFiltros.js';
 import { lerDocumento, listarDocumentos } from '../conhecimento/conhecimentoService.js';
 import { listarAvisos } from '../../plataforma/porta/index.js';
-import { OPERACOES_LANCAVEIS, SO_PELO_CONSTRUTOR } from './assistenteLancamentos.js';
+import { OPERACOES_LANCAVEIS, PELA_FERRAMENTA } from './assistenteLancamentos.js';
+import { criarCamposDosCadastros } from './construtor/camposDosCadastros.js';
 import { blocoDeConhecimento, buscarEntrada, conhecimentoPermitido, fluxosDoPedido, perguntaSobreOProduto, recuperar } from '../../conhecimentoProduto/conhecimentoProduto.js';
 
 const LEITURAS = CATALOGO.operacoes.filter((op) => op.tipo === 'leitura' && op.rota.metodo === 'GET');
@@ -111,7 +112,7 @@ const porCaminho = (operacoes) => {
   /** @type {Record<string, Record<string, string>>} */
   const r = {};
   for (const op of operacoes) {
-    const caminho = OPERACOES_CONSULTAVEIS.includes(op.id) ? 'consultar' : SO_PELO_CONSTRUTOR.has(op.id) ? 'propor_construcao' : OPERACOES_LANCAVEIS.includes(op.id) ? 'preparar_lancamento' : 'fora_do_chat';
+    const caminho = OPERACOES_CONSULTAVEIS.includes(op.id) ? 'consultar' : PELA_FERRAMENTA.get(op.id) ?? (OPERACOES_LANCAVEIS.includes(op.id) ? 'preparar_lancamento' : 'fora_do_chat');
     (r[caminho] ??= {})[op.id] = op.descricao;
   }
   return r;
@@ -137,6 +138,7 @@ const MAX_TEXTO_DOCUMENTO = 20000;
  * @param {((metodo: 'GET', url: string, query: Record<string, string>) => Promise<{ statusCode: number, body: string }>) | null | undefined} chamarRota
  */
 export const criarExecutorCatalogo = (contexto, empresaId, chamarRota) => {
+  const camposCriados = criarCamposDosCadastros(contexto, empresaId, chamarRota);
   /** @type {Promise<any> | null} */
   let autorizacao = null;
   const aut = () => (autorizacao ??= carregarAutorizacao(contexto));
@@ -186,7 +188,7 @@ export const criarExecutorCatalogo = (contexto, empresaId, chamarRota) => {
         corpo = null;
       }
       if (r.statusCode >= 400) throw erro(corpo?.message ? `a consulta recusou: ${corpo.message}${corpo.details?.field ? ` (${corpo.details.field})` : ''}` : `a consulta recusou (${r.statusCode})`);
-      return corpo;
+      return camposCriados.traduzir(op.id, corpo);
     },
     eventos_recentes: async (/** @type {any} */ e) => {
       const r = await lerEventos(contexto, { empresa_id: empresaId, tipos: e.tipos ?? null, limite: 200, atraso_segundos: 0 });

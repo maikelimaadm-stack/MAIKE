@@ -113,7 +113,12 @@ describe('conversa simulada', () => {
     const diz = (f) => { const r = c.dizer(inicio.mesa, f); expect(r.mesa.pecas).toBe(inicio.mesa.pecas); return [...r.resposta.nao_da, ...r.resposta.perguntas][0]; };
     expect(diz('Publique para todos')).toMatch(/Publicar é com você/);
     expect(diz('Adicione um campo de assinatura')).toMatch(/ainda não dá.*usar um campo de responsável/);
-    expect(diz('Crie um relatório com esses lançamentos')).toMatch(/Relatório é outra parte/);
+    // Relatório e automação são do MAK IA: a frase sozinha passa adiante, e nunca vira campo.
+    for (const f of ['Crie um relatório com esses lançamentos', 'Crie uma automação que avise quando chegar um checklist']) {
+      expect(diz(f)).toMatch(/mande essa frase sozinha/);
+      expect(c.dizer(inicio.mesa, f).resposta.fora).toBe(true);
+    }
+    expect(c.dizer(inicio.mesa, 'Adicione um campo de turno. Crie um relatório por turno').resposta).toMatchObject({ fora: false, nao_da: [expect.stringMatching(/mande essa frase sozinha/)] });
     expect(diz('Retire as verificações')).toMatch(/é usado em "Problemas"/);
     expect(diz('Retire o cachimbo')).toMatch(/Não achei o campo "cachimbo"/);
     expect(diz('Dê saída no estoque')).toMatch(/precisa de: produto, depósito, quantidade/);
@@ -150,6 +155,18 @@ describe('conversa simulada', () => {
     x = falar(c, ['desfazer', 'desfazer'], x.mesa);
     expect(rotulos(x)).toEqual(['Data', 'Responsável', 'Observações']);
     expect(x.respostas[1].nao_da).toEqual(['Não há o que desfazer.']);
+  });
+
+  it('trocar uma conta troca também o que ela mede: volume com a unidade, dinheiro ou nada', () => {
+    const c = nova();
+    let x = falar(c, ['Crie um módulo de saída de madeira.']);
+    const conta = (fala, nome = 'Valor total') => { x = falar(c, [fala], x.mesa); const { grandeza, unidade } = campo(x, nome) ?? {}; return [grandeza, unidade]; };
+    expect(conta('Valor total = quantidade mais quantidade')).toEqual(['volume', 'm³']);
+    expect(conta('Valor total = quantidade vezes valor por m³')).toEqual(['dinheiro', undefined]);
+    expect(conta('Dobro = quantidade mais quantidade', 'Dobro')).toEqual(['volume', 'm³']);
+    expect(conta('Dobro = quantidade dividido por quantidade', 'Dobro')).toEqual([undefined, undefined]);
+    expect(conta('Estranho = quantidade mais valor por m³', 'Estranho')).toEqual([undefined, undefined]);
+    expect(x.respostas[0].nao_da[0]).toMatch(/medem coisas diferentes/);
   });
 
   it('mudar o que já foi publicado manda só as alterações, e campo com registro se aposenta', () => {

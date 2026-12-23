@@ -37,6 +37,7 @@
     "assistenteOpenAILeitura.test.mjs": 4368,
     "assistenteRealtimeP8.test.mjs": 4508,
     "assistenteRebanhoConferencia.test.mjs": 198,
+    "assistenteRegistrosStudio.test.mjs": 12000,
     "assistenteResumo.test.mjs": 454,
     "assistenteRoteamento42.test.mjs": 364,
     "assistenteTarefasP6.test.mjs": 4072,

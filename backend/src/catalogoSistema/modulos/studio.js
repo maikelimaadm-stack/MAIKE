@@ -10,6 +10,18 @@ import { OPERACOES_DA_DEFINICAO } from '../../../../compartilhado/makStudio/serv
 import { CAMPO_RECIBO } from '../contratoCatalogo.js';
 
 const perm = (/** @type {string} */ guarda, /** @type {string} */ acao) => ({ guarda: /** @type {[string, string]} */ (['studio', guarda]), exige: /** @type {Array<[string, string]>} */ ([['MAK_STUDIO', acao]]) });
+/** Quem pode o quê num registro é a linha do módulo dele, conferida no serviço; daqui para lançar pela conversa, basta ter o Studio. */
+const NO_REGISTRO = perm('ver', 'visualizar');
+/** O comando único dos registros, uma operação por ação. @type {ReadonlyArray<[string, string, string, string, string, string]>} ação, tipo, descrição, fato, nome, nome em inglês */
+const ACOES_DO_REGISTRO = [
+  ['criar', 'edicao', 'Lança um registro num módulo criado.', 'studio.registro.criado', 'Lançar no controle', 'New record'],
+  ['alterar', 'edicao', 'Muda um registro que ainda está aberto.', 'studio.registro.alterado', 'Alterar lançamento', 'Change record'],
+  ['confirmar', 'edicao', 'Confirma um registro: passa a valer, ou espera a aprovação que o módulo pede.', 'studio.registro.confirmado', 'Confirmar lançamento', 'Confirm record'],
+  ['aprovar', 'edicao', 'Aprova um registro que espera aprovação.', 'studio.registro.confirmado', 'Aprovar lançamento', 'Approve record'],
+  ['recusar', 'edicao', 'Recusa um registro que espera aprovação, com o motivo.', 'studio.registro.recusado', 'Recusar lançamento', 'Reject record'],
+  ['cancelar', 'cancelamento', 'Cancela um registro confirmado, com o motivo.', 'studio.registro.cancelado', 'Cancelar lançamento', 'Cancel record'],
+  ['excluir', 'exclusao', 'Exclui um registro que não está valendo.', 'studio.registro.excluido', 'Excluir lançamento', 'Delete record'],
+];
 const recibo = (/** @type {string} */ tipo) => ({ tipo_operacao: tipo, campo: CAMPO_RECIBO });
 
 /** @type {import('../contratoCatalogo.js').ModuloDeclarado} */
@@ -21,6 +33,7 @@ export const MODULO_STUDIO = Object.freeze({
   dados: [
     { entidade: 'Definicao', descricao: 'Um módulo, aplicativo ou outro tipo criado sem programar: o rascunho, a situação e quem recebe.' },
     { entidade: 'DefinicaoVersao', descricao: 'Uma versão publicada, que nunca muda.' },
+    { entidade: 'RegistroStudio', descricao: 'Um lançamento feito num módulo criado.' },
   ],
   operacoes: [
     { id: 'studio.definicao.listar', tipo: 'leitura', descricao: 'Lista o que já foi criado, com o tipo, a situação e as versões publicadas.', rota: { metodo: 'GET', url: '/studio/definicoes' }, permissao: perm('ver', 'visualizar') },
@@ -38,6 +51,9 @@ export const MODULO_STUDIO = Object.freeze({
       // D-PROD-762: pela conversa, só para teste. Para todos é decisão de quem abriu, testou e aperta na tela.
       rota: { metodo: 'POST', url: '/studio/definicoes/:id/publicar' }, corpo_fixo: { para: 'teste' }, permissao: perm('publicar', 'publicar'), recibo: recibo(OPERACOES_DA_DEFINICAO.publicar), auditoria: ['definicao.publicar'],
     },
+    ...ACOES_DO_REGISTRO.map(([acao, tipo, descricao, fato]) => ({
+      id: `studio.registro.${acao}`, tipo, descricao, rota: { metodo: 'POST', url: '/studio/registros' }, corpo_fixo: { acao }, permissao: NO_REGISTRO, recibo: recibo('studio.registro'), auditoria: [fato],
+    })),
   ],
   eventos: [],
   // D-PROD-753: os três seguem lançáveis pela conversa, com o cartão.
@@ -47,6 +63,7 @@ export const MODULO_STUDIO = Object.freeze({
       'studio.definicao.criar': { nomes: { 'pt-BR': 'Criar no MAK Studio', en: 'Create in MAK Studio' } },
       'studio.definicao.alterar': { nomes: { 'pt-BR': 'Alterar no MAK Studio', en: 'Change in MAK Studio' } },
       'studio.definicao.publicar': { nomes: { 'pt-BR': 'Liberar para teste no MAK Studio', en: 'Release for testing in MAK Studio' } },
+      ...Object.fromEntries(ACOES_DO_REGISTRO.map(([acao, , , , nome, en]) => [`studio.registro.${acao}`, { nomes: { 'pt-BR': nome, en } }])),
     },
   },
 });

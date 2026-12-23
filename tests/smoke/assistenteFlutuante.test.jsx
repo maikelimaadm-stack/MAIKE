@@ -61,6 +61,53 @@ const CARTAO = {
   perigoso: false,
 };
 
+describe('AssistenteFlutuante — o que foi criado no MAK Studio (D-PROD-781)', () => {
+  const criar = async (no_studio) => {
+    const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+    const cliente = new QueryClient();
+    for (const k of [['mak-studio', 'definicoes'], ['mak-relatorios', 'lista'], ['estoque-saldos']]) cliente.setQueryData(k, []);
+    const navegar = vi.fn();
+    perguntar.mockResolvedValueOnce({ resposta: 'Confira.', acoes: [{ ...CARTAO, operacao: 'studio.definicao.criar', titulo: 'Criar no MAK Studio' }] });
+    confirmar.mockResolvedValueOnce({ lancado: true, status: 201, registro: { id: 'x', numero: null }, no_studio });
+    render(<QueryClientProvider client={cliente}><AssistenteFlutuante empresaId="emp-1" tela="MapaGeral" navegar={navegar} /></QueryClientProvider>);
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    perguntarPeloCampo('me crie um controle');
+    fireEvent.click(await screen.findByTestId('assistente-lancamento-confirmar'));
+    await screen.findByTestId('assistente-lancamento-ok');
+    return { cliente, navegar };
+  };
+  it.each([
+    [{ tipo: 'modulo', id: 'd1' }, 'definicao=d1'],
+    [{ tipo: 'extensao', id: 'd2' }, 'definicao=d2'],
+    [{ tipo: 'relatorio', id: 'd3' }, 'parte=relatorios&relatorio=d:d3'],
+    [{ tipo: 'automacao', id: 'd4' }, 'parte=automacoes&automacao=d4'],
+  ])('%o: o botão abre na tela certa e as listas do Studio se atualizam', async (no_studio, endereco) => {
+    const { cliente, navegar } = await criar(no_studio);
+    expect(screen.getByTestId('assistente-lancamento-ok').textContent).toContain('Salvo no MAK Studio');
+    expect(['mak-studio', 'mak-relatorios'].every((k) => cliente.getQueryCache().find({ queryKey: [k], exact: false }).state.isInvalidated)).toBe(true);
+    expect(cliente.getQueryState(['estoque-saldos']).isInvalidated).toBe(false);
+    fireEvent.click(screen.getByTestId('assistente-abrir-no-studio'));
+    expect(navegar.mock.calls[0][0].toLowerCase()).toContain('makstudio?');
+    expect(navegar.mock.calls[0][0]).toContain(endereco);
+  });
+  it.each([[{}, 'm=m1'], [{ teste: true }, 'm=m1&teste=1']])('lançamento num controle criado %o: "Lançado nº", e o botão leva à lista dele', async (extra, endereco) => {
+    const { cliente, navegar } = await criar({ tipo: 'registro', id: 'r1', modulo: 'm1', ...extra });
+    expect(screen.getByTestId('assistente-lancamento-ok').textContent).toContain('Lançado');
+    expect(cliente.getQueryCache().find({ queryKey: ['mak-studio'], exact: false }).state.isInvalidated).toBe(true);
+    const botao = screen.getByTestId('assistente-abrir-no-studio');
+    expect(botao.textContent).toBe('Ver os lançamentos');
+    fireEvent.click(botao);
+    expect(navegar.mock.calls[0][0].toLowerCase()).toContain('modulocriado?');
+    expect(navegar.mock.calls[0][0].endsWith(endereco)).toBe(true);
+  });
+  it('id fora do formato não vira botão; a conversa guardada volta com ele', async () => {
+    await criar({ tipo: 'modulo', id: '../x?y' });
+    expect(screen.queryByTestId('assistente-abrir-no-studio')).toBeNull();
+    const [f] = falasDoServidor([{ papel: 'assistente', texto: 'ok', cartoes: [{ ...CARTAO, vale: undefined, estado: 'lancado', no_studio: { tipo: 'modulo', id: 'd1' } }] }]);
+    expect(f.lancamentos[0]).toMatchObject({ estado: 'lancado', noStudio: { tipo: 'modulo', id: 'd1' } });
+  });
+});
+
 describe('AssistenteFlutuante — lançamento com Confirmar (D-PROD-596)', () => {
   it('mostra o cartão, só grava no Confirmar e leva o resultado no histórico', async () => {
     perguntar.mockResolvedValueOnce({ resposta: 'Preparei a entrada. Confira e toque em Confirmar.', acoes: [CARTAO] }).mockResolvedValueOnce({ resposta: 'ok' });

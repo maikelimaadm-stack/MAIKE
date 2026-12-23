@@ -9,7 +9,8 @@
 import { CAPACIDADES } from '../catalogo.js';
 import { novoIdDe } from '../constantes.js';
 import { campoDe, camposVivos } from '../definicao.js';
-import { campoAutomatico, tipoDe } from '../tipos.js';
+import { motorDe } from '../motor.js';
+import { campoAutomatico, grandezaDoCampo, tipoDe, unidadeDoCampo } from '../tipos.js';
 import { CAPACIDADE_DO_TIPO, NUMERO, achatar, comoNasce, lerNumero, limpar, partirLista, rotulo } from './palavras.js';
 
 /**
@@ -116,21 +117,35 @@ const PASSAR = String.raw`(?:passar|passe|ultrapassar|ultrapasse|for maior|exced
 
 const CONTAS = /** @type {const} */ ({ vezes: 'multiplicar', x: 'multiplicar', '*': 'multiplicar', '×': 'multiplicar', 'multiplicado por': 'multiplicar', 'dividido por': 'dividir', '/': 'dividir', '÷': 'dividir', mais: 'somar', '+': 'somar', menos: 'subtrair', '-': 'subtrair' });
 const NOME_DA_CONTA = { multiplicar: '×', dividir: '÷', somar: '+', subtrair: '−' };
+/**
+ * O que a conta mede, segundo o motor: o que sobra da grandeza dos dois campos. A unidade fica escrita como está no campo
+ * de onde veio ("m³"); sem medida (razão, contagem), as duas são nulas, para apagar a que a conta anterior tinha.
+ * @param {Mesa} mesa @param {any} formula @param {any[]} origens @returns {{ grandeza: any, unidade: string|null }}
+ */
+const medidaDe = (mesa, formula, origens) => {
+  const r = /** @type {any} */ (motorDe(camposVivos(mesa.def)).conferirFormula(formula));
+  if (!r.ok) recusar(r.erros.some((/** @type {any} */ e) => e.codigo === 'UNIDADE_INCOMPATIVEL') ? `${nomes(origens)} medem coisas diferentes, e essa conta não fecha.` : r.erros[0]?.mensagem ?? 'Essa conta não fecha.');
+  const medidas = Object.entries(r.grandeza ?? {});
+  if (!medidas.length) return { grandeza: null, unidade: null };
+  // Preço costuma ser só "dinheiro", sem dizer por quanto: volume × preço dá dinheiro para quem lê, como no modelo pronto.
+  if (medidas.length > 1 || medidas[0][1] !== 1) return { grandeza: r.grandeza.dinheiro === 1 ? 'dinheiro' : r.grandeza, unidade: null };
+  const [grandeza, unidade] = medidas[0][0].split(':');
+  const origem = origens.find((c) => grandezaDoCampo(c) === grandeza);
+  return { grandeza, unidade: (origem && unidadeDoCampo(origem)) ?? unidade ?? null };
+};
 /** @param {Mesa} mesa @param {string} nome @param {string} a @param {string} conta @param {string} b */
 const contaNova = (mesa, nome, a, conta, b) => {
   const [ca, cb] = [campoDito(mesa, a, { numero: true }), campoDito(mesa, b, { numero: true })];
   const op = CONTAS[/** @type {keyof typeof CONTAS} */ (achatar(conta))];
   const formula = { op, args: [{ campo: ca.id }, { campo: cb.id }] };
-  const [ga, gb] = [ca, cb].map((c) => c.grandeza ?? tipoDe(c.tipo)?.grandeza ?? null);
-  // A medida do resultado: dinheiro × volume já calculado em R$/m³ é dinheiro; o resto o motor confere na publicação.
-  const grandeza = op === 'multiplicar' && [ga, gb].includes('dinheiro') ? 'dinheiro' : op === 'dividir' && ga === gb ? null : op === 'dividir' ? ga : ga ?? gb;
+  const medida = medidaDe(mesa, formula, [ca, cb]);
   const grupo = ca.grupo_acesso ?? cb.grupo_acesso;
   const texto = `${ca.rotulo} ${NOME_DA_CONTA[op]} ${cb.rotulo}`;
   const ja = camposVivos(mesa.def).find((c) => achatar(c.rotulo) === achatar(rotulo(nome)));
   if (ja && ja.tipo !== 'formula') recusar(`"${ja.rotulo}" já existe e é preenchido à mão. Dê outro nome para a conta.`);
-  if (ja) return um(`"${ja.rotulo}" passa a ser ${texto}`, [{ op: 'alterar_campo', campo: ja.id, dados: { formula } }], ja.id);
+  if (ja) return um(`"${ja.rotulo}" passa a ser ${texto}`, [{ op: 'alterar_campo', campo: ja.id, dados: { formula, grandeza: medida.grandeza, unidade: medida.unidade } }], ja.id);
   const id = novoIdDe(rotulo(nome), idsUsados(mesa));
-  return um(`Criei a conta "${rotulo(nome)}" = ${texto}`, [{ op: 'adicionar_campo', campo: { id, tipo: 'formula', rotulo: rotulo(nome), ...(typeof grandeza === 'string' ? { grandeza } : {}), ...(grupo ? { grupo_acesso: grupo } : {}), formula }, ...(mesa.secao ? { secao: mesa.secao } : {}) }], id);
+  return um(`Criei a conta "${rotulo(nome)}" = ${texto}`, [{ op: 'adicionar_campo', campo: { id, tipo: 'formula', rotulo: rotulo(nome), ...(medida.grandeza ? { grandeza: medida.grandeza } : {}), ...(medida.unidade ? { unidade: medida.unidade } : {}), ...(grupo ? { grupo_acesso: grupo } : {}), formula }, ...(mesa.secao ? { secao: mesa.secao } : {}) }], id);
 };
 
 const EFEITOS = [
@@ -141,7 +156,7 @@ const EFEITOS = [
 const efeitoNovo = (mesa, pedido) => {
   const e = EFEITOS.find((x) => x.r.test(pedido));
   const decl = e && mesa.vocabulario.integracoes.find((x) => x.id === e.tipo);
-  if (!e || !decl) return recusar('Esse efeito em outro módulo ainda não existe. Hoje dá para pedir receita, despesa, saída de estoque ou tarefa de manutenção, sempre simulados.');
+  if (!e || !decl) return recusar('Esse efeito em outro módulo ainda não existe. Hoje dá para pedir receita, despesa, saída de estoque ou tarefa de manutenção.');
   /** @type {Record<string, any>} */ const liga = {};
   /** @type {string[]} */ const faltam = [];
   const vivos = camposVivos(mesa.def);
@@ -154,7 +169,7 @@ const efeitoNovo = (mesa, pedido) => {
   }
   if (faltam.length) return perguntar(`Para ${decl.nome.toLowerCase()}, o módulo precisa de: ${faltam.join(', ')}. Peça para incluir ${faltam.length > 1 ? 'esses campos' : 'esse campo'} e depois o efeito.`);
   const precisa = mesa.def.fluxo?.confirmacao === true ? [] : [{ op: 'definir_fluxo', fluxo: { confirmacao: true } }];
-  return um(`Ao confirmar, ${decl.nome.toLowerCase()} (simulado: nada é lançado de verdade)`, [...precisa, { op: 'definir_integracao', item: { id: e.id, tipo: e.tipo, liga } }]);
+  return um(`Ao confirmar, ${decl.nome.toLowerCase()}${decl.modo === 'simulado' ? ' (simulado: nada é lançado de verdade)' : ', pronta para uma pessoa conferir e confirmar'}`, [...precisa, { op: 'definir_integracao', item: { id: e.id, tipo: e.tipo, liga } }]);
 };
 
 const PLATAFORMAS = [{ r: /\b(celular|telefone|aparelho)\b/, p: ['android', 'ios'], nome: 'no celular' }, { r: /\b(iphone|ios|ipad)\b/, p: ['ios'], nome: 'no iPhone e no iPad' }, { r: /\bandroid\b/, p: ['android'], nome: 'no Android' }, { r: /\b(site|computador|navegador|web)\b/, p: ['web'], nome: 'no site' }];
@@ -162,7 +177,8 @@ const PLATAFORMAS = [{ r: /\b(celular|telefone|aparelho)\b/, p: ['android', 'ios
 /** Frase → alterações. A primeira que casa vale. @type {ReadonlyArray<[RegExp, (mesa: Mesa, g: (n: number) => string, frase: string) => Lido]>} */
 const FRASES = [
   [/\b(publi(que|car|ca)|libere para todos)\b/, () => recusar('Publicar é com você: confira a prévia, guarde e use o botão Publicar. Eu não publico sozinho.')],
-  [/\b(relatorio|grafico|indicador)\b/, () => recusar('Relatório é outra parte do mesmo sistema e ainda não é criado por aqui. Este módulo já fica disponível para ela.')],
+  // D-PROD-781: relatório e automação quem monta é o MAK IA, que recebe o que está fora daqui.
+  [/\b(relatorios?|graficos?|indicador(?:es)?|automac(?:ao|oes)|automatizar?)\b/, () => ({ passos: [], perguntas: [], naoDa: ['Relatório e automação eu também monto, mas um pedido de cada vez: mande essa frase sozinha.'], fora: true })],
 
   // Sem internet, plataformas e jeito de ver
   [/\b(so|somente|apenas) (com internet|online)\b|\bdesligue o offline\b/, (m) => (m.app

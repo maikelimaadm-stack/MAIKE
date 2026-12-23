@@ -359,7 +359,7 @@ export const perguntar = async (contexto, entradaDoPedido, opcoes = {}) => {
   // D-PROD-589: ferramentas do catálogo do sistema ao lado das do pasto e do rebanho.
   const doCatalogo = criarExecutorCatalogo(contexto, entrada.empresa_id, opcoes.chamarRota);
   // D-PROD-596: preparar lançamentos (a pessoa confirma no cartão; a IA nunca grava).
-  const lancamentos = criarExecutorLancamentos(contexto, entrada.empresa_id, opcoes.escreverRota, opcoes.ensaiarRotas ?? null, /** @type {any} */ (entrada).documentos ?? []);
+  const lancamentos = criarExecutorLancamentos(contexto, entrada.empresa_id, opcoes.escreverRota, opcoes.ensaiarRotas ?? null, /** @type {any} */ (entrada).documentos ?? [], opcoes.chamarRota);
   const construtor = entrada.construtores ? criarExecutorConstrutor(contexto, entrada.empresa_id, { chamarRota: opcoes.chamarRota, lancamentos, construtores: entrada.construtores }) : null;
   const executor = {
     hoje: base.hoje,
@@ -606,7 +606,7 @@ export const NOTA_VOZ_LEITURA =
 const executorDeLeitura = (contexto, empresaId, base, opcoes, previa = false, construtores = /** @type {import('./construtor/construtores.js').Construtores | null} */ (null), documentos = []) => {
   const doCatalogo = criarExecutorCatalogo(contexto, empresaId, opcoes.chamarRota);
   // D-PROD-628: com a prévia, o MESMO preparador do legado (ensaio na rota real, nomes do tenant, vale assinado).
-  const lancamentos = previa ? criarExecutorLancamentos(contexto, empresaId, opcoes.escreverRota, opcoes.ensaiarRotas ?? null, documentos) : null;
+  const lancamentos = previa ? criarExecutorLancamentos(contexto, empresaId, opcoes.escreverRota, opcoes.ensaiarRotas ?? null, documentos, opcoes.chamarRota) : null;
   const construtor = lancamentos && construtores ? criarExecutorConstrutor(contexto, empresaId, { chamarRota: opcoes.chamarRota, lancamentos, construtores }) : null;
   return {
     /** @param {string} nome @param {unknown} e */

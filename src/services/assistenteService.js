@@ -55,7 +55,7 @@ export const perguntarAssistenteAoVivo = async (dadosDaTela, opcoes = {}) => {
 
 /**
  * D-PROD-596 — grava o lançamento que a pessoa conferiu no cartão. @param {string} vale
- * @returns {Promise<{ lancado?: boolean, mensagem?: string, registro?: { numero?: any } }>}
+ * @returns {Promise<{ lancado?: boolean, mensagem?: string, registro?: { numero?: any }, no_studio?: import('@/domain/assistente/noStudio').NoStudio }>}
  */
 export const confirmarLancamento = (vale) => {
   if (!valeDaTela(vale)) return confirmarLancamentoDoAssistente({ vale });

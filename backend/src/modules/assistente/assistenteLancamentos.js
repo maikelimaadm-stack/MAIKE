@@ -37,6 +37,7 @@ import { ACOES as ACOES_AUTOMACAO } from '../automacoes/automacaoService.js';
 import { OPERACOES_CONFERIDAS, REFERENCIAS_REBANHO, conferirRebanho, pastosDoCorpo } from './assistenteRebanho.js';
 import { IDIOMA_DE_RESERVA, noIdioma } from '../../../../compartilhado/interacoes/capacidades.js';
 import { contaDoCorpo } from '../../../../compartilhado/interacoes/contas.js';
+import { criarCamposDosCadastros } from './construtor/camposDosCadastros.js';
 import { comContaDaEntrada, formatoComConta, semRepetirAConta } from './contaDaEntrada.js';
 import { anotarUso, papeisDoLancamento } from './documentos/documentosService.js';
 import { MAX_LINHAS_DO_CARTAO, linhasQueFaltam, partirLinha } from './assistenteCartaoCompleto.js';
@@ -59,7 +60,10 @@ export const TAMANHO_MAXIMO_VALE = 24000;
  * D-PROD-762: criar e mudar no MAK Studio pede um documento inteiro, que só o construtor confere e mostra. Montado à mão pela
  * IA, o pedido volta recusado sem dizer à pessoa o que faltou.
  */
-export const SO_PELO_CONSTRUTOR = Object.freeze(new Set(['studio.definicao.criar', 'studio.definicao.alterar']));
+export const PELA_FERRAMENTA = Object.freeze(new Map([
+  ...['criar', 'alterar'].map((x) => /** @type {[string, string]} */ ([`studio.definicao.${x}`, 'propor_construcao'])),
+  ...['criar', 'alterar', 'confirmar', 'aprovar', 'recusar', 'cancelar', 'excluir'].map((x) => /** @type {[string, string]} */ ([`studio.registro.${x}`, 'preparar_registro'])),
+]));
 
 export const DEFINICOES_LANCAMENTO = Object.freeze([
   {
@@ -94,7 +98,7 @@ export const DEFINICOES_LANCAMENTO = Object.freeze([
 
 export const NOMES_LANCAMENTO = Object.freeze(DEFINICOES_LANCAMENTO.map((d) => d.name));
 /** Ferramentas que devolvem um cartão em `acao`: rodam em ordem, e o vale vai só para a pessoa, nunca para a IA (D-PROD-751). */
-export const FERRAMENTAS_COM_CARTAO = Object.freeze(new Set(['preparar_lancamento', 'propor_construcao']));
+export const FERRAMENTAS_COM_CARTAO = Object.freeze(new Set(['preparar_lancamento', 'propor_construcao', 'preparar_registro']));
 
 const erro = (mensagem) => new AppError('REQUEST_VALIDATION_FAILED', mensagem);
 
@@ -575,7 +579,7 @@ export const pedidosEmLinhas = async (clienteId, empresaId, pedidos) => {
 /** Tira do formato o que o sistema põe sozinho. @param {any} schema @param {string[]} [fixos] campos do `corpo_fixo` */
 /** Campos que a rota ainda aceita só vazios (o vínculo do abastecimento com a atividade saiu, D-PROD-383): o chat não vê nem manda. */
 // D-PROD-671: o vínculo com uma entrada/saída do Estoque não vem pelo chat (sem leitor de documento do Estoque no tenant); pelo chat a confirmação gera o estoque como antes.
-// D-PROD-748: os campos criados no MAK Studio ainda não vêm pela conversa; quem não tem o Studio nem deve ouvir deles.
+// D-PROD-781: os campos criados no MAK Studio vêm pelo nome, em `campos_criados`; os códigos e a versão quem põe é o servidor.
 export const CAMPOS_FORA_DO_CHAT = Object.freeze(['apontamento_id', 'vinculo_estoque_id', 'extras', 'extras_versao']);
 
 const semAutomaticos = (schema, fixos = []) => {
@@ -598,6 +602,7 @@ export const reciboDoVale = (vale) => {
 };
 
 /** @typedef {import('../../plataforma/porta/executorDeOperacoes.js').EscreverRota} EscreverRota */
+/** @typedef {Array<{ rotulo: string, valor: string }>} Linhas @typedef {Linhas | ((resposta: any) => Linhas)} LinhasDoCartao prontas, ou feitas com o que a rota respondeu no ensaio (`null` quando ele não rodou) */
 /** @typedef {import('../../plataforma/porta/executorDeOperacoes.js').EnsaiarRotas} EnsaiarRotas */
 
 /**
@@ -606,8 +611,10 @@ export const reciboDoVale = (vale) => {
  * @param {EscreverRota | null | undefined} escreverRota
  * @param {EnsaiarRotas | null} [ensaiarRotas]
  * @param {readonly string[]} [documentos] D-PROD-757: os papéis anexados à pergunta, de onde o lançamento saiu
+ * @param {Parameters<typeof criarCamposDosCadastros>[2]} [chamarRota] D-PROD-781: por onde se leem os campos criados nos cadastros
  */
-export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensaiarRotas = null, documentos = []) => {
+export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensaiarRotas = null, documentos = [], chamarRota = null) => {
+  const camposCriados = criarCamposDosCadastros(contexto, empresaId, chamarRota);
   /** Cartões já preparados nesta resposta, na ordem (D-PROD-607: o seguinte é conferido depois deles). @type {Array<{ metodo: string, url: string, opId: string, pedido: any, titulo: string }>} */
   const pendentes = [];
   /** Um papel pode dar mais de um lançamento na MESMA resposta (um comprovante que paga dois títulos); depois dela, é repetição. */
@@ -634,17 +641,20 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
         precisa_de_id: op.rota.url.includes(':id'),
         corpo: semAutomaticos(formatoComConta(op.id, f?.body), [...Object.keys(op.corpo_fixo ?? {}), op.recibo?.campo ?? CAMPO_RECIBO]),
         ...(REFERENCIAS_REBANHO[/** @type {keyof typeof REFERENCIAS_REBANHO} */ (op.id)] ? { tambem_aceita: REFERENCIAS_REBANHO[/** @type {keyof typeof REFERENCIAS_REBANHO} */ (op.id)] } : {}),
+        ...await camposCriados.formato(op.id),
         observacao: 'Siga o tipo de cada campo: onde o formato pede texto, decimais vão como texto ("12.5"); onde pede número, número. Datas como "AAAA-MM-DD". Ids de consultas. O sistema põe empresa_id, operation_id, o id do cadastro novo e os campos fixos da operação.',
       };
     },
     /** `extra.linhas` (D-PROD-751): quem já conhece o que vai ser gravado (o construtor) manda as linhas do cartão. */
-    preparar_lancamento: async (/** @type {any} */ e, /** @type {{ linhas?: Array<{ rotulo: string, valor: string }> }} */ extra = {}) => {
+    preparar_lancamento: async (/** @type {any} */ e, /** @type {{ linhas?: LinhasDoCartao }} */ extra = {}) => {
       const op = await operacaoDaPessoa(e.operacao);
       if (!escreverRota) throw erro('lançamento indisponível agora');
       if (!e.corpo || typeof e.corpo !== 'object' || Array.isArray(e.corpo)) throw erro('corpo tem de ser um objeto');
-      const montado = montarPedido(op, { id: e.id, corpo: e.corpo, empresaId, foraDoPedido: CAMPOS_FORA_DO_CHAT });
+      const criados = await camposCriados.separar(op.id, e.corpo);
+      const montado = montarPedido(op, { id: e.id, corpo: criados.corpo, empresaId, foraDoPedido: CAMPOS_FORA_DO_CHAT });
       const { url } = montado;
-      const pedido = comContaDaEntrada(op.id, montado.pedido);
+      const nativos = comContaDaEntrada(op.id, montado.pedido);
+      const pedido = criados.extras ? { ...nativos, ...criados.extras } : nativos;
       // D-PROD-757: o papel de onde isto saiu. O mesmo comprovante ou a mesma nota não vira dois lançamentos sem a pessoa dizer.
       const papeis = await papeisDoLancamento(contexto.auth, empresaId, documentos, op.id);
       if (papeis?.usado && e.usar_documento_de_novo !== true) {
@@ -652,7 +662,7 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
       }
       const titulo = tituloDe(op.id) ?? op.descricao;
       // Ids que a IA citou têm de ser deste tenant (e o cartão mostra os nomes) ANTES de rodar qualquer rota.
-      const nomes = await lerNomes(contexto.auth.clienteId, empresaId, op.id, pedido);
+      const nomes = await lerNomes(contexto.auth.clienteId, empresaId, op.id, nativos);
 
       // D-PROD-607: o cartão só aparece se a rota REAL passa. Ensaio desfeito: os cartões já preparados nesta
       // resposta (na ordem) e este rodam na rota de verdade, numa transação que volta atrás; o rebanho é acertado
@@ -664,8 +674,10 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
         const meus = p.pedido === pedido ? (avisos = []) : undefined;
         return conferirRebanho(prisma, contexto.auth.clienteId, empresaId, p.opId, p.pedido, meus);
       };
+      /** @type {any} */
+      let resposta = null;
       const cadeia = [...pendentes.slice(-(MAX_PASSOS_ENCADEADOS - 1)), { metodo: op.rota.metodo, url, opId: op.id, pedido, titulo }]
-        .map((p) => ({ ...p, ajustar: ajustar(p) }));
+        .map((p) => ({ ...p, ajustar: ajustar(p), aoPassar: (/** @type {any} */ r) => { resposta = r; } }));
       const corpo = await ensaiarPedido(cadeia, { escreverRota, ensaiarRotas });
 
       const opPrevia = operacaoDePrevia(op);
@@ -680,7 +692,7 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
       const ordem = passo > 1 ? [{ rotulo: 'Ordem', valor: `Passo ${passo}: confirme depois do passo ${passo - 1} (${pendentes[pendentes.length - 1].titulo})` }] : [];
       const juntas = avisos.map((a) => ({ rotulo: 'No destino', valor: a }));
       const dinheiro = await dinheiroDaFazenda(contexto.auth.clienteId, empresaId);
-      const linhas = [...ordem, ...(registro ? [registro] : []), ...comDinheiro(dinheiro, () => linhasDoPapel(papeis, pedido)), ...(extra.linhas ?? comDinheiro(dinheiro, () => linhasDoCartao(semRepetirAConta(op.id, pedido), nomes, previa))), ...juntas];
+      const linhas = [...ordem, ...(registro ? [registro] : []), ...comDinheiro(dinheiro, () => linhasDoPapel(papeis, pedido)), ...((typeof extra.linhas === 'function' ? extra.linhas(resposta) : extra.linhas) ?? [...comDinheiro(dinheiro, () => linhasDoCartao(semRepetirAConta(op.id, nativos), nomes, previa)), ...criados.linhas(resposta)]), ...juntas];
       // Nunca se corta: o que não cabe num cartão não se confirma (D-PROD-754).
       if (linhas.length > MAX_LINHAS_DO_CARTAO) throw erro('ficou grande demais para um cartão só; divida em partes');
       const vale = assinarVale({ c: contexto.auth.clienteId, u: contexto.auth.usuarioId, e: empresaId, op: op.id, url, corpo: pedido, n: passo, ...(papeis ? { d: papeis.ids, g: papeis.usado ? null : grupo } : {}), exp: Date.now() + VALIDADE_VALE_MS });
@@ -727,16 +739,34 @@ export const criarExecutorLancamentos = (contexto, empresaId, escreverRota, ensa
   return {
     /** @param {string} nome */
     tem: (nome) => NOMES_LANCAMENTO.includes(nome),
-    /** Uso do servidor (não é ferramenta da IA): prepara com as linhas do cartão já prontas. @param {any} e @param {{ linhas: Array<{ rotulo: string, valor: string }> }} extra */
+    /** Uso do servidor (não é ferramenta da IA): prepara com as linhas do cartão já prontas. @param {any} e @param {{ linhas: LinhasDoCartao }} extra */
     preparar: (e, extra) => ferramentas.preparar_lancamento(validarEntrada(schemas.get('preparar_lancamento'), e, 'preparar_lancamento'), extra),
     /** @param {string} nome @param {unknown} entrada */
     executar: async (nome, entrada) => {
       const fn = Object.prototype.hasOwnProperty.call(ferramentas, nome) ? ferramentas[/** @type {keyof typeof ferramentas} */ (nome)] : null;
       if (!fn) return { erro: `ferramenta desconhecida: ${nome}` };
-      if (SO_PELO_CONSTRUTOR.has(/** @type {any} */ (entrada)?.operacao)) throw erro('módulo e aplicativo se criam e se mudam com vocabulario_construcao e propor_construcao, não por aqui');
+      const outra = PELA_FERRAMENTA.get(/** @type {any} */ (entrada)?.operacao);
+      if (outra) throw erro(`isto se prepara com ${outra}, não por aqui`);
       return fn(/** @type {any} */ (validarEntrada(schemas.get(nome), entrada ?? {}, nome)));
     },
   };
+};
+
+/**
+ * D-PROD-781 — o que o Confirmar criou ou mudou no MAK Studio, para o chat abrir a tela certa. Não achar não muda a resposta.
+ * @param {string} clienteId @param {Vale} vale @param {any} registro o que a rota devolveu
+ * @returns {Promise<{ no_studio?: import('./assistenteConversa.js').NoStudio }>}
+ */
+const noStudio = async (clienteId, vale, registro) => {
+  if (vale.url === '/studio/registros') {
+    const { modulo_id, registro_id, ambiente, acao } = /** @type {any} */ (vale.corpo);
+    return acao === 'excluir' ? {} : { no_studio: { tipo: 'registro', id: registro_id, modulo: modulo_id, ...(ambiente === 'teste' ? { teste: true } : {}) } };
+  }
+  if (!vale.url.startsWith('/studio/definicoes')) return {};
+  const id = vale.url.split('/')[3] ?? registro?.id;
+  if (typeof id !== 'string' || !id) return {};
+  const d = await getPrismaClient().definicao.findFirst({ where: { cliente_id: clienteId, id }, select: { id: true, tipo: true } }).catch(() => null);
+  return d ? { no_studio: { tipo: d.tipo, id: d.id } } : {};
 };
 
 /**
@@ -776,10 +806,11 @@ export const confirmarLancamento = async (contexto, valeBruto, escreverRota) => 
   }
   if (reserva.estado === 'lancado') {
     const reg = /** @type {any} */ (reserva).registro;
-    return { lancado: true, ja_lancado: true, status: 200, operacao: op.id, operation_id: opId, registro: reg && typeof reg === 'object' ? { id: reg.id ?? null, numero: reg.numero ?? null } : null };
+    return { lancado: true, ja_lancado: true, status: 200, operacao: op.id, operation_id: opId, registro: reg && typeof reg === 'object' ? { id: reg.id ?? null, numero: reg.numero ?? null } : null, ...(await noStudio(contexto.auth.clienteId, vale, reg)) };
   }
   try {
-    const fim = await gravarConfirmado(contexto, vale, op, escreverRota, depois);
+    const gravado = await gravarConfirmado(contexto, vale, op, escreverRota, depois);
+    const fim = gravado.lancado ? { ...gravado, ...(await noStudio(contexto.auth.clienteId, vale, /** @type {any} */ (gravado).registro)) } : gravado;
     if (fim.lancado && vale.d?.length) await anotarUso(contexto.auth, vale.e, vale.d, { operacao: op.id, grupo: vale.g, registro: fim.registro }).catch(() => {});
     await registrarResultado(quem, opId, fim.lancado ? { estado: 'lancado', status: fim.status, registro: fim.registro } : { estado: 'recusado', status: fim.status });
     return fim;

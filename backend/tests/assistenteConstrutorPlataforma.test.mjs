@@ -97,9 +97,16 @@ describe('relatório', () => {
     assert.ok(!/cadastros\.|c_quantos|documento/.test(JSON.stringify(acao.linhas)), JSON.stringify(acao.linhas));
     assert.equal((await definicoes()).length, 0, 'propor não grava');
 
-    assert.equal((await confirmar(acao.vale)).lancado, true);
+    const feito = await confirmar(acao.vale);
+    assert.equal(feito.lancado, true);
     const [d] = await definicoes();
     assert.deepEqual([d.tipo, d.nome, d.situacao], ['relatorio', 'Produtos por tipo', 'rascunho']);
+    // D-PROD-781: o chat sabe o que abrir, também no toque repetido e na conversa que volta depois.
+    const noStudio = { tipo: 'relatorio', id: d.id };
+    assert.deepEqual(feito.no_studio, noStudio);
+    assert.deepEqual((await confirmar(acao.vale)).no_studio, noStudio);
+    const guardada = certo(await chamar('GET', `/assistente/conversa?empresa_id=${x.e1.id}`, x.token)).mensagens.at(-1).cartoes[0];
+    assert.deepEqual([guardada.estado, guardada.no_studio], ['lancado', noStudio]);
     await publicar(d);
     const aberto = certo(await chamar('POST', '/plataforma/relatorios/gerar', x.token, { empresa_id: x.e1.id, id: d.id }));
     assert.ok(aberto.linhas.length >= 1 && aberto.colunas.some((c) => c.nome === 'Quantos'));

@@ -15,6 +15,7 @@ import { CHAVE_DO_STUDIO, useMesaDoStudio } from "@/components/makStudio/useMesa
 import { registrarConversaDaTela } from "@/domain/assistente/conversaDaTela";
 import { cadastroDoStudio } from "@/domain/makStudio/cadastrosDoStudio";
 import { cartaoDaProposta } from "@/domain/makStudio/textosDoStudio";
+import { useAbertoNoChat } from "@/hooks/useAbertoNoChat";
 import useChatDaTela from "@/hooks/useChatDaTela";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { fraseDaRecusa, listarDoStudio } from "@/services/makStudioService";
@@ -32,9 +33,14 @@ const sugestoes = () => [
 
 /** D-PROD-746 — a moldura: `?parte=<id>` abre uma das outras partes; sem ele, os módulos. */
 export default function MakStudio() {
-  const pedida = new URLSearchParams(useLocation().search).get("parte");
+  const parametros = new URLSearchParams(useLocation().search);
+  const pedida = parametros.get("parte");
   const empresaId = useEmpresaSelecionadaId();
   const parte = PARTES_DO_STUDIO.find((p) => p.id === pedida) ?? PARTES_DO_STUDIO[0];
+  const relatorio = parte.id === "relatorios" ? parametros.get("relatorio") : null;
+  const automacao = parte.id === "automacoes" ? parametros.get("automacao") : null;
+  // `g:` é o relatório que só a pessoa guardou: a conversa não o muda.
+  useAbertoNoChat("MakStudio", automacao ? "automacao" : relatorio?.startsWith("d:") ? "relatorio" : null, automacao ?? relatorio?.slice(2));
   const barra = <BarraDePartes partes={PARTES_DO_STUDIO} atual={parte.id} />;
   if (!parte.Tela) return <ModulosDoStudio barra={barra} />;
   return (
@@ -61,7 +67,8 @@ function ModulosDoStudio({ barra }) {
   const chat = useChatDaTela();
   const lista = useQuery({ queryKey: [CHAVE_DO_STUDIO, "definicoes"], queryFn: listarDoStudio });
   const pedido = parametros.get("cadastro");
-  const linha = lista.data?.linhas.find((l) => (id ? l.id === id : pedido !== null && l.alvo === pedido)) ?? null;
+  const linha = lista.data?.linhas.find((l) => (id ? l.id === id || l.aplicativo_id === id : pedido !== null && l.alvo === pedido)) ?? null;
+  useAbertoNoChat("MakStudio", linha ? (linha.tipo === "modulo_e_aplicativo" ? "modulo" : linha.tipo) : pedido ? "cadastro" : null, linha?.id ?? pedido);
   const [secao, setSecao] = useState("");
   const [janela, setJanela] = useState(/** @type {"branco"|"modelo"|"cadastro"|null} */ (null));
 
@@ -94,7 +101,7 @@ function ModulosDoStudio({ barra }) {
   atual.current = { mesa, secao, cadastro };
   useEffect(() => registrarConversaDaTela({
     sugestoes: () => (atual.current.cadastro ? [] : sugestoes()),
-    nota: () => t("studio.conversaSimples", "Aqui eu ainda entendo só pedidos simples, parecidos com estes."),
+    nota: () => t("studio.conversaNaPrevia", "Pedido simples muda a prévia na hora. O resto eu monto e mostro num cartão, para você confirmar."),
     dizer: (frase) => {
       // A conversa ainda não mexe em cadastro que já existe: aqui, quem responde é o assistente de sempre.
       if (atual.current.cadastro) return null;
