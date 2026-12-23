@@ -61,7 +61,7 @@ export function EtapaDados({ mesa }) {
         {periodo.tem ? <Escolha label={rotuloDoPeriodo} value={tipo || NENHUM} onChange={(v) => porPeriodo(periodoDoTipo(v === NENHUM ? "" : v, doc.periodo, hojeNoFuso(undefined)))} span={4} options={[...(periodo.livre || !doc.periodo ? [{ value: NENHUM, label: t("automation.semPeriodo", "Sem período") }] : []), ...periodos]} /> : null}
         {doc.periodo && periodo.datas.length > 1 ? <Escolha label={t("reports.porQualData", "Por qual data")} value={porData?.id ?? ""} onChange={(campo) => mudar(mudarPeriodo(doc, { ...doc.periodo, campo }, doc.comparar))} span={4} options={periodo.datas.map((c) => ({ value: c.id, label: c.nome }))} /> : null}
         {doc.periodo && daParaComparar(doc, existe) ? <Escolha label={t("reports.compararCom", "Comparar com")} value={doc.comparar ?? NENHUM} onChange={(v) => mudar(mudarPeriodo(doc, doc.periodo, v === NENHUM ? null : v))} span={4} options={[{ value: NENHUM, label: nomeDaComparacao(null) }, ...COMPARACOES.map((c) => ({ value: c, label: nomeDaComparacao(c) }))]} /> : null}
-        {comDias ? <NumeroDaRegra label={t("automation.dias", "Dias")} valor={String(doc.periodo.dias ?? "")} span={4} onChange={(v) => { if (Number(v) > 0) porPeriodo({ tipo, dias: Math.min(Number(v), 3660) }); }} /> : null}
+        {comDias ? <NumeroDaRegra label={t("automation.dias", "Dias")} valor={String(doc.periodo.dias ?? "")} span={4} onChange={(v) => { if (Number(v) > 0) porPeriodo({ ...doc.periodo, dias: Math.min(Number(v), 3660) }); }} /> : null}
         {comDatas && tipo === "intervalo" ? <DatasDoPeriodo periodo={doc.periodo} onChange={porPeriodo} span={4} /> : null}
         {naGrade}
       </Etapa>

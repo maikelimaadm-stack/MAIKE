@@ -387,6 +387,9 @@ describe('o período e as contas', () => {
     expect(screen.getByRole('combobox', { name: 'Período, por Vencimento' })).toBeInTheDocument();
     await escolherOpcao(screen.getByRole('combobox', { name: 'Por qual data' }), 'Emissão');
     expect(screen.getByRole('combobox', { name: 'Período, por Emissão' })).toBeInTheDocument();
+    await escolherOpcao(screen.getByRole('combobox', { name: 'Período, por Emissão' }), 'Últimos dias');
+    await act(async () => { fireEvent.change(screen.getByLabelText(/^Dias/), { target: { value: '14' } }); });
+    expect(screen.getByRole('combobox', { name: 'Período, por Emissão' })).toBeInTheDocument();
     await escolherOpcao(screen.getByRole('combobox', { name: 'Período, por Emissão' }), 'Este mês');
     await clicar(screen.getByTestId('relatorio-guardar'));
     await waitFor(() => expect([...servidor.meus.values()][0]?.documento.periodo).toEqual({ tipo: 'mes_atual', campo: 'emissao' }));
