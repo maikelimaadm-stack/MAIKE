@@ -26,7 +26,7 @@ export const abrirRelatorio = async (chave) => {
   const { definicao, publicacao, versoes } = await porta.abrir(id);
   return { documento: definicao.rascunho, definicao, publicacao, versoes };
 };
-/** @typedef {{ documento: any, ajustes?: { periodo?: any, comparar?: string|null } }} OQueAbrir o relatório da tela, com o período que a pessoa escolheu ao ver */
+/** @typedef {{ documento?: any, id?: string, ajustes?: { periodo?: any, comparar?: string|null } }} OQueAbrir o relatório da tela, ou o `id` do que vale para todos, com o período que a pessoa escolheu ao ver */
 /** @param {string} empresaId @param {OQueAbrir} o @param {{ pagina?: number, por_pagina?: number }} [p] */
 export const gerarRelatorio = (empresaId, o, p = {}) => porta.gerar({ empresa_id: empresaId, ...o, ...p });
 /** As linhas para a folha impressa. @param {string} empresaId @param {OQueAbrir} o */

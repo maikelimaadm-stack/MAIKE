@@ -130,6 +130,37 @@ describe('ver', () => {
   });
 });
 
+describe('o que vale para todos', () => {
+  it('com o rascunho mudado, Ver mostra e baixa o publicado; Montar guarda o rascunho', async () => {
+    const chave = await servidor.semear(documentoPronto('combustivel'), 'todos');
+    const id = chave.slice(2);
+    const { definicao } = await servidor.defs.abrir(servidor.EU, id);
+    await servidor.defs.trocarRascunho(servidor.EU, { operation_id: 'mudou-rascunho', id, versao: definicao.versao, documento: { ...definicao.rascunho, nome: 'Rascunho novo', periodo: { tipo: 'mes_anterior' }, ordenar: [] } });
+    await abrirTela(`/makstudio?parte=relatorios&relatorio=${encodeURIComponent(chave)}`);
+    await screen.findByText('TRATOR TP-02');
+    expect(screen.getByText(/Este é o que todos abrem/)).toBeInTheDocument();
+    expect(servidor.pedidos.at(-1)).toMatchObject({ id, ajustes: { periodo: { tipo: 'mes_ate_hoje' }, comparar: 'periodo_anterior' } });
+    await escolherNoMenu('relatorio-periodo', 'Mês passado');
+    await waitFor(() => expect(servidor.pedidos.at(-1)).toMatchObject({ id, ajustes: { periodo: { tipo: 'mes_anterior' } } }));
+    await aba('Montar');
+    expect(screen.getByTestId('relatorio-nome')).toHaveValue('Rascunho novo');
+    await digitar(screen.getByTestId('relatorio-nome'), 'Mais novo');
+    await aba('Ver');
+    expect(screen.queryByText(/Este é o que todos abrem/)).toBeNull();
+    await waitFor(() => expect(servidor.pedidos.at(-1)).toMatchObject({ id: null, documento: { nome: 'Mais novo' } }));
+  });
+  it('quem não vê uma coluna ou um indicador abre o relatório sem eles', async () => {
+    const documento = documentoPronto('combustivel');
+    documento.indicadores = [...documento.indicadores, 'coisa.que_nao_ve'];
+    servidor.meus.set('meu_1', { id: 'meu_1', documento });
+    await abrirTela('/makstudio?parte=relatorios&relatorio=g%3Ameu_1');
+    await screen.findByText('TRATOR TP-02');
+    expect(screen.getByText(/^1 coluna não aparece/)).toBeInTheDocument();
+    await aba('Montar');
+    expect(screen.getByTestId('relatorio-problemas')).toBeInTheDocument();
+  });
+});
+
 describe('montar', () => {
   it('em branco: escolher os dados já dá um relatório; juntar por máquina e pôr a parte do total', async () => {
     await abrirTela();

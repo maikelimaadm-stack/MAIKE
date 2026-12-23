@@ -183,5 +183,6 @@
   "usarUmPronto": "Usar uno listo",
   "useAPlanilha": "Descargue la planilla, que lleva todas, o elija un período menor.",
   "valor": "Valor",
+  "vendoODeTodos": "Este es el que todos abren. El borrador ya cambió y está en Armar; publícalo para que valga para todos.",
   "voltarNota": "El borrador pasa a ser el de la versión {{numero}}. Lo que todos abren no cambia hasta que usted publique."
 }

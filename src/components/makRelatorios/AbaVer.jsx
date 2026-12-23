@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import ImpressaoCadastroBase1 from "@/components/cadastro/base1/ImpressaoCadastroBase1";
 import { Botao, Nota } from "@/components/makStudio/PecasDoStudio";
 import { CartoesDeIndicadores, PilulaDeComparacao, PilulaDePeriodo } from "./PecasDoRelatorio";
@@ -8,23 +8,34 @@ import { CHAVE_DOS_RELATORIOS, semInternet } from "./useMesaDoRelatorio";
 import { daParaComparar, opcoesDeOrdem } from "@/domain/makRelatorios/editor";
 import { periodoNaTela } from "@/domain/makRelatorios/palavras";
 import { colunasNaTela } from "@/domain/makRelatorios/valores";
-import { LINHAS_PARA_IMPRIMIR, baixarRelatorio, fraseDaRecusa, gerarParaImprimir, gerarRelatorio } from "@/services/makRelatoriosService";
+import { LINHAS_PARA_IMPRIMIR, baixarRelatorio, fraseDaRecusa, gerarParaImprimir, gerarRelatorio, listarRelatorios } from "@/services/makRelatoriosService";
 import { baixarArquivo } from "@/lib/baixarArquivo";
 import { avisar } from "@/lib/maikeConfirmar";
 import { diaNaTela, numeroNaTela } from "@/lib/regional/formato";
 import { t } from "@/lib/i18n";
+import { conferirRelatorio, paraQuemAbre } from "../../../compartilhado/plataforma/relatorios/index.js";
 
 const faixaDeDias = (/** @type {{ de: string, ate: string }} */ p) => (p.de === p.ate ? diaNaTela(p.de) : t("reports.deAte", "{{de}} a {{ate}}", { de: diaNaTela(p.de), ate: diaNaTela(p.ate) }));
 /** Os dias que entraram, e com quais se compara. @param {any} r */
 const diasDoRelatorio = (r) => (!r.periodo ? "" : r.comparacao ? t("reports.periodoComOutro", "{{periodo}}, com {{outro}}", { periodo: faixaDeDias(r.periodo), outro: faixaDeDias(r.comparacao) }) : faixaDeDias(r.periodo));
 const nomeDoArquivo = (/** @type {string} */ nome) => nome.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "relatorio";
 
+/** Abre para ela? O que ela não vê sai das colunas e dos indicadores, como o servidor faz; a falta de outra coisa impede. @param {any} doc @param {any} existe */
+const abreParaEla = (doc, existe) => { const { ok, guardavel } = conferirRelatorio(doc, { existe }); return ok || (guardavel && conferirRelatorio(paraQuemAbre(doc, existe).doc, { existe }).ok); };
+
 /**
  * O relatório que está na tela, para ver, baixar e imprimir. Trocar o período ou a ordem aqui não muda o que está guardado.
  * @param {{ mesa: import("./useMesaDoRelatorio").MesaDoRelatorio, empresaId: string }} p
  */
 export function useVerRelatorio({ mesa, empresaId }) {
-  const { doc, existe, problemas } = mesa;
+  const { existe, problemas } = mesa;
+  const { definicao = null, publicacao = null, versoes = [] } = mesa.gravado ?? {};
+  const valendo = definicao?.situacao === "publicado" ? definicao.versao_real : null;
+  // O rascunho já é outro, ou a versão mais nova ainda está em teste: Ver mostra o que vale para todos, e o rascunho fica em Montar.
+  const deTodos = valendo !== null && !mesa.pendente && (!publicacao?.igual || versoes.some((v) => v.numero > valendo));
+  const lista = useQuery({ queryKey: [CHAVE_DOS_RELATORIOS, "linhas", empresaId], queryFn: () => listarRelatorios(empresaId), enabled: deTodos });
+  const publicado = deTodos ? lista.data?.find((l) => l.id === mesa.chave) ?? null : null;
+  const doc = publicado ? { ...mesa.doc, nome: publicado.nome, periodo: publicado.periodo, comparar: publicado.comparar } : mesa.doc;
   const [escolhido, setEscolhido] = useState(/** @type {{ de: string, periodo?: any, comparar?: string|null, ordem?: any }} */ ({ de: "" }));
   const [saindo, setSaindo] = useState(/** @type {null|"csv"|"xlsx"|"imprimir"} */ (null));
   const [folha, setFolha] = useState(/** @type {any} */ (null));
@@ -33,10 +44,10 @@ export function useVerRelatorio({ mesa, empresaId }) {
   const { periodo = doc.periodo, comparar = doc.comparar, ordem = null } = escolhido.de === base ? escolhido : {};
   const mudar = (/** @type {any} */ o) => setEscolhido({ periodo, comparar, ordem, ...o, de: base });
   const documento = ordem ? { ...doc, ordenar: [ordem] } : doc;
-  const pedido = { documento, ...(doc.periodo ? { ajustes: { periodo, comparar } } : {}) };
-  const pronto = !problemas.length;
+  const pedido = { ...(deTodos ? { id: definicao.id } : { documento }), ...(doc.periodo ? { ajustes: { periodo, comparar } } : {}) };
+  const pronto = deTodos || !problemas.length || abreParaEla(doc, existe);
   const consulta = useInfiniteQuery({
-    queryKey: [CHAVE_DOS_RELATORIOS, "ver", empresaId, JSON.stringify(pedido)], enabled: pronto, initialPageParam: 1, retry: false, staleTime: 60_000, refetchOnWindowFocus: false,
+    queryKey: [CHAVE_DOS_RELATORIOS, "ver", empresaId, JSON.stringify(pedido)], enabled: pronto && (!deTodos || lista.isFetched), initialPageParam: 1, retry: false, staleTime: 60_000, refetchOnWindowFocus: false,
     queryFn: ({ pageParam }) => gerarRelatorio(empresaId, pedido, { pagina: pageParam }), getNextPageParam: (/** @type {any} */ u) => (u.pagina < u.paginas ? u.pagina + 1 : undefined),
   });
   const primeira = consulta.data?.pages[0] ?? null;
@@ -63,9 +74,9 @@ export function useVerRelatorio({ mesa, empresaId }) {
   const impressao = folha ? <Folha nome={doc.nome} {...folha} onFim={fim} /> : null;
   const semDependentes = !doc.colunas.some((/** @type {any} */ c) => c.anterior !== undefined || c.variacao !== undefined);
   return {
-    pronto, periodo, comparar, ordem: ordem ?? doc.ordenar[0] ?? null, mudar, consulta, resultado, saindo, levar, impressao, semDependentes,
-    podeComparar: daParaComparar(doc, existe) && (Boolean(doc.comparar) || doc.indicadores.length > 0),
-    ordenaveis: doc.subtotais ? [] : opcoesDeOrdem(doc, existe).map((o) => o.value),
+    pronto, deTodos, comPeriodo: Boolean(doc.periodo), periodo, comparar, ordem: deTodos ? null : ordem ?? doc.ordenar[0] ?? null, mudar, consulta, resultado, saindo, levar, impressao, semDependentes: !deTodos && semDependentes,
+    podeComparar: deTodos ? Boolean(doc.comparar) : daParaComparar(doc, existe) && (Boolean(doc.comparar) || doc.indicadores.length > 0),
+    ordenaveis: deTodos || doc.subtotais ? [] : opcoesDeOrdem(doc, existe).map((o) => o.value),
   };
 }
 /** @typedef {ReturnType<typeof useVerRelatorio>} OQueSeVe */
@@ -91,7 +102,8 @@ export default function AbaVer({ mesa, ver }) {
   const faltam = resultado ? resultado.linhas_no_total - resultado.linhas.length : 0;
   return (
     <div className="mk-rel__ver">
-      {mesa.doc.periodo ? (
+      {ver.deTodos ? <Nota>{t("reports.vendoODeTodos", "Este é o que todos abrem. O rascunho já mudou e está em Montar; publique para valer para todos.")}</Nota> : null}
+      {ver.comPeriodo ? (
         <div className="mk-rel__pilulas">
           <PilulaDePeriodo periodo={ver.periodo} onChange={(periodo) => ver.mudar({ periodo })} />
           {ver.podeComparar ? <PilulaDeComparacao comparar={ver.comparar} podeNao={ver.semDependentes} onChange={(comparar) => ver.mudar({ comparar })} /> : null}

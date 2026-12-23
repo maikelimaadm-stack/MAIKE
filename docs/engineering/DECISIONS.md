@@ -17075,6 +17075,8 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 8. **Quem decide a cor da variação é o sentido do indicador**: gasto que sobe fica vermelho, área trabalhada que sobe fica verde; sem sentido definido, fica neutro.
 9. **No iPhone e no celular**, etapas em listas agrupadas e linhas em cartões de duas alturas; no computador, a tabela de sempre.
 10. **O limite do total de JavaScript sobe de 2.700 para 2.840 KB** (medido: 2.708, com a folga de 5% de sempre). As telas são baixadas só quando alguém abre a parte; o que entra antes da primeira tela não mudou (375 de 383).
+11. **Ver é o que todos abrem.** Quando o rascunho de um relatório publicado já é outro, Ver, baixar e imprimir usam a versão que vale para todos, e a tela diz isso; o rascunho fica em Montar.
+12. **Quem não vê uma coluna abre o relatório sem ela.** A tela tira o que a pessoa não vê com a mesma regra do servidor antes de dizer que falta alguma coisa.
 
 Sem migração.
 

@@ -183,5 +183,6 @@
   "usarUmPronto": "Use a ready-made one",
   "useAPlanilha": "Download the spreadsheet, which has all of them, or choose a shorter period.",
   "valor": "Amount",
+  "vendoODeTodos": "This is what everyone opens. The draft has already changed and is in Build; publish it to make it count for everyone.",
   "voltarNota": "The draft becomes the one from version {{numero}}. What everyone opens doesn't change until you publish."
 }

@@ -183,5 +183,6 @@
   "usarUmPronto": "Usar um pronto",
   "useAPlanilha": "Baixe a planilha, que leva todas, ou escolha um período menor.",
   "valor": "Valor",
+  "vendoODeTodos": "Este é o que todos abrem. O rascunho já mudou e está em Montar; publique para valer para todos.",
   "voltarNota": "O rascunho passa a ser o da versão {{numero}}. O que todos abrem não muda até você publicar."
 }

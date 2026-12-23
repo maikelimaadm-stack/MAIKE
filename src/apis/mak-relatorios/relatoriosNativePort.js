@@ -12,7 +12,7 @@ const TEMPO_DO_RELATORIO_MS = 60_000;
 const pedir = (caminho, operation, opcoes = {}) =>
   nativeRequest(caminho, { ...opcoes, autenticado: true, somenteRede: true }, { operation, resource: RESOURCE }).catch((e) => { throw comMotivo(e); });
 const de = (/** @type {string} */ id) => `/${encodeURIComponent(id)}`;
-/** @typedef {{ empresa_id: string, documento: any, ajustes?: { periodo?: any, comparar?: string|null } }} QualRelatorio */
+/** @typedef {{ empresa_id: string, documento?: any, id?: string, ajustes?: { periodo?: any, comparar?: string|null } }} QualRelatorio */
 
 export const relatoriosDoStudio = Object.freeze({
   /** @param {string} empresaId @returns {Promise<{ publicados: any[], meus: any[], montados: any[] }>} */

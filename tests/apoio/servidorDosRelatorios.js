@@ -7,7 +7,7 @@ import { CATALOGO_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/maik
 import { TIPOS_DO_STUDIO, criarCicloDeDefinicoes } from '../../compartilhado/makStudio/definicoes.js';
 import { RecusaDoStudio, criarArmazemEmMemoria, criarServicoDeDefinicoes } from '../../compartilhado/makStudio/servico/index.js';
 import { ErroPlataforma } from '../../compartilhado/plataforma/index.js';
-import { TIPO_DE_DEFINICAO_RELATORIO, conferirRelatorio, montarRelatorio } from '../../compartilhado/plataforma/relatorios/index.js';
+import { TIPO_DE_DEFINICAO_RELATORIO, conferirRelatorio, montarRelatorio, paraQuemAbre } from '../../compartilhado/plataforma/relatorios/index.js';
 import EXISTE from './montadorDasAutomacoes.js';
 
 const HTTP = { invalido: [400, 'REQUEST_VALIDATION_FAILED'], proibido: [403, 'ACAO_NAO_PERMITIDA'], nao_encontrado: [404, 'PLATAFORMA_NAO_ENCONTRADO'], conflito: [409, 'PLATAFORMA_CONFLITO'] };
@@ -51,23 +51,27 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
     const comPeriodo = existe.indicadores[id]?.com_periodo !== false;
     return { id, nome: existe.indicadores[id]?.nome ?? id, situacao: valor === null ? 'SEM_VALOR' : 'OK', valor, casas, unidade, moeda, periodo: comPeriodo ? PERIODO : null, comparacao: comparar && comPeriodo ? { periodo: ANTERIOR, valor: antes, variacao_percentual: variacao } : null, avisos: [] };
   };
-  const gerar = (/** @type {any} */ { documento, ajustes = {}, pagina = 1, por_pagina = 100 }) => {
-    pedidos.push({ documento, ajustes, pagina, por_pagina });
-    const doc = { ...documento, ...('periodo' in ajustes ? { periodo: ajustes.periodo } : {}), ...('comparar' in ajustes ? { comparar: ajustes.comparar } : {}) };
+  /** O que vale para todos, por definição. @type {Map<string, any>} */ const valendo = new Map();
+  const publicar = async (/** @type {string} */ id, /** @type {any} */ c) => { if (c.para === 'todos') valendo.set(id, structuredClone((await defs.abrir(EU, id)).definicao.rascunho)); return defs.publicar(EU, { ...c, id }); };
+  const gerar = (/** @type {any} */ { id = null, documento = valendo.get(id), ajustes = {}, pagina = 1, por_pagina = 100 }) => {
+    pedidos.push({ id, documento, ajustes, pagina, por_pagina });
+    const inteiro = { ...documento, ...('periodo' in ajustes ? { periodo: ajustes.periodo } : {}), ...('comparar' in ajustes ? { comparar: ajustes.comparar } : {}) };
+    const primeira = conferirRelatorio(inteiro, { existe });
+    const { doc, escondidas } = primeira.ok || !primeira.guardavel ? { doc: inteiro, escondidas: 0 } : paraQuemAbre(inteiro, existe);
     const r = conferirRelatorio(doc, { existe });
     if (!r.ok) recusar(r.problemas[0].mensagem);
     const de = LINHAS[doc.fonte];
     const linhas = de?.agora() ?? [];
     const pronto = montarRelatorio(doc, { linhas, anteriores: doc.comparar ? de?.antes?.() ?? [] : null }, { existe, hoje: agora.slice(0, 10) });
     return {
-      id: null, versao: null, nome: doc.nome, descricao: doc.descricao, dados: existe.fontes[doc.fonte].nome, registros: linhas.length, escondidas: 0, hoje: agora.slice(0, 10), moeda: 'BRL', periodo: doc.periodo ? PERIODO : null, comparacao: doc.comparar ? ANTERIOR : null,
+      id: null, versao: null, nome: doc.nome, descricao: doc.descricao, dados: existe.fontes[doc.fonte].nome, registros: linhas.length, escondidas, hoje: agora.slice(0, 10), moeda: 'BRL', periodo: doc.periodo ? PERIODO : null, comparacao: doc.comparar ? ANTERIOR : null,
       indicadores: doc.indicadores.map((/** @type {string} */ id) => indicador(id, doc.comparar)), ...pronto, linhas: pronto.linhas.slice((pagina - 1) * por_pagina, pagina * por_pagina), pagina, por_pagina, linhas_no_total: pronto.linhas.length, paginas: Math.max(1, Math.ceil(pronto.linhas.length / por_pagina)),
     };
   };
   const listar = async () => {
     const montados = [];
     for (const d of await defs.listar(EU)) if (d.situacao !== 'arquivado') montados.push({ id: d.id, situacao: d.situacao, versao: d.versao, versao_teste: d.versao_teste, versao_real: d.versao_real, alterado_em: agora, ...cartao((await defs.abrir(EU, d.id)).definicao.rascunho) });
-    return { publicados: montados.filter((d) => d.situacao === 'publicado' && d.versao_real !== null).map((d) => ({ ...d, ambiente: 'real', versao: d.versao_real })), meus: [...meus.values()].map((m) => ({ id: m.id, alterado_em: agora, ...cartao(m.documento) })), montados };
+    return { publicados: montados.filter((d) => d.situacao === 'publicado' && d.versao_real !== null).map((d) => ({ ...d, ...cartao(valendo.get(d.id)), ambiente: 'real', versao: d.versao_real })), meus: [...meus.values()].map((m) => ({ id: m.id, alterado_em: agora, ...cartao(m.documento) })), montados };
   };
   const guardar = async (/** @type {string|null} */ id, /** @type {any} */ documento) => {
     if ([...meus.values()].some((m) => m.id !== id && m.documento.nome === documento.nome)) throw new RecusaDoStudio('nome_repetido', `você já tem um relatório chamado "${documento.nome}"`, {}, 'conflito');
@@ -91,7 +95,7 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
     ['GET', /^\/studio\/definicoes\/(rel_[^/]+)$/, (id) => defs.abrir(EU, id)],
     ['POST', /^\/studio\/definicoes$/, (_id, c) => defs.criar(EU, c)],
     ['PUT', /^\/studio\/definicoes\/(rel_[^/]+)\/rascunho$/, (id, c) => defs.trocarRascunho(EU, { ...c, id })],
-    ['POST', /^\/studio\/definicoes\/(rel_[^/]+)\/publicar$/, (id, c) => defs.publicar(EU, { ...c, id })],
+    ['POST', /^\/studio\/definicoes\/(rel_[^/]+)\/publicar$/, publicar],
     ['PUT', /^\/studio\/definicoes\/(rel_[^/]+)\/situacao$/, (id, c) => defs.mudarSituacao(EU, { ...c, id })],
   ];
   /** @param {{ method: string, path: string, body?: any, query?: any, url?: string }} req `path` sem `/api/native` @returns {Promise<{ status: number, body: any }|null>} */
@@ -114,7 +118,7 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
   const semear = async (documento, onde = 'rascunho') => {
     if (onde === 'so_eu') return `g:${(await guardar(null, documento)).id}`;
     const { definicao: { id } } = /** @type {any} */ (await defs.criar(EU, { operation_id: `semente-${(n += 1)}`, documento }));
-    for (const para of onde === 'todos' ? ['teste', 'todos'] : []) await defs.publicar(EU, /** @type {any} */ ({ operation_id: `semente-${(n += 1)}`, id, versao: (await defs.abrir(EU, id)).definicao.versao, para }));
+    for (const para of onde === 'todos' ? ['teste', 'todos'] : []) await publicar(id, { operation_id: `semente-${(n += 1)}`, versao: (await defs.abrir(EU, id)).definicao.versao, para });
     return `d:${id}`;
   };
   return { responder, semear, gravacoes, pedidos, meus, defs, EU, existe };
