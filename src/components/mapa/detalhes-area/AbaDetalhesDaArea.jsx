@@ -24,11 +24,12 @@ const ha2 = (v) => {
   return Number.isFinite(n) && n > 0 ? numeroNaTela(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "";
 };
 
-/** Pasto, talhão ou infraestrutura, pelo uso da área. @param {any} area */
+/** Pasto, talhão, infraestrutura ou o próprio uso (reserva, APP), pelo uso da área. @param {any} area */
 export const tipoDaAreaTexto = (area) => {
   const uso = texto(area?.tipo_cultura).toLowerCase();
   if (uso === "infraestrutura") return mostrarGravado(texto(area?.tipo_infraestrutura || area?.tipo_pastagem)) || t("maps.infraestrutura", "Infraestrutura");
   if (uso === "agricultura") return t("maps.talhao", "Talhão");
+  if (uso && uso !== "pastagem") return mostrarGravado(texto(area?.tipo_cultura));
   return t("maps.pasto", "Pasto");
 };
 

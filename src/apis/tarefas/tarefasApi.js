@@ -22,6 +22,7 @@ import { ApiError, API_ERROR_CODES, getApiErrorMessage, isApiError } from '../_c
 import { enviarOuGuardar } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import { TIPO_ACAO_TAREFA, TIPO_COMENTARIO_TAREFA } from '@/lib/offline/sincronizacao/tiposDeEnvio';
 import { novoIdDoAparelho } from '@/lib/offline/idDoAparelho';
+import { todasAsPaginas } from '@/lib/todasAsPaginas';
 import {
   ACOES_TAREFA,
   STATUS_TAREFA,
@@ -326,8 +327,7 @@ export const trocarProdutosPrevistosProcessoArea = async (id, etapaId, produtos)
 export const listarOpcoesProdutosProcesso = async (empresaId) => {
   const contexto = ctx('opcoesProdutosProcessoArea');
   assertArgument(isId(empresaId), 'empresaId', contexto);
-  const r = /** @type {any} */ (await runProviderCall(() => processoAreaPort.opcoesProdutos(empresaId), { ...contexto, details: { empresaId } }));
-  return Array.isArray(r?.itens) ? r.itens : [];
+  return todasAsPaginas((cursor) => runProviderCall(() => processoAreaPort.opcoesProdutos(empresaId, cursor), { ...contexto, details: { empresaId } }));
 };
 
 // ── ATIVIDADES-E2: máquinas, implementos e funcionários da fazenda; a leitura da máquina na data. ──
@@ -339,19 +339,7 @@ export const listarOpcoesRecursosProcesso = async (lista, empresaId) => {
   const contexto = ctx('opcoesRecursosProcessoArea');
   assertArgument(['maquinas', 'implementos', 'funcionarios', 'centros-custo'].includes(lista), 'lista', contexto);
   assertArgument(isId(empresaId), 'empresaId', contexto);
-  // As listas da janela filtram só o que chegou: segue o cursor até o fim (até 20 páginas de 100).
-  /** @type {any[]} */
-  const itens = [];
-  /** @type {string|null} */
-  let cursor = null;
-  for (let pagina = 0; pagina < PAGINAS_MAXIMAS_RECURSOS; pagina += 1) {
-    const atual = cursor;
-    const r = /** @type {any} */ (await runProviderCall(() => processoAreaPort.opcoesRecursos(lista, empresaId, atual), { ...contexto, details: { lista, empresaId } }));
-    if (Array.isArray(r?.itens)) itens.push(...r.itens);
-    cursor = r?.has_more && typeof r?.next_cursor === 'string' && r.next_cursor ? r.next_cursor : null;
-    if (!cursor) break;
-  }
-  return itens;
+  return todasAsPaginas((cursor) => runProviderCall(() => processoAreaPort.opcoesRecursos(lista, empresaId, cursor), { ...contexto, details: { lista, empresaId } }), PAGINAS_MAXIMAS_RECURSOS);
 };
 
 /** @param {string} bemId @param {string} data @param {string|null} [apontamentoId] */
@@ -364,8 +352,7 @@ export const lerLeituraMaquinaProcesso = async (bemId, data, apontamentoId = nul
 
 export const listarOpcoesLocaisProcesso = async () => {
   const contexto = ctx('opcoesLocaisProcessoArea');
-  const r = /** @type {any} */ (await runProviderCall(() => processoAreaPort.opcoesLocais(), contexto));
-  return Array.isArray(r?.itens) ? r.itens : [];
+  return todasAsPaginas((cursor) => runProviderCall(() => processoAreaPort.opcoesLocais(cursor), contexto));
 };
 
 /**

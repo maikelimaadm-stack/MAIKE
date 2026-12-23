@@ -327,11 +327,11 @@ export const tarefasDeHoje = (tarefas, empresaId, hoje, estaAtrasada, limite = 4
   return {
     atrasadas: atrasadas.length,
     deHoje: deHoje.length,
-    lista: lista.map((t) => ({
-      id: t.id,
-      titulo: String(t.titulo || t.tipo_tarefa_nome || 'Tarefa'),
-      quando: atrasadas.includes(t) ? 'atrasada' : String(t.hora_prevista || '').slice(0, 5) || 'hoje',
-      atrasada: atrasadas.includes(t),
+    lista: lista.map((tarefa) => ({
+      id: tarefa.id,
+      titulo: String(tarefa.titulo || tarefa.tipo_tarefa_nome || t("activities.tarefa3", "Tarefa")),
+      quando: atrasadas.includes(tarefa) ? t("maps.atrasada", "atrasada") : String(tarefa.hora_prevista || '').slice(0, 5) || t("common.hojeMinusculo", "hoje"),
+      atrasada: atrasadas.includes(tarefa),
     })),
   };
 };
@@ -339,17 +339,18 @@ export const tarefasDeHoje = (tarefas, empresaId, hoje, estaAtrasada, limite = 4
 /** "1.248" */
 export const inteiro = (/** @type {number} */ n) => numeroNaTela(Math.round(n));
 
-/** "R$ 37,1 mil" / "R$ 912" / "R$ 1,2 mi" */
-export const reaisCurto = (/** @type {number} */ v) => {
-  if (Math.abs(v) >= 1e6) return comSimbolo(`${numeroNaTela(v / 1e6, { maximumFractionDigits: 1 })} mi`);
-  if (Math.abs(v) >= 1e3) return comSimbolo(`${numeroNaTela(v / 1e3, { maximumFractionDigits: 1 })} mil`);
-  return comSimbolo(numeroNaTela(Math.round(v)));
+/** 86400 → { valor: "R$ 86,4", unidade: "mil" }: no número grande do resumo, a unidade vai pequena ao lado. */
+export const partesDoValor = (/** @type {number} */ v) => {
+  const curto = (/** @type {number} */ n) => comSimbolo(numeroNaTela(n, { maximumFractionDigits: 1 }));
+  if (Math.abs(v) >= 1e6) return { valor: curto(v / 1e6), unidade: t("common.milhoesCurto", "mi") };
+  if (Math.abs(v) >= 1e3) return { valor: curto(v / 1e3), unidade: t("common.milCurto", "mil") };
+  return { valor: comSimbolo(numeroNaTela(Math.round(v))), unidade: '' };
 };
 
-/** "R$ 86,4 mil" → { valor: "R$ 86,4", unidade: "mil" }: no número grande do resumo, a unidade vai pequena ao lado. */
-export const partesDoValor = (/** @type {number} */ v) => {
-  const m = /^(.*\d) (mil|mi)$/.exec(reaisCurto(v));
-  return m ? { valor: m[1], unidade: m[2] } : { valor: reaisCurto(v), unidade: '' };
+/** "R$ 37,1 mil" / "R$ 912" / "R$ 1,2 mi" */
+export const reaisCurto = (/** @type {number} */ v) => {
+  const { valor, unidade } = partesDoValor(v);
+  return unidade ? `${valor} ${unidade}` : valor;
 };
 
 /** "segunda-feira, 21 de dezembro" */

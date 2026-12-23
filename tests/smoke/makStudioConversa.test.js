@@ -32,9 +32,9 @@ describe('o lugar do campo no formulário', () => {
 });
 
 describe('modelos prontos', () => {
-  it('os dois servem no MAIKE sem nenhum problema, e somem onde falta um cadastro que eles citam', () => {
+  it('todos servem no MAIKE sem nenhum problema, e somem onde falta um cadastro que eles citam', () => {
     for (const m of modelos) expect([m.id, S.problemasDoModelo(m, { catalogo })]).toEqual([m.id, []]);
-    expect(S.modelosQueServem(modelos, { catalogo }).map((m) => [m.nome, m.tem.map((t) => t.tipo)])).toEqual([['Saída de madeira', ['modulo', 'aplicativo']], ['Checklist de máquinas', ['modulo', 'aplicativo']]]);
+    expect(S.modelosQueServem(modelos, { catalogo }).map((m) => [m.nome, m.tem.map((t) => t.tipo)])).toEqual(['Saída de madeira', 'Checklist de máquinas', 'Romaneio de carga', 'Ordem de serviço', 'Frete', 'Compra de insumo', 'Visita técnica', 'Ocorrência', 'Controle de pragas', 'Controle de chuva', 'Folga e hora extra'].map((nome) => [nome, ['modulo', 'aplicativo']]));
     expect(S.modelosQueServem(modelos)).toEqual([]);
   });
   it('usar um modelo é copiar: mudar a cópia não mexe nele', () => {
@@ -112,7 +112,7 @@ describe('conversa simulada', () => {
     const inicio = falar(c, ['Crie um checklist de máquinas']);
     const diz = (f) => { const r = c.dizer(inicio.mesa, f); expect(r.mesa.pecas).toBe(inicio.mesa.pecas); return [...r.resposta.nao_da, ...r.resposta.perguntas][0]; };
     expect(diz('Publique para todos')).toMatch(/Publicar é com você/);
-    expect(diz('Adicione um campo de assinatura')).toMatch(/ainda não dá.*usar um campo de responsável/);
+    expect(diz('Adicione um campo de contrato em PDF')).toMatch(/ainda não dá.*fotografar o documento/);
     // Relatório e automação são do MAK IA: a frase sozinha passa adiante, e nunca vira campo.
     for (const f of ['Crie um relatório com esses lançamentos', 'Crie uma automação que avise quando chegar um checklist']) {
       expect(diz(f)).toMatch(/mande essa frase sozinha/);
@@ -132,12 +132,13 @@ describe('conversa simulada', () => {
     for (const f of ['Me crie um controle de lançamento de controle de pragas no meu mapa', 'controle de lançamento de controle de pragas', 'quero lançar controle de pragas', 'cria um controle de pragas pra mim']) {
       const r = c.dizer(c.mesa(), f);
       expect(r.resposta.fora).toBe(false);
-      expect(r.mesa.pecas[0].documento.nome).toBe('Pragas');
+      expect(r.mesa.pecas[0].documento.nome).toBe('Controle de pragas');
       expect(r.resposta.proposta.pecas[0].falta_para_publicar).toEqual([]);
       expect(r.resposta.nao_da.some((x) => /mapa/.test(x))).toBe(/mapa/.test(f));
     }
-    const x = falar(c, ['Quero um controle de pragas', 'data, responsável, pasto, praga e foto']);
-    expect(rotulos(x)).toEqual(['Data', 'Responsável', 'Observações', 'Pasto', 'Praga', 'Foto']);
+    const x = falar(c, ['Quero um controle de formigueiros', 'data, responsável, pasto, tamanho e foto']);
+    expect(modulo(x).nome).toBe('Formigueiros');
+    expect(rotulos(x)).toEqual(['Data', 'Responsável', 'Observações', 'Pasto', 'Tamanho', 'Foto']);
     expect(x.respostas[1].nao_da).toEqual([]);
     // O que é lançamento de verdade não vira módulo: segue para o MAK IA.
     expect(c.dizer(c.mesa(), 'quero lançar 50 litros de diesel').resposta.fora).toBe(true);

@@ -158,7 +158,7 @@ export const criarArmazemDosRegistros = (tx, cliente_id, { sql, juntar, novoId }
       const onde = e(condicoes(f));
       const [{ quantos }] = await tx.$queryRaw(sql`SELECT count(*)::int AS quantos FROM "RegistroStudio" r WHERE ${onde}`);
       const somas = totais.length ? await tx.$queryRaw(sql`SELECT o."campo_id", trim_scale(sum(o."numero"))::text AS soma FROM "RegistroStudioIndice" o JOIN "RegistroStudio" r ON r."cliente_id" = o."cliente_id" AND r."id" = o."registro_id"
-        WHERE ${escopo(O, f)} AND o."campo_id" IN (${juntar(totais)}) AND o."numero" IS NOT NULL AND ${onde} GROUP BY o."campo_id"`) : [];
+        WHERE ${escopo(O, f)} AND o."campo_id" IN (${juntar(totais)}) AND o."numero" IS NOT NULL AND r."situacao" <> 'cancelado' AND ${onde} GROUP BY o."campo_id"`) : [];
       return { quantidade: quantos, totais: Object.fromEntries(totais.map((/** @type {string} */ id) => [id, somas.find((/** @type {any} */ s) => s.campo_id === id)?.soma ?? '0'])) };
     },
 
@@ -193,6 +193,22 @@ export const criarArmazemDosRegistros = (tx, cliente_id, { sql, juntar, novoId }
       .map((/** @type {any} */ x) => ({ chave: x.chave, registro_id: x.registro_id, integracao_id: x.integracao_id, tipo: x.tipo, modo: x.modo, estado: x.estado, pedido: x.pedido, criado_em: iso(x.criado_em) })),
     criarEfeito: async (/** @type {any} */ x) => { await tx.registroStudioEfeito.createMany({ data: [{ ...x, id: novoId(), cliente_id, criado_em: new Date(x.criado_em) }], skipDuplicates: true }); },
     desfazerEfeito: async (/** @type {string} */ chave) => { await tx.registroStudioEfeito.updateMany({ where: { cliente_id, chave }, data: { estado: 'desfeito' } }); },
+
+    /** O que a trilha do sistema guarda deste registro, do mais novo para o mais antigo. */
+    trilhaDoRegistro: async (/** @type {string} */ id, /** @type {{ entidade: string, cursor: string|null, limite: number }} */ { entidade, cursor, limite }) => {
+      const aqui = lerPosicao(cursor);
+      const antes = aqui && { createdAt: instante(aqui[0]), id: String(aqui[1]) };
+      const achadas = await tx.auditLog.findMany({
+        where: { cliente_id, entidade, entidade_id: id, ...(antes ? { OR: [{ createdAt: { lt: antes.createdAt } }, { createdAt: antes.createdAt, id: { lt: antes.id } }] } : {}) },
+        select: { id: true, acao: true, createdAt: true, dados_anteriores: true, dados_novos: true, usuario: { select: { nome: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limite + 1,
+      });
+      const pagina = achadas.slice(0, limite);
+      const ultima = pagina[pagina.length - 1];
+      return {
+        linhas: pagina.map((/** @type {any} */ l) => ({ id: l.id, acao: l.acao, quem: l.usuario?.nome ?? null, em: iso(l.createdAt), antes: l.dados_anteriores, depois: l.dados_novos })),
+        proximo: achadas.length > limite ? guardarPosicao([iso(ultima.createdAt), ultima.id]) : null,
+      };
+    },
 
     donoDoArquivo: async (/** @type {string} */ id) => (await tx.registroStudioArquivo.findFirst({ where: { cliente_id, id }, select: { registro_id: true } }))?.registro_id ?? null,
     lerArquivo: async (/** @type {string} */ id) => {

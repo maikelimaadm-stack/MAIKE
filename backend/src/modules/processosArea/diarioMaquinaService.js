@@ -92,11 +92,18 @@ const decimalOuNulo = (v) => (informado(v) ? new Dec(String(v)) : null);
 /** Decimal do banco em texto com as casas da coluna, ou nulo. @param {any} v @param {number} [casas] */
 const textoDecimal = (v, casas = CASAS_4) => (v === null || v === undefined ? null : new Dec(v.toString()).toFixed(casas));
 
+const MINUTOS_DO_DIA = 24 * 60;
 /** `HH:MM` → minutos do dia. @param {string} h */
 const minutos = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
 
-/** As horas entre duas horas do mesmo dia, em texto com 4 casas. @param {string} inicio @param {string} fim */
-export const horasEntre = (inicio, fim) => new Dec(minutos(fim) - minutos(inicio)).dividedBy(60).toFixed(CASAS_4);
+/**
+ * As horas do deslocamento, em texto com 4 casas. Chegada antes da saída é a do dia seguinte (passou da meia-noite), a
+ * mesma conta da tela. @param {string} inicio @param {string} fim
+ */
+export const horasEntre = (inicio, fim) => {
+  const diferenca = minutos(fim) - minutos(inicio);
+  return new Dec(diferenca < 0 ? diferenca + MINUTOS_DO_DIA : diferenca).dividedBy(60).toFixed(CASAS_4);
+};
 
 /** O registro do diário (ou a máquina do serviço) de outro tenant ou inexistente é "não encontrado" (sem oráculo). */
 const diarioNaoEncontrado = () =>
@@ -257,7 +264,8 @@ export const conferirCorpo = (e) => {
       throw maquinaServicoInvalido('campo_do_dia_em_insumos', `os insumos são só os produtos: o campo ${campoDoDia} vai no registro do dia`, { field: campoDoDia, tipo });
     }
   }
-  if (informado(e.hora_inicio) && informado(e.hora_fim) && e.hora_fim < e.hora_inicio) {
+  // O deslocamento pode passar da meia-noite; os outros registros são de um dia só.
+  if (tipo !== 'deslocamento' && informado(e.hora_inicio) && informado(e.hora_fim) && e.hora_fim < e.hora_inicio) {
     throw maquinaServicoInvalido('hora_fim_antes_inicio', 'a hora de fim não pode ser antes da hora de início', { field: 'hora_fim' });
   }
   const hi = decimalOuNulo(e.horimetro_inicial);
@@ -602,6 +610,12 @@ export const lancarDiario = async (contexto, entrada, restauracao = null) => {
   return r.body;
 };
 
+/** A chegada pedida é a que já está gravada? @param {any} d @param {any} entrada */
+const mesmaChegada = (d, entrada) => {
+  const horaFim = informado(entrada.hora_fim) ? String(entrada.hora_fim) : null;
+  return horaFim === (d.hora_fim ?? null) && textoDecimal(decimalOuNulo(entrada.horimetro_final)) === textoDecimal(d.horimetro_final);
+};
+
 /**
  * Fechar o deslocamento aberto: grava a hora de fim (e as horas, se ainda nulas) e/ou a leitura final do medidor.
  * D-PROD-643: bem com medidor fecha pela leitura de chegada (a hora fica opcional); sem medidor, pela hora. Outro tipo
@@ -623,6 +637,8 @@ export const fecharDeslocamento = async (contexto, diarioId, entrada) => {
     if (!d || (await diarioExcluido(tx, cli, d.id))) throw diarioNaoEncontrado();
     if (d.tipo !== 'deslocamento') throw maquinaServicoInvalido('nao_e_deslocamento', 'só o deslocamento aberto recebe a chegada', { field: 'hora_fim', tipo: d.tipo });
     if (d.hora_fim || d.horimetro_final !== null) {
+      // A resposta se perdeu e a pessoa tocou de novo: a mesma chegada já está gravada, nada muda.
+      if (mesmaChegada(d, entrada)) return comoDiarioPublico(await buscarDiario(tx, cli, d.id));
       throw maquinaServicoInvalido('deslocamento_ja_fechado', 'o deslocamento já foi fechado', { field: 'hora_fim', hora_fim: d.hora_fim });
     }
     const horaFim = informado(entrada.hora_fim) ? String(entrada.hora_fim) : null;
@@ -632,9 +648,6 @@ export const fecharDeslocamento = async (contexto, diarioId, entrada) => {
     const comMedidor = ehContador(bem?.medidor_tipo);
     if (comMedidor && !final) throw maquinaServicoInvalido('leitura_chegada_obrigatoria', 'o deslocamento fecha com a leitura do medidor na chegada', { field: 'horimetro_final' });
     if (!comMedidor && !horaFim) throw maquinaServicoInvalido('hora_fim_obrigatoria', 'o deslocamento fecha com a hora de chegada', { field: 'hora_fim' });
-    if (horaFim && d.hora_inicio && horaFim < d.hora_inicio) {
-      throw maquinaServicoInvalido('hora_fim_antes_inicio', 'a hora de fim não pode ser antes da hora de início', { field: 'hora_fim', hora_inicio: d.hora_inicio });
-    }
     const inicial = d.horimetro_inicial === null ? null : new Dec(d.horimetro_inicial.toString());
     if (final && inicial && final.lt(inicial)) {
       throw maquinaServicoInvalido('horimetro_final_menor', 'a leitura da chegada não pode ser menor que a da saída', { field: 'horimetro_final' });

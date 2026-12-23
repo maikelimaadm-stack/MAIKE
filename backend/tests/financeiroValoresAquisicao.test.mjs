@@ -89,6 +89,28 @@ describe('V1 — cenários do proprietário (rascunho → prévia → confirmaç
     assert.deepEqual([op.desconto_tipo, op.acrescimo_tipo, q4(op.valor_desconto_geral), q4(op.valor_despesas_documento)], ['VALOR', 'VALOR', '0.0000', '0.0000']);
   });
 
+  test('D-PROD-828: o total digitado da linha vale ao centavo, na conta, nos títulos e no estoque; total que não vem do unitário é recusado', async () => {
+    const s = await montarTenant(app);
+    const e = s.e1;
+    const p1 = await novoProduto(s, e);
+    const corpo = (valor_total) => {
+      const d = doc(e, s.local, [item(p1, '100000', '0.777778')], { total: '77777.77' });
+      d.itens[0].valor_total = valor_total;
+      return d;
+    };
+    // 100.000 × 0,777778 = 77.777,80: sem o total, a nota de 77.777,77 não fecha.
+    const d = await A.criar(s.token, corpo('77777.77'));
+    assert.deepEqual([d.valor_total, d.itens[0].valor_total, d.itens[0].valor_unitario], ['77777.77', '77777.77', '0.777778']);
+    const c = await A.confirmar(s.token, d, e.id);
+    assert.deepEqual([c.valor_total, c.titulos.map((t) => t.valor), c.itens[0].valor_total], ['77777.77', ['77777.77'], '77777.77']);
+    assert.equal((await efeitos(c))[0].mov_valor, '77777.7700');
+    const errado = corpo('77000.00');
+    errado.parcelas[0].valor = '77000.00';
+    errado.rateios[0].valor = '77000.00';
+    const r = await app.inject({ method: 'POST', url: '/operacoes-financeiras', headers: { authorization: `Bearer ${s.token}` }, payload: { ...errado, operation_id: opId() } });
+    assert.deepEqual([r.statusCode, r.json().details?.reason ?? r.json().reason], [422, 'total_do_item_nao_confere'], r.body);
+  });
+
   test('(02) desconto de 10% na linha: líquido 1.800,00, custo 18,00/kg; o informado volta no mesmo formato', async () => {
     const s = await montarTenant(app);
     const e = s.e1;

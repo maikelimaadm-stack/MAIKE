@@ -24,6 +24,7 @@ import { listEmpresas } from "@/services/empresaService";
 import { detalharAbastecimento, listarAbastecimentosPagina, listarOpcoesAbastecimento } from "@/services/abastecimentoService";
 import { excluirDoAparelho, soNoAparelho } from "@/services/lancamentosNoAparelhoService";
 import { t, tn } from "@/lib/i18n";
+import AreaPermissaoExplicita from "@/components/common/PermissaoExplicita";
 
 /** D-PROD-771: abastecimento não se exclui (sem a ação Vínculos), mas a janela Vínculos dos outros registros o abre aqui. */
 const ABERTO_PELOS_VINCULOS = Object.freeze(["AbastecimentoBem"]);
@@ -346,7 +347,7 @@ export default function AbastecimentosTela() {
     // Os botões seguem a regra EXATA do servidor (novo|salvar, cancelar):
     // a heurística de texto do Layout não se aplica ("Confirmar
     // abastecimento" não exige `salvar`).
-    <div data-permissao-explicita="" className="contents">
+    <AreaPermissaoExplicita>
       <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
         permissaoExplicita
@@ -404,7 +405,7 @@ export default function AbastecimentosTela() {
 
       <PainelConsumoBem aberto={Boolean(consumoBem)} empresaId={empresaId} bem={consumoBem} onFechar={() => setConsumoBem(null)} />
       </FiltrosDaTelaContext.Provider>
-    </div>
+    </AreaPermissaoExplicita>
   );
 }
 

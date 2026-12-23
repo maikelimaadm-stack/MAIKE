@@ -7,6 +7,7 @@ import { useVoltar } from "@/lib/app/botaoVoltar";
 import { campoEmFoco, escolherDetente, useAbrirGrandeAoFocar } from "@/components/common/folhaDetentes";
 import { CONSULTA_DO_CELULAR } from "@/lib/base1/modeloMobile";
 import { t } from "@/lib/i18n";
+import { usePermissaoExplicita } from "@/components/common/PermissaoExplicita";
 
 /** Altura média ao abrir (cartão flutuante); a grande vai até perto do topo. */
 const FRACAO_MEDIA = 0.62;
@@ -71,6 +72,7 @@ export const MobileSheetPortalCtx = React.createContext(/** @type {HTMLElement |
  *   className?: string,
  *   role?: string,
  *   initialLarge?: boolean,
+ *   permissaoExplicita?: boolean,
  *   concluir?: boolean,
  * }} props
  */
@@ -88,7 +90,10 @@ export default function MobileSheet({
   role = "dialog",
   initialLarge = false,
   concluir = false,
+  permissaoExplicita = false,
 }) {
+  const marcaHerdada = usePermissaoExplicita();
+  const marcaDaPermissao = permissaoExplicita ? { "data-permissao-explicita": "" } : marcaHerdada;
   const alvoPortal = React.useContext(MobileSheetPortalCtx);
   const [grande, setGrande] = React.useState(initialLarge);
   const [saindo, setSaindo] = React.useState(false);
@@ -373,7 +378,7 @@ export default function MobileSheet({
   if (!open || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className={cn("mk-sheet-root", saindo && "is-leaving")}>
+    <div {...marcaDaPermissao} className={cn("mk-sheet-root", saindo && "is-leaving")}>
       <div className="mk-sheet-scrim" onClick={() => fecharAnimado()} aria-hidden />
       <div
         ref={sheetRef}

@@ -25,7 +25,7 @@ import { CONSULTAS_DE_TELA } from "@/lib/tela/faixas";
  *   areaNome: string,
  *   setorNome: string,
  *   lotesDoPasto: any[],
- *   movimentacoes: any[],
+ *   descansos: any[],
  *   empresaId: string | null,
  *   suplementacao: null | { pontos: any[], eventos: any[], hoje: any },
  *   onAbrirCocho: null | ((ponto: any) => void),

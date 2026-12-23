@@ -9,29 +9,52 @@
 import { ordenarDependencias } from '../plataforma/index.js';
 import { podeEditarCampo, podeVerCampo } from './acesso.js';
 import { ehObjeto, semAcento, iguais, textoEstavel } from './constantes.js';
-import { campoDe, campoIndexado, camposVivos, dependenciasDosCampos } from './definicao.js';
+import { campoDe, campoIndexado, camposVivos, dependenciasDosCampos, etapasDe, ligadasAItens } from './definicao.js';
 import { contaDoCampo, motorDe, unidadeGuardada } from './motor.js';
-import { campoAutomatico, casasDoCampo, lerValor, linhasDoIndice, naEscalaDoCampo, tipoDe, vazio } from './tipos.js';
+import { campoAutomatico, casasDoCampo, contaParaGuardar, lerValor, linhasDoIndice, tipoDe, vazio } from './tipos.js';
 
 /**
  * @typedef {{ campo: string|null, linha?: string, item?: string, codigo: string, mensagem: string }} Falha
  * @typedef {{ grupos?: import('./acesso.js').GruposDaPessoa, anteriores?: Record<string, any>|null,
- *   hoje: string, agora: string, horaAgora?: string, usuario?: { id: string, rotulo: string }|null, copias?: Record<string, any> }} ContextoDoRegistro
+ *   hoje: string, agora: string, fuso?: string|null, usuario?: { id: string, rotulo: string }|null, copias?: Record<string, any>, etapa?: { campo: string, inicial: string }|null }} ContextoDoRegistro
+ *   `etapa`: o campo que guarda a etapa do processo (`prepararRegistro` põe); `fuso`: o da fazenda; sem ele, a hora de agora é a do aparelho
  */
 
+/** "HH:MM" do relógio de parede num fuso. @param {string} instante @param {string|null} [fuso] */
+const horaNoFuso = (instante, fuso) => {
+  const ler = (/** @type {string|undefined} */ timeZone) => new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23', numberingSystem: 'latn' }).format(new Date(instante));
+  try { return ler(fuso || undefined); } catch { return ler(undefined); }
+};
+
+/** O valor sem o nome dos cadastros: renomear o cadastro não é mudar o registro. @param {Record<string, any>} c @param {any} v @returns {any} */
+const semOsNomes = (c, v) => {
+  if (vazio(v)) return null;
+  if (c.tipo === 'vinculo') return Array.isArray(v) ? v.map((x) => x?.id) : v.id;
+  if (c.tipo !== 'subtabela' || !Array.isArray(v)) return v;
+  return v.map((l) => ({ ...l, valores: { ...l?.valores, ...Object.fromEntries((c.campos ?? []).map((/** @type {any} */ f) => [f.id, semOsNomes(f, l?.valores?.[f.id])])) } }));
+};
+/** @param {Record<string, any>} c @param {any} a @param {any} b */
+const mesmoValor = (c, a, b) => iguais(semOsNomes(c, a), semOsNomes(c, b));
 
 /** @param {Record<string, any>} campo @param {ContextoDoRegistro} ctx */
 const padraoDo = (campo, ctx) => {
   if (vazio(campo.padrao)) return null;
+  const eu = ctx.usuario && { id: ctx.usuario.id, rotulo: ctx.usuario.rotulo };
   if (campo.padrao === 'hoje') return ctx.hoje;
-  if (campo.padrao === 'agora') return tipoDe(campo.tipo)?.base === 'hora' ? (ctx.horaAgora ?? null) : ctx.agora;
-  if (campo.padrao === 'usuario_atual') return ctx.usuario ? { id: ctx.usuario.id, rotulo: ctx.usuario.rotulo } : null;
+  if (campo.padrao === 'agora') return tipoDe(campo.tipo)?.base === 'hora' ? horaNoFuso(ctx.agora, ctx.fuso) : ctx.agora;
+  if (campo.padrao === 'usuario_atual') return eu ? (campo.multiplo === true ? [eu] : eu) : null;
   const lido = lerValor(campo, campo.padrao);
   return lido.ok ? lido.valor : null;
 };
 
+/** Os valores com a etapa à vista: o registro de antes das etapas está na primeira, também na lista, no filtro e no relatório. @param {Record<string, any>} def @param {Record<string, any>} valores @returns {Record<string, any>} */
+export const comEtapa = (def, valores) => { const e = etapasDe(def); return e && vazio(valores?.[e.campo]) ? { ...valores, [e.campo]: e.inicial } : valores; };
+
 /** Os valores com que um registro novo começa. @param {Record<string, any>} def @param {ContextoDoRegistro} ctx */
-export const valoresIniciais = (def, ctx) => Object.fromEntries(camposVivos(def).filter((c) => !campoAutomatico(c)).map((c) => [c.id, padraoDo(c, ctx)]));
+export const valoresIniciais = (def, ctx) => {
+  const e = etapasDe(def);
+  return Object.fromEntries(camposVivos(def).filter((c) => !campoAutomatico(c)).map((c) => [c.id, c.id === e?.campo ? e.inicial : padraoDo(c, ctx)]));
+};
 
 /**
  * Resolve um conjunto de campos (o registro, ou um item da lista): lê, esconde, calcula e cobra o obrigatório.
@@ -56,16 +79,27 @@ const resolver = (campos, entrada, antes, ctx, o) => {
   for (const c of campos) {
     const anterior = antes[c.id] ?? null;
     if (campoAutomatico(c)) { v[c.id] = c.tipo === 'numero_automatico' ? anterior : null; continue; }
+    // A etapa começa na primeira e só muda passando (`etapas.js`), que confere quem pode e de onde para onde.
+    if (!o.onde && ctx.etapa?.campo === c.id) {
+      v[c.id] = anterior ?? ctx.etapa.inicial;
+      // Para quem não a vê, um palpite certo e um errado têm a mesma resposta. No registro novo, a primeira não é segredo.
+      if (!o.novo && entrada[c.id] !== undefined && !podeVerCampo(c, grupos)) erros.push(falha(c, 'sem_permissao_campo', 'não pode ser alterado por você'));
+      continue;
+    }
     // O que se copia de um cadastro vem só de `copias` (passo 3): quem manda o valor não o muda.
     if (c.copiado_de && !o.onde) { v[c.id] = anterior; continue; }
     if (entrada[c.id] === undefined) { v[c.id] = o.novo ? padraoDo(c, ctx) : anterior; continue; }
     // Quem não vê o campo não o manda, nem com o mesmo valor: aceitar o valor certo seria um jeito de descobri-lo.
     if (!podeVerCampo(c, grupos) && !(o.novo && vazio(entrada[c.id]))) { erros.push(falha(c, 'sem_permissao_campo', 'não pode ser alterado por você')); v[c.id] = anterior; continue; }
     if (iguais(entrada[c.id], anterior) && !o.novo && c.tipo !== 'subtabela') { v[c.id] = anterior; continue; }
-    if (!podeEditarCampo(c, grupos)) { erros.push(falha(c, 'sem_permissao_campo', 'não pode ser alterado por você')); v[c.id] = anterior; continue; }
-    const lido = lerValor(c, entrada[c.id]);
+    // Num registro novo, a tela manda junto o valor inicial do que a pessoa só vê. O dia e a hora são os daqui: os dela são de quando abriu.
+    const semMexer = !podeEditarCampo(c, grupos);
+    if (o.novo && (semMexer || c.somente_leitura === true) && (['hoje', 'agora'].includes(c.padrao) || (semMexer && vazio(entrada[c.id])))) { v[c.id] = padraoDo(c, ctx); continue; }
+    if (semMexer && !o.novo && mesmoValor(c, entrada[c.id], anterior)) { v[c.id] = anterior; continue; }
+    if (semMexer && !(o.novo && mesmoValor(c, entrada[c.id], padraoDo(c, ctx)))) { erros.push(falha(c, 'sem_permissao_campo', 'não pode ser alterado por você')); v[c.id] = anterior; continue; }
+    const lido = lerValor(c, entrada[c.id], anterior);
     if (!lido.ok) { erros.push(falha(c, String(lido.codigo), String(lido.mensagem))); v[c.id] = anterior; continue; }
-    if (c.somente_leitura === true && !iguais(lido.valor, o.novo ? padraoDo(c, ctx) : anterior)) { erros.push(falha(c, 'somente_leitura', 'não pode ser alterado')); v[c.id] = anterior; continue; }
+    if (c.somente_leitura === true && !mesmoValor(c, lido.valor, o.novo ? padraoDo(c, ctx) : anterior)) { erros.push(falha(c, 'somente_leitura', 'não pode ser alterado')); v[c.id] = anterior; continue; }
     v[c.id] = lido.valor;
   }
   for (const [id, valor] of Object.entries(entrada)) {
@@ -91,25 +125,37 @@ const resolver = (campos, entrada, antes, ctx, o) => {
     const c = /** @type {Record<string, any>} */ (porId.get(id));
     if (c.oculto === true) { v[id] = antes[id] ?? null; continue; }
     if (c.visivel_se !== undefined && !motor.vale(c.visivel_se, v)) { v[id] = null; ocultos.push(id); continue; }
-    if (c.copiado_de && ctx.copias && Object.hasOwn(ctx.copias, id) && !o.onde) v[id] = ctx.copias[id] ?? null;
+    if (c.copiado_de && !o.onde) {
+      const origem = porId.get(c.copiado_de.vinculo);
+      // Sem o cadastro (tirado, ou escondido por uma condição), não há o que copiar dele. Se quem está aqui não o vê, não dá para saber.
+      if (origem && origem.oculto !== true && vazio(v[origem.id])) v[id] = null;
+      else if (ctx.copias && Object.hasOwn(ctx.copias, id)) v[id] = ctx.copias[id] ?? null;
+    }
     const conta = contaDoCampo(c);
     if (conta) {
-      const r = motor.calcular(conta, v, casasDoCampo(c));
-      if (!r.ok) erros.push(falha(c, 'conta', 'não pôde ser calculado'));
-      v[id] = r.ok && !vazio(r.valor) ? naEscalaDoCampo(c, String(r.valor)) : null;
+      const casas = casasDoCampo(c, campos);
+      const r = motor.calcular(conta, v, casas);
+      v[id] = r.ok && !vazio(r.valor) ? contaParaGuardar(String(r.valor), casas) : null;
+      if (!r.ok || (!vazio(r.valor) && v[id] === null)) erros.push(falha(c, 'conta', 'não pôde ser calculado'));
     }
   }
+
+  // O que a condição escondeu sai vazio: o que estava errado nele, ou nos itens dele, não tem mais o que corrigir. A recusa por permissão fica.
+  const some = (/** @type {Falha} */ f) => f.codigo !== 'sem_permissao_campo' && ocultos.includes(String(o.onde ? f.item : f.campo));
+  const [vivos, faltam] = [erros.filter((f) => !some(f)), pendencias.filter((f) => !some(f))];
 
   // 4. Obrigatórios: quem não vê o campo não é cobrado, mas o registro fica com a pendência à vista.
   for (const c of campos) {
     if (campoAutomatico(c) || ocultos.includes(c.id) || !vazio(v[c.id])) continue;
     const cobra = c.obrigatorio === true || (c.obrigatorio_se !== undefined && motor.vale(c.obrigatorio_se, v));
     if (!cobra) continue;
+    // A cópia que apareceu agora: quem a lê no cadastro é o servidor, e o aparelho não tem o que cobrar.
+    if (c.copiado_de && !o.onde && ctx.copias && !Object.hasOwn(ctx.copias, c.id) && !vazio(v[c.copiado_de.vinculo])) continue;
     if (podeEditarCampo(c, grupos) && c.somente_leitura !== true && c.visivel !== false) {
-      if (!erros.some((e) => e.campo === (o.onde?.campo ?? c.id) && (!o.onde || (e.linha === o.onde.linha && e.item === c.id)))) erros.push(falha(c, 'obrigatorio', 'é obrigatório'));
-    } else pendencias.push(falha(c, 'obrigatorio', 'ficou sem preencher'));
+      if (!vivos.some((e) => e.campo === (o.onde?.campo ?? c.id) && (!o.onde || (e.linha === o.onde.linha && e.item === c.id)))) vivos.push(falha(c, 'obrigatorio', 'é obrigatório'));
+    } else faltam.push(falha(c, 'obrigatorio', 'ficou sem preencher'));
   }
-  return { valores: v, erros, pendencias, ocultos };
+  return { valores: v, erros: vivos, pendencias: faltam, ocultos };
 };
 
 /**
@@ -120,7 +166,8 @@ export const prepararRegistro = (def, entrada, ctx) => {
   const antes = ehObjeto(ctx.anteriores) ? ctx.anteriores : {};
   const campos = camposVivos(def);
   const motor = motorDe(campos, { hoje: ctx.hoje });
-  const r = resolver(campos, ehObjeto(entrada) ? entrada : {}, antes, ctx, { novo: !ctx.anteriores });
+  const etapa = etapasDe(def);
+  const r = resolver(campos, ehObjeto(entrada) ? entrada : {}, antes, { ...ctx, etapa }, { novo: !ctx.anteriores });
   // Regra que usa campo que esta pessoa não vê: aqui não há como saber o resultado; quem decide é o servidor.
   const ocultos = new Set(campos.filter((c) => c.oculto === true).map((c) => c.id));
   /** @type {string[]} */ const soNoServidor = [];
@@ -132,8 +179,9 @@ export const prepararRegistro = (def, entrada, ctx) => {
   // O que já estava gravado em campo aposentado continua gravado.
   const valores = { ...antes, ...r.valores };
   /** @type {Falha[]} */ const avisos = [];
+  if (etapa && ehObjeto(entrada) && !vazio(entrada[etapa.campo]) && entrada[etapa.campo] !== valores[etapa.campo]) avisos.push(etapaSoPassando(def, etapa.campo));
   for (const regra of def.regras ?? []) {
-    if (!vale(regra.quando, regra.id)) continue;
+    if (!vale(regra.quando, regra.id) || (regra.entao !== 'recusar' && !avisoServe(def, motor, regra.quando, ctx.grupos ?? null))) continue;
     (regra.entao === 'recusar' ? r.erros : avisos).push({ campo: regra.campo ?? null, codigo: `regra:${regra.id}`, mensagem: regra.mensagem });
   }
   const a = def.fluxo?.aprovacao;
@@ -141,21 +189,29 @@ export const prepararRegistro = (def, entrada, ctx) => {
   return { ok: r.erros.length === 0, valores, erros: r.erros, avisos, pendencias: r.pendencias, ocultos: r.ocultos, pedeAprovacao, soNoServidor };
 };
 
+/** O aviso diz algo sobre o valor que o fez aparecer: quem não vê o campo não o recebe. @param {Record<string, any>} def @param {ReturnType<typeof motorDe>} motor @param {any} quando @param {import('./acesso.js').GruposDaPessoa} grupos */
+export const avisoServe = (def, motor, quando, grupos) => grupos === null || motor.conferirCondicao(quando).dependencias.every((d) => podeVerCampo(campoDe(def, d), grupos));
+
+/** A etapa que veio junto dos outros campos não vale: o registro fica na que estava. @param {Record<string, any>} def @param {string} campo @returns {Falha} */
+export const etapaSoPassando = (def, campo) => ({ campo, codigo: 'etapa_so_passando', mensagem: `${campoDe(def, campo)?.rotulo ?? campo} não mudou aqui: use a ação de passar de etapa` });
+
 /**
  * O que a pessoa mandou em campo que `def` não a deixa editar. Serve à versão de HOJE quando o pedido cita uma antiga: a
  * restrição criada depois vale para ele também. Mandar o que já estava gravado, ou nada num registro novo, não é mudar, mas
  * só para quem vê o campo: para quem não vê, a resposta é a mesma com qualquer valor.
  * @param {Record<string, any>} def @param {Record<string, any>} entrada @param {Record<string, any>|null} antigos  `null` = registro novo
- * @param {import('./acesso.js').GruposDaPessoa} grupos @returns {Falha[]}
+ * @param {import('./acesso.js').GruposDaPessoa} grupos @param {Record<string, any>} [antiga] a versão citada: num registro novo, o campo que já
+ *   era do mesmo grupo nela é conferido por `prepararRegistro`, que conhece o valor inicial @returns {Falha[]}
  */
-export const mudancasSemPermissao = (def, entrada, antigos, grupos) => {
+export const mudancasSemPermissao = (def, entrada, antigos, grupos, antiga) => {
   const antes = antigos ?? {};
   /** @param {Record<string, any>} c @param {any} v @param {any} era @param {boolean} novo */
-  const mudou = (c, v, era, novo) => v !== undefined && (podeVerCampo(c, grupos) ? !(vazio(v) && vazio(era)) && !iguais(v, era ?? null) : !(novo && vazio(v)));
+  const mudou = (c, v, era, novo) => v !== undefined && (podeVerCampo(c, grupos) ? !mesmoValor(c, v, era) : !(novo && vazio(v)));
   /** @param {Record<string, any>} c @param {Record<string, any>} onde @returns {Falha} */
   const falha = (c, onde) => ({ campo: c.id, ...onde, codigo: 'sem_permissao_campo', mensagem: `${c.rotulo ?? c.id} não pode ser alterado por você` });
   return camposVivos(def).flatMap((c) => {
     if (c.copiado_de || !mudou(c, entrada[c.id], antes[c.id], !antigos)) return [];
+    if (!antigos && antiga && c.grupo_acesso && campoDe(antiga, c.id)?.grupo_acesso === c.grupo_acesso) return [];
     if (!podeEditarCampo(c, grupos)) return [falha(c, {})];
     const presos = c.tipo === 'subtabela' ? (c.campos ?? []).filter((/** @type {any} */ f) => !podeEditarCampo(f, grupos)) : [];
     if (!presos.length) return [];
@@ -181,7 +237,7 @@ export const comRetirados = (hoje, antiga) => {
  * @param {Record<string, any>} def @param {Record<string, any>} valores @param {Iterable<string>} ids @returns {string[]}
  */
 export const foraDaRegra = (def, valores, ids) => {
-  const serve = (/** @type {Record<string, any>} */ c, /** @type {any} */ v) => campoAutomatico(c) || Boolean(c.copiado_de) || vazio(v) || (lerValor(c, v).ok
+  const serve = (/** @type {Record<string, any>} */ c, /** @type {any} */ v) => campoAutomatico(c) || Boolean(c.copiado_de) || vazio(v) || (lerValor(c, v, v).ok
     && (c.tipo !== 'subtabela' || v.every((/** @type {any} */ l) => (c.campos ?? []).every((/** @type {any} */ f) => f.aposentado === true || serve(f, l.valores?.[f.id])))));
   const quais = new Set(ids);
   return camposVivos(def).filter((c) => quais.has(c.id) && !serve(c, valores[c.id])).map((c) => c.id);
@@ -203,6 +259,7 @@ export const textoDoValor = (campo, valor) => {
 
 /** @param {Record<string, any>} def @param {Record<string, any>} valores @param {number|null} [numero] */
 export const tituloDoRegistro = (def, valores, numero = null) => {
+  valores = comEtapa(def, valores);
   const partes = (def.titulo ?? []).map((/** @type {string} */ id) => {
     const c = camposVivos(def).find((x) => x.id === id);
     return c?.tipo === 'numero_automatico' ? (numero === null ? '' : String(numero)) : c ? textoDoValor(c, valores[id]) : '';
@@ -210,38 +267,60 @@ export const tituloDoRegistro = (def, valores, numero = null) => {
   return (partes.join(' · ') || (numero === null ? String(def.nome ?? '') : `${def.nome} ${numero}`)).slice(0, 200);
 };
 
+/**
+ * Os campos em que a busca procura: os marcados para isso; sem nenhum marcado, todos os que se leem, porque quem montou o módulo à
+ * mão não os marca. @param {Record<string, any>} def
+ */
+export const camposDaBusca = (def) => {
+  const vivos = camposVivos(def).filter((c) => podeVerCampo(c, {}));
+  if (camposVivos(def).some((c) => c.pesquisa === true)) return vivos.filter((c) => c.pesquisa === true);
+  return vivos.filter((c) => c.pesquisa !== false && ['texto', 'texto_longo', 'opcao', 'opcoes', 'vinculo', 'data'].includes(String(tipoDe(c.tipo)?.base)));
+};
+
 /** O texto em que a busca procura: nunca inclui campo de acesso restrito. @param {Record<string, any>} def @param {Record<string, any>} valores @param {number|null} [numero] */
 export const buscaDoRegistro = (def, valores, numero = null) => semAcento([
-  numero ?? '', ...camposVivos(def).filter((c) => c.pesquisa === true && podeVerCampo(c, {})).map((c) => textoDoValor(c, valores[c.id])),
+  numero ?? '', ...camposDaBusca(def).map((c) => textoDoValor(c, comEtapa(def, valores)[c.id])),
 ].join(' ')).slice(0, 4000);
 
 /** Todas as linhas de índice do registro. @param {Record<string, any>} def @param {Record<string, any>} valores */
 export const indiceDoRegistro = (def, valores) => camposVivos(def)
   .filter(campoIndexado)
-  .flatMap((c) => linhasDoIndice(c, valores[c.id]).map((l) => ({ campo_id: c.id, ...l })));
+  .flatMap((c) => linhasDoIndice(c, comEtapa(def, valores)[c.id]).map((l) => ({ campo_id: c.id, ...l })));
 
 /**
  * O que decide título, busca e índice. Duas versões com a mesma assinatura guardam as três coisas igual: nada a refazer.
  * @param {Record<string, any>} def
  */
-export const assinaturaDoIndice = (def) => textoEstavel([def.nome, def.titulo ?? [], camposVivos(def).filter((c) => campoIndexado(c) || c.pesquisa === true || (def.titulo ?? []).includes(c.id))
-  .map((c) => [c.id, c.tipo, campoIndexado(c), c.pesquisa === true && podeVerCampo(c, {}), (c.opcoes ?? []).map((/** @type {any} */ o) => [o.id, o.rotulo])])]);
+export const assinaturaDoIndice = (def) => {
+  const daBusca = new Set(camposDaBusca(def).map((c) => c.id));
+  const e = etapasDe(def);
+  return textoEstavel([...(e ? [[e.campo, e.inicial]] : []), def.nome, def.titulo ?? [], camposVivos(def).filter((c) => campoIndexado(c) || daBusca.has(c.id) || (def.titulo ?? []).includes(c.id))
+    .map((c) => [c.id, c.tipo, campoIndexado(c), daBusca.has(c.id), (c.opcoes ?? []).map((/** @type {any} */ o) => [o.id, o.rotulo])])]);
+};
 
 /**
  * O pedido que cada integração recebe deste registro (quem leva adiante é o servidor). `campos`: de onde saiu cada informação e a condição, que o
- * pedido também revela;
- * `unidades`: a medida das que têm uma.
+ * pedido também revela; `unidades`: a medida das que têm uma; `pedido.itens`, com `lista`: uma linha por item dela, quando a ligação sai de uma lista.
  * @param {Record<string, any>} def @param {Record<string, any>} valores @param {{ hoje?: string }} [o]
  */
 export const pedidosDeIntegracao = (def, valores, o = {}) => (def.integracoes ?? [])
   .filter((/** @type {any} */ x) => x.ativa !== false && (x.quando === undefined || motorDe(camposVivos(def), o).vale(x.quando, valores)))
-  .map((/** @type {any} */ x) => ({
-    integracao_id: x.id, tipo: x.tipo,
-    pedido: Object.fromEntries(Object.entries(x.liga ?? {}).map(([nome, l]) => [nome, l.fixo !== undefined ? l.fixo : valorParaIntegrar(def, l.campo, valores)])),
-    campos: [...new Set([...Object.values(x.liga ?? {}).map((l) => l.campo), ...(x.quando === undefined ? [] : motorDe(camposVivos(def), o).conferirCondicao(x.quando).dependencias)].filter(Boolean))],
-    unidades: Object.fromEntries(Object.entries(x.liga ?? {}).flatMap(([nome, l]) => { const u = l.campo && unidadeGuardada(camposVivos(def), campoDe(def, l.campo)); return u ? [[nome, u]] : []; })),
-  }));
-/** @param {Record<string, any>} def @param {string} id @param {Record<string, any>} valores */
+  .map((/** @type {any} */ x) => {
+    const liga = /** @type {Array<[string, any]>} */ (Object.entries(x.liga ?? {}));
+    const deItens = ligadasAItens(x.liga);
+    const lista = deItens.length ? campoDe(def, deItens[0][1].itens) : undefined;
+    const de = (/** @type {any} */ l) => (l.itens === undefined ? def : campoDe(def, l.itens) ?? {});
+    return {
+      integracao_id: x.id, tipo: x.tipo, ...(lista ? { lista: String(lista.id) } : {}),
+      pedido: {
+        ...Object.fromEntries(liga.filter(([, l]) => l.itens === undefined).map(([nome, l]) => [nome, l.fixo !== undefined ? l.fixo : valorParaIntegrar(def, l.campo, valores)])),
+        ...(deItens.length ? { itens: (lista && valores[lista.id] ? valores[lista.id] : []).map((/** @type {any} */ i) => Object.fromEntries(deItens.map(([nome, l]) => [nome, valorParaIntegrar(de(l), l.campo, i.valores ?? {})]))) } : {}),
+      },
+      campos: [...new Set([...liga.map(([, l]) => l.itens ?? l.campo), ...(x.quando === undefined ? [] : motorDe(camposVivos(def), o).conferirCondicao(x.quando).dependencias)].filter(Boolean))],
+      unidades: Object.fromEntries(liga.flatMap(([nome, l]) => { const u = l.campo && unidadeGuardada(camposVivos(de(l)), campoDe(de(l), l.campo)); return u ? [[nome, u]] : []; })),
+    };
+  });
+/** @param {Record<string, any>} def o módulo, ou a lista de itens @param {string} id @param {Record<string, any>} valores */
 const valorParaIntegrar = (def, id, valores) => {
   const c = camposVivos(def).find((x) => x.id === id);
   return c && ['opcao'].includes(String(tipoDe(c.tipo)?.base)) ? textoDoValor(c, valores[id]) : valores[id] ?? null;

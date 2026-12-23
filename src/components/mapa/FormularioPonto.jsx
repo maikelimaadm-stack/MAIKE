@@ -28,7 +28,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/cadastro/base1/SelectDoMotor";
 import { toast } from "sonner";
-import { getApiErrorMessage } from "@/apis/_core/ApiError";
+import { API_ERROR_CODES, ApiError, getApiErrorMessage } from "@/apis/_core/ApiError";
 import { Check, X } from "lucide-react";
 import SelecaoAreasMapa from "./SelecaoAreasMapa";
 import SelecaoDepositoMapa from "./SelecaoDepositoMapa";
@@ -48,7 +48,8 @@ import {
   tipoEhBebedouro,
 } from "@/domain/mapa/ligacaoPontoReferencia";
 import { montarPayloadBebedouro, montarPayloadSuplementacao } from "@/domain/mapa/payloadsPontoMapa";
-import { areaQueContem, conferirPonto, dadosDoPonto, pontoVazio, CHAVES_DOS_PONTOS_GRAVADOS } from "@/domain/mapa/cadastroPontosEmLote";
+import { conferirPonto, dadosDoPonto, informado, pontoVazio, CHAVES_DOS_PONTOS_GRAVADOS } from "@/domain/mapa/cadastroPontosEmLote";
+import { areaDaPosicao } from "@/domain/mapa/setorPorPosicao";
 import { gravarPontoNovo } from "@/services/pontosEmLoteService";
 import { useTiposDePonto } from "./useTiposDePonto";
 import { invalidarCachesDoMapa } from "./invalidarCachesMapa";
@@ -246,6 +247,7 @@ export default function FormularioPonto({
     // à janela, por exemplo) apagava o que a pessoa já tinha digitado nele
     if (isBatchItem && loteJaPreenchidoRef.current === item) return;
     loteJaPreenchidoRef.current = item;
+    const doCadastro = isBatchItem ? null : pontoSuplementacaoExistente;
     setFormData({
       nome: item.nome || "",
       sigla: item.sigla || "",
@@ -263,16 +265,16 @@ export default function FormularioPonto({
       consumo_ideal_por_cabeca_kg: item.consumo_ideal_por_cabeca_kg || (!isBatchItem ? pontoSuplementacaoExistente?.consumo_ideal_por_cabeca_kg : "") || "",
       limite_minimo_consumo: item.limite_minimo_consumo || (!isBatchItem ? pontoSuplementacaoExistente?.limite_minimo_consumo : "") || "",
       limite_maximo_consumo: item.limite_maximo_consumo || (!isBatchItem ? pontoSuplementacaoExistente?.limite_maximo_consumo : "") || "",
-      dias_alerta_reposicao: item.dias_alerta_reposicao || (!isBatchItem ? pontoSuplementacaoExistente?.dias_alerta_reposicao : "") || "3",
-      estoque_minimo_kg: item.estoque_minimo_kg || (!isBatchItem ? pontoSuplementacaoExistente?.estoque_minimo_kg : "") || "",
-      alerta_sem_lancamento_dias: item.alerta_sem_lancamento_dias || (!isBatchItem ? pontoSuplementacaoExistente?.alerta_sem_lancamento_dias : "") || "10",
+      dias_alerta_reposicao: informado(item.dias_alerta_reposicao, doCadastro?.dias_alerta_reposicao, "3"),
+      estoque_minimo_kg: informado(item.estoque_minimo_kg, doCadastro?.estoque_minimo_kg),
+      alerta_sem_lancamento_dias: informado(item.alerta_sem_lancamento_dias, doCadastro?.alerta_sem_lancamento_dias, "10"),
       // D-PROD-405: o ponto do lote reabre com os dados de bebedouro que já tinha (antes voltavam ao padrão e o
       // "Confirmar" seguinte gravava a capacidade vazia)
       tipo_bebedouro: (isBatchItem ? item.tipo_bebedouro : bebedouroExistente?.tipo) || "Bebedouro australiano",
       capacidade_agua_litros: (isBatchItem ? item.capacidade_agua_litros : bebedouroExistente?.capacidade_litros) || "",
       origem_agua: (isBatchItem ? item.origem_agua : bebedouroExistente?.origem_agua) || "Poço",
-      dias_limpeza_personalizado: (isBatchItem ? item.dias_limpeza_personalizado : bebedouroExistente?.dias_limpeza_personalizado) || "30",
-      dias_inspecao_personalizado: (isBatchItem ? item.dias_inspecao_personalizado : bebedouroExistente?.dias_inspecao_personalizado) || "7"
+      dias_limpeza_personalizado: informado(isBatchItem ? item.dias_limpeza_personalizado : bebedouroExistente?.dias_limpeza_personalizado, "30"),
+      dias_inspecao_personalizado: informado(isBatchItem ? item.dias_inspecao_personalizado : bebedouroExistente?.dias_inspecao_personalizado, "7")
     });
   }, [item, pontoSuplementacaoExistente, bebedouroExistente, areas, pontosSuplementacaoLoaded, pontosReferenciaLoaded]);
 
@@ -354,7 +356,7 @@ export default function FormularioPonto({
     if (!pontoCoords || !areas.length) return;
 
     // D-PROD-405: a mesma regra do lote (o pasto em que o ponto caiu)
-    const detectada = areaQueContem(pontoCoords, areas);
+    const detectada = areaDaPosicao(pontoCoords, areas);
 
     if (detectada) {
       setFormData((prev) => {
@@ -433,6 +435,14 @@ export default function FormularioPonto({
       setProgresso({ show: true, atual: 1, total: 3, mensagem: t("inventory.atualizandoPontoDeReferencia", "Atualizando ponto de referência...") });
 
       // `numero_ponto` do ponto de referência é do servidor (sequência do tenant).
+      // O bebedouro ligado a este ponto. Outra pessoa o alterou depois que ele foi aberto: para antes de gravar qualquer parte.
+      const ligados = bebedourosDoPonto({ id: item.id }, await listarTodosBebedouros());
+      const bebedouroVisto = /** @type {any} */ (versaoVista(bebedouroExistente)).versao_esperada;
+      const bebedouroAgora = ligados.find((b) => b.id === bebedouroExistente?.id);
+      if (novoEhBebedouro && bebedouroVisto && bebedouroAgora && !bebedouroAgora._isOffline && bebedouroAgora.updated_date !== bebedouroVisto) {
+        throw new ApiError(API_ERROR_CODES.REGISTRO_VERSAO_CONFLITO, { operation: "salvarPonto", resource: "Bebedouro" });
+      }
+
       const payloadPonto = {
         nome: data.nome,
         sigla: data.sigla,
@@ -456,13 +466,11 @@ export default function FormularioPonto({
       let localNovo = null;
 
       // o bebedouro ligado pelo id do ponto: atualizado, criado ou (deixou de ser bebedouro) inativado
-      const bebedouros = await listarTodosBebedouros();
-      const ligados = bebedourosDoPonto({ id: pontoReferenciaId }, bebedouros);
       if (novoEhBebedouro) {
         const payloadBebedouro = montarPayloadBebedouro({
           data, pontoReferenciaId, empresaId: empresaSelecionadaId, areas, setores, coordenadas: coordenadasPonto,
         });
-        if (ligados[0]) await atualizarBebedouro(ligados[0].id, payloadBebedouro);
+        if (ligados[0]) await atualizarBebedouro(ligados[0].id, { ...payloadBebedouro, ...versaoVista(ligados[0]) });
         else await criarBebedouro(payloadBebedouro);
       } else {
         // Deixou de ser bebedouro: o cadastro do bebedouro é inativado (o histórico fica).

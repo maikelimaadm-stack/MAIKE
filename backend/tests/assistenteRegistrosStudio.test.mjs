@@ -233,6 +233,29 @@ describe('lançar', () => {
     assert.deepEqual([feito.lancado, feito.no_studio], [true, undefined]);
   });
 
+  test('passar de etapa pelo nome: o cartão mostra de onde para onde, e só por onde a pessoa pode ir', async () => {
+    const etapa = { id: 'c_etapa', tipo: 'situacao', rotulo: 'Etapa', opcoes: [{ id: 'o_pedido', rotulo: 'Pedido' }, { id: 'o_cortado', rotulo: 'Cortado' }, { id: 'o_entregue', rotulo: 'Entregue' }] };
+    const m = await modulo({ formato: 1, tipo: 'modulo', nome: 'Encomenda', campos: [{ id: 'c_cliente', tipo: 'texto_curto', rotulo: 'Cliente' }, { id: 'c_peso', tipo: 'decimal', rotulo: 'Peso' }, etapa], titulo: ['c_cliente'],
+      fluxo: { etapas: { campo: 'c_etapa', inicial: 'o_pedido', fim: ['o_entregue'], passagens: [{ de: 'o_pedido', para: 'o_cortado' }, { de: 'o_cortado', para: 'o_entregue', quando: { campo: 'c_peso', op: 'nao_vazio' } }] } } });
+    const r = await lancar(m, { c_cliente: 'Ana' });
+    const { volta } = await passo('consultar_controle', { controle: m.id, registro: r.id });
+    assert.deepEqual([volta.passa_para, volta.da_para.includes('passar')], [['Cortado'], true]);
+    const pedido = (o) => passo('preparar_registro', { controle: m.id, acao: 'passar', registro: r.id, resumo: 'Passa de etapa', ...o });
+    for (const [o, diz] of [[{ etapa: 'Entregue' }, /daqui dá para passar para: Cortado/], [{}, /diga a etapa/], [{ acao: 'alterar', etapa: 'Cortado', valores: { Cliente: 'Bia' } }, /só vai com acao passar/], [{ acao: 'alterar', valores: { Etapa: 'Cortado' } }, /use acao passar/]]) {
+      const n = await pedido(o);
+      assert.equal(n.acao, undefined);
+      assert.match(n.volta.erro, diz);
+    }
+    const { acao } = await pedido({ etapa: 'cortado' });
+    assert.equal(linhas(acao).Etapa, 'Pedido → Cortado');
+    assert.equal((await confirmar(acao.vale)).lancado, true);
+    assert.equal((await registros())[0].valores.c_etapa, 'o_cortado');
+    // A condição é do servidor: o ensaio já a mostra, antes de qualquer cartão.
+    const falta = await pedido({ etapa: 'Entregue' });
+    assert.equal(falta.acao, undefined);
+    assert.match(JSON.stringify(falta.volta), /Peso|condi/i);
+  });
+
   test('o que falta ou não serve volta à IA em palavras, sem cartão', async () => {
     const m = await modulo();
     const erra = async (e) => { const r = await passo('preparar_registro', { controle: m.id, acao: 'criar', resumo: 'x', ...e }); assert.equal(r.acao, undefined); return r.volta.erro; };

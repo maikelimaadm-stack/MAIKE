@@ -280,4 +280,25 @@ describe("D-PROD-439 — o payload do lançamento", () => {
     // O ciclo que fecha consome 300 − 40 = 260 (e não 290): o fechamento recebe a sobra MEDIDA.
     expect(fechamento).toMatchObject({ sobraFinal: 40, sobraInformada: true, diasPeriodo: 7 });
   });
+
+  it("devolver ao estoque sem depósito de onde a sobra saiu: avisa que nada voltou (servidor e sem internet); com a baixa, não avisa", async () => {
+    const lancar = async () => {
+      cleanup();
+      toast.warning.mockClear();
+      await montar();
+      await passo1({ sobra: "40", destino: "Devolver ao estoque" });
+      await noPasso2();
+      await digitar(quantidade(), "275");
+      await salvar();
+      return toast.warning.mock.calls.map(([m]) => m).filter((m) => /nada voltou ao estoque/.test(m)).length;
+    };
+    registrar.mockImplementationOnce(async (dados) => ({ aguardandoEnvio: false, evento: { id: "ev-novo", ...dados.evento, devolucao_situacao: "sem_deposito" }, fechamento: "feito", avisos: [] }));
+    expect(await lancar()).toBe(1);
+    const semInternet = async (dados) => ({ aguardandoEnvio: true, evento: { id: "ev-novo", ...dados.evento }, fechamento: "aguardando", avisos: [] });
+    registrar.mockImplementationOnce(semInternet);
+    expect(await lancar()).toBe(1);
+    estado.ultimoEvento = { ...ANTERIOR, movimentacao_estoque_id: "mov-1" };
+    registrar.mockImplementationOnce(semInternet);
+    expect(await lancar()).toBe(0);
+  });
 });

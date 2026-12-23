@@ -6,18 +6,21 @@ import { CardData, CardObservacoes, Cartao, Nota } from "@/components/lotes/Lanc
 import CampoEscolha from "@/components/lancar-atividade/CampoEscolha";
 import { CampoNumero, LinhaDaChave } from "@/components/lancar-atividade/TelasDosItens";
 import { numeroBr, numeroNoCampo } from "@/components/lancar-atividade/regrasDaTela";
+import { useLeiturasDasMaquinas } from "@/components/processos-area/SecoesRecursos";
+import { lerLeituraDaMaquina } from "@/services/tarefaCadastroService";
 import { CampoTexto } from "./pecas";
 import { numeroDe, textosDoMedidorDaMaquina, TEXTO_SEM_FUNCIONARIO } from "./regrasDoServico";
 import { t, tn } from "@/lib/i18n";
 
 /**
  * "Lançar o dia" da máquina do serviço (artefato: Wve): a data, o operador, o medidor (opcional: a leitura inicial
- * já vem com a última final; sem a final, o dia grava sem horas), a área feita hoje (obrigatória, a não ser que
+ * já vem com a vigente da máquina na data; sem a final, o dia grava sem horas), a área feita hoje (obrigatória, a não ser que
  * tenha parado), a parada ou problema (chave + o que aconteceu) e as observações. "Gravar o dia" grava (no diálogo,
  * é o ✓ do topo).
  *
  * Props (as mesmas do artefato):
- * - `item`: a máquina do serviço. `ultimoFinal`: a maior leitura final já lançada (ou `null`).
+ * - `item`: a máquina do serviço. `ultimoFinal`: a maior leitura final já lançada neste serviço (ou `null`): vale enquanto
+ *   a vigente da máquina, que conta também o que ela fez fora dele, não chega (ou sem internet).
  * - `falta`: os hectares que faltam do pasto neste serviço (ou `null`).
  * - `op`: as opções do serviço (pessoas). `cadastro`: a máquina do cadastro (o tipo do medidor).
  * - `sub`, `hoje`, `enviando`, `erro`, `onVoltar()` e `onGravar({ data, operador_id, operador_nome, horimetro_inicial,
@@ -32,7 +35,8 @@ export default function TelaLancarDia({ item, ultimoFinal, falta, op, cadastro, 
     data: hoje || "",
     operador_id: String(item.operador_id || ""),
     operador_nome: String(item.operador_nome || ""),
-    horimetro_inicial: ultimoFinal !== null ? numeroNoCampo(ultimoFinal) : "",
+    // Nula enquanto a pessoa não mexe: vale a sugerida.
+    horimetro_inicial: /** @type {string|null} */ (null),
     horimetro_final: "",
     area_feita: "",
     parou: false,
@@ -45,7 +49,10 @@ export default function TelaLancarDia({ item, ultimoFinal, falta, op, cadastro, 
     setForm((f) => ({ ...f, ...m }));
     setErros((e) => e.filter((campo) => !(campo in m)));
   };
-  const inicial = numeroDe(form.horimetro_inicial);
+  const vigente = useLeiturasDasMaquinas({ bemIds: [String(item.bem_id || "")], data: form.data, lerLeitura: lerLeituraDaMaquina }).get(String(item.bem_id || ""))?.info;
+  const sugerida = vigente ? numeroDe(vigente.leitura_inicial ? Number(vigente.leitura_inicial.leitura) : null) : ultimoFinal;
+  const textoInicial = form.horimetro_inicial ?? (sugerida !== null ? numeroNoCampo(sugerida) : "");
+  const inicial = numeroDe(textoInicial);
   const final = numeroDe(form.horimetro_final);
   const uso = inicial !== null && final !== null && final > inicial ? final - inicial : null;
 
@@ -60,7 +67,7 @@ export default function TelaLancarDia({ item, ultimoFinal, falta, op, cadastro, 
     ].filter(Boolean);
     setErros(faltas);
     if (faltas.length) return;
-    onGravar({ ...form, tipo: "dia", implemento_bem_id: item.implemento_bem_id || "" });
+    onGravar({ ...form, horimetro_inicial: textoInicial, tipo: "dia", implemento_bem_id: item.implemento_bem_id || "" });
   };
 
   return (
@@ -96,7 +103,7 @@ export default function TelaLancarDia({ item, ultimoFinal, falta, op, cadastro, 
             </>
           }
         >
-          <CampoNumero rotulo={medidor.inicial} valor={form.horimetro_inicial} onMudar={(v) => mudar({ horimetro_inicial: v })} testId="dia-inicial" />
+          <CampoNumero rotulo={medidor.inicial} valor={textoInicial} onMudar={(v) => mudar({ horimetro_inicial: v })} testId="dia-inicial" />
           <CampoNumero
             rotulo={medidor.final}
             placeholder={t("machinery.opcional", "Opcional")}

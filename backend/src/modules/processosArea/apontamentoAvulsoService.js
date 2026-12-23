@@ -70,6 +70,7 @@ import {
 import { completarComSaidasDoDiario } from './custoDoDiario.js';
 import { completarComOperadores, operadorDoLancamento } from './operadorLancamento.js';
 import { encerrarServicoAoExcluir } from './servicoAoExcluir.js';
+import { exigirDataAteOsRegistros } from './servicoAoMudarData.js';
 import { dadosDoApontamento, nomeNaLixeira } from './dadosParaLixeira.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
@@ -387,6 +388,7 @@ export const editarAvulso = async (contexto, apontamentoId, entrada) => {
     // D-PROD-531: `quantidade: null` apaga a área informada; ausente, fica a gravada (que pode ser nula).
     const quantidade = entrada.quantidade !== undefined ? quantidadeDoCorpo(entrada.quantidade) : quantidadeGravada(apontamento.quantidade);
     validarAvulso({ hoje, data, quantidade, medidoEm: apontamento.medido_em, tamanhoHa });
+    await exigirDataAteOsRegistros(tx, cli, apontamento.id, comoDataPura(apontamento.data), data);
     if (!trocaProdutos && vigentes.length && data !== comoDataPura(apontamento.data)) {
       throw processoAreaInvalido('data_com_produto');
     }

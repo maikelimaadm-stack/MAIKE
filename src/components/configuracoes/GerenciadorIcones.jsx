@@ -35,6 +35,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { COCHO_DESCOBERTO_SVG } from "@/assets/icones/cocho-descoberto";
+import AvisoDeLeitura from "@/components/cadastro/base1/AvisoDeLeitura";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
 import { useEmpresaAtiva } from "@/hooks/useEmpresaAtiva";
 import { criarSemDuplicar } from "@/lib/offline/tentativaDeCriacao";
@@ -110,11 +111,14 @@ export default function GerenciadorIcones() {
 
   const queryClient = useQueryClient();
 
-  const { data: icones = [] } = useQuery({
+  const consulta = useQuery({
     queryKey: ICONES_QUERY_KEY,
     queryFn: () => listarIconesAtivos(),
     initialData: [],
   });
+  const icones = consulta.data ?? [];
+  // Sem nada lido, a falha não é "nenhum ícone": diz que não leu.
+  const semLeitura = consulta.isError && icones.length === 0;
 
   const tentativa = useTentativaDeCriacao(showDialog);
   const createIconeMutation = useMutation({
@@ -171,7 +175,7 @@ export default function GerenciadorIcones() {
     setUploadingFile(true);
     try {
       const file_url = await enviarArquivo(await redimensionarParaIcone(file));
-      setFormData({ ...formData, icone_url: file_url });
+      setFormData((atual) => ({ ...atual, icone_url: file_url }));
       toast.success(t("settings.imagemCarregada", "✅ Imagem carregada!"));
     } catch (error) {
       toast.error(getApiErrorMessage(error, t("settings.naoFoiPossivelCarregarAImagem", "Não foi possível carregar a imagem.")));
@@ -267,7 +271,13 @@ export default function GerenciadorIcones() {
         </Button>
       </div>
 
-      {TIPOS_ENTIDADE.map(tipo => {
+      {semLeitura ? (
+        <AvisoDeLeitura aoTentar={() => consulta.refetch()}>
+          {t("settings.naoFoiPossivelCarregarOsIcones", "Não foi possível carregar os ícones. Verifique sua conexão e tente novamente.")}
+        </AvisoDeLeitura>
+      ) : null}
+
+      {!semLeitura && TIPOS_ENTIDADE.map(tipo => {
         const iconesDoTipo = iconesPorTipo[tipo.value] || [];
 
         return (
@@ -331,7 +341,7 @@ export default function GerenciadorIcones() {
         );
       })}
 
-      {iconesOferecidos.length === 0 && (
+      {!semLeitura && iconesOferecidos.length === 0 && (
         <div className="py-8 text-center text-[color:var(--ds-texto-2)]">
           <Image className="w-10 h-10 mx-auto mb-3 opacity-50" aria-hidden="true" />
           <p className="text-sm">{t("settings.nenhumIconeCadastrado", "Nenhum ícone cadastrado")}</p>
@@ -351,7 +361,7 @@ export default function GerenciadorIcones() {
               <Label className="text-xs">{t("settings.tipoDeEntidade", "Tipo de Entidade *")}</Label>
               <Select
                 value={formData.tipo_entidade}
-                onValueChange={(v) => setFormData({ ...formData, tipo_entidade: v, categoria: "" })}
+                onValueChange={(v) => setFormData((atual) => ({ ...atual, tipo_entidade: v, categoria: "" }))}
               >
                 <SelectTrigger className="h-8 text-xs">
                   <SelectValue placeholder={t("settings.selecioneOTipo", "Selecione o tipo")} />
@@ -371,7 +381,7 @@ export default function GerenciadorIcones() {
                 <Label className="text-xs">{t("settings.categoria", "Categoria *")}</Label>
                 <Select
                   value={sugestaoDaCategoria(formData.tipo_entidade, formData.categoria)}
-                  onValueChange={(v) => setFormData({ ...formData, categoria: v })}
+                  onValueChange={(v) => setFormData((atual) => ({ ...atual, categoria: v }))}
                 >
                   <SelectTrigger className="h-8 text-xs">
                     <SelectValue placeholder={t("settings.selecioneACategoria", "Selecione a categoria")} />
@@ -386,7 +396,7 @@ export default function GerenciadorIcones() {
                 </Select>
                 <Input
                   value={formData.categoria}
-                  onChange={(e) => setFormData({ ...formData, categoria: e.target.value })}
+                  onChange={(e) => setFormData((atual) => ({ ...atual, categoria: e.target.value }))}
                   placeholder={t("settings.ouDigiteUmaNovaCategoria", "Ou digite uma nova categoria")}
                   className="h-8 text-xs uppercase mt-1"
                 />
@@ -429,7 +439,7 @@ export default function GerenciadorIcones() {
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => setFormData({ ...formData, icone_url: "" })}
+                      onClick={() => setFormData((atual) => ({ ...atual, icone_url: "" }))}
                       className="h-8 text-xs"
                     >
                       {t("common.remover", "Remover")}
@@ -456,7 +466,7 @@ export default function GerenciadorIcones() {
                       setUploadingFile(true);
                       try {
                         const file_url = await enviarArquivo(await redimensionarParaIcone(file));
-                        setFormData({ ...formData, sub_icone_url: file_url });
+                        setFormData((atual) => ({ ...atual, sub_icone_url: file_url }));
                         toast.success(t("settings.subIconeCarregado", "✅ Sub ícone carregado!"));
                       } catch (error) {
                         toast.error(getApiErrorMessage(error, t("settings.naoFoiPossivelCarregarOSubIcone", "Não foi possível carregar o sub ícone.")));
@@ -475,7 +485,7 @@ export default function GerenciadorIcones() {
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => setFormData({ ...formData, sub_icone_url: "" })}
+                      onClick={() => setFormData((atual) => ({ ...atual, sub_icone_url: "" }))}
                       className="h-8 text-xs"
                     >
                       {t("common.remover", "Remover")}
@@ -491,7 +501,7 @@ export default function GerenciadorIcones() {
                 <Input
                   type="color"
                   value={formData.cor_padrao}
-                  onChange={(e) => setFormData({ ...formData, cor_padrao: e.target.value })}
+                  onChange={(e) => setFormData((atual) => ({ ...atual, cor_padrao: e.target.value }))}
                   className="h-8 w-20"
                 />
                 <div className="grid grid-cols-5 gap-1 flex-1">
@@ -499,7 +509,7 @@ export default function GerenciadorIcones() {
                     <button
                       key={cor}
                       type="button"
-                      onClick={() => setFormData({ ...formData, cor_padrao: cor })}
+                      onClick={() => setFormData((atual) => ({ ...atual, cor_padrao: cor }))}
                       className={`w-full h-7 rounded border-2 transition-all ${formData.cor_padrao === cor ? 'border-[color:var(--ds-texto)] scale-110' : 'border-[color:var(--ds-borda)]'}`}
                       style={{ backgroundColor: cor }}
                     />
@@ -512,7 +522,7 @@ export default function GerenciadorIcones() {
               <Label className="text-xs">{t("settings.descricao", "Descrição")}</Label>
               <Textarea
                 value={formData.descricao}
-                onChange={(e) => setFormData({ ...formData, descricao: e.target.value })}
+                onChange={(e) => setFormData((atual) => ({ ...atual, descricao: e.target.value }))}
                 placeholder={t("settings.descricaoDaCategoria", "Descrição da categoria...")}
                 className="text-xs uppercase"
                 rows={2}

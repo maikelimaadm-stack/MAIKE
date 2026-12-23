@@ -33,6 +33,7 @@ import {
   aliviarAnexosAntigos,
 } from './motorDeSincronizacao.js';
 import { queryClientInstance } from '@/lib/query-client';
+import { ehConsultaDeEstoque } from '@/lib/consultasDeEstoque';
 import { EVENTO_SERVIDOR_DE_VOLTA } from '@/lib/app/servidorDeVolta';
 
 // D-PROD-308: registro do motor que cita um cadastro criado no aparelho (cocho, lote) ainda
@@ -187,6 +188,8 @@ export const iniciarSincronizacaoAutomatica = () => {
     const atualizar = /** @type {any} */ (evento)?.detail?.atualizar;
     if (Array.isArray(atualizar) && atualizar.length) {
       window.dispatchEvent(new CustomEvent('atualizar-mapa', { detail: { cacheKeys: atualizar } }));
+      // Mexeu no estoque: além do mapa, as telas do Estoque, Produtos e os seletores releem (a mesma lista do salvar com internet).
+      if (atualizar.includes('estoqueLotes')) void queryClientInstance.invalidateQueries({ predicate: (q) => ehConsultaDeEstoque(q.queryKey) });
     }
     // D-PROD-691: as listas das telas (bebedouros, máquinas, atividades) releem o que o tipo declarou em `consultas`.
     const consultas = /** @type {any} */ (evento)?.detail?.consultas;

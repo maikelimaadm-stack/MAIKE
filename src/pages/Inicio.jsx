@@ -211,8 +211,14 @@ export default function Inicio() {
   // nunca "0 cabeças" ou "Nenhum pasto" como se fosse dado real.
   const semLeitura = (q) => ligado && q.data === undefined && (q.isError || q.fetchStatus === 'paused');
   const SEM_LEITURA = t("common.semConexaoNaoFoiPossivelLerAgora", "Sem conexão: não foi possível ler agora.");
+  // O serviço devolve `null` quando a conta não pode ler a tela de origem.
+  const semAcesso = (q) => ligado && q.data === null;
   /** O que o número do alto diz quando não há o que mostrar. */
-  const avisoDe = (q) => (carregando(q) ? t("common.carregando", "Carregando…") : semLeitura(q) ? t("common.semConexao", "Sem conexão") : null);
+  const avisoDe = (q) =>
+    carregando(q) ? t("common.carregando", "Carregando…") : semLeitura(q) ? t("common.semConexao", "Sem conexão") : semAcesso(q) ? t("common.semAcesso", "Sem acesso") : null;
+  /** O que o cartão diz sem dado para desenhar: por que não leu, ou (lido e vazio) o texto de vazio dele. */
+  const semDado = (q, vazio) =>
+    carregando(q) ? t("common.carregando", "Carregando…") : semLeitura(q) ? SEM_LEITURA : semAcesso(q) ? t("common.voceNaoTemAcessoAEstesDados", "Você não tem acesso a estes dados.") : vazio;
 
   // —— Rebanho ——
   const total = totalDeCabecas(itens);
@@ -295,7 +301,7 @@ export default function Inicio() {
           <Numero
             rotulo={t("common.tarefasDeHoje", "Tarefas de hoje")}
             valor={inteiro(hoje?.deHoje ?? 0)}
-            aviso={avisoDe(tarefas) ?? (hoje ? null : t("common.naoFoiPossivelLer", "Não foi possível ler"))}
+            aviso={avisoDe(tarefas)}
             testId="inicio-kpi-tarefas"
             nota={
               hoje?.atrasadas ? (
@@ -312,7 +318,7 @@ export default function Inicio() {
             {pontos.length >= 2 ? (
               <LinhaDoRebanho pontos={pontos} />
             ) : (
-              <Vazio>{carregando(serie) ? t("common.carregando", "Carregando…") : semLeitura(serie) ? SEM_LEITURA : t("common.aindaNaoHaLeiturasParaOGrafico", "Ainda não há leituras para o gráfico.")}</Vazio>
+              <Vazio>{semDado(serie, t("common.aindaNaoHaLeiturasParaOGrafico", "Ainda não há leituras para o gráfico."))}</Vazio>
             )}
           </Cartao>
 
@@ -331,7 +337,7 @@ export default function Inicio() {
                 ))}
               </ul>
             ) : (
-              <Vazio>{carregando(tarefas) ? t("common.carregando", "Carregando…") : semLeitura(tarefas) ? SEM_LEITURA : t("common.nenhumaTarefaParaHoje", "Nenhuma tarefa para hoje.")}</Vazio>
+              <Vazio>{semDado(tarefas, t("common.nenhumaTarefaParaHoje", "Nenhuma tarefa para hoje."))}</Vazio>
             )}
           </Cartao>
 
@@ -339,7 +345,7 @@ export default function Inicio() {
             {categorias.length ? (
               <Barras linhas={categorias.map((c) => ({ nome: c.nome, valor: c.cabecas }))} formatar={inteiro} />
             ) : (
-              <Vazio>{carregando(posicoes) ? t("common.carregando", "Carregando…") : semLeitura(posicoes) ? SEM_LEITURA : t("common.nenhumAnimalNoRebanho", "Nenhum animal no rebanho.")}</Vazio>
+              <Vazio>{semDado(posicoes, t("common.nenhumAnimalNoRebanho", "Nenhum animal no rebanho."))}</Vazio>
             )}
           </Cartao>
 
@@ -381,7 +387,7 @@ export default function Inicio() {
                 ) : null}
               </>
             ) : (
-              <Vazio>{carregando(areas) ? t("common.carregando", "Carregando…") : semLeitura(areas) ? SEM_LEITURA : t("common.nenhumPastoCadastrado", "Nenhum pasto cadastrado.")}</Vazio>
+              <Vazio>{semDado(areas, t("common.nenhumPastoCadastrado", "Nenhum pasto cadastrado."))}</Vazio>
             )}
           </Cartao>
 

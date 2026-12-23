@@ -150,16 +150,16 @@ export function posicoesV12(qtd = LOTES.length) {
     identificador_sigla: l.sigla,
     empresa_id: "emp-1",
     projecao_peso: projecaoDe(l),
+    sem_pesar_desde: { dia: l.pesagens[l.pesagens.length - 1][0], pesagem: true },
   }));
 }
 
 /**
- * Movimentações do cache: as pesagens dos lotes e, se pedido, a saída que põe o
- * pasto em descanso.
- * @param {{ qtd?: number, saidaEm?: string|null }} [opcoes]
+ * Movimentações do cache: as pesagens dos lotes.
+ * @param {{ qtd?: number }} [opcoes]
  */
-export function movimentacoesV12({ qtd = LOTES.length, saidaEm = null } = {}) {
-  const pesagens = LOTES.slice(0, qtd).flatMap((l) =>
+export function movimentacoesV12({ qtd = LOTES.length } = {}) {
+  return LOTES.slice(0, qtd).flatMap((l) =>
     l.pesagens.map(([d, peso], i) => ({
       id: `pes-${l.id}-${i}`,
       tipo: "Pesagem",
@@ -169,10 +169,6 @@ export function movimentacoesV12({ qtd = LOTES.length, saidaEm = null } = {}) {
       linhas: [{ posicao_id: `p-${l.id}`, lote_id: `p-${l.id}`, lote_nome: l.nome, quantidade_cabecas: l.cab, peso_novo_kg: peso }],
     })),
   );
-  const saida = saidaEm
-    ? [{ id: "mov-saida", tipo: "Transferência de Área", empresa_id: "emp-1", data_movimentacao: saidaEm, area_origem_id: AREA_V12.id, area_destino_id: "a-p08", linhas: [] }]
-    : [];
-  return [...pesagens, ...saida];
 }
 
 /**
@@ -220,7 +216,7 @@ const ABAS = [
  * - `aoEmpurrar` / `aoVoltar` / `aoSelecionar`: espiões.
  * @param {{
  *   modelo: any, modo?: "celular"|"tablet"|"desktop", abaInicial?: string, pilhaInicial?: TelaPasto[], areaId?: string,
- *   setorNome?: string, movimentacoes?: any[], escopoPreferencias?: Pasto["escopoPreferencias"],
+ *   setorNome?: string, descansos?: any[], escopoPreferencias?: Pasto["escopoPreferencias"],
  *   selecaoInicial?: string[], manterPasto?: boolean, semCabecalho?: boolean,
  *   aoEmpurrar?: (t: TelaPasto) => void, aoVoltar?: () => void, aoSelecionar?: (ids: string[]) => void,
  * }} props
@@ -232,7 +228,7 @@ export function CascaDeTeste({
   areaId = AREA_V12.id,
   pilhaInicial = [],
   setorNome = "Retiro",
-  movimentacoes = [],
+  descansos = [],
   escopoPreferencias = null,
   selecaoInicial = [],
   manterPasto = false,
@@ -278,7 +274,7 @@ export function CascaDeTeste({
       areaNome: modelo?.area?.nome || AREA_V12.nome,
       setorNome,
       lotesDoPasto: (modelo?.lotes || []).map((/** @type {any} */ l) => l.raw),
-      movimentacoes,
+      descansos,
       empresaId: "emp-1",
       suplementacao: null,
       onAbrirCocho: null,
@@ -292,7 +288,7 @@ export function CascaDeTeste({
     definirSelecao,
     slotRodape,
     marcarRodapeProprio,
-  }), [modo, modelo, areaId, setorNome, movimentacoes, escopoPreferencias, empurrar, voltar, selecao, alternarSelecao, definirSelecao, slotRodape, marcarRodapeProprio]);
+  }), [modo, modelo, areaId, setorNome, descansos, escopoPreferencias, empurrar, voltar, selecao, alternarSelecao, definirSelecao, slotRodape, marcarRodapeProprio]);
 
   const raiz = pilha[0];
   const topo = pilha[pilha.length - 1];

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import CadastroWorkspace from "@/components/cadastro/CadastroWorkspace";
+import AvisoDeLeitura from "@/components/cadastro/base1/AvisoDeLeitura";
 import CadastroListaChrome from "@/components/cadastro/base1/CadastroListaChrome";
 import CadastroRecordHeader from "@/components/cadastro/base1/CadastroRecordHeader";
 import { Base1CardsToolbar } from "@/components/cadastro/base1/Base1Cards";
@@ -7,7 +8,7 @@ import { PillBtn } from "@/components/cadastro/base1/Base1Ui";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
-import { OrdemDaListaContext } from "@/components/cadastro/base1/ordemDaListaBase1";
+import { MemoriaDaGradeContext, OrdemDaListaContext } from "@/components/cadastro/base1/ordemDaListaBase1";
 import ImpressaoCadastroBase1, { textoFiltrosImpressaoCadastro } from "@/components/cadastro/base1/ImpressaoCadastroBase1";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 import { caixaDoSistemaNoIphone, confirmarNoIphone } from "@/lib/nativo/dialogoNativo";
@@ -17,7 +18,10 @@ import { t } from "@/lib/i18n";
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
 const Check = ICONE_DA_ACAO.salvar.web;
 const X = ICONE_DA_ACAO.fechar.web;
+const SEM_OPCOES = Object.freeze(/** @type {OpcoesDoFormulario[]} */ ([]));
 const SEM_TIPOS = Object.freeze(/** @type {string[]} */ ([]));
+
+/** @typedef {{ campo: string, consulta: { data?: any[], isError: boolean, isFetching: boolean, refetch: () => unknown } }} OpcoesDoFormulario */
 
 /**
  * Composição compartilhada Motor Base1 — workspace + chrome + registro.
@@ -57,12 +61,15 @@ const SEM_TIPOS = Object.freeze(/** @type {string[]} */ ([]));
  *   recordSubtitulo?: { texto: string, semInternet?: boolean },
  *   vinculos?: string | ((linha: any) => { entidade: string, id: string, nome?: string | null } | null),
  *   registroPorTipo?: readonly string[],
+ *   opcoesDoFormulario?: readonly OpcoesDoFormulario[],
  * }} props `onCreate` (opt-in, D-PROD-267): o que o botão de criar faz; padrão, o formulário do registro novo
  *   (`controller.openNew`). `contagemNomes`, `resumoExtra`, `recordMigalha` e `recordSubtitulo` (opt-in, D-PROD-744) vão
  *   para o `CadastroListaChrome`.
  *   `vinculos` (D-PROD-771): o tipo do registro no servidor, e a ação Vínculos aparece com um marcado; onde a linha não é
  *   o próprio registro (movimentos), a função que diz qual é. `registroPorTipo`: os tipos que a janela Vínculos abre aqui
  *   (padrão, o próprio `vinculos`).
+ *   `opcoesDoFormulario`: as consultas que enchem os campos de lista do formulário; na edição, a que falhou vira um
+ *   aviso com o nome do campo, em vez de a lista abrir vazia sem motivo.
  */
 export default function CadastroBase1Screen({
   workspaceTitle,
@@ -98,7 +105,10 @@ export default function CadastroBase1Screen({
   recordSubtitulo = undefined,
   vinculos = undefined,
   registroPorTipo = undefined,
+  opcoesDoFormulario = SEM_OPCOES,
 }) {
+  const opcoesQueFalharam = c.showForm && c.isEditing ? opcoesDoFormulario.filter(({ consulta }) => consulta.isError && !consulta.isFetching && !consulta.data?.length) : SEM_OPCOES;
+  const memoriaDaGrade = useRef(/** @type {Record<string, any>} */ ({}));
   const [impressao, setImpressao] = useState(/** @type {any} */ (null));
   const fimDaImpressao = useCallback(() => setImpressao(null), []);
   const handlePrintPadrao = useCallback(() => {
@@ -161,12 +171,12 @@ export default function CadastroBase1Screen({
     <>
       <CadastroWorkspace mode="list" title={workspaceTitle} {...BASE1_LISTA_INTEGRADA_VISUAL.workspace}>
         {c.listaErro && !c.listaFetching && listErrorMessage ? (
-          <div className="cadastro-b1 mg-card p-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 mb-2 flex flex-wrap items-center gap-2">
-            <span>{listErrorMessage}</span>
-            <button type="button" className="tb-btn tb-btn-gray" onClick={() => c.recarregarLista()}>
-              {t("common.tentarNovamente", "Tentar novamente")}
-            </button>
-          </div>
+          <AvisoDeLeitura aoTentar={() => c.recarregarLista()}>{listErrorMessage}</AvisoDeLeitura>
+        ) : null}
+        {opcoesQueFalharam.length ? (
+          <AvisoDeLeitura aoTentar={() => opcoesQueFalharam.forEach((o) => o.consulta.refetch())}>
+            {t("common.naoFoiPossivelCarregarAsOpcoesDe", "Não foi possível carregar as opções de {{campos}}. Verifique sua conexão e tente novamente.", { campos: opcoesQueFalharam.map((o) => o.campo).join(", ") })}
+          </AvisoDeLeitura>
         ) : null}
         {listBanner}
         <CadastroListaChrome
@@ -222,6 +232,7 @@ export default function CadastroBase1Screen({
           recordFormId={formId}
           recordSaving={c.saving}
           recordPermissaoExplicita={permissaoExplicita}
+          recordPerguntaAoCancelar={Boolean(c.perguntaAoCancelar)}
           onRecordBack={c.isEditing ? c.cancelForm : () => c.onViewModeChange("list")}
           attachDisabledReason={attachDisabledReason}
           selectedCount={c.chrome.selectedIds.length}
@@ -263,7 +274,11 @@ export default function CadastroBase1Screen({
           viewMode={c.showForm ? "record" : c.chrome.viewMode}
           onViewModeChange={c.onViewModeChange}
         >
-          {!c.showForm ? <OrdemDaListaContext.Provider value={c.definirOrdemDaLista ?? null}>{listSlot}</OrdemDaListaContext.Provider> : null}
+          {!c.showForm ? (
+            <MemoriaDaGradeContext.Provider value={memoriaDaGrade}>
+              <OrdemDaListaContext.Provider value={c.definirOrdemDaLista ?? null}>{listSlot}</OrdemDaListaContext.Provider>
+            </MemoriaDaGradeContext.Provider>
+          ) : null}
         </CadastroListaChrome>
       </CadastroWorkspace>
 

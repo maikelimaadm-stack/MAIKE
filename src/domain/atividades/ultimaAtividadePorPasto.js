@@ -10,6 +10,7 @@
  */
 
 import { diasEntre } from "@/domain/atividades/datasPrevistasProcessoArea";
+import { maisNovoPrimeiro } from "@/domain/atividades/lancarAtividadeLogica";
 import { t } from "@/lib/i18n";
 
 /** Dias até onde o pasto fica verde. */
@@ -33,7 +34,7 @@ export const faixaDaAtividade = (dias) => {
 };
 
 /**
- * A última atividade de cada pasto (a de maior data; no mesmo dia, a que veio por último na lista).
+ * A última atividade de cada pasto (a de maior data; no mesmo dia, a lançada por último).
  * @param {any[]} historico itens de `historicoDeLancamentos` (ou qualquer lista com `area_id`, `data` e `tipo_nome`)
  * @param {string} hoje `AAAA-MM-DD` da fazenda
  * @returns {Map<string, UltimaAtividade>}
@@ -41,12 +42,15 @@ export const faixaDaAtividade = (dias) => {
 export const ultimaAtividadePorPasto = (historico, hoje) => {
   /** @type {Map<string, UltimaAtividade>} */
   const porPasto = new Map();
+  /** @type {Map<string, any>} */
+  const maisNovos = new Map();
   for (const item of Array.isArray(historico) ? historico : []) {
     const areaId = item?.area_id === null || item?.area_id === undefined ? "" : String(item.area_id);
     const data = String(item?.data || "").slice(0, 10);
     if (!areaId || !/^\d{4}-\d{2}-\d{2}$/.test(data)) continue;
-    const atual = porPasto.get(areaId);
-    if (atual && atual.data > data) continue;
+    const atual = maisNovos.get(areaId);
+    if (atual && maisNovoPrimeiro(atual, item) <= 0) continue;
+    maisNovos.set(areaId, item);
     const entre = hoje ? diasEntre(data, hoje) : null;
     const dias = entre === null || !Number.isFinite(entre) ? 0 : Math.max(0, entre);
     porPasto.set(areaId, { area_id: areaId, tipo_nome: String(item?.tipo_nome || "Atividade").toUpperCase(), data, dias, faixa: faixaDaAtividade(dias) });
@@ -60,7 +64,8 @@ export const ultimaAtividadePorPasto = (historico, hoje) => {
  */
 export const textoDaUltimaAtividade = (ultima) => {
   if (!ultima) return t("activities.nadaLancado", "Nada lançado");
-  const quando = ultima.dias === 0 ? "hoje" : `${ultima.dias} ${ultima.dias === 1 ? "dia" : "dias"}`;
+  const n = ultima.dias;
+  const quando = n === 0 ? t("common.hojeMinusculo", "hoje") : n === 1 ? t("activities.dia", "{{n}} dia", { n }) : t("activities.dias", "{{n}} dias", { n });
   return `${ultima.tipo_nome} · ${quando}`;
 };
 

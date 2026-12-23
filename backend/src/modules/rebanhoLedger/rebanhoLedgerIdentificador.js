@@ -63,7 +63,7 @@ import {
   validarEReprojetarPorOrigem,
   verificarDependenciasTemporaisModeloNovo,
 } from './rebanhoLedgerOrigem.js';
-import { sincronizarCochosDasAreas, travarCochosDasAreas } from '../suplementacaoEventos/passagensCocho.js';
+import { misturarFatoresDoFato, sincronizarCochosDasAreas, travarCochosDasAreas } from '../suplementacaoEventos/passagensCocho.js';
 
 /** Tipo de operação da idempotência: o do comando do rebanho (o cancelamento o aceita como recibo do fato). */
 export const TIPO_OPERACAO_IDENTIFICADOR = 'manejo_mapa_rebanho';
@@ -233,6 +233,7 @@ export const executarIdentificador = async (tx, contexto, e) => {
   await validarEReprojetarPorOrigem(tx, clienteId, envolvidas, 'REBANHO_SALDO_HISTORICO_NEGATIVO', 'o identificador deixaria saldo negativo numa data; nada foi gravado',
     detalheSaldo(posicoes, areas, new Map([[fonte.id, e.quantidade]]), e.dia));
   await verificarDependenciasTemporaisModeloNovo(tx, clienteId, envolvidas, e.dia, { exceto: evento.id });
+  await misturarFatoresDoFato(tx, contexto, { pares: [{ fonteId: fonte.id, destinoId: destino.id, quantidade: e.quantidade }], antes, eventoId: evento.id });
   // D-PROD-440: troca de grupo dentro do mesmo cocho → as passagens fecham `troca_no_cocho` e reabrem no grupo novo.
   await sincronizarCochosDasAreas(tx, contexto, { areaIds: [area.id], dias: [e.dia], origem: { tipo: 'evento_rebanho', id: evento.id } });
   ponto('apos_validar_manejo');

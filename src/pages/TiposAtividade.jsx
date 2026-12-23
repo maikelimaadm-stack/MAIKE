@@ -31,11 +31,12 @@ export default function TiposAtividade() {
   const submitRef = useRef(/** @type {(data: object) => void} */ (() => {}));
   const deleteRef = useRef(/** @type {(ids: string[]) => void} */ (() => {}));
 
-  const { data: grupos = [] } = useQuery({
+  const consultaGrupos = useQuery({
     queryKey: ["grupos-atividades"],
     queryFn: () => listarGruposSimples(),
     initialData: [],
   });
+  const grupos = consultaGrupos.data ?? [];
 
   const fetchAll = useCallback(() => listarTiposAtividade(), []);
 
@@ -160,6 +161,7 @@ export default function TiposAtividade() {
 
   return (
     <CadastroBase1Screen
+      opcoesDoFormulario={[{ campo: t("activities.grupo", "Grupo"), consulta: consultaGrupos }]}
       vinculos="TipoAtividade"
       workspaceTitle={t("activities.tiposDeAtividade", "Tipos de atividade")}
       searchPlaceholder={t("activities.buscarTiposDeAtividade", "Buscar tipos de atividade…")}

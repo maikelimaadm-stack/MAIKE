@@ -252,7 +252,7 @@ describe('o que não dá, e quem não pode', () => {
     const casos = [
       [[{ op: 'definir_dados', dados: { nome: 'Vazio' } }], /pelo menos um campo/],
       [[PRAGAS[1]], /falta preencher/],
-      [[{ op: 'definir_dados', dados: { nome: 'No mapa' } }, { op: 'adicionar_campo', campo: { tipo: 'ponto_geografico', rotulo: 'Ponto' } }], /ainda não pode ser publicado/],
+      [[{ op: 'definir_dados', dados: { nome: 'Com contrato' } }, { op: 'adicionar_campo', campo: { tipo: 'documento', rotulo: 'Contrato' } }], /ainda não pode ser publicado/],
       [[{ op: 'definir_dados', dados: { nome: 'X' } }, { op: 'mostrar_no_mapa' }], /não é da lista/],
       [PRAGAS, /já existe .*mande o id dele/],
     ];
@@ -262,6 +262,16 @@ describe('o que não dá, e quem não pode', () => {
       assert.match(JSON.stringify(ia.voltou(0).problemas), motivo);
     }
     assert.equal((await definicoes()).length, 1);
+  });
+
+  test('D-PROD-813: a ligação que sai de uma lista de itens, ou de um texto fixo, é dita em palavras; desligado, montar pela conversa não lança nada', async () => {
+    antiga([propor([{ op: 'definir_dados', dados: { nome: 'Uso de insumos' } }, { op: 'adicionar_campo', campo: { tipo: 'vinculo', alvo: 'local_estoque', rotulo: 'Depósito' } },
+      { op: 'adicionar_campo', campo: { tipo: 'subtabela', rotulo: 'Insumos', campos: [{ id: 'i_produto', tipo: 'vinculo', alvo: 'produto', rotulo: 'Produto' }, { id: 'i_quantidade', tipo: 'quantidade', rotulo: 'Quantidade' }] } },
+      { op: 'definir_fluxo', fluxo: { confirmacao: true } },
+      { op: 'definir_integracao', item: { id: 'i_saida', tipo: 'estoque.saida', liga: { produto: { itens: 'c_insumos', campo: 'i_produto' }, quantidade: { itens: 'c_insumos', campo: 'i_quantidade' }, deposito: { campo: 'c_deposito' }, motivo: { fixo: 'Perda' } } } }]), final()]);
+    const [acao] = (await perguntar(PEDIDO)).acoes;
+    assert.equal(linhas(acao)['Ligação 1'], 'Dar saída no Estoque: só simulado, não lança de verdade (Produto: Produto de cada item de Insumos, Quantidade: Quantidade de cada item de Insumos, Depósito: Depósito, Motivo da saída: Perda)');
+    assert.equal(await prisma().propostaAutomacao.count(), 0);
   });
 
   test('efeito em outro módulo aparece como simulado, e montar à mão é recusado com o caminho certo', async () => {
@@ -317,6 +327,29 @@ test('conta e total de itens aparecem escritos no cartão, e não só o nome do 
   const [acao] = (await perguntar('cria um controle de compra de lenha')).acoes;
   assert.match(linhas(acao)['Total de metros'], /soma de Metros em Cargas/);
   assert.match(linhas(acao)['A pagar'], /\(Preço \+ Frete\) × 2/);
+});
+
+test('mudar um campo de dentro de uma lista de itens: o formato solto se acerta, e o cartão diz o que muda no item', async () => {
+  antiga([propor([
+    { op: 'definir_dados', dados: { nome: 'Nota de entrega' } }, { op: 'adicionar_campo', campo: { tipo: 'data', rotulo: 'Data', obrigatorio: true } },
+    { op: 'adicionar_campo', campo: { tipo: 'subtabela', rotulo: 'Produtos', campos: [{ tipo: 'texto_curto', rotulo: 'Produto' }, { tipo: 'lista', rotulo: 'Unidade', opcoes: ['Saca', 'Quilo'] }] } },
+    { op: 'definir_titulo', campos: ['c_data'] },
+  ]), final()]);
+  assert.equal((await confirmar((await perguntar('cria uma nota de entrega')).acoes[0].vale)).lancado, true);
+  const d = (await definicoes()).at(-1);
+  antiga([propor([
+    { op: 'alterar_campo_do_item', lista: 'c_produtos', campo: 'c_produto', dados: { obrigatorio: true } },
+    { op: 'adicionar_campo_do_item', lista: 'c_produtos', tipo: 'quantidade', nome: 'Quantidade', minimo: 0 },
+    { op: 'adicionar_opcao_do_item', lista: 'c_produtos', campo: 'c_unidade', opcao: 'Caixa' },
+  ], { id: d.id }), final()]);
+  const [acao] = (await perguntar('na nota de entrega, põe quantidade nos produtos')).acoes;
+  assert.deepEqual(Object.entries(linhas(acao)).filter(([k]) => k.startsWith('Produtos')), [
+    ['Produtos', 'Lista de itens; Produto, Unidade → Lista de itens; Produto, Unidade, Quantidade'], ['Produtos: Produto', 'Texto curto → Texto curto; obrigatório'],
+    ['Produtos: Unidade', 'Lista de opções; Saca, Quilo → Lista de opções; Saca, Quilo, Caixa'], ['Produtos: Quantidade', 'campo novo: Quantidade; no mínimo 0'],
+  ]);
+  assert.equal((await confirmar(acao.vale)).lancado, true);
+  const itens = (await definicoes()).at(-1).rascunho.campos.find((c) => c.id === 'c_produtos').campos;
+  assert.deepEqual(itens.map((c) => [c.id, c.obrigatorio ?? false, c.minimo, c.opcoes?.map((o) => o.rotulo)]), [['c_produto', true, undefined, undefined], ['c_unidade', false, undefined, ['Saca', 'Quilo', 'Caixa']], ['c_quantidade', false, '0', undefined]]);
 });
 
 test('um id de outro tipo não serve, e "continuar" só pega a proposta do mesmo tipo', async () => {

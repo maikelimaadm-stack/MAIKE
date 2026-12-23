@@ -216,7 +216,7 @@ describe('R4-FEC — quem pode fechar', () => {
 
 describe('R4-POR — tela cruzada também confere o REGISTRO alcançado', () => {
   const pontos = async (c) => {
-    const dep = await req('POST', '/pontos-suplementacao', c.tokAdm, { empresa_id: c.empresa.id, nome_ponto: 'DEP 1', categoria_ponto: 'DEPOSITO', local_estoque_id: 'local-1', local_estoque_nome: 'DEP 1' });
+    const dep = await req('POST', '/pontos-suplementacao', c.tokAdm, { empresa_id: c.empresa.id, nome_ponto: 'DEP 1', categoria_ponto: 'DEPOSITO', local_estoque: { nome: 'DEP 1' } });
     assert.equal(dep.statusCode, 201, dep.body);
     const cocho = await req('POST', '/pontos-suplementacao', c.tokAdm, { empresa_id: c.empresa.id, nome_ponto: 'COCHO 1', categoria_ponto: 'COCHO', deposito_origem_id: dep.json().id, deposito_origem_nome: 'DEP 1' });
     assert.equal(cocho.statusCode, 201, cocho.body);

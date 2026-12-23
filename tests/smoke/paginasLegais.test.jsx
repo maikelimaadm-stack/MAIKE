@@ -5,8 +5,8 @@
 import { readFileSync } from 'node:fs';
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { act, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import RotaLegal, { paginaLegalDoPathname } from '@/pages/legais/RotaLegal';
 import { EMAIL_SUPORTE, RESPONSAVEL, ehMarcadorPendente } from '@/lib/legal/infoLegal';
 
@@ -146,4 +146,25 @@ describe('LEGAL — páginas sem login', () => {
 it('LEGAL — o topo reserva a área do relógio e da câmera', () => {
   // O jsdom não guarda `env()` no estilo: a conferência é no código.
   expect(readFileSync('src/pages/legais/PaginaLegal.jsx', 'utf8')).toMatch(/<header[^>]*paddingTop: 'env\(safe-area-inset-top, 0px\)'/);
+});
+
+describe('LEGAL — voltar do Android', () => {
+  it('na página aberta direto pelo link, volta para a entrada do app em vez de sair dele', async () => {
+    const { voltarUmPasso } = await import('@/lib/app/botaoVoltar');
+    const Onde = () => <output data-testid="onde">{useLocation().pathname}</output>;
+    render(
+      <MemoryRouter initialEntries={['/termos']}>
+        <Onde />
+        <Routes>
+          <Route path="/termos" element={<RotaLegal pathname="/termos" />} />
+          <Route path="*" element={<p>entrada</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByRole('heading', { level: 1 });
+    const sair = vi.fn();
+    act(() => { expect(voltarUmPasso({ sair })).toBe('tela'); });
+    expect(sair).not.toHaveBeenCalled();
+    expect(screen.getByTestId('onde').textContent).toBe('/');
+  });
 });

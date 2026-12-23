@@ -204,7 +204,7 @@ export const registrarAreaPastagemRoutes = async (app) => {
 
   app.patch(
     '/areas-pastagem/:id',
-    { onRequest: [app.autenticar], preValidation: [parametrosSemCoercao], preHandler: [porTela(TELAS.MAPA_CADASTRO, 'editar')], schema: ATUALIZAR_SCHEMA },
+    { onRequest: [app.autenticar], preValidation: [parametrosSemCoercao], preHandler: [GUARDAS.areaPastagem.editar], schema: ATUALIZAR_SCHEMA },
     async (request) => {
       exigirAuthContext(request.contexto.auth);
       const { id } = /** @type {{id: string}} */ (request.params);

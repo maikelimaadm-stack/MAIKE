@@ -1,5 +1,5 @@
 /**
- * Propostas: o lançamento que a automação deixou pronto. Aqui só se monta e se confere; quem grava é a rota real da operação,
+ * Propostas: o lançamento que a automação, ou um registro do MAK Studio, deixou pronto. Aqui só se monta e se confere; quem grava é a rota real da operação,
  * com a sessão da pessoa que confirmou.
  */
 import { Prisma } from '@prisma/client';
@@ -13,6 +13,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { ORIGENS, comOrigem } from '../../shared/request/origemDaRequisicao.js';
 import { moduloDaOperacao } from '../../../../compartilhado/plataforma/automacoes/index.js';
 import { ErroPlataforma } from '../../../../compartilhado/plataforma/index.js';
+import { seguraPorDesligado, semOsDesligados } from './destinosDoStudio.js';
 import { EXECUTAVEIS, campoDoRecibo, executarPedido, montarPedido, pedidoConfere } from './executorDeOperacoes.js';
 import { CRIAR_REGISTRO, modulosParaLancar, montarRegistro, podeDecidirRegistro, registroEmLinhas } from './lancarNoModulo.js';
 import { origemVisivel, veOrigem } from './visibilidade.js';
@@ -74,7 +75,7 @@ export const listarPropostas = async (pessoa, visivel, empresaId, { situacao = '
   const deOnde = modulo || registro ? Prisma.sql`AND a.automacao_id IS NULL ${modulo ? Prisma.sql`AND a.fonte = ${`studio.${modulo}`}` : Prisma.empty} ${registro ? Prisma.sql`AND a.origem = ${registro}` : Prisma.empty}` : Prisma.empty;
   const linhas = /** @type {any[]} */ (await getPrismaClient().$queryRaw(Prisma.sql`
     SELECT a.* FROM "PropostaAutomacao" a
-     WHERE a.cliente_id = ${pessoa.clienteId} AND a.empresa_id = ${empresaId} AND a.operacao = ANY(${[...ops.keys()]}::text[]) AND (a.operacao <> ${CRIAR_REGISTRO.id} OR a.corpo->>'modulo_id' = ANY(${[...modulos.keys()]}::text[])) AND ${qual} AND ${origemVisivel(visivel)} ${deOnde}
+     WHERE a.cliente_id = ${pessoa.clienteId} AND a.empresa_id = ${empresaId} AND a.operacao = ANY(${[...ops.keys()]}::text[]) AND (a.operacao <> ${CRIAR_REGISTRO.id} OR a.corpo->>'modulo_id' = ANY(${[...modulos.keys()]}::text[])) AND ${qual} AND ${origemVisivel(visivel)} ${deOnde} ${semOsDesligados()}
      ORDER BY a."createdAt" DESC, a.id DESC LIMIT ${limite}`)).filter((p) => p.operacao !== CRIAR_REGISTRO.id || podeDecidirRegistro(p, modulos));
   const publicas = linhas.map((p) => publica(p, ops.get(p.operacao)));
   const doSistema = await pedidosEmLinhas(pessoa.clienteId, empresaId, publicas.filter((p) => p.operacao !== CRIAR_REGISTRO.id));
@@ -89,7 +90,7 @@ const abrir = async (pessoa, visivel, empresaId, id) => {
   const doModulo = p?.operacao === CRIAR_REGISTRO.id;
   const op = doModulo ? CRIAR_REGISTRO : PROPONIVEIS.find((x) => x.id === p?.operacao);
   // Quem não pode fazer a operação, ou não vê os dados dela, não fica sabendo que a proposta existe.
-  if (!p || p.empresa_id !== empresaId || !op || !(doModulo ? podeDecidirRegistro(p, modulosParaLancar(pessoa)) : pessoa.podeFazer(op)) || !veOrigem(visivel, p)) throw recusar('proposta_nao_encontrada', 'proposta não encontrada', 'nao_encontrado');
+  if (!p || p.empresa_id !== empresaId || !op || !(doModulo ? podeDecidirRegistro(p, modulosParaLancar(pessoa)) : pessoa.podeFazer(op)) || !veOrigem(visivel, p) || seguraPorDesligado(p)) throw recusar('proposta_nao_encontrada', 'proposta não encontrada', 'nao_encontrado');
   return { p, op };
 };
 const jaDecidida = () => recusar('proposta_decidida', 'esta proposta já foi decidida ou venceu', 'conflito');
@@ -122,21 +123,23 @@ export const confirmarProposta = async (contexto, pessoa, visivel, empresaId, id
     data: { situacao: 'CONFIRMANDO', decidida_por: pessoa.usuarioId, decidida_em: agora },
   });
   if (!count) throw jaDecidida();
-  const r = await comOrigem(ORIGENS.AUTOMACAO, () => executarPedido(op, { url: p.url, corpo }, escreverRota));
+  const r = /** @type {any} */ (await comOrigem(ORIGENS.AUTOMACAO, () => executarPedido(op, { url: p.url, corpo }, escreverRota)));
   // Fica presa, para refazer com o mesmo recibo, quando não dá para saber se gravou: 5xx, recibo em disputa, ou quem retomou
   // uma presa foi barrado antes de a rota olhar o recibo. Nos outros 4xx, nada foi gravado.
   const incerta = !r.lancado && (r.status >= 500 || String(r.code ?? '').startsWith('IDEMPOTENCY') || (p.situacao === 'CONFIRMANDO' && [401, 403].includes(r.status)));
   if (incerta) throw recusar('confirmacao_incerta', 'o sistema não respondeu; tente de novo em dois minutos (não grava duas vezes)', 'conflito');
+  // Com vários itens, a pessoa precisa saber qual deles o destino recusou.
+  const motivo = !r.lancado && Number.isInteger(r.indice) && corpo.itens?.length > 1 ? `item ${r.indice + 1}: ${r.mensagem}` : r.mensagem;
   await getPrismaClient().$transaction(async (tx) => {
     await tx.propostaAutomacao.update({
       where: { cliente_id_id: onde },
-      data: r.lancado ? { situacao: 'CONFIRMADA', resultado: { registro: r.registro ?? null } } : { situacao: 'PENDENTE', decidida_por: null, decidida_em: null, resultado: { recusa: r.mensagem } },
+      data: r.lancado ? { situacao: 'CONFIRMADA', resultado: { registro: r.registro ?? null } } : { situacao: 'PENDENTE', decidida_por: null, decidida_em: null, resultado: { recusa: motivo } },
     });
     if (!r.lancado) return;
     await registrarEvento(contexto, { acao: 'automacao.proposta_confirmada', entidade: 'PropostaAutomacao', entidadeId: p.id, dadosNovos: { operacao: p.operacao, registro: r.registro ?? null } }, tx);
     await resolverAvisos(tx, p.cliente_id, [p.automacao_id].filter(Boolean));
   });
-  return r.lancado ? { confirmada: true, registro: r.registro ?? null } : { confirmada: false, motivo: r.mensagem };
+  return r.lancado ? { confirmada: true, registro: r.registro ?? null } : { confirmada: false, motivo };
 };
 
 /** @param {any} contexto @param {any} pessoa @param {OQueVe} visivel @param {string} empresaId @param {string} id */

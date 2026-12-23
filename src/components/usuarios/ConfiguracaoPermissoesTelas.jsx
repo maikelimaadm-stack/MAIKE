@@ -37,6 +37,10 @@ const EXTRA_ACTION_LABELS = {
   get lancar_apontamento() { return t("settings.lancarApontamento", "LANÇAR APONTAMENTO"); },
   get editar_apontamento() { return t("settings.editarApontamento", "EDITAR APONTAMENTO"); },
   get cancelar_apontamento() { return t("settings.cancelarApontamento", "CANCELAR APONTAMENTO"); },
+  get entrada() { return t("settings.lancarEntradaDeEstoque", "LANÇAR ENTRADA"); },
+  get saida() { return t("settings.lancarSaidaDeEstoque", "LANÇAR SAÍDA"); },
+  get ajuste() { return t("settings.ajustarInventario", "AJUSTAR INVENTÁRIO"); },
+  get ver_custo() { return t("settings.verCustos", "VER CUSTOS"); },
 };
 
 /**
@@ -52,7 +56,7 @@ const EXTRA_ACTION_LABELS_POR_TELA = {
 };
 
 /** @param {string} pageId @param {string} action */
-const rotuloDaAcaoExtra = (pageId, action) => EXTRA_ACTION_LABELS_POR_TELA[pageId]?.[action] ?? EXTRA_ACTION_LABELS[action] ?? action;
+export const rotuloDaAcaoExtra = (pageId, action) => EXTRA_ACTION_LABELS_POR_TELA[pageId]?.[action] ?? EXTRA_ACTION_LABELS[action] ?? action;
 
 /**
  * Título do bloco de ações extras: a Central de Lançamentos age sobre o

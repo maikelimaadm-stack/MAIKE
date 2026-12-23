@@ -27,14 +27,18 @@ const medidaNoMotor = (campo) => {
 };
 const campoTemUnidade = (/** @type {Record<string, any>} */ campo) => Boolean(campo?.unidade ?? tipoDe(campo?.tipo)?.unidade);
 
-/** Um campo do Studio como o motor o vê; `null` = não pode ser citado numa conta. @param {Record<string, any>} campo @returns {CampoDoMotor|null} */
-export const campoNoMotor = (campo) => {
+/**
+ * Um campo do Studio como o motor o vê; `null` = não pode ser citado numa conta.
+ * @param {Record<string, any>} campo @param {readonly Record<string, any>[]} [campos] os do mesmo módulo @returns {CampoDoMotor|null}
+ */
+export const campoNoMotor = (campo, campos = []) => {
   const base = tipoDe(campo?.tipo)?.base;
   const varios = campo?.multiplo === true;
   switch (base) {
     case 'texto': case 'texto_longo': case 'hora': return { tipo: 'texto' };
     case 'sequencia': return { tipo: 'inteiro' };
-    case 'numero': return { tipo: casasDoCampo(campo) === 0 ? 'inteiro' : 'decimal', casas: casasDoCampo(campo), ...medidaNoMotor(campo) };
+    // Sempre decimal: o campo que hoje é inteiro pode ter registro antigo com casas, e a média de inteiros também tem.
+    case 'numero': return { tipo: 'decimal', casas: casasDoCampo(campo, campos) || 2, ...medidaNoMotor(campo) };
     case 'data': return { tipo: 'data' };
     case 'data_hora': return { tipo: 'instante' };
     case 'logico': return { tipo: 'booleano' };
@@ -48,7 +52,7 @@ export const campoNoMotor = (campo) => {
 };
 /** @param {Array<Record<string, any>>} campos @returns {Record<string, CampoDoMotor>} */
 export const camposNoMotor = (campos) => Object.fromEntries(campos.flatMap((c) => {
-  const m = campoNoMotor(c);
+  const m = campoNoMotor(c, campos);
   return m && typeof c?.id === 'string' ? [[c.id, m]] : [];
 }));
 
@@ -101,6 +105,21 @@ export const unidadeGuardada = (campos, campo) => {
   if (!conta) return unidadeDoCampo(campo);
   const g = /** @type {any} */ (motorDe(campos).conferirFormula(conta)).grandeza;
   return g && Object.keys(g).length === 1 ? unidadeCanonica(g) || null : null;
+};
+
+/**
+ * O número está na medida que o outro módulo espera? Dinheiro: em dinheiro ou sem medida. Estoque: uma medida só, que se conte ou
+ * se pese; kg × R$ não é quantidade de nada. @param {string|undefined} medida @param {Array<Record<string, any>>} campos @param {Record<string, any>} campo
+ */
+export const medidaServe = (medida, campos, campo) => {
+  if (!medida) return true;
+  if (campo.tipo === 'percentual') return false;
+  const g = grandezaDoCampo(campo);
+  const conta = g ? null : contaDoCampo(campo);
+  const partes = Object.entries(typeof g === 'string' ? { [g]: 1 } : g ?? (conta && /** @type {any} */ (motorDe(campos).conferirFormula(conta)).grandeza) ?? {});
+  if (partes.length > 1 || (partes.length && partes[0][1] !== 1)) return false;
+  const nome = partes.length ? partes[0][0].split(':')[0] : null;
+  return nome === null || (medida === 'dinheiro' ? nome === 'dinheiro' : !['dinheiro', 'tempo', 'dias'].includes(nome));
 };
 
 /**

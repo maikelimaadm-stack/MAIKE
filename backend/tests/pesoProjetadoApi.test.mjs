@@ -109,6 +109,7 @@ describe('D-PROD-198 — peso projetado na lista de posições', () => {
     assert.equal(pr.projecao_mensal[0].dia, '2027-06-30');
     assert.equal(pr.projecao_mensal[0].peso_kg, 414.5);
     assert.equal(pr.ultima_pesagem, null);
+    assert.deepEqual(pos.sem_pesar_desde, { dia: '2027-06-01', pesagem: false });
   });
 
   test('revisão: empresa SEM fuso no ledger → a lista responde 200 (sem projeção, motivo sem_fuso), nunca 409', async () => {

@@ -262,6 +262,8 @@ export const aplicarManejosNoAparelho = (grupos, manejos, { referencia }) => {
     if (!(q > 0) || de === para) return 0;
     const pesoQueEntra = pesoInformado !== undefined && pesoInformado !== null ? pesoInformado : de.peso_medio_kg;
     const pesoAntes = para.peso_medio_kg;
+    // Como o servidor: grupos que se juntam ficam com a data da última pesagem da maior parte.
+    if (de.sem_pesar_desde && q > (Number(para.quantidade_cabecas) || 0)) para.sem_pesar_desde = de.sem_pesar_desde;
     para.peso_medio_kg = combinarPesos([
       [Number(para.quantidade_cabecas) || 0, para.peso_medio_kg],
       [q, pesoQueEntra],
@@ -340,6 +342,7 @@ export const aplicarManejosNoAparelho = (grupos, manejos, { referencia }) => {
         const peso = Number(linha?.peso_medio_kg);
         if (!g || !(peso > 0)) continue;
         g.peso_medio_kg = peso;
+        if (data) g.sem_pesar_desde = { dia: data, pesagem: true };
         pesoMudou.add(g);
         mexidos.add(g);
       }

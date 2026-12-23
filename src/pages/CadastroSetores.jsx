@@ -4,16 +4,19 @@ import {
   criarSetor,
   atualizarSetor,
 } from "@/services/setorService";
+import { listarAreasAtivas } from "@/services/mapaService";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { notifySuccess, notifyWarning } from "@/lib/maikeNotify";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
 import TabelaSetores, { SETORES_COLUNAS, getSetorFieldValue } from "@/components/setores/TabelaSetores";
 import FormularioSetor, { FORMULARIO_SETOR_ID } from "@/components/setores/FormularioSetor";
+import { invalidarSetores } from "@/components/setores/invalidarSetores";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { useCadastroComMaisCampos } from "@/hooks/useMaisCampos";
 import { somarEdicao } from "@/lib/offline/somarEdicao";
+import { alteradoPorOutraPessoa, versaoVista } from "@/lib/offline/versaoVista";
 import { t } from "@/lib/i18n";
 
 const SETORES_STORAGE_KEY = "colunas_largura_setores";
@@ -89,7 +92,7 @@ export default function CadastroSetores() {
     /** @param {object} data */
     mutationFn: (data) => criarSetor(data, { empresaId }),
     onSuccess: (created) => {
-      queryClient.invalidateQueries({ queryKey: ["setores"] });
+      void invalidarSetores(queryClient);
       controller.recordHelpers.recordBeforeNewRef.current = null;
       if (created && typeof created === "object" && created.id) {
         controller.recordHelpers.setEditingItem(normalizeSetorForForm(created));
@@ -106,20 +109,37 @@ export default function CadastroSetores() {
       notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("maps.naoFoiPossivelSalvarOSetor", "Não foi possível salvar o setor."))),
   });
 
+  /** O setor inativado sai dos filtros do mapa: diz quantas áreas ativas ficaram nele. */
+  const avisarAtualizado = async (/** @type {any} */ setor, /** @type {boolean} */ inativou) => {
+    const areas = inativou ? await listarAreasAtivas(empresaId).catch(() => []) : [];
+    const count = areas.filter((area) => String(area?.setor_id) === String(setor.id)).length;
+    if (count) {
+      notifyWarning(t("common.atencao", "Atenção"), t("maps.setorInativadoComAreas", {
+        one: "Setor inativado com {{count}} área ativa. Ela continua no mapa, mas o setor sai dos filtros: troque a área de setor se precisar filtrar.",
+        other: "Setor inativado com {{count}} áreas ativas. Elas continuam no mapa, mas o setor sai dos filtros: troque as áreas de setor se precisar filtrar.",
+      }, { count }));
+      return;
+    }
+    notifySuccess(t("common.sucesso", "Sucesso"), t("maps.setorAtualizado", "Setor atualizado"));
+  };
+
   const updateMutation = useMutation({
     /** @param {{ id: string, data: object, oldData?: object }} vars */
-    mutationFn: ({ id, data, oldData }) => atualizarSetor(id, data, { registroAnterior: oldData }),
-    onSuccess: (updated, { id, data }) => {
-      queryClient.invalidateQueries({ queryKey: ["setores"] });
+    mutationFn: ({ id, data, oldData }) => atualizarSetor(id, { ...data, ...versaoVista(oldData) }, { registroAnterior: oldData }),
+    onSuccess: (updated, { id, data, oldData }) => {
+      void invalidarSetores(queryClient);
       const antes = { ...somarEdicao(controller.editingItem?.id === id ? controller.editingItem : {}, data), id };
       // O que o servidor devolve vem inteiro; o que ficou no aparelho pode trazer só o que mudou.
       const merged = normalizeSetorForForm(updated && typeof updated === "object" ? (updated._isOffline ? somarEdicao(antes, updated) : { ...antes, ...updated }) : antes);
       controller.setEditingItem(merged);
       controller.setIsEditing(false);
-      notifySuccess(t("common.sucesso", "Sucesso"), t("maps.setorAtualizado", "Setor atualizado"));
+      void avisarAtualizado(merged, /** @type {any} */ (oldData)?.ativo !== false && merged.ativo === false);
     },
-    onError: (err) =>
-      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("maps.naoFoiPossivelSalvarOSetor", "Não foi possível salvar o setor."))),
+    onError: (err) => {
+      // Relê a lista: abrir de novo já traz o que a outra pessoa gravou.
+      if (alteradoPorOutraPessoa(err)) queryClient.invalidateQueries({ queryKey: ["setores"] });
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("maps.naoFoiPossivelSalvarOSetor", "Não foi possível salvar o setor.")));
+    },
   });
 
   submitRef.current = (data) => {

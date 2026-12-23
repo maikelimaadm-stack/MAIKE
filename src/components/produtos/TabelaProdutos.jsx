@@ -142,7 +142,7 @@ export default function TabelaProdutos(props) {
   const mais = props.mais ?? null;
   const colunas = useMemo(() => comMaisColunas(PRODUTOS_COLUNAS, mais), [mais]);
   const valor = useMemo(() => comMaisValores(getProdutoFieldValue, mais), [mais]);
-  const celula = useCallback((/** @type {any} */ item, /** @type {string} */ id) => (mais?.temColuna(id) ? mais.valor(item, id) || "–" : renderCell(item, id)), [mais]);
+  const celula = useCallback((/** @type {any} */ item, /** @type {string} */ id) => (mais?.temColuna(id) ? mais.celula(item, id) || "–" : renderCell(item, id)), [mais]);
   const linhaCelular = useCallback((/** @type {any} */ item) => ProdutoLinhaCelular(item, mais?.naLinha(item)), [mais]);
   return (
     <CadastroBase1Grade

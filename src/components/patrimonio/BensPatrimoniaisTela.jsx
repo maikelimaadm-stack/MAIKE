@@ -23,6 +23,7 @@ import { lerErroGestao } from "@/lib/gestaoErros";
 import { usePermissoesDeAtividade } from "@/components/lancar-atividade/useEstoqueDaAtividade";
 import { JanelaDoBem } from "@/components/manutencao-bem";
 import { t } from "@/lib/i18n";
+import AreaPermissaoExplicita from "@/components/common/PermissaoExplicita";
 
 /** D-PROD-644: os tipos de bem que têm manutenção, plano de preventiva e histórico de máquina (o mesmo do servidor). */
 const NATUREZAS_COM_MANUTENCAO = new Set(["MAQUINA", "VEICULO", "IMPLEMENTO"]);
@@ -432,9 +433,8 @@ export default function BensPatrimoniaisTela() {
   const saving = createMutation.isPending || updateMutation.isPending || situacaoMutation.isPending;
   const registroAtual = idAberto ? (detalhe ?? registroLista) : null;
 
-  /** Cancelar a edição de um registro gravado descarta o digitado: o formulário remonta do detalhe. */
+  /** Cancelar a edição descarta o digitado (o motor remonta o formulário) e o aviso do produto recusado. */
   const cancelarEdicao = () => {
-    if (controller.isEditing && controller.editingItem?.id) controller.recordHelpers.bumpFormEpoch();
     setProdutoRecusado(null);
     controller.cancelForm();
   };
@@ -457,7 +457,7 @@ export default function BensPatrimoniaisTela() {
   return (
     // Os botões já seguem a regra EXATA do servidor (novo|salvar, editar|salvar,
     // inativar) — a heurística de texto do Layout não se aplica.
-    <div data-permissao-explicita="" className="contents">
+    <AreaPermissaoExplicita>
       <FiltrosDaTelaContext.Provider value={filtrosDaTela}>
       <CadastroBase1Screen
         permissaoExplicita
@@ -517,6 +517,6 @@ export default function BensPatrimoniaisTela() {
       ) : null}
       <JanelaDoBem aberta={janelaDoBem?.aberta ?? null} bem={janelaDoBem?.bem ?? null} fazenda={empresaId || ""} onFechar={() => setJanelaDoBem(null)} />
       </FiltrosDaTelaContext.Provider>
-    </div>
+    </AreaPermissaoExplicita>
   );
 }

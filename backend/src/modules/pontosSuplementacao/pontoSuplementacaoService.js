@@ -25,7 +25,7 @@ import {
 import { inserirLocal } from '../locaisEstoque/localEstoqueRepository.js';
 import { comoLocalPublico, ENTIDADE_SEQUENCIA as ENTIDADE_SEQUENCIA_LOCAL } from '../locaisEstoque/localEstoqueService.js';
 import { exigirEmpresaDoCadastro, exigirEmpresaSeMudou } from '../gestao/gestaoComum.js';
-import { exigirSetorEPastosDaFazenda } from '../gestao/ligacoesDaFazenda.js';
+import { exigirDepositoELocalDoPonto, exigirSetorEPastosDaFazenda } from '../gestao/ligacoesDaFazenda.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 
 export const ENTIDADE_SEQUENCIA = 'PontoSuplementacao';
@@ -160,6 +160,7 @@ const criarNaTransacao = async (contexto, auth, entrada, idDoAparelho) => {
     const dados = { ...exigirSomenteColunasGravaveis('PontoSuplementacao', colunas), cliente_id: auth.clienteId };
     await exigirEmpresaDoCadastro(tx, auth.clienteId, dados.empresa_id);
     await exigirSetorEPastosDaFazenda(tx, auth.clienteId, { dados, campoDoPasto: 'area_vinculada_id' });
+    await exigirDepositoELocalDoPonto(tx, auth.clienteId, { dados });
     if (local) {
       if (String(dados.categoria_ponto ?? '').toUpperCase() !== 'DEPOSITO' || dados.local_estoque_id) {
         throw new AppError('REQUEST_VALIDATION_FAILED', 'local_estoque só acompanha um DEPÓSITO novo sem local_estoque_id', {
@@ -210,6 +211,7 @@ export const atualizar = async (contexto, id, entrada) => {
     const dados = exigirSomenteColunasGravaveis('PontoSuplementacao', resto);
     await exigirEmpresaSeMudou(tx, auth.clienteId, dados.empresa_id, existente.empresa_id);
     await exigirSetorEPastosDaFazenda(tx, auth.clienteId, { dados, campoDoPasto: 'area_vinculada_id', existente });
+    await exigirDepositoELocalDoPonto(tx, auth.clienteId, { dados, existente });
     const registro = await atualizarRegistroPorId(tx, auth.clienteId, id, dados);
     await registrarEvento(
       contexto,

@@ -7,13 +7,13 @@ import { lerGrandeza, unidadeCanonica } from '../plataforma/index.js';
 import { podeVerCampo } from './acesso.js';
 import { camposVivos } from './definicao.js';
 import { campoNoMotor, valoresNoMotor } from './motor.js';
-import { textoDoValor } from './registro.js';
+import { comEtapa, textoDoValor } from './registro.js';
 import { grandezaDoCampo, tipoDe, unidadeDoCampo } from './tipos.js';
 
 /** Fatos fixos, iguais para todo módulo: o módulo vai como filtro, não no nome. */
 export const EVENTOS_DO_STUDIO = Object.freeze({
   criar: 'studio.registro.criado', alterar: 'studio.registro.alterado', confirmar: 'studio.registro.confirmado', aprovar: 'studio.registro.confirmado',
-  pedir_aprovacao: 'studio.registro.aguardando_aprovacao', recusar: 'studio.registro.recusado', cancelar: 'studio.registro.cancelado', excluir: 'studio.registro.excluido',
+  pedir_aprovacao: 'studio.registro.aguardando_aprovacao', recusar: 'studio.registro.recusado', cancelar: 'studio.registro.cancelado', excluir: 'studio.registro.excluido', passar: 'studio.registro.mudou_de_etapa',
 });
 
 /**
@@ -77,7 +77,7 @@ export const dataDoFato = (def, grupos) => camposDeFora(def, grupos).find((c) =>
 export const colunasDosCampos = (documento, grupos, cadastros = []) => {
   const ids = new Set(camposVivos(documento).map((c) => c.id));
   return camposDeFora(documento, grupos).flatMap((c) => {
-    const base = { id: c.id, nome: c.rotulo, .../** @type {any} */ (campoNoMotor(c)), ...medida(c), ...(['formula', 'totalizador'].includes(c.tipo) ? { calculado: true } : {}), ...(cadastros.includes(c.alvo) ? { cadastro: c.alvo } : {}), ...(c.opcoes ? DA_PESSOA : {}) };
+    const base = { id: c.id, nome: c.rotulo, .../** @type {any} */ (campoNoMotor(c, documento.campos)), ...medida(c), ...(['formula', 'totalizador'].includes(c.tipo) ? { calculado: true } : {}), ...(cadastros.includes(c.alvo) ? { cadastro: c.alvo } : {}), ...(c.opcoes ? DA_PESSOA : {}) };
     if (temHora(c)) return ids.has(`${c.id}_dia`) ? [base] : [base, { id: `${c.id}_dia`, nome: `${c.rotulo} (dia)`, tipo: 'data' }];
     if (!temNome(c)) return [base];
     const nomes = [...new Set((c.opcoes ?? []).map((/** @type {any} */ o) => o.rotulo))];
@@ -127,6 +127,6 @@ export const linhaDaFonte = (documento, registro, grupos, diaDe = (v) => v.slice
   const doRegistro = (/** @type {string} */ id) => (id === 'registro' ? registro.id : id === 'situacao' ? SITUACAO[registro.situacao] : id.endsWith('_dia') ? oDia(registro[id.slice(0, -4)], diaDe) : registro[id]) ?? null;
   return {
     ...Object.fromEntries(DO_REGISTRO.map(({ id }) => [id, doRegistro(id)])),
-    ...valoresDasColunas(documento, registro.valores, grupos, diaDe),
+    ...valoresDasColunas(documento, comEtapa(documento, registro.valores), grupos, diaDe),
   };
 };

@@ -35,6 +35,7 @@ import {
   somenteCampos,
   acaoNaoPermitida,
 } from '../../shared/auth/autorizacaoTela.js';
+import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 
 /** Mesma tolerância do navegador (`src/domain/mapa/ligacaoPontoReferencia.js`). */
@@ -353,7 +354,7 @@ export const registrarMapGeographyRoutes = async (app) => {
 
   app.patch(
     '/linhas-geograficas/:id',
-    { onRequest: [app.autenticar], preHandler: [porTela(TELAS.MAPA_CADASTRO, 'editar')], schema: ATUALIZAR_LINHA_SCHEMA },
+    { onRequest: [app.autenticar], preHandler: [GUARDAS.linhaGeografica.editar], schema: ATUALIZAR_LINHA_SCHEMA },
     async (request) => {
       exigirAuthContext(request.contexto.auth);
       const { id } = /** @type {{id: string}} */ (request.params);

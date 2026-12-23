@@ -399,6 +399,16 @@ describe('D-PROD-268 — recusas (nada muda)', () => {
     await exigirRecusa(y, u.evento.id, 'periodo_fechado');
   });
 
+  test('pesagem e renomeação de lote depois do lançamento não são gado movimentado: a exclusão passa', async () => {
+    const x = await cenario();
+    await entrar(x, '100', '2');
+    const n = await lancar(x, { kg: 10, data: '2027-06-02' });
+    for (const tipo of ['Pesagem', 'Renomeação de Lote']) {
+      await prisma().movimentacaoMapa.create({ data: { cliente_id: x.c, empresa_id: x.e.id, dados: { tipo, area_id: 'area-1' } } });
+    }
+    ok(await cancelar(x, n.evento.id));
+  });
+
   test('gado_movimentado (e passa quando a movimentação está cancelada); sem_recibo; rateio_divergente', async () => {
     const x = await cenario();
     await entrar(x, '100', '2');

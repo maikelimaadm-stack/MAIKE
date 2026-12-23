@@ -304,5 +304,9 @@ export const atualizar = async (contexto, id, entrada) => {
     );
 
     return publico;
+  }).catch((erro) => {
+    // Só o login é único: reativar uma conta cujo login já entrou em uso (aqui ou em outra organização).
+    if (erro?.code === 'P2002') throw usuarioLoginDuplicado('o login já está em uso em outra conta');
+    throw erro;
   });
 };

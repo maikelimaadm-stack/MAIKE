@@ -1,6 +1,8 @@
-import { useCallback, useMemo, useRef, useState } from "react";
-import { naOrdemDaLista, todasCasam } from "@/components/cadastro/base1/ordemDaListaBase1";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { todasCasam } from "@/components/cadastro/base1/ordemDaListaBase1";
 import { useCadastroListaChromeState } from "@/hooks/useCadastroListaChromeState";
+import { useFecharNaTrocaDeEmpresa } from "@/hooks/useFecharNaTrocaDeEmpresa";
+import { useOrdemDaLista } from "@/hooks/useOrdemDaLista";
 import { useCadastroListaPagination } from "@/hooks/useCadastroListaPagination";
 import { useCadastroCardsPrefs } from "@/hooks/useCadastroCardsPrefs";
 import { useCadastroInfiniteList } from "@/hooks/useCadastroInfiniteList";
@@ -9,6 +11,12 @@ import { prepareCadastroDuplicate } from "@/components/cadastro/base1/cadastroDu
 import { exportCadastroCsv } from "@/components/cadastro/base1/cadastroExportCsv";
 import { notifyWarning } from "@/lib/maikeNotify";
 import { t } from "@/lib/i18n";
+
+const avisarJanelaCheia = () =>
+  notifyWarning(
+    t("common.atencao", "Atenção"),
+    t("common.janelaMaximaNoNavegadorRefineABusca", "Janela máxima no navegador. Refine a busca para continuar navegando em escala."),
+  );
 
 /**
  * Superfície consumida por `CadastroBase1Screen` (keyset ou hierárquico full-list).
@@ -33,6 +41,7 @@ import { t } from "@/lib/i18n";
  * @property {string|null} searchPickId
  * @property {() => void} closeForm
  * @property {() => void} cancelForm
+ * @property {boolean} [perguntaAoCancelar] a tela trocou o `cancelForm` por um que pergunta antes de descartar
  * @property {() => void} openNew
  * @property {(data: object) => void} handleSubmit
  * @property {(item: object) => void} handleEdit
@@ -53,7 +62,7 @@ import { t } from "@/lib/i18n";
  * @property {number} recordIndex
  * @property {object[]} recordNavRows
  * @property {(index: number) => void} goRecord
- * @property {(linhas: object[]) => void} [definirOrdemDaLista] a grade informa a ordem em que mostra as linhas
+ * @property {import("@/components/cadastro/base1/ordemDaListaBase1").DefinirOrdemDaLista} [definirOrdemDaLista] a grade informa as linhas que mostra, na ordem da tela
  * @property {(item: object) => boolean} matchesSearch
  * @property {Array<{ id: string, label: string, secondary?: string }>} searchSuggestions
  * @property {(item: object|null) => void} [setEditingItem]
@@ -69,6 +78,7 @@ import { t } from "@/lib/i18n";
  *   storageKey: string,
  *   columnIds: string[],
  *   listEnabled?: boolean,
+ *   initialViewMode?: 'table'|'cards',
  *   queryKey: unknown[],
  *   fetchPage: (args: { limit: number, cursor: string|null, q?: string }) => Promise<{
  *     items: T[],
@@ -113,7 +123,7 @@ export function useCadastroBase1Controller(config) {
   const recordBeforeNewRef = useRef(/** @type {T|null} */ (null));
 
   // No celular a lista abre em linhas; no resto, em tabela (`formaInicialDaLista`, a regra de toda tela de lista).
-  const chrome = useCadastroListaChromeState();
+  const chrome = useCadastroListaChromeState({ initialViewMode: config.initialViewMode });
 
   const bumpFormEpoch = () => setFormEpoch((n) => n + 1);
 
@@ -161,8 +171,13 @@ export function useCadastroBase1Controller(config) {
     chrome.exitRecordView();
   }, [chrome]);
 
+  // O registro aberto é da empresa anterior: fecha, venha a troca do topo ou de outra aba (D-PROD-647).
+  useFecharNaTrocaDeEmpresa(config.offlineEmpresaId, closeForm);
+
   const cancelForm = useCallback(() => {
     if (isEditing && editingItem?.id) {
+      // O formulário guarda o digitado: descartar é montar de novo com o que está gravado.
+      bumpFormEpoch();
       setIsEditing(false);
       return;
     }
@@ -196,18 +211,21 @@ export function useCadastroBase1Controller(config) {
     [config, editingItem],
   );
 
-  // Ordem da grade (ordenação e filtros da tela), publicada por OrdemDaListaContext — D-PROD-164.
-  // Sem ela (tela sem grade Base1), vale a ordem dos dados.
-  const [ordemDaLista, setOrdemDaLista] = useState(/** @type {object[] | null} */ (null));
-  const definirOrdemDaLista = useCallback((/** @type {object[]} */ linhas) => {
-    setOrdemDaLista((atual) =>
-      atual && atual.length === linhas.length && atual.every((l, i) => l === linhas[i]) ? atual : linhas,
-    );
-  }, []);
-  const recordNavRows = useMemo(
-    () => naOrdemDaLista(ordemDaLista, visibleRows, config.getRowId),
-    [ordemDaLista, visibleRows, config],
-  );
+  const { definirOrdemDaLista, recordNavRows, paraExportar, filtradasNaGrade, gradeMexida } = useOrdemDaLista({
+    linhas: visibleRows,
+    getRowId: config.getRowId,
+    idAberto: showForm ? editingItem?.id : null,
+  });
+
+  // Filtro e ordem valem para a lista inteira, não só para a página carregada: com um deles ligado, traz o resto.
+  const { hasMore: faltaCarregar, isFetching: lendo, isError: leituraFalhou, loadMore } = lista;
+  useEffect(() => {
+    if (gradeMexida && faltaCarregar && !lendo && !leituraFalhou) loadMore();
+  }, [gradeMexida, faltaCarregar, lendo, leituraFalhou, loadMore]);
+  const passouDoLimite = gradeMexida && lista.serverHasMore && lista.janelaCheia;
+  useEffect(() => {
+    if (passouDoLimite) avisarJanelaCheia();
+  }, [passouDoLimite]);
 
   const searchSuggestions = useMemo(() => {
     const q = chrome.searchInput.trim().toLowerCase();
@@ -345,10 +363,10 @@ export function useCadastroBase1Controller(config) {
     exportCadastroCsv(
       config.exportFileName,
       config.exportColumns,
-      visibleRows,
+      paraExportar(visibleRows),
       config.getExportFieldValue,
     );
-  }, [lista.serverHasMore, lista.janelaCheia, config, visibleRows]);
+  }, [lista.serverHasMore, lista.janelaCheia, config, visibleRows, paraExportar]);
 
   const chromeFooter = {
     pageSize,
@@ -357,16 +375,13 @@ export function useCadastroBase1Controller(config) {
     loadingMore: lista.isFetchingNextPage,
     onLoadMore: () => {
       if (lista.janelaCheia) {
-        notifyWarning(
-          t("common.atencao", "Atenção"),
-          t("common.janelaMaximaNoNavegadorRefineABusca", "Janela máxima no navegador. Refine a busca para continuar navegando em escala."),
-        );
+        avisarJanelaCheia();
         return;
       }
       lista.loadMore();
     },
     listados: visibleRows.length,
-    filtrados: searchPickId ? visibleRows.length : lista.total,
+    filtrados: filtradasNaGrade ?? (searchPickId ? visibleRows.length : lista.total),
     totais: lista.total,
   };
 

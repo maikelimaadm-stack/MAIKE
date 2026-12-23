@@ -18,6 +18,7 @@
 import { lerDigitado, parseDecimalPtBR } from '@/domain/numeroPtBR';
 import { decimalNoCampo } from '@/lib/regional/formato';
 import { t } from '@/lib/i18n';
+import { percorrer } from '../../../compartilhado/plataforma/importador/csv.js';
 
 /** Ordem das colunas. É o contrato do template e da importação. */
 export const COLUNAS_IMPORTACAO = Object.freeze([
@@ -61,9 +62,9 @@ const maiusculoOuIndefinido = (valor) => {
   return texto ? texto.toUpperCase() : undefined;
 };
 
-/** Campo com `;` vai entre aspas — senão quebra a própria separação. */
+/** Campo com `;` ou quebra de linha, ou que começa com aspas, vai entre aspas — senão quebra a própria separação. */
 const celula = (valor) =>
-  typeof valor === 'string' && valor.includes(';') ? `"${valor}"` : valor;
+  typeof valor === 'string' && /[;\r\n]|^"/.test(valor) ? `"${valor.replace(/"/g, '""')}"` : valor;
 
 /** Texto livre pode ter quebra de linha, que abriria outra linha na planilha. @param {unknown} valor */
 const emUmaLinha = (valor) => String(valor ?? '').replace(/\s*\r?\n\s*/g, ' ');
@@ -102,9 +103,23 @@ export const montarCsvDeErros = (erros) =>
   [
     linhaCsv(['Linha', 'Erro', ...COLUNAS_IMPORTACAO]),
     ...(Array.isArray(erros) ? erros : []).map((erro) =>
-      linhaCsv([erro.linha, erro.erro, ...String(erro.dados ?? '').split(';')])
+      linhaCsv([erro.linha, erro.erro, ...(lerLinhas(erro.dados).linhas[0]?.valores ?? [])])
     ),
   ].join('\n');
+
+/**
+ * As linhas preenchidas, com o número que a planilha mostra. As aspas da exportação (e do Excel) guardam `;`, quebra de
+ * linha e `""` dentro do campo. `aberta`: a linha em que uma aspa abriu e nunca fechou (o resto do arquivo não é lido).
+ * @param {unknown} texto
+ */
+const lerLinhas = (texto) => {
+  /** @type {Array<{ linha: number, valores: string[] }>} */
+  const linhas = [];
+  const aberta = percorrer(String(texto ?? ''), ';', (valores, linha) => {
+    if (valores.length > 1 || valores[0].trim()) linhas.push({ linha, valores });
+  });
+  return { linhas, aberta };
+};
 
 /**
  * Converte o texto do CSV em registros prontos para persistir.
@@ -115,20 +130,17 @@ export const montarCsvDeErros = (erros) =>
  *
  * @param {string} texto conteúdo do arquivo, já lido pela UI
  * @param {{empresaId: string}} p
- * @returns {{validos: Array<object>, erros: Array<{linha: number, erro: string, dados: string}>}}
+ * @returns {{validos: Array<object>, origens: Array<{linha: number, dados: string}>, erros: Array<{linha: number, erro: string, dados: string}>}}
+ *   `origens`: de onde veio cada válido (mesma ordem), para a recusa do servidor apontar a linha
  */
 export const parseCsvDeProdutos = (texto, { empresaId }) => {
-  const linhas = String(texto ?? '')
-    .split('\n')
-    .filter((linha) => linha.trim());
-
+  const { linhas, aberta } = lerLinhas(texto);
   const validos = [];
+  const origens = [];
   const erros = [];
 
-  if (linhas.length <= 1) return { validos, erros };
-
-  for (let i = 1; i < linhas.length; i += 1) {
-    const valores = linhas[i].split(';');
+  for (const { linha, valores } of linhas.slice(1)) {
+    const dados = linhaCsv(valores);
 
     const produto = {
       empresa_id: empresaId,
@@ -145,17 +157,22 @@ export const parseCsvDeProdutos = (texto, { empresaId }) => {
     };
 
     if (!produto.nome_produto) {
-      erros.push({ linha: i + 1, erro: t("inventory.nomeObrigatorio", "Nome obrigatório"), dados: linhas[i] });
+      erros.push({ linha, erro: t("inventory.nomeObrigatorio", "Nome obrigatório"), dados });
       continue;
     }
 
     if (!estoqueVazioOuZero(valores[COLUNA_ESTOQUE])) {
-      erros.push({ linha: i + 1, erro: t("inventory.estoqueNaoEImportadoPeloCadastroDe", "Estoque não é importado pelo Cadastro de Produtos: o saldo entra por Entradas/Movimentações (use 0 ou deixe vazio)"), dados: linhas[i] });
+      erros.push({ linha, erro: t("inventory.estoqueNaoEImportadoPeloCadastroDe", "Estoque não é importado pelo Cadastro de Produtos: o saldo entra por Entradas/Movimentações (use 0 ou deixe vazio)"), dados });
       continue;
     }
 
     validos.push(produto);
+    origens.push({ linha, dados });
   }
 
-  return { validos, erros };
+  if (aberta !== null) {
+    erros.push({ linha: aberta, erro: t("inventory.haUmaAspaAbertaENuncaFechada", "Há uma aspa aberta e nunca fechada nesta linha: ela e as seguintes não foram lidas"), dados: '' });
+  }
+
+  return { validos, origens, erros };
 };

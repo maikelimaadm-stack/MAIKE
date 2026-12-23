@@ -325,7 +325,8 @@ function PainelDaSincronizacao({ baixando, progresso, resultado, ultima, ultimaL
         : t("sync.sincronizarAgora", "Sincronizar agora");
 
   return (
-    <div className="mk-sinc">
+    // A fila é deste aparelho: tentar de novo ou excluir daqui não depende da permissão da tela que está por baixo.
+    <div className="mk-sinc" data-permissao-explicita="">
       <div className="mk-sinc__cartao">
         <div
           className="mk-sinc__estado"

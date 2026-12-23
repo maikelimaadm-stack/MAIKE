@@ -96,7 +96,9 @@ describe('R4 — ✓ Salvar do cabeçalho do celular', () => {
     expect(screen.queryAllByText(/Ação bloqueada/i)).toHaveLength(0);
   });
 
-  it('sem a declaração, a leitura do texto do Layout continua barrando (outras telas não mudam)', async () => {
+  it('sem a declaração, a leitura do texto do Layout continua barrando quem só vê', async () => {
+    // Com "editar" ou "novo" o "Salvar" passa (o servidor aceita); sem nenhuma das três ações, continua travado.
+    sessao.permissoes = [{ ...soEditar, permissoes_telas: soEditar.permissoes_telas.map((/** @type {any} */ p) => ({ ...p, editar: false })) }];
     await renderTela(false);
     const botao = await vi.waitFor(() => {
       const b = salvarDoCabecalho();

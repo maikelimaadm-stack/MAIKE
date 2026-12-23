@@ -535,6 +535,20 @@ describe('D-PROD-390 — Movimentos mostram o produto pelo cadastro de hoje', ()
   });
 });
 
+describe('A-14 — Movimentos mostram o depósito pelo cadastro de hoje', () => {
+  test('renomear o depósito muda a lista, o documento e o detalhe; depósito que não existe mais fica com o nome gravado', async () => {
+    const x = await cenario();
+    const m = await movimento(x.c, x.e.id, x.ureia, { local_estoque_destino: x.galpao.id, local_destino: 'NOME ANTIGO', local_estoque_origem: 'apagado', local_origem: 'DEPÓSITO APAGADO' });
+    const espera = ['DEPÓSITO APAGADO', 'NOME DE HOJE'];
+    await prisma().localEstoque.update({ where: { id: x.galpao.id }, data: { nome: 'NOME DE HOJE' } });
+    const nomes = (i) => [i.local_origem, i.local_destino];
+    const filtro = qs({ empresa_id: x.e.id, limit: 100 });
+    assert.deepEqual(nomes((await get(`/estoque/movimentos${filtro}`, x.token)).json().items.find((i) => i.id === m.id)), espera);
+    assert.deepEqual(nomes((await get(`/estoque/documentos${filtro}`, x.token)).json().items.find((i) => i.movimento_id === m.id)), espera);
+    assert.deepEqual(nomes((await get(`/estoque/movimentos/${m.id}${qs({ empresa_id: x.e.id })}`, x.token)).json()), espera);
+  });
+});
+
 describe('D-PROD-418 — movimentos por documento', () => {
   const URL_DOCS = '/estoque/documentos';
   /** Uma entrada com dois produtos, uma transferência (duas pernas) e um movimento avulso do financeiro. */

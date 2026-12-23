@@ -615,6 +615,7 @@ const documentoDoBanco = (op, itens, rateios, titulos, itemRateios = [], despesa
   rateio_escopo: op.rateio_escopo ?? ESCOPO_PADRAO,
   itens: [...itens].sort((a, b) => a.ordem - b.ordem).map((i) => ({
     ordem: i.ordem, tipo_item: i.tipo_item, unidade: i.unidade, quantidade: dec(i.quantidade), valor_unitario: dec(i.valor_unitario),
+    valor_total: dec(i.valor_total), // D-PROD-828: o gravado, que pode não sair do unitário de 6 casas
     produto_id: i.produto_id, local_estoque_id: i.local_estoque_id, descricao: i.descricao,
     desconto: ajusteDoBanco(i.desconto_tipo, i.desconto_informado), acrescimo: ajusteDoBanco(i.acrescimo_tipo, i.acrescimo_informado),
     lote_fabricante: i.lote_fabricante ?? null, data_validade: i.data_validade ? diaDe(i.data_validade) : null, // D-PROD-673
@@ -844,7 +845,7 @@ export const lerDocumentoComoCorpo = async (tx, cli, op) => {
       desconto_percentual: t(doc.desconto_percentual), acrescimo_percentual: t(doc.acrescimo_percentual),
       despesas: doc.despesas.map((d) => ({ ...d, valor: t(d.valor) })),
       itens: doc.itens.map((i) => ({
-        ...i, quantidade: t(i.quantidade), valor_unitario: t(i.valor_unitario), desconto: ajuste(i.desconto), acrescimo: ajuste(i.acrescimo), rateios: i.rateios.map(linha),
+        ...i, quantidade: t(i.quantidade), valor_unitario: t(i.valor_unitario), valor_total: t(i.valor_total), desconto: ajuste(i.desconto), acrescimo: ajuste(i.acrescimo), rateios: i.rateios.map(linha),
       })),
       rateios: doc.rateios.map(linha),
       parcelas: doc.parcelas.map((p) => ({ ...p, valor: t(p.valor) })),

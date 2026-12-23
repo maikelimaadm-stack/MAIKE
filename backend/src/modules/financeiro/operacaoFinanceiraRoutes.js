@@ -111,6 +111,8 @@ const ITEM = {
     unidade: { type: 'string', minLength: 1, maxLength: 8 },
     quantidade: QUANTIDADE,
     valor_unitario: PRECO,
+    // D-PROD-828: o total da linha como a pessoa digitou, quando o unitário de 6 casas não o refaz (conferido no plano).
+    valor_total: DINHEIRO,
     // D-PROD-156: linhas do rateio POR ITEM (mesmo formato da linha geral). O teto
     // por item (20) é do normalizador, com item e linha no erro; aqui só o do documento.
     rateios: { type: 'array', maxItems: MAX_RATEIOS_ITENS_TOTAL, items: RATEIO },
@@ -367,7 +369,7 @@ const PERFIL_GRAVAR = {
 
 // ─── anti-coerção (preValidation, antes do AJV) ─────────────────────────────
 const VALORES_TOPO = ['valor_bruto', 'valor_desconto', 'valor_acrescimo', 'valor', 'desconto_percentual', 'acrescimo_percentual'];
-const VALORES_LINHA = Object.freeze({ itens: ['quantidade', 'valor_unitario'], rateios: ['valor', 'percentual'], parcelas: ['valor'], despesas: ['valor'] });
+const VALORES_LINHA = Object.freeze({ itens: ['quantidade', 'valor_unitario', 'valor_total'], rateios: ['valor', 'percentual'], parcelas: ['valor'], despesas: ['valor'] });
 /** D-PROD-156: valores da linha do rateio de um item (`itens[i].rateios[j]`). */
 const VALORES_LINHA_ITEM = Object.freeze(['valor', 'percentual']);
 

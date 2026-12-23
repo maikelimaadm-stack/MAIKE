@@ -32,11 +32,12 @@ export default function ModelosProcesso() {
   const deleteRef = useRef(/** @type {(ids: string[]) => void} */ (() => {}));
 
   // As etapas escolhem entre os tipos de atividade.
-  const { data: tiposAtividade = [] } = useQuery({
+  const consultaTipos = useQuery({
     queryKey: ["tipos-atividade"],
     queryFn: () => listarTiposAtividade(),
     initialData: [],
   });
+  const tiposAtividade = consultaTipos.data ?? [];
 
   const fetchAll = useCallback(() => listarModelosProcesso(), []);
 
@@ -170,6 +171,7 @@ export default function ModelosProcesso() {
 
   return (
     <CadastroBase1Screen
+      opcoesDoFormulario={[{ campo: t("activities.etapas", "Etapas"), consulta: consultaTipos }]}
       vinculos="ModeloProcesso"
       workspaceTitle={t("activities.modelosDeProcesso", "Modelos de processo")}
       searchPlaceholder={t("activities.buscarModelosDeProcesso", "Buscar modelos de processo…")}

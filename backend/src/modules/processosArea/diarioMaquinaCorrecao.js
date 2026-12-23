@@ -196,7 +196,8 @@ export const corrigirDiario = async (contexto, id, entrada) => {
     if (inicioServico && data < inicioServico) {
       throw maquinaServicoInvalido('data_antes_do_servico', `a data ${data} é antes do início do serviço (${inicioServico})`, { field: 'data', data, inicio: inicioServico });
     }
-    const operador = await validarOperador(tx, cli, empresaId, String(junto.operador_id));
+    // Quem já estava no registro continua, mesmo se saiu da fazenda depois: só o operador novo é conferido.
+    const operador = String(junto.operador_id) === d.operador_id ? { id: d.operador_id, nome: d.operador_nome } : await validarOperador(tx, cli, empresaId, String(junto.operador_id));
     // D-PROD-643: as leituras corrigidas (ou a data) são conferidas de novo contra a série do medidor do bem, sem o
     // próprio registro.
     if (['horimetro_inicial', 'horimetro_final', 'leitura', 'data'].some((k) => entrada[k] !== undefined)) {

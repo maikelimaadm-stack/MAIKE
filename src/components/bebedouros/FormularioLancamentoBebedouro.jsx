@@ -120,6 +120,15 @@ export default function FormularioLancamentoBebedouro({ bebedouro, onSaved, onCa
       toast.error(t("livestock.pontoSemCadastroDeBebedouroCadastreO2", "Ponto sem cadastro de bebedouro: cadastre-o no Mapa Cadastro para registrar lançamentos. Nada foi gravado."));
       return;
     }
+    if (form.data_lancamento > hojeNoFuso(null)) {
+      toast.error(t("livestock.aDataDoLancamentoNaoPodeSerFutura", "A data do lançamento não pode ser futura."));
+      return;
+    }
+    const numeros = [showProduto && form.quantidade_utilizada, showCusto && form.custo, showAvaliacaoAgua && form.escore_agua];
+    if (numeros.some((valor) => Number(valor) < 0)) {
+      toast.error(t("livestock.quantidadeCustoEEscoreNaoPodemSer", "Quantidade, custo e escore não podem ser negativos."));
+      return;
+    }
     mutation.mutate();
   };
 
@@ -152,7 +161,7 @@ export default function FormularioLancamentoBebedouro({ bebedouro, onSaved, onCa
         <Cartao titulo={t("livestock.produto", "Produto")}>
         <LancLoteGrade>
           <LancField label={t("livestock.produtoUtilizado", "Produto utilizado")}>
-            <Input value={form.produto_utilizado} onChange={(e) => setForm({ ...form, produto_utilizado: e.target.value })} className={`${LL_CTL} uppercase`} />
+            <Input value={form.produto_utilizado} placeholder={t("livestock.soAnotacaoNaoBaixaDoEstoque", "Só anotação: não baixa do estoque")} onChange={(e) => setForm({ ...form, produto_utilizado: e.target.value })} className={`${LL_CTL} uppercase`} />
           </LancField>
           <LancField label={t("livestock.quantidade", "Quantidade")}>
             <Input type="number" step="0.01" inputMode="decimal" value={form.quantidade_utilizada} onChange={(e) => setForm({ ...form, quantidade_utilizada: e.target.value })} className={LL_CTL} />

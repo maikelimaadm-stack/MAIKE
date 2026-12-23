@@ -18,6 +18,7 @@ import TabelaMarcas, { MARCAS_COLUNAS, getMarcaFieldValue } from "@/components/m
 import FormularioMarca, { FORMULARIO_MARCA_ID } from "@/components/marcas/FormularioMarca";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
+import { alteradoPorOutraPessoa, versaoVista } from "@/lib/offline/versaoVista";
 import { t } from "@/lib/i18n";
 
 const MARCAS_STORAGE_KEY = "colunas_marcas_v1";
@@ -88,10 +89,11 @@ export default function Marcas() {
   });
 
   const updateMutation = useMutation({
-    /** @param {{ id: string, data: object }} vars */
-    mutationFn: ({ id, data }) => atualizarMarca(id, data, controller.visibleRows),
+    /** @param {{ id: string, data: object, oldData?: object }} vars */
+    mutationFn: ({ id, data, oldData }) => atualizarMarca(id, { ...data, ...versaoVista(oldData) }, controller.visibleRows),
     onSuccess: (updated, { id, data }) => {
       queryClient.invalidateQueries({ queryKey: ["marcas"] });
+      queryClient.invalidateQueries({ queryKey: ["produtos"] }); // o nome novo vai para os produtos que usam
       const merged = {
         ...(controller.editingItem?.id === id ? controller.editingItem : {}),
         id,
@@ -102,8 +104,11 @@ export default function Marcas() {
       controller.setIsEditing(false);
       notifySuccess(t("common.sucesso", "Sucesso"), t("inventory.marcaAtualizada", "Marca atualizada"));
     },
-    onError: (err) =>
-      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("inventory.naoFoiPossivelSalvarAMarca", "Não foi possível salvar a marca."))),
+    onError: (err) => {
+      // Relê a lista: abrir de novo já traz o que a outra pessoa gravou.
+      if (alteradoPorOutraPessoa(err)) queryClient.invalidateQueries({ queryKey: ["marcas"] });
+      notifyWarning(t("common.atencao", "Atenção"), getApiErrorMessage(err, t("inventory.naoFoiPossivelSalvarAMarca", "Não foi possível salvar a marca.")));
+    },
   });
 
   const deleteMutation = useMutation({
@@ -139,7 +144,7 @@ export default function Marcas() {
 
   submitRef.current = (data) => {
     if (controller.editingItem?.id) {
-      updateMutation.mutate({ id: controller.editingItem.id, data });
+      updateMutation.mutate({ id: controller.editingItem.id, data, oldData: controller.editingItem });
     } else {
       createMutation.mutate(data);
     }

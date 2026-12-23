@@ -7,8 +7,9 @@
  */
 
 import { definicaoVisivel } from '../acesso.js';
+import { camposPublicados } from '../alteracoes.js';
 import { LIMITES, ehObjeto } from '../constantes.js';
-import { politicaOffline } from '../definicao.js';
+import { camposVivos, politicaOffline } from '../definicao.js';
 import { CICLO_DO_STUDIO } from '../definicoes.js';
 import { visaoDoModulo } from '../aparelho.js';
 import { TIPO_EXTENSAO } from '../extensao.js';
@@ -62,7 +63,22 @@ export const criarServicoDeDefinicoes = (porta) => {
     return { id: d.id, versao: esperada + 1 };
   };
   /** Todo campo já publicado está na última versão: nenhum some, só se aposenta. @param {any} versao */
-  const publicados = (versao) => (versao?.documento.campos ?? []).map((/** @type {any} */ c) => c.id);
+  const publicados = (versao) => camposPublicados(versao?.documento);
+  /**
+   * O que a última versão publicada tem e o documento antigo não conhece volta junto, sem aparecer: campo aposentado, também
+   * dentro da lista de itens, e opção inativa. Há registro com eles.
+   * @param {any[]} campos @param {any[]} publicado
+   */
+  const comOsPublicados = (campos, publicado) => {
+    const depois = new Map(publicado.map((c) => [c.id, c]));
+    const seus = campos.map((c) => {
+      const p = depois.get(c?.id);
+      if (!p) return c;
+      const opcoes = (Array.isArray(c.opcoes) ? p.opcoes ?? [] : []).filter((/** @type {any} */ o) => !c.opcoes.some((/** @type {any} */ x) => x?.id === o.id)).map((/** @type {any} */ o) => ({ ...o, inativa: true }));
+      return { ...c, ...(opcoes.length ? { opcoes: [...c.opcoes, ...opcoes] } : {}), ...(Array.isArray(c.campos) && Array.isArray(p.campos) ? { campos: comOsPublicados(c.campos, p.campos) } : {}) };
+    });
+    return [...seus, ...publicado.filter((p) => !campos.some((c) => c?.id === p.id)).map((p) => ({ ...p, aposentado: true }))];
+  };
   /** @param {any} documento @param {any} ctx */
   const exigirGuardavel = (documento, ctx) => {
     const texto = JSON.stringify(documento) ?? '';
@@ -146,12 +162,8 @@ export const criarServicoDeDefinicoes = (porta) => {
       if ((documento === undefined) === (da_versao === undefined)) throw new RecusaDoStudio('definicao_invalida', 'envie o documento ou a versão para voltar');
       const antigo = da_versao === undefined ? documento : ((await a.lerVersoes([{ definicao_id: id, numero: da_versao }]))[0] ?? naoAchei('a versão')).documento;
       if (!ehObjeto(antigo) || antigo.tipo !== d.tipo) throw new RecusaDoStudio('definicao_invalida', 'o documento não é deste tipo');
-      // Campo criado depois da versão antiga continua na definição, aposentado: há registro com ele.
       const novo = copia(antigo);
-      if (Array.isArray(novo.campos)) {
-        const tem = new Set(novo.campos.map((/** @type {any} */ c) => c?.id));
-        for (const c of (await a.ultimaVersao(id))?.documento.campos ?? []) if (!tem.has(c.id)) novo.campos.push({ ...c, aposentado: true });
-      }
+      if (Array.isArray(novo.campos)) novo.campos = comOsPublicados(novo.campos, (await a.ultimaVersao(id))?.documento.campos ?? []);
       exigirGuardavel(novo, await contexto(a, id));
       const mudancas = emResumo(ciclo.comparar(d.rascunho, novo));
       const feito = await gravar(a, acesso, d, versao, { rascunho: novo, nome: String(novo.nome ?? '') });
@@ -167,6 +179,15 @@ export const criarServicoDeDefinicoes = (porta) => {
         const [v] = d.versao_teste === null ? [] : await a.lerVersoes([{ definicao_id: id, numero: d.versao_teste }]);
         if (!v) throw new RecusaDoStudio('sem_teste', 'publique primeiro para teste');
         if ((v.documento.integracoes ?? []).some((/** @type {any} */ x) => x.ativa !== false && !porta.efeitoLigado?.(x.tipo))) throw new RecusaDoStudio('integracao_so_simulada', 'as integrações ainda são simuladas; desligue-as para publicar para todos');
+        // O que o destino só exige de verdade: quem simulava pode não ter ligado.
+        for (const x of (v.documento.integracoes ?? []).filter((/** @type {any} */ i) => i.ativa !== false)) {
+          const solta = Object.entries(porta.catalogo.integracoes[x.tipo].parametros).find(([k, p]) => p.para_lancar && x.liga?.[k] === undefined);
+          if (solta) throw new RecusaDoStudio('integracao_incompleta', `falta ligar "${solta[1].nome}" em "${porta.catalogo.integracoes[x.tipo].nome}"`);
+        }
+        // Ligação obrigatória com um módulo que ainda não chegou a todos: ninguém conseguiria lançar.
+        const paraTodos = new Set([id, ...(await a.listarDefinicoes()).filter((x) => x.situacao === 'publicado' && x.versao_real !== null).map((x) => x.id)]);
+        const preso = camposVivos(v.documento).flatMap((c) => [c, ...camposVivos(c)]).find((c) => c.tipo === 'vinculo' && c.obrigatorio === true && String(c.alvo).startsWith('modulo:') && !paraTodos.has(String(c.alvo).slice(7)));
+        if (preso) throw new RecusaDoStudio('alvo_nao_publicado', `"${preso.rotulo}" é obrigatório e aponta para um módulo que ainda não foi publicado para todos; publique aquele primeiro`, { alvo: preso.alvo });
         const feito = await gravar(a, acesso, d, versao, { versao_real: v.numero, situacao: 'publicado' });
         await a.anotar({ acao: 'definicao.publicar', entidade: 'Definicao', id, depois: { versao: v.numero, para } });
         return { ...feito, numero: v.numero };
@@ -177,7 +198,8 @@ export const criarServicoDeDefinicoes = (porta) => {
       if (!r.ok) throw new RecusaDoStudio('definicao_nao_publica', (r.problemas[0] ?? r.quebram[0]).mensagem, { problemas: r.problemas, quebram: r.quebram });
       const numero = (anterior?.numero ?? 0) + 1;
       // Primeiro a trava da definição, depois a versão: dois publicando ao mesmo tempo, um só passa.
-      const feito = await gravar(a, acesso, d, versao, { versao_teste: numero, situacao: 'publicado' });
+      // Desativado continua desativado: a situação vale para todos, e testar não religa.
+      const feito = await gravar(a, acesso, d, versao, { versao_teste: numero, ...(d.situacao === 'desativado' ? {} : { situacao: 'publicado' }) });
       await a.criarVersao({ definicao_id: id, numero, documento: copia(d.rascunho), criado_por: acesso.usuario.id, criado_em: porta.agora() });
       await a.anotar({ acao: 'definicao.publicar', entidade: 'Definicao', id, depois: { versao: numero, para } });
       return { ...feito, numero, mudancas: emResumo(r.mudancas) };
@@ -196,8 +218,10 @@ export const criarServicoDeDefinicoes = (porta) => {
       if (empresas?.some((e) => !acesso.podeNaEmpresa(e))) naoAchei('a empresa');
       const quem = [...new Set(testadores)];
       if (quem.length > LIMITES.testadores) throw new RecusaDoStudio('acesso_invalido', `até ${LIMITES.testadores} pessoas testando`);
-      if ((await a.pessoasQueExistem(quem)).length !== quem.length) naoAchei('a pessoa');
       const d = await ler(a, id);
+      // Quem já estava na lista e foi desativado depois não impede de salvar: sem entrar no sistema, ele não testa.
+      const novos = quem.filter((x) => !d.acesso.testadores.includes(x));
+      if ((await a.pessoasQueExistem(novos)).length !== novos.length) naoAchei('a pessoa');
       const feito = await gravar(a, acesso, d, versao, { acesso: { empresas: empresas && [...new Set(empresas)], testadores: quem } });
       await a.anotar({ acao: 'definicao.acesso', entidade: 'Definicao', id, antes: { empresas: d.acesso.empresas, testadores: d.acesso.testadores.length }, depois: { empresas, testadores: quem.length } });
       return feito;
@@ -215,7 +239,7 @@ export const criarServicoDeDefinicoes = (porta) => {
         const x = detalhes.get(d.id);
         const doc = x?.rascunho ?? {};
         return {
-          ...d, alterado_em: x?.alterado_em ?? null,
+          ...d, alterado_em: x?.alterado_em ?? null, categoria: doc.categoria ?? null,
           modulos: (Array.isArray(doc.itens) ? doc.itens : []).map((/** @type {any} */ i) => i?.modulo).filter(Boolean),
           ...(d.tipo === TIPO_EXTENSAO ? { alvo: doc.alvo ?? null } : {}),
           sem_internet: d.tipo === TIPO_EXTENSAO || (d.tipo === 'aplicativo' ? doc.funcionamento !== 'online' : politicaOffline(doc).consultar),

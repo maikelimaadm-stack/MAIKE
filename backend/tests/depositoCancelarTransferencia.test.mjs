@@ -437,6 +437,21 @@ describe('D-PROD-421 — transferência de vários produtos (um documento)', () 
     assert.equal(await prisma().movimentacaoEstoque.count({ where: { cliente_id: x.c, lancamento_origem_id: corpo.grupo_id } }), 4);
   });
 
+  test('data depois de hoje na fazenda → 400 data_futura nas duas transferências, nada gravado; hoje passa', async () => {
+    const x = await cenario();
+    await entrar(x, '100', '2');
+    const antes = await prisma().movimentacaoEstoque.count({ where: { cliente_id: x.c } });
+    const um = (data) => chamar('POST', '/movimentacoes-estoque/comandos/transferencia-locais', x.token, {
+      operation_id: `tr1-${randomUUID()}`, empresa_id: x.e.id, produto_id: x.p.id, local_origem_id: x.galpao.id, local_destino_id: x.barracao.id, quantidade: 5, data_movimentacao: data,
+    });
+    const varios = (data) => transferirVarios(x, [{ produto_id: x.p.id, quantidade: 5 }], { data_movimentacao: data });
+    for (const r of [await um('2027-06-16'), await varios('2031-01-01')]) {
+      assert.deepEqual([r.statusCode, r.json().details?.reason ?? r.json().reason], [400, 'data_futura'], r.body);
+    }
+    assert.equal(await prisma().movimentacaoEstoque.count({ where: { cliente_id: x.c } }), antes);
+    for (const r of [await um('2027-06-15'), await varios('2027-06-15')]) assert.equal(r.statusCode, 201, r.body);
+  });
+
   test('tudo ou nada: um produto sem saldo recusa a transferência inteira; produto repetido (D-PROD-574) passa linha a linha e a soma acima do saldo volta inteira', async () => {
     const x = await cenario();
     await entrar(x, '100', '2');

@@ -57,7 +57,7 @@ const abrir = async (pagina, endereco) => {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, networkMode: 'always' } } });
   await act(async () => { render(<MemoryRouter initialEntries={[endereco]}><QueryClientProvider client={cliente}><Pagina /><ConfirmacaoHost /></QueryClientProvider></MemoryRouter>); });
 };
-const abrirRegras = async (id) => { await abrir('MakStudio', `/makstudio?definicao=${id}`); await screen.findByTestId('studio-detalhe'); await clicar(screen.getByRole('tab', { name: 'Regras' })); };
+const abrirRegras = async (id) => { await abrir('MakStudio', `/makstudio?definicao=${id}`); await screen.findByTestId('studio-detalhe'); await clicar(await screen.findByRole('tab', { name: 'Regras' })); };
 const semear = async (mais, ate) => (await servidor.semear({ pecas: uso(mais), ate, alterado_em: '2026-11-16T12:00:00.000Z' }))[0];
 const lancar = async (id) => {
   const base = { modulo_id: id, versao_definicao: 1, empresa_id: 'emp-1', ambiente: 'real', registro_id: crypto.randomUUID() };
@@ -125,6 +125,16 @@ describe('usar', () => {
     await clicar(within(proposta).getByRole('button', { name: /Confirmar e lançar/ }));
     await waitFor(() => expect(servidor.propostas[0].estado).toBe('lancado'));
     await waitFor(() => expect(screen.getByTestId('uso-efeito')).toHaveTextContent('lançada'));
+    expect(screen.queryByTestId('uso-conferir-efeito')).toBeNull();
+  });
+  it('a saída que foi excluída no Estoque depois de lançada é dita no registro, sem botão de conferir', async () => {
+    preparar(['estoque.saida']);
+    const id = await semear(LIGADO, 'todos');
+    await lancar(id);
+    servidor.propostas[0].estado = 'desfeito';
+    await abrir('ModuloCriado', `/modulocriado?m=${id}`);
+    await abrirLinha();
+    expect(await screen.findByTestId('uso-efeito')).toHaveTextContent('foi lançada e depois excluída; não vale mais');
     expect(screen.queryByTestId('uso-conferir-efeito')).toBeNull();
   });
   it('com a saída já lançada, cancelar o registro é recusado e a tela diz o que fazer antes', async () => {

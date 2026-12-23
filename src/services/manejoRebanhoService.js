@@ -36,7 +36,7 @@ export const MENSAGENS_MANEJO_REBANHO = Object.freeze({
   get MANEJO_ESTADO_INVALIDO() { return t("livestock.umLoteNaoEstaMaisComoNa", "Um lote não está mais como na tela (categoria, situação ou área mudaram). Recarregue o mapa. Nada foi gravado."); },
   get MANEJO_CATEGORIA_MAE_INVALIDA() { return t("livestock.categoriaDaMaeInvalidaEPrecisoLote", "Categoria da mãe inválida: é preciso lote ativo de FÊMEAS de categoria de matriz (Vaca ou Novilha) nesta área. Nada foi gravado."); },
   get MANEJO_CATEGORIA_INVALIDA() { return t("livestock.categoriaDeManejoInvalidaParaACategoria", "Categoria de manejo inválida para a categoria escolhida. Nada foi gravado."); },
-  get MANEJO_CATEGORIA_AMBIGUA() { return t("livestock.haMaisDeUmaCategoriaDeManejo", "Há mais de uma categoria de manejo para esta categoria. Escolha uma no cadastro. Nada foi gravado."); },
+  get MANEJO_CATEGORIA_AMBIGUA() { return t("livestock.haMaisDeUmaCategoriaDeManejoAtiva", "Há mais de uma categoria de manejo ativa para o mesmo sexo e a mesma faixa de idade. Inative uma delas em Categorias de Manejo. Nada foi gravado."); },
   get MANEJO_CATEGORIA_INCOMPATIVEL() { return t("livestock.aCategoriaNovaNaoCombinaComO", "A categoria nova não combina com o sexo do lote. Nada foi gravado."); },
   get MANEJO_DESTINO_AMBIGUO() { return t("livestock.haMaisDeUmLoteDeBezerros", "Há mais de um lote de bezerros do mesmo sexo nesta área; não há junção automática. Ajuste os lotes antes. Nada foi gravado."); },
   get BAIXA_SALDO_INSUFICIENTE() { return t("livestock.aCategoriaNaoTemCabecasSuficientesNos", "A categoria não tem cabeças suficientes nos lotes ativos desta área. Recarregue o mapa. Nada foi baixado."); },

@@ -507,6 +507,22 @@ const COLUNAS_RESUMO = Prisma.sql`m.id, m.numero_movimentacao, m.data_movimentac
 const JUNCAO_PRODUTO = Prisma.sql`LEFT JOIN "Produto" p ON p.cliente_id = m.cliente_id AND p.id = m.produto_id`;
 
 /**
+ * O depósito do movimento, como o produto, aparece com o nome do CADASTRO de hoje (o Saldo já mostra assim); o nome
+ * gravado no movimento só vale se o depósito não existir mais. Só as linhas da página, por id.
+ * @param {any} tx @param {string} cli @param {any[]} linhas
+ */
+const comNomeAtualDoDeposito = async (tx, cli, linhas) => {
+  const ids = [...new Set(linhas.flatMap((l) => [l.local_estoque_origem, l.local_estoque_destino]).filter(Boolean))];
+  if (!ids.length) return linhas;
+  const nomes = new Map((await tx.localEstoque.findMany({ where: { cliente_id: cli, id: { in: ids } }, select: { id: true, nome: true } })).map((/** @type {any} */ l) => [l.id, l.nome]));
+  for (const l of linhas) {
+    l.local_origem = nomes.get(l.local_estoque_origem) ?? l.local_origem;
+    l.local_destino = nomes.get(l.local_estoque_destino) ?? l.local_destino;
+  }
+  return linhas;
+};
+
+/**
  * O que "Editar" e "Duplicar" uma transferência ativa precisam além da linha: a observação da pessoa, os lotes de onde
  * saiu (perna de saída; a de entrada aponta para ela em `movimento_pai_id`) e as unidades do cadastro de hoje. Lido só
  * para as transferências da página, por id. Põe em `edicao` de cada linha.
@@ -614,6 +630,7 @@ export const movimentos = async (contexto, query = {}) => {
        ORDER BY m.data_movimentacao DESC, m.id DESC
        LIMIT ${limite + 1}`));
     const pagina = r.length > limite ? r.slice(0, limite) : r;
+    await comNomeAtualDoDeposito(tx, cli, pagina);
     await dadosDaEdicaoDeTransferencia(tx, cli, pagina);
     return [c, r, await ajustesDeSaldoSemExcluidos(tx, cli, empresaId, pagina)];
   });
@@ -739,6 +756,7 @@ export const documentos = async (contexto, query = {}) => {
            AND ${CHAVE_DOCUMENTO} IN (${Prisma.join(chaves)})
          ORDER BY m.numero_movimentacao::text, m.id`))
       : [];
+    await comNomeAtualDoDeposito(tx, cli, l);
     await dadosDaEdicaoDeTransferencia(tx, cli, l);
     return [c, d, l];
   });
@@ -888,8 +906,9 @@ export const movimento = async (contexto, id, query = {}) => {
     const atual = m.produto_id
       ? await tx.produto.findFirst({ where: { cliente_id: cli, id: m.produto_id }, select: { nome_produto: true, codigo_interno: true, codigo_barras: true, categoria: true } })
       : null;
+    const [comDeposito] = await comNomeAtualDoDeposito(tx, cli, [{ ...m }]);
     const comMarca = {
-      ...m,
+      ...comDeposito,
       produto_nome: atual?.nome_produto ?? m.produto_nome,
       produto_codigo: atual?.codigo_interno || atual?.codigo_barras || m.produto_codigo,
       produto_categoria: atual ? atual.categoria : m.produto_categoria,

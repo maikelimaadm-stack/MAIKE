@@ -43,16 +43,21 @@ const inserir = (lista, item, antesDe) => {
   return [...lista.slice(0, i), item, ...lista.slice(i)];
 };
 
-/** Tira o campo de título, telas e regras de tela (as contas e regras que o citam continuam e aparecem na conferência). @param {Record<string, any>} def @param {string} id */
-const soltarDasTelas = (def, id) => {
+/**
+ * Tira o campo de título, telas e regras de tela (as contas e regras que o citam continuam e aparecem na conferência).
+ * @param {Record<string, any>} def @param {string} id @param {boolean} [volta] aposentado, pode voltar: o lugar no formulário e na lista fica guardado
+ */
+const soltarDasTelas = (def, id, volta = false) => {
   if (Array.isArray(def.titulo)) def.titulo = def.titulo.filter((/** @type {any} */ x) => x !== id);
+  const lista = def.telas?.listagem;
+  if (lista?.agrupar === id) delete lista.agrupar;
+  if (lista?.ordem?.campo === id) delete lista.ordem;
+  for (const [k, modo] of [['quadro_por', 'quadro'], ['calendario_por', 'calendario']]) if (lista?.[k] === id) { delete lista[k]; if (lista.modo === modo) delete lista.modo; }
+  if (volta) return;
   for (const s of def.telas?.formulario?.secoes ?? []) s.grupos = s.grupos.map((/** @type {any[]} */ g) => g.filter((x) => x !== id)).filter((/** @type {any[]} */ g) => g.length);
-  const l = def.telas?.listagem;
-  if (!l) return;
-  if (Array.isArray(l.colunas)) l.colunas = l.colunas.filter((/** @type {any} */ c) => c.campo !== id);
-  for (const k of ['filtros_rapidos', 'totais']) if (Array.isArray(l[k])) l[k] = l[k].filter((/** @type {any} */ x) => x !== id);
-  if (l.agrupar === id) delete l.agrupar;
-  if (l.ordem?.campo === id) delete l.ordem;
+  if (!lista) return;
+  if (Array.isArray(lista.colunas)) lista.colunas = lista.colunas.filter((/** @type {any} */ c) => c.campo !== id);
+  for (const k of ['filtros_rapidos', 'totais']) if (Array.isArray(lista[k])) lista[k] = lista[k].filter((/** @type {any} */ x) => x !== id);
 };
 
 /**
@@ -95,7 +100,7 @@ const acoesRapidas = naLista('acoes_rapidas', 'a ação rápida');
 
 /** @typedef {(def: Record<string, any>, a: Alteracao, publicados: ReadonlySet<string>) => void} Operacao */
 /** @type {Readonly<Record<string, Operacao>>} */
-export const OPERACOES_DO_MODULO = {
+const DOS_CAMPOS = {
   adicionar_campo: (d, a) => {
     if (!ehObjeto(a.campo)) recusar('formato', 'falta o campo');
     const usados = d.campos.map((/** @type {any} */ c) => c.id);
@@ -115,7 +120,7 @@ export const OPERACOES_DO_MODULO = {
   },
   remover_campo: (d, a, publicados) => {
     const i = achar(d.campos, a.campo, 'o campo');
-    soltarDasTelas(d, a.campo);
+    soltarDasTelas(d, a.campo, publicados.has(a.campo));
     if (publicados.has(a.campo)) d.campos[i] = { ...d.campos[i], aposentado: true };
     else d.campos.splice(i, 1);
   },
@@ -150,9 +155,43 @@ export const OPERACOES_DO_MODULO = {
     const i = achar(c.opcoes ?? [], a.opcao, 'a opção');
     c.opcoes[i] = mesclar(c.opcoes[i], a.dados);
   },
+  /** `ordem`: todas as opções, uma vez cada, também as inativas. Assim a ordem nunca tira nem repete opção. */
+  ordenar_opcoes: (d, a) => {
+    const c = d.campos[achar(d.campos, a.campo, 'o campo')];
+    const opcoes = Array.isArray(c.opcoes) ? c.opcoes : [];
+    const ordem = Array.isArray(a.ordem) ? a.ordem : recusar('formato', 'falta a ordem das opções');
+    if (ordem.length !== opcoes.length || new Set(ordem).size !== ordem.length) recusar('ordem_incompleta', 'a ordem precisa ter todas as opções, uma vez cada');
+    c.opcoes = ordem.map((/** @type {any} */ id) => opcoes[achar(opcoes, id, 'a opção')]);
+  },
+};
+/** A mesma operação, nos campos de dentro da lista de itens `lista`. @param {Operacao} operacao @returns {Operacao} */
+const noItem = (operacao) => (d, a, publicados) => {
+  const lista = d.campos[achar(d.campos, a.lista, 'a lista de itens')];
+  if (lista.tipo !== 'subtabela') recusar('nao_e_lista', `${lista.rotulo ?? lista.id} não é uma lista de itens`);
+  const dentro = { campos: Array.isArray(lista.campos) ? lista.campos : [] };
+  operacao(dentro, a, new Set([...publicados].filter((id) => id.startsWith(`${lista.id}.`)).map((id) => id.slice(lista.id.length + 1))));
+  lista.campos = dentro.campos;
+};
+/** Os campos publicados de um documento, na forma que as alterações esperam: o de dentro de uma lista de itens vem como `lista.campo`. @param {any} documento @returns {string[]} */
+export const camposPublicados = (documento) => (documento?.campos ?? []).flatMap((/** @type {any} */ c) => [c.id, ...(c.tipo === 'subtabela' ? c.campos ?? [] : []).map((/** @type {any} */ f) => `${c.id}.${f.id}`)]);
+/** @type {Readonly<Record<string, Operacao>>} */
+export const OPERACOES_DO_MODULO = {
+  ...DOS_CAMPOS,
+  ...Object.fromEntries(['adicionar_campo', 'alterar_campo', 'mover_campo', 'remover_campo', 'reativar_campo', 'adicionar_opcao', 'alterar_opcao', 'ordenar_opcoes'].map((op) => [`${op}_do_item`, noItem(DOS_CAMPOS[op])])),
   definir_titulo: (d, a) => { d.titulo = copia(a.campos ?? []); },
   definir_telas: (d, a) => { d.telas = { ...(d.telas ?? {}), ...copia(a.telas ?? {}) }; },
-  definir_fluxo: (d, a) => { if (a.fluxo === null) delete d.fluxo; else d.fluxo = { ...(d.fluxo ?? {}), ...copia(a.fluxo ?? {}) }; },
+  /** `null` tira a confirmação e a aprovação. As etapas do processo não são delas: só saem por `definir_etapas`. */
+  definir_fluxo: (d, a) => {
+    const etapas = d.fluxo?.etapas;
+    d.fluxo = a.fluxo === null ? { ...(etapas === undefined ? {} : { etapas }) } : { ...(d.fluxo ?? {}), ...copia(a.fluxo ?? {}) };
+    if (a.fluxo === null && etapas === undefined) delete d.fluxo;
+  },
+  /** Troca só as partes enviadas (`campo`, `inicial`, `fim`, `passagens`); nulo numa parte a tira, e nulo no lugar de tudo tira as etapas. */
+  definir_etapas: (d, a) => {
+    const { etapas, ...resto } = d.fluxo ?? {};
+    const novas = a.etapas === null ? undefined : mesclar(etapas ?? {}, copia(a.etapas ?? null), []);
+    if (novas === undefined && !Object.keys(resto).length) delete d.fluxo; else d.fluxo = { ...resto, ...(novas ? { etapas: novas } : {}) };
+  },
   definir_regra: regras.por, remover_regra: regras.tirar,
   definir_integracao: integracoes.por, remover_integracao: integracoes.tirar,
   definir_grupo: grupos.por, remover_grupo: grupos.tirar,
@@ -164,7 +203,7 @@ export const OPERACOES_DA_EXTENSAO = {
     if (d.alvo !== undefined && d.alvo !== a.cadastro) recusar('fixo', 'o cadastro não muda depois de escolhido');
     d.alvo = a.cadastro;
   },
-  ...Object.fromEntries(['adicionar_campo', 'alterar_campo', 'mover_campo', 'remover_campo', 'reativar_campo', 'substituir_campo', 'adicionar_opcao', 'alterar_opcao', 'definir_grupo', 'remover_grupo'].map((op) => [op, OPERACOES_DO_MODULO[op]])),
+  ...Object.fromEntries(['adicionar_campo', 'alterar_campo', 'mover_campo', 'remover_campo', 'reativar_campo', 'substituir_campo', 'adicionar_opcao', 'alterar_opcao', 'ordenar_opcoes', 'definir_grupo', 'remover_grupo'].map((op) => [op, OPERACOES_DO_MODULO[op]])),
 };
 /** @type {Readonly<Record<string, Operacao>>} */
 export const OPERACOES_DO_APLICATIVO = {
@@ -173,6 +212,13 @@ export const OPERACOES_DO_APLICATIVO = {
     itens.tirar(d, a);
     if (d.tela_inicial === a.id) delete d.tela_inicial;
     if (Array.isArray(d.acoes_rapidas)) d.acoes_rapidas = d.acoes_rapidas.filter((/** @type {any} */ x) => x.item !== a.id);
+  },
+  /** `ordem`: todos os itens, uma vez cada. Assim a ordem nunca tira nem repete item. */
+  ordenar_itens: (d, a) => {
+    const lista = Array.isArray(d.itens) ? d.itens : [];
+    const ordem = Array.isArray(a.ordem) ? a.ordem : recusar('formato', 'falta a ordem dos itens');
+    if (ordem.length !== lista.length || new Set(ordem).size !== ordem.length) recusar('ordem_incompleta', 'a ordem precisa ter todos os itens, uma vez cada');
+    d.itens = ordem.map((/** @type {any} */ id) => lista[achar(lista, id, 'o item')]);
   },
   definir_acao_rapida: acoesRapidas.por, remover_acao_rapida: acoesRapidas.tirar,
 };
@@ -185,7 +231,7 @@ export const OPERACOES_COMUNS = {
 /**
  * Aplica as alterações numa cópia: ou todas entram, ou nenhuma. Desfazer é voltar ao documento anterior.
  * @param {Record<string, any>} definicao @param {Alteracao[]} alteracoes
- * @param {{ operacoes: Readonly<Record<string, Operacao>>, publicados?: Iterable<string> }} o `operacoes`: as do tipo da definição; `publicados`: ids de campo de qualquer versão já publicada
+ * @param {{ operacoes: Readonly<Record<string, Operacao>>, publicados?: Iterable<string> }} o `operacoes`: as do tipo da definição; `publicados`: ids de campo de qualquer versão já publicada (`camposPublicados`)
  * @returns {{ ok: true, definicao: Record<string, any>, anterior: Record<string, any>, criados: string[] } | { ok: false, problemas: ProblemaDaAlteracao[] }}
  */
 export const aplicarNaDefinicao = (definicao, alteracoes, o) => {

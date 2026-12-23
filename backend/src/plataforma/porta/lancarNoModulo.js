@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { campoAutomatico, camposVivos, casasDoCampo, grandezaDoCampo, podeEditarCampo, podeVerCampo, textoDoValor, tipoDe, tituloDoRegistro, unidadeDoCampo, vazio } from '../../../../compartilhado/makStudio/index.js';
+import { campoAutomatico, camposVivos, casasDoCampo, etapasDe, grandezaDoCampo, podeEditarCampo, podeVerCampo, textoDoValor, tipoDe, tituloDoRegistro, unidadeDoCampo, vazio } from '../../../../compartilhado/makStudio/index.js';
 import { ErroPlataforma, lerGrandeza, unidadeCanonica } from '../../../../compartilhado/plataforma/index.js';
 import { escreverDecimal, lerDecimal } from '../../../../compartilhado/plataforma/decimal.js';
 import { CRIAR_REGISTRO, seLeDeUmaCelula } from './destinos/camposDoStudio.js';
@@ -22,7 +22,10 @@ const preenche = (/** @type {any} */ c, /** @type {any} */ grupos) => !campoAuto
 export const lancamentoDe = (documento, grupos) => {
   /** @type {Record<string, any>} */ const campos = {};
   /** @type {string|null} */ let impede = null;
+  // Todo registro nasce na primeira etapa: pedir outra seria prometer o que a gravação não faz.
+  const etapa = etapasDe(documento)?.campo;
   for (const c of camposVivos(documento)) {
+    if (c.id === etapa) continue;
     const especie = ESPECIE[baseDe(c)];
     const falta = c.obrigatorio === true && vazio(c.padrao) && c.visivel_se === undefined;
     if (!especie || !preenche(c, grupos) || !seLeDeUmaCelula(c)) { if (falta && !campoAutomatico(c) && !c.copiado_de) impede ??= String(c.rotulo); continue; }

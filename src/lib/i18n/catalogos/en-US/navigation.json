@@ -27,6 +27,8 @@
   "configuracoes": "Settings",
   "construir": "Build",
   "conta": "Account",
+  "contagemDeTelas_one": "{{count}} screen",
+  "contagemDeTelas_other": "{{count}} screens",
   "culturas": "Crops",
   "curvasDeGanho": "Gain curves",
   "descartar": "Discard",
@@ -104,5 +106,6 @@
   "voceNaoTemPermissaoParaNestaTela": "You don't have permission to {{ACTION_LABELS}} on this screen.",
   "voceNaoTemPermissaoParaVisualizarEsta": "You don't have permission to view this screen.",
   "voltarParaALista": "Back to list",
-  "voltarParaTodosOsModulos": "Back to all modules"
+  "voltarParaTodosOsModulos": "Back to all modules",
+  "aplicativos": "Apps"
 }

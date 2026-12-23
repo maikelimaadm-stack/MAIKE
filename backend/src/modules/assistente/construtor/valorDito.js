@@ -59,6 +59,7 @@ export const valorEscrito = (c, v, r) => {
   if (base === 'data_hora') { const { dia, hora } = diaEHoraNoFuso(new Date(v), r.fuso); return `${dia.split('-').reverse().join('/')} ${hora.slice(0, 5)}`; }
   if (base === 'periodo') return [v.de, v.ate].map((x) => String(x).split('-').reverse().join('/')).join(' a ');
   if (base === 'gps') return `${v.lat}, ${v.lng}`;
+  if (c.tipo === 'assinatura') return 'assinado';
   if (base === 'arquivos') return `${v.length} ${v.length === 1 ? 'foto' : 'fotos'}`;
   if (base === 'linhas') return v.map((/** @type {any} */ l) => camposVivos(c).map((f) => [f.rotulo, valorEscrito(f, l.valores?.[f.id], r)]).filter(([, x]) => x).map((x) => x.join(': ')).join(', ')).join('; ');
   return textoDoValor(c, v);
@@ -116,7 +117,7 @@ export const criarLeitorDeCampos = ({ daFazenda, opcoesDe }) => {
     const base = tipoDe(c.tipo)?.base;
     const caminho = pai ? `${pai}.${c.id}` : c.id;
     if (campoAutomatico(c) || (c.copiado_de && !pai)) throw erro(`${c.rotulo} é preenchido sozinho; não mande`);
-    if (base === 'arquivos') throw erro(`${c.rotulo}: foto se põe na tela, abrindo o lançamento`);
+    if (base === 'arquivos') throw erro(`${c.rotulo}: ${c.tipo === 'assinatura' ? 'assinatura se faz' : 'foto se põe'} na tela, abrindo o lançamento`);
     if (base === 'numero') return numeroDito(v);
     if (base === 'logico') return logicoDito(v);
     if (base === 'data') return semAcento(v) === 'hoje' ? hoje : v;

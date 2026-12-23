@@ -8,7 +8,7 @@
  * Aqui ficam, sem React e sem servidor:
  *  - `dadosDoPonto`: os dados de um ponto como o formulário os grava (o que não é do tipo vai vazio);
  *  - `conferirPonto`: os campos obrigatórios de cada tipo (as mesmas mensagens do formulário);
- *  - `areaQueContem` e `depositoPerto`: o pasto em que o ponto caiu e o depósito a até 20 m dele;
+ *  - `depositoPerto`: o depósito a até 20 m do ponto (o pasto em que ele caiu é do `areaDaPosicao`);
  *  - `novoItemDoLote`: o ponto marcado no mapa (herda o tipo e os dados do anterior, como sempre foi);
  *  - `aplicarTipoATodos` e `proximoNumero`: um tipo para todos, com nomes e siglas em sequência;
  *  - `conferirLote`: o que falta em cada ponto antes de gravar (nada é deixado de fora em silêncio);
@@ -19,6 +19,7 @@ import { parseVertices } from "@/lib/geografia/coords.js";
 import { comprimentoMetros } from "@/lib/geografia/medidas.js";
 import { categoriaSuplementacaoDoTipo, normalizarLigacao, tipoEhBebedouro } from "./ligacaoPontoReferencia";
 import { montarPayloadBebedouro, montarPayloadSuplementacao } from "./payloadsPontoMapa";
+import { areaDaPosicao } from "./setorPorPosicao";
 import { t } from "@/lib/i18n";
 
 // O pedido do "Cadastrar em lote" pelo endereço do Mapa Geral (`MapaGeral?editor=pontos-lote`) mora com os outros
@@ -125,6 +126,12 @@ export function dadosDoPonto(f) {
 const vazio = (v) => v === null || v === undefined || String(v).trim() === "";
 
 /**
+ * O primeiro valor informado, ou "". Zero é valor: prazo 0 desliga o alerta e não pode voltar como o padrão.
+ * @param {...any} valores
+ */
+export const informado = (...valores) => valores.find((v) => !vazio(v)) ?? "";
+
+/**
  * O primeiro campo obrigatório que falta, com a mesma frase do formulário; `null` quando está tudo certo.
  * @param {any} f os valores do formulário (ou do ponto do lote)
  * @param {{ temLugar?: boolean }} [o] `temLugar`: o ponto já tem o lugar no mapa
@@ -145,29 +152,6 @@ export function conferirPonto(f, { temLugar = true } = {}) {
   if (ehCocho && vazio(f?.cobertura_cocho)) return t("livestock.selecioneSeOCochoECobertoOu", "Selecione se o cocho é coberto ou não coberto.");
   if (ehDeposito && vazio(f?.capacidade_cocho_kg)) return t("livestock.informeOLimiteDoDepositoEmKg", "Informe o limite do depósito em kg.");
   if (ehDeposito && vazio(f?.estoque_minimo_kg)) return t("livestock.informeOEstoqueMinimoDoDepositoEm", "Informe o estoque mínimo do depósito em kg.");
-  return null;
-}
-
-/**
- * O pasto em que o lugar caiu (o primeiro, pela ordem da lista), ou `null`. Lê as coordenadas gravadas nos dois
- * formatos (`[lat, lng]` e `{ lat, lng }`) sem trocar 0 por vazio.
- * @param {{ lat: number, lng: number } | null | undefined} lugar
- * @param {any[]} areas
- */
-export function areaQueContem(lugar, areas) {
-  if (!lugar || !Number.isFinite(lugar.lat) || !Number.isFinite(lugar.lng)) return null;
-  for (const area of areas || []) {
-    const anel = parseVertices(area?.coordenadas?.coords);
-    if (anel.length < 3) continue;
-    let dentro = false;
-    for (let i = 0, j = anel.length - 1; i < anel.length; j = i++) {
-      const a = anel[i];
-      const b = anel[j];
-      const cruza = a.lng > lugar.lng !== b.lng > lugar.lng && lugar.lat < ((b.lat - a.lat) * (lugar.lng - a.lng)) / (b.lng - a.lng) + a.lat;
-      if (cruza) dentro = !dentro;
-    }
-    if (dentro) return area;
-  }
   return null;
 }
 
@@ -224,7 +208,7 @@ const HERDADOS = Object.freeze([
  * @param {{ lugar: { lat: number, lng: number }, anterior?: any, areas?: any[], depositos?: any[], id: string, idDoPonto: string }} p
  */
 export function novoItemDoLote({ lugar, anterior = null, areas = [], depositos = [], id, idDoPonto }) {
-  const area = areaQueContem(lugar, areas);
+  const area = areaDaPosicao(lugar, areas);
   const deposito = depositoPerto(lugar, depositos);
   const item = { ...pontoVazio(), tempId: id, id_ponto: idDoPonto, coordenadas: { lat: lugar.lat, lng: lugar.lng }, tipo_categoria: /** @type {string | null} */ (null) };
   if (anterior) for (const k of HERDADOS) if (anterior[k] !== undefined) /** @type {any} */ (item)[k] = anterior[k];

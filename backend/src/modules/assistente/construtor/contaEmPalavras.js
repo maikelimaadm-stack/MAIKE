@@ -2,7 +2,7 @@
 const SINAIS = Object.freeze(/** @type {Record<string, string>} */ ({ somar: '+', subtrair: '−', multiplicar: '×', dividir: '÷' }));
 const forte = (/** @type {any} */ op) => op === 'multiplicar' || op === 'dividir';
 /** As contas que se leem como frase, e não como sinal. */
-const EM_FRASE = new Set(['percentual', 'variacao_percentual', 'negativo', 'absoluto', 'arredondar', 'se', 'se_vazio', 'dias_entre', 'converter', 'em_unidade']);
+const EM_FRASE = new Set(['percentual', 'variacao_percentual', 'negativo', 'absoluto', 'arredondar', 'se', 'se_vazio', 'dias_entre', 'somar_dias', 'converter', 'em_unidade']);
 export const CONTAS = Object.freeze(/** @type {Record<string, string>} */ ({
   soma: 'soma de', media: 'média de', media_ponderada: 'média ponderada de', minimo: 'o menor', maximo: 'o maior', contagem: 'quantos', contagem_distinta: 'quantos diferentes em',
 }));
@@ -34,6 +34,7 @@ export const contaEmPalavras = (no, nome, condicao = () => 'a condição valer')
     case 'se': return `${junto(a)} se ${condicao(no.condicao)}, senão ${junto(b)}`;
     case 'se_vazio': return `${junto(a)}, ou ${junto(b)} se estiver vazio`;
     case 'dias_entre': return `dias entre ${junto(a)} e ${junto(b)}`;
+    case 'somar_dias': return `${junto(a)} mais ${junto(b)} dias`;
     case 'converter': return `${junto(a)} em ${no.para}`;
     case 'em_unidade': return `${junto(a)}, lido como ${no.unidade ?? no.grandeza}`;
     default: return a === undefined ? 'conta própria' : ler(a);

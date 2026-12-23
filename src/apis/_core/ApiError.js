@@ -59,6 +59,9 @@ export const API_ERROR_CODES = Object.freeze({
   MARCA_DELETE_BLOCKED: 'MARCA_DELETE_BLOCKED',
   CATEGORIA_DELETE_BLOCKED: 'CATEGORIA_DELETE_BLOCKED',
   UNIDADE_MEDIDA_DELETE_BLOCKED: 'UNIDADE_MEDIDA_DELETE_BLOCKED',
+  UNIDADE_MEDIDA_RENAME_BLOCKED: 'UNIDADE_MEDIDA_RENAME_BLOCKED',
+  CATEGORIA_MANEJO_COM_ANIMAIS: 'CATEGORIA_MANEJO_COM_ANIMAIS',
+  REBANHO_AREA_INATIVA: 'REBANHO_AREA_INATIVA',
   LOCAL_ESTOQUE_DELETE_BLOCKED: 'LOCAL_ESTOQUE_DELETE_BLOCKED',
   LOCAL_ESTOQUE_PARTIAL_OPERATION: 'LOCAL_ESTOQUE_PARTIAL_OPERATION',
   GRUPO_ATIVIDADE_DELETE_BLOCKED: 'GRUPO_ATIVIDADE_DELETE_BLOCKED',
@@ -289,6 +292,9 @@ const MENSAGENS = Object.freeze({
   get [API_ERROR_CODES.CATEGORIA_DELETE_BLOCKED]() { return t("errors.naoEPossivelExcluirACategoriaEmUso", "Não é possível excluir a categoria: há subcategorias ou produtos com ela. Inative a categoria em vez de excluir."); },
   get [API_ERROR_CODES.MARCA_NAME_CONFLICT]() { return t("errors.jaExisteUmaMarcaCadastradaComEste", "Já existe uma marca cadastrada com este nome nesta empresa."); },
   get [API_ERROR_CODES.UNIDADE_MEDIDA_DELETE_BLOCKED]() { return t("errors.naoEPossivelExcluirAUnidadeDe", "Não é possível excluir a unidade de medida: existem registros vinculados."); },
+  get [API_ERROR_CODES.UNIDADE_MEDIDA_RENAME_BLOCKED]() { return t("errors.aSiglaDaUnidadeEmUsoNaoPodeMudar", "Esta sigla não pode mudar assim: há produtos com esta unidade. KG, L e SACO não entram na troca, a sigla nova tem no máximo 8 letras e não pode ser outra unidade do mesmo produto. Cadastre outra unidade."); },
+  get [API_ERROR_CODES.REBANHO_AREA_INATIVA]() { return t("errors.oPastoEstaInativoReativeOu", "O pasto está inativo: reative-o ou escolha outro. Nada foi gravado."); },
+  get [API_ERROR_CODES.CATEGORIA_MANEJO_COM_ANIMAIS]() { return t("errors.oSexoEAFaixaNaoMudamComAnimais", "O sexo e a faixa de idade não mudam com animais no pasto nesta categoria. Crie outra categoria e use Mudança de categoria. Nada foi gravado."); },
   get [API_ERROR_CODES.LOCAL_ESTOQUE_DELETE_BLOCKED]() { return t("errors.naoEPossivelExcluirOLocalDe", "Não é possível excluir o local de estoque: existem registros vinculados."); },
   get [API_ERROR_CODES.LOCAL_ESTOQUE_PARTIAL_OPERATION]() { return t("errors.aOperacaoFoiConcluidaApenasEmParte", "A operação foi concluída apenas em parte. Confira os dados antes de repetir."); },
   get [API_ERROR_CODES.GRUPO_ATIVIDADE_DELETE_BLOCKED]() { return t("errors.naoEPossivelExcluirOGrupoDe", "Não é possível excluir o grupo de atividades: existem registros vinculados."); },
@@ -388,7 +394,7 @@ const MENSAGENS = Object.freeze({
   get [API_ERROR_CODES.MEMORIA_NOT_FOUND]() { return t("errors.estaAnotacaoNaoFoiEncontradaAtualizeA", "Esta anotação não foi encontrada. Atualize a lista e tente novamente."); },
 
   get [API_ERROR_CODES.USUARIO_NOT_FOUND]() { return t("errors.esteUsuarioNaoFoiEncontradoAtualizeA", "Este usuário não foi encontrado. Atualize a lista e tente novamente."); },
-  get [API_ERROR_CODES.USUARIO_LOGIN_DUPLICADO]() { return t("errors.jaExisteUmUsuarioComEsteLogin", "Já existe um usuário com este login neste cliente."); },
+  get [API_ERROR_CODES.USUARIO_LOGIN_DUPLICADO]() { return t("errors.jaExisteUmUsuarioComEsteLogin", "Este login já está em uso em outra conta."); },
   get [API_ERROR_CODES.USUARIO_SELF_DEACTIVATE]() { return t("errors.voceNaoPodeDesativarASuaPropria", "Você não pode desativar a sua própria conta."); },
   get [API_ERROR_CODES.ACAO_NAO_PERMITIDA]() { return t("errors.voceNaoTemPermissaoParaEstaAcao", "Você não tem permissão para esta ação. Nada foi gravado. Peça ao administrador da fazenda para liberar em Usuários."); },
   get [API_ERROR_CODES.TENANT_ADMIN_REQUIRED]() { return t("errors.somenteOAdministradorDaFazendaPodeFazer", "Somente o administrador da fazenda pode fazer isso. Peça ao administrador da sua fazenda."); },
@@ -546,6 +552,10 @@ const CODIGOS_COM_FRASE_DO_SERVIDOR = Object.freeze([
   API_ERROR_CODES.APONTAMENTO_ATIVIDADE_NOT_FOUND,
   // D-PROD-702 — a frase diz o que usa a categoria de manejo e manda inativar.
   API_ERROR_CODES.CATEGORIA_MANEJO_DELETE_BLOCKED,
+  // A frase diz por que a sigla da unidade em uso não muda, qual pasto está inativo e o que prende a categoria.
+  API_ERROR_CODES.UNIDADE_MEDIDA_RENAME_BLOCKED,
+  API_ERROR_CODES.CATEGORIA_MANEJO_COM_ANIMAIS,
+  API_ERROR_CODES.REBANHO_AREA_INATIVA,
 ]);
 
 /**

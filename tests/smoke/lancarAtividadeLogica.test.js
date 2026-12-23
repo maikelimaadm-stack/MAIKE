@@ -13,10 +13,11 @@ import {
   ultimoAvulsoDoPastoETipo,
   ultimoLancamentoDaEtapa,
 } from "@/domain/atividades/lancarAtividadeLogica";
+import { andamentoDoProcesso } from "@/domain/atividades/datasPrevistasProcessoArea";
 
 const HOJE = "2026-12-10";
 
-/** Planejamento sintético: início em 2026-12-01; etapas com dias_apos_anterior 0, 5, 3 (datas 12-01, 12-06, 12-09). */
+/** Planejamento sintético: início em 2026-12-01; etapas com dias_apos_anterior 0, 5, 3 (sem atraso: 12-01, 12-06, 12-09). */
 const processo = (over = {}) => ({
   id: "p1",
   situacao: "ABERTO",
@@ -33,10 +34,10 @@ const processo = (over = {}) => ({
 describe("agruparEtapasPendentes", () => {
   it("separa Atrasadas (antes de hoje), Hoje e Próximas, ignorando etapa feita", () => {
     const grupos = agruparEtapasPendentes([processo()], HOJE);
-    // e1 = 12-01 (atrasada, 9 dias), e2 = 12-06 (atrasada, 4 dias). e3 feita: fica de fora.
-    expect(grupos.atrasadas.map((i) => i.etapa_id)).toEqual(["e1", "e2"]);
+    // e1 = 12-01 (atrasada, 9 dias) e empurra a e2 para hoje + 5 = 12-15, como no Planejamento. e3 feita: fica de fora.
+    expect(grupos.atrasadas.map((i) => i.etapa_id)).toEqual(["e1"]);
     expect(grupos.hoje).toEqual([]);
-    expect(grupos.proximas).toEqual([]);
+    expect(grupos.proximas.map((i) => [i.etapa_id, i.data_prevista])).toEqual([["e2", "2026-12-15"]]);
     expect(grupos.atrasadas[0].dias_atraso).toBe(9);
   });
 
@@ -54,6 +55,20 @@ describe("agruparEtapasPendentes", () => {
     expect(g.proximas[0].data_prevista).toBe("2026-12-14");
   });
 
+  it("a data e o atraso são os mesmos do Planejamento: a etapa feita com atraso e a que está atrasada empurram as seguintes", () => {
+    const etapa = (id, dias, extra = {}) => ({ id, ordem: Number(id), dias_apos_anterior: dias, situacao: "PENDENTE", tipo_atividade_nome: `T${id}`, apontamentos: [], ...extra });
+    const p = { id: "p", situacao: "ABERTO", area_id: "a", area_nome: "PASTO", data_inicio: "2027-06-01" };
+    const feitaTarde = { ...p, etapas: [etapa("1", 0, { situacao: "FEITA", data_conclusao: "2027-06-11" }), etapa("2", 5), etapa("3", 3)] };
+    const g = agruparEtapasPendentes([feitaTarde], "2027-06-13");
+    expect(g.atrasadas).toEqual([]);
+    expect(g.proximas.map((i) => [i.data_prevista, i.dias_atraso])).toEqual([["2027-06-16", 0], ["2027-06-19", 0]]);
+    const atrasada = agruparEtapasPendentes([feitaTarde], "2027-06-18");
+    expect(atrasada.atrasadas.map((i) => [i.data_prevista, i.dias_atraso])).toEqual([["2027-06-16", 2]]);
+    expect(atrasada.proximas.map((i) => i.data_prevista)).toEqual(["2027-06-21"]);
+    const servidor = andamentoDoProcesso(feitaTarde.data_inicio, feitaTarde.etapas, "2027-06-18");
+    expect(servidor.etapas.map((e) => e.data_prevista)).toEqual(["2027-06-01", "2027-06-16", "2027-06-21"]);
+  });
+
   it("ignora planejamento que não está ABERTO", () => {
     const g = agruparEtapasPendentes([processo({ situacao: "CONCLUIDO" }), processo({ id: "p2", situacao: "CANCELADO" })], HOJE);
     expect(g.atrasadas.length + g.hoje.length + g.proximas.length).toBe(0);
@@ -62,7 +77,8 @@ describe("agruparEtapasPendentes", () => {
   it("junta etapas de vários pastos, com o pasto em cada item", () => {
     const g = agruparEtapasPendentes([processo(), processo({ id: "p2", area_nome: "PASTO 2" })], HOJE);
     // Ordem por data prevista (a mais atrasada primeiro), depois pelo nome do pasto.
-    expect(g.atrasadas.map((i) => i.area_nome)).toEqual(["PASTO 1", "PASTO 2", "PASTO 1", "PASTO 2"]);
+    expect(g.atrasadas.map((i) => i.area_nome)).toEqual(["PASTO 1", "PASTO 2"]);
+    expect(g.proximas.map((i) => i.area_nome)).toEqual(["PASTO 1", "PASTO 2"]);
   });
 });
 
@@ -177,5 +193,10 @@ describe("Repetir último lançamento", () => {
     ];
     expect(ultimoAvulsoDoPastoETipo(avulsos, "A", "T").id).toBe("2");
     expect(ultimoAvulsoDoPastoETipo(avulsos, "C", "T")).toBeNull();
+    const mesmoDia = [
+      { id: "tarde", area_id: "A", tipo_atividade_id: "T", data: "2026-12-05", created_date: "2026-12-05T18:00:00.000Z" },
+      { id: "manha", area_id: "A", tipo_atividade_id: "T", data: "2026-12-05", created_date: "2026-12-05T09:00:00.000Z" },
+    ];
+    expect(ultimoAvulsoDoPastoETipo(mesmoDia, "A", "T").id).toBe("tarde");
   });
 });

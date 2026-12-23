@@ -17,6 +17,8 @@ import { Badge } from "@/components/ui/badge";
 import { Shield, Lock } from "lucide-react";
 import { toast } from "sonner";
 import ConfiguracaoPermissoesTelas from "@/components/usuarios/ConfiguracaoPermissoesTelas";
+import PermissoesDoStudio from "@/components/usuarios/PermissoesDoStudio";
+import { getCachedUser } from "@/services/sessionService";
 import { DEFAULT_MENU, getPermissionModules } from "@/lib/menuConfig";
 import { DEFAULT_MAPA_GERAL_PERMISSIONS, normalizeMapaGeralPermissions } from "@/lib/mapaGeralPermissions";
 import { createRestrictedPagePermission } from "@/lib/permissions";
@@ -50,7 +52,8 @@ const createInitialFormData = (initialData) => ({
     : RESTRICTED_MAPA_GERAL_PERMISSIONS,
 });
 
-export default function FormularioUsuario({ onSubmit, onCancel, initialData, usuarios }) {
+/** `aoEscolherUsuario(usuario)` responde `true` quando quem chama abriu a ficha da permissão que a pessoa já tem. */
+export default function FormularioUsuario({ onSubmit, onCancel, initialData, usuarios, aoEscolherUsuario }) {
   const [formData, setFormData] = useState(createInitialFormData(initialData));
 
   const modulos = useMemo(modulosDoMenu, []);
@@ -91,6 +94,7 @@ export default function FormularioUsuario({ onSubmit, onCancel, initialData, usu
                 value={formData.user_email}
                 onValueChange={(value) => {
                   const selectedUser = usuariosDisponiveis.find((user) => user.email === value);
+                  if (aoEscolherUsuario?.(selectedUser)) return;
                   setFormData((prev) => ({
                     ...prev,
                     user_email: value,
@@ -154,6 +158,7 @@ export default function FormularioUsuario({ onSubmit, onCancel, initialData, usu
             {!formData.is_admin && (
               <ConfiguracaoPermissoesTelas formData={formData} onChange={handleChange} modules={modulos} />
             )}
+            {!formData.is_admin && getCachedUser()?.mak_studio === true ? <PermissoesDoStudio formData={formData} onChange={handleChange} /> : null}
 
             <div className="space-y-1 rounded-2xl border border-[color:var(--ds-info-borda)] bg-[color:var(--ds-info-fundo)] px-4 py-3 text-[13px] text-[color:var(--ds-texto)]">
               <p className={CAIXA_NORMAL}>

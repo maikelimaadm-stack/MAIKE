@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { notifySuccess } from "@/lib/maikeNotify";
+import { invalidarEstoque } from "@/lib/invalidarEstoque";
 import { avisarGuardado, comOsDoAparelho, excluirDoAparelho, soNoAparelho } from "@/services/lancamentosNoAparelhoService";
 import { TIPO_MANUTENCAO } from "@/lib/offline/sincronizacao/tiposDeEnvio";
 import { RAIZ_ATIVIDADES } from "@/components/lancar-atividade/useLancarAtividadeDados";
@@ -98,15 +99,21 @@ export function useManutencaoDoBem(fazenda, bemId, bemNome = null, hoje = null) 
     notifySuccess(t("common.sucesso", "Sucesso"), texto);
   };
 
+  /** As peças saem do depósito ou voltam a ele: o saldo também é relido. @param {string} texto */
+  const comAvisoEEstoque = (texto) => (/** @type {any} */ resposta) => {
+    if (resposta?._aguardando !== true) void invalidarEstoque(queryClient, fazenda);
+    comAviso(texto)(resposta);
+  };
+
   const lancar = useMutation({
     /** @param {Record<string, any>} dados */
     mutationFn: (dados) => lancarManutencaoDoBem({ ...dados, empresa_id: fazenda, bem_id: bemId, tela: { ...dados.tela, bem_nome: bemNome }, operation_id: dados.operation_id || novoOperationIdDaManutencao() }),
-    onSuccess: comAviso(t("machinery.manutencaoLancada", "Manutenção lançada.")),
+    onSuccess: comAvisoEEstoque(t("machinery.manutencaoLancada", "Manutenção lançada.")),
   });
   const corrigir = useMutation({
     /** @param {{ id: string, campos: Record<string, any> }} vars os campos que mudaram (`corpoDaCorrecaoDaManutencao`) */
     mutationFn: (vars) => corrigirManutencaoDoBem(vars.id, vars.campos, novoOperationIdDaManutencao()),
-    onSuccess: comAviso(t("machinery.manutencaoCorrigida", "Manutenção corrigida.")),
+    onSuccess: comAvisoEEstoque(t("machinery.manutencaoCorrigida", "Manutenção corrigida.")),
     // D-PROD-702: outra pessoa corrigiu no meio; relê para a próxima tentativa partir do que está gravado.
     onError: (/** @type {any} */ e) => {
       if (e?.code === "REGISTRO_VERSAO_CONFLITO") reler();
@@ -115,13 +122,13 @@ export function useManutencaoDoBem(fazenda, bemId, bemNome = null, hoje = null) 
   const concluir = useMutation({
     /** @param {{ id: string, dados: Record<string, any> }} vars */
     mutationFn: (vars) => concluirManutencaoDoBem(vars.id, vars.dados),
-    onSuccess: comAviso(t("machinery.manutencaoConcluida", "Manutenção concluída.")),
+    onSuccess: comAvisoEEstoque(t("machinery.manutencaoConcluida", "Manutenção concluída.")),
   });
   const excluir = useMutation({
     /** @param {string} id */
     mutationFn: (id) => (soNoAparelho(id) ? excluirDoAparelho(id) : excluirManutencaoDoBem(id)),
     // A que só existia neste aparelho nunca tirou peça do estoque.
-    onSuccess: (resposta, id) => comAviso(soNoAparelho(id) ? t("machinery.manutencaoExcluidaDesteAparelho", "Manutenção excluída deste aparelho.") : t("machinery.manutencaoExcluidaAsPecasVoltaramAoEstoque", "Manutenção excluída. As peças voltaram ao estoque."))(resposta),
+    onSuccess: (resposta, id) => (soNoAparelho(id) ? comAviso : comAvisoEEstoque)(soNoAparelho(id) ? t("machinery.manutencaoExcluidaDesteAparelho", "Manutenção excluída deste aparelho.") : t("machinery.manutencaoExcluidaAsPecasVoltaramAoEstoque", "Manutenção excluída. As peças voltaram ao estoque."))(resposta),
   });
   const criarPlano = useMutation({
     /** @param {{ dados: Record<string, any>, tentativa: import("@/lib/offline/tentativaDeCriacao").TentativaDeCriacao }} vars */

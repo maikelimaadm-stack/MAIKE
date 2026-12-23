@@ -251,10 +251,28 @@ const resolverSetor = async (tx, clienteId, setorId, empresaId, setorAtualId = n
  * @param {string | null | undefined} areaId
  */
 const resolverArea = async (tx, clienteId, areaId) => {
-  if (!areaId) return { id: null, nome: null };
+  if (!areaId) return { id: null, nome: null, ativo: null };
   const area = await buscarArea(clienteId, areaId, tx);
   if (!area) throw areaNotFound();
-  return { id: areaId, nome: area.nome };
+  return { id: areaId, nome: area.nome, ativo: area.ativo };
+};
+
+/**
+ * A categoria de manejo de cada linha é da mesma fazenda (como na correção da entrada), e o nome gravado é o do cadastro,
+ * não o que o app mandou. A inativa segue aceita: a entrada feita sem internet pode subir depois de ela ser inativada.
+ * @param {any} tx @param {string} clienteId @param {string} empresaId @param {Array<Record<string, any>>} linhas
+ */
+const comCategoriasDoCadastro = async (tx, clienteId, empresaId, linhas) => {
+  const ids = [...new Set(linhas.map((l) => l.categoria_manejo_id).filter(Boolean))];
+  if (!ids.length) return linhas;
+  const nomes = new Map((await tx.categoriaManejo.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId, id: { in: ids } }, select: { id: true, nome: true } })).map((/** @type {any} */ c) => [c.id, c.nome]));
+  return linhas.map((l, linha) => {
+    if (!l.categoria_manejo_id) return l;
+    if (!nomes.has(l.categoria_manejo_id)) {
+      throw invalido('categoria de manejo não encontrada nesta fazenda', { field: 'categoria_manejo_id', reason: 'categoria_de_manejo_inexistente', linha });
+    }
+    return { ...l, categoria_manejo_nome: nomes.get(l.categoria_manejo_id) };
+  });
 };
 
 /**
@@ -553,6 +571,11 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
 
     const setor = await resolverSetor(tx, auth.clienteId, setorId, empresaId);
     const areaEntrada = await resolverArea(tx, auth.clienteId, areaEntradaId);
+    // A mesma recusa da transferência e da correção: pasto inativo não recebe gado.
+    if (areaEntrada.ativo === false) {
+      throw recusaEntrada('REBANHO_AREA_INATIVA', `o pasto ${areaEntrada.nome} está inativo: reative-o ou escolha outro; nada foi gravado`, { field: 'area_destino_id', area_id: areaEntrada.id });
+    }
+    const linhasConferidas = await comCategoriasDoCadastro(tx, auth.clienteId, empresaId, linhas);
     const loteOpResolvido = await resolverOuCriarLoteOperacionalNaTransacao(tx, contexto, {
       clienteId: auth.clienteId,
       empresaId,
@@ -623,7 +646,7 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
     });
 
     // Etapa 2: as linhas por categoria (a entrada é relida com elas). Etapa 3B-2: sempre gravadas (corpo antigo = uma).
-    const comLinhas = linhas.length ? await inserirLinhasDaEntrada(tx, registro, linhas) : registro;
+    const comLinhas = linhas.length ? await inserirLinhasDaEntrada(tx, registro, linhasConferidas) : registro;
     const publico = comoLotePublico(comLinhas);
 
     await registrarEvento(

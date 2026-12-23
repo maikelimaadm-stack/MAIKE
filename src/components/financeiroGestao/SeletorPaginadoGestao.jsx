@@ -91,7 +91,8 @@ function CaixaDoCampo({ caixaRef, botao, extra = null, ...doCampo }) {
  *   comNumero?: boolean,
  *   onCriarNovo?: (busca: string) => void,
  *   rotuloCriarNovo?: string,
- * }} props `textoVazio` fica por compatibilidade: no desenho do motor o campo vazio não escreve nada.
+ *   dica?: string,
+ * }} props `dica` (D-PROD-782): a linha de ajuda embaixo do campo (sem erro). `textoVazio` fica por compatibilidade: no desenho do motor o campo vazio não escreve nada.
  * `comNumero` (D-PROD-724): `false` quando o rótulo já diz o número ("Entrada nº 7").
  * `textoSemOpcoes` (D-PROD-567): a frase da lista vazia sem busca (padrão "Nenhuma opção ativa disponível.").
  */
@@ -116,6 +117,7 @@ export default function SeletorPaginadoGestao({
   comNumero = true,
   onCriarNovo = undefined,
   rotuloCriarNovo = t("common.cadastrarNovo", "Cadastrar novo"),
+  dica = undefined,
 }) {
   const celular = useCelular();
   const [aberto, setAberto] = useState(false);
@@ -305,7 +307,7 @@ export default function SeletorPaginadoGestao({
 
   const vazio = !value?.rotulo;
   const campoDoFormulario = (
-    <B1Field label={rotulo} required={obrigatorio} span={span} hasValue={!vazio} locked={readOnly} disabled={bloqueado} open={aberto} error={erro}>
+    <B1Field label={rotulo} required={obrigatorio} span={span} hasValue={!vazio} locked={readOnly} disabled={bloqueado} open={aberto} error={erro} dica={dica}>
       {celular ? (
         // O valor de escolha é a peça única do modelo (`B1ValorEscolha`).
         <CampoDoCelular

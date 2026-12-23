@@ -291,7 +291,7 @@ test('a conta escrita como se lê', () => {
     [{ op: 'subtrair', args: [c('a'), { op: 'somar', args: [c('b'), c('d')] }] }, 'A − (B + D)'],
     [{ op: 'dividir', args: [{ op: 'multiplicar', args: [c('a'), c('b')] }, c('d')] }, 'A × B ÷ D'],
     [{ op: 'arredondar', args: [c('a')], casas: 2 }, 'A, arredondado para 2 casas decimais'], [{ op: 'percentual', args: [c('a'), c('b')] }, 'A em % de B'],
-    [{ agregar: 'soma', tabela: 'itens', valor: c('a') }, 'soma de A'], [{ agregar: 'soma', tabela: 'itens', valor: c('a'), onde: { campo: 'b', op: 'vazio' } }, 'soma de A, só quando a condição valer'], [{ op: 'dias_entre', args: [c('a'), { hoje: true }] }, 'dias entre A e hoje'],
+    [{ agregar: 'soma', tabela: 'itens', valor: c('a') }, 'soma de A'], [{ agregar: 'soma', tabela: 'itens', valor: c('a'), onde: { campo: 'b', op: 'vazio' } }, 'soma de A, só quando a condição valer'], [{ op: 'dias_entre', args: [c('a'), { hoje: true }] }, 'dias entre A e hoje'], [{ op: 'somar_dias', args: [c('a'), { valor: '30' }] }, 'A mais 30 dias'],
   ];
   for (const [no, texto] of casos) assert.equal(ler(no), texto);
 });

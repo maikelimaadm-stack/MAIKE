@@ -21,13 +21,13 @@ export const criarServidorDoStudio = ({ agora = '2026-11-16T13:00:00.000Z', cada
   /** Os lançamentos prontos: no servidor de verdade, linhas da mesma lista das automações. @type {any[]} */
   const propostas = [];
   const comPropostas = (/** @type {any} */ a) => ({
-    efeitosDoRegistro: async (/** @type {string} */ id) => [...await a.efeitosDoRegistro(id), ...propostas.filter((p) => p.registro_id === id).map(({ titulo: _t, linhas: _l, fonte: _f, ...e }) => e)],
+    efeitosDoRegistro: async (/** @type {string} */ id) => [...await a.efeitosDoRegistro(id), ...propostas.filter((p) => p.registro_id === id).map(({ titulo: _t, linhas: _l, fonte: _f, ...e }) => (e.estado === 'lancado' && e.tipo.startsWith('financeiro.') ? { ...e, rascunho: true } : e))],
     proporEfeito: async (/** @type {any} */ e) => {
       const campos = CATALOGO_DO_MAIKE.integracoes[e.tipo].parametros;
       const nome = (/** @type {any} */ v, /** @type {string} */ k) => (v?.rotulo ?? (campos[k].alvo ? cadastros[campos[k].alvo]?.[v?.id ?? v]?.rotulo : undefined) ?? (campos[k].base === 'data' ? String(v).split('-').reverse().join('/') : `${String(v).replace('.', ',')}${e.unidades?.[k] ? ` ${e.unidades[k]}` : ''}`));
       propostas.push({
         chave: e.chave, registro_id: e.registro.id, integracao_id: e.chave.split(':')[1], tipo: e.tipo, modo: 'proposta', estado: 'proposto', pedido: e.pedido, criado_em: agora,
-        fonte: `studio.${e.modulo.id}`, titulo: `${e.modulo.nome} nº ${e.registro.numero}`, linhas: Object.keys(campos).filter((k) => e.pedido[k]).map((k) => ({ rotulo: campos[k].nome, valor: nome(e.pedido[k], k) })),
+        fonte: `studio.${e.modulo.id}`, titulo: `${e.modulo.nome} nº ${e.registro.numero}`, linhas: [e.pedido, ...(e.pedido.itens ?? [])].flatMap((de) => Object.keys(campos).filter((k) => de[k]).map((k) => ({ rotulo: campos[k].nome, valor: nome(de[k], k) }))),
       });
     },
     desfazerProposta: async (/** @type {any} */ e) => { const p = propostas.find((x) => x.chave === e.chave); if (p.estado === 'lancado') return { impede: 'exclua antes a saída no Estoque' }; p.estado = 'desfeito'; return { impede: null }; },
@@ -114,8 +114,9 @@ export const criarServidorDoStudio = ({ agora = '2026-11-16T13:00:00.000Z', cada
     ['GET', /^\/studio\/disponiveis$/, async (_id, _c, q) => ({ definicoes: await defs.disponiveis(EU, { ambiente: 'real', ...onde(q) }) })],
     ['GET', /^\/studio\/opcoes$/, (_id, _c, q) => registros.opcoes(EU, onde(q))],
     ['POST', /^\/studio\/registros$/, (_id, c) => registros.executar(EU, c)],
-    ['GET', /^\/studio\/registros$/, (_id, _c, q) => { const { situacao, filtros, ordem, direcao, limite, com_totais: _t, ...o } = onde(q); return registros.listar(EU, { ...o, limite: Number(limite ?? 50), situacoes: situacao ? situacao.split(',') : [], filtros: filtros ? JSON.parse(filtros) : [], ordem: ordem ? { campo: ordem, direcao: direcao ?? 'desc' } : null }); }],
+    ['GET', /^\/studio\/registros$/, (_id, _c, q) => { const { situacao, filtros, ordem, direcao, limite, com_totais, ...o } = onde(q); return registros.listar(EU, { ...o, com_totais: com_totais === 'true', limite: Number(limite ?? 50), situacoes: situacao ? situacao.split(',') : [], filtros: filtros ? JSON.parse(filtros) : [], ordem: ordem ? { campo: ordem, direcao: direcao ?? 'desc' } : null }); }],
     ['GET', /^\/studio\/registros\/([^/]+)$/, (id, _c, q) => registros.ler(EU, { ...onde(q), registro_id: id })],
+    ['GET', /^\/studio\/registros\/([^/]+)\/historico$/, (id, _c, q) => registros.historico(EU, { ...onde(q), registro_id: id })],
     ['GET', /^\/studio\/registros\/([^/]+)\/arquivos\/([^/]+)$/, (id, _c, q, arquivo) => registros.arquivo(EU, { ...onde(q), registro_id: id, arquivo_id: arquivo })],
     ['GET', /^\/studio\/aparelho\/([^/]+)\/([^/]+)\/([^/]+)\/[^/]+\/registros$/, async (empresa_id, _c, _q, ambiente, modulo_id) => (await registros.mudancas(EU, /** @type {any} */ ({ empresa_id, ambiente, modulo_id, tudo: true }))).itens],
   ];

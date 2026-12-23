@@ -117,6 +117,7 @@ export default function BarraDePesquisaNoTeclado({
   return createPortal(
     <div
       role="search"
+      data-permissao-explicita=""
       className="mk-pesquisa-teclado"
       data-testid="mk-pesquisa-teclado"
       style={alturaDoTeclado > 0 ? { bottom: `${alturaDoTeclado}px` } : undefined}

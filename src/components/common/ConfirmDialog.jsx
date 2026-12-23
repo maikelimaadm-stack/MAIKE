@@ -7,7 +7,7 @@ import { t } from "@/lib/i18n";
 
 /**
  * Pedido de confirmação — sempre no centro da tela.
- * Cancelar: X + texto. Excluir (destructive): lixeira + texto vermelhos, fundo cinza (paridade toolbar).
+ * Cancelar: X + texto (ou Esc). Excluir (destructive): lixeira + texto vermelhos, fundo cinza (paridade toolbar).
  * `soInformar`: aviso com um botão só ("Entendi") (D-PROD-121).
  * No celular os botões ocupam a largura, com 44 px de altura (D-PROD-121).
  *
@@ -42,8 +42,15 @@ export default function ConfirmDialog({
           )}
         />
         <DialogPrimitive.Content
+          // A ação que abriu o pedido já passou pela permissão: o "Excluir" daqui não é conferido de novo pelo rótulo.
+          data-permissao-explicita=""
           onInteractOutside={(event) => event.preventDefault()}
-          onEscapeKeyDown={(event) => event.preventDefault()}
+          // Esc é o Cancelar, e só dele: a folha ou a janela de baixo não pode fechar junto.
+          onEscapeKeyDown={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            onOpenChange?.(false);
+          }}
           className={cn(
             "mg-confirm-dialog__camada fixed inset-0 z-[101] flex items-center justify-center p-4",
             "border-0 bg-transparent shadow-none outline-none",
