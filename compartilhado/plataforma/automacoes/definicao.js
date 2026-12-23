@@ -15,7 +15,7 @@
  *
  * Não há ação que grave sozinha nem que mande para fora do sistema.
  */
-import { agregacoesDoTipo, validarCondicao, validarFormula } from '../index.js';
+import { agregacoesDoTipo, mesmoPeriodo, validarCondicao, validarFormula } from '../index.js';
 import { camposDoMotor, conferirLeitura, doMapa, limitaData } from '../leitura.js';
 import { erroDoValor } from './lancamento.js';
 
@@ -95,10 +95,8 @@ export const camposDaRegra = (doc, existe) => {
   return [...grupos, ...contas];
 };
 
-/** Campos da FONTE que a regra usa (condição, textos, grupos, contas): é o que decide quem pode ver o aviso. @param {any} doc @param {OQueExiste} existe @param {any} [acao] @returns {string[]} */
-export const camposDaFonteUsados = (doc, existe, acao) => {
-  const f = doMapa(existe.fontes, doc?.olhar?.fonte);
-  if (!f) return [];
+/** O que a condição, os textos e a proposta citam. @param {any} doc @param {any} [acao] só esta ação, além da condição */
+const citados = (doc, acao) => {
   /** @type {Set<string>} */
   const usados = new Set();
   const andar = (/** @type {any} */ no) => {
@@ -108,7 +106,17 @@ export const camposDaFonteUsados = (doc, existe, acao) => {
     Object.values(no).forEach(andar);
   };
   andar(doc.se);
-  for (const a of acao ? [acao] : doc.entao ?? []) { [a.titulo, a.texto].forEach((t) => marcasDoTexto(t).forEach((m) => usados.add(m))); andar(a.corpo); }
+  for (const a of acao ? [acao] : Array.isArray(doc.entao) ? doc.entao : []) { [a?.titulo, a?.texto].forEach((t) => marcasDoTexto(t).forEach((m) => usados.add(m))); andar(a?.corpo); }
+  return usados;
+};
+/** A regra compara com a meta do indicador, ou a escreve no aviso? @param {any} doc */
+export const citaAMeta = (doc) => doc?.olhar?.indicador !== undefined && citados(doc).has('meta');
+
+/** Campos da FONTE que a regra usa (condição, textos, grupos, contas): é o que decide quem pode ver o aviso. @param {any} doc @param {OQueExiste} existe @param {any} [acao] @returns {string[]} */
+export const camposDaFonteUsados = (doc, existe, acao) => {
+  const f = doMapa(existe.fontes, doc?.olhar?.fonte);
+  if (!f) return [];
+  const usados = citados(doc, acao);
   const { agrupar } = doc.olhar;
   if (agrupar) { agrupar.campos?.forEach((/** @type {string} */ c) => usados.add(c)); agrupar.contas?.forEach((/** @type {any} */ c) => { usados.delete(c.id); if (c.campo) usados.add(c.campo); }); }
   // A data que filtrou também conta o que há por trás dela: quem não a vê não recebe.
@@ -173,6 +181,8 @@ export const conferirAutomacao = (doc, { existe, publicado = false }) => {
     so(olhar, olhar.fonte !== undefined ? ['fonte', 'periodo', 'recorte', 'so_do_fato', 'agrupar'] : ['indicador', 'periodo', 'recorte'], 'olhar');
     if (olhar.fonte !== undefined ? !fonte : !indicador) falta('dados_desconhecidos', 'olhar', `estes dados não existem ou você não pode ver: ${olhar.fonte ?? olhar.indicador}`);
     conferirLeitura(olhar, { fonte, indicador, caminho: 'olhar.' }, { barra, falta });
+    // A meta é do número inteiro do relatório, no período dele: contra outro número, o aviso sairia errado.
+    if (indicador?.meta && citaAMeta(doc) && (Object.keys(olhar.recorte ?? {}).length || (olhar.periodo && indicador.periodo_padrao && !mesmoPeriodo(olhar.periodo, indicador.periodo_padrao)))) falta('meta', 'olhar.periodo', `a meta de "${indicador.nome}" vale no período do relatório, sem separar "só de um": volte a ele, ou tire a meta da regra`);
     if (olhar.so_do_fato !== undefined && typeof olhar.so_do_fato !== 'boolean') barra('formato', 'olhar.so_do_fato', 'verdadeiro ou falso');
     if (olhar.so_do_fato === true) {
       if (quando?.tipo !== 'fato') falta('so_do_fato', 'olhar.so_do_fato', 'olhar só o registro do fato pede um gatilho de fato');

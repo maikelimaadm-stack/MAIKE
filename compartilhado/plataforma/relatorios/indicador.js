@@ -30,7 +30,8 @@ const comAsContas = (no, contas) => {
 const contasDoTotal = (doc) => {
   const contas = new Map();
   for (const c of doc.colunas) {
-    const especie = especieDa(c);
+    const especie = ehObjeto(c) ? especieDa(c) : null;
+    if (!especie) continue;
     if (especie === 'conta') contas.set(c.id, formulaDaColuna(c));
     else if (especie === 'formula' && agrupado(doc)) { const f = comAsContas(c.formula, contas); if (f) contas.set(c.id, f); }
     else if (c.total === 'contagem' && especie === 'campo') contas.set(c.id, { agregar: 'contagem', tabela: 'linhas', onde: { campo: c.campo, op: 'nao_vazio' } });
@@ -40,11 +41,12 @@ const contasDoTotal = (doc) => {
 };
 
 /**
- * Os campos somados que têm a unidade noutra coluna (quilo, litro): o motor não a confere, e por isso o total só vale se for
- * uma só. Dinheiro, não: a moeda o motor confere. @param {any} no @param {readonly any[]} campos @returns {Array<{ campo: string, unidade_de: string }>}
+ * Os campos somados que têm a unidade noutra coluna (quilo, litro), para mostrar o número com ela. Contagem não tem
+ * unidade, e a do dinheiro é a moeda, que vem do motor. @param {any} no @param {readonly any[]} campos @returns {Array<{ campo: string, unidade_de: string }>}
  */
 const comUnidade = (no, campos) => {
   if (!no || typeof no !== 'object') return [];
+  if (String(no.agregar ?? '').startsWith('contagem')) return [];
   if (typeof no.campo === 'string') { const c = campos.find((x) => x.id === no.campo); return c?.unidade_de && !grandezaDoCampo(c).dinheiro ? [{ campo: c.id, unidade_de: c.unidade_de }] : []; }
   return Object.entries(no).flatMap(([k, v]) => (k === 'onde' || k === 'condicao' ? [] : comUnidade(v, campos)));
 };

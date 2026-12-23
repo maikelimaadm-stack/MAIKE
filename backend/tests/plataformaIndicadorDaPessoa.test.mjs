@@ -7,8 +7,11 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
 import { aplicarNaAutomacao, automacaoVazia, conferirAutomacao } from '../../compartilhado/plataforma/automacoes/index.js';
-import { aplicarNoRelatorio, colunasDoIndicador, conferirRelatorio, relatorioVazio, resumirRelatorio } from '../../compartilhado/plataforma/relatorios/index.js';
+import { aplicarNoRelatorio, colunasDoIndicador, conferirRelatorio, montarRelatorio, relatorioVazio, resumirRelatorio } from '../../compartilhado/plataforma/relatorios/index.js';
 import { lerSituacoes } from '../src/plataforma/automacoes/situacoes.js';
+import { calcularIndicadores } from '../src/plataforma/indicadores/calcularIndicadores.js';
+import { indicadoresDosRelatorios } from '../src/plataforma/indicadores/indicadorDaPessoa.js';
+import { existePara } from '../src/plataforma/porta/existePara.js';
 import { portaMaike } from '../src/plataforma/porta/portaMaike.js';
 import { criarApp, encerrar, limparBanco } from './helpers.mjs';
 import { montarAbastecimento, prisma } from './patrimonioP1AbastecimentoCenario.mjs';
@@ -79,6 +82,63 @@ describe('a definição', () => {
   });
 });
 
+describe('a conta, com dados escolhidos', () => {
+  const campos = [{ id: 'dia', nome: 'Dia', tipo: 'data' }, { id: 'quem', nome: 'Quem', tipo: 'texto' }, { id: 'valor', nome: 'Valor', tipo: 'decimal', casas: 2, grandeza: 'dinheiro', unidade_de: 'moeda' }, { id: 'moeda', nome: 'Moeda', tipo: 'texto' },
+    { id: 'qtd', nome: 'Quantidade', tipo: 'decimal', casas: 2, unidade_de: 'un' }, { id: 'un', nome: 'Unidade', tipo: 'texto' }, { id: 'bem_id', nome: 'Máquina', tipo: 'codigo', cadastro: 'patrimonio.bens' }].map((c) => ({ caminho: c.id, ...c }));
+  let linhas = [];
+  const fonte = { id: 't.gastos', modulo: 'estoque', nome: 'Gastos', natureza: 'fato', data: 'dia', ver: [], telas: [], chave: ['dia'], campos,
+    ler: async ({ periodo, recorte }) => linhas.filter((l) => Object.entries(recorte ?? {}).every(([k, v]) => l[k] === v) && (!periodo || ((!periodo.de || l.dia >= periodo.de) && l.dia <= periodo.ate))) };
+  const catalogo = new Map([[fonte.id, fonte]]);
+  const pessoa = { clienteId: 'c', permite: () => true, fatos: () => [], podeFazer: () => false, modulos: () => [] };
+  const MES = { tipo: 'mes_atual' };
+  const doc = (coluna, resto = {}) => ({ ...relatorioVazio('Gastos'), fonte: fonte.id, periodo: MES, colunas: [coluna], indicador: { coluna: coluna.id }, ...resto });
+  const linha = (l) => ({ dia: '2026-12-05', quem: 'A', valor: '0', moeda: 'BRL', qtd: '0', un: 'L', bem_id: 'b1', ...l });
+  const calcular = async (documentos, o = {}) => {
+    const existe = existePara({ catalogo, indicadores: new Map() }, pessoa);
+    for (const d of documentos) assert.deepEqual(conferirRelatorio(d, { existe }).problemas, []);
+    const indicadores = indicadoresDosRelatorios(documentos.map((documento, i) => ({ id: `x${i}`, documento })), 'publicado', { existe, catalogo });
+    const r = await calcularIndicadores({ tx: {}, clienteId: 'c', empresaId: 'e', hoje: '2026-12-23', moeda: 'BRL', casasDaMoeda: () => 2, catalogo, permite: () => true, indicadores, ids: [...indicadores.keys()], ...o });
+    const relatorio = montarRelatorio({ ...documentos[0], indicador: undefined }, { linhas }, { existe, hoje: '2026-12-23' });
+    return { itens: r.indicadores, i: r.indicadores[0], total: relatorio.total.valores[documentos[0].colunas[0].id] };
+  };
+
+  test('responde o mesmo que o total do relatório: zero em outra unidade, contagem e texto vazio', async () => {
+    linhas = [linha({ qtd: '150' }), linha({ qtd: '0', un: 'KG' })];
+    let r = await calcular([doc({ id: 'q', campo: 'qtd', total: 'soma' })]);
+    assert.deepEqual([Number(r.i.valor), r.i.unidade, Number(r.total)], [150, 'L', 150]);
+    linhas = [linha({ qtd: '0', un: 'KG' }), linha({ qtd: '150' })];
+    assert.equal((await calcular([doc({ id: 'q', campo: 'qtd', total: 'soma' })])).i.unidade, 'L', 'a unidade é a de quem tem valor');
+    linhas = [linha({ qtd: '10' }), linha({ qtd: '5', un: 'KG' })];
+    r = await calcular([doc({ id: 'q', campo: 'qtd', total: 'soma' })]);
+    assert.deepEqual([r.i.valor, r.i.motivo, r.total], [null, 'UNIDADES_MISTURADAS', null]);
+    r = await calcular([doc({ id: 'q', nome: 'Q', conta: 'contagem_distinta', campo: 'qtd' }, { grupos: [{ campo: 'quem' }] })]);
+    assert.deepEqual([Number(r.i.valor), r.i.unidade, Number(r.total)], [2, null, 2]);
+    linhas = [linha({ quem: '' }), linha({ quem: 'A' })];
+    r = await calcular([doc({ id: 'p', campo: 'quem', total: 'contagem' })]);
+    assert.deepEqual([Number(r.i.valor), Number(r.total)], [1, 1]);
+  });
+  test('um relatório que começa no ano 1026 fica sem comparação, e não derruba os outros', async () => {
+    linhas = [linha({ valor: '40' }), linha({ valor: '10', dia: '2026-11-05' })];
+    const { itens } = await calcular([doc({ id: 'v', campo: 'valor', total: 'soma' }), doc({ id: 'v', campo: 'valor', total: 'soma' }, { periodo: { tipo: 'intervalo', de: '1026-12-01', ate: '2026-12-23' } })], { comparar: 'periodo_anterior' });
+    assert.deepEqual(itens.map((i) => [Number(i.valor), i.comparacao && Number(i.comparacao.valor)]), [[40, 10], [50, null]]);
+  });
+  test('não compara litro com quilo, nem a meta com outro número que não o dela', async () => {
+    linhas = [linha({ qtd: '10' }), linha({ qtd: '100', un: 'KG', dia: '2026-11-05' })];
+    const { i } = await calcular([doc({ id: 'q', campo: 'qtd', total: 'soma' })], { comparar: 'periodo_anterior' });
+    assert.deepEqual([Number(i.valor), i.comparacao.valor, i.comparacao.motivo, i.comparacao.variacao_percentual], [10, null, 'UNIDADES_MISTURADAS', null]);
+    linhas = [linha({ valor: '4000' }), linha({ valor: '300', bem_id: 'b2' })];
+    const comMeta = (meta) => [{ ...doc({ id: 'v', campo: 'valor', total: 'soma' }), indicador: { coluna: 'v', meta } }];
+    assert.deepEqual((await calcular(comMeta({ valor: '4100', quando: 'ate' }))).i.meta, { valor: '4100', quando: 'ate', percentual: '104.9', bateu: false });
+    assert.equal((await calcular(comMeta({ valor: '4100', quando: 'ate' }), { recorte: { bem_id: 'b1' } })).i.meta, null, 'a meta é da fazenda, e não de uma máquina');
+    linhas = [linha({ valor: '-150' })];
+    assert.deepEqual((await calcular(comMeta({ valor: '-100', quando: 'a_partir' }))).i.meta, { valor: '-100', quando: 'a_partir', percentual: null, bateu: false });
+  });
+  test('documento torto feito à mão é recusado, e não quebra', () => {
+    const existe = existePara({ catalogo, indicadores: new Map() }, pessoa);
+    assert.equal(conferirRelatorio({ ...doc({ id: 'v', campo: 'valor', total: 'soma' }), colunas: [null] }, { existe }).ok, false);
+  });
+});
+
 describe('o valor', () => {
   test('é o total do relatório, com o período dele e a meta; outro período não se compara com a meta', async () => {
     await guardar({ ...com(CONTAS, 'total', { valor: '100', quando: 'ate' }) });
@@ -135,5 +195,9 @@ describe('o valor', () => {
     const ler = (doc) => portaMaike.emLeitura(pessoa, s.e1.id, (f) => lerSituacoes({ doc, existe, porta: portaMaike, pessoa, f }));
     assert.equal((await ler(r.definicao)).situacoes.length, 1);
     assert.equal((await ler({ ...r.definicao, se: { campo: 'valor', op: 'menor', valor: { campo: 'meta' } } })).situacoes.length, 0);
+    // A meta de julho não serve para o ano: quem cita a meta fica no período do relatório.
+    const noAno = { ...r.definicao, olhar: { ...r.definicao.olhar, periodo: { tipo: 'ano_atual' } } };
+    assert.deepEqual(conferirAutomacao(noAno, { existe }).problemas.map((p) => p.codigo), ['meta']);
+    assert.deepEqual(conferirAutomacao({ ...noAno, se: { campo: 'valor', op: 'maior', valor: '50' }, entao: noAno.entao.map((a) => ({ ...a, texto: '{valor}' })) }, { existe }).problemas, []);
   });
 });

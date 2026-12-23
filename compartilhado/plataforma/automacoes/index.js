@@ -1,7 +1,7 @@
 /** Automações: a definição, as alterações aceitas, a conta e o construtor. Código puro. */
 export {
   CATEGORIAS, CONTAS_DO_GRUPO, DESTINOS, FORMATO_AUTOMACAO, LIMITES_AUTOMACAO, PRIORIDADES, REPETICOES, TIPO_AUTOMACAO,
-  automacaoVazia, camposDaFonteUsados, camposDaRegra, conferirAutomacao, horasDo, marcasDoTexto,
+  automacaoVazia, camposDaFonteUsados, camposDaRegra, citaAMeta, conferirAutomacao, horasDo, marcasDoTexto,
 } from './definicao.js';
 export { alvoDaColuna, corpoSugerido, erroDoValor, moduloDaOperacao, operacaoDoModulo, serveNoCampo } from './lancamento.js';
 export { ALTERACOES_DA_AUTOMACAO, OPERACOES_DA_AUTOMACAO, aplicarNaAutomacao } from './alteracoes.js';

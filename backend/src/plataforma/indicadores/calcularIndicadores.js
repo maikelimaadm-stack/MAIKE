@@ -9,7 +9,7 @@
  *   SEM_PERMISSAO — a pessoa não vê alguma fonte ou campo da conta.
  */
 import {
-  ErroPlataforma, VERSAO_MOTOR, avaliarFormula, compilarFormula, diasEntre, periodoDeComparacao, periodoDeComparacaoAteHoje, resolverPeriodo, unidadeCanonica,
+  ErroPlataforma, VERSAO_MOTOR, avaliarFormula, compilarFormula, diasEntre, periodoDeComparacao, periodoDeComparacaoAteHoje, resolverPeriodo, mesmoPeriodo, unidadeCanonica,
 } from '../../../../compartilhado/plataforma/index.js';
 import { camposPermitidos, citadosPor, podeExportar } from '../catalogoDados/catalogoDados.js';
 import { lerFonte } from '../catalogoDados/leitorFonte.js';
@@ -63,19 +63,20 @@ export const listarIndicadores = ({ indicadores, catalogo, permite }) => [...ind
   parametros: Object.entries(i.parametros ?? {}).map(([id, p]) => ({ id, nome: p.nome, padrao: p.padrao, minimo: p.minimo, maximo: p.maximo })),
 }));
 
-const iguais = (/** @type {any} */ a, /** @type {any} */ b) => ['tipo', 'dias', 'de', 'ate'].every((k) => (a[k] ?? null) === (b[k] ?? null));
 const DA_META = Object.freeze({ campos: { valor: { tipo: 'decimal' }, meta: { tipo: 'decimal' } }, casas: 1 });
 /**
- * Como o valor está em relação à meta. A meta do mês não se compara com o valor do dia, nem a em reais com o que saiu em dólar.
- * @param {IndicadorPronto} i @param {string|null} valor @param {{ pedido?: any, moeda: string, moedaDaFazenda: string }} o
+ * Como o valor está em relação à meta. A meta do mês não se compara com o valor do dia, nem a da fazenda com o de uma máquina só,
+ * nem a em reais com o que saiu em dólar.
+ * @param {IndicadorPronto} i @param {string|null} valor @param {{ pedido?: any, recorte: Record<string, string>, moeda: string, moedaDaFazenda: string }} o
  */
-const metaDe = (i, valor, { pedido, moeda, moedaDaFazenda }) => {
-  if (!i.meta || (pedido && i.periodo && !iguais(pedido, i.periodo.padrao)) || moeda !== moedaDaFazenda) return null;
+const metaDe = (i, valor, { pedido, recorte, moeda, moedaDaFazenda }) => {
+  if (!i.meta || (pedido && i.periodo && !mesmoPeriodo(pedido, i.periodo.padrao)) || Object.keys(recorte).length || moeda !== moedaDaFazenda) return null;
   if (valor === null) return { ...i.meta, percentual: null, bateu: null };
   const contas = { valor, meta: i.meta.valor };
   const op = i.meta.quando === 'ate' ? 'menor_igual' : 'maior_igual';
   const bateu = avaliarFormula({ op: 'se', condicao: { campo: 'valor', op, valor: { campo: 'meta' } }, args: [{ valor: '1' }, { valor: '0' }] }, contas, DA_META);
-  const parte = avaliarFormula({ op: 'percentual', args: [{ campo: 'valor' }, { campo: 'meta' }] }, contas, DA_META);
+  // De uma meta zero ou negativa não há porcentagem que se entenda.
+  const parte = Number(i.meta.valor) <= 0 ? { ok: false, valor: null } : avaliarFormula({ op: 'percentual', args: [{ campo: 'valor' }, { campo: 'meta' }] }, contas, DA_META);
   return { ...i.meta, percentual: parte.ok ? parte.valor : null, bateu: bateu.ok ? Number(bateu.valor) === 1 : null };
 };
 
@@ -144,9 +145,10 @@ export const calcularIndicadores = async (p) => {
     /** @type {string|null} */
     let unidade = null;
     for (const { campo, unidade_de } of i.unidades?.somados ?? []) {
-      const vistas = new Set(Object.values(valores).flat().filter((l) => l[campo] !== null && l[campo] !== undefined).map((l) => l[unidade_de] ?? ''));
-      if (vistas.size > 1) return { valor: null, motivo: 'UNIDADES_MISTURADAS', moeda: null, avisos };
-      if (unidade_de === i.unidades?.mostra) unidade = [...vistas][0] || null;
+      if (unidade_de !== i.unidades?.mostra) continue;
+      // Só para mostrar: quem recusa unidades diferentes é o motor. Como nele, o zero não diz a unidade se houver quem diga.
+      const comValor = Object.values(valores).flat().filter((l) => l[campo] !== null && l[campo] !== undefined);
+      unidade = (comValor.find((l) => Number(l[campo]) !== 0) ?? comValor[0])?.[unidade_de] || null;
     }
     let efetivo = periodo;
     if (i.comeca_em) {
@@ -199,16 +201,20 @@ export const calcularIndicadores = async (p) => {
     let comparacao = null;
     if (p.comparar && periodo && periodo.de <= periodo.ate) {
       const ateHoje = i.periodo?.ate_hoje || (i.periodo?.comparar_ate_hoje && r.motivo !== 'CONSULTA_GRANDE_DEMAIS' && (p.periodo ?? i.periodo.padrao).tipo !== 'proximos_dias' && !(await temAdiante(i, periodo)));
-      const antes = pedido && ateHoje ? periodoDeComparacaoAteHoje(pedido, hoje, p.comparar) : periodoDeComparacao(periodo, p.comparar);
-      const a = await comLimite(antes, casas);
+      let antes = null;
+      // Um período que começa no ano 1026 não tem anterior: este fica sem comparação, e os outros da lista não caem junto.
+      try { antes = pedido && ateHoje ? periodoDeComparacaoAteHoje(pedido, hoje, p.comparar) : periodoDeComparacao(periodo, p.comparar); } catch (e) { if (!(e instanceof ErroPlataforma)) throw e; }
+      let a = antes ? await comLimite(antes, casas) : sem('SEM_DADOS');
+      // Litro neste mês e quilo no anterior: não há o que comparar.
+      if (a.unidade && r.unidade && a.unidade !== r.unidade && Number(a.valor) !== 0 && Number(r.valor) !== 0) a = sem('UNIDADES_MISTURADAS');
       const mesmaMoeda = !dinheiro || (a.moeda ?? p.moeda) === moeda;
       const v = r.valor !== null && a.valor !== null && mesmaMoeda
         ? avaliarFormula({ op: 'variacao_percentual', args: [{ campo: 'a' }, { campo: 'b' }] }, { a: r.valor, b: a.valor }, { campos: { a: { tipo: 'decimal' }, b: { tipo: 'decimal' } }, casas: 1 }) : null;
-      comparacao = { periodo: antes, valor: a.valor, motivo: a.motivo, avisos: a.avisos, variacao_percentual: v?.valor ?? null };
+      if (antes) comparacao = { periodo: antes, valor: a.valor, motivo: a.motivo, avisos: a.avisos, variacao_percentual: v?.valor ?? null };
     }
     itens.push({
       ...base, situacao: r.valor === null ? 'SEM_VALOR' : 'OK', valor: r.valor, motivo: r.motivo, casas, unidade: i.unidade ?? (unidadeCanonica(i.grandeza) || r.unidade || null), moeda,
-      periodo, comparacao, avisos: r.avisos, ...(i.proprio ? { proprio: true, meta: metaDe(i, r.valor, { pedido: p.periodo, moeda: moeda ?? p.moeda, moedaDaFazenda: p.moeda }) } : {}),
+      periodo, comparacao, avisos: r.avisos, ...(i.proprio ? { proprio: true, meta: metaDe(i, r.valor, { pedido: p.periodo, recorte, moeda: moeda ?? p.moeda, moedaDaFazenda: p.moeda }) } : {}),
     });
   }
   return { empresa_id: empresaId, hoje, versao_motor: VERSAO_MOTOR, recorte, indicadores: itens };
