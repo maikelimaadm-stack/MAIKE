@@ -10,7 +10,7 @@
  */
 
 import {
-  avaliarCondicao, avaliarFormula, validarCondicao, validarFormula,
+  avaliarCondicao, avaliarFormula, converterGrandeza, unidadeCanonica, validarCondicao, validarFormula,
 } from '../plataforma/index.js';
 import { casasDoCampo, grandezaDoCampo, tipoDe, unidadeDoCampo, vazio } from './tipos.js';
 
@@ -72,6 +72,36 @@ export const arvoreDoTotal = (total) => ({
 });
 /** A conta de um campo calculado, ou `null`. @param {Record<string, any>} campo */
 export const contaDoCampo = (campo) => (campo?.tipo === 'formula' ? campo.formula : campo?.tipo === 'totalizador' ? arvoreDoTotal(campo.total) : null);
+
+/** Os números escritos dentro de uma conta; o que se compara numa condição não é fator de nada. @param {any} no @returns {string[]} */
+const numerosEscritos = (no) => {
+  if (Array.isArray(no)) return no.flatMap(numerosEscritos);
+  if (no === null || typeof no !== 'object') return [];
+  return Object.entries(no).flatMap(([k, x]) => (k === 'condicao' || k === 'onde' ? [] : k === 'valor' && typeof x === 'string' ? (/^-?\d+(\.\d+)?$/.test(x) ? [x] : []) : numerosEscritos(x)));
+};
+/**
+ * A conta está na mesma medida do campo, mas noutra unidade (5 toneladas guardadas como "5 kg")? Quem escreveu o fator na
+ * conta (× 1000) já converteu. Medida composta ou diferente é escolha de quem montou: preço por m³ é só "dinheiro" no campo.
+ * @param {Record<string, any>} campo @param {{ grandeza?: any }} conta o que `conferirFormula` devolveu
+ */
+export const unidadeTrocada = (campo, conta) => {
+  const unidade = grandezaDoCampo(campo) ? unidadeDoCampo(campo) : null;
+  const grandeza = grandezaDoCampo(campo);
+  const [chave, outra] = Object.keys(conta.grandeza ?? {});
+  if (!unidade || typeof grandeza !== 'string' || !chave || outra || conta.grandeza[chave] !== 1 || chave.split(':')[0] !== grandeza) return false;
+  const r = converterGrandeza(conta.grandeza, unidade);
+  if (!r || r.fator.n === r.fator.d) return false;
+  const { n, d } = r.fator;
+  return !numerosEscritos(contaDoCampo(campo)).some((v) => { const [i, f = ''] = v.replace('-', '').split('.'); const [a, b] = [BigInt(i + f), 10n ** BigInt(f.length)]; return a * d === n * b || a * n === d * b; });
+};
+/** Em que unidade o número do campo está. O calculado que não diz a sua está na da conta. @param {Array<Record<string, any>>} campos @param {Record<string, any>|undefined} campo @returns {string|null} */
+export const unidadeGuardada = (campos, campo) => {
+  if (!campo) return null;
+  const conta = grandezaDoCampo(campo) ? null : contaDoCampo(campo);
+  if (!conta) return unidadeDoCampo(campo);
+  const g = /** @type {any} */ (motorDe(campos).conferirFormula(conta)).grandeza;
+  return g && Object.keys(g).length === 1 ? unidadeCanonica(g) || null : null;
+};
 
 /**
  * O motor preso a um conjunto de campos (o registro inteiro, ou os campos de um item).

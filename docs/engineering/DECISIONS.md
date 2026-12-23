@@ -17223,6 +17223,17 @@ Sem migração.
 - **Reversão:** esvaziar `MAK_STUDIO_LIGADO_PARA`, ou reverter o commit. Os rascunhos continuam no Studio.
 - **Testes:** `assistenteConstrutorPlataforma` (novo), do pedido ao relatório aberto, à regra ligada e ao campo no produto, com IA simulada; e `assistenteConstrutorStudio`.
 
+## D-PROD-776 — MAK Studio: unidade da saída no Estoque, mudança que sumia e envio recusado que prendia a fila
+
+**Data:** 2026-12-23 · **Tipo:** correção (servidor, web, Android e iPhone), sem migração · **Base:** D-PROD-741, D-PROD-743, D-PROD-744, D-PROD-775
+
+- **Contexto:** a revisão do Studio inteiro achou 60 erros, provados com teste. Estes são os que gravam errado ou perdem o que a pessoa fez; os outros vêm na PR seguinte. Em produção, nenhuma saída tinha sido feita pelo Studio.
+- **Unidade:** um total ou uma conta sem unidade própria entra no Estoque na unidade dos campos que soma (5 t saíam como "5 KG"). Campo em kg com conta em t só publica se a conta tiver o fator escrito (× 1000). Conta que não dá número (uma data, um texto) não publica.
+- **Saída restaurada:** a saída excluída e restaurada pela lixeira volta com outro código; cancelar o registro segue até ela e continua recusando enquanto ela valer.
+- **Montar:** uma gravação por vez, na ordem dos pedidos (`useFilaDeGravacao`); o que mudou enquanto gravava parte do que ficou no servidor. Criação sem resposta é repetida igual, com o mesmo código, e o resto vai como mudança: não nasce um segundo módulo. Descartar um módulo que nascia não derruba a tela.
+- **Fila:** o que espera atrás de um envio recusado aparece como "precisa de atenção", com o motivo. O formulário volta com o que foi digitado, e a correção leva junto as mudanças que esperavam, que saem da fila só depois de ela gravar (`alterarNaFila` com `juntando`; quem não foi citado continua impedindo, como antes).
+- **Prova:** `makStudioErros.test.mjs`, `makStudioErrosNaMontagemD776.test.jsx`, `makStudioErrosNaFilaD776.test.jsx`.
+
 ## D-PROD-790 — Editar saída ou transferência com lote parte do que foi gravado
 
 **Data:** 2026-12-23 · **Tipo:** servidor e valor dos campos, sem migração e sem mudar o desenho · **Base:** D-PROD-282, D-PROD-300, D-PROD-556

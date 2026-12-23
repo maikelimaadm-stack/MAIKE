@@ -40,7 +40,15 @@ const DESTINOS = Object.freeze({
     },
     /** O que ainda vale no destino, em palavras; nulo quando já foi desfeito lá. @param {any} tx @param {string} clienteId @param {string} id */
     emVigor: async (tx, clienteId, id) => {
-      const s = await tx.saidaEstoque.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id } }, select: { numero: true, status: true } });
+      const ler = (/** @type {string} */ qual) => tx.saidaEstoque.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: qual } }, select: { numero: true, status: true } });
+      let s = await ler(id);
+      // Restaurada da lixeira, a saída volta com outro código: segue-se até a que vale agora.
+      for (let atual = id, voltas = 0; s?.status !== 'CONFIRMADA' && voltas < 50; voltas += 1) {
+        const item = await tx.itemLixeira.findFirst({ where: { cliente_id: clienteId, entidade: 'SaidaEstoque', registro_id: atual, restaurado_como_id: { not: null } }, select: { restaurado_como_id: true }, orderBy: { excluido_em: 'desc' } });
+        if (!item) break;
+        atual = item.restaurado_como_id;
+        s = await ler(atual);
+      }
       return s?.status === 'CONFIRMADA' ? `a saída ${s.numero} deste registro já está no Estoque; exclua a saída lá e depois cancele aqui` : null;
     },
   },

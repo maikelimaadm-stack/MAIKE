@@ -86,6 +86,8 @@ export const envioParado = (r) => Boolean(r?._operacao) && (r._estado === 'em_co
  */
 export const comOsDoAparelho = (def, doServidor, itens, ctx) => {
   const porId = new Map(doServidor.map((r) => [r.id, { ...r, _estado: estadoNoServidor(r) }]));
+  /** O que espera atrás de um envio recusado não sobe sozinho: continua valendo a recusa, e não "vai subir". @type {Map<string, Record<string, any>>} */
+  const parados = new Map();
   for (const i of itens) {
     const c = i.payload;
     const antes = porId.get(c.registro_id);
@@ -95,11 +97,16 @@ export const comOsDoAparelho = (def, doServidor, itens, ctx) => {
       if (r && (!antes || antes.versao < r.versao)) { if (r.excluido_em) porId.delete(r.id); else porId.set(r.id, { ...r, _estado: estado }); }
       continue;
     }
-    const parou = estado === 'rejeitado' || estado === 'em_conflito';
-    const falta = parou ? { _operacao: i.operationId, _motivo: i.ultimo_erro?.mensagem ?? null } : {};
-    // Recusado: vale o que o servidor tem. O que nem chegou a existir lá continua à vista, para a pessoa corrigir.
-    if (parou && (antes || c.acao !== 'criar')) { if (antes) porId.set(c.registro_id, { ...antes, _estado: estado, ...falta }); continue; }
-    if (c.acao === 'excluir') { porId.delete(c.registro_id); continue; }
+    const atras = parados.get(c.registro_id);
+    const parou = !atras && (estado === 'rejeitado' || estado === 'em_conflito');
+    if (parou) parados.set(c.registro_id, { _estado: estado, _operacao: i.operationId, _motivo: i.ultimo_erro?.mensagem ?? null });
+    const falta = parados.get(c.registro_id) ?? { _estado: estado };
+    // Recusado: vale o que o servidor tem, e o que a pessoa digitou fica guardado para ela corrigir. O que nem chegou a existir lá continua à vista.
+    if ((parou && c.acao !== 'criar') || (falta._operacao && antes?.versao)) {
+      if (antes) porId.set(c.registro_id, { ...antes, ...falta, _digitado: { ...antes._digitado, ...c.valores }, _copias: { ...antes._copias, ...c.copias } });
+      continue;
+    }
+    if (c.acao === 'excluir') { if (!atras) porId.delete(c.registro_id); continue; }
     const mexe = ['criar', 'alterar', 'confirmar'].includes(c.acao);
     const r = mexe ? prepararRegistro(def, c.valores ?? {}, { grupos: ctx.grupos ?? null, anteriores: c.acao === 'criar' ? null : antes?.valores ?? {}, hoje: ctx.hoje, agora: c.criado_no_aparelho ?? i.criado_em, usuario: ctx.usuario, copias: c.copias }) : null;
     const valores = r?.valores ?? antes?.valores ?? {};
@@ -107,7 +114,7 @@ export const comOsDoAparelho = (def, doServidor, itens, ctx) => {
       : { aprovar: 'confirmado', recusar: 'recusado', cancelar: 'cancelado' }[/** @type {string} */ (c.acao)] ?? antes?.situacao ?? 'aberto';
     porId.set(c.registro_id, {
       id: c.registro_id, numero: null, versao: 0, revisar: [], criado_em: c.criado_no_aparelho ?? i.criado_em, ...antes,
-      situacao, valores, titulo: tituloDoRegistro(def, valores, antes?.numero ?? null), _estado: estado, ...falta,
+      situacao, valores, titulo: tituloDoRegistro(def, valores, antes?.numero ?? null), ...falta,
     });
   }
   // O que só existe aqui vem primeiro, do mais novo para o mais antigo.
