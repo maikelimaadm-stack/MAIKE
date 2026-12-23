@@ -182,7 +182,7 @@ describe('montar', () => {
     expect([...servidor.meus.values()][0].documento).toMatchObject({ nome: 'Diesel por máquina', fonte: 'patrimonio.abastecimentos', grupos: [{ campo: 'bem' }, { campo: 'unidade' }] });
     expect(servidor.gravacoes).toEqual(['POST /plataforma/relatorios/meus']);
   });
-  it('um módulo criado no MAK Studio serve de dados, sem mostrar os códigos (D-PROD-750)', async () => {
+  it('um módulo criado no MAK Studio serve de dados, sem mostrar os códigos (D-PROD-773)', async () => {
     await abrirTela();
     await comecar();
     await escolherOpcao(screen.getByRole('combobox', { name: /Olhar/ }), 'Saídas de madeira');

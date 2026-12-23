@@ -1,5 +1,5 @@
 /**
- * Um módulo criado no MAK Studio como o servidor o entrega a relatórios e automações (D-PROD-750): a fonte e as linhas saem
+ * Um módulo criado no MAK Studio como o servidor o entrega a relatórios e automações (D-PROD-773): a fonte e as linhas saem
  * das funções REAIS, sobre o modelo Saída de madeira. Registros inventados.
  */
 import { fonteDoModulo, linhaDaFonte } from '../../compartilhado/makStudio/fonte.js';

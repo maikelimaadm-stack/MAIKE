@@ -19,7 +19,7 @@
  * `chave` diz que campos juntos identificam uma linha (sem ela, a automação só usa a fonte agrupada).
  *
  * As dos módulos criados no MAK Studio não passam por aqui: nascem por pessoa, já sem o que ela não vê, e no lugar de `exige`
- * trazem `exportavel` (D-PROD-750).
+ * trazem `exportavel` (D-PROD-773).
  *
  * `unidade_de`: o valor está na unidade que OUTRO campo da linha diz (a quantidade do movimento está em kg ou em L,
  * conforme o produto; o valor está na moeda do título). O motor recusa somar linhas de unidades diferentes.

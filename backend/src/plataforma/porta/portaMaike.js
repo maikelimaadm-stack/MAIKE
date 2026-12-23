@@ -46,7 +46,7 @@ export const REFERENCIAS = Object.freeze({
 /** Montado no primeiro uso: a partida do servidor não paga por isto (D-PROD-701). */
 let montado = /** @type {{ catalogo: ReadonlyMap<string, any>, indicadores: ReadonlyMap<string, any> }|null} */ (null);
 /**
- * O que o MAIKE tem, mais os módulos criados no MAK Studio que ESTA pessoa vê (D-PROD-750): eles vêm com ela, lidos do banco
+ * O que o MAIKE tem, mais os módulos criados no MAK Studio que ESTA pessoa vê (D-PROD-773): eles vêm com ela, lidos do banco
  * a cada pedido, e nunca ficam guardados. @param {{ fontesCriadas?: readonly any[] }} [pessoa]
  */
 const oQueExiste = (pessoa) => {

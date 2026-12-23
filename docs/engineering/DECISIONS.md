@@ -17137,7 +17137,7 @@ Sem migração.
 
 <!-- Próxima decisão: D-PROD-657 -->
 
-## D-PROD-750 — Relatórios e automações enxergam os módulos criados no MAK Studio
+## D-PROD-773 — Relatórios e automações enxergam os módulos criados no MAK Studio
 
 **Data:** 2026-12-23 · **Tipo:** servidor e três ajustes pequenos na tela, sem migração · **Base:** D-PROD-741, D-PROD-736 a D-PROD-739
 

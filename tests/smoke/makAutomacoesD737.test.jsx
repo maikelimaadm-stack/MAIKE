@@ -142,7 +142,7 @@ describe('montar', () => {
     expect(rascunho).toMatchObject({ nome: 'Saldo alto', quando: { tipo: 'horario', hora: 7 }, olhar: { fonte: 'estoque.camadas' }, se: { campo: 'quantidade', op: 'maior', valor: '10.5' }, entao: [{ tipo: 'avisar', titulo: 'Saldo alto', texto: '{produto}: {quantidade}, {validade}' }] });
   });
 
-  it('um módulo criado no MAK Studio serve de dados, com a situação e a escolha em palavras (D-PROD-750)', async () => {
+  it('um módulo criado no MAK Studio serve de dados, com a situação e a escolha em palavras (D-PROD-773)', async () => {
     await abrirTela();
     await comecar(null);
     await escolherOpcao(screen.getByRole('combobox', { name: /Olhar/ }), 'Saídas de madeira');
