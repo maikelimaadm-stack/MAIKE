@@ -10,6 +10,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { API_FAKE, envelope, erroServidor, escolherOpcao, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
 
+/** O id gerado no aparelho vai na criação: o mesmo em toda tentativa do formulário. */
+const ID_DO_APARELHO = expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f-]{27}$/);
+
 const sessao = vi.hoisted(() => ({ permissao: /** @type {any} */ (null), clienteId: 'cli-1' }));
 
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ clienteId: sessao.clienteId, user: { id: 'u1' } }) }));
@@ -231,9 +234,38 @@ describe('Parceiros — formulário', () => {
     await screen.findByText('Parceiro criado');
     const post = backend.chamadas.find((c) => c.method === 'POST');
     expect(post.body).toEqual({
-      empresa_id: 'emp-1', tipo_pessoa: 'Física', nome: 'JOÃO DA SILVA', cpf: '529.982.247-25', rg: '1234',
+      id: ID_DO_APARELHO, empresa_id: 'emp-1', tipo_pessoa: 'Física', nome: 'JOÃO DA SILVA', cpf: '529.982.247-25', rg: '1234',
       data_nascimento: '1980-05-02', papeis: ['cliente', 'transportador'],
     });
+  });
+
+  it('sem resposta do servidor, salvar de novo manda o mesmo id; o formulário novo seguinte leva outro', async () => {
+    empresaSelecionada('emp-1');
+    await montar();
+    await screen.findByText('AGRO SOL');
+    const preencher = async (nome) => {
+      fireEvent.click(screen.getByRole('button', { name: 'Novo' }));
+      const form = await screen.findByTestId('b1-form');
+      await waitFor(() => expect(within(form).getByLabelText(/^Nome/)).toHaveValue(''));
+      fireEvent.change(within(form).getByLabelText(/^Nome/), { target: { value: nome } });
+      await marcarPapel(form, 'Transportador');
+    };
+    const posts = () => backend.chamadas.filter((c) => c.method === 'POST').map((c) => c.body);
+    await preencher('Transportes X');
+    proximaResposta = { status: 503, body: {} };
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Salvar' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await screen.findByText('Parceiro criado');
+    expect(posts()).toHaveLength(2);
+    expect(posts()[1]).toEqual(posts()[0]);
+    expect(posts()[0].id).toEqual(ID_DO_APARELHO);
+    expect(backend.chamadas.some((c) => c.method === 'PATCH')).toBe(false);
+    await preencher('Transportes Y');
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(posts()).toHaveLength(3));
+    expect(posts()[2].id).not.toBe(posts()[0].id);
   });
 
   it('cria Pessoa Jurídica com razão social e CNPJ', async () => {
@@ -368,7 +400,7 @@ describe('Parceiros — papel Funcionário (D-PROD-208)', () => {
     await screen.findByText('Parceiro criado');
     const post = backend.chamadas.find((c) => c.method === 'POST');
     expect(post.body).toEqual({
-      empresa_id: 'emp-1', tipo_pessoa: 'Física', nome: 'JOSÉ SILVA', papeis: ['funcionario'],
+      id: ID_DO_APARELHO, empresa_id: 'emp-1', tipo_pessoa: 'Física', nome: 'JOSÉ SILVA', papeis: ['funcionario'],
       funcionario_tipo: 'DIARISTA', funcionario_cargo: 'TRATORISTA', funcionario_custo_hora: '20.5', funcionario_custo_diaria: '150',
     });
     expect(typeof post.body.funcionario_custo_hora).toBe('string');

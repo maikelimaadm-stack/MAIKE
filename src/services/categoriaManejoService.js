@@ -115,10 +115,11 @@ export const listarCurvasGanhoParaCategoria = (empresaId) => listOpcoesCurvasGan
 
 /**
  * @param {object} formData
- * @param {{empresaId?: string}} [opcoes]
+ * @param {{empresaId?: string, id?: string}} [opcoes] `id`: o do aparelho, o mesmo em toda tentativa do formulário
+ *   (repetir não cria outra categoria)
  */
-export const criarCategoriaManejo = async (formData, { empresaId } = {}) =>
-  createCategoriaManejo(normalizarCategoriaManejo(formData, { empresaId }));
+export const criarCategoriaManejo = async (formData, { empresaId, id } = {}) =>
+  createCategoriaManejo({ ...normalizarCategoriaManejo(formData, { empresaId }), ...(id ? { id } : {}) });
 
 /**
  * @param {string} id

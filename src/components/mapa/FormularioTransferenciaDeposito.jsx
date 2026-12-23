@@ -26,6 +26,7 @@ import { listEmpresas } from "@/services/empresaService";
 import { hojeNoFuso } from "@/lib/diaCivil";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { refreshMapaCacheEntry } from "@/services/mapaCacheService";
+import { motivoDaEspera } from "@/lib/offline/sincronizacao/motorDeSincronizacao";
 import { invalidarCachesDoMapa } from "./invalidarCachesMapa";
 import { numeroNaTela } from "@/lib/regional/formato";
 import { t } from "@/lib/i18n";
@@ -295,7 +296,12 @@ export default function FormularioTransferenciaDeposito({ deposito, initialDirec
         // D-PROD-296: sem internet, ficou no aparelho (o motor envia depois com esta chave).
         // O saldo e o histórico do depósito já mostram, com "aguardando envio" (D-PROD-301).
         invalidarCachesDoMapa(queryClient, ["estoque-lotes-transferencia", "saldo-deposito", "cochos-vinculados-deposito", "lotes-nota-suplementacao", "mapa-pontos-supl", "produtos", "transferencias-aguardando", "movimentacoes-deposito-detalhe", "historico-deposito"]);
-        toast.success(opEmEdicao ? t("inventory.transferenciaCorrigida", "Transferência corrigida.") : t("inventory.transferenciaRegistrada", "Transferência registrada."));
+        // Atrás de um registro recusado do mesmo depósito ela não sobe, nem com internet, até a pessoa resolver aquele.
+        if ((await motivoDaEspera(resposta.operation_id).catch(() => null)) === "atencao") {
+          toast.warning(t("inventory.transferenciaGuardadaAtrasDeUmRegistro", "Transferência guardada neste aparelho, mas ainda não vai subir. Há um registro anterior deste depósito que precisa de atenção: resolva em Sincronização."));
+        } else {
+          toast.success(opEmEdicao ? t("inventory.transferenciaCorrigida", "Transferência corrigida.") : t("inventory.transferenciaRegistrada", "Transferência registrada."));
+        }
         onSuccess?.();
         return;
       }

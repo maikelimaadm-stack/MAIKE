@@ -26,6 +26,8 @@ import FormularioCategoriaManejo, {
 } from "@/components/categorias-manejo/FormularioCategoriaManejo";
 import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
 import { useOpcoesCurvaGanhoCategoria } from "@/hooks/useOpcoesCurvaGanhoCategoria";
+import { criarSemDuplicar } from "@/lib/offline/tentativaDeCriacao";
+import { useTentativaDeCriacao } from "@/hooks/useTentativaDeCriacao";
 import { t } from "@/lib/i18n";
 
 
@@ -87,9 +89,16 @@ export default function CategoriasManejo() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- troca de empresa
   }, [empresaSelecionadaId]);
 
+  const tentativa = useTentativaDeCriacao(controller.formEpoch);
   const createMutation = useMutation({
-    /** @param {object} formData */
-    mutationFn: (formData) => criarCategoriaManejo(formData, { empresaId: empresaSelecionadaId }),
+    /** @param {{ data: any, tentativa: import("@/lib/offline/tentativaDeCriacao").TentativaDeCriacao }} v */
+    mutationFn: ({ data, tentativa: aberta }) =>
+      criarSemDuplicar(
+        aberta,
+        data,
+        (id) => criarCategoriaManejo(data, { empresaId: empresaSelecionadaId, id }),
+        (criada) => atualizarCategoriaManejo(criada.id, { ...data, faixa_idade_alterada: true }, { empresaId: empresaSelecionadaId }),
+      ),
     onSuccess: (created) => {
       queryClient.invalidateQueries({ queryKey: ["categorias-manejo"] });
       controller.recordHelpers.recordBeforeNewRef.current = null;
@@ -171,7 +180,7 @@ export default function CategoriasManejo() {
         data,
       });
     } else {
-      createMutation.mutate(data);
+      createMutation.mutate({ data, tentativa });
     }
   };
   deleteRef.current = (ids) => deleteMutation.mutate(ids);

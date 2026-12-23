@@ -61,7 +61,8 @@ const operacoesIcone = Object.freeze({
       '/configuracao-icones',
       {
         method: 'POST',
-        body: corpoDeEnvio(dados, CAMPOS_ICONE_CRIACAO),
+        // O id gerado no aparelho vai junto, como no ponto e na linha.
+        body: { ...corpoDeEnvio(dados, CAMPOS_ICONE_CRIACAO), ...(eIdDoAparelho(/** @type {any} */ (dados)?.id) ? { id: /** @type {any} */ (dados).id } : {}) },
         autenticado: true,
       },
       { operation: 'createIcone', resource: 'ConfiguracaoIcone' }
@@ -83,6 +84,7 @@ export const configuracaoIconePort = createOfflineEntityAdapter({
   operations: operacoesIcone,
   enabled: offlineStorageDisponivel(),
   tenantScoped: true,
+  idDoAparelho: true,
 });
 
 // ── PontoReferencia ───────────────────────────────────────────────────────

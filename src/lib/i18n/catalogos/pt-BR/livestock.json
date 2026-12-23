@@ -771,6 +771,8 @@
   "grupo": "Grupo:",
   "grupo2": "Grupo",
   "gta": "GTA",
+  "guardadoAtrasDeUmManejoQuePrecisa": "{{rotulo}}: guardado neste aparelho, mas ainda não vai subir. Há um manejo anterior deste pasto que precisa de atenção: resolva em Sincronização.",
+  "guardadoNesteAparelhoESobeSozinhoEm": "{{rotulo}}: guardado neste aparelho e sobe sozinho assim que o servidor responder. O mapa já mostra o resultado.",
   "haAlteracaoDeSaldoAreaOuCategoria": "há alteração de saldo, área ou categoria registrada depois da entrada",
   "haAlteracaoDesteLoteFeitaSemConexao": "Há alteração deste lote feita sem conexão aguardando sincronização. Sincronize antes de excluir.",
   "haAplicacaoDeMedicamentoLancadaParaEste": "Há aplicação de medicamento lançada para este lote.",

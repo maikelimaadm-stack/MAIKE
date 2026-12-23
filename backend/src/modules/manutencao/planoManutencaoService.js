@@ -16,6 +16,7 @@
 
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
+import { criarComIdDoAparelho, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { TRANSACAO_CURTA, emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
 import { Dec } from '../financeiro/decimalFinanceiro.js';
@@ -263,14 +264,36 @@ export const lerPlanosComSituacao = async (tx, { clienteId, empresaId, bemId = n
 };
 
 /**
- * Criar o plano do bem.
+ * Criar o plano do bem. Com o id gerado no aparelho, repetir a MESMA criação (a resposta se perdeu com o sinal fraco)
+ * devolve o plano já criado, como os outros cadastros (D-PROD-308); o plano excluído no meio não volta.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {Record<string, any>} entrada
  */
 export const criarPlano = async (contexto, entrada) => {
   const auth = exigirAuthContext(contexto?.auth);
   const cli = auth.clienteId;
-  await exigirManutencaoNoBanco(getPrismaClient());
+  const prisma = getPrismaClient();
+  await exigirManutencaoNoBanco(prisma);
+  const { registro } = await criarComIdDoAparelho({
+    id: idDoAparelhoDe(entrada?.id),
+    clienteId: cli,
+    entidade: 'PlanoManutencaoBem',
+    buscar: async (id) => {
+      const p = await prisma.planoManutencaoBem.findUnique({ where: { id }, select: { ...SELECAO_PLANO, cliente_id: true } });
+      if (!p) return null;
+      if (p.cliente_id !== cli || !p.ativo) return { cliente_id: p.cliente_id, excluido: !p.ativo, registro: null };
+      const { hoje } = await hojeDaEmpresa(prisma, cli, p.empresa_id);
+      return { cliente_id: cli, registro: await comSituacao(prisma, cli, p, hoje) };
+    },
+    criar: (id) => criarPlanoComId(contexto, entrada, id),
+  });
+  return registro;
+};
+
+/** @param {any} contexto @param {Record<string, any>} entrada @param {string|null} idDoAparelho */
+const criarPlanoComId = async (contexto, entrada, idDoAparelho) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const cli = auth.clienteId;
   return emTransacao(TRANSACAO_CURTA, async (tx) => {
     const empresaId = await exigirEmpresaDoTenant(tx, cli, entrada.empresa_id);
     const bem = await carregarBemDaManutencao(tx, cli, empresaId, String(entrada.bem_id));
@@ -285,6 +308,7 @@ export const criarPlano = async (contexto, entrada) => {
     const usuario = await buscarNomeDoUsuario(tx, cli, auth.usuarioId);
     const criado = await tx.planoManutencaoBem.create({
       data: {
+        ...(idDoAparelho ? { id: idDoAparelho } : {}),
         cliente_id: cli,
         empresa_id: empresaId,
         bem_id: bem.id,

@@ -36,6 +36,6 @@ describe('D-PROD-355 — id do aparelho nos cadastros do mapa', () => {
     const contar = (arquivo) => (readFileSync(arquivo, 'utf8').match(/idDoAparelho: true/g) ?? []).length;
     expect(contar('src/apis/areas/areaPastagemNativePort.js')).toBe(1);
     expect(contar('src/apis/setores/setorNativePort.js')).toBe(1);
-    expect(contar('src/apis/mapaGeografia/mapaGeografiaNativePort.js')).toBe(2);
+    expect(contar('src/apis/mapaGeografia/mapaGeografiaNativePort.js')).toBe(3); // ícone, ponto e linha
   });
 });

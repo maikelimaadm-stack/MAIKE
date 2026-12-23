@@ -312,11 +312,12 @@ export const detalharBem = async (empresaId, id) => {
  * informados, numa transação no servidor. Tanques novos não levam `id` nem `ativo`; o medidor não leva
  * `leitura_atual`; a depreciação só vai quando ligada (desligada é o padrão).
  * @param {string|null} empresaId @param {Record<string, any>} dados corpo (forma de edição)
+ * @param {string} [id] o id do aparelho, o mesmo em toda tentativa do formulário (repetir não cria outro)
  */
-export const criarBem = async (empresaId, dados) => {
+export const criarBem = async (empresaId, dados, id) => {
   const empresa = exigirEmpresa(empresaId, 'criarBem', RESOURCE);
   /** @type {Record<string, any>} */
-  const corpo = { empresa_id: empresa };
+  const corpo = { ...(id ? { id } : {}), empresa_id: empresa };
   // D-PROD-169: o Tipo de bem vai no POST (o servidor confere com a natureza do tipo).
   const natureza = limpo(dados?.natureza);
   if (natureza !== null) corpo.natureza = natureza;
@@ -369,6 +370,33 @@ export const atualizarBem = async (empresaId, original, dados) => {
   if (!Object.keys(corpo).length) return { alterado: false, registro: original };
   const registro = await updateBemPatrimonial(original.id, { empresa_id: empresa, versao: original.versao, ...corpo });
   return { alterado: true, registro };
+};
+
+/**
+ * O bem já tinha sido criado na tentativa anterior do formulário (a resposta se perdeu) e a pessoa mudou algo antes de
+ * salvar de novo: grava nele o que mudou. O formulário novo não conhece o `id` dos tanques gravados: cada um é achado
+ * pelo identificador ou, renomeado, pela posição; o que a pessoa tirou fica inativo (tanque gravado não sai do bem).
+ * @param {string|null} empresaId @param {any} registro o bem como o servidor o tem @param {Record<string, any>} mudou
+ */
+export const completarBemCriado = async (empresaId, registro, mudou) => {
+  const dados = { ...mudou };
+  if (Array.isArray(dados.tanques)) {
+    const gravados = formaDeEdicaoDoBem(registro).tanques;
+    const nome = (/** @type {any} */ t) => String(t?.identificador ?? '').trim().toUpperCase();
+    const livres = new Set(gravados);
+    const pelosNomes = dados.tanques.map((/** @type {any} */ t) => {
+      const g = [...livres].find((x) => nome(x) === nome(t));
+      if (g) livres.delete(g);
+      return g;
+    });
+    const tanques = dados.tanques.map((/** @type {any} */ t, /** @type {number} */ i) => {
+      const g = pelosNomes[i] ?? (livres.has(gravados[i]) ? gravados[i] : undefined);
+      if (g) livres.delete(g);
+      return g ? { ...t, id: g.id, ativo: true } : t;
+    });
+    dados.tanques = [...tanques, ...[...livres].map((g) => ({ ...g, ativo: false }))];
+  }
+  return (await atualizarBem(empresaId, registro, dados)).registro;
 };
 
 /**

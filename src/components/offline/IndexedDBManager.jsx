@@ -568,14 +568,19 @@ export const getAllPendingTarefaImagesSemArquivos = async () => {
 /** Uma foto guardada, COM os bytes (para enviar). */
 export const getTarefaImageOffline = async (imgId) => getItem(STORES.PENDING_TAREFA_IMAGES, imgId);
 
-// Salva blob de imagem vinculado a uma tarefa offline
-export const saveTarefaImageOffline = async (tarefaOfflineId, file) => {
+/**
+ * Salva blob de imagem vinculado a uma tarefa offline.
+ * @param {string|number} tarefaOfflineId @param {any} file
+ * @param {string|null} [clienteId] a conta dona da foto (as fotos de tarefa sempre dizem)
+ */
+export const saveTarefaImageOffline = async (tarefaOfflineId, file, clienteId) => {
   const buffer = await file.arrayBuffer();
   return addItem(STORES.PENDING_TAREFA_IMAGES, {
     tarefa_offline_id: tarefaOfflineId,
     name: file.name,
     type: file.type,
     buffer,
+    ...(clienteId === undefined ? {} : { cliente_id: clienteId }),
     _offlineTimestamp: new Date().toISOString(),
   });
 };

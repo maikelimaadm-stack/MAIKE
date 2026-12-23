@@ -7,6 +7,7 @@
  * escrita, o que serializa com a exclusão e a inativação da curva.
  */
 import { getPrismaClient } from '../../database/prismaClient.js';
+import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError, categoriaDeleteBlocked } from '../../shared/errors/AppError.js';
 import { registrarEvento } from '../auditoria/auditService.js';
@@ -336,14 +337,15 @@ export const listar = async (contexto, filtros = {}) => {
   return registros.map(comoPublico);
 };
 
-/** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto */
-export const criar = async (contexto, entrada) => {
+/** @param {any} contexto @param {any} entrada @param {string|null} idDoAparelho */
+const criarComId = async (contexto, entrada, idDoAparelho) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
   const criado = await comFkDaCurvaEstavel(() => prisma.$transaction(async (tx) => {
     /** @type {Record<string, unknown>} */
     const dados = {
       ...(await validarCurva(tx, auth.clienteId, validarPesoObjetivo(validarFaixaIdade(validarSexo(colunasDoCorpo(entrada), true), null)), null)),
+      ...(idDoAparelho ? { id: idDoAparelho } : {}),
       cliente_id: auth.clienteId,
     };
 
@@ -356,6 +358,28 @@ export const criar = async (contexto, entrada) => {
     return registro;
   }));
   return comoPublico(criado);
+};
+
+/**
+ * Cria com o id gerado no aparelho, como os outros cadastros (D-PROD-308): repetir a MESMA criação (a resposta se perdeu
+ * com o sinal fraco) devolve a categoria já criada em vez de gravar outra. Sem id do aparelho, o servidor gera o id.
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {any} entrada
+ */
+export const criar = async (contexto, entrada) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const { registro } = await criarComIdDoAparelho({
+    id: idDoAparelhoDe(entrada?.id),
+    clienteId: auth.clienteId,
+    entidade: ENTIDADE,
+    buscar: async (id) => {
+      const existente = await getPrismaClient().categoriaManejo.findUnique({ where: { id }, select: { cliente_id: true } });
+      if (existente) return { cliente_id: existente.cliente_id, registro: existente.cliente_id === auth.clienteId ? comoPublico(/** @type {any} */ (await buscarRegistro(auth.clienteId, id))) : null };
+      return (await foiExcluidoNoHistorico(auth.clienteId, ENTIDADE, id)) ? { cliente_id: auth.clienteId, excluido: true, registro: null } : null;
+    },
+    criar: (id) => criarComId(contexto, entrada, id),
+  });
+  return registro;
 };
 
 export const atualizar = async (contexto, id, entrada) => {
