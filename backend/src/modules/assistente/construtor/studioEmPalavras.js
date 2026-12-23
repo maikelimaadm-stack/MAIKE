@@ -17,12 +17,19 @@ import { mudancasDoResumo } from './contratoConstrutor.js';
 const PADRAO = Object.freeze({ hoje: 'hoje', agora: 'agora', usuario_atual: 'quem está lançando' });
 /** Os campos e, junto, os de dentro das listas de itens. @param {any[]} campos */
 const comOsDosItens = (campos) => campos.flatMap((c) => [c, ...(Array.isArray(c?.campos) ? c.campos : [])]);
+/** O nome da opção, a do próprio campo: dois campos podem ter opções de mesmo código e nomes diferentes. @param {any} no @param {any[]} campos @returns {any} */
+const comAsOpcoes = (no, campos) => {
+  if (Array.isArray(no)) return no.map((x) => comAsOpcoes(x, campos));
+  if (!ehObjeto(no)) return no;
+  const opcoes = no.op === undefined ? null : campos.find((c) => c?.id === no.campo)?.opcoes;
+  if (!Array.isArray(opcoes)) return Object.fromEntries(Object.entries(no).map(([k, v]) => [k, comAsOpcoes(v, campos)]));
+  const nome = (/** @type {any} */ v) => (ehObjeto(v) ? v : opcoes.find((/** @type {any} */ o) => o?.id === v)?.rotulo ?? v);
+  return { ...no, ...(no.valor === undefined ? {} : { valor: Array.isArray(no.valor) ? no.valor.map(nome) : nome(no.valor) }) };
+};
 /** A condição com o nome das opções, e não o id delas. @param {any} condicao @param {any[]} campos */
 const quando = (condicao, campos) => {
   const vistos = comOsDosItens(campos);
-  const opcoes = new Map(vistos.flatMap((c) => (c?.opcoes ?? []).map((/** @type {any} */ o) => [o.id, o.rotulo])));
-  const frase = condicaoEmPalavras(condicao, /** @type {any} */ (vistos.map((c) => ({ id: c.id, nome: c.rotulo, tipo: c.tipo }))));
-  return frase.replace(/\b[a-z][a-z0-9_]+\b/g, (p) => opcoes.get(p) ?? p);
+  return condicaoEmPalavras(comAsOpcoes(condicao, vistos), /** @type {any} */ (vistos.map((c) => ({ id: c.id, nome: c.rotulo, tipo: Array.isArray(c.opcoes) ? 'texto' : c.tipo }))));
 };
 const TOTAIS = Object.freeze({ soma: 'soma de', media: 'média de', minimo: 'o menor', maximo: 'o maior' });
 /** @param {any} total @param {any[]} campos */
@@ -31,12 +38,19 @@ const totalEmPalavras = (total, campos) => {
   const de = itens?.campos?.find((/** @type {any} */ c) => c.id === total.campo)?.rotulo;
   return `${de ? `${/** @type {any} */ (TOTAIS)[total.operacao] ?? total.operacao} ${de}` : 'quantos itens'} em ${itens?.rotulo ?? 'itens'}`;
 };
+/** Como se escreve aqui: vírgula nas casas. */
+const numero = (/** @type {any} */ v) => String(v).replace(/^(-?\d+)\.(\d+)$/, '$1,$2');
 /** @param {any} c */
 const padraoEmPalavras = (c) => {
   if (c.padrao === undefined || c.padrao === null) return '';
-  const especial = /** @type {any} */ (PADRAO)[c.padrao] ?? (c.opcoes ?? []).find((/** @type {any} */ o) => o.id === c.padrao)?.rotulo;
+  const opcao = (/** @type {any} */ v) => (c.opcoes ?? []).find((/** @type {any} */ o) => o.id === v)?.rotulo;
+  const especial = /** @type {any} */ (PADRAO)[c.padrao] ?? opcao(c.padrao);
   if (especial) return especial;
-  return typeof c.padrao === 'boolean' ? (c.padrao ? 'sim' : 'não') : typeof c.padrao === 'object' ? 'preenchido' : String(c.padrao);
+  if (Array.isArray(c.padrao)) return c.padrao.map((/** @type {any} */ v) => v?.rotulo ?? opcao(v) ?? 'preenchido').join(', ');
+  if (typeof c.padrao === 'boolean') return c.padrao ? 'sim' : 'não';
+  if (typeof c.padrao === 'object') return c.padrao.rotulo ?? 'preenchido';
+  const indice = tipoDe(c.tipo)?.indice;
+  return indice === 'numero' ? numero(c.padrao) : indice === 'data' ? String(c.padrao).replace(/^(\d{4})-(\d{2})-(\d{2})/, '$3/$2/$1') : String(c.padrao);
 };
 /** O que vem de outro cadastro: o dado copiado, ou a lista que encolhe. @param {any} c @param {any[]} campos */
 const doOutroCadastro = (c, campos) => {
@@ -70,7 +84,7 @@ export const campoEmPalavras = (c, campos, grupos = []) => {
     ...doOutroCadastro(c, campos),
     c.obrigatorio ? 'obrigatório' : c.obrigatorio_se ? `obrigatório se ${quando(c.obrigatorio_se, campos)}` : '',
     padrao ? `já vem com: ${padrao}` : '',
-    c.minimo !== undefined ? `no mínimo ${c.minimo}` : '', c.maximo !== undefined ? `no máximo ${c.maximo}` : '',
+    c.minimo !== undefined ? `no mínimo ${numero(c.minimo)}` : '', c.maximo !== undefined ? `no máximo ${numero(c.maximo)}` : '',
     c.max_caracteres ? `até ${c.max_caracteres} letras` : '', c.limite ? `até ${c.limite} arquivo${c.limite > 1 ? 's' : ''}` : '',
     c.visivel_se ? `aparece se ${quando(c.visivel_se, campos)}` : c.visivel === false ? 'escondido' : '',
     c.somente_leitura ? 'só leitura' : '',

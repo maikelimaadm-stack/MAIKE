@@ -17612,6 +17612,28 @@ Sem migração.
 - **Prova:** `makStudioSaidaNoAr.test.mjs`, `makStudioDestinos.test.mjs`, `makStudioDestinosD813.test.jsx`, `assistenteConstrutorStudio.test.mjs`.
 - **Tamanho do app:** o JavaScript total foi a 2881 KB, somando as decisões 779 a 813, e o limite subiu de 2840 para 2960 de propósito. O que se baixa antes da primeira tela e o CSS continuam nos limites de antes: tudo do Studio só é baixado por quem o abre.
 
+## D-PROD-832 — Nada do que o MAK IA pede ao Studio some calado
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-762, D-PROD-780, D-PROD-810
+
+- **Contexto:** a alteração escrita com algo fora do lugar era aceita sem ele. Um filtro solto ao lado do nome da operação dava um relatório sem filtro, e um "obrigatório" ao lado do campo dava um campo que não era, com um cartão que parecia certo.
+- **Decisão:** cada alteração tem a lista do que leva. O que sobra ou falta volta à IA com o nome, sem cartão. Vale para relatório, automação, módulo, aplicativo e campos novos de um cadastro.
+- **Decisão, o que se acerta:** só o que não deixa dúvida: condição solta ou em lista, período pelo nome, ordem pela coluna, "07:00" e "segunda-feira", e o que muda num campo escrito ao lado dele. Hora quebrada não vira outra hora: volta.
+- **Decisão, pelo nome:** no controle, campo, cadastro, tipo e grupo podem vir pelo nome que a pessoa lê ("Talhão", "Preço"). Só quando um, e só um, tem aquele nome; dentro de um item, o campo do item vem primeiro. O nome que serve para dois volta à IA.
+- **Junto:** no cartão, a opção de uma condição sai com o nome do próprio campo, mesmo quando dois campos têm opções de mesmo código; casas com vírgula e dia por extenso (01/12/2026).
+- **Testes:** `assistenteConstrutorPlataforma`, `assistenteStudioCompleto`. Um deles confere que toda alteração ensinada à IA está na lista e que o exemplo dela passa.
+
+## D-PROD-831 — O cadastro citado pelo código aparece pelo nome no cartão do MAK IA, e tem de existir
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-762, D-PROD-780, D-PROD-803, D-PROD-830
+
+- **Contexto:** um relatório "só do trator azul" saía no cartão como "Só de: Bem (código interno)"; na automação, o recorte nem aparecia. Num módulo criado, o cadastro que já vem preenchido saía como "preenchido", e a regra que compara um cadastro mostrava o código dele. A pessoa confirmava sem saber de qual.
+- **Decisão:** o servidor lê o nome no banco, na fazenda da conversa e com a permissão da pessoa, e escreve no cartão: recorte, condição, valor que já vem e o que a automação deixa pronto. O nome que a IA escreve ao lado do código não vai para o cartão.
+- **Decisão:** código que não é de nenhum cadastro, ou que é de outro que não o que a IA disse, volta para ela com o motivo, sem cartão. O que já estava guardado não barra uma mudança: a definição vale para a conta e pode citar o cadastro de outra fazenda; aparece como "não encontrado nesta fazenda".
+- **Junto:** número e data que já vêm no campo saem como se escreve aqui (1,5; 23/12/2026), e o campo de várias escolhas aceita as opções pelo nome.
+- **R10:** a leitura usa a mesma porta e a mesma permissão das telas; nada muda em quem pode.
+- **Testes:** `assistenteConstrutorPlataforma`, `assistenteStudioCompleto`.
+
 ## D-PROD-830 — A conversa do MAK IA usa o que relatórios e automações ganharam
 
 **Data:** 2026-12-23 · **Tipo:** servidor e texto de um cartão, sem migração · **Base:** D-PROD-780, D-PROD-798, D-PROD-799, D-PROD-803, D-PROD-813
