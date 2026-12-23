@@ -122,17 +122,17 @@ describe('nativeRequest — AbortSignal externo (PR181-R2)', () => {
 });
 
 describe('limitador da elegibilidade + nativeRequest real (PR181-R2)', () => {
-  it('H6: corpo travado depois dos cabeçalhos → o prazo de 30 s aborta a LEITURA no transporte e a consulta falha fechada; a vaga volta', async () => {
+  it('H6: corpo travado depois dos cabeçalhos → o prazo de 20 s do pedido aborta a LEITURA no transporte e a consulta falha fechada; a vaga volta', async () => {
     vi.useFakeTimers();
     const t = fetchCorpoTravado();
     vi.stubGlobal('fetch', t.fetch);
     await autenticar();
     const { nativeRequest } = await import('@/apis/_core/nativeHttpClient.js');
-    const { comLimiteDeConsultas, LIMITE_CONSULTA_MS, __estadoLimiteConsultas } = await import('@/components/lotes/ExcluirMovimentacao');
+    const { comLimiteDeConsultas, __estadoLimiteConsultas } = await import('@/components/lotes/ExcluirMovimentacao');
     const falha = comLimiteDeConsultas((sinal) => nativeRequest('/movimentacoes-mapa/x/elegibilidade-exclusao', { autenticado: true, signal: sinal }, CTX)).catch((e) => e);
-    await vi.advanceTimersByTimeAsync(25_000); // passou o timeout de 20 s do fetch, mas ele já foi limpo nos cabeçalhos
+    await vi.advanceTimersByTimeAsync(19_000);
     expect(t.sinais[0].aborted).toBe(false);
-    await vi.advanceTimersByTimeAsync(LIMITE_CONSULTA_MS);
+    await vi.advanceTimersByTimeAsync(1_500); // o prazo do pedido cobre também o corpo (antes ele parava nos cabeçalhos)
     expect(t.sinais[0].aborted).toBe(true);
     expect(await falha).toBeInstanceOf(Error);
     expect(__estadoLimiteConsultas()).toEqual({ ativos: 0, espera: 0 });

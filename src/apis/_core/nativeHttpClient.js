@@ -42,6 +42,13 @@ import { servidorRespondeu } from '@/lib/auth/prazoSemServidor';
 const TIMEOUT_MS = 20000;
 
 /**
+ * Envio grande (foto, planilha) numa conexão lenta: o navegador não diz quanto já subiu, então o prazo cresce com o
+ * tamanho do corpo, 1 s a cada 32 mil caracteres acima dos primeiros 256 mil, no máximo 2 min a mais.
+ * @param {string|undefined} corpo
+ */
+const prazoExtraDoEnvioMs = (corpo) => Math.min(120000, Math.ceil(Math.max(0, (corpo?.length ?? 0) - 256000) / 32000) * 1000);
+
+/**
  * Cabeçalho com o id desta instalação (`src/lib/app/idDaInstalacao.js`). Vai só nos pedidos montados aqui, que
  * sempre vão à base do MAIKE (`montarUrl`); nunca a outro endereço. Não é tenant nem credencial: o servidor só o
  * guarda para saber de qual aparelho veio a gravação.
@@ -280,14 +287,45 @@ const erroDeIndisponibilidade = (contexto, cause) =>
   });
 
 /**
+ * O corpo em pedaços, avisando a cada um que chega (`chegou` renova o prazo): a resposta grande que segue chegando
+ * não é cortada, e a que para no meio vence. Sem leitura em pedaços no aparelho: `null`, e quem chama lê de uma vez.
+ * @param {Response} resposta @param {() => void} chegou
+ * @returns {Promise<Uint8Array[]|null>}
+ */
+const lerPedacos = async (resposta, chegou) => {
+  if (typeof resposta.body?.getReader !== 'function') return null;
+  const leitor = resposta.body.getReader();
+  /** @type {Uint8Array[]} */
+  const pedacos = [];
+  for (;;) {
+    const { value, done } = await leitor.read();
+    if (done) return pedacos;
+    chegou();
+    pedacos.push(value);
+  }
+};
+
+/** @param {Uint8Array[]} pedacos */
+const juntarPedacos = (pedacos) => {
+  const tudo = new Uint8Array(pedacos.reduce((n, p) => n + p.byteLength, 0));
+  let em = 0;
+  for (const p of pedacos) {
+    tudo.set(p, em);
+    em += p.byteLength;
+  }
+  return tudo;
+};
+
+/**
  * Lê o corpo como JSON quando houver corpo.
  *
  * 204 e corpo vazio são normais: `logout` e `DELETE` respondem assim. JSON
  * inválido não derruba — vira `null` e o status decide o resultado.
  */
-const lerCorpo = async (resposta) => {
+const lerCorpo = async (resposta, chegou = () => {}) => {
   if (resposta.status === 204) return null;
-  const texto = await resposta.text();
+  const pedacos = await lerPedacos(resposta, chegou);
+  const texto = pedacos ? new TextDecoder().decode(juntarPedacos(pedacos)) : await resposta.text();
   if (!texto) return null;
   try {
     return JSON.parse(texto);
@@ -296,8 +334,20 @@ const lerCorpo = async (resposta) => {
   }
 };
 
+/** Rejeita quando o pedido é abortado, mesmo que a leitura do corpo não perceba. @param {AbortSignal} sinal @returns {Promise<never>} */
+const quandoAbortar = (sinal) =>
+  new Promise((_, falha) => {
+    const abortado = () => falha(Object.assign(new Error('requisição abortada'), { name: 'AbortError' }));
+    if (sinal.aborted) abortado();
+    else sinal.addEventListener('abort', abortado, { once: true });
+  });
+
 /** O arquivo da resposta: os bytes e o tipo. Sem sucesso, a resposta é o erro em JSON, como nas outras. */
-const lerArquivo = async (resposta) => (resposta.ok ? { tipo: resposta.headers.get('content-type') ?? '', bytes: await resposta.arrayBuffer() } : lerCorpo(resposta));
+const lerArquivo = async (resposta, chegou = () => {}) => {
+  if (!resposta.ok) return lerCorpo(resposta, chegou);
+  const pedacos = await lerPedacos(resposta, chegou);
+  return { tipo: resposta.headers.get('content-type') ?? '', bytes: pedacos ? juntarPedacos(pedacos).buffer : await resposta.arrayBuffer() };
+};
 
 /**
  * Executa uma requisição contra o backend nativo.
@@ -306,6 +356,10 @@ const lerArquivo = async (resposta) => (resposta.ok ? { tipo: resposta.headers.g
  * `timeoutMs` é exceção por pedido, nunca padrão: hoje só a importação de áreas
  * (D-PROD-90 R1) usa, porque a gravação dela é uma transação de até 60 s no
  * servidor e cortá-la aos 20 s criaria "resultado desconhecido" sem motivo.
+ *
+ * O prazo cobre o pedido inteiro: até o cabeçalho chegar e, dali em diante, cada espera pelo próximo pedaço do corpo
+ * (renova a cada um que chega). Antes ele parava no cabeçalho, e a resposta que morria no meio ficava esperando para
+ * sempre, segurando a vez da sincronização.
  *
  * `signal` (opcional, PR181-R2): cancelamento pedido por quem chama (ex.: a
  * conferência de elegibilidade cujo card sumiu ou estourou o prazo). Ele aborta
@@ -371,14 +425,20 @@ const requisitarNaRedeSemDividir = async (caminho, opcoes, contexto) => {
   const repassarAbort = () => controlador.abort();
   externo?.addEventListener('abort', repassarAbort, { once: true });
   const soltarExterno = () => externo?.removeEventListener('abort', repassarAbort);
-  const timer = setTimeout(() => controlador.abort(), limiteMs);
+  const envio = body === null ? undefined : JSON.stringify(body);
+  let timer = setTimeout(() => controlador.abort(), limiteMs + prazoExtraDoEnvioMs(envio));
+  /** Chegou um pedaço da resposta: o prazo recomeça. */
+  const renovarPrazo = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => controlador.abort(), limiteMs);
+  };
 
   let resposta;
   try {
     resposta = await fetch(montarUrl(base, caminho), {
       method,
       headers,
-      body: body === null ? undefined : JSON.stringify(body),
+      body: envio,
       signal: controlador.signal,
       // Bearer, não cookie. `credentials: 'omit'` é explícito de propósito: o
       // CORS do backend não habilita credenciais, e mandar cookie de terceira
@@ -389,19 +449,23 @@ const requisitarNaRedeSemDividir = async (caminho, opcoes, contexto) => {
     // Rede caída, DNS, CORS recusado e abort caem todos aqui, e todos
     // significam a mesma coisa para quem está na tela: o serviço não respondeu.
     soltarExterno();
-    throw erroDeIndisponibilidade(contexto, erro);
-  } finally {
     clearTimeout(timer);
+    throw erroDeIndisponibilidade(contexto, erro);
   }
 
   let corpo;
   try {
-    corpo = opcoes.arquivo ? await lerArquivo(resposta) : await lerCorpo(resposta);
+    renovarPrazo();
+    corpo = await Promise.race([
+      opcoes.arquivo ? lerArquivo(resposta, renovarPrazo) : lerCorpo(resposta, renovarPrazo),
+      quandoAbortar(controlador.signal),
+    ]);
   } catch (erro) {
     // D-PROD-307: a conexão caiu no meio da resposta (o servidor pode ter gravado): é falta de
     // rede, não recusa. Antes saía como erro sem código e o motor dava o registro como recusado.
     throw erroDeIndisponibilidade(contexto, erro);
   } finally {
+    clearTimeout(timer);
     soltarExterno();
   }
 
