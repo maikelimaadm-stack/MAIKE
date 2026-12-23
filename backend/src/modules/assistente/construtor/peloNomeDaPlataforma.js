@@ -4,8 +4,9 @@
  * a conferência devolve. Puro.
  */
 import { ehObjeto, semAcento } from '../../../../../compartilhado/makStudio/index.js';
-import { agrupado } from '../../../../../compartilhado/plataforma/relatorios/definicao.js';
-import { TIPO_RELATORIO } from '../../../../../compartilhado/plataforma/relatorios/index.js';
+import { agrupado, idDoGrupo } from '../../../../../compartilhado/plataforma/relatorios/definicao.js';
+import { camposDaRegra } from '../../../../../compartilhado/plataforma/automacoes/definicao.js';
+import { TIPO_RELATORIO, metaEscrita } from '../../../../../compartilhado/plataforma/relatorios/index.js';
 import { nomeDaOpcao } from '../../../../../compartilhado/plataforma/opcoes.js';
 
 const limpo = (/** @type {any} */ v) => semAcento(v).replace(/[.\s]+$/, '');
@@ -28,6 +29,15 @@ const CITA = new Set(['campo', 'peso']);
 const CITA_VARIOS = new Set(['campos', 'grupos']);
 /** Onde se cita uma coluna do relatório. */
 const CITA_COLUNA = new Set(['coluna', 'percentual', 'acumulado', 'anterior', 'variacao']);
+const POR_QUANTO = Object.freeze(/** @type {Record<string, string>} */ ({ dia: 'dia', mes: 'mês', ano: 'ano' }));
+
+/** "Agora a meta é 7 mil": a coluna, e se é teto ou alvo, seguem as de antes. @param {any} v @param {any} antes */
+const comODeAntes = (v, antes) => {
+  if (!ehObjeto(v) || !antes) return v;
+  const nova = metaEscrita(v);
+  const velha = metaEscrita(antes);
+  return { ...(v.coluna === undefined ? { coluna: antes.coluna } : {}), ...v, ...(ehObjeto(nova) && velha ? { meta: { valor: velha.valor, quando: velha.quando, ...nova } } : {}) };
+};
 
 /**
  * @param {any} partida a definição antes deste pedido @param {any[]} alteracoes @param {any} existe o que esta pessoa pode citar @returns {any[]}
@@ -39,8 +49,11 @@ export const comOsCodigosDaPlataforma = (partida, alteracoes, existe) => {
   const indicadores = doMapa(existe.indicadores);
   // Quem monta na ordem que quer pode citar o campo antes de escolher a lista: vale a que o pedido escolhe, ou a de antes.
   const pedida = alteracoes.map((a) => (['escolher_dados', 'olhar_dados'].includes(a?.op) ? codigoDe(a.fonte, fontes) : undefined)).filter(Boolean).at(-1);
-  const campos = existe.fontes?.[String(pedida ?? partida?.fonte ?? partida?.olhar?.fonte)]?.campos ?? [];
-  const nomes = campos.map((/** @type {any} */ c) => ({ id: c.id, nomes: [c.nome] }));
+  // A automação que olha um indicador cita o que ele tem: o valor, a meta, o período anterior.
+  const olha = partida?.tipo === TIPO_RELATORIO ? undefined : alteracoes.filter((a) => ['olhar_dados', 'olhar_indicador', 'olhar_so_o_fato'].includes(a?.op)).at(-1);
+  const indicador = !olha ? partida?.olhar?.indicador : olha.op === 'olhar_indicador' ? codigoDe(olha.indicador, indicadores) : undefined;
+  const campos = indicador !== undefined ? camposDaRegra({ olhar: { indicador } }, existe) : existe.fontes?.[String(pedida ?? partida?.fonte ?? partida?.olhar?.fonte)]?.campos ?? [];
+  const nomes = campos.map((/** @type {any} */ c) => ({ id: c.id, nomes: [c.nome, ...(indicador === undefined ? [] : [c.id])] }));
   // O que o próprio pedido batiza (a coluna, a conta do grupo) também se cita, pelo id ou pelo nome que ele deu.
   const batizados = [partida?.colunas, partida?.olhar?.agrupar?.contas, ...alteracoes.flatMap((a) => (a?.op === 'definir_colunas' ? [a.colunas] : a?.op === 'coluna' ? [[a.coluna]] : a?.op === 'agrupar' ? [a.contas] : []))]
     .flatMap((l) => (Array.isArray(l) ? l : [])).filter((x) => typeof x?.id === 'string');
@@ -56,6 +69,18 @@ export const comOsCodigosDaPlataforma = (partida, alteracoes, existe) => {
   /** A conta de um relatório agrupado é entre as colunas dele; a de uma lista, entre os campos de cada linha. */
   const naFormula = agrupado({ grupos: ultima('agrupar')?.grupos ?? partida?.grupos, colunas }) ? doPedido : daLista;
 
+  /** O grupo que vira colunas, como a IA o chama: "vencimento", "mês", "Vencimento por mês" ou o próprio grupo. @param {any} dito */
+  const grupoDe = (dito) => {
+    const v = ehObjeto(dito) && typeof dito.campo === 'string' ? idDoGrupo({ ...dito, campo: daLista(dito.campo) }) : dito;
+    const lista = [ultima('agrupar')?.grupos ?? partida?.grupos ?? []].flat().filter((g) => typeof g?.campo === 'string').map((g) => {
+      const campo = daLista(g.campo);
+      const nome = campos.find((/** @type {any} */ c) => c.id === campo)?.nome ?? campo;
+      const por = POR_QUANTO[g.por ?? 'dia'];
+      return { id: idDoGrupo({ ...g, campo }), nomes: [campo, nome, ...(por && g.por ? [g.por, por, `${nome} por ${por}`, `${nome} ${por}`, `${campo} por ${por}`] : [])] };
+    });
+    return codigoDe(v, lista);
+  };
+
   /** @param {any} no @param {(v: any) => any} campoDe @returns {any} */
   const andar = (no, campoDe) => {
     if (Array.isArray(no)) return no.map((x) => andar(x, campoDe));
@@ -66,7 +91,11 @@ export const comOsCodigosDaPlataforma = (partida, alteracoes, existe) => {
       if (CITA_VARIOS.has(k) && Array.isArray(v)) return [k, v.map((x) => (typeof x === 'string' ? campoDe(x) : andar(x, campoDe)))];
       return [k, andar(v, k === 'formula' ? naFormula : campoDe)];
     }));
-    return novo.op !== undefined && typeof novo.campo === 'string' && novo.valor !== undefined ? { ...novo, valor: opcaoDe(novo.valor, campos.find((/** @type {any} */ c) => c.id === novo.campo)) } : novo;
+    if (novo.op === undefined || typeof novo.campo !== 'string' || novo.valor === undefined) return novo;
+    // "valor maior que a meta": num indicador só há números, e o nome escrito no lugar do valor é o outro campo dele.
+    const outro = indicador !== undefined && typeof novo.valor === 'string' ? codigoDe(novo.valor, nomes) : null;
+    if (outro !== null && campos.some((/** @type {any} */ c) => c.id === outro)) return { ...novo, valor: { campo: outro } };
+    return { ...novo, valor: opcaoDe(novo.valor, campos.find((/** @type {any} */ c) => c.id === novo.campo)) };
   };
   const agrupa = partida?.tipo !== TIPO_RELATORIO && (partida?.olhar?.agrupar || alteracoes.some((a) => a?.op === 'agrupar'));
   /** O que o lançamento pronto leva: a chave é um campo do controle, não da lista de dados. @param {any} proposta */
@@ -93,7 +122,9 @@ export const comOsCodigosDaPlataforma = (partida, alteracoes, existe) => {
       // Quem agrupa compara o grupo; o relatório filtra antes de agrupar.
       case 'definir_condicao': return andar(a, agrupa ? doPedido : daLista);
       case 'agrupar': case 'definir_colunas': case 'coluna': return andar(a, daLista);
-      case 'ordenar': case 'definir_indicador': return andar(a, doPedido);
+      case 'ordenar': return andar(a, doPedido);
+      case 'cruzar': return { ...a, ...(a.grupo === undefined ? {} : { grupo: grupoDe(a.grupo) }) };
+      case 'definir_indicador': return { ...a, ...(a.indicador === undefined ? {} : { indicador: andar(comODeAntes(a.indicador, partida?.indicador), doPedido) }) };
       case 'definir_grafico': return Array.isArray(a.grafico?.colunas) ? { ...a, grafico: { ...a.grafico, colunas: a.grafico.colunas.map(doPedido) } } : a;
       case 'remover_coluna': return { ...a, id: doPedido(a.id) };
       default: return a;

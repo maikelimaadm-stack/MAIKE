@@ -8,12 +8,13 @@
  * pedir em `dados`.
  */
 
-import { ehObjeto } from '../../../../../compartilhado/makStudio/index.js';
+import { ehObjeto, semAcento } from '../../../../../compartilhado/makStudio/index.js';
 import { TIPOS_PERIODO } from '../../../../../compartilhado/plataforma/periodos.js';
 import { condicaoEmPalavras } from '../../../../../compartilhado/plataforma/palavras.js';
-import { TIPO_RELATORIO, colunasDoRelatorio, compararRelatorios, criarConstrutorDoRelatorio, resumirRelatorio } from '../../../../../compartilhado/plataforma/relatorios/index.js';
+import { TIPO_RELATORIO, colunasDoRelatorio, compararRelatorios, criarConstrutorDoRelatorio, metaEscrita, resumirRelatorio } from '../../../../../compartilhado/plataforma/relatorios/index.js';
 import { TIPO_AUTOMACAO, camposDaRegra, compararAutomacoes, criarConstrutorDaAutomacao, resumirAutomacao } from '../../../../../compartilhado/plataforma/automacoes/index.js';
 import { simulacaoEmLinhas, simularAutomacao } from '../../../plataforma/automacoes/simular.js';
+import { codigoDoIndicador } from '../../../plataforma/indicadores/indicadorDaPessoa.js';
 import { portaMaike } from '../../../plataforma/porta/portaMaike.js';
 import { simularRelatorio } from '../../../plataforma/relatorios/simular.js';
 import { pedidosEmLinhas } from '../assistenteLancamentos.js';
@@ -91,6 +92,8 @@ const comSoDe = (linhas, soDe, depoisDe) => linhas.filter((l) => l.rotulo !== 'S
   ['Filtro', 'Se'].includes(l.rotulo) ? { ...l, valor: l.valor.replace(/ \(código(?: interno)?\)/g, '') } : l,
   ...(soDe && l.rotulo === depoisDe ? [{ rotulo: 'Só de', valor: soDe }] : []),
 ]);
+/** "até 5.000,50": com o ponto do milhar, para ninguém confirmar 5 no lugar de 5 mil. @param {any} meta */
+const metaEmPalavras = (meta) => `${meta.quando === 'ate' ? 'até' : 'a partir de'} ${new Intl.NumberFormat('pt-BR', { minimumFractionDigits: meta.valor.includes('.') ? 2 : 0, maximumFractionDigits: 6 }).format(meta.valor)}`;
 /** @param {any} cru @param {any} c @returns {Promise<Linha[]>} */
 const linhasDoRelatorio = async (cru, { ctx, nomes }) => {
   const { d, soDe } = await NA_PLATAFORMA.comOsNomes(cru, await paraLer(ctx), nomes);
@@ -99,7 +102,7 @@ const linhasDoRelatorio = async (cru, { ctx, nomes }) => {
   const nome = (/** @type {string} */ id) => prontas.get(id) ?? id;
   return [
     ...(d.descricao ? [{ rotulo: 'Descrição', valor: d.descricao }] : []),
-    ...comSoDe(resumirRelatorio(d, nomes), soDe, 'Dados').flatMap((l) => (l.rotulo === 'Colunas' ? (d.colunas ?? []).map((/** @type {any} */ c) => ({ rotulo: `Coluna ${nome(c.id)}`, valor: colunaEmPalavras(c, fonte, nome) })) : [l])),
+    ...comSoDe(resumirRelatorio(d, nomes), soDe, 'Dados').flatMap((l) => (l.rotulo === 'Colunas' ? (d.colunas ?? []).map((/** @type {any} */ c) => ({ rotulo: `Coluna ${nome(c.id)}`, valor: colunaEmPalavras(c, fonte, nome) })) : [l.rotulo === 'Indicador' ? { ...l, valor: `o total de ${nome(d.indicador.coluna)}${metaEscrita(d.indicador) ? `, com meta: ${metaEmPalavras(metaEscrita(d.indicador))}` : ''}` } : l])),
     ...(d.painel === true ? [{ rotulo: 'Painel', valor: 'aparece no painel desta lista de dados' }] : []),
     ...(d.totais === false ? [{ rotulo: 'Total', valor: 'sem linha de total' }] : []),
   ];
@@ -175,7 +178,7 @@ const COMO_ESCREVER_RELATORIO = Object.freeze({
   periodo: 'lista com campo_do_periodo pede periodo: { "tipo": "mes_atual" }, { "tipo": "ultimos_dias", "dias": 30 } ou { "tipo": "intervalo", "de": "2026-01-01", "ate": "2026-06-30" }.',
   cruzar: '"uma coluna para cada mês", "por máquina em cada mês": agrupe pelos dois e use cruzar com o id do grupo que vira coluna (data_mes quando a data é por mes). Até 3 números, sem subtotal nem acumulado.',
   grafico: 'só em relatório agrupado: colunas, barras, linha (ao longo do tempo: agrupe a data por mes ou dia) ou pizza (parte de um total). "Um gráfico de…" é um relatório com definir_grafico; para aparecer no painel, mostrar com painel: true.',
-  indicador: 'número que a pessoa quer acompanhar ("quanto gasto de diesel por mês", "minha meta é 5 mil"): um relatório com definir_indicador, na coluna do total; a meta é opcional. Publicado, serve também para automação: valor maior que o campo meta.',
+  indicador: 'número que a pessoa quer acompanhar ("quanto gasto de diesel por mês", "minha meta é 5 mil"): um relatório com definir_indicador, na coluna do total; a meta é opcional, e quando diz se é teto (ate) ou alvo (a_partir): se não der para saber, pergunte. Para tirar só a meta, mande a coluna sem ela. Publicado, serve também para automação.',
 });
 const EXEMPLO_RELATORIO = Object.freeze([
   { op: 'definir_dados', dados: { nome: 'Gastos por fornecedor' } }, { op: 'escolher_dados', fonte: 'financeiro.titulos' }, { op: 'definir_periodo', periodo: { tipo: 'mes_atual' } },
@@ -212,6 +215,7 @@ const COMO_ESCREVER_AUTOMACAO = Object.freeze({
   partes: 'quando (quando_acontecer ou no_horario), o que olha (olhar_dados ou olhar_indicador), a condição e o que faz (avisar ou propor).',
   escolha: 'situação que dura ou vence (saldo baixo, conta vencendo, manutenção atrasada): no_horario, uma vez por dia. Coisa que acaba de acontecer: quando_acontecer, com so_do_fato para olhar só aquele registro, ou olhar_so_o_fato para só dizer o que aconteceu.',
   condicao: '{ "campo": "saldo", "op": "menor", "valor": "100" }; data: { "campo": "vencimento", "op": "menor_igual", "valor": { "hoje": true, "dias": 3 } }; junta com { "e": [ … ] } ou { "ou": [ … ] }. Com agrupar, compara o grupo: só o que está em campos e contas; para somar só uma parte (só as mortes), ponha aquele campo também em campos.',
+  indicador: 'com olhar_indicador, a condição e o aviso citam valor, meta (se ele tem) e, nos que têm período, anterior e variacao. "Avisa quando passar da meta": { "campo": "valor", "op": "maior", "valor": { "campo": "meta" } }, sem periodo nem recorte. O que ainda é rascunho não aparece aqui: antes, a pessoa publica o relatório dele.',
   aviso: 'aviso com juntar: true não cita {campo} no título, só no texto. para.quem: quem_ve, eu ou pessoas (com pessoas: [ids]).',
   lancamento: 'propor com proposta: { "titulo": "Entrega de {c_cliente}", "operacao": um de lancamentos_que_deixa_prontos, "corpo": { "c_cliente": { "campo": "c_cliente" }, "c_data": { "hoje": true }, "c_obs": { "texto": "Pedido de {c_cliente}" }, "c_situacao": "o_novo" } }. Para ver os campos de um lançamento, chame de novo com o id dele em dados. O que se repete ("toda segunda deixa pronto o checklist") é no_horario com olhar_so_o_fato.',
 });
@@ -221,7 +225,15 @@ const EXEMPLO_AUTOMACAO = Object.freeze([
   { op: 'avisar', aviso: { titulo: 'Contas que vencem em 3 dias', texto: '{parceiro}: {saldo} em {vencimento}', categoria: 'financeiro', juntar: true } },
 ]);
 const SO_ADMINISTRADOR = Object.freeze({ codigo: 'so_administrador', caminho: '', mensagem: 'só o administrador cuida das automações', impede: 'rascunho' });
-const conferirAutomacao = comOsCadastros(conferirCom(AUTOMACAO));
+const conferirNaPlataforma = comOsCadastros(conferirCom(AUTOMACAO));
+/** O indicador citado que ainda é rascunho não existe para a regra: a IA fica sabendo o que falta, e não que ele não existe. @param {any} d @param {any} c */
+const conferirAutomacao = async (d, c) => {
+  const r = await conferirNaPlataforma(d, c);
+  const citado = d?.olhar?.indicador;
+  if (typeof citado !== 'string' || Object.hasOwn(c.existe.indicadores, citado)) return r;
+  const rascunho = c.existem.find((/** @type {any} */ x) => x.tipo === TIPO_RELATORIO && (semAcento(x.nome) === semAcento(citado) || codigoDoIndicador('publicado', x.id) === citado));
+  return rascunho ? { ...r, problemas: r.problemas.map((/** @type {any} */ p) => (p.codigo === 'dados_desconhecidos' ? { ...p, mensagem: `o relatório "${rascunho.nome}" só serve de indicador para uma automação depois de publicado, com a coluna do indicador escolhida. Publicar é na tela do MAK Studio, em Relatórios: diga isso à pessoa` } : p)) } : r;
+};
 
 /** @type {import('./contratoConstrutor.js').Construtor} */
 export const CONSTRUTOR_REGRA = ligarConstrutor({
@@ -233,7 +245,7 @@ export const CONSTRUTOR_REGRA = ligarConstrutor({
     return {
       ...(ctx.dados?.length ? {} : {
         como_escrever: COMO_ESCREVER_AUTOMACAO, exemplo: EXEMPLO_AUTOMACAO, fatos: v.fatos.map((/** @type {any} */ f) => ({ id: f.id, nome: f.nome, ...(f.registro_de.length ? { registro_de: f.registro_de } : {}) })),
-        indicadores: v.indicadores.map((/** @type {any} */ i) => ({ id: i.id, nome: i.nome })), categorias: v.categorias, prioridades: v.prioridades, periodos: TIPOS_PERIODO, ja_existem: jaExistem(c, TIPO_AUTOMACAO),
+        indicadores: v.indicadores.map((/** @type {any} */ i) => ({ id: i.id, nome: i.nome, ...(metaEscrita(c.existe.indicadores[i.id]) ? { meta: metaEmPalavras(metaEscrita(c.existe.indicadores[i.id])) } : {}) })), categorias: v.categorias, prioridades: v.prioridades, periodos: TIPOS_PERIODO, ja_existem: jaExistem(c, TIPO_AUTOMACAO),
         lancamentos_que_deixa_prontos: v.operacoes.map((/** @type {any} */ o) => ({ id: o.id, nome: o.nome, ...(o.impede ? { nao_da_porque: `"${o.impede}" é obrigatório e só se preenche na tela` } : {}) })), pessoas: await portaMaike.pessoasDaConta(c.pessoa),
       }),
       ...dadosDoVocabulario(v, c, ctx.atual?.olhar?.fonte), contas: v.contas,

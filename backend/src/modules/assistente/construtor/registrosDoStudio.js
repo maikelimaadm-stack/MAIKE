@@ -4,7 +4,7 @@
  *
  * Três ferramentas, nenhuma grava:
  *  - `consultar_controle`: os módulos que ESTA pessoa usa, os campos e os lançamentos, pelas rotas reais;
- *  - `calcular_dados`: um relatório montado na hora, sem guardar;
+ *  - `calcular_dados`: um relatório montado na hora, sem guardar, ou um indicador que já existe;
  *  - `preparar_registro`: monta o comando do registro e mostra o cartão. A gravação é a de sempre: cartão, vale assinado, ensaio
  *    na rota real, Confirmar.
  *
@@ -16,9 +16,11 @@ import { AppError } from '../../../shared/errors/AppError.js';
 import { portaMaike } from '../../../plataforma/porta/portaMaike.js';
 import { gerarRelatorio } from '../../../plataforma/relatorios/gerar.js';
 import { ehNumerico } from '../../../../../compartilhado/plataforma/index.js';
+import { TIPOS_COMPARACAO } from '../../../../../compartilhado/plataforma/periodos.js';
 import { PERMISSAO_DA_ACAO, SITUACOES_DO_REGISTRO, acoesPossiveis, campoAutomatico, ehObjeto, etapaDoRegistro, etapasDe, iguais, passagensPossiveis, tipoDe, tituloDoRegistro, vazio } from '../../../../../compartilhado/makStudio/index.js';
 import { validarEntrada } from '../assistenteFiltros.js';
 import { linhasDoConstrutor } from './contratoConstrutor.js';
+import { verIndicadores } from './indicadoresNaConversa.js';
 import { campoParaIA, camposVivos, criarLeitorDeCampos, listar, pessoal, porNome, semPessoal, valorEscrito } from './valorDito.js';
 
 /** @typedef {{ id: string, versao: number, acoes: string[], grupos?: any, documento: any, ambiente: 'real'|'teste' }} ModuloEmUso */
@@ -49,10 +51,10 @@ export const DEFINICOES_DOS_REGISTROS = Object.freeze([
   },
   {
     name: 'calcular_dados',
-    description: 'Faz a conta agora sobre qualquer lista de dados do sistema ou de um controle criado, sem guardar nada: soma, média, quantos, por mês, por comprador, comparado com outro período. Recebe as mesmas alteracoes de um relatório (vocabulario_construcao com tipo relatorio, e dados com o id da lista; a de um controle criado é studio. seguido do id dele). Use para "quantos m³ saíram este mês", "quanto gastei por fornecedor". Quando ela quiser ver sempre, ofereça criar o relatório.',
+    description: 'Faz a conta agora sobre qualquer lista de dados do sistema ou de um controle criado, sem guardar nada: soma, média, quantos, por mês, por comprador, comparado com outro período. Recebe as mesmas alteracoes de um relatório (vocabulario_construcao com tipo relatorio, e dados com o id da lista; a de um controle criado é studio. seguido do id dele). Use para "quantos m³ saíram este mês", "quanto gastei por fornecedor". Quando ela quiser ver sempre, ofereça criar o relatório. Para um indicador que já existe ("como está a minha meta de diesel?"), mande só indicadores, pelo nome, no lugar das alteracoes; lista vazia traz os que ela criou.',
     input_schema: {
-      type: 'object', additionalProperties: false, required: ['alteracoes'],
-      properties: { alteracoes: { type: 'array', minItems: 1, maxItems: 40, items: { type: 'object', required: ['op'], properties: { op: { type: 'string' } } } }, limite: { type: 'integer', minimum: 1, maximum: LINHAS_DA_CONTA } },
+      type: 'object', additionalProperties: false,
+      properties: { indicadores: { type: 'array', maxItems: 10, items: ID }, periodo: { type: 'object', description: 'só com indicadores: { "tipo": "mes_anterior" }; sem ele, o do próprio indicador, que é onde a meta vale' }, comparar: { type: 'string', enum: [...TIPOS_COMPARACAO], description: 'só com indicadores' }, alteracoes: { type: 'array', minItems: 1, maxItems: 40, items: { type: 'object', required: ['op'], properties: { op: { type: 'string' } } } }, limite: { type: 'integer', minimum: 1, maximum: LINHAS_DA_CONTA } },
     },
   },
   {
@@ -66,7 +68,7 @@ export const DEFINICOES_DOS_REGISTROS = Object.freeze([
 ]);
 
 /** Vai junto da instrução do Studio. */
-export const INSTRUCAO_REGISTROS = 'Controle criado no MAK Studio já em uso: para ver o que foi lançado, consultar_controle; para somar, contar ou agrupar, calcular_dados; para lançar ou mudar um lançamento, consultar_controle (para ver os campos) e preparar_registro. "Lança no controle de pragas…" é preparar_registro, não propor_construcao: propor muda o próprio controle. Só pergunte o que for obrigatório e ela não disse. Se o contexto da tela traz um registro studio_uso, é o controle aberto na frente dela, e "lança aqui", "quanto deu?" falam dele (studio_uso_teste: é a versão de teste; mande controle como teste: seguido do id). Foto e posição se põem na tela. Depois que ela confirmar, Ver os lançamentos, no próprio cartão, abre a lista.';
+export const INSTRUCAO_REGISTROS = 'Controle criado no MAK Studio já em uso: para ver o que foi lançado, consultar_controle; para somar, contar ou agrupar, ou ver como está um indicador ou a meta dele, calcular_dados; para lançar ou mudar um lançamento, consultar_controle (para ver os campos) e preparar_registro. "Lança no controle de pragas…" é preparar_registro, não propor_construcao: propor muda o próprio controle. Só pergunte o que for obrigatório e ela não disse. Se o contexto da tela traz um registro studio_uso, é o controle aberto na frente dela, e "lança aqui", "quanto deu?" falam dele (studio_uso_teste: é a versão de teste; mande controle como teste: seguido do id). Foto e posição se põem na tela. Depois que ela confirmar, Ver os lançamentos, no próprio cartão, abre a lista.';
 
 const SITUACAO = Object.freeze(/** @type {Record<string, string>} */ ({ aberto: 'Aberto', aguardando_aprovacao: 'Esperando aprovação', recusado: 'Recusado', confirmado: 'Confirmado', cancelado: 'Cancelado' }));
 const DEPOIS = Object.freeze(/** @type {Record<string, string>} */ ({ cancelar: 'Cancelado', excluir: 'Excluído', recusar: 'Recusado', aprovar: 'Confirmado' }));
@@ -90,7 +92,7 @@ export const criarExecutorDosRegistros = (contexto, empresaId, { chamarRota, lan
     return corpo;
   };
 
-  /** @type {Promise<{ hoje: string, moeda: string, locale: string, fuso: string }>|null} */
+  /** @type {Promise<{ hoje: string, moeda: string, locale: string, fuso: string, formatar: (campo: any, valor: any, linha: any) => string }>|null} */
   let fazendaLida = null;
   const daFazenda = () => (fazendaLida ??= portaMaike.pessoa(contexto).then((p) => portaMaike.emLeitura(p, empresaId, async (f) => ({ hoje: f.hoje, moeda: f.moeda, ...await portaMaike.regional(f, f.moeda) }))));
 
@@ -187,6 +189,8 @@ export const criarExecutorDosRegistros = (contexto, empresaId, { chamarRota, lan
     },
 
     calcular_dados: async (/** @type {any} */ e) => {
+      if (Boolean(e.indicadores) === Boolean(e.alteracoes)) throw erro('mande alteracoes, para fazer uma conta, ou indicadores, para ver um que já existe');
+      if (e.indicadores) return verIndicadores(e, { contexto, empresaId, ler, formatar: async () => (await daFazenda()).formatar });
       const { construtor: c } = relatorio;
       const ctx = await relatorio.ctxDe();
       // Nome não importa numa conta que não se guarda: sem ele, o relatório não abriria.
@@ -195,14 +199,15 @@ export const criarExecutorDosRegistros = (contexto, empresaId, { chamarRota, lan
       const feito = c.aplicar(vazia, alteracoes);
       const devolver = (/** @type {any[]} */ problemas) => ({ calculado: false, problemas: problemas.slice(0, 10), observacao: 'Corrija e mande a lista inteira de novo.' });
       if (feito.ok !== true) return devolver(feito.problemas);
-      const { problemas } = await c.conferir(feito.definicao, ctx);
+      // O nome repetido só impede quem guarda.
+      const problemas = (await c.conferir(feito.definicao, ctx)).problemas.filter((/** @type {any} */ p) => p.codigo !== 'nome_repetido');
       if (problemas.length) return devolver(problemas);
       const r = await gerarRelatorio({ porta: portaMaike, pessoa: await portaMaike.pessoaComModulos(contexto, empresaId), empresaId, documento: feito.definicao, com_regional: true });
-      const escrever = (/** @type {any} */ l) => Object.fromEntries(r.colunas.map((/** @type {any} */ k) => {
-        const v = l.valores[k.id] ?? null;
-        const u = l.unidades[k.id];
-        return [k.nome, v === null ? null : k.tipo === 'data' && v.length < 10 ? v.split('-').reverse().join('/') : r.regional.formatar({ ...k, unidade_de: u ? 'u' : undefined }, v, { u })];
-      }));
+      /** O mês e o ano de um grupo não são uma data inteira. @param {any} k @param {any} v @param {string} [u] */
+      const valorDe = (k, v, u) => (v === null ? null : k.tipo === 'data' && v.length < 10 ? v.split('-').reverse().join('/') : r.regional.formatar({ ...k, unidade_de: u ? 'u' : undefined }, v, { u }));
+      // Cruzado, a mesma medida vem uma vez para cada mês: sem o mês no nome, uma ficaria por cima da outra.
+      const nomeDa = (/** @type {any} */ k) => (!k.cruza ? k.nome : k.cruza.total ? `${k.nome}, ao todo` : `${k.nome}, ${valorDe(k.cruza.de, k.cruza.valor) ?? `sem ${k.cruza.de.nome.toLowerCase()}`}`);
+      const escrever = (/** @type {any} */ l) => Object.fromEntries(r.colunas.map((/** @type {any} */ k) => [nomeDa(k), valorDe(k, l.valores[k.id] ?? null, l.unidades[k.id])]).filter((/** @type {any[]} */ [, v], /** @type {number} */ i) => v !== null || !r.colunas[i].cruza));
       const linhas = r.linhas.filter((/** @type {any} */ l) => l.tipo === 'linha');
       const limite = e.limite ?? 30;
       const semTotal = r.total && r.colunas.some((/** @type {any} */ k) => ehNumerico(k.tipo) && r.total.motivos[k.id]);
