@@ -1,19 +1,19 @@
 import React, { useCallback, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import B1Janela from "@/components/cadastro/base1/B1Janela";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
 import { FiltrosDaTelaContext } from "@/components/cadastro/base1/FiltrosRapidos";
 import { exportCadastroCsv } from "@/components/cadastro/base1/cadastroExportCsv";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { useCelular } from "@/components/common/MobileSheet";
-import { Resumo } from "@/components/makAutomacoes/PecasDaAutomacao";
+import JanelaDoIndicador from "./JanelaDoIndicador";
 import { COMPARACOES, Variacao, escolhaDoPeriodo, escolhasDePeriodo } from "./PecasDoRelatorio";
 import { CHAVE_DOS_RELATORIOS } from "./useMesaDoRelatorio";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { periodoDoTipo } from "@/domain/makRelatorios/editor";
-import { nomeDaArea, nomeDaComparacao, periodoNaTela } from "@/domain/makRelatorios/palavras";
-import { avisosDoIndicador, indicadorNaTela, porcento } from "@/domain/makRelatorios/valores";
+import { periodoDoIndicador, valorDoIndicador, variacaoDe } from "@/domain/makRelatorios/indicador";
+import { nomeDaComparacao, periodoNaTela } from "@/domain/makRelatorios/palavras";
+import { avisosDoIndicador } from "@/domain/makRelatorios/valores";
 import { fraseDaRecusa, indicadoresDaFazenda } from "@/services/makRelatoriosService";
 import { ICONE_DO_STATUS } from "@/lib/icones/iconesDoSistema";
 import { hojeNoFuso } from "@/lib/diaCivil";
@@ -35,22 +35,6 @@ const PADRAO = "de_cada_um";
 const NAO = "nao";
 const nada = () => {};
 const Atencao = ICONE_DO_STATUS.erro.web;
-const variacaoDe = (/** @type {any} */ i) => i.comparacao?.variacao_percentual ?? null;
-
-/** De quando ele é: o que não acumula é de agora; sem período escolhido, vale o dele. @param {any} i */
-const periodoDoIndicador = (i) => (!i.periodo ? t("reports.situacaoDeAgora", "Situação de agora") : periodoNaTela(i.escolhido ?? i.periodo_padrao));
-/** @param {any} i @param {string} coluna */
-export function valorDoIndicador(i, coluna) {
-  switch (coluna) {
-    case "nome": return i.nome;
-    case "area": return nomeDaArea(i.modulo);
-    case "valor": return indicadorNaTela(i);
-    case "periodo": return periodoDoIndicador(i);
-    case "antes": return i.comparacao ? indicadorNaTela(i, i.comparacao.valor) : "";
-    case "variacao": return variacaoDe(i) === null ? "" : porcento(String(variacaoDe(i)), true);
-    default: return "";
-  }
-}
 /** O valor, com o sinal de atenção quando há algo a saber; o texto inteiro está na janela. @param {{ i: any }} props */
 const Valor = ({ i }) => {
   const avisos = avisosDoIndicador(i).join(" ");
@@ -125,17 +109,7 @@ export default function ListaDeIndicadores({ alto, empresaId }) {
           />
         )}
       />
-      {aberto ? (
-        <B1Janela aberto onFechar={() => setAberto(null)} titulo={aberto.nome} testId="indicador-janela">
-          <Resumo linhas={[
-            { rotulo: t("reports.valor", "Valor"), valor: valorDoIndicador(aberto, "valor") || t("reports.semValor", "Sem dados") },
-            { rotulo: t("automation.periodo", "Período"), valor: periodoDoIndicador(aberto) },
-            ...(valorDoIndicador(aberto, "antes") ? [{ rotulo: t("reports.contaAntes", "Antes"), valor: [valorDoIndicador(aberto, "antes"), valorDoIndicador(aberto, "variacao")].filter(Boolean).join(" · ") }] : []),
-            ...(avisosDoIndicador(aberto).length ? [{ rotulo: t("reports.atencao", "Atenção"), valor: avisosDoIndicador(aberto).join(" ") }] : []),
-            { rotulo: t("reports.comoSeCalcula", "Como se calcula"), valor: String(aberto.descricao ?? "") },
-          ]} />
-        </B1Janela>
-      ) : null}
+      {aberto ? <JanelaDoIndicador indicador={aberto} empresaId={empresaId} comparar={comparacao === NAO ? null : comparacao} aoFechar={() => setAberto(null)} /> : null}
     </FiltrosDaTelaContext.Provider>
   );
 }

@@ -86,5 +86,7 @@ export const indicadoresDaFazenda = async (empresaId, periodo, comparar) => {
   const definicoes = await porta.indicadores();
   const lotes = Array.from({ length: Math.ceil(definicoes.length / INDICADORES_POR_PEDIDO) }, (_, i) => definicoes.slice(i * INDICADORES_POR_PEDIDO, (i + 1) * INDICADORES_POR_PEDIDO).map((d) => d.id));
   const valores = new Map((await Promise.all(lotes.map((ids) => porta.valores(empresaId, ids, periodo, comparar)))).flat().map((v) => [v.id, v]));
-  return definicoes.map((d) => ({ ...valores.get(d.id), id: d.id, nome: d.nome, modulo: d.modulo, descricao: d.descricao, exportavel: d.exportavel, periodo_padrao: d.periodo_padrao ?? null }));
+  return definicoes.map((d) => ({ ...valores.get(d.id), id: d.id, nome: d.nome, modulo: d.modulo, descricao: d.descricao, exportavel: d.exportavel, periodo_padrao: d.periodo_padrao ?? null, recortes: d.recortes ?? [] }));
 };
+/** Um só, separado por máquina, produto ou depósito. @param {string} empresaId @param {string} id @param {any} periodo @param {string|null} comparar @param {Record<string, string>} recorte */
+export const valorDoIndicadorDe = async (empresaId, id, periodo, comparar, recorte) => (await porta.valores(empresaId, [id], periodo, comparar, recorte))[0];

@@ -77,4 +77,9 @@ test('relatórios: os indicadores', async ({ page }) => {
   await semRolagemLateral(page);
   await esperarMovimento(page);
   await expect(page).toHaveScreenshot('mak-relatorios-indicadores.png');
+  await page.getByText('Custo de combustível').filter({ visible: true }).first().dblclick();
+  await esperarTela(page, page.getByTestId('indicador-janela'));
+  await page.mouse.move(2, 2);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-relatorios-indicador.png');
 });

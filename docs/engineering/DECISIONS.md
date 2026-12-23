@@ -17786,7 +17786,7 @@ Sem migração.
 **Data:** 2026-12-23 · **Tipo:** tela, sem migração · **Base:** D-PROD-734, 737, 738 e 800
 
 - **A simulação diz o que sabe:** por acontecimento, quem olha outros dados ou só deixa pronto lê quantas vezes teria rodado, e não "não teria avisado"; quem olha só o que acabou de acontecer lê os casos dos últimos dias, e não "se rodasse agora".
-- **Cada indicador no período dele:** a lista abre assim (natalidade em doze meses, litros por hora em noventa dias), e uma coluna diz o período. Escolher um período vale para todos. "Últimos dias" já vem com quantos.
+- **Cada indicador no período dele:** a lista abre assim (natalidade em doze meses, litros por hora em noventa dias), e uma coluna diz o período. Escolher um período vale para todos. "Últimos dias" já vem com quantos. Na janela, dá para ver o de uma máquina, de um produto ou de um depósito só, onde a conta permite; com o produto escolhido, só os depósitos que têm aquele produto.
 - **Painel:** o guardado e o publicado com o mesmo nome aparecem uma vez, o da pessoa. O que olha para a frente, ou entre duas datas, fica no período dele, escrito no título. Enquanto refaz as contas, o número antigo aparece apagado. Erro tem "Tentar novamente", e a escolha da lista continua no alto.
 - **Publicar de novo o que é só dela** oferece trocar o de todos com o mesmo nome e os mesmos dados, como versão nova. Desligado, ficam os dois.
 - **A hora é a da fazenda** na lista, no histórico e nas versões das automações e dos relatórios.

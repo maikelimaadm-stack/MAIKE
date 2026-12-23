@@ -28,6 +28,7 @@ beforeEach(async () => {
   segurar = null;
   backend = instalarBackendFake(async (req) => {
     if (req.path === '/empresas') return { status: 200, body: [{ id: 'emp-1', nome: 'FAZENDA BOA VISTA', ativo: true }] };
+    if (req.path === '/bens-patrimoniais') return { status: 200, body: { items: [{ id: 'bem-1', nome: 'TRATOR 01' }], has_more: false, next_cursor: null } };
     const r = await servidor.responder(req);
     await segurar?.(req);
     if (cair?.(req)) { cair = null; throw new TypeError('Failed to fetch'); }
@@ -538,6 +539,16 @@ describe('publicar de novo o que é só dela (D-PROD-807)', () => {
 });
 
 describe('os indicadores', () => {
+  it('de uma máquina só: escolhe na janela, e o valor é o dela, no mesmo período', async () => {
+    await abrirTela('/makstudio?parte=relatorios&ver=indicadores');
+    const custo = await naLista('Custo de combustível');
+    await act(async () => { fireEvent.doubleClick(custo); });
+    await clicar(within(await screen.findByTestId('indicador-janela')).getByTestId('indicador-bem_id'));
+    await clicar(await screen.findByText('TRATOR 01'));
+    await waitFor(() => expect(backend.chamadas.filter((c) => c.path === '/plataforma/indicadores/valores').at(-1).query).toMatchObject({ ids: 'patrimonio.custo_combustivel', bem_id: 'bem-1' }));
+    expect(backend.chamadas.at(-1).query.periodo).toBeUndefined();
+    await waitFor(() => expect(texto(screen.getByTestId('indicador-janela'))).toContain('R$ 23.363,00'));
+  });
   it('escolher o período já traz quantos dias, e vale para todos', async () => {
     await abrirTela('/makstudio?parte=relatorios&ver=indicadores');
     await naLista('Custo de combustível');

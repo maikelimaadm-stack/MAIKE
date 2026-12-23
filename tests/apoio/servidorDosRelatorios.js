@@ -82,7 +82,7 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
     meus.set(qual, { id: qual, documento });
     return { id: qual, nome: documento.nome, documento };
   };
-  const definicaoDe = (/** @type {string} */ id) => ({ nome: existe.indicadores[id].nome, modulo: id.split('.')[0], descricao: `Conta de teste de ${existe.indicadores[id].nome}.`, exportavel: exportavel(id), periodo_padrao: existe.indicadores[id]?.com_periodo === false ? null : { tipo: 'ultimos_dias', dias: 90 } });
+  const definicaoDe = (/** @type {string} */ id) => ({ nome: existe.indicadores[id].nome, modulo: id.split('.')[0], descricao: `Conta de teste de ${existe.indicadores[id].nome}.`, exportavel: exportavel(id), periodo_padrao: existe.indicadores[id]?.com_periodo === false ? null : { tipo: 'ultimos_dias', dias: 90 }, recortes: id.startsWith('patrimonio.') ? [{ campo: 'bem_id', cadastro: 'bem_patrimonial' }] : [] });
 
   /** @type {Array<[string, RegExp, (id: string, corpo: any, q: URLSearchParams) => Promise<any>]>} */
   const rotas = [
