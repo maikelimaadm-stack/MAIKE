@@ -205,9 +205,11 @@ export const criarServicoDeDefinicoes = (porta) => {
       return { ...feito, numero, mudancas: emResumo(r.mudancas) };
     }),
 
-    mudarSituacao: comando('situacao', 'publicar', async (a, acesso, /** @type {{ operation_id: string, empresa_id?: string, id: string, versao: number, situacao: 'publicado'|'desativado'|'arquivado' }} */ { id, versao, situacao }) => {
+    mudarSituacao: comando('situacao', 'publicar', async (a, acesso, /** @type {{ operation_id: string, empresa_id?: string, id: string, versao: number, situacao: 'publicado'|'desativado'|'arquivado'|'rascunho' }} */ { id, versao, situacao }) => {
       const d = await ler(a, id);
-      if (!['publicado', 'desativado', 'arquivado'].includes(situacao) || (situacao !== 'arquivado' && d.versao_teste === null)) throw new RecusaDoStudio('situacao_invalida', 'a definição ainda não tem versão publicada');
+      // O arquivado que nunca teve versão volta como nasceu, em rascunho; o que já teve volta fora do ar, e nada recomeça sozinho.
+      const volta = situacao === 'rascunho' && d.situacao === 'arquivado' && d.versao_teste === null;
+      if (!volta && (!['publicado', 'desativado', 'arquivado'].includes(situacao) || (situacao !== 'arquivado' && d.versao_teste === null))) throw new RecusaDoStudio('situacao_invalida', 'a definição ainda não tem versão publicada');
       const feito = await gravar(a, acesso, d, versao, { situacao });
       await a.anotar({ acao: 'definicao.situacao', entidade: 'Definicao', id, antes: { situacao: d.situacao }, depois: { situacao } });
       return feito;

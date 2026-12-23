@@ -159,7 +159,8 @@ export const executarPedido = async (op, { url, corpo: pedido, complemento = '' 
     return { lancado: false, status: r.statusCode, mensagem: `${corpo?.message ?? 'o sistema recusou o lançamento; nada foi gravado'}${complemento}`, code: corpo?.code ?? null, ...(Number.isInteger(corpo?.details?.indice) ? { indice: corpo.details.indice } : {}) };
   }
   const registro = corpo && typeof corpo === 'object'
-    ? (corpo.item ?? corpo.entrada ?? corpo.saida ?? corpo.ajuste ?? corpo.abastecimento ?? corpo.operacao ?? corpo.liquidacao ?? corpo.movimentacao ?? corpo.definicao ?? corpo.registro ?? corpo)
+    // O que tem código próprio é o registro: o abastecimento traz junto o movimento do estoque, que é outro.
+    ? (typeof corpo.id === 'string' ? corpo : corpo.item ?? corpo.entrada ?? corpo.saida ?? corpo.ajuste ?? corpo.abastecimento ?? corpo.operacao ?? corpo.liquidacao ?? corpo.movimentacao ?? corpo.definicao ?? corpo.registro ?? corpo)
     : null;
   return {
     lancado: true,

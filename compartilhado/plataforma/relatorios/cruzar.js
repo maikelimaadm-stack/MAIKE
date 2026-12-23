@@ -33,6 +33,32 @@ export const planoDoCruzado = (doc, dados, o, pronto, montar) => {
 /** A coluna conta por si (o total, ou a de um relatório sem cruzar)? A célula de um mês já está dentro do total dela. @param {{ cruza?: { total?: boolean } }} c */
 export const contaPorSi = (c) => !c.cruza || c.cruza.total === true;
 
+const doisDigitos = (/** @type {number} */ n) => String(n).padStart(2, '0');
+/** O dia, o mês ou o ano que vem depois deste. @param {string} v @param {string} por */
+const seguinte = (v, por) => {
+  if (por === 'ano') return String(Number(v) + 1);
+  const [ano, mes, dia] = v.split('-').map(Number);
+  if (por === 'mes') return mes === 12 ? `${ano + 1}-01` : `${ano}-${doisDigitos(mes + 1)}`;
+  const d = new Date(Date.UTC(ano, mes - 1, dia + 1));
+  return `${d.getUTCFullYear()}-${doisDigitos(d.getUTCMonth() + 1)}-${doisDigitos(d.getUTCDate())}`;
+};
+const FORMA = Object.freeze(/** @type {Record<string, RegExp>} */ ({ ano: /^\d{4}$/, mes: /^\d{4}-\d{2}$/, dia: /^\d{4}-\d{2}-\d{2}$/ }));
+/**
+ * O mês em que nada aconteceu também é uma coluna, entre o primeiro e o último: junho ao lado de setembro esconderia dois meses
+ * parados. Quando não cabem todos, ficam só os que têm valor. @param {any[]} valores em ordem @param {any} grupo @param {number} cabem @returns {any[]}
+ */
+export const comOsVazios = (valores, grupo, cabem) => {
+  const por = grupo.por ?? 'dia';
+  const datas = valores.filter((v) => typeof v === 'string' && FORMA[por]?.test(v));
+  if (datas.length < 2) return valores;
+  const todas = [datas[0]];
+  while (todas[todas.length - 1] < datas[datas.length - 1]) {
+    todas.push(seguinte(todas[todas.length - 1], por));
+    if (todas.length + valores.length - datas.length > cabem) return valores;
+  }
+  return valores.flatMap((v) => (v === datas[0] ? todas : datas.includes(v) ? [] : [v]));
+};
+
 /**
  * @param {any} doc com `cruzar` conferido @param {any} dados @param {any} o
  * @param {(doc: any, dados: any, o: any) => RelatorioPronto} montar o montador de sempre
@@ -49,6 +75,7 @@ export const montarCruzado = (doc, dados, o, montar) => {
   const medidas = porLinha.colunas.filter((c) => !c.grupo);
   const cabem = Math.floor(LIMITES_DO_CRUZAMENTO.colunas / medidas.length);
   if (porColuna.linhas.length > cabem) throw new ErroPlataforma('CRUZAMENTO_GRANDE', `"${de.nome}" tem ${porColuna.linhas.length} valores, e cabem ${cabem} colunas. Use um período menor, um filtro, ou junte a data por mês ou por ano`);
+  const valores = de.tipo === 'data' ? comOsVazios(porColuna.linhas.map((l) => l.valores[cruzar] ?? null), deCima[0], cabem) : porColuna.linhas.map((l) => l.valores[cruzar] ?? null);
   const celulas = montar({ ...sem, grupos: [...doLado, ...deCima], ordenar: [], limite: null, totais: false }, dados, o);
 
   const ids = doLado.map(idDoGrupo);
@@ -70,7 +97,7 @@ export const montarCruzado = (doc, dados, o, montar) => {
     ...porLinha,
     colunas: [
       ...porLinha.colunas.filter((c) => c.grupo),
-      ...porColuna.linhas.flatMap((c) => medidas.map((m) => ({ ...m, id: idCruzado(m.id, c.valores[cruzar]), cruza: { coluna: m.id, de, valor: c.valores[cruzar] ?? null, so: medidas.length === 1 } }))),
+      ...valores.flatMap((valor) => medidas.map((m) => ({ ...m, id: idCruzado(m.id, valor), cruza: { coluna: m.id, de, valor, so: medidas.length === 1 } }))),
       ...(doc.totais ? medidas.map((m) => ({ ...m, cruza: { coluna: m.id, de, total: true, so: medidas.length === 1 } })) : []),
     ],
   };

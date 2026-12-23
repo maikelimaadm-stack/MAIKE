@@ -17900,6 +17900,7 @@ Sem migração.
 - **No cartão da conversa e na folha "Sobre" da planilha** vale o total de cada linha: a mesma medida não se repete por mês sem dizer qual é.
 - **Permissão:** a mesma. O campo que a pessoa não vê não vira coluna, e o relatório é recusado como já era.
 - **Conversa do MAK IA:** a alteração `cruzar` vale também lá, e o cartão mostra "Cruza".
+- **Na tela:** em Montar, "Uma coluna para cada" aceita um campo novo ou um que já junta as linhas. Trocar mês por ano, ou a máquina por outro campo, não desmancha as colunas; sem nada para as linhas, a coluna volta a ser linha. O título é o valor ("07/2026"), e com mais de um número diz qual. No celular, cada linha mostra o total e, embaixo, cada mês com o nome. "Combustível mês a mês" entra entre os prontos. Relatório com mais de três números, ou com acumulado, não cruza: ao escolher, a tela diz o que tirar.
 - **Reversão:** reverter o commit; um relatório guardado com `cruzar` volta a ser recusado como chave desconhecida, sem perder dado.
 
 ## D-PROD-842 — Compra de animais e leitura de cocho
@@ -17912,4 +17913,30 @@ Sem migração.
 - **Lista nova, "Compras e entradas de animais":** uma linha por entrada, com fornecedor, origem, categorias, cabeças, peso, quebra, arrobas, valor, despesas e custo por cabeça e por arroba. As contas de peso são as da tela da entrada. Sem preço, o custo fica vazio, e não zero; sem o peso da origem, a quebra também. Nascimento cria uma origem na mesma tabela e fica de fora.
 - **O preço é de quem abre as entradas:** quem só vê o mapa vê cabeças e peso, e os campos de dinheiro não existem para ele.
 - **Também viram listas:** cochos, leituras de cocho e bebedouros, com a permissão do mapa.
+- **Na tela:** duas automações prontas (compra de animais e cocho vazio), um relatório pronto (compras por fornecedor, com o custo por cabeça) e os nomes nos três idiomas. O custo por cabeça do grupo pesa pelas cabeças e deixa de fora a compra sem preço, que na divisão do total baixaria o custo. Custo por cabeça, por arroba e desvio do cocho entram nas tabelas pela média, e nunca somados.
 - **Reversão:** reverter o commit. Regra publicada com um destes fatos para de rodar e avisa quem cuida dela; relatório sobre uma destas listas deixa de abrir, sem perder o que foi montado.
+
+## D-PROD-843 — O que já se decidiu continua à vista, e o arquivado volta
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-731, 738 e 803
+
+- **Histórico dos lançamentos prontos:** a lista passa a dar também os que já se decidiram: os que foram lançados, com quem lançou, quando e o registro que saiu; e os que terminaram sem lançar (recusado, vencido ou porque a situação acabou). Vem em páginas. Quem vê é quem podia decidir, como antes.
+- **Lançado é o que se gravou.** Lançado e depois desfeito continua em Lançados, dizendo as duas coisas; "a situação acabou" fica só para o que nunca foi lançado. A ordem é a da decisão, e não a do nascimento.
+- **O atalho leva ao registro certo:** o tipo do registro é guardado na hora de confirmar. Quem não vê um campo do módulo não o vê no histórico; campo retirado do módulo não apaga o histórico.
+- **Quem não monta automação** chega aos lançamentos prontos pelo menu do próprio módulo.
+- **O arquivado volta.** Arquivar uma automação ou um relatório tirava da lista para sempre, pela tela. Agora há a lista dos arquivados, e cada um volta: em rascunho se nunca teve versão, fora do ar se já teve. Nada recomeça sozinho: a pessoa publica de novo quando quiser.
+- **Vale para toda definição do Studio** no servidor. A situação `rascunho` só é aceita para o arquivado sem versão.
+- **Na tela:** em Automações, o menu ganha "Lançamentos prontos" (Esperando, Lançados e Não lançados, com quem decidiu e o atalho para o registro) e "Arquivados"; em Relatórios, "Arquivados". Os avisos ganham o filtro por tipo, que vale também para "Marcar todos como lidos".
+- **Reversão:** reverter o commit. Nenhum dado muda de forma.
+
+## D-PROD-844 — Corrigir o lançamento pronto antes de confirmar, e o mês parado no cruzado
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-731, 803 e 841
+
+- **Corrigir antes de confirmar.** O lançamento que a automação deixou pronto aceita correção da quantidade, do valor, da data e do texto; num módulo criado, de tudo o que a automação poderia preencher, também o que ficou em branco. Trocar máquina, produto, depósito ou outro cadastro não: aí é outro lançamento, e a pessoa recusa e lança na tela.
+- **Quem aceita é a rota de sempre.** O corrigido passa pela mesma conferência, com a sessão da pessoa. Se ela recusar, o lançamento volta a ser o que a automação deixou.
+- **Fica na trilha** o que mudou, de quanto para quanto, com o nome de quem confirmou.
+- **Não se corrige** o que um registro de módulo deixou pronto noutro lugar (o valor é o do registro: corrige-se nele), nem a confirmação que ficou pelo meio, que pode já ter gravado.
+- **Mês parado aparece.** No cruzado por dia, mês ou ano, o que ficou sem registro entre o primeiro e o último também vira coluna. Quando não cabem todos em 60 colunas, ficam só os que têm valor.
+- **Na tela:** "Corrigir" em cada lançamento pronto; e, nos relatórios, "Depois por", a segunda ordem, que o servidor já aceitava.
+- **Reversão:** reverter o commit. Nenhum dado muda de forma.

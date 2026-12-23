@@ -152,6 +152,8 @@ describe('porta comum: executar uma operação do sistema (D-PROD-750, puro)', (
     const { url, pedido } = montarPedido(criar, { corpo: { nome: 'A' }, empresaId: 'e1' });
     const ok = await executarPedido(criar, { url, corpo: pedido }, async () => ({ statusCode: 201, body: '{"id":"a1"}' }));
     assert.deepEqual([ok.lancado, ok.operation_id, ok.registro?.id], [true, pedido.operation_id, 'a1']);
+    const comOutroJunto = await executarPedido(criar, { url, corpo: pedido }, async () => ({ statusCode: 201, body: '{"id":"ab-9","numero":"90","movimentacao":{"id":"mov-1","numero":"4512"}}' }));
+    assert.deepEqual(comOutroJunto.registro, { id: 'ab-9', numero: '90' }, 'o abastecimento, e não o movimento do estoque que veio junto');
     const nao = await executarPedido(criar, { url, corpo: pedido, complemento: ' (passo 2)' }, async () => ({ statusCode: 409, body: '{"message":"já existe","code":"X"}' }));
     assert.deepEqual([nao.lancado, nao.mensagem, nao.code], [false, 'já existe (passo 2)', 'X']);
   });

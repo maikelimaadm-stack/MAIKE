@@ -132,10 +132,16 @@ describe('D-PROD-803: lançar em outro módulo criado', () => {
     assert.deepEqual(deFora.corpo.propostas ?? [], []);
     assert.ok([403, 404].includes((await confirmar(outra.token)).status));
 
-    const feito = certo(await confirmar(A.admin));
+    // Corrigir antes: tudo o que a automação poderia preencher, também o que ficou em branco; o cadastro ligado, não (D-PROD-844).
+    assert.deepEqual(p.corrigir.map((c) => [c.id, c.valor]), [['c_data', dia], ['c_para', 'Entregar para Ivo'], ['c_frete', 'o_nosso'], ['c_volumes', '3'], ['c_custo', null]]);
+    const corrigindo = (corrigir) => chamar(A.admin, 'POST', `/plataforma/propostas/${p.id}/confirmar`, { empresa_id: A.empresa.id, corrigir });
+    assert.match(certo(await corrigindo([{ id: 'c_para', valor: '' }])).motivo, /Para/);
+    assert.match(certo(await corrigindo([{ id: 'c_frete', valor: 'o_velho' }])).motivo, /Frete/);
+    assert.equal(certo(await corrigindo([{ id: 'c_pedido', valor: 'x' }])).confirmada, false);
+    const feito = certo(await corrigindo([{ id: 'c_volumes', valor: '5' }, { id: 'c_custo', valor: '7.456' }, { id: 'c_frete', valor: null }]));
     assert.equal(feito.confirmada, true, JSON.stringify(feito));
     const [e] = await prisma().registroStudio.findMany({ where: { definicao_id: entregas.id } });
-    assert.deepEqual([e.id, e.ambiente, e.situacao, e.valores.c_pedido, e.valores.c_para, e.valores.c_volumes, e.criado_por], [feito.registro.id, 'real', e.situacao, { id: x.id, rotulo: 'Ivo' }, 'Entregar para Ivo', '3', A.usuario.id]);
+    assert.deepEqual([e.id, e.ambiente, e.situacao, e.valores.c_pedido, e.valores.c_para, e.valores.c_volumes, e.valores.c_custo, e.valores.c_frete ?? null, e.criado_por], [feito.registro.id, 'real', e.situacao, { id: x.id, rotulo: 'Ivo' }, 'Entregar para Ivo', '5', '7.46', null, A.usuario.id]);
     assert.equal((await confirmar(A.admin)).status, 409);
     assert.equal(await prisma().registroStudio.count({ where: { definicao_id: entregas.id } }), 1);
   });
@@ -149,6 +155,13 @@ describe('D-PROD-803: lançar em outro módulo criado', () => {
     assert.ok((await propostas())[0].linhas.some((l) => l.rotulo === 'Custo' && l.valor.startsWith('12,50')));
     const semValores = await A.pessoa([linha(`studio:${pedido.id}`, ['visualizar']), linha(`studio:${entregas.id}`, ['visualizar', 'novo'])]);
     assert.deepEqual((await chamar(semValores.token, 'GET', `/plataforma/propostas?empresa_id=${A.empresa.id}`)).corpo.propostas ?? [], []);
+    // Já lançado, ela vê no histórico o que é dela ver, sem o campo restrito em lugar nenhum da resposta (D-PROD-843).
+    assert.equal(certo(await chamar(A.admin, 'POST', `/plataforma/propostas/${(await propostas())[0].id}/confirmar`, { empresa_id: A.empresa.id })).confirmada, true);
+    const lancadas = async (token) => certo(await chamar(token, 'GET', `/plataforma/propostas?empresa_id=${A.empresa.id}&situacao=LANCADA`)).propostas;
+    const [paraEla, paraTodosVerem] = [(await lancadas(semValores.token))[0], (await lancadas(A.admin))[0]];
+    assert.ok(paraEla.linhas.some((l) => l.rotulo === 'Para') && !JSON.stringify({ ...paraEla, criado_em: '', vence_em: '', decidida_em: '', id: '', registro: null }).match(/12[.,]5|c_custo/), JSON.stringify(paraEla));
+    assert.ok(paraTodosVerem.linhas.some((l) => l.rotulo === 'Custo'));
+    assert.deepEqual([paraEla.registro.tipo, paraEla.registro.id.length > 8], [`studio.${entregas.id}`, true]);
     const soNaTela = await paraTodos({ formato: 1, tipo: 'modulo', nome: 'Vistoria', titulo: ['c_nome'], campos: [{ id: 'c_nome', tipo: 'texto_curto', rotulo: 'Nome' }, { id: 'c_foto', tipo: 'foto', rotulo: 'Foto do local', obrigatorio: true }] });
     const doc = { ...comEntrega(), entao: [{ id: 'a9', tipo: 'propor', titulo: 'Vistoria', operacao: `studio.${soNaTela.id}.criar`, corpo: { c_nome: 'x' } }] };
     assert.deepEqual(await problemas(doc), ['entao[0].operacao: "Foto do local" é obrigatório e só se preenche na tela: a automação não consegue lançar ali']);

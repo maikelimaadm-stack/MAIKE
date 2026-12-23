@@ -4,10 +4,11 @@
  *  GET   /plataforma/avisos                       os avisos que são para a pessoa e que ela pode ver
  *  POST  /plataforma/avisos/marcar                ler, arquivar, adiar…
  *  GET|PUT /plataforma/avisos/preferencias        categorias desligadas e horário de silêncio
- *  GET   /plataforma/propostas                    lançamentos prontos que ela pode confirmar
- *  POST  /plataforma/propostas/:id/confirmar      grava pela rota real, com a sessão dela
+ *  GET   /plataforma/propostas                    lançamentos prontos que ela pode confirmar, e os que já foram decididos
+ *  POST  /plataforma/propostas/:id/confirmar      grava pela rota real, com a sessão dela; `corrigir` muda antes a quantidade, o valor, a data ou o texto
  *  POST  /plataforma/propostas/:id/recusar
  *  GET   /plataforma/automacoes                   o que foi montado e o andamento na fazenda (administrador)
+ *  GET   /plataforma/automacoes/arquivadas       as que saíram da lista, para voltar
  *  GET   /plataforma/automacoes/montador          tudo o que a pessoa pode citar, para a tela montar e conferir na hora
  *  GET   /plataforma/automacoes/vocabulario       o que dá para citar numa regra
  *  POST  /plataforma/automacoes/simular           o que ela encontraria e quantas vezes teria avisado; não grava
@@ -65,14 +66,15 @@ export const registrarRotasDaCentral = async (app, porta) => {
     return r;
   };
 
-  app.get('/plataforma/propostas', { ...comSessao, schema: { querystring: objeto({ empresa_id: ID, situacao: { type: 'string', enum: ['PENDENTE', 'CONFIRMADA', 'RECUSADA', 'VENCIDA'] }, modulo_id: ID, registro_id: ID }, ['empresa_id']) } }, async (request) => {
+  app.get('/plataforma/propostas', { ...comSessao, schema: { querystring: objeto({ empresa_id: ID, situacao: { type: 'string', enum: ['PENDENTE', 'CONFIRMADA', 'RECUSADA', 'VENCIDA', 'ENCERRADA', 'LANCADA', 'NAO_LANCADA'] }, depois: { type: 'string', maxLength: 300 }, modulo_id: ID, registro_id: ID }, ['empresa_id']) } }, async (request) => {
     const q = /** @type {any} */ (request.query);
     const { pessoa, empresaId } = await entrar(request, q.empresa_id);
-    return { propostas: await porta.propostas.listar(pessoa, empresaId, { situacao: q.situacao, modulo_id: q.modulo_id, registro_id: q.registro_id }) };
+    return porta.propostas.pagina(pessoa, empresaId, { situacao: q.situacao, depois: q.depois, modulo_id: q.modulo_id, registro_id: q.registro_id });
   });
-  app.post('/plataforma/propostas/:id/confirmar', { ...comSessao, schema: { params: COM_ID, body: FAZENDA } }, async (request) => {
-    const { pessoa, empresaId } = await entrar(request, /** @type {any} */ (request.body).empresa_id);
-    return porta.propostas.confirmar(request.contexto, pessoa, empresaId, /** @type {any} */ (request.params).id, porta.escreverRotaDe(request));
+  app.post('/plataforma/propostas/:id/confirmar', { ...comSessao, schema: { params: COM_ID, body: objeto({ empresa_id: ID, corrigir: { type: 'array', maxItems: 100, items: objeto({ id: { type: 'string', minLength: 1, maxLength: 80 }, valor: { type: ['string', 'boolean', 'null'], maxLength: 4000 } }, ['id', 'valor']) } }, ['empresa_id']) } }, async (request) => {
+    const { empresa_id, corrigir } = /** @type {any} */ (request.body);
+    const { pessoa, empresaId } = await entrar(request, empresa_id);
+    return porta.propostas.confirmar(request.contexto, pessoa, empresaId, /** @type {any} */ (request.params).id, porta.escreverRotaDe(request), corrigir);
   });
   app.post('/plataforma/propostas/:id/recusar', { ...comSessao, schema: { params: COM_ID, body: FAZENDA } }, async (request) => {
     const { pessoa, empresaId } = await entrar(request, /** @type {any} */ (request.body).empresa_id);
@@ -88,6 +90,11 @@ export const registrarRotasDaCentral = async (app, porta) => {
       automacoes: linhas.map((/** @type {any} */ { documento, ...a }) => ({ ...a, ...emResumo(documento) })),
       definicoes: definicoes.map((/** @type {any} */ { rascunho, ...d }) => ({ ...d, ...emResumo(rascunho) })),
     };
+  });
+  /** As que saíram da lista, para poder voltar: `rascunho` sem nenhuma versão, `desativado` com ela. */
+  app.get('/plataforma/automacoes/arquivadas', { ...comSessao, schema: { querystring: FAZENDA } }, async (request) => {
+    const { pessoa, empresaId } = await entrarComoMontador(request, /** @type {any} */ (request.query).empresa_id);
+    return { arquivadas: (await porta.regras.definicoes(pessoa, empresaId, { arquivadas: true })).map(({ id, nome, versao, versao_teste, alterado_em }) => ({ id, nome, versao, versao_teste, alterado_em })) };
   });
   app.get('/plataforma/automacoes/montador', { ...comSessao, schema: { querystring: objeto({}) } }, async (request) => {
     const { pessoa } = await entrarComoMontador(request);
