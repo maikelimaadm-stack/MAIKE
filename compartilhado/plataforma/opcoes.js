@@ -1,0 +1,23 @@
+/**
+ * Os nomes das opções gravadas em código (`PAGAR`, `TANQUE_CHEIO`), para o que sai do servidor já escrito: o arquivo exportado,
+ * o texto do aviso e o resumo da conversa. A tela traduz os mesmos nomes no idioma dela (`src/domain/makAutomacoes/palavras.js`).
+ */
+const NOMES = Object.freeze(/** @type {Record<string, string>} */ ({
+  PAGAR: 'A pagar', RECEBER: 'A receber', ABERTO: 'Aberto', PARCIAL: 'Parcial', QUITADO: 'Quitado', SALDO_ABERTURA: 'Saldo inicial', ENTRADA: 'Entrada', TRANSFERENCIA: 'Transferência',
+  MORTE: 'Morte', ABATE: 'Abate', NASCIMENTO: 'Nascimento', PESAGEM: 'Pesagem', MUDANCA_CATEGORIA: 'Mudança de categoria', JUNCAO: 'Junção de grupos', BENFEITORIA: 'Benfeitoria',
+  MAQUINA: 'Máquina', VEICULO: 'Veículo', IMPLEMENTO: 'Implemento', EQUIPAMENTO: 'Equipamento', OUTRO: 'Outro', ESTOQUE: 'Do estoque', EXTERNO: 'De fora', HORIMETRO: 'Horímetro',
+  ODOMETRO: 'Odômetro', CICLOS: 'Ciclos', SEM_MEDIDOR: 'Sem medidor', LITROS_POR_HORA: 'Litros por hora', KG_POR_HORA: 'Quilos por hora', KM_POR_LITRO: 'Km por litro',
+  KM_POR_KG: 'Km por quilo', TANQUE_CHEIO: 'Tanque cheio', ESTIMADO: 'Estimado', dia: 'Dia de trabalho', deslocamento: 'Deslocamento', troca_implemento: 'Troca de implemento',
+  parada: 'Parada', abastecimento: 'Abastecimento', manutencao: 'Manutenção', insumos: 'Insumos', PREVENTIVA: 'Preventiva', CORRETIVA: 'Corretiva', ABERTA: 'Aberta',
+  CONCLUIDA: 'Concluída', EM_DIA: 'Em dia', PROXIMO: 'Perto de vencer', VENCIDO: 'Vencido',
+}));
+/** Os códigos com nome próprio. */
+export const OPCOES_COM_NOME = Object.freeze(Object.keys(NOMES));
+/** Só para mostrar: o que se guarda e se compara é o valor gravado. @param {unknown} v @returns {string} */
+export const nomeDaOpcao = (v) => {
+  const s = String(v ?? '');
+  if (Object.hasOwn(NOMES, s)) return NOMES[s];
+  if (!/^[A-Z][A-Z_]{3,}$/.test(s)) return s;
+  const limpo = s.replace(/_/g, ' ').toLowerCase();
+  return limpo.charAt(0).toUpperCase() + limpo.slice(1);
+};

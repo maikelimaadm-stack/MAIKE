@@ -8,7 +8,7 @@ import { emEnsaioDesfeito, getPrismaClient } from '../../database/prismaClient.j
 import { formatoDaRota } from '../../modules/assistente/assistenteEnsaio.js';
 import { cnpjValido, cpfValido } from '../../modules/fornecedores/fornecedorDominio.js';
 import { montarDestinos } from '../importador/contratoDestino.js';
-import { agoraDoServidor, normalizarFusoIana } from '../../modules/rebanhoLedger/rebanhoLedgerTempo.js';
+import { agoraDoServidor, diaNoFuso, normalizarFusoIana } from '../../modules/rebanhoLedger/rebanhoLedgerTempo.js';
 import { diaDaEmpresa } from './acesso.js';
 import { DESTINOS } from './destinos/index.js';
 import { campoDoRecibo, corpoDaResposta, executarPedido, montarPedido } from './executorDeOperacoes.js';
@@ -67,6 +67,11 @@ export const portaDoImportador = Object.freeze({
       // O limite de nascimento e compra. Sem fuso, o dia mais adiantado do mundo: serve para achar o ano errado.
       get ultimo_dia() { return normalizarFusoIana(empresa?.fuso_horario) ? diaDaEmpresa(/** @type {any} */ (empresa)) : new Date(agoraDoServidor().getTime() + 14 * 3_600_000).toISOString().slice(0, 10); },
     };
+  },
+  /** O dia da fazenda num instante; sem fuso configurado, o do servidor. @param {{ clienteId: string }} pessoa @param {string} empresaId @param {Date} instante @returns {Promise<string>} */
+  diaNaFazenda: async ({ clienteId }, empresaId, instante) => {
+    const empresa = await getPrismaClient().empresa.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: empresaId } }, select: { fuso_horario: true } });
+    return diaNoFuso(instante, normalizarFusoIana(empresa?.fuso_horario) ?? 'UTC');
   },
   /**
    * O que já existe na fazenda, por chave, sem contar o que esta mesma importação gravou.

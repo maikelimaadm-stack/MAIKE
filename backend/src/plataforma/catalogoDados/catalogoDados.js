@@ -28,6 +28,9 @@ export const montarCatalogoDeDados = (fontes, referencias) => {
 /** @param {Exigencia[]|undefined} exige @param {Permite} permite */
 const alguma = (exige, permite) => !exige || exige.some(permite);
 
+/** As datas por onde se escolhe o período: qualquer coluna de data, ou só a da fonte quando ela mesma monta as linhas. @param {Fonte} f @returns {string[]} */
+export const datasDaFonte = (f) => f.campos.filter((c) => c.tipo === 'data' && (c.caminho || c.id === f.data || f.periodo_livre)).map((c) => c.id);
+
 /** Ids citados por uma conta. @param {any} no @returns {string[]} */
 export const citadosPor = (no) => {
   if (!no || typeof no !== 'object') return [];

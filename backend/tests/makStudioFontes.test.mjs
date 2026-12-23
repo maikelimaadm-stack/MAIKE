@@ -72,6 +72,35 @@ describe('relatórios', () => {
     assert.deepEqual(lista.linhas.map((l) => l.valores.s), ['Aberto', 'Aberto'], 'a situação sai em palavras');
   });
 
+  test('D-PROD-776: o registro nasce num dia da fazenda, e a data deixar de ser obrigatória não derruba o que já foi montado', async () => {
+    await prisma().empresa.update({ where: { cliente_id_id: { cliente_id: A.c, id: outra.id } }, data: { fuso_horario: 'America/Cuiaba' } });
+    const doc = documento();
+    doc.nome = 'Visitas';
+    doc.campos.push({ id: 'c_chegada', tipo: 'data_hora', rotulo: 'Chegada' });
+    const m = await paraTodos(doc);
+    const por = (campo) => ({ ...relatorioVazio('v'), fonte: `studio.${m.id}`, periodo: { tipo: 'intervalo', de: '2026-12-19', ate: '2026-12-19', ...(campo ? { campo } : {}) }, colunas: [{ id: 'd', campo: 'criado_em_dia' }, { id: 'c', campo: 'c_chegada_dia' }] });
+    const r = await chamar(A.admin, 'POST', '/studio/registros', {
+      operation_id: op(), modulo_id: m.id, versao_definicao: 1, empresa_id: outra.id, ambiente: 'real', registro_id: randomUUID(), acao: 'criar',
+      valores: { c_data: '2026-12-01', c_motorista: 'Zé', c_especie: 'o_teca', c_quantidade: '1', c_preco: '1', c_destino: 'x', c_chegada: '2026-12-20T02:30:00.000Z' },
+    });
+    assert.equal(r.status, 201, JSON.stringify(r.corpo));
+    // 22h30 do dia 19 em Cuiabá já é dia 20 em Londres.
+    await prisma().registroStudio.update({ where: { cliente_id_id: { cliente_id: A.c, id: r.corpo.registro.id } }, data: { criado_em: new Date('2026-12-20T02:30:00Z') } });
+    const abre = async (d) => certo(await gerar(d, A.admin, outra.id)).linhas.map((l) => Object.values(l.valores));
+    assert.deepEqual([await abre(por('criado_em_dia')), await abre(por('c_chegada_dia')), await abre(por())], [[['2026-12-19', '2026-12-19']], [['2026-12-19', '2026-12-19']], []]);
+
+    const [antes, sem] = [por('c_data'), { ...por(), periodo: null }];
+    assert.deepEqual([(await gerar(antes, A.admin, outra.id)).status, (await gerar(sem, A.admin, outra.id)).status], [200, 200], 'o período é livre');
+    doc.campos.find((c) => c.id === 'c_data').obrigatorio = false;
+    const { versao } = await prisma().definicao.findUnique({ where: { id: m.id } });
+    const mudada = await chamar(A.admin, 'PUT', `/studio/definicoes/${m.id}/rascunho`, { operation_id: op(), versao, documento: doc });
+    assert.equal(mudada.status, 200, JSON.stringify(mudada.corpo));
+    certo(await publicar(A.admin, certo(await publicar(A.admin, mudada.corpo.definicao)).definicao, 'todos'));
+    const f = (await montador(A.admin))[`studio.${m.id}`];
+    assert.deepEqual([f.natureza, f.data, f.datas], ['cadastro', 'c_data', ['c_data', 'c_chegada_dia', 'criado_em_dia', 'alterado_em_dia']]);
+    assert.deepEqual([(await gerar(antes, A.admin, outra.id)).status, (await gerar(sem, A.admin, outra.id)).status], [200, 200]);
+  });
+
   test('guardado e publicado, continua abrindo; quem não vê o módulo não o recebe', async () => {
     const meu = await chamar(A.admin, 'POST', '/plataforma/relatorios/meus', { documento: relatorio() });
     assert.deepEqual([meu.status, meu.corpo.problemas], [201, []], JSON.stringify(meu.corpo));

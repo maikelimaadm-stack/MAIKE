@@ -44,7 +44,7 @@ export const TIPOS_PERIODO = Object.freeze([
   'hoje', 'ontem', 'ultimos_dias', 'proximos_dias', 'mes_atual', 'mes_ate_hoje', 'mes_anterior', 'ano_atual', 'ano_ate_hoje', 'ano_anterior', 'intervalo',
 ]);
 
-/** @typedef {{ tipo: string, dias?: number, de?: string, ate?: string }} PeriodoDefinido @typedef {{ de: string, ate: string }} Periodo */
+/** `campo`: por qual data da lista; sem ele, a que a lista usa sempre. @typedef {{ tipo: string, dias?: number, de?: string, ate?: string, campo?: string }} PeriodoDefinido @typedef {{ de: string, ate: string }} Periodo */
 
 /**
  * Transforma a definição num intervalo fechado de dias.

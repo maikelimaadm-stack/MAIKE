@@ -1,6 +1,7 @@
 /** A definição em palavras, o que se pode citar e o que muda entre versões: igual na automação e no relatório. */
 import { operadoresDoTipo } from './condicoes.js';
 import { emTexto } from './erros.js';
+import { nomeDaOpcao } from './opcoes.js';
 
 /** @typedef {import('./automacoes/definicao.js').OQueExiste} OQueExiste */
 
@@ -11,8 +12,8 @@ const PERIODOS = Object.freeze(/** @type {Record<string, string>} */ ({ hoje: 'h
 export const lista = (/** @type {any[]} */ v) => (v.length < 2 ? String(v[0] ?? '') : `${v.slice(0, -1).join(', ')} e ${v[v.length - 1]}`);
 
 const diaEmPalavras = (/** @type {any} */ d) => String(d).split('-').reverse().join('/');
-/** @param {any} p */
-export const periodoEmPalavras = (p) => (!p ? '' : p.tipo === 'ultimos_dias' ? `últimos ${p.dias} dias` : p.tipo === 'proximos_dias' ? `próximos ${p.dias} dias` : p.tipo === 'intervalo' ? `de ${diaEmPalavras(p.de)} a ${diaEmPalavras(p.ate)}` : PERIODOS[p.tipo] ?? p.tipo);
+/** @param {any} p @param {OQueExiste['fontes'][string]|null} [fonte]  para dizer por qual data, quando a pessoa escolheu uma */
+export const periodoEmPalavras = (p, fonte = null) => (!p ? '' : p.campo ? `${periodoEmPalavras({ ...p, campo: undefined })}, por ${fonte?.campos.find((c) => c.id === p.campo)?.nome ?? p.campo}` : p.tipo === 'ultimos_dias' ? `últimos ${p.dias} dias` : p.tipo === 'proximos_dias' ? `próximos ${p.dias} dias` : p.tipo === 'intervalo' ? `de ${diaEmPalavras(p.de)} a ${diaEmPalavras(p.ate)}` : PERIODOS[p.tipo] ?? p.tipo);
 
 /** A condição escrita por extenso. @param {any} c @param {readonly import('./automacoes/definicao.js').CampoVisto[]} campos @returns {string} */
 export const condicaoEmPalavras = (c, campos, dentro = false) => {
@@ -25,17 +26,18 @@ export const condicaoEmPalavras = (c, campos, dentro = false) => {
     const t = c[g].map((/** @type {any} */ x) => condicaoEmPalavras(x, campos, true)).join(liga);
     return dentro && c[g].length > 1 ? `(${t})` : t;
   }
+  const ehOpcao = campos.find((x) => x.id === c.campo)?.tipo === 'opcao';
   const nome = (/** @type {string} */ id) => campos.find((x) => x.id === id)?.nome ?? emTexto(id);
   const valor = (/** @type {any} */ v) => {
     if (v?.hoje) return !v.dias ? 'hoje' : v.dias > 0 ? `hoje mais ${v.dias} dias` : `hoje menos ${-v.dias} dias`;
-    return v?.campo ? nome(v.campo) : typeof v === 'boolean' ? (v ? 'sim' : 'não') : emTexto(v);
+    return v?.campo ? nome(v.campo) : typeof v === 'boolean' ? (v ? 'sim' : 'não') : ehOpcao ? nomeDaOpcao(emTexto(v)) : emTexto(v);
   };
   return [nome(c.campo), OPS[emTexto(c.op)] ?? emTexto(c.op), c.valor === undefined ? '' : Array.isArray(c.valor) ? lista(c.valor.map(valor)) : valor(c.valor)].filter(Boolean).join(' ');
 };
 
 /** As listas de dados que a pessoa pode citar. @param {OQueExiste} existe */
 export const dadosParaMontar = (existe) => Object.entries(existe.fontes).map(([id, f]) => ({
-  id, nome: f.nome, campo_do_periodo: f.data ?? null,
+  id, nome: f.nome, campo_do_periodo: f.data ?? null, ...((f.datas?.length ?? 0) > (f.data ? 1 : 0) ? { outras_datas: f.datas?.filter((d) => d !== f.data) } : {}),
   campos: f.campos.map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, ...(c.opcoes ? { opcoes: c.opcoes } : {}), ...(c.unidade_de ? { unidade_de: c.unidade_de } : {}), ...(c.cadastro ? { cadastro: c.cadastro } : {}) })),
 }));
 /** @param {OQueExiste} existe */

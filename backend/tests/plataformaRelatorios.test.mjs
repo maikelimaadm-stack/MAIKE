@@ -88,6 +88,17 @@ describe('gerar', () => {
     assert.deepEqual((await ok(gerar(LOTES, { ajustes: { recorte: { produto_id: outro.diesel.id } } }))).linhas, [], 'o produto de outro cliente não traz nada');
   });
 
+  test('D-PROD-776: o período por outra data, e o mês que ainda corre compara com o mesmo trecho de antes', async () => {
+    const quantas = async (periodo) => (await ok(gerar({ ...LISTA, periodo }))).registros;
+    assert.deepEqual([await quantas({ ...JULHO, campo: 'emissao' }), await quantas({ tipo: 'mes_atual', campo: 'emissao' })], [0, await quantas(JULHO)], 'emitidas em junho, vencem em julho');
+    const r = await recusa(gerar({ ...LISTA, periodo: { ...JULHO, campo: 'valor' } }), 400, 'relatorio_nao_abre');
+    assert.equal(r.error?.details?.problemas?.[0]?.caminho ?? r.details.problemas[0].caminho, 'periodo.campo');
+    const compara = async (fonte, campo) => ok(gerar({ ...relatorioVazio('x'), fonte, periodo: { tipo: 'mes_atual' }, comparar: 'periodo_anterior', grupos: [{ campo }], colunas: [{ id: 'n', conta: 'contagem' }] }));
+    const saidas = await compara('estoque.movimentos', 'produto');
+    assert.deepEqual([saidas.periodo, saidas.comparacao], [{ de: '2027-06-01', ate: '2027-06-30' }, { de: '2027-05-01', ate: '2027-05-15' }]);
+    assert.deepEqual((await compara('financeiro.titulos', 'parceiro')).comparacao, { de: '2027-05-01', ate: '2027-05-31' }, 'o vencimento do mês inteiro já está escrito');
+  });
+
   test('indicador oficial no alto, no mesmo período e igual ao da rota dele', async () => {
     const r = await ok(gerar({ ...LOTES, indicadores: ['estoque.valor'] }));
     const daRota = await ok(chamar('GET', `/plataforma/indicadores/valores?empresa_id=${s.e1.id}&ids=estoque.valor`));

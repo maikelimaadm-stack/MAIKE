@@ -65,7 +65,7 @@ const percorrer = (texto, separador, registro) => {
 
 /**
  * O separador que divide as primeiras linhas sempre no mesmo número de campos; empate, o que acha mais campos. A vírgula
- * de "1,50" não engana: ela some no cabeçalho.
+ * de "1,50" não engana: ela some no cabeçalho. O que só aparece em poucas linhas é parte de um nome ("Vacina, aftosa").
  * @param {string} texto
  */
 export const acharSeparador = (texto) => {
@@ -80,6 +80,7 @@ export const acharSeparador = (texto) => {
       tamanhos.set(campos.length, (tamanhos.get(campos.length) ?? 0) + 1);
       return vistas < AMOSTRA;
     });
+    if ((tamanhos.get(1) ?? 0) * 2 > vistas) continue;
     for (const [campos, vezes] of tamanhos) {
       if (campos < 2) continue;
       const nota = (vezes / vistas) ** 2 * 100 + Math.min(campos, 40) / 10;

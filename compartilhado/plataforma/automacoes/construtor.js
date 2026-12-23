@@ -26,7 +26,7 @@ export const resumirAutomacao = (d, nomes) => {
         ? `${quando.dias ? lista([...quando.dias].sort().map((/** @type {number} */ x) => DIAS[x - 1])) : 'todo dia'}, às ${String(quando.hora).padStart(2, '0')}h`
         : lista((quando.fatos ?? []).map((/** @type {string} */ t) => doMapa(nomes.fatos, t)?.nome ?? t)),
     }]),
-    ...(!olhar ? [] : [{ rotulo: 'O que olha', valor: [daFonte?.nome ?? doMapa(nomes.indicadores, olhar.indicador)?.nome ?? olhar.fonte ?? olhar.indicador, olhar.so_do_fato ? 'só o registro do fato' : '', periodoEmPalavras(olhar.periodo)].filter(Boolean).join(', ') }]),
+    ...(!olhar ? [] : [{ rotulo: 'O que olha', valor: [daFonte?.nome ?? doMapa(nomes.indicadores, olhar.indicador)?.nome ?? olhar.fonte ?? olhar.indicador, olhar.so_do_fato ? 'só o registro do fato' : '', periodoEmPalavras(olhar.periodo, daFonte)].filter(Boolean).join(', ') }]),
     ...(olhar?.agrupar ? [{ rotulo: 'Junta por', valor: `${lista(olhar.agrupar.campos.map(deCampo)) || 'tudo'}: ${lista(olhar.agrupar.contas.map((/** @type {any} */ c) => c.nome || c.id))}` }] : []),
     ...(d.se ? [{ rotulo: 'Se', valor: condicaoEmPalavras(d.se, campos) }] : []),
     ...(d.entao ?? []).map((/** @type {any} */ a) => (a.tipo === 'propor'

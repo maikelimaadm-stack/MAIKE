@@ -425,6 +425,64 @@ describe('correspondência e conferência', () => {
   });
 });
 
+describe('planilhas de verdade da fazenda (D-PROD-776)', () => {
+  const maquinas = destino('maquinas');
+  const contexto = { listas: { unidade_medida: listaDeNomes([{ valor: 'KG', nomes: ['KG'] }]), tipo: listaDeNomes([{ valor: { id: 't', natureza: 'MAQUINA' }, nomes: ['Trator'] }, { valor: { id: 'b', natureza: 'BENFEITORIA' }, nomes: ['Galpão'] }]), medidor: listaDeNomes([{ valor: 'HORIMETRO', nomes: ['Horímetro'] }]) }, documentos: [], moeda: 'BRL', hoje: '2027-06-15', ultimo_dia: '2027-06-15' };
+  const conferir = (d, texto, pedida) => {
+    const { linhas } = csv(texto).abas[0];
+    const { problemas, mapa } = conferirCorrespondencia(pedida, { destino: d, colunas: lerColunas(linhas, 1), contexto });
+    return { problemas: problemas.map((x) => x.codigo), linhas: conferirLinhas({ linhas, cabecalho: 1, mapa, destino: d, contexto, existentes: new Map(), validar: () => [] }).linhas };
+  };
+
+  test('fórmula puxada até o fim, com resultado vazio, é célula vazia; sem resultado continua sendo erro', () => {
+    const vazia = { t: 'str', f: 'IF(A3="","",A3)', v: '' };
+    const lida = ler(montarXlsx([{ nome: 'A', linhas: [['Nome', 'Obs'], ['Sal', vazia], [vazia, vazia], [vazia, vazia]] }]), 'a.xlsx');
+    assert.deepEqual(celulas(lida), [['Nome', 'Obs'], ['Sal']]);
+    assert.deepEqual(celulas(ler(montarXlsx([{ nome: 'A', linhas: [['Nome'], [{ f: 'A1' }]] }]), 'a.xlsx'))[1], [{ e: 'FORMULA' }]);
+  });
+  test('coluna de datas com anotações no meio ainda prova que começa pelo dia', () => {
+    const linhas = csv('Nome;Nascimento\nA;05/04/1980\nB;25/04/1981\nC;06/07/1990\nD;não sabe\nE;não sabe').abas[0].linhas;
+    const [, c] = lerColunas(linhas, 1);
+    assert.equal(c.tipo, 'texto');
+    assert.deepEqual([c.data.situacao, c.data.formato], ['certo', 'dma']);
+  });
+  test('valor igual para todas: 05/12 é cinco de dezembro, 150.000 é cento e cinquenta mil, e a data do aparelho serve', () => {
+    const ligar = (padroes) => conferir(maquinas, 'Nome;Tipo;Horas\nA;Trator;10', { colunas: [{ coluna: 0, campo: 'nome' }, { coluna: 1, campo: 'tipo' }, { coluna: 2, campo: 'leitura_inicial' }], padroes: { medidor: 'Horímetro', ...padroes } });
+    const r = ligar({ data_leitura: '05/12/2026', valor_aquisicao: '150.000' });
+    assert.deepEqual(r.problemas, []);
+    assert.equal(r.linhas[0].corpo.medidor.data_leitura, '2026-12-05');
+    assert.equal(r.linhas[0].corpo.aquisicao.valor_aquisicao, '150000');
+    assert.equal(ligar({ data_leitura: '2026-12-05', valor_aquisicao: '1500.5' }).linhas[0].corpo.aquisicao.valor_aquisicao, '1500.5');
+  });
+  test('horímetro e data iguais para todas valem só para quem tem leitura', () => {
+    const pedida = { colunas: [{ coluna: 0, campo: 'nome' }, { coluna: 1, campo: 'tipo' }, { coluna: 2, campo: 'leitura_inicial' }], padroes: { medidor: 'Horímetro', data_leitura: '05/12/2026' } };
+    const { linhas } = conferir(maquinas, 'Nome;Tipo;Horas\nA;Trator;10\nB;Trator;\nC;Galpão;', pedida);
+    assert.deepEqual(linhas.map((l) => l.situacao), ['PRONTA', 'PRONTA', 'PRONTA'], JSON.stringify(linhas.map((l) => l.motivos)));
+    assert.deepEqual(linhas.map((l) => l.corpo.medidor?.tipo), ['HORIMETRO', 'SEM_MEDIDOR', undefined]);
+    // Escrito na própria linha, o medidor sem leitura continua sendo erro.
+    const escrito = conferir(maquinas, 'Nome;Tipo;Horas;Medidor\nA;Trator;;Horímetro', { colunas: [...pedida.colunas, { coluna: 3, campo: 'medidor' }], padroes: { data_leitura: '05/12/2026' } });
+    assert.equal(escrito.linhas[0].situacao, 'ERRO');
+  });
+  test('o zero contábil é zero; o traço sozinho, não', () => {
+    const valor = { id: 'v', nome: 'Valor', tipo: 'dinheiro', casas: 2 };
+    for (const t of [' R$ -   ', 'R$ -', 'R$-']) assert.equal(converter(valor, t.trim(), null, { moeda: 'BRL' }).valor, '0', t);
+    assert.equal(converter(valor, '-', null, { moeda: 'BRL' }).erro.codigo, 'NUMERO_INVALIDO');
+    assert.equal(converter(valor, 'US$ -', null, { moeda: 'BRL' }).erro.codigo, 'MOEDA_DIFERENTE');
+    assert.equal(pistaDoNumero('R$ -'), 'tanto_faz');
+  });
+  test('vírgula dentro de um nome não divide a lista de uma coluna só', () => {
+    assert.deepEqual(celulas(csv('Produto\nSal\nUreia\nVacina, aftosa 50 ml\nMilho')).map((l) => l[0]), ['Produto', 'Sal', 'Ureia', 'Vacina, aftosa 50 ml', 'Milho']);
+    assert.equal(csv('FAZENDA BOA VISTA\nNome;Un\nSal;KG\nMilho;KG').separador, ';');
+  });
+  test('nome de arquivo sem extensão: o conteúdo decide; extensão contrária e arquivo que não é planilha, não', () => {
+    const xlsx = montarXlsx([{ nome: 'A', linhas: [['Nome'], ['Sal']] }]);
+    for (const nome of ['planilha', 'DOC-20261222-WA0003.', 'a.xlsx (1)']) { assert.equal(ler(xlsx, nome).formato, 'xlsx', nome); assert.equal(csv('Nome;Un\nSal;KG', nome).formato, 'csv', nome); }
+    assert.throws(() => csv('%PDF-1.7\n1 0 obj', 'documento'), recusa('ARQUIVO_NAO_LIDO'));
+    assert.throws(() => ler(Buffer.from([1, 2, 3, 65, 66]), 'documento'), recusa('ARQUIVO_NAO_LIDO'));
+    assert.throws(() => ler(xlsx, 'a.csv'), recusa('ARQUIVO_NAO_LIDO'));
+  });
+});
+
 describe('destinos e resposta da rota', () => {
   test('três destinos disponíveis; os preparados são só contrato', () => {
     assert.deepEqual([...portaDoImportador.destinos().keys()], ['produtos', 'parceiros', 'maquinas']);

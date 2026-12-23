@@ -3,7 +3,7 @@
  * Não grava e não consulta: as listas, o que já existe e a conferência da rota chegam prontos.
  */
 import { chaveDoTexto, cortar, pareceDeGente, semSujeira } from './celulas.js';
-import { FORMATOS_DE_DATA, FORMATOS_DE_NUMERO, converter } from './valores.js';
+import { FORMATOS_DE_DATA, FORMATOS_DE_NUMERO, converter, converterPadrao } from './valores.js';
 
 /** @typedef {import('./reconhecer.js').Campo} Campo @typedef {import('./reconhecer.js').ColunaVista} ColunaVista @typedef {import('./xlsx.js').LinhaLida} LinhaLida */
 /** @typedef {{ codigo: string, mensagem: string, campo?: string|null, coluna?: number|null }} Motivo */
@@ -17,7 +17,7 @@ import { FORMATOS_DE_DATA, FORMATOS_DE_NUMERO, converter } from './valores.js';
  */
 /**
  * @typedef {{ id: string, nome: string, campos: readonly Campo[], um_destes?: ReadonlyArray<{ campos: readonly string[], mensagem: string }>,
- *   montar: (valores: Record<string, any>, contexto: any) => { corpo: Record<string, any>, erros?: Array<{ campo?: string|null, codigo?: string, mensagem: string }>, avisos?: string[] },
+ *   montar: (valores: Record<string, any>, contexto: any, dePadrao?: ReadonlySet<string>) => { corpo: Record<string, any>, erros?: Array<{ campo?: string|null, codigo?: string, mensagem: string }>, avisos?: string[] },
  *   chaves: (corpo: Record<string, any>) => ChaveDaLinha[] }} DestinoDaConferencia
  * @typedef {{ colunas: Array<{ coluna: number, campo: string, formato?: string|null }>, padroes?: Record<string, string>, gravar_parecidas?: boolean }} Correspondencia
  */
@@ -75,7 +75,7 @@ export const conferirCorrespondencia = (pedida, { destino, colunas, contexto }) 
     const campo = campos.get(id);
     if (!campo) { problemas.push({ codigo: 'CAMPO_DESCONHECIDO', mensagem: 'este campo não existe neste cadastro', campo: id }); continue; }
     if (!texto) continue;
-    const r = converter(campo, texto, null, contexto);
+    const r = converterPadrao(campo, texto, contexto);
     if (r.erro) problemas.push({ codigo: r.erro.codigo, mensagem: `valor para todas as linhas: ${r.erro.mensagem}`, campo: id });
     padroes[id] = texto;
   }
@@ -113,12 +113,15 @@ export const conferirLinhas = ({ linhas, cabecalho, mapa, destino, contexto, exi
     if (mapa.colunas.every((m) => (l.celulas[m.coluna] ?? null) === null)) { r.situacao = 'PULADA'; r.motivos.push({ codigo: 'LINHA_VAZIA', mensagem: 'nenhuma das colunas escolhidas está preenchida' }); continue; }
     /** @type {Record<string, any>} */
     const valores = {};
+    /** @type {Set<string>} */
+    const dePadrao = new Set();
     for (const campo of usados) {
       const m = colunaDe.get(campo.id);
       const coluna = m?.coluna ?? null;
       const celula = m ? l.celulas[m.coluna] ?? null : null;
       const padrao = celula === null ? mapa.padroes?.[campo.id] : undefined;
-      const c = padrao === undefined ? converter(campo, celula, m?.formato ?? null, contexto) : converter(campo, padrao, null, contexto);
+      const c = padrao === undefined ? converter(campo, celula, m?.formato ?? null, contexto) : converterPadrao(campo, padrao, contexto);
+      if (padrao !== undefined) dePadrao.add(campo.id);
       if (c.erro) {
         r.motivos.push({ ...c.erro, mensagem: `${campo.nome}: ${c.erro.mensagem}`, campo: campo.id, coluna });
         if (c.erro.codigo === 'NAO_CADASTRADO' && typeof celula === 'string') {
@@ -134,7 +137,7 @@ export const conferirLinhas = ({ linhas, cabecalho, mapa, destino, contexto, exi
       else if (campo.obrigatorio) r.motivos.push({ codigo: 'VAZIO', mensagem: `${campo.nome}: é obrigatório e está vazio`, campo: campo.id, coluna });
     }
     if (!r.motivos.length) {
-      const { corpo, erros = [], avisos = [] } = destino.montar(valores, contexto);
+      const { corpo, erros = [], avisos = [] } = destino.montar(valores, contexto, dePadrao);
       r.avisos.push(...avisos.map((mensagem) => ({ codigo: 'AJUSTADO', mensagem })));
       const daRota = erros.length ? [] : validar(corpo);
       for (const e of [...erros, ...daRota]) {

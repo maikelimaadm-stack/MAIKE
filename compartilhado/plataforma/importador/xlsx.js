@@ -162,7 +162,8 @@ const lerAba = (xml, { textos, estilos, de1904, nome: aba, colunas, cabem, total
       const n = numeroDaPlanilha(valor);
       c = n === null ? { e: 'NUMERO' } : estilos[estilo]?.data ? dataDaPlanilha(n, de1904) : comMascara(n, estilos[estilo]);
     }
-    if (c === null && formula && !valor) c = { e: 'FORMULA' };
+    // Fórmula de texto que resultou em "" (o `=SE(A5="";"";…)` puxado para baixo) é célula vazia, e não falta de resultado.
+    if (c === null && formula && !valor && tipo !== 'str') c = { e: 'FORMULA' };
     if (c === null) return;
     if (coluna >= colunas) throw new ErroPlataforma('COLUNAS_DEMAIS', `a aba "${aba}" passa de ${colunas} colunas preenchidas (linha ${numero}); apague as que sobram`);
     gastar(c);

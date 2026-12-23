@@ -17191,3 +17191,18 @@ Sem migração.
 - **R14/R15/R16:** a mesma tela no site, no Android e no iPhone, com os componentes que já existem; servidor antigo não manda a lista de destinos, e a tela fica como antes. Sem build obrigatório.
 - **Reversão:** esvaziar a chave; o que já estava pronto continua na lista até alguém decidir ou vencer (90 dias).
 - **Testes:** `makStudioEfeitoNoEstoque`, contra PostgreSQL e pelas rotas reais; `makStudioEfeitoD775`, as telas com o serviço real do Studio.
+
+## D-PROD-776 — Revisão das quatro abas do MAK Studio: o que dava resultado errado, no servidor
+
+**Data:** 2026-12-23 · **Tipo:** servidor e regra compartilhada, sem migração e sem mudança de visual · **Base:** D-PROD-731, D-PROD-732, D-PROD-733, D-PROD-773
+
+- **Contexto:** o proprietário pediu para procurar erros no Studio. Três revisões das abas Automações, Relatórios, Indicadores e Importar planilha acharam 42; estes são os que dependem do servidor. Relatório: [`MAIKE-STUDIO-CORRECOES-D776-REPORT.md`](./MAIKE-STUDIO-CORRECOES-D776-REPORT.md).
+- **O período escolhe a data.** `periodo.campo` diz por qual data da lista ele vale (emissão no lugar do vencimento, por exemplo). Sem ele, vale a data de sempre; documento antigo não muda.
+- **Módulo criado sempre tem período, e ele é livre.** A data é a obrigatória, a primeira que houver, ou o dia em que o registro foi criado. Deixar de obrigar a data não derruba mais o relatório nem a automação já montados. Data com hora também vem como o dia da fazenda (`_dia`): é por dia que se filtra e se agrupa.
+- **Fato que desfaz** (cancelar, excluir) não aceita "só o registro do fato": a lista já não traz esse registro, e a automação nunca acharia nada. Avisar só o que aconteceu continua valendo.
+- **Mês que ainda corre compara com o mesmo trecho de antes**, como os indicadores já faziam. Vencimento é a exceção (`olha_adiante`): o mês inteiro já está escrito.
+- **A simulação avisa** quando a regra roda de manhã e olha só "hoje".
+- **Opção gravada em código sai com o nome dela** no arquivo, no aviso e no resumo (`A pagar`, não `PAGAR`). O nome é um só, igual ao da tela, e um teste confere.
+- **Planilhas de verdade:** fórmula de texto vazia, "R$ -", arquivo sem extensão, separador que só aparece no meio do texto, medidor vazio com valor igual para todas e valor padrão ambíguo deixam de reprovar linhas boas.
+- **Reversão:** reverter o commit. Relatório ou regra que já use `periodo.campo` pede para escolher o período de novo.
+- **Testes:** `plataformaAutomacoes`, `plataformaRelatorios`, `plataformaImportador`, `makStudioFontes`, contra PostgreSQL.

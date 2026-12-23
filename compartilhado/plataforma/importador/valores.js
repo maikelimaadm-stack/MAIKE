@@ -40,6 +40,9 @@ const partesDoNumero = (t) => {
   let corpo = t.trim().replace(/\s+/g, ' ').replace(/−/g, '-');
   if (corpo.length > ESCRITA_MAXIMA) return { corpo: '', simbolo: null, negativo: false };
   let negativo = false;
+  // O zero do formato contábil: "R$ -".
+  const zero = /^([^\d.,\s-]{1,3}[.$]?) ?-$/u.exec(corpo);
+  if (zero) return { corpo: '0', simbolo: zero[1].toLowerCase(), negativo: false };
   const parenteses = /^\((.*)\)$/.exec(corpo);
   if (parenteses) { negativo = true; corpo = parenteses[1].trim(); }
   if (corpo.startsWith('-')) { negativo = !negativo; corpo = corpo.slice(1).trim(); }
@@ -235,6 +238,17 @@ const conferirDia = (campo, dia, curto, contexto) => {
   if (!campo.ate_hoje) return { valor: dia };
   if (contexto.ultimo_dia && dia > contexto.ultimo_dia) return erro('DATA_NO_FUTURO', curto ? 'o ano com dois algarismos cairia depois de hoje; escreva o ano com quatro' : 'a data é depois de hoje');
   return { valor: dia, ...(curto ? { aviso: `o ano com dois algarismos foi lido como ${dia.slice(0, 4)}` } : {}) };
+};
+
+/** Como se lê o que a pessoa digitou para todas as linhas, quando sozinho ele teria duas leituras: a escrita do sistema. */
+const ESCRITA_DO_SISTEMA = Object.freeze({ data: 'dma', inteiro: 'virgula', decimal: 'virgula', dinheiro: 'virgula' });
+/**
+ * O valor igual para todas as linhas. Não há coluna que prove a escrita, nem o que escolher: "05/12" é cinco de dezembro.
+ * @param {CampoDoDestino} campo @param {string} texto @param {ContextoDaConversao} contexto @returns {Convertido}
+ */
+export const converterPadrao = (campo, texto, contexto) => {
+  const r = converter(campo, texto, null, contexto);
+  return r.erro?.codigo === 'FORMATO_AMBIGUO' ? converter(campo, texto, ESCRITA_DO_SISTEMA[/** @type {keyof typeof ESCRITA_DO_SISTEMA} */ (campo.tipo)], contexto) : r;
 };
 
 /**

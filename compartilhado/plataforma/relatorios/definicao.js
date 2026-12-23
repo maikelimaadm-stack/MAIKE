@@ -194,7 +194,7 @@ export const conferirRelatorio = (doc, { existe }) => {
   else if (typeof doc.fonte !== 'string') barra('formato', 'fonte', 'a lista de dados é um código');
   else if (!fonte) falta('dados_desconhecidos', 'fonte', `estes dados não existem ou você não pode ver: ${doc.fonte}`);
   conferirLeitura({ periodo: doc.periodo ?? undefined, recorte: doc.recorte ?? undefined }, { fonte }, { barra, falta });
-  if (fonte?.natureza === 'fato' && !doc.periodo && !limitaData(doc.se, String(fonte.data))) falta('periodo', 'periodo', `"${fonte.nome}" precisa de um período`);
+  if (fonte?.natureza === 'fato' && !fonte.periodo_livre && !doc.periodo && !limitaData(doc.se, String(fonte.data))) falta('periodo', 'periodo', `"${fonte.nome}" precisa de um período`);
   if (doc.comparar !== null && doc.comparar !== undefined) {
     if (!TIPOS_COMPARACAO.includes(doc.comparar)) barra('formato', 'comparar', `comparar com: ${TIPOS_COMPARACAO.join(' ou ')}`);
     else if (!doc.periodo) falta('periodo', 'comparar', 'comparar pede um período');

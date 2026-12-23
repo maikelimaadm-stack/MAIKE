@@ -306,6 +306,10 @@ describe('gravar nunca duplica', () => {
     await ok(gravar(x.importacao.id, importacao.simulacao.digest));
     const de_novo = await ateSimular(texto);
     assert.match(de_novo.importacao.avisos[0], /já foi importado/);
+    // Gravado às 23h30 de Cuiabá, já é o dia seguinte em Londres: o aviso diz o dia da fazenda.
+    await prisma().empresa.updateMany({ data: { fuso_horario: 'America/Cuiaba' } });
+    await prisma().importacao.updateMany({ where: { id: x.importacao.id }, data: { confirmado_em: new Date('2027-06-11T03:30:00Z') } });
+    assert.match((await enviar(texto)).importacao.avisos.join(), /já foi importado em 10\/06\/2027/);
     assert.deepEqual(de_novo.importacao.simulacao.por_situacao, { DUPLICADA: 1 });
   });
 

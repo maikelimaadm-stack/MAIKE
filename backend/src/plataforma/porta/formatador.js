@@ -5,6 +5,7 @@
 import { LOCALES, casasDaMoeda, localeSuportado } from '../../modules/financeiro/financeiroCatalogo.js';
 import { normalizarFusoIana } from '../../modules/rebanhoLedger/rebanhoLedgerTempo.js';
 import { ehNumerico, lerGrandeza, unidadeEscrita } from '../../../../compartilhado/plataforma/index.js';
+import { nomeDaOpcao } from '../../../../compartilhado/plataforma/opcoes.js';
 import { unidadeDoValor } from '../automacoes/situacoes.js';
 
 const CASAS_NO_TEXTO = 2;
@@ -26,6 +27,7 @@ export const criarFormatador = ({ locale, moeda, fuso }) => {
     }
     if (campo.tipo === 'data') return dia.format(new Date(`${valor}T00:00:00Z`));
     if (campo.tipo === 'instante') return instante.format(new Date(valor));
+    if (campo.tipo === 'opcao') return nomeDaOpcao(valor);
     if (campo.tipo === 'booleano') return valor ? 'sim' : 'não';
     return String(valor);
   };

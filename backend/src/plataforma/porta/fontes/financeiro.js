@@ -4,7 +4,7 @@ const DIRECOES = Object.freeze(['PAGAR', 'RECEBER']);
 
 export const FONTES_FINANCEIRO = [
   {
-    id: 'financeiro.titulos', modulo: 'financeiro', nome: 'Contas a pagar e a receber', versao: 1, natureza: 'fato', data: 'vencimento',
+    id: 'financeiro.titulos', modulo: 'financeiro', nome: 'Contas a pagar e a receber', versao: 1, natureza: 'fato', data: 'vencimento', olha_adiante: true,
     descricao: 'Parcelas dos lançamentos confirmados, pelo vencimento. Rascunho, cancelado e excluído não entram.',
     modelo: 'TituloFinanceiro', exige: VER,
     filtro_base: { status: { in: ['ABERTO', 'PARCIAL', 'QUITADO'] }, operacao: { is: { status: 'CONFIRMADO', excluido_em: null, retificado_em: null } } },

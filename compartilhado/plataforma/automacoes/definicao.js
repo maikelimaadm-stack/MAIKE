@@ -36,8 +36,8 @@ const MARCA = /\{([a-z][a-z0-9_]*)\}/g;
 
 /**
  * @typedef {{ id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, opcoes?: readonly string[], unidade_de?: string, cadastro?: string|null, interno?: boolean, calculado?: boolean }} CampoVisto
- * @typedef {{ nome: string, modulo: string, natureza: string, data?: string|null, registro?: string|null, chave?: readonly string[]|null, campos: readonly CampoVisto[] }} FonteVista
- * @typedef {{ nome: string, modulo: string, registro: string }} FatoVisto
+ * @typedef {{ nome: string, modulo: string, natureza: string, data?: string|null, datas?: readonly string[], periodo_livre?: boolean, olha_adiante?: boolean, registro?: string|null, chave?: readonly string[]|null, campos: readonly CampoVisto[] }} FonteVista
+ * @typedef {{ nome: string, modulo: string, registro: string, desfaz?: boolean }} FatoVisto
  * @typedef {{ nome: string, modulo: string, tipo: string, casas?: number, grandeza?: any, com_periodo: boolean, recortes: readonly string[] }} IndicadorVisto
  * @typedef {{ nome: string, modulo: string, campos?: Record<string, { obrigatorio?: boolean }>|null }} OperacaoVista
  * @typedef {{ fontes: Record<string, FonteVista>, fatos: Record<string, FatoVisto>, indicadores: Record<string, IndicadorVisto>, operacoes: Record<string, OperacaoVista>, pessoas?: readonly string[]|null }} OQueExiste
@@ -161,9 +161,13 @@ export const conferirAutomacao = (doc, { existe }) => {
     if (olhar.so_do_fato !== undefined && typeof olhar.so_do_fato !== 'boolean') barra('formato', 'olhar.so_do_fato', 'verdadeiro ou falso');
     if (olhar.so_do_fato === true) {
       if (quando?.tipo !== 'fato') falta('so_do_fato', 'olhar.so_do_fato', 'olhar só o registro do fato pede um gatilho de fato');
-      else if (fonte) for (const t of Array.isArray(quando.fatos) ? quando.fatos : []) { const f = doMapa(existe.fatos, t); if (f && f.registro !== fonte.registro) falta('so_do_fato', 'olhar.so_do_fato', `"${f.nome}" não é um registro de "${fonte.nome}"`); }
+      else if (fonte) for (const t of Array.isArray(quando.fatos) ? quando.fatos : []) { 
+        const f = doMapa(existe.fatos, t);
+        if (f && f.registro !== fonte.registro) falta('so_do_fato', 'olhar.so_do_fato', `"${f.nome}" não é um registro de "${fonte.nome}"`);
+        else if (f?.desfaz) falta('so_do_fato', 'olhar.so_do_fato', `o registro sai de "${fonte.nome}" quando isto acontece: avise só o que aconteceu`);
+      }
     }
-    if (fonte?.natureza === 'fato' && olhar.so_do_fato !== true && olhar.periodo === undefined && !limitaData(doc.se, String(fonte.data))) falta('periodo', 'olhar.periodo', `"${fonte.nome}" precisa de um período, ou de uma condição sobre a data`);
+    if (fonte?.natureza === 'fato' && !fonte.periodo_livre && olhar.so_do_fato !== true && olhar.periodo === undefined && !limitaData(doc.se, String(fonte.data))) falta('periodo', 'olhar.periodo', `"${fonte.nome}" precisa de um período, ou de uma condição sobre a data`);
     const g = olhar.agrupar;
     if (g !== undefined && (!ehObjeto(g) || !Array.isArray(g.campos) || g.campos.length > lim.grupos || !Array.isArray(g.contas) || g.contas.length > lim.contas)) barra('formato', 'olhar.agrupar', `até ${lim.grupos} campos e ${lim.contas} contas`);
     else if (g && fonte) {
@@ -198,7 +202,7 @@ export const conferirAutomacao = (doc, { existe }) => {
   if (doc.se !== null && doc.se !== undefined) {
     if (!ehObjeto(doc.se)) barra('formato', 'se', 'condição inválida');
     else if (conhecidos) for (const e of validarCondicao(doc.se, { campos: camposDoMotor(campos) }).erros) falta(e.codigo.toLowerCase(), e.caminho ? `se.${e.caminho}` : 'se', e.mensagem);
-  } else if (olhar && olhar.so_do_fato !== true && !(fonte && fonte.natureza !== 'cadastro' && olhar.periodo)) falta('falta', 'se', 'diga a condição: sem ela, avisaria de tudo');
+  } else if (olhar && olhar.so_do_fato !== true && !(fonte && olhar.periodo)) falta('falta', 'se', 'diga a condição: sem ela, avisaria de tudo');
 
   // ENTÃO
   const marcas = (/** @type {any} */ t, /** @type {string} */ caminho) => { if (conhecidos) for (const m of marcasDoTexto(t)) if (!campos.some((c) => c.id === m)) falta('campo_desconhecido', caminho, `o texto cita um campo que não existe: {${m}}`); };

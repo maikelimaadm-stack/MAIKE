@@ -70,10 +70,15 @@ export const DESTINO_MAQUINAS = Object.freeze({
   /** @param {any} db @param {import('./comum.js').Onde} onde @param {string[]} recibos */
   gravados: (db, onde, recibos) => osQueExistem(db.bemPatrimonial, onde, recibos),
   chaves,
-  /** @param {Record<string, any>} v @param {{ hoje: string }} contexto */
-  montar: (v, contexto) => {
-    const { tipo, medidor, leitura_inicial: leitura, data_leitura: quando, ...resto } = v;
+  /** @param {Record<string, any>} v @param {{ hoje: string }} contexto @param {ReadonlySet<string>} [dePadrao] os que vieram de "igual para todas as linhas" */
+  montar: (v, contexto, dePadrao = new Set()) => {
+    const { tipo, medidor: medidorDito, leitura_inicial: leitura, data_leitura: quandoDito, ...resto } = v;
     const natureza = tipo.natureza;
+    // "Horímetro" e a data ditos para todas valem para quem tem leitura; a linha sem leitura segue sem medidor.
+    const semLeitura = leitura === undefined && (!medidorDito || dePadrao.has('medidor')) && (!quandoDito || dePadrao.has('data_leitura'));
+    const regra = regraDoMedidor(natureza);
+    const medidor = semLeitura && (medidorDito !== 'SEM_MEDIDOR' || regra === MEDIDOR_PROIBIDO) ? undefined : medidorDito;
+    const quando = semLeitura ? undefined : quandoDito;
     const naoVale = (/** @type {string} */ campo) => ({ campo, mensagem: `não se aplica a "${ROTULO_NATUREZA[/** @type {keyof typeof ROTULO_NATUREZA} */ (natureza)] ?? natureza}"` });
     /** @type {Array<{ campo: string|null, mensagem: string }>} */
     const erros = Object.keys(resto).filter((c) => !campoAplicavel(natureza, c)).map(naoVale);
@@ -84,7 +89,6 @@ export const DESTINO_MAQUINAS = Object.freeze({
     const aquisicao = Object.fromEntries(DA_AQUISICAO.filter((c) => resto[c] !== undefined).map((c) => [c, resto[c]]));
     if (Object.keys(aquisicao).length) corpo.aquisicao = aquisicao;
 
-    const regra = regraDoMedidor(natureza);
     if (medidor || leitura !== undefined || quando) {
       if (regra === MEDIDOR_PROIBIDO) erros.push(naoVale(medidor ? 'medidor' : 'leitura_inicial'));
       else if (!medidor) erros.push({ campo: 'medidor', mensagem: 'há leitura, mas falta dizer se é horímetro ou odômetro' });

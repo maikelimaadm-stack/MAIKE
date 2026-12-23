@@ -19,7 +19,9 @@
  * `chave` diz que campos juntos identificam uma linha (sem ela, a automação só usa a fonte agrupada).
  *
  * As dos módulos criados no MAK Studio não passam por aqui: nascem por pessoa, já sem o que ela não vê, e no lugar de `exige`
- * trazem `exportavel` (D-PROD-773).
+ * trazem `exportavel` (D-PROD-773) e `periodo_livre`: têm data, mas aceitam ficar sem período.
+ *
+ * `olha_adiante`: a data do fato costuma estar no futuro (o vencimento), então "este mês" vale até o último dia dele.
  *
  * `unidade_de`: o valor está na unidade que OUTRO campo da linha diz (a quantidade do movimento está em kg ou em L,
  * conforme o produto; o valor está na moeda do título). O motor recusa somar linhas de unidades diferentes.
@@ -46,11 +48,11 @@ const PROIBIDOS = /(^|_)(cpf|cnpj|rg|senha|token|telefone|email|endereco|data_na
  *   caminho?: string, senao?: string, busca?: { modelo: string, por: string, caminho: string }, conta?: any,
  *   converte?: { valores: Record<string, string>, outros: string }, exige?: Exigencia[], descricao?: string,
  * }} CampoDaFonte
- * @typedef {{ tx: any, clienteId: string, empresaId: string, periodo: import('../../../../compartilhado/plataforma/periodos.js').Periodo|null, recorte: Record<string, string>, hoje: string, limite: number }} PedidoDeLeitura
+ * @typedef {{ tx: any, clienteId: string, empresaId: string, periodo: (import('../../../../compartilhado/plataforma/periodos.js').Periodo & { campo?: string })|null, recorte: Record<string, string>, hoje: string, limite: number }} PedidoDeLeitura
  * @typedef {{
  *   id: string, modulo: string, nome: string, descricao: string, versao: number, natureza: string, modelo?: string,
  *   ler?: (pedido: PedidoDeLeitura) => Promise<Array<Record<string, any>>>, chave?: string[],
- *   exige: Exigencia[], exportavel?: boolean, filtro_base?: Record<string, any>, data?: string, campos: CampoDaFonte[],
+ *   exige: Exigencia[], exportavel?: boolean, filtro_base?: Record<string, any>, data?: string, periodo_livre?: boolean, olha_adiante?: boolean, campos: CampoDaFonte[],
  * }} Fonte
  * @typedef {Map<string, { fields: ReadonlyArray<any> }>} Modelos  metadados do banco, por nome do modelo
  * @typedef {{ telas: Record<string, any>, acoes: readonly string[], modelos: Modelos, cadastros: readonly string[] }} Referencias
@@ -144,6 +146,7 @@ export const problemasDaFonte = (f, { telas, acoes, modelos, cadastros }) => {
   }
   if (f?.natureza === 'fato' && campos.get(f.data)?.tipo !== 'data') erro('fato sem o campo de data do período');
   if (f?.natureza === 'fato' && !calculada && !campos.get(f.data)?.caminho) erro('o campo do período deve ser coluna do banco');
-  if (f?.natureza !== 'fato' && f?.data) erro('só fato tem campo de período');
+  if (f?.natureza !== 'fato' && f?.data && !f.periodo_livre) erro('só fato tem campo de período');
+  if (f?.olha_adiante && f.natureza !== 'fato') erro('olha_adiante: só em fato');
   return p;
 };

@@ -48,7 +48,7 @@ export const criarGravacao = (porta, importador) => {
   const PORQUES = Object.freeze({
     ja_gravando: ['JA_GRAVANDO', 'esta importação já está gravando em outra chamada; espere e continue'],
     outra_gravando: ['OUTRA_GRAVANDO', 'há outra importação gravando neste cadastro; espere ela terminar'],
-    mudou: ['SIMULACAO_ANTIGA', 'a importação mudou depois desta simulação, ou já terminou; confira a simulação atual e confirme de novo'],
+    mudou: ['SIMULACAO_ANTIGA', 'a importação mudou depois desta conferência, ou já terminou; confira de novo antes de gravar'],
   });
 
   /**
@@ -58,14 +58,14 @@ export const criarGravacao = (porta, importador) => {
   return async (contexto, pessoa, empresaId, id, { simulacao, limite = LINHAS_POR_CHAMADA, escreverRota, agora = Date.now }) => {
     const { i, d } = await importador.abrir(pessoa, empresaId, id);
     importador.exigirNoPrazo(i);
-    if (['LIDA', 'MAPEADA'].includes(i.situacao)) throw recusa('FALTA_SIMULAR', 'simule antes de gravar', null, conflito);
+    if (['LIDA', 'MAPEADA'].includes(i.situacao)) throw recusa('FALTA_SIMULAR', 'confira a planilha antes de gravar', null, conflito);
     // Repetir depois do fim (a última resposta se perdeu) só conta o que houve.
     if (i.situacao === 'CONCLUIDA' && i.simulacao_digest === simulacao) return { gravadas: 0, recusadas: 0, repetidas: 0, terminou: true, parou: null, esperar_s: null, importacao: await importador.publica(i) };
     if (i.situacao === 'SIMULADA' && !i.simulacao?.por_situacao?.PRONTA) throw recusa('NADA_PARA_GRAVAR', 'nenhuma linha está pronta para gravar; veja os motivos e corrija a planilha', null, conflito);
     if (i.situacao === 'SIMULADA' && i.simulacao_digest === simulacao) {
-      if (Date.now() - i.simulada_em.getTime() > SIMULACAO_VALE_MS) throw recusa('SIMULACAO_VENCIDA', 'esta simulação tem mais de um dia; simule de novo antes de gravar', null, conflito);
+      if (Date.now() - i.simulada_em.getTime() > SIMULACAO_VALE_MS) throw recusa('SIMULACAO_VENCIDA', 'esta conferência tem mais de um dia; confira de novo antes de gravar', null, conflito);
       const todas = await base.banco.linhas(i, { situacoes: ['PRONTA'], limite: LIMITES.linhas });
-      if ((await importador.reconferir(contexto, pessoa, empresaId, i, d, todas)).size) throw recusa('CADASTRO_MUDOU', 'uma lista usada por esta planilha (como categoria, unidade ou tipo) mudou depois da simulação; simule de novo', null, conflito);
+      if ((await importador.reconferir(contexto, pessoa, empresaId, i, d, todas)).size) throw recusa('CADASTRO_MUDOU', 'uma lista usada por esta planilha (como categoria, unidade ou tipo) mudou depois da conferência; confira de novo', null, conflito);
     }
     const r = await base.banco.pegarVez(contexto, i, simulacao);
     if (!r.vez) { const [motivo, texto] = PORQUES[/** @type {keyof typeof PORQUES} */ (r.motivo)]; throw recusa(motivo, texto, null, conflito); }
@@ -87,7 +87,7 @@ export const criarGravacao = (porta, importador) => {
         const mudou = mudaram.get(l.id);
         if (mudou) {
           const [m] = mudou;
-          await base.banco.marcarLinha(r.vez, l.id, { situacao: 'RECUSADA', motivos: [{ codigo: 'CADASTRO_MUDOU', mensagem: `o cadastro mudou depois da simulação${m ? ` (${m.mensagem})` : ''}; importe esta linha de novo`, campo: m?.campo ?? null, coluna: m?.coluna ?? null }] });
+          await base.banco.marcarLinha(r.vez, l.id, { situacao: 'RECUSADA', motivos: [{ codigo: 'CADASTRO_MUDOU', mensagem: `o cadastro mudou depois da conferência${m ? ` (${m.mensagem})` : ''}; importe esta linha de novo`, campo: m?.campo ?? null, coluna: m?.coluna ?? null }] });
           feitas.recusadas += 1;
           continue;
         }

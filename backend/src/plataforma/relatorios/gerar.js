@@ -59,8 +59,10 @@ export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajus
 
   const lido = await porta.emLeitura(pessoa, empresaId, async (/** @type {any} */ f) => {
     const periodo = doc.periodo ? porta.periodo(doc.periodo, f.hoje) : null;
-    const comparacao = periodo && doc.comparar ? periodoDeComparacao(periodo, doc.comparar) : null;
-    const ler = (/** @type {any} */ per) => lerFonte(fonte, { tx: f.tx, clienteId: pessoa.clienteId, empresaId: f.empresaId, hoje: f.hoje, campos, periodo: per, recorte: doc.recorte ?? {}, condicao: doc.se ?? null });
+    // Período que ainda não acabou compara com o mesmo trecho de antes, como os indicadores; vencimento, não: o mês inteiro já está escrito.
+    const jaPassou = periodo && !fonte.olha_adiante && periodo.de <= f.hoje && periodo.ate > f.hoje ? { de: periodo.de, ate: f.hoje } : periodo;
+    const comparacao = jaPassou && doc.comparar ? periodoDeComparacao(jaPassou, doc.comparar) : null;
+    const ler = (/** @type {any} */ per) => lerFonte(fonte, { tx: f.tx, clienteId: pessoa.clienteId, empresaId: f.empresaId, hoje: f.hoje, campos, periodo: per && { ...per, ...(doc.periodo.campo ? { campo: doc.periodo.campo } : {}) }, recorte: doc.recorte ?? {}, condicao: doc.se ?? null });
     const linhas = await ler(periodo);
     const anteriores = comparacao ? await ler(comparacao) : null;
     const oficiais = doc.indicadores.length ? (await calcularIndicadores({
