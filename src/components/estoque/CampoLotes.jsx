@@ -2,7 +2,7 @@ import React, { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { listarLotesDisponiveis } from "@/services/estoqueConsultaService";
 import { Lock } from "lucide-react";
-import { erroDaEscolha, sugestaoFefo, textoDaQuantidadeDoLote, usaLoteVencidoNaEscolha } from "@/lib/estoqueLotesRegras";
+import { erroDaEscolha, fatiasMantidas, sugestaoFefo, textoDaQuantidadeDoLote, usaLoteVencidoNaEscolha } from "@/lib/estoqueLotesRegras";
 import { API_ERROR_CODES, getApiErrorMessage, isApiError } from "@/apis/_core/ApiError";
 import "@/styles/lancar-atividade.css";
 import { LinhaItem, Resumo, Nota } from "@/components/lotes/LancLotePadrao";
@@ -19,10 +19,12 @@ const fmt = (/** @type {unknown} */ v) => {
 
 /**
  * Soma ao saldo de cada lote o que a saída gravada já baixou dele (edição: o servidor estorna antes de baixar de novo).
- * Lote que a linha esgotou (fora da lista) volta com o que ela usou, sem fabricante nem validade conhecidos.
- * @param {any[]} lotes @param {Array<{ lote_id?: string, quantidade?: string }>|null|undefined} devolvidos
+ * Lote que a linha esgotou (fora da lista) volta com o que ela usou, com o fabricante e a validade quando a fatia os diz
+ * (e então entra na ordem do vencimento). @param {any[]} lotes
+ * @param {Array<{ lote_id?: string, quantidade?: string|number, lote_fabricante?: string|null, data_validade?: string|null }>|null|undefined} devolvidos
+ * @param {string|null} [hoje] AAAA-MM-DD, para dizer se o que voltou está vencido
  */
-export const comDevolvidos = (lotes, devolvidos) => {
+export const comDevolvidos = (lotes, devolvidos, hoje = null) => {
   if (!Array.isArray(devolvidos) || !devolvidos.length) return lotes;
   const porId = new Map();
   for (const f of devolvidos) {
@@ -35,7 +37,14 @@ export const comDevolvidos = (lotes, devolvidos) => {
   const q4 = (/** @type {number} */ n) => (Math.round(n * 10000) / 10000).toFixed(4);
   const somados = lotes.map((l) => (porId.has(String(l.id)) ? { ...l, quantidade_disponivel: q4(Number(l.quantidade_disponivel) + porId.get(String(l.id))) } : l));
   const faltam = [...porId.entries()].filter(([id]) => !lotes.some((l) => String(l.id) === id));
-  return [...somados, ...faltam.map(([id, q]) => ({ id, lote_fabricante: null, data_validade: null, quantidade_disponivel: q4(q), vencido: false, _daLinha: true }))];
+  const voltaram = faltam.map(([id, q]) => {
+    const f = devolvidos.find((d) => String(d?.lote_id ?? "") === id);
+    const validade = f?.data_validade ?? null;
+    return { id, lote_fabricante: f?.lote_fabricante ?? null, data_validade: validade, quantidade_disponivel: q4(q), vencido: Boolean(validade && hoje && validade < hoje), _daLinha: true };
+  });
+  if (!voltaram.some((l) => l.data_validade)) return [...somados, ...voltaram];
+  const fim = (/** @type {any} */ l) => l.data_validade ?? "9999-12-31";
+  return [...somados, ...voltaram].sort((a, b) => (fim(a) < fim(b) ? -1 : fim(a) > fim(b) ? 1 : 0));
 };
 
 /** Tamanho máximo da frase do servidor mostrada no aviso (uma linha, sem marcação). */
@@ -45,11 +54,12 @@ const MAX_FRASE_SERVIDOR = 200;
  * O aviso de quando a lista dos lotes não veio, pelo tipo do erro: sem internet (sem resposta, ou o aparelho sem rede)
  * ou recusa/erro do servidor — com a frase do servidor quando ela serve para a tela (uma linha, curta, sem marcação),
  * senão a mensagem do catálogo do app. Nos dois casos o envio sai do lote que vence primeiro (o servidor confere).
- * @param {unknown} erro @param {boolean} [online]
+ * `mantem`: a saída editada, que sem a lista fica nos lotes que já tinha.
+ * @param {unknown} erro @param {boolean} [online] @param {boolean} [mantem]
  * @returns {{ tipo: "sem-internet" | "servidor", texto: string }}
  */
-export const avisoSemLista = (erro, online = typeof navigator === "undefined" || navigator.onLine !== false) => {
-  const fim = t("livestock.aoSalvarSaiDoLoteQueVence", "Ao salvar, sai do lote que vence primeiro.");
+export const avisoSemLista = (erro, online = typeof navigator === "undefined" || navigator.onLine !== false, mantem = false) => {
+  const fim = mantem ? t("livestock.aoSalvarFicaNosLotesDestaSaida", "Ao salvar, fica nos lotes desta saída.") : t("livestock.aoSalvarSaiDoLoteQueVence", "Ao salvar, sai do lote que vence primeiro.");
   const e = /** @type {any} */ (erro);
   const semRede = !online || !erro || e?.code === API_ERROR_CODES.PROVIDER_UNAVAILABLE || (!isApiError(erro) && e instanceof TypeError);
   if (semRede) return { tipo: "sem-internet", texto: t("livestock.semAListaDosLotesAgoraSem", "Sem a lista dos lotes agora (sem internet). {{fim}}", { fim }) };
@@ -72,12 +82,11 @@ export const avisoSemLista = (erro, online = typeof navigator === "undefined" ||
  *   empresaId: string|null|undefined, produto: any, localId: string|null|undefined, quantidade: number,
  *   lotes: Array<{ id: string, quantidade: string }>|null|undefined, confirmaVencido?: boolean,
  *   loteVencido?: boolean, erroLote?: string, onMudar: (patch: Record<string, unknown>) => void,
- *   testId: string, className?: string, desabilitado?: boolean, mantidos?: string|null,
- *   devolvidos?: Array<{ lote_id?: string, quantidade?: string }>|null,
+ *   testId: string, className?: string, desabilitado?: boolean, mantidos?: import("@/lib/estoqueLotesRegras").FatiaGravada[]|null,
+ *   devolvidos?: Array<{ lote_id?: string, quantidade?: string|number, lote_fabricante?: string|null, data_validade?: string|null }>|null,
  * }} props
- * `mantidos` (edição de uma saída gravada): sem escolha manual, a saída continua nos lotes gravados — o texto aparece no
- * lugar da sugestão, e não há aviso de vencido nem erro de soma (o servidor reaproveita as fatias). "Escolher lotes"
- * continua disponível.
+ * `mantidos` (edição de uma saída gravada): os lotes de onde a linha saiu. Sem escolha manual, a saída continua neles
+ * (`fatiasMantidas`, a regra do servidor) e eles aparecem no lugar da sugestão. "Escolher lotes" parte deles.
  * `devolvidos` (edição, mesmo produto e local): as fatias que a própria saída gravada já baixou (`[{ lote_id,
  * quantidade }]`). O servidor estorna a saída antes de baixar de novo, então essas quantidades voltam ao saldo de cada
  * lote para conferir e escolher (um lote que a linha esgotou volta à lista).
@@ -95,13 +104,13 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
     enabled: ativo,
     staleTime: 15_000,
   });
-  const lotes = comDevolvidos(/** @type {any[]} */ (data?.lotes ?? []), devolvidos);
+  const lotes = comDevolvidos(/** @type {any[]} */ (data?.lotes ?? []), devolvidos, data?.hoje ?? null);
   // Sem a lista (consulta parada sem internet, ou com erro): nada a conferir aqui; o servidor aplica o FEFO no envio.
   const semLista = ativo && !isLoading && data === undefined;
   const total = Number.isFinite(Number(quantidade)) ? Number(quantidade) : 0;
-  const mantem = Boolean(mantidos) && !Array.isArray(escolha);
+  const mantem = Boolean(mantidos?.length) && !Array.isArray(escolha);
   const vencidoAgora = ativo && !mantem && !semLista && usaLoteVencidoNaEscolha(escolha, total, lotes);
-  const erroAgora = ativo && !mantem && !isLoading && !semLista ? erroDaEscolha(escolha, total, lotes) : "";
+  const erroAgora = ativo && !isLoading && !semLista ? erroDaEscolha(escolha, total, lotes) : "";
   // A validação de quem usa é pura: o campo devolve o que só ele sabe (vencido, erro dos lotes).
   useEffect(() => {
     if (!produto?.controla_lote) return;
@@ -116,7 +125,7 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
   // D-PROD-550: a unidade de estoque do cadastro (UN, SC, LT…), não só L ou kg.
   const unidade = !data?.unidade || data.unidade === "KG" ? "kg" : String(data.unidade);
   const manual = Array.isArray(escolha);
-  const sugestao = sugestaoFefo(lotes, total);
+  const fatias = mantem ? fatiasMantidas(/** @type {any[]} */ (mantidos), total, lotes) : sugestaoFefo(lotes, total).fatias;
   const erro = mantem || semLista ? "" : erroDaEscolha(escolha, total, lotes);
   const nome = (/** @type {any} */ l) => l?.lote_fabricante ?? (l?._daLinha ? t("livestock.loteJaUsadoNestaLinha", "Lote já usado nesta linha") : t("livestock.semLote", "Sem lote"));
   const qtdManual = (/** @type {string} */ id) => escolha?.find((f) => f.id === id)?.quantidade ?? "";
@@ -135,7 +144,7 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
           type="button"
           className="mk-ati__link"
           disabled={desabilitado || (semLista && !manual)}
-          onClick={() => onMudar({ lotes: manual ? null : sugestao.fatias.map((f) => ({ id: f.id, quantidade: decimalNoCampo(f.quantidade) })), confirmaVencido: false })}
+          onClick={() => onMudar({ lotes: manual ? null : fatias.map((f) => ({ id: f.id, quantidade: decimalNoCampo(f.quantidade) })), confirmaVencido: false })}
           data-testid={`${testId}-alternar`}
         >
           {manual ? t("livestock.voltarParaAutomatico", "Voltar para automático") : t("livestock.escolherLotes", "Escolher lotes")}
@@ -144,21 +153,18 @@ export default function CampoLotes({ empresaId, produto, localId, quantidade, lo
       {isLoading ? <Nota>{t("livestock.lendoOsLotes", "Lendo os lotes…")}</Nota> : null}
       {semLista ? (
         <>
-          <Nota data-testid={`${testId}-sem-lista`} data-tipo={avisoSemLista(error).tipo}>{avisoSemLista(error).texto}</Nota>
+          <Nota data-testid={`${testId}-sem-lista`} data-tipo={avisoSemLista(error, undefined, mantem).tipo}>{avisoSemLista(error, undefined, mantem).texto}</Nota>
           <button type="button" className="mk-ati__link" disabled={isFetching} onClick={() => { refetch(); }} data-testid={`${testId}-tentar-de-novo`}>
             {isFetching ? t("livestock.lendoOsLotes", "Lendo os lotes…") : t("livestock.tentarDeNovo", "Tentar de novo")}
           </button>
         </>
       ) : null}
       {!isLoading && !semLista && !lotes.length ? <Nota alerta data-testid={`${testId}-vazio`}>{t("livestock.nenhumLoteComSaldoNesteDeposito", "Nenhum lote com saldo neste depósito.")}</Nota> : null}
-      {mantem ? (
-        <Nota testId={`${testId}-mantidos`}>{mantidos}</Nota>
-      ) : null}
-      {!manual && !mantem && lotes.length ? (
-        sugestao.fatias.length ? (
-          <div className="mk-ati__auto" data-testid={`${testId}-sugestao`}>
-            <span className="mk-ati__auto-tit">{t("livestock.automaticoPeloVencimento", "Automático pelo vencimento")}</span>
-            {sugestao.fatias.map((f) => {
+      {!manual && lotes.length ? (
+        fatias.length ? (
+          <div className="mk-ati__auto" data-testid={`${testId}-${mantem ? "mantidos" : "sugestao"}`}>
+            <span className="mk-ati__auto-tit">{mantem ? t("livestock.osLotesDestaSaida", "Os lotes desta saída") : t("livestock.automaticoPeloVencimento", "Automático pelo vencimento")}</span>
+            {fatias.map((f) => {
               const l = lotes.find((x) => x.id === f.id);
               return (
                 <span key={f.id} className="mk-ati__auto-lin">

@@ -134,6 +134,7 @@ const MOV_AJUSTE = {
 /** Backend falso: o do Estoque + as rotas das Entradas, das Saídas, dos Ajustes, dos motivos e da transferência (estado em memória). */
 const criarRoteador = () => {
   const estado = {
+    transferencia: MOV_TRANSF, lotes: /** @type {any[]|null} */ (null),
     ajustes: [AJUSTE], falhaDoAjuste: /** @type {null|{status:number, body:any}} */ (null), falhaDaExclusaoAjuste: /** @type {null|{status:number, body:any}} */ (null),
     entradas: [ENTRADA], motivos: [...MOTIVOS], falhaDoPost: /** @type {null|{status:number, body:any}} */ (null),
     saidas: [SAIDA], motivosSaida: MOTIVOS_SAIDA.map((m) => ({ ...m })), falhaDaSaida: /** @type {null|{status:number, body:any}} */ (null),
@@ -144,6 +145,8 @@ const criarRoteador = () => {
   const opcoes = (itens) => ({ status: 200, body: { itens, has_more: false, next_cursor: null } });
   const rotear = async (req) => {
     const { method, path, query, body } = req;
+    // Os lotes com saldo no depósito (só nos testes de edição com lote).
+    if (path === '/estoque/lotes-disponiveis' && estado.lotes) return { status: 200, body: { produto_id: 'p-ureia', unidade: 'KG', controla_lote: true, controla_validade: false, hoje: '2026-11-20', lotes: estado.lotes } };
     if (path === '/estoque/motivos-entrada' && method === 'GET') {
       const ativos = query.get('ativos') === 'true';
       return { status: 200, body: { items: estado.motivos.filter((m) => !ativos || m.ativo) } };
@@ -199,7 +202,7 @@ const criarRoteador = () => {
     }
     if (path === '/estoque/movimentos' && method === 'GET') {
       const base = await rotearEstoque(req);
-      return { ...base, body: { ...base.body, items: [MOV_TRANSF, MOV_AJUSTE, MOV_SAIDA, MOV_ENTRADA, ...base.body.items] } };
+      return { ...base, body: { ...base.body, items: [estado.transferencia, MOV_AJUSTE, MOV_SAIDA, MOV_ENTRADA, ...base.body.items] } };
     }
     // D-PROD-272 — ajustes de inventário.
     if (path === '/estoque/ajustes/saldo' && method === 'GET') {
@@ -1679,5 +1682,77 @@ describe('D-PROD-382 — Editar, Duplicar e Excluir na barra de cima (padrão do
     await act(async () => fireEvent.click(barra('Excluir')));
     await waitFor(() => expect(toasts().join(' ')).toMatch(/não tem permissão/));
     expect(screen.queryByTestId('janela-saida-estoque')).toBeNull();
+  });
+});
+
+describe('Editar mantém o lote de onde saiu', () => {
+  const TRANSF = '/movimentacoes-estoque/comandos/transferencia-locais-varios';
+  const CANCELAR = '/movimentacoes-estoque/mt1/cancelar-transferencia';
+  const LOTE_A = { id: 'la', lote_fabricante: 'A', data_validade: null, quantidade_disponivel: '500.0000', custo_unitario: '1.0000', vencido: false, vence_em_dias: null };
+  const LOTE_B = { ...LOTE_A, id: 'lb', lote_fabricante: 'B', quantidade_disponivel: '5.0000' };
+  const doB = (quantidade) => [{ lote_id: 'lb', lote_fabricante: 'B', data_validade: null, quantidade }];
+  const abrirEditar = async (numero) => {
+    await abrirMovimentos();
+    fireEvent.click(await screen.findByRole('button', { name: `Ações do movimento nº ${numero}` }));
+    fireEvent.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Editar' }));
+    return screen.findByTestId('tela-novo-movimento-estoque');
+  };
+  const salvar = (tela) => act(async () => fireEvent.click(within(tela).getByTestId('movimento-lancar')));
+
+  it('saída: mostra o lote B de onde saiu, acompanha a quantidade nova e o corpo diz a linha gravada', async () => {
+    sessao.permissao = permissaoCom({ entrada: true, saida: true });
+    roteador.estado.lotes = [LOTE_A, LOTE_B];
+    roteador.estado.saidas = [{ ...SAIDA, itens: [{ ...SAIDA.itens[0], controla_lote: true, lotes: doB('50.0000') }] }];
+    const tela = await abrirEditar('106');
+    const mantidos = await within(tela).findByTestId('saida-linha-0-lotes-mantidos');
+    expect(mantidos.textContent).toMatch(/Os lotes desta saída.*B.*50/);
+    expect(mantidos.textContent).not.toContain('A ·');
+    digitar(within(tela).getByTestId('saida-linha-0-quantidade'), '60');
+    // 5 no saldo + 50 que voltam = 55 no B; o que falta sai do A.
+    await waitFor(() => expect(within(tela).getByTestId('saida-linha-0-lotes-mantidos').textContent).toMatch(/B · 55 kgA · 5 kg/));
+    digitar(within(tela).getByTestId('movimento-motivo-edicao'), 'recontagem');
+    await salvar(tela);
+    const patches = backend.chamadas.filter((c) => c.method === 'PATCH');
+    expect(patches).toHaveLength(1);
+    expect(patches[0].body.itens).toEqual([{ produto_id: 'p-ureia', local_estoque_id: 'l-galpao', unidade: 'KG', quantidade: '60', item_id: 'si1' }]);
+  });
+
+  it('transferência que levou o saldo todo: mudar só a data salva, com o lote, a unidade digitada e a observação', async () => {
+    sessao.permissao = { ...permissaoCom({ entrada: true }), is_admin: true };
+    roteador.estado.lotes = [];
+    roteador.estado.transferencia = {
+      ...MOV_TRANSF, produto_unidade_estoque: 'KG', produto_controla_lote: true, quantidade: '250.0000', unidade_lancamento: 'SACO', quantidade_lancamento: '10.0000', fator_lancamento: '25.0000', observacao: 'para o curral',
+      produto_unidades_conversao: [{ id: 'u1', sigla: 'SACO', operacao: 'MULTIPLICA', fator: '25.000000', ativa: true }], lotes: doB('250.0000'),
+    };
+    const tela = await abrirEditar('120');
+    expect(within(tela).getByTestId('transferencia-quantidade').value).toBe('10');
+    expect(within(tela).getByTestId('transferencia-observacao').value).toBe('para o curral');
+    expect((await within(tela).findByTestId('transferencia-lotes-qtd-lb')).value).toBe('250');
+    digitar(within(tela).getByTestId('transferencia-data'), '16/11/2026');
+    await salvar(tela);
+    await waitFor(() => expect(posts(TRANSF)).toHaveLength(1));
+    expect(posts(CANCELAR)).toHaveLength(1);
+    expect(posts(TRANSF)[0].body).toMatchObject({
+      observacoes: 'para o curral',
+      itens: [{ produto_id: 'p-ureia', quantidade: 250, unidade_lancamento: 'SACO', quantidade_lancamento: '10', lotes: [{ estoque_lote_nota_id: 'lb', quantidade: '250' }] }],
+    });
+  });
+
+  it('transferência: a quantidade menor ajusta o lote sozinha; a maior que o lote tem é barrada antes de excluir a antiga', async () => {
+    sessao.permissao = { ...permissaoCom({ entrada: true }), is_admin: true };
+    roteador.estado.lotes = [LOTE_A, LOTE_B];
+    roteador.estado.transferencia = { ...MOV_TRANSF, produto_unidade_estoque: 'KG', produto_controla_lote: true, lotes: doB('140.0000') };
+    const tela = await abrirEditar('120');
+    const doLote = await within(tela).findByTestId('transferencia-lotes-qtd-lb');
+    digitar(within(tela).getByTestId('transferencia-quantidade'), '200');
+    await waitFor(() => expect(doLote.value).toBe('200'));
+    await waitFor(() => expect(within(tela).getByTestId('transferencia-lotes-erro').textContent).toMatch(/O lote B não tem essa quantidade/));
+    await salvar(tela);
+    expect(posts(CANCELAR)).toHaveLength(0);
+    digitar(within(tela).getByTestId('transferencia-quantidade'), '100');
+    await waitFor(() => expect(within(tela).queryByTestId('transferencia-lotes-erro')).toBeNull());
+    await salvar(tela);
+    await waitFor(() => expect(posts(TRANSF)).toHaveLength(1));
+    expect(posts(TRANSF)[0].body.itens[0].lotes).toEqual([{ estoque_lote_nota_id: 'lb', quantidade: '100' }]);
   });
 });

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Plus } from "lucide-react";
 import B1Field from "@/components/cadastro/base1/B1Field";
 import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
@@ -24,6 +24,7 @@ import { cancelarTransferenciaEntreDepositos } from "@/services/suplementacaoEst
 import { formatarCustoUnitario, formatarReais } from "@/lib/estoqueConsultaRegras";
 import { lerNumeroLocal, somar } from "@/lib/dinheiroDecimal";
 import { depositoValeParaProduto } from "@/lib/depositosDoProduto";
+import { devolvidosDaEdicao } from "@/lib/estoqueLotesRegras";
 import { ehErroDaConta, mensagemErroGestao } from "@/lib/gestaoErros";
 import {
   LIMITES_AJUSTE_VALOR,
@@ -48,7 +49,9 @@ import {
   erroDoMotivoDaEdicao,
   formularioDaEntrada,
   formularioVazioEntrada,
+  formularioDaEdicaoDaTransferencia,
   formularioDaTransferencia,
+  lotesNaQuantidade,
   formularioVazioTransferencia,
   quantidadeDaTransferencia,
   paraCampo,
@@ -89,6 +92,7 @@ import {
 } from "@/services/estoqueEntradasService";
 import {
   MAX_ITENS_SAIDA,
+  formularioDaCopiaDaSaida,
   formularioDaSaida,
   formularioVazioSaida,
   linhaVaziaSaida,
@@ -129,7 +133,7 @@ export const tituloDoMovimento = (edicao, copia = null) => {
  */
 export const formularioDaCopiaEntrada = (documento, hoje) => ({ ...formularioDaEntrada(documento), data_entrada: hoje, documento_numero: "" });
 /** @param {any} documento @param {string} hoje */
-export const formularioDaCopiaSaida = (documento, hoje) => ({ ...formularioDaSaida(documento), data_saida: hoje, documento_numero: "" });
+export const formularioDaCopiaSaida = formularioDaCopiaDaSaida;
 const CHAVE_MOTIVOS = ["estoque", "motivos-entrada"];
 const CHAVE_MOTIVOS_SAIDA = ["estoque", "motivos-saida"];
 
@@ -577,14 +581,14 @@ function celulaDeSaida({ linha, indice, empresaId, erros, onMudar }, coluna) {
 /**
  * D-PROD-282: produto com lote — sugestão FEFO, troca, divisão e aviso de vencido, na linha de detalhe da saída.
  * Sem lote (e sem erro de lote), não há detalhe.
- * @param {{ linha: any, indice: number, empresaId: string, erros: Record<string, string>, onMudar: (l: any) => void }} p
+ * @param {{ linha: any, indice: number, empresaId: string, erros: Record<string, string>, devolvidos: any, onMudar: (l: any) => void }} p
  */
-function detalheDaSaida({ linha, indice, empresaId, erros, onMudar }) {
+function detalheDaSaida({ linha, indice, empresaId, erros, devolvidos, onMudar }) {
   const erroLotes = erros[`itens.${indice}.lotes`] || undefined;
   if (!linha?.produto?.controla_lote && !erroLotes) return null;
   return (
     <>
-      <CampoLotesSaida empresaId={empresaId} linha={linha} onMudar={(patch) => onMudar({ ...linha, ...patch })} testId={`saida-linha-${indice}-lotes`} />
+      <CampoLotesSaida empresaId={empresaId} linha={linha} onMudar={(patch) => onMudar({ ...linha, ...patch })} testId={`saida-linha-${indice}-lotes`} devolvidos={devolvidos} mantem />
       {erroLotes ? <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-erro)]" alerta role="alert">{erroLotes}</B1TextoDeApoio> : null}
     </>
   );
@@ -637,10 +641,11 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
   const [motivoEdicao, setMotivoEdicao] = useState("");
   // D-PROD-417: a transferência também se edita (a data dela) e se duplica (hoje), a partir da linha de Movimentos.
   const [transf, setTransf] = useState(() =>
-    edicao?.tipo === TIPO_TRANSFERENCIA ? formularioDaTransferencia(edicao.documento, edicao.documento?.data || hoje)
+    edicao?.tipo === TIPO_TRANSFERENCIA ? formularioDaEdicaoDaTransferencia(edicao.documento, edicao.documento?.data || hoje)
       : copia?.tipo === TIPO_TRANSFERENCIA ? formularioDaTransferencia(copia.documento, hoje) : formularioVazioTransferencia(hoje));
   // A transferência antiga já foi excluída nesta edição (o novo lançamento falhou): o reenvio não exclui de novo.
   const antigaExcluida = useRef(false);
+  const queryClient = useQueryClient();
   const idDaExclusao = useRef(/** @type {string|null} */ (null));
   // D-PROD-310: as unidades do produto da transferência e a conta da quantidade para a unidade de estoque.
   const [erros, setErros] = useState(/** @type {Record<string, string>} */ ({}));
@@ -796,6 +801,8 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
           if (grupoId) await excluirTransferenciaGrupo({ grupoId: String(grupoId), empresaId, motivo: "Edição da transferência", operationId });
           else await cancelarTransferenciaEntreDepositos({ movimentacaoId: String(edicao.documento.id), empresaId, motivo: "Edição da transferência", operationId });
           antigaExcluida.current = true;
+          // Os lotes já voltaram à origem: se a nova for recusada, a conferência é pelo saldo de agora.
+          queryClient.invalidateQueries({ queryKey: ["estoque", "lotes-disponiveis"] });
         }
         const id = idDaOperacao("trf", dadosDaTransferenciaVarios(transf, ""));
         await transferirVariosEntreDepositos(empresaId, dadosDaTransferenciaVarios(transf, id));
@@ -1151,7 +1158,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                   linhas={saida.itens}
                   colunas={COLUNAS_SAIDA}
                   celula={(linha, i, coluna) => celulaDeSaida({ linha, indice: i, empresaId, erros, onMudar: (l) => mudarLinhaSaida(i, l) }, coluna)}
-                  detalhe={(linha, i) => detalheDaSaida({ linha, indice: i, empresaId, erros, onMudar: (l) => mudarLinhaSaida(i, l) })}
+                  detalhe={(linha, i) => detalheDaSaida({ linha, indice: i, empresaId, erros, devolvidos: devolvidosDaEdicao(saida, i), onMudar: (l) => mudarLinhaSaida(i, l) })}
                   podeRemover={saida.itens.length > 1}
                   onRemover={(i) => mudarSaida({ itens: saida.itens.filter((_, j) => j !== i) })}
                   total={{ rotulo: rotuloTotal(saida.itens.length) }}
@@ -1264,7 +1271,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                         <CampoEscolhaCurta
                           label={t("common.unidade", "Unidade")}
                           value={conta.unidade ?? unidades[0].value}
-                          onChange={(v) => mudarLinha({ unidade: v, lotes: null, confirmaVencido: false })}
+                          onChange={(v) => mudarLinha({ unidade: v, lotes: null, confirmaVencido: false, ...lotesNaQuantidade({ ...linha, unidade: v }) })}
                           options={unidades}
                           span={2}
                         />
@@ -1272,7 +1279,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                       <CampoNumero
                         label={t("inventory.quantidade2", "Quantidade ({{unidade}})", { unidade: conta.unidade ?? nomeDaUnidadeDeEstoque(sigla) })}
                         value={linha.quantidade}
-                        onChange={(v) => mudarLinha({ quantidade: v })}
+                        onChange={(v) => mudarLinha({ quantidade: v, ...lotesNaQuantidade({ ...linha, quantidade: v }) })}
                         locale={LOCALE_ENTRADA}
                         limites={LIMITES_ENTRADA}
                         required
@@ -1308,6 +1315,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
                         empresaId={empresaId}
                         linha={{ ...linha, deposito: transf.origem, unidade: sigla, quantidade: conta.unidade ? (conta.quantidade ? paraCampo(conta.quantidade) : "") : linha.quantidade }}
                         onMudar={(patch) => mudarLinha(patch)}
+                        devolvidos={antigaExcluida.current ? null : devolvidosDaEdicao(transf, k)}
                         testId={`transferencia-lotes${sufixo}`}
                       />
                       {conta.unidade && linha.produto?.controla_lote ? (

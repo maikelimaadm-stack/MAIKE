@@ -15,7 +15,7 @@
 import { getApiErrorMessage } from '@/apis/_core/ApiError';
 import { lerErroGestao } from '@/lib/gestaoErros';
 import { arredondar, deUnidades, dividirArredondar, lerNumeroLocal, multiplicarArredondar, paraUnidades } from '@/lib/dinheiroDecimal';
-import { corpoDosLotes } from './estoqueLotesRegras.js';
+import { corpoDosLotes, escolhaDosGravados, linhaGravadaDe } from './estoqueLotesRegras.js';
 import { ajusteEmBranco, ajusteParaCampo, lerAjusteDigitado } from './ajusteDigitado.js';
 import { corpoDasDespesas, despesasDaEntrada, ratearDespesasPrevia, validarDespesas } from './estoqueDespesasRegras.js';
 import { formatarDia, formatarQtd, formatarReais } from '@/lib/estoqueConsultaRegras';
@@ -490,32 +490,71 @@ export const transferenciaDaLinha = (form, linha) => ({ ...form, ...linha, itens
 
 /**
  * D-PROD-417/419 — o formulário da transferência a partir de uma linha de Movimentos (qualquer perna), para "Editar" (a
- * data do lançamento) e "Duplicar" (`hoje`). A quantidade vai na unidade de estoque, como o movimento guarda.
+ * data do lançamento) e "Duplicar" (`hoje`). A observação e a unidade digitada vêm juntas; se a conversão mudou no cadastro
+ * (ou saiu dele), a quantidade vai na unidade de estoque, como o movimento guarda.
  * @param {any} m a linha da lista @param {string} dia a data do formulário (AAAA-MM-DD)
  */
 export const formularioDaTransferencia = (m, dia) => {
-  const deMovimento = (/** @type {any} */ x) => ({
-    ...linhaVaziaTransferencia(),
+  const deMovimento = (/** @type {any} */ x) => {
     // D-PROD-550: a unidade de estoque e o lote do cadastro (UN, SC, LT…; antes só L ou KG, e o lote sumia na edição).
-    produto: x?.produto_id
+    const produto = x?.produto_id
       ? {
           id: String(x.produto_id),
           rotulo: String(x.produto_nome ?? ''),
           unidade_estoque: x?.produto_unidade_estoque ? siglaDeEstoque(x.produto_unidade_estoque) : String(x.unidade ?? '').toUpperCase().startsWith('L') ? 'L' : 'KG',
           controla_lote: x?.produto_controla_lote === true,
-          unidades_conversao: [],
+          unidades_conversao: Array.isArray(x.produto_unidades_conversao) ? x.produto_unidades_conversao : [],
+          peso_por_saco_kg: x.produto_peso_por_saco_kg ?? null,
         }
-      : null,
-    quantidade: x?.quantidade ? paraCampo(String(x.quantidade)) : '',
-  });
+      : null;
+    return { ...linhaVaziaTransferencia(), produto, ...quantidadeDigitada(x, produto) };
+  };
   // D-PROD-421: o documento (lista por documento) traz os produtos em `itens`; a linha da lista por produto, um só.
   const itens = Array.isArray(m?.itens) && m.itens.length ? m.itens.map(deMovimento) : [deMovimento(m)];
   return {
     ...formularioVazioTransferencia(dia),
     origem: m?.local_origem_id ? { id: String(m.local_origem_id), rotulo: String(m.local_origem ?? '') } : null,
     destino: m?.local_destino_id ? { id: String(m.local_destino_id), rotulo: String(m.local_destino ?? '') } : null,
+    observacao: String(m?.observacao ?? ''),
     itens,
   };
+};
+
+/** A quantidade como a pessoa digitou ("10 SACO"), se a conversão de hoje ainda dá a mesma do estoque. @param {any} x @param {any} produto */
+const quantidadeDigitada = (x, produto) => {
+  const unidade = String(x?.unidade_lancamento ?? '');
+  const convertida = unidade && x.quantidade_lancamento != null ? emUnidadeDeEstoque(produto, unidade, String(x.quantidade_lancamento)) : null;
+  if (convertida != null && paraUnidades(convertida, 4) === paraUnidades(String(x.quantidade ?? '0'), 4)) return { quantidade: paraCampo(String(x.quantidade_lancamento)), unidade };
+  return { quantidade: x?.quantidade ? paraCampo(String(x.quantidade)) : '', unidade: '' };
+};
+
+/**
+ * O formulário para EDITAR a transferência: o de cima com os lotes de onde ela saiu já escolhidos. `gravadas` diz o que
+ * volta à origem quando a antiga é desfeita (`devolvidosDaEdicao`).
+ * @param {any} m @param {string} dia
+ */
+export const formularioDaEdicaoDaTransferencia = (m, dia) => {
+  const form = formularioDaTransferencia(m, dia);
+  const movimentos = Array.isArray(m?.itens) && m.itens.length ? m.itens : [m];
+  const gravadas = movimentos.map((/** @type {any} */ x) => linhaGravadaDe(x, m?.local_origem_id));
+  const itens = form.itens.map((/** @type {any} */ l, /** @type {number} */ i) => {
+    if (!l.produto?.controla_lote || !gravadas[i].lotes.length) return l;
+    const linha = { ...l, gravada: gravadas[i] };
+    return { ...linha, ...lotesNaQuantidade({ ...linha, lotes: null, lotes_ajustados: null }) };
+  });
+  return { ...form, itens, gravadas };
+};
+
+/**
+ * Enquanto a pessoa não mexe nos lotes, os da transferência editada acompanham a quantidade da linha. Devolve o que muda na
+ * linha ({} = nada: outra escolha, ou quantidade ainda por digitar). @param {any} linha
+ */
+export const lotesNaQuantidade = (linha) => {
+  if (!linha?.gravada?.lotes?.length || (linha.lotes ?? null) !== (linha.lotes_ajustados ?? null)) return {};
+  const total = Number(quantidadeDaTransferencia(linha).quantidade ?? 0);
+  if (!(total > 0)) return {};
+  const lotes = escolhaDosGravados(linha.gravada.lotes, total);
+  return { lotes, lotes_ajustados: lotes };
 };
 
 /**
