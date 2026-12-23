@@ -311,17 +311,18 @@ export const leitorDoCampo = (campo) => {
 /**
  * O registro do `:id` da rota (o lançamento, o título, a baixa), lido neste tenant e nesta empresa. Id de outro
  * lugar = recusa; operação sem leitor aqui fica com a rota real (que confere o tenant de qualquer jeito).
- * @type {Record<string, { tipo: string, buscar: (p: any, c: string, e: string, id: string) => Promise<any>, rotulo: (r: any) => string }>}
+ * @type {Record<string, { tipo: string, titulo?: (r: any) => string, buscar: (p: any, c: string, e: string, id: string) => Promise<any>, rotulo: (r: any) => string }>}
  */
 const REGISTRO_DA_ROTA = {
   '/operacoes-financeiras/:id': { tipo: 'lançamento financeiro', buscar: (p, c, e, id) => p.operacaoFinanceira.findFirst({ where: { cliente_id: c, empresa_id: e, id }, select: { numero: true } }), rotulo: (r) => `nº ${r.numero}` },
   '/titulos-financeiros/:id': { tipo: 'título', buscar: (p, c, e, id) => p.tituloFinanceiro.findFirst({ where: { cliente_id: c, empresa_id: e, id }, select: { vencimento: true, valor: true } }), rotulo: (r) => `${MOEDA(String(r.valor))} · vence ${DATA(r.vencimento.toISOString())}` },
   '/automacoes/:id': { tipo: 'automação', buscar: (p, c, e, id) => p.automacao.findFirst({ where: { cliente_id: c, empresa_id: e, id }, select: { nome: true, ativo: true } }), rotulo: (r) => `${r.nome}${r.ativo ? '' : ' (desligada)'}` },
   // Definição do MAK Studio vale para o cliente, não para uma fazenda.
-  '/studio/definicoes/:id': { tipo: 'módulo ou aplicativo', buscar: (p, c, _e, id) => p.definicao.findFirst({ where: { cliente_id: c, id }, select: { nome: true } }), rotulo: (r) => r.nome },
+  '/studio/definicoes/:id': { tipo: 'nada criado no MAK Studio', titulo: (r) => TIPO_NO_STUDIO[r.tipo] ?? 'No MAK Studio', buscar: (p, c, _e, id) => p.definicao.findFirst({ where: { cliente_id: c, id }, select: { nome: true, tipo: true } }), rotulo: (r) => r.nome },
   '/liquidacoes-financeiras/:id': { tipo: 'baixa', buscar: (p, c, e, id) => p.liquidacaoFinanceira.findFirst({ where: { cliente_id: c, empresa_id: e, id }, select: { valor: true, data: true } }), rotulo: (r) => `${MOEDA(String(r.valor))} em ${DATA(r.data.toISOString())}` },
 };
-const ROTULO_REGISTRO = Object.freeze({ '/studio/definicoes/:id': 'Módulo', '/automacoes/:id': 'Automação', '/operacoes-financeiras/:id': 'Lançamento', '/titulos-financeiros/:id': 'Título', '/liquidacoes-financeiras/:id': 'Baixa' });
+const TIPO_NO_STUDIO = Object.freeze(/** @type {Record<string, string>} */ ({ modulo: 'Módulo', aplicativo: 'Aplicativo', extensao: 'Campos novos em', relatorio: 'Relatório', automacao: 'Automação' }));
+const ROTULO_REGISTRO = Object.freeze({ '/automacoes/:id': 'Automação', '/operacoes-financeiras/:id': 'Lançamento', '/titulos-financeiros/:id': 'Título', '/liquidacoes-financeiras/:id': 'Baixa' });
 
 /** Junta, por leitor, os ids citados em qualquer nível do corpo. @param {any} corpo */
 export const idsDoCorpo = (corpo) => {
@@ -381,7 +382,7 @@ const lerRegistroDaRota = async (clienteId, empresaId, molde, id) => {
   const leitor = REGISTRO_DA_ROTA[base];
   const r = await leitor.buscar(getPrismaClient(), clienteId, empresaId, id);
   if (!r) throw erro(`não achei ${leitor.tipo} com o id ${id} nesta fazenda; consulte antes e use o id que a consulta devolver`);
-  return { rotulo: ROTULO_REGISTRO[/** @type {keyof typeof ROTULO_REGISTRO} */ (base)], valor: leitor.rotulo(r) };
+  return { rotulo: leitor.titulo?.(r) ?? ROTULO_REGISTRO[/** @type {keyof typeof ROTULO_REGISTRO} */ (base)], valor: leitor.rotulo(r) };
 };
 
 /**

@@ -1,6 +1,6 @@
 /**
- * MAK IA — criar e mudar definições pela conversa (D-PROD-751): automação hoje; relatório, indicador, módulo e
- * aplicativo quando a frente dona entregar o construtor dela.
+ * MAK IA — criar e mudar definições pela conversa (D-PROD-751): módulo, aplicativo, campos num cadastro, relatório e
+ * automação, cada um com o construtor da frente dona.
  *
  * Duas ferramentas, nenhuma grava:
  *  - `vocabulario_construcao`: as alterações aceitas e o que ESTA pessoa pode citar;
@@ -32,8 +32,8 @@ export const definicoesDoConstrutor = (construtores = CONSTRUTORES) => {
   return [
     {
       name: 'vocabulario_construcao',
-      description: `O que dá para criar pela conversa (${[...construtores.values()].map((c) => `${c.tipo}: ${c.descricao}`).join(' ')}) e com que peças: as alterações aceitas, com os campos de cada uma, e os fatos, dados e opções que ESTA pessoa pode usar. Para mudar uma que já existe, mande também o id: ela volta em atual. Chame antes de propor_construcao; o que não vier aqui não existe.`,
-      input_schema: { type: 'object', additionalProperties: false, required: ['tipo'], properties: { tipo, id: ID } },
+      description: `O que dá para criar pela conversa (${[...construtores.values()].map((c) => `${c.tipo}: ${c.descricao}`).join(' ')}) e com que peças: as alterações aceitas, com os campos de cada uma, e os fatos, dados e opções que ESTA pessoa pode usar. Para mudar uma que já existe, mande também o id: ela volta em atual. Relatório e automação: a resposta traz as listas de dados pelo nome; chame de novo com dados (até 3 ids) para ver os campos. Chame antes de propor_construcao; o que não vier aqui não existe.`,
+      input_schema: { type: 'object', additionalProperties: false, required: ['tipo'], properties: { tipo, id: ID, dados: { type: 'array', maxItems: 3, items: { type: 'string', maxLength: 120 } } } },
     },
     {
       name: 'propor_construcao',
@@ -57,10 +57,10 @@ export const definicoesDoConstrutor = (construtores = CONSTRUTORES) => {
 export const NOMES_CONSTRUTOR = Object.freeze(['vocabulario_construcao', 'propor_construcao']);
 
 /** D-PROD-751 — vai junto só quando o pedido é de criar ou mudar uma definição e a pessoa tem algum construtor. */
-export const INSTRUCAO_CONSTRUIR = `Instrução de criação. Para criar ou mudar o que o vocabulario_construcao listar, use vocabulario_construcao e propor_construcao, e não formato_lancamento nem preparar_lancamento; o resto, e excluir, continuam por preparar_lancamento. Traduza o pedido em alterações da lista; o que a lista não tem, diga em uma frase que ainda não dá e proponha o mais próximo. Falta algo que muda o resultado (que fato, que hora, que campo é obrigatório)? Pergunte uma vez, com opções, antes de propor. Voltou com problemas: corrija você mesmo e proponha de novo; só pergunte se depender da pessoa. Com o cartão na tela, diga em uma ou duas frases o que ele faz e o que a simulação mostrou, e peça para conferir e tocar em Confirmar. Se a pessoa pedir ajuste antes de confirmar, proponha com continuar = true. Nunca diga que criou, ligou ou publicou: só a pessoa confirma.`;
+export const INSTRUCAO_CONSTRUIR = `Instrução de criação. Para criar ou mudar o que o vocabulario_construcao listar, use vocabulario_construcao e propor_construcao, e não formato_lancamento nem preparar_lancamento (nem automacoes.criar); o resto, e excluir, continuam por preparar_lancamento. Traduza o pedido em alterações da lista; o que a lista não tem, diga em uma frase que ainda não dá e proponha o mais próximo. Falta algo que muda o resultado (que fato, que hora, que campo é obrigatório)? Pergunte uma vez, com opções, antes de propor. Voltou com problemas: corrija você mesmo e proponha de novo; só pergunte se depender da pessoa. Com o cartão na tela, diga em uma ou duas frases o que ele faz e o que a simulação mostrou, e peça para conferir e tocar em Confirmar. Se a pessoa pedir ajuste antes de confirmar, proponha com continuar = true. Nunca diga que criou, ligou ou publicou: só a pessoa confirma.`;
 
-/** D-PROD-762 — a mais, para quem cria módulo e aplicativo: o que a pessoa pede é um controle, não uma "definição". */
-export const INSTRUCAO_STUDIO = `Instrução do MAK Studio. "Me crie um controle de…", "faz um cadastro de…", "quero um checklist": é tipo modulo. Monte você, já na primeira resposta, com os campos que quem faz esse serviço na fazenda anotaria (data que já vem com hoje, área ou pasto, o que foi feito, produto, quantidade com unidade, quem fez, foto, observações), marque obrigatório só o que não pode faltar, dê um nome curto e escolha o que dá título ao lançamento. Não faça a pessoa escolher campo por campo: ela vê a lista no cartão e pede o ajuste. Não pergunte por "tipo", "definição", "documento" nem "vínculo", e não use essas palavras com ela: diga controle, campo, lista de opções. Pediu algo que está em nao_da: diga em uma frase o que ainda não dá e, na mesma resposta, já proponha o mais perto disso. Falta mesmo uma informação? Pergunte em palavras da fazenda, com opções. Para mudar um que já existe: ache o id (vocabulario_construcao traz ja_existem), chame vocabulario_construcao com esse id e mande só o que muda. Para saber o que já foi criado: consultar_sistema com studio.definicao.listar. Com o cartão na tela, diga os campos principais em uma frase e que nasce como rascunho. Depois que ela confirmar: Administração, Construir, MAK Studio, abrir o controle, tocar em Testar e, em Versões, em Usar em teste (ou você prepara o cartão de liberar para teste, com studio.definicao.publicar e a versão que studio.definicao.abrir traz). Liberar para todos é só na tela.`;
+/** D-PROD-762 e 780 — a mais, para quem tem o MAK Studio: o que a pessoa pede é um controle ou um relatório, não uma "definição". */
+export const INSTRUCAO_STUDIO = `Instrução do MAK Studio. Escolha o tipo pelo pedido, sem perguntar: "me crie um controle de…", "um cadastro de…", "um checklist": modulo. "Põe um campo novo em Produtos" (ou Máquinas, Parceiros, Setores, Depósitos): extensao. "Quero um relatório de…", "uma lista dos… por mês": relatorio; pergunta que você já responde agora não precisa de relatório. "Me avise quando…", "todo dia veja se…": automacao. Monte você, já na primeira resposta; a pessoa vê tudo no cartão e pede o ajuste. Controle: os campos que quem faz esse serviço na fazenda anotaria (data que já vem com hoje, área ou pasto, o que foi feito, produto, quantidade com unidade, quem fez, foto, observações), obrigatório só o que não pode faltar, nome curto e o que dá título ao lançamento. Relatório e automação: ache a lista de dados pelo nome, veja os campos dela e só então proponha. Não pergunte por "tipo", "definição", "documento", "vínculo", "fonte" nem "extensão", e não use essas palavras com ela: diga controle, campo, lista de opções, relatório, aviso. Pediu algo que está em nao_da: diga em uma frase o que ainda não dá e, na mesma resposta, já proponha o mais perto disso. Falta mesmo uma informação? Pergunte em palavras da fazenda, com opções. Para mudar um que já existe: ache o id (vocabulario_construcao traz ja_existem), chame vocabulario_construcao com esse id e mande só o que muda. Para saber o que já foi criado: consultar_sistema com studio.definicao.listar. Automação que não aparece lá é das antigas, da tela Automações: essa se muda por preparar_lancamento. Com o cartão na tela, diga o principal em uma frase e que nasce como rascunho. Depois que ela confirmar, o próximo passo é em Administração, Construir, MAK Studio: o controle, abrir e tocar em Testar e lançar, e depois em Publicar; os campos de um cadastro, abrir e tocar em Publicar; o relatório, na parte Relatórios, abrir, conferir e publicar para todos; a automação, na parte Automações, abrir e tocar em Publicar, que já pode ligar. Só o controle você também pode liberar para teste (studio.definicao.publicar, com a versão que studio.definicao.abrir traz); para todos é só na tela.`;
 
 /** As instruções de criação desta pessoa. @param {ReadonlyMap<string, any> | null | undefined} construtores */
 export const instrucaoDeConstruir = (construtores) => (construtores?.has('modulo') ? `${INSTRUCAO_CONSTRUIR}\n${INSTRUCAO_STUDIO}` : INSTRUCAO_CONSTRUIR);
@@ -93,7 +93,7 @@ export const criarExecutorConstrutor = (contexto, empresaId, { chamarRota = null
     lidas.set(operacao, achada);
     return achada;
   };
-  const ctxDe = async (/** @type {string | null} */ id = null) => ({ contexto, empresaId, autorizacao: await aut(), id, ler });
+  const ctxDe = async (/** @type {string | null} */ id = null, /** @type {{ dados?: string[], atual?: any }} */ extra = {}) => ({ contexto, empresaId, autorizacao: await aut(), id, ler, ...extra });
 
   /** @param {import('./contratoConstrutor.js').Construtor} c @param {boolean} alterando */
   const exigirPermissao = async (c, alterando) => {
@@ -103,10 +103,12 @@ export const criarExecutorConstrutor = (contexto, empresaId, { chamarRota = null
     return op;
   };
 
+  /** @param {import('./contratoConstrutor.js').Construtor} c @param {string} id */
+  const procurar = async (c, id) => (c.consulta && chamarRota ? c.consulta.achar(await consultar(c.consulta.operacao, id), id) ?? null : null);
   /** O registro da definição gravada, lido pela rota real com a permissão da pessoa. @param {import('./contratoConstrutor.js').Construtor} c @param {string} id */
   const carregar = async (c, id) => {
     if (!c.consulta || !c.operacoes || !chamarRota) throw erro('não dá para mudar uma definição gravada por aqui agora');
-    const registro = c.consulta.achar(await consultar(c.consulta.operacao, id), id);
+    const registro = await procurar(c, id);
     if (!registro) throw erro(`não achei ${c.nome.toLowerCase()} com o id ${id} nesta fazenda; consulte antes e use o id que a consulta devolver`);
     return registro;
   };
@@ -114,10 +116,16 @@ export const criarExecutorConstrutor = (contexto, empresaId, { chamarRota = null
   /** A última proposta deste tipo que ainda espera o Confirmar na conversa. @param {import('./contratoConstrutor.js').Construtor} c */
   const esperando = async (c) => {
     const ops = c.operacoes ? [c.operacoes.criar, c.operacoes.alterar] : [];
-    const achada = cartoesPendentes(await carregarConversa(contexto.auth, empresaId), contexto.auth).filter((p) => ops.includes(p.operacao)).at(-1);
-    if (!achada) throw erro('não há proposta esperando nesta conversa (ela vale 15 minutos); mande a lista inteira, ou o id se já foi gravada');
-    const vale = lerVale(achada.vale, contexto.auth);
-    return { vale: achada.vale, corpo: /** @type {any} */ (vale.corpo), id: achada.operacao === c.operacoes?.alterar ? String(vale.url.split('/').at(-1)) : null };
+    const pendentes = cartoesPendentes(await carregarConversa(contexto.auth, empresaId), contexto.auth).filter((p) => ops.includes(p.operacao));
+    for (const p of pendentes.reverse()) {
+      const vale = lerVale(p.vale, contexto.auth);
+      const id = p.operacao === c.operacoes?.alterar ? String(vale.url.split('/').at(-1)) : null;
+      const corpo = /** @type {any} */ (vale.corpo);
+      // Módulo, relatório e automação gravam pela mesma operação: a proposta tem de ser deste tipo.
+      if (c.meu && (id ? !(await procurar(c, id)) : !c.meu(corpo))) continue;
+      return { vale: p.vale, corpo, id };
+    }
+    throw erro(`não há proposta de ${c.nome.toLowerCase()} esperando nesta conversa (ela vale 15 minutos); mande a lista inteira, ou o id se já foi gravada`);
   };
 
   const atualDe = (/** @type {any} */ c, /** @type {any} */ registro) => { const d = c.deRegistro(registro); return c.atual ? c.atual(d) : d; };
@@ -125,11 +133,14 @@ export const criarExecutorConstrutor = (contexto, empresaId, { chamarRota = null
   const ferramentas = {
     vocabulario_construcao: async (/** @type {any} */ e) => {
       const c = /** @type {import('./contratoConstrutor.js').Construtor} */ (construtores.get(e.tipo));
+      const registro = e.id ? await carregar(c, e.id) : null;
+      const atual = registro ? atualDe(c, registro) : null;
       return {
         tipo: c.tipo,
-        alteracoes: c.alteracoes,
-        ...(await c.vocabulario(await ctxDe(e.id ?? null))),
-        ...(e.id ? { atual: atualDe(c, await carregar(c, e.id)) } : {}),
+        // Quem volta para ver os campos de uma lista já leu as alterações.
+        ...(e.dados?.length ? {} : { alteracoes: c.alteracoes }),
+        ...(await c.vocabulario(await ctxDe(e.id ?? null, { dados: e.dados, atual }))),
+        ...(atual ? { atual } : {}),
         ...(c.operacoes ? {} : { observacao: 'Por enquanto dá para desenhar e mostrar a prévia; gravar ainda não está ligado. Diga isso à pessoa.' }),
       };
     },
@@ -138,12 +149,12 @@ export const criarExecutorConstrutor = (contexto, empresaId, { chamarRota = null
       if (e.id && e.continuar) throw erro('mande id OU continuar, nunca os dois');
       if (!e.alteracoes.length) throw erro('mande ao menos uma alteração');
       const pendente = e.continuar === true ? await esperando(c) : null;
-      const id = e.id ?? pendente?.id ?? null;
+      const alteracoes = c.normalizar ? c.normalizar(e.alteracoes) : e.alteracoes;
+      const id = e.id ?? pendente?.id ?? (pendente ? null : (await c.acharId?.(alteracoes, await ctxDe())) ?? null);
       const op = await exigirPermissao(c, Boolean(id));
       const registro = id ? await carregar(c, id) : null;
       const gravada = registro ? /** @type {any} */ (c).deRegistro(registro) : null;
       const partida = pendente ? /** @type {any} */ (c).deCorpo(pendente.corpo, registro) : gravada ?? c.vazia();
-      const alteracoes = c.normalizar ? c.normalizar(e.alteracoes) : e.alteracoes;
 
       const devolver = (/** @type {import('./contratoConstrutor.js').Problema[]} */ problemas) => ({
         proposto: false,

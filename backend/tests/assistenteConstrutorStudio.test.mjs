@@ -17,6 +17,7 @@ const antesDaChave = process.env[CHAVE];
 process.env[CHAVE] = '*';
 const { criarApp, limparBanco, encerrar } = await import('./helpers.mjs');
 const { montarTenant, prisma } = await import('./gestaoP3Cenario.mjs');
+const { antiga, final, linhas, nomes, usar } = await import('./iaFalsaDoConstrutor.mjs');
 const { definirFabricaClienteAssistente } = await import('../src/modules/assistente/assistenteService.js');
 const { definirFabricaClienteOpenAI, MAX_SAIDA_CONSTRUCAO } = await import('../src/modules/assistente/provedores/openaiResponses.js');
 const { OPERACOES_CONSULTAVEIS, parametrosDaConsulta } = await import('../src/modules/assistente/assistenteCatalogo.js');
@@ -64,21 +65,7 @@ const confirmar = async (vale) => certo(await chamar('POST', '/assistente/lancam
 const definicoes = () => prisma().definicao.findMany({ where: { cliente_id: x.c }, orderBy: { createdAt: 'asc' } });
 
 // ─── as duas IAs falsas, com o mesmo roteiro ─────────────────────────────────
-const final = (texto = 'Confira e toque em Confirmar.') => ({ texto });
-const usar = (nome, entrada) => ({ nome, entrada });
 const propor = (alteracoes, extra = {}) => usar('propor_construcao', { tipo: 'modulo', alteracoes, resumo: 'Controle de pragas', ...extra });
-/** `voltou(i)`: o que a ferramenta devolveu à IA no passo i. */
-const antiga = (passos) => {
-  const pedidos = [];
-  const proxima = (p) => {
-    pedidos.push(structuredClone(p));
-    const s = passos[Math.min(pedidos.length, passos.length) - 1];
-    return s.nome ? { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: `tu_${pedidos.length}`, name: s.nome, input: s.entrada }] } : { stop_reason: 'end_turn', content: [{ type: 'text', text: s.texto }] };
-  };
-  definirFabricaClienteAssistente(() => ({ beta: { messages: { create: async (p) => proxima(p), stream: (p) => ({ on() { return this; }, finalMessage: async () => proxima(p) }) } } }));
-  const lido = (i) => pedidos[i + 1].messages.at(-1).content[0];
-  return { pedidos, voltou: (i) => { const r = lido(i); return r.is_error ? { erro: r.content } : JSON.parse(r.content); }, tamanho: (i) => lido(i).content.length };
-};
 const ligarOpenAI = () => Object.assign(process.env, { MAK_IA_PROVIDER: 'openai', MAK_IA_OPENAI_ENABLED: 'true', OPENAI_API_KEY: 'sk-teste-nao-e-real', MAK_IA_TEXT_MODEL: 'modelo-texto-teste', MAK_IA_TEXT_PRICE: '2,1,8', MAK_IA_OPENAI_LEITURA: 'true', MAK_IA_WRITE_ENABLED: 'true' });
 const openai = (passos) => {
   const pedidos = [];
@@ -96,8 +83,6 @@ const openai = (passos) => {
   const lido = (i) => pedidos[i + 1].input.at(-1).output;
   return { pedidos, voltou: (i) => JSON.parse(lido(i)), tamanho: (i) => lido(i).length };
 };
-const nomes = (pedido) => (pedido.tools ?? []).map((t) => t.name);
-const linhas = (acao) => Object.fromEntries(acao.linhas.map((l) => [l.rotulo, l.valor]));
 
 /** Como uma IA escreve o pedido: parte no formato pedido, parte com os deslizes que ela comete. */
 const PRAGAS = [
@@ -283,7 +268,17 @@ describe('o que não dá, e quem não pode', () => {
     antiga([propor([...PRAGAS, { op: 'adicionar_campo', campo: { tipo: 'vinculo', alvo: 'local_estoque', rotulo: 'Depósito' } }, { op: 'definir_fluxo', fluxo: { confirmacao: true } },
       { op: 'definir_integracao', item: { id: 'i_saida', tipo: 'estoque.saida', liga: { produto: { campo: 'c_produto_usado' }, deposito: { campo: 'c_deposito' }, quantidade: { campo: 'c_quantidade' } } } }]), final()]);
     const [acao] = (await perguntar(PEDIDO)).acoes;
-    assert.equal(linhas(acao)['Ligação 1'], 'Dar saída no Estoque: só simulado, não lança de verdade');
+    assert.equal(linhas(acao)['Ligação 1'], 'Dar saída no Estoque: só simulado, não lança de verdade (Produto: Produto usado, Depósito: Depósito, Quantidade: Quantidade)');
+    // D-PROD-780: com o destino ligado no servidor, a pessoa lê o que acontece de verdade, e a IA também.
+    process.env.MAK_STUDIO_EFEITOS_LIGADOS = 'estoque.saida';
+    try {
+      const deVerdade = antiga([usar('vocabulario_construcao', { tipo: 'modulo' }), propor([{ op: 'definir_regra', item: { id: 'r_x', quando: { campo: 'c_quantidade', op: 'maior', valor: 9 }, entao: 'avisar', mensagem: 'Muito' } }], { continuar: true }), final()]);
+      const [outra] = (await perguntar('avisa se passar de 9')).acoes;
+      assert.match(linhas(outra)['Ligação 1'], /^Dar saída no Estoque: deixa pronto, e só entra lá quando uma pessoa confirmar \(Produto/);
+      const v = deVerdade.voltou(0);
+      assert.match(v.ligacoes.find((l) => l.tipo === 'estoque.saida').vale, /deixa pronto/);
+      assert.ok(!v.nao_da.some((n) => n.includes('Dar saída no Estoque')) && v.nao_da.some((n) => /Gerar receita.*só simulado/.test(n)));
+    } finally { delete process.env.MAK_STUDIO_EFEITOS_LIGADOS; }
     const ia = antiga([usar('preparar_lancamento', { operacao: 'studio.definicao.criar', corpo: { nome: 'x' }, resumo: 'x' }), final('Um momento.')]);
     await perguntar(PEDIDO);
     assert.match(ia.voltou(0).erro, /propor_construcao/);
@@ -310,6 +305,33 @@ describe('o que não dá, e quem não pode', () => {
   });
 });
 
+test('conta e total de itens aparecem escritos no cartão, e não só o nome do tipo', async () => {
+  antiga([propor([
+    { op: 'definir_dados', dados: { nome: 'Compra de lenha' } }, { op: 'adicionar_campo', campo: { tipo: 'data', rotulo: 'Data', obrigatorio: true } },
+    { op: 'adicionar_campo', campo: { tipo: 'subtabela', rotulo: 'Cargas', campos: [{ tipo: 'decimal', rotulo: 'Metros' }] } },
+    { op: 'adicionar_campo', campo: { tipo: 'totalizador', rotulo: 'Total de metros', total: { itens: 'c_cargas', campo: 'c_metros', operacao: 'soma' } } },
+    { op: 'adicionar_campo', campo: { tipo: 'monetario', rotulo: 'Preço' } }, { op: 'adicionar_campo', campo: { tipo: 'monetario', rotulo: 'Frete' } },
+    { op: 'adicionar_campo', campo: { tipo: 'formula', rotulo: 'A pagar', formula: { op: 'multiplicar', args: [{ op: 'somar', args: [{ campo: 'c_preco' }, { campo: 'c_frete' }] }, { valor: 2 }] } } },
+    { op: 'definir_titulo', campos: ['c_data'] },
+  ]), final()]);
+  const [acao] = (await perguntar('cria um controle de compra de lenha')).acoes;
+  assert.match(linhas(acao)['Total de metros'], /soma de Metros em Cargas/);
+  assert.match(linhas(acao)['A pagar'], /\(Preço \+ Frete\) × 2/);
+});
+
+test('um id de outro tipo não serve, e "continuar" só pega a proposta do mesmo tipo', async () => {
+  const d = await criarPragas();
+  let ia = antiga([usar('vocabulario_construcao', { tipo: 'aplicativo', id: d.id }), final()]);
+  await perguntar('muda o aplicativo');
+  assert.match(ia.voltou(0).erro, /não achei aplicativo/);
+  antiga([propor([{ op: 'remover_campo', campo: 'c_fotos' }], { id: d.id }), final()]);
+  const [doModulo] = (await perguntar('tira as fotos do controle de pragas')).acoes;
+  ia = antiga([usar('propor_construcao', { tipo: 'aplicativo', continuar: true, resumo: 'x', alteracoes: [{ op: 'definir_dados', dados: { nome: 'App' } }] }), final()]);
+  await perguntar('e no aplicativo põe o nome App');
+  assert.match(ia.voltou(0).erro, /não há proposta de aplicativo esperando/);
+  assert.equal((await confirmar(doModulo.vale)).lancado, true, 'a do módulo continua valendo');
+});
+
 test('aplicativo: junta o módulo criado, com o nome dele no cartão', async () => {
   const d = await criarPragas();
   const ia = antiga([usar('vocabulario_construcao', { tipo: 'aplicativo' }), usar('propor_construcao', { tipo: 'aplicativo', resumo: 'App do campo', alteracoes: [
@@ -333,14 +355,14 @@ describe('contratos', () => {
     for (const op of leituras.filter((o) => o.modulo === 'studio')) assert.ok(parametrosDaConsulta(op)?.includes('empresa_id'), op.id);
   });
 
-  test('os construtores do Studio são válidos e seguem a chave do Studio; o de automação, a dele', () => {
-    assert.deepEqual([...CONSTRUTORES.keys()], ['automacao', 'modulo', 'aplicativo']);
+  test('tudo o que se cria é válido e segue a chave do Studio', () => {
+    assert.deepEqual([...CONSTRUTORES.keys()], ['modulo', 'aplicativo', 'extensao', 'relatorio', 'automacao']);
     for (const c of CONSTRUTORES.values()) assert.deepEqual(problemasDoConstrutor(c), []);
     const de = (env) => [...construtoresDaPessoa('u1', env).keys()];
     assert.deepEqual(de({}), []);
     assert.deepEqual(de({ [CHAVE]: 'u2' }), []);
-    assert.deepEqual(de({ [CHAVE]: 'u2,u1' }), ['modulo', 'aplicativo']);
-    assert.deepEqual(de({ MAK_IA_CONSTRUTOR_ENABLED: 'true', MAK_IA_CONSTRUTOR_PILOTO: 'u1' }), ['automacao']);
+    assert.deepEqual(de({ [CHAVE]: 'u2,u1' }), ['modulo', 'aplicativo', 'extensao', 'relatorio', 'automacao']);
+    assert.deepEqual(de({ MAK_IA_CONSTRUTOR_ENABLED: 'true', MAK_IA_CONSTRUTOR_PILOTO: 'u1' }), [], 'com o Studio no servidor, a automação antiga não se cria pela conversa');
     assert.deepEqual([...construtoresDaPessoa(undefined, { [CHAVE]: '*' }).keys()], []);
     assert.equal(sempreOferece(construtoresDaPessoa('u1', { [CHAVE]: '*' })), true);
     assert.ok(!/defini[cç][aã]o de tipo/i.test(INSTRUCAO_STUDIO));

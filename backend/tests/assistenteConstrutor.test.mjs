@@ -316,7 +316,7 @@ describe('criar automação pela conversa (D-PROD-751)', () => {
     // Confirmada, não há mais proposta esperando.
     const depois = roteiro(propor([{ op: 'todo_dia', hora: 8 }], { continuar: true }), final());
     await perguntar(x, 'muda a automação para as 8');
-    assert.match(voltou(depois[1]).texto, /não há proposta esperando/);
+    assert.match(voltou(depois[1]).texto, /não há proposta de automação esperando/);
   });
 
   test('alterar e desligar uma gravada: o cartão mostra antes e depois; sem mudança, sem cartão', async () => {
