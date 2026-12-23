@@ -25,6 +25,8 @@ import { TELAS_GESTAO } from "@/lib/gestaoPermissions";
 import { ehNaoEncontradoGestao, mensagemErroGestao } from "@/lib/gestaoErros";
 import { useDiaCivil } from "@/hooks/useDiaCivil";
 import { useCadastroComMaisCampos } from "@/hooks/useMaisCampos";
+import { criarSemDuplicar } from "@/lib/offline/tentativaDeCriacao";
+import { useTentativaDeCriacao } from "@/hooks/useTentativaDeCriacao";
 import { listEmpresas } from "@/services/empresaService";
 import { t } from "@/lib/i18n";
 
@@ -123,9 +125,11 @@ export default function Parceiros() {
     controller.recordHelpers.bumpFormEpoch();
   };
 
+  const tentativa = useTentativaDeCriacao(controller.formEpoch);
   const createMutation = useMutation({
-    /** @param {{ empresaId: string, data: object }} v */
-    mutationFn: ({ empresaId: emp, data }) => criarParceiro(emp, data),
+    /** @param {{ empresaId: string, data: object, tentativa: import("@/lib/offline/tentativaDeCriacao").TentativaDeCriacao }} v */
+    mutationFn: ({ empresaId: emp, data, tentativa }) =>
+      criarSemDuplicar(tentativa, data, (id) => criarParceiro(emp, data, id), async (criado, mudou) => (await atualizarParceiro(emp, criado, mudou)).registro),
     onSuccess: (criado, v) => {
       queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ] });
       if (!daEmpresaAtual(v)) return avisarEmpresaAnterior();
@@ -211,7 +215,7 @@ export default function Parceiros() {
       updateMutation.mutate({ empresaId: /** @type {string} */ (empresaId), original, data });
     } else {
       if (!acoes.criar) return;
-      createMutation.mutate({ empresaId: /** @type {string} */ (empresaId), data });
+      createMutation.mutate({ empresaId: /** @type {string} */ (empresaId), data, tentativa });
     }
   };
   deleteRef.current = (ids) => {

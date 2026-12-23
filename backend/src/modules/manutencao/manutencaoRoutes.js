@@ -23,6 +23,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { PADRAO_DECIMAL, PADRAO_OPERATION_ID } from '../estoqueSaidas/saidaEstoqueRegras.js';
 import { concluirManutencao, corrigirManutencao, criarManutencao, excluirManutencao, listarManutencoes } from './manutencaoBemService.js';
 import { alterarPlano, criarPlano, desativarPlano, listarPlanos } from './planoManutencaoService.js';
+import { SCHEMA_ID_DO_APARELHO } from '../../shared/idempotency/idDoAparelho.js';
 import { SCHEMA_VERSAO_ESPERADA } from '../../shared/sincronizacao/versaoDoRegistro.js';
 
 const ID_TEXTO = Object.freeze({ type: 'string', minLength: 1, maxLength: 64, pattern: '\\S' });
@@ -153,7 +154,7 @@ const CAMPOS_PLANO = Object.freeze({
 });
 
 const CRIAR_PLANO_SCHEMA = {
-  body: { type: 'object', required: ['empresa_id', 'bem_id', 'nome'], additionalProperties: false, properties: { empresa_id: ID_TEXTO, bem_id: ID_TEXTO, ...CAMPOS_PLANO } },
+  body: { type: 'object', required: ['empresa_id', 'bem_id', 'nome'], additionalProperties: false, properties: { id: SCHEMA_ID_DO_APARELHO, empresa_id: ID_TEXTO, bem_id: ID_TEXTO, ...CAMPOS_PLANO } },
 };
 const ALTERAR_PLANO_SCHEMA = { params: PARAMS_ID, body: { type: 'object', additionalProperties: false, minProperties: 1, properties: CAMPOS_PLANO } };
 const ID_SCHEMA = { params: PARAMS_ID };

@@ -5,7 +5,9 @@ import FormularioCategoriaManejo, {
   FORMULARIO_CATEGORIA_MANEJO_ID,
   getInitialFormData,
 } from "@/components/categorias-manejo/FormularioCategoriaManejo";
-import { criarCategoriaManejo } from "@/services/categoriaManejoService";
+import { atualizarCategoriaManejo, criarCategoriaManejo } from "@/services/categoriaManejoService";
+import { criarSemDuplicar } from "@/lib/offline/tentativaDeCriacao";
+import { useTentativaDeCriacao } from "@/hooks/useTentativaDeCriacao";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { notifySuccess, notifyWarning } from "@/lib/maikeNotify";
 import { useOpcoesCurvaGanhoCategoria } from "@/hooks/useOpcoesCurvaGanhoCategoria";
@@ -43,11 +45,17 @@ function FormularioComCurvas({ nomeInicial, salvando, onSubmit, onCancel }) {
 export default function CadastroRapidoCategoriaManejo({ open, onClose, empresaId, nomeInicial = "", onCreated }) {
   const queryClient = useQueryClient();
   const [salvando, setSalvando] = React.useState(false);
+  const tentativa = useTentativaDeCriacao(open);
 
   const salvar = async (dados) => {
     setSalvando(true);
     try {
-      const criada = await criarCategoriaManejo(dados, { empresaId });
+      const criada = await criarSemDuplicar(
+        tentativa,
+        dados,
+        (id) => criarCategoriaManejo(dados, { empresaId, id }),
+        (jaCriada) => atualizarCategoriaManejo(jaCriada.id, { ...dados, faixa_idade_alterada: true }, { empresaId }),
+      );
       await queryClient.invalidateQueries({ queryKey: ["categorias-manejo"] });
       notifySuccess(t("common.sucesso", "Sucesso"), t("livestock.categoriaCadastrada", "Categoria cadastrada"));
       onCreated(criada);

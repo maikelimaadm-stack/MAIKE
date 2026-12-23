@@ -1,4 +1,5 @@
 import { getPrismaClient } from '../../database/prismaClient.js';
+import { criarComIdDoAparelho, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { exigirAdminTenant } from '../../shared/auth/exigirAdminTenant.js';
 import { registrarEvento } from '../auditoria/auditService.js';
@@ -66,8 +67,8 @@ export const listar = async (contexto) => {
   return registros.map(comoIconePublico);
 };
 
-/** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {Record<string, unknown>} entrada */
-export const criar = async (contexto, entrada) => {
+/** @param {any} contexto @param {Record<string, unknown>} entrada @param {string|null} idDoAparelho */
+const criarComId = async (contexto, entrada, idDoAparelho) => {
   const auth = exigirAuthContext(contexto?.auth);
   const prisma = getPrismaClient();
 
@@ -79,6 +80,7 @@ export const criar = async (contexto, entrada) => {
     // A fazenda é opcional: sem ela, o ícone vale para o cliente todo.
     if (campos.empresa_id) await exigirEmpresaSeMudou(tx, auth.clienteId, campos.empresa_id, null);
     const registro = await inserirIcone(tx, {
+      ...(idDoAparelho ? { id: idDoAparelho } : {}),
       ...campos,
       cliente_id: auth.clienteId,
     });
@@ -95,6 +97,28 @@ export const criar = async (contexto, entrada) => {
     );
     return publico;
   });
+};
+
+/**
+ * Cria com o id gerado no aparelho, como ponto e linha (D-PROD-355): repetir a MESMA criação devolve o ícone já criado.
+ * O ícone não é apagado de vez (excluir é inativar), então não há id "excluído" a recusar.
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {Record<string, unknown>} entrada
+ */
+export const criar = async (contexto, entrada) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const { registro } = await criarComIdDoAparelho({
+    id: idDoAparelhoDe(entrada?.id),
+    clienteId: auth.clienteId,
+    entidade: 'ConfiguracaoIcone',
+    buscar: async (id) => {
+      const existente = await getPrismaClient().configuracaoIcone.findUnique({ where: { id }, select: { cliente_id: true } });
+      if (!existente) return null;
+      return { cliente_id: existente.cliente_id, registro: existente.cliente_id === auth.clienteId ? comoIconePublico(/** @type {any} */ (await buscarIcone(auth.clienteId, id))) : null };
+    },
+    criar: (id) => criarComId(contexto, entrada, id),
+  });
+  return registro;
 };
 
 /** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id @param {Record<string, unknown>} entrada */

@@ -11,6 +11,7 @@ import TelaConcluirManutencao from "./TelaConcluirManutencao";
 import TelaPlanoManutencao from "./TelaPlanoManutencao";
 import { RAIZ_DO_BEM, useManutencaoDoBem } from "./useManutencaoDoBem";
 import { MENSAGEM_DA_RECUSA, dadosDaManutencao, formDaManutencao, nomesDaManutencao } from "./regrasDaManutencao";
+import { useTentativaDeCriacao } from "@/hooks/useTentativaDeCriacao";
 import { t } from "@/lib/i18n";
 
 /**
@@ -59,6 +60,7 @@ export default function ManutencaoDoBem({ bem, fazenda, hoje, produtos, deposito
   const [erro, setErro] = useState(/** @type {string|null} */ (null));
   const dados = useManutencaoDoBem(fazenda, bem.id, bem.nome ?? null, hoje);
   const oficinas = useOficinas(fazenda);
+  const tentativa = useTentativaDeCriacao(tela);
   const subDaTela = sub || String(bem?.nome || "").toUpperCase();
 
   const ir = (/** @type {TelaDaManutencao} */ t) => {
@@ -106,7 +108,7 @@ export default function ManutencaoDoBem({ bem, fazenda, hoje, produtos, deposito
           if (plano && !permissoes.editar) return;
           const fim = { onSuccess: () => ir({ nome: "lista" }), onError: (/** @type {unknown} */ e) => setErro(mensagemDoErro(e, t("machinery.naoFoiPossivelGravarOPlano", "Não foi possível gravar o plano."))) };
           if (plano) dados.alterarPlano.mutate({ id: String(plano.id), dados: form }, fim);
-          else dados.criarPlano.mutate(form, fim);
+          else dados.criarPlano.mutate({ dados: form, tentativa }, fim);
         }}
         onExcluir={
           plano && permissoes.excluir

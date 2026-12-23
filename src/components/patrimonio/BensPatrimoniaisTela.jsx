@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FiltrosDaTelaContext } from "@/components/cadastro/base1/FiltrosRapidos";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { alterarSituacaoBem, atualizarBem, criarBem, detalharBem, excluirBem, listarBensPagina } from "@/services/bemPatrimonialService";
+import { alterarSituacaoBem, atualizarBem, completarBemCriado, criarBem, detalharBem, excluirBem, listarBensPagina } from "@/services/bemPatrimonialService";
 import { listEmpresas } from "@/services/empresaService";
 import { notifyInfo, notifySuccess, notifyWarning } from "@/lib/maikeNotify";
 import { confirmar } from "@/lib/maikeConfirmar";
@@ -14,6 +14,8 @@ import { AvisoGestao, ativoDoFiltro, filtroSituacaoDaTela } from "@/components/g
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useAcoesTelaPatrimonio, useEmpresaRealSelecionadaId } from "@/hooks/usePatrimonioSessao";
 import { useCadastroComMaisCampos } from "@/hooks/useMaisCampos";
+import { criarSemDuplicar } from "@/lib/offline/tentativaDeCriacao";
+import { useTentativaDeCriacao } from "@/hooks/useTentativaDeCriacao";
 import { TELAS_PATRIMONIO } from "@/lib/patrimonioPermissions";
 import { NATUREZAS_PATRIMONIO, ROTULO_NATUREZA } from "@/lib/patrimonioDominio";
 import { ehConflitoDeVersaoPatrimonio, ehNaoEncontradoPatrimonio, mensagemErroPatrimonio } from "@/lib/patrimonioErros";
@@ -251,9 +253,11 @@ export default function BensPatrimoniaisTela() {
     notifyWarning(t("common.atencao", "Atenção"), mensagemErroPatrimonio(err, fallback));
   };
 
+  const tentativa = useTentativaDeCriacao(controller.formEpoch);
   const createMutation = useMutation({
-    /** @param {{ empresaId: string, forma: Record<string, any> }} v */
-    mutationFn: (v) => criarBem(v.empresaId, v.forma),
+    /** @param {{ empresaId: string, forma: Record<string, any>, tentativa: import("@/lib/offline/tentativaDeCriacao").TentativaDeCriacao }} v */
+    mutationFn: (v) =>
+      criarSemDuplicar(v.tentativa, v.forma, (id) => criarBem(v.empresaId, v.forma, id), (criado, mudou) => completarBemCriado(v.empresaId, criado, mudou)),
     onSuccess: (registro, v) => {
       invalidarLista();
       if (!daEmpresaAtual(v)) {
@@ -317,7 +321,7 @@ export default function BensPatrimoniaisTela() {
       updateMutation.mutate({ empresaId, original: detalhe, forma });
     } else {
       if (!acoes.criar) return;
-      createMutation.mutate({ empresaId, forma });
+      createMutation.mutate({ empresaId, forma, tentativa });
     }
   };
 
