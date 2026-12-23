@@ -65,10 +65,10 @@ export const registrarRotasDaCentral = async (app, porta) => {
     return r;
   };
 
-  app.get('/plataforma/propostas', { ...comSessao, schema: { querystring: objeto({ empresa_id: ID, situacao: { type: 'string', enum: ['PENDENTE', 'CONFIRMADA', 'RECUSADA', 'VENCIDA'] } }, ['empresa_id']) } }, async (request) => {
+  app.get('/plataforma/propostas', { ...comSessao, schema: { querystring: objeto({ empresa_id: ID, situacao: { type: 'string', enum: ['PENDENTE', 'CONFIRMADA', 'RECUSADA', 'VENCIDA'] }, modulo_id: ID, registro_id: ID }, ['empresa_id']) } }, async (request) => {
     const q = /** @type {any} */ (request.query);
     const { pessoa, empresaId } = await entrar(request, q.empresa_id);
-    return { propostas: await porta.propostas.listar(pessoa, empresaId, { situacao: q.situacao }) };
+    return { propostas: await porta.propostas.listar(pessoa, empresaId, { situacao: q.situacao, modulo_id: q.modulo_id, registro_id: q.registro_id }) };
   });
   app.post('/plataforma/propostas/:id/confirmar', { ...comSessao, schema: { params: COM_ID, body: FAZENDA } }, async (request) => {
     const { pessoa, empresaId } = await entrar(request, /** @type {any} */ (request.body).empresa_id);

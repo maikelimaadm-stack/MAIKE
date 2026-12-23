@@ -34,7 +34,7 @@ const lancar = async (peso = '10', o = {}) => {
 };
 const agir = (registro, acao, o = {}, token = A.admin) => comando(token, { registro_id: registro.id, versao_registro: registro.versao, acao, ...o });
 const confirmado = async (peso, o = {}) => { const r = await agir(await lancar(peso, o), 'confirmar', o); assert.equal(r.status, 200, JSON.stringify(r.corpo)); return r.corpo.registro; };
-const propostas = async (token = A.admin) => certo(await chamar(token, 'GET', `/plataforma/propostas?empresa_id=${A.empresa.id}`)).propostas;
+const propostas = async (token = A.admin, de = '') => certo(await chamar(token, 'GET', `/plataforma/propostas?empresa_id=${A.empresa.id}${de}`)).propostas;
 const decidir = (p, como, token = A.admin) => chamar(token, 'POST', `/plataforma/propostas/${p.id}/${como}`, { empresa_id: A.empresa.id });
 const estado = async (r) => certo(await chamar(A.admin, 'GET', `/studio/registros/${r.id}?modulo_id=${modulo.id}&empresa_id=${A.empresa.id}&ambiente=real`)).efeitos.map((e) => [e.modo, e.estado]);
 const saidas = () => prisma().saidaEstoque.findMany({ where: { cliente_id: A.c }, include: { itens: true, motivo: true }, orderBy: { createdAt: 'asc' } });
@@ -72,7 +72,6 @@ describe('com o destino ligado', () => {
     const r = await confirmado('10');
     assert.deepEqual([await saldo(), (await saidas()).length, await estado(r)], [antes, 0, [['proposta', 'proposto']]]);
     const [p, ...mais] = await propostas();
-    assert.deepEqual([p.registro_id, p.fonte], [r.id, `studio.${modulo.id}`]);
     assert.deepEqual(certo(await chamar(A.admin, 'GET', `/studio/definicoes/${modulo.id}`)).efeitos_ligados, ['estoque.saida']);
     assert.deepEqual([mais, p.titulo, p.operacao, p.automacao_id, p.corpo.itens[0].quantidade, p.corpo.itens[0].unidade, p.corpo.data_saida], [[], `Uso de insumo nº ${r.numero}`, 'estoque.saida.confirmar', null, '10', 'KG', '2026-12-20']);
     assert.ok(p.linhas.some((l) => /Sal mineral/.test(JSON.stringify(l))), 'quem confere lê o nome do produto');
@@ -114,13 +113,38 @@ describe('com o destino ligado', () => {
   test('só decide quem dá saída no Estoque e vê os campos do registro', async () => {
     await confirmado('1');
     const [p] = await propostas();
-    const estoque = { modulo_id: 'estoque', tela_id: 'ESTOQUE', visualizar: true, saida: true };
-    const semEstoque = await A.pessoa([linha(`studio:${modulo.id}`, ['visualizar'], { grupos: ['g_qtd'] })]);
+    const estoque = { modulo_id: 'suporte-mapa', tela_id: 'sup-estoque', visualizar: true, saida: true };
+    const semEstoque = await A.pessoa([linha(`studio:${modulo.id}`, ['visualizar'], { grupos: { g_qtd: 'ver' } })]);
     const semModulo = await A.pessoa([estoque]);
+    const comTudo = await A.pessoa([estoque, linha(`studio:${modulo.id}`, ['visualizar'], { grupos: { g_qtd: 'ver' } })]);
+    assert.deepEqual((await propostas(comTudo.token)).map((x) => x.id), [p.id]);
     for (const x of [semEstoque, semModulo]) {
       assert.deepEqual(await propostas(x.token), []);
       assert.equal((await decidir(p, 'confirmar', x.token)).status, 404);
     }
+  });
+
+  test('quem não vê o campo da condição não vê a proposta, que diria que ela valeu', async () => {
+    const guardado = modulo;
+    const doc = documento({}, { nome: 'Uso com condição', nome_plural: 'Usos com condição', grupos_acesso: [{ id: 'g_qtd', nome: 'Quantidades' }, { id: 'g_sigilo', nome: 'Sigilo' }] });
+    doc.campos.push({ id: 'c_sigilo', tipo: 'sim_nao', rotulo: 'Sob investigação', grupo_acesso: 'g_sigilo' });
+    doc.integracoes[0].quando = { campo: 'c_sigilo', op: 'igual', valor: true };
+    modulo = await paraTodos(doc);
+    const r = certo(await comando(A.admin, { registro_id: randomUUID(), acao: 'criar', valores: { c_data: '2026-12-20', c_produto: { id: produto.id }, c_deposito: { id: deposito.id }, c_peso: '1', c_sigilo: true } }).then((x) => ({ ...x, status: x.status === 201 ? 200 : x.status }))).registro;
+    assert.equal((await agir(r, 'confirmar')).status, 200);
+    const estoque = { modulo_id: 'suporte-mapa', tela_id: 'sup-estoque', visualizar: true, saida: true };
+    const pessoa = (grupos) => A.pessoa([estoque, linha(`studio:${modulo.id}`, ['visualizar'], { grupos })]);
+    assert.deepEqual(await propostas((await pessoa({ g_qtd: 'ver' })).token), []);
+    assert.equal((await propostas((await pessoa({ g_qtd: 'ver', g_sigilo: 'ver' })).token)).length, 1);
+    modulo = guardado;
+  });
+
+  test('com muitos esperando, os de um registro ou módulo não somem atrás dos outros', async () => {
+    const antigo = await confirmado('1');
+    const molde = await prisma().propostaAutomacao.findFirst({ where: { origem: antigo.id }, omit: { id: true, createdAt: true, updatedAt: true } });
+    await prisma().propostaAutomacao.createMany({ data: Array.from({ length: 60 }, (_, i) => ({ ...molde, chave: `outra-${i}`, origem: `outro-${i}`, fonte: 'studio.outro', campos: [], createdAt: new Date(Date.now() + 1000 + i) })) });
+    assert.deepEqual((await propostas(A.admin, `&registro_id=${antigo.id}`)).map((p) => p.titulo), [`Uso de insumo nº ${antigo.numero}`]);
+    assert.equal((await propostas(A.admin, `&modulo_id=${modulo.id}`)).length, 1);
   });
 
   test('registro de teste é sempre simulado', async () => {

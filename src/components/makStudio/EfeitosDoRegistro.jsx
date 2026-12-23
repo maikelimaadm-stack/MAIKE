@@ -17,12 +17,12 @@ const ESTADO = {
 /** Na lista do módulo: quantos lançamentos os registros dele deixaram prontos. @param {{ moduloId: string, empresaId: string }} props */
 export function EsperandoDoModulo({ moduloId, empresaId }) {
   const [ver, setVer] = useState(false);
-  const deste = (/** @type {any} */ p) => Boolean(p.registro_id) && p.fonte === `studio.${moduloId}`;
-  const quantos = usePropostas(empresaId, { retry: false }).data?.filter(deste).length ?? 0;
+  const de = { modulo_id: moduloId };
+  const quantos = usePropostas(empresaId, de).data?.length ?? 0;
   return (
     <>
       {quantos ? <LancamentosEsperando quantos={quantos} aoVer={() => setVer(true)} /> : null}
-      {ver ? <JanelaDePropostas empresaId={empresaId} so={deste} aoFechar={() => setVer(false)} /> : null}
+      {ver ? <JanelaDePropostas empresaId={empresaId} de={de} aoFechar={() => setVer(false)} /> : null}
     </>
   );
 }
@@ -49,7 +49,7 @@ export default function EfeitosDoRegistro({ modulo, quem, registro }) {
         </p>
       ))}
       {/* Decidido o que este registro deixou pronto, a janela não tem mais o que mostrar. */}
-      {conferir && visiveis.some((e) => e.estado === "proposto") ? <JanelaDePropostas empresaId={registro.empresa_id} so={(p) => p.registro_id === registro.id} aoFechar={() => setConferir(false)} /> : null}
+      {conferir && visiveis.some((e) => e.estado === "proposto") ? <JanelaDePropostas empresaId={registro.empresa_id} de={{ registro_id: registro.id }} aoFechar={() => setConferir(false)} /> : null}
     </>
   );
 }

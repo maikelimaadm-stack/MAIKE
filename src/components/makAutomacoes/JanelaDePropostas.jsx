@@ -14,8 +14,9 @@ import { t } from "@/lib/i18n";
 
 const Pronto = ICONE_DA_ACAO.camposDaLista.web;
 
-/** Os lançamentos prontos nesta fazenda que a pessoa pode decidir. @param {string} empresaId @param {{ enabled?: boolean, retry?: boolean }} [o] */
-export const usePropostas = (empresaId, o) => useQuery({ queryKey: [CHAVE_DAS_AUTOMACOES, "propostas", empresaId], queryFn: () => listarPropostas(empresaId), ...o });
+/** @typedef {{ modulo_id?: string, registro_id?: string }} DeOnde só os deste módulo criado, ou deste registro dele */
+/** Os lançamentos prontos nesta fazenda que a pessoa pode decidir. @param {string} empresaId @param {DeOnde} [de] */
+export const usePropostas = (empresaId, de) => useQuery({ queryKey: [CHAVE_DAS_AUTOMACOES, "propostas", empresaId, de ?? null], queryFn: () => listarPropostas(empresaId, de), ...(de ? { retry: false } : {}) });
 
 /** O aviso de que há lançamento esperando, com o caminho para conferir. @param {{ quantos: number, aoVer: () => void }} props */
 export const LancamentosEsperando = ({ quantos, aoVer }) => (
@@ -26,11 +27,10 @@ export const LancamentosEsperando = ({ quantos, aoVer }) => (
   </div>
 );
 
-/** Confere e decide um por um: confirmar grava o lançamento, com o nome de quem confirmou. @param {{ empresaId: string, so?: (proposta: any) => boolean, aoFechar: () => void }} props `so`: mostra só estes */
-export default function JanelaDePropostas({ empresaId, so, aoFechar }) {
+/** Confere e decide um por um: confirmar grava o lançamento, com o nome de quem confirmou. @param {{ empresaId: string, de?: DeOnde, aoFechar: () => void }} props */
+export default function JanelaDePropostas({ empresaId, de, aoFechar }) {
   const cliente = useQueryClient();
-  const lista = usePropostas(empresaId);
-  const propostas = so ? lista.data?.filter(so) : lista.data;
+  const lista = usePropostas(empresaId, de);
   const [ocupada, setOcupada] = useState(/** @type {string|null} */ (null));
   const [recusas, setRecusas] = useState(/** @type {Record<string, string>} */ ({}));
   const decidir = async (/** @type {any} */ p, /** @type {"confirmar"|"recusar"} */ como) => {
@@ -52,8 +52,8 @@ export default function JanelaDePropostas({ empresaId, so, aoFechar }) {
   return (
     <B1Janela aberto onFechar={aoFechar} podeFechar={!ocupada} titulo={t("automation.lancamentosProntos", "Lançamentos prontos")} testId="automacao-janela-propostas">
       {lista.error && !lista.data ? <><Nota>{fraseDaRecusa(lista.error, t("automation.confiraAInternet", "Confira a internet e tente de novo."))}</Nota><Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void lista.refetch()} /></> : null}
-      {propostas && !propostas.length ? <Nota>{t("automation.nadaPronto", "Nenhum lançamento esperando.")}</Nota> : null}
-      {(propostas ?? []).map((p) => (
+      {lista.data && !lista.data.length ? <Nota>{t("automation.nadaPronto", "Nenhum lançamento esperando.")}</Nota> : null}
+      {(lista.data ?? []).map((p) => (
         <section key={p.id} className="mk-aut__proposta" data-testid="automacao-proposta">
           <b>{p.titulo}</b>
           <small>{[p.operacao_nome, t("automation.valeAte", "vale até {{data}}", { data: dataNaTela(new Date(p.vence_em)) })].filter(Boolean).join(" · ")}</small>

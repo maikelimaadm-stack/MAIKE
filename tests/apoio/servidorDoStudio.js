@@ -121,7 +121,7 @@ export const criarServidorDoStudio = ({ agora = '2026-11-16T13:00:00.000Z', cada
   ];
   // Sem destino ligado, a lista de lançamentos prontos é só das automações, que têm servidor próprio.
   if (efeitosLigados.length) rotas.push(
-    ['GET', /^\/plataforma\/propostas$/, async () => ({ propostas: propostas.filter((p) => p.estado === 'proposto').map((p) => ({ id: p.chave, fonte: p.fonte, registro_id: p.registro_id, titulo: p.titulo, operacao_nome: 'Saída de estoque', vence_em: '2027-02-14T13:00:00.000Z', linhas: p.linhas })) })],
+    ['GET', /^\/plataforma\/propostas$/, async (_id, _c, q) => ({ propostas: propostas.filter((p) => p.estado === 'proposto' && (!q.has('modulo_id') || p.fonte === `studio.${q.get('modulo_id')}`) && (!q.has('registro_id') || p.registro_id === q.get('registro_id'))).map((p) => ({ id: p.chave, titulo: p.titulo, operacao_nome: 'Saída de estoque', vence_em: '2027-02-14T13:00:00.000Z', linhas: p.linhas })) })],
     ['POST', /^\/plataforma\/propostas\/([^/]+)\/confirmar$/, async (id) => ({ confirmada: decidir(id, 'lancado') })],
     ['POST', /^\/plataforma\/propostas\/([^/]+)\/recusar$/, async (id) => ({ recusada: decidir(id, 'recusado') })],
   );

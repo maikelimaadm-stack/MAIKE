@@ -24,8 +24,8 @@ export const automacoesDoStudio = Object.freeze({
   /** @param {string} id o andamento, não a definição @param {string} empresaId */
   historico: async (id, empresaId) => /** @type {any[]} */ ((await pedir(`/plataforma/automacoes${de(id)}/historico${naFazenda(empresaId)}`, 'historicoDaAutomacao')).rodadas),
 
-  /** @param {string} empresaId */
-  propostas: async (empresaId) => /** @type {any[]} */ ((await pedir(`/plataforma/propostas${naFazenda(empresaId)}`, 'listarPropostas')).propostas),
+  /** @param {string} empresaId @param {{ modulo_id?: string, registro_id?: string }} [de] só as deste módulo criado, ou deste registro dele */
+  propostas: async (empresaId, de = {}) => /** @type {any[]} */ ((await pedir(`/plataforma/propostas${naFazenda(empresaId)}${Object.entries(de).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('')}`, 'listarPropostas')).propostas),
   /** Grava pela rota do próprio lançamento, com a sessão de quem confirma. @param {string} id @param {string} empresaId @returns {Promise<{ confirmada: boolean, motivo?: string }>} */
   confirmar: (id, empresaId) => pedir(`/plataforma/propostas${de(id)}/confirmar`, 'confirmarProposta', { method: 'POST', body: { empresa_id: empresaId } }),
   /** @param {string} id @param {string} empresaId */

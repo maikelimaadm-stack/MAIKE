@@ -142,7 +142,7 @@ export const portaMaike = Object.freeze({
   regras: regrasDaFazenda,
   avisos: criarAvisosNoBanco({ oQueExiste }),
   propostas: Object.freeze({
-    listar: (/** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {{ situacao?: string, limite?: number }} */ o = {}) => listarPropostas(pessoa, oQueVe(oQueExiste(pessoa), pessoa), empresaId, o),
+    listar: (/** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {{ situacao?: string, limite?: number, modulo_id?: string, registro_id?: string }} */ o = {}) => listarPropostas(pessoa, oQueVe(oQueExiste(pessoa), pessoa), empresaId, o),
     confirmar: (/** @type {any} */ contexto, /** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {string} */ id, /** @type {import('./executorDeOperacoes.js').EscreverRota} */ escreverRota) => confirmarProposta(contexto, pessoa, oQueVe(oQueExiste(pessoa), pessoa), empresaId, id, escreverRota),
     recusar: (/** @type {any} */ contexto, /** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {string} */ id) => recusarProposta(contexto, pessoa, oQueVe(oQueExiste(pessoa), pessoa), empresaId, id),
   }),
