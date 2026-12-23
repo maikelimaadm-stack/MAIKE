@@ -205,7 +205,9 @@ export const lerFilaDeEnvio = async () => {
       tentativas: Math.max(...lista.map((f) => f.tentativas)),
       ultimaTentativaEm: comErro?.ultimaTentativaEm ?? null,
       podeTentar: true,
-      avisoAoExcluir: t("sync.asFotosSaemDoCelularENao", "As fotos saem do celular e não vão para a tarefa."),
+      avisoAoExcluir: lista.some((f) => f.semConta)
+        ? t("sync.fotosSemContaSaemDoCelular", "As fotos podem ser de outra conta que usou este celular. Elas saem do celular e não vão para a tarefa.")
+        : t("sync.asFotosSaemDoCelularENao", "As fotos saem do celular e não vão para a tarefa."),
       detalhes: [
         { rotulo: t("common.fotos", "Fotos"), valor: String(lista.length) },
         { rotulo: t("sync.tamanho", "Tamanho"), valor: `${numeroNaTela(kb)} KB` },

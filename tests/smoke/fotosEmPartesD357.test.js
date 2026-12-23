@@ -71,7 +71,7 @@ describe('D-PROD-357 — fotos em partes', () => {
 
   it('FP-02 várias partes; cada uma só sai do aparelho com a resposta dela', async () => {
     const fotos = await import('@/services/fotosDeTarefaAguardandoService');
-    guardadas = [1, 2, 3].map((n) => ({ _imgId: n, tarefa_offline_id: 'tarefa:t1', url_enviada: url(1500, n), name: `f${n}.jpg` }));
+    guardadas = [1, 2, 3].map((n) => ({ _imgId: n, tarefa_offline_id: 'tarefa:t1', cliente_id: null, url_enviada: url(1500, n), name: `f${n}.jpg` }));
     // A segunda parte fica sem resposta (vai para a fila): a foto dela continua no aparelho.
     respostaOffline = new Set([2]);
     const r = await fotos.enviarFotosDeTarefasGuardadas();
