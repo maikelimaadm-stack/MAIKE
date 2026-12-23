@@ -4,6 +4,7 @@
  * `/fornecedores` (seletor do Cadastro de Lotes) não mudam.
  */
 
+import { CORPO_DOS_EXTRAS, comExtras } from '../../plataforma/porta/camposExtras.js';
 import { SCHEMA_ID_DO_APARELHO } from '../../shared/idempotency/idDoAparelho.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
@@ -63,8 +64,8 @@ const LISTAR = {
 };
 // D-PROD-600: `id` opcional, gerado no aparelho (UUID, D-PROD-308): repetir a criação devolve o mesmo parceiro (o cartão do
 // MAK IA tocado duas vezes não cria dois).
-const CRIAR = { body: { type: 'object', required: ['empresa_id', 'tipo_pessoa', 'nome'], additionalProperties: false, properties: { empresa_id: ID, id: SCHEMA_ID_DO_APARELHO, ...CAMPOS } } };
-const ATUALIZAR = { params: PARAMS, body: { type: 'object', required: ['empresa_id'], minProperties: 2, additionalProperties: false, properties: { empresa_id: ID, ...CAMPOS } } };
+const CRIAR = { body: { type: 'object', required: ['empresa_id', 'tipo_pessoa', 'nome'], additionalProperties: false, properties: { empresa_id: ID, id: SCHEMA_ID_DO_APARELHO, ...CAMPOS, ...CORPO_DOS_EXTRAS } } };
+const ATUALIZAR = { params: PARAMS, body: { type: 'object', required: ['empresa_id'], minProperties: 2, additionalProperties: false, properties: { empresa_id: ID, ...CAMPOS, ...CORPO_DOS_EXTRAS } } };
 const DETALHE = { params: PARAMS, querystring: { type: 'object', required: ['empresa_id'], additionalProperties: false, properties: { empresa_id: ID } } };
 
 const ctx = (request) => {
@@ -85,11 +86,12 @@ export const registrarParceiroRoutes = async (app) => {
       }
     }
   });
-  app.get('/parceiros', { onRequest: [app.autenticar], preHandler: [g.ver], schema: LISTAR }, async (request) => listar(ctx(request), /** @type {any} */ (request.query)));
+  app.get('/parceiros', { onRequest: [app.autenticar], preHandler: [g.ver], schema: LISTAR }, async (request) =>
+    comExtras(ctx(request), 'parceiro', await listar(ctx(request), /** @type {any} */ (request.query))));
   app.get('/parceiros/:id', { onRequest: [app.autenticar], preHandler: [g.ver], schema: DETALHE }, async (request) =>
-    detalhar(ctx(request), /** @type {any} */ (request.params).id, /** @type {any} */ (request.query)));
+    comExtras(ctx(request), 'parceiro', await detalhar(ctx(request), /** @type {any} */ (request.params).id, /** @type {any} */ (request.query))));
   app.post('/parceiros', { onRequest: [app.autenticar], preHandler: [g.criar], schema: CRIAR }, async (request, reply) =>
-    reply.status(201).send(await criar(ctx(request), /** @type {any} */ (request.body))));
+    reply.status(201).send(await comExtras(ctx(request), 'parceiro', await criar(ctx(request), /** @type {any} */ (request.body)))));
   app.patch('/parceiros/:id', { onRequest: [app.autenticar], preHandler: [g.editar], schema: ATUALIZAR }, async (request) =>
-    atualizar(ctx(request), /** @type {any} */ (request.params).id, /** @type {any} */ (request.body)));
+    comExtras(ctx(request), 'parceiro', await atualizar(ctx(request), /** @type {any} */ (request.params).id, /** @type {any} */ (request.body))));
 };

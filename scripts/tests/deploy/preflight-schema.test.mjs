@@ -201,6 +201,12 @@ const COLUNAS_OK = [
   { table_name: 'MensagemCanal', column_name: 'conteudo' },
   { table_name: 'EnvioCanal', column_name: 'situacao' },
   { table_name: 'PropostaCanal', column_name: 'corpo' },
+  // D-PROD-748: os campos a mais nos cadastros.
+  { table_name: 'BemPatrimonial', column_name: 'extras' },
+  { table_name: 'Fornecedor', column_name: 'extras' },
+  { table_name: 'LocalEstoque', column_name: 'extras' },
+  { table_name: 'Produto', column_name: 'extras' },
+  { table_name: 'Setor', column_name: 'extras' },
   // D-PROD-741: os registros do MAK Studio, com o índice, os efeitos e as fotos.
   { table_name: 'RegistroStudio', column_name: 'valores' },
   { table_name: 'RegistroStudioIndice', column_name: 'campo_id' },

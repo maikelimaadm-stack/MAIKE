@@ -50,6 +50,7 @@ import { propagarNomeDoSetor } from '../areas/areaPastagemRepository.js';
 import { propagarSetorNome } from '../lancamentosTarefa/lancamentoTarefaRepository.js';
 import { ORIGENS } from '../referencias/propagationRules.js';
 import { OPCOES_TRANSACAO, propagarDependentes, registrarPropagacao } from '../referencias/syncEntityReferencesService.js';
+import { extrasParaGravar } from '../../plataforma/porta/camposExtras.js';
 import { exigirEmpresaDoCadastro } from '../gestao/gestaoComum.js';
 
 /** Nome da sequência. Literal, para não depender de nome de model do Prisma. */
@@ -223,7 +224,8 @@ const criarComId = async (contexto, entrada, idDoAparelho) => {
 
   const criado = await prisma.$transaction(async (tx) => {
     const campos = camposDe(entrada);
-    await exigirEmpresaDoCadastro(tx, auth.clienteId, campos.empresa_id);
+    const empresaId = await exigirEmpresaDoCadastro(tx, auth.clienteId, campos.empresa_id);
+    const extras = await extrasParaGravar(tx, contexto, 'setor', entrada, { empresa_id: empresaId });
     const numero = await reservarNumero(tx, {
       clienteId: auth.clienteId,
       entidade: ENTIDADE_SEQUENCIA,
@@ -233,6 +235,7 @@ const criarComId = async (contexto, entrada, idDoAparelho) => {
     const registro = await inserirSetor(tx, {
       ...(idDoAparelho ? { id: idDoAparelho } : {}),
       ...campos,
+      ...extras.dados,
       cliente_id: auth.clienteId,
       numero_setor: String(numero),
     });
@@ -245,7 +248,7 @@ const criarComId = async (contexto, entrada, idDoAparelho) => {
         acao: 'create',
         entidade: 'Setor',
         entidadeId: registro.id,
-        dadosNovos: publico,
+        dadosNovos: { ...publico, ...extras.depois },
       },
       tx
     );
@@ -306,8 +309,10 @@ export const atualizar = async (contexto, id, entrada) => {
     if (!anterior) throw setorNotFound();
 
     const campos = camposDe(entrada);
-    const registro = Object.keys(campos).length
-      ? await atualizarSetorPorId(tx, auth.clienteId, id, campos)
+    const extras = await extrasParaGravar(tx, contexto, 'setor', entrada, { id, empresa_id: anterior.empresa_id });
+    const dados = { ...campos, ...extras.dados };
+    const registro = Object.keys(dados).length
+      ? await atualizarSetorPorId(tx, auth.clienteId, id, dados)
       : anterior;
 
     // Renomeação: propaga para o `setor_nome` das áreas, na MESMA transação
@@ -342,8 +347,8 @@ export const atualizar = async (contexto, id, entrada) => {
         acao: 'update',
         entidade: 'Setor',
         entidadeId: id,
-        dadosAnteriores: comoSetorPublico(anterior),
-        dadosNovos: publico,
+        dadosAnteriores: { ...comoSetorPublico(anterior), ...extras.antes },
+        dadosNovos: { ...publico, ...extras.depois },
       },
       tx
     );

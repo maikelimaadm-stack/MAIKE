@@ -7,6 +7,7 @@ import { LIMITE_MAXIMO, LIMITE_PADRAO } from '../../shared/pagination/keysetCurs
 import { listar, listarPagina, criar, atualizar, excluir } from './produtoService.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { AppError } from '../../shared/errors/AppError.js';
+import { CORPO_DOS_EXTRAS, comExtras } from '../../plataforma/porta/camposExtras.js';
 import { SCHEMA_ID_DO_APARELHO } from '../../shared/idempotency/idDoAparelho.js';
 
 const CAMPOS = Object.freeze({
@@ -85,7 +86,7 @@ const CRIAR_SCHEMA = {
     required: ['empresa_id', 'nome_produto'],
     additionalProperties: false,
     // id gerado no aparelho (D-PROD-308): repetir a criação não duplica.
-    properties: { ...CAMPOS, id: SCHEMA_ID_DO_APARELHO },
+    properties: { ...CAMPOS, ...CORPO_DOS_EXTRAS, id: SCHEMA_ID_DO_APARELHO },
   },
 };
 
@@ -104,7 +105,7 @@ const ATUALIZAR_SCHEMA = {
     type: 'object',
     minProperties: 1,
     additionalProperties: false,
-    properties: { ...CAMPOS_EDITAVEIS, empresa_id: CAMPOS.empresa_id },
+    properties: { ...CAMPOS_EDITAVEIS, empresa_id: CAMPOS.empresa_id, ...CORPO_DOS_EXTRAS },
   },
 };
 
@@ -151,7 +152,7 @@ export const registrarProdutoRoutes = async (app) => {
   app.get('/produtos', { onRequest: [app.autenticar], schema: LISTAR_SCHEMA }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     const query = /** @type {{empresa_id?: string, ativo?: boolean}} */ (request.query ?? {});
-    return listar(request.contexto, query);
+    return comExtras(request.contexto, 'produto', await listar(request.contexto, query));
   });
 
   app.get(
@@ -159,20 +160,20 @@ export const registrarProdutoRoutes = async (app) => {
     { onRequest: [app.autenticar], schema: LISTAR_PAGINA_SCHEMA },
     async (request) => {
       exigirAuthContext(request.contexto.auth);
-      return listarPagina(request.contexto, /** @type {Record<string, unknown>} */ (request.query ?? {}));
+      return comExtras(request.contexto, 'produto', await listarPagina(request.contexto, /** @type {Record<string, unknown>} */ (request.query ?? {})));
     },
   );
 
   app.post('/produtos', { onRequest: [app.autenticar], preHandler: [GUARDAS.produto.criar], preValidation: recusarNumeroNaQuantidadePadrao, schema: CRIAR_SCHEMA }, async (request, reply) => {
     exigirAuthContext(request.contexto.auth);
-    const produto = await criar(request.contexto, corpoValidado(request.body));
+    const produto = await comExtras(request.contexto, 'produto', await criar(request.contexto, corpoValidado(request.body)));
     return reply.status(201).send(produto);
   });
 
   app.patch('/produtos/:id', { onRequest: [app.autenticar], preHandler: [GUARDAS.produto.editar], preValidation: recusarNumeroNaQuantidadePadrao, schema: ATUALIZAR_SCHEMA }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     const { id } = /** @type {{id: string}} */ (request.params);
-    return atualizar(request.contexto, id, corpoValidado(request.body));
+    return comExtras(request.contexto, 'produto', await atualizar(request.contexto, id, corpoValidado(request.body)));
   });
 
   app.delete('/produtos/:id', { onRequest: [app.autenticar], preHandler: [GUARDAS.produto.excluir], schema: EXCLUIR_SCHEMA }, async (request, reply) => {

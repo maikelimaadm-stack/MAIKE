@@ -11,9 +11,10 @@
  *   construtor: readonly string[],
  *   podeNaEmpresa: (empresaId: string) => boolean,
  *   acoesDoModulo: (definicaoId: string) => readonly string[],
+ *   acoesDoCadastro: (alvo: string) => readonly string[], fazendaPadrao: () => string,
  *   gruposDoModulo: (definicaoId: string) => import('../acesso.js').GruposDaPessoa,
  *   hoje: (empresaId: string, instante: string) => string,
- * }} Acesso  relido do sistema DENTRO da transação de cada pedido, nunca do corpo
+ * }} Acesso  `acoesDoCadastro`: o que a pessoa pode num cadastro do sistema (visualizar, novo, editar); `fazendaPadrao`: a primeira, para o que é de todas; relido do sistema DENTRO da transação de cada pedido, nunca do corpo
  *
  * @typedef {{
  *   id: string, tipo: string, nome: string, situacao: string, rascunho: any, versao: number,
@@ -35,7 +36,7 @@
  * @typedef {{
  *   lerDefinicao: (id: string) => Promise<LinhaDaDefinicao|null>, listarDefinicoes: () => Promise<ResumoDaDefinicao[]>,
  *   detalhesDaLista: () => Promise<Array<{ id: string, rascunho: any, alterado_em: string, registros: Array<{ empresa_id: string, quantos: number }> }>>,
- *   criarDefinicao: (d: LinhaDaDefinicao, autor: string) => Promise<void>,
+ *   criarDefinicao: (d: LinhaDaDefinicao, autor: string) => Promise<void>, idDaChave: (chave: string) => string,
  *   alterarDefinicao: (id: string, versaoEsperada: number, dados: Partial<LinhaDaDefinicao>, autor: string) => Promise<boolean>,
  *   lerVersoes: (quais: Array<{ definicao_id: string, numero: number }>) => Promise<LinhaDaVersao[]>, ultimaVersao: (definicaoId: string) => Promise<LinhaDaVersao|null>,
  *   listarVersoes: (definicaoId: string) => Promise<ResumoDaVersao[]>, criarVersao: (v: LinhaDaVersao) => Promise<void>,

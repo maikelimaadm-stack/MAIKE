@@ -346,6 +346,13 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   ['MensagemCanal', 'conteudo'],
   ['EnvioCanal', 'situacao'],
   ['PropostaCanal', 'corpo'],
+  // D-PROD-748 (campos a mais nos cadastros): sem a migration, os cadastros seguem iguais (o Prisma nem pede a coluna); só os campos
+  // criados no Studio não aparecem.
+  ['BemPatrimonial', 'extras'],
+  ['Fornecedor', 'extras'],
+  ['LocalEstoque', 'extras'],
+  ['Produto', 'extras'],
+  ['Setor', 'extras'],
 ]);
 
 /**

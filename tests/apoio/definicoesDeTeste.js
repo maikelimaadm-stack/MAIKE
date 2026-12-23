@@ -38,6 +38,20 @@ export const checklist = () => ({
   ],
 });
 
+/** Campos a mais em Produtos (D-PROD-748). */
+export const camposDoProduto = () => ({
+  formato: 1, tipo: 'extensao', alvo: 'produto', nome: 'Campos de Produtos', grupos_acesso: [{ id: 'g_custo', nome: 'Custos' }],
+  campos: [
+    { id: 'c_registro', tipo: 'texto_curto', rotulo: 'Registro no ministério', obrigatorio: true },
+    { id: 'c_fornecedor', tipo: 'vinculo', alvo: 'parceiro', rotulo: 'Fornecedor principal' },
+    { id: 'c_perigo', tipo: 'sim_nao', rotulo: 'É perigoso' },
+    { id: 'c_cuidado', tipo: 'texto_curto', rotulo: 'Cuidado no uso', obrigatorio: true, visivel_se: { campo: 'c_perigo', op: 'igual', valor: true } },
+    { id: 'c_dose', tipo: 'decimal', rotulo: 'Dose por hectare' },
+    { id: 'c_custo', tipo: 'monetario', rotulo: 'Custo negociado', grupo_acesso: 'g_custo' },
+    { id: 'c_gasto', tipo: 'formula', rotulo: 'Gasto por hectare', grandeza: 'dinheiro', grupo_acesso: 'g_custo', formula: { op: 'multiplicar', args: [{ campo: 'c_dose' }, { campo: 'c_custo' }] } },
+  ],
+});
+
 const GRAVAM = ['criar', 'alterar', 'trocarRascunho', 'publicar', 'mudarSituacao', 'definirAcesso'];
 let codigo = 0;
 /** Cada gravação do teste leva um código novo, como a tela faz; quem quer repetir manda o seu. */

@@ -6,6 +6,7 @@ import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { LIMITE_MAXIMO, LIMITE_PADRAO } from '../../shared/pagination/keysetCursor.js';
 import { listar, listarPagina, criar, atualizar, excluir } from './localEstoqueService.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
+import { CORPO_DOS_EXTRAS, comExtras } from '../../plataforma/porta/camposExtras.js';
 import { SCHEMA_ID_DO_APARELHO } from '../../shared/idempotency/idDoAparelho.js';
 
 const CAMPOS = Object.freeze({
@@ -21,7 +22,7 @@ const CRIAR_SCHEMA = {
     required: ['nome'],
     additionalProperties: false,
     // id gerado no aparelho (D-PROD-308): repetir a criação não duplica.
-    properties: { ...CAMPOS, id: SCHEMA_ID_DO_APARELHO },
+    properties: { ...CAMPOS, ...CORPO_DOS_EXTRAS, id: SCHEMA_ID_DO_APARELHO },
   },
 };
 
@@ -36,7 +37,7 @@ const ATUALIZAR_SCHEMA = {
     type: 'object',
     minProperties: 1,
     additionalProperties: false,
-    properties: { ...CAMPOS },
+    properties: { ...CAMPOS, ...CORPO_DOS_EXTRAS },
   },
 };
 
@@ -69,7 +70,7 @@ const corpoValidado = (corpo) => /** @type {Record<string, unknown>} */ (corpo);
 export const registrarLocalEstoqueRoutes = async (app) => {
   app.get('/locais-estoque', { onRequest: [app.autenticar] }, async (request) => {
     exigirAuthContext(request.contexto.auth);
-    return listar(request.contexto);
+    return comExtras(request.contexto, 'local_estoque', await listar(request.contexto));
   });
 
   app.get(
@@ -77,20 +78,20 @@ export const registrarLocalEstoqueRoutes = async (app) => {
     { onRequest: [app.autenticar], schema: LISTAR_PAGINA_SCHEMA },
     async (request) => {
       exigirAuthContext(request.contexto.auth);
-      return listarPagina(request.contexto, /** @type {Record<string, unknown>} */ (request.query ?? {}));
+      return comExtras(request.contexto, 'local_estoque', await listarPagina(request.contexto, /** @type {Record<string, unknown>} */ (request.query ?? {})));
     },
   );
 
   app.post('/locais-estoque', { onRequest: [app.autenticar], preHandler: [GUARDAS.localEstoque.criar], schema: CRIAR_SCHEMA }, async (request, reply) => {
     exigirAuthContext(request.contexto.auth);
-    const local = await criar(request.contexto, corpoValidado(request.body));
+    const local = await comExtras(request.contexto, 'local_estoque', await criar(request.contexto, corpoValidado(request.body)));
     return reply.status(201).send(local);
   });
 
   app.patch('/locais-estoque/:id', { onRequest: [app.autenticar], preHandler: [GUARDAS.localEstoque.editar], schema: ATUALIZAR_SCHEMA }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     const { id } = /** @type {{id: string}} */ (request.params);
-    return atualizar(request.contexto, id, corpoValidado(request.body));
+    return comExtras(request.contexto, 'local_estoque', await atualizar(request.contexto, id, corpoValidado(request.body)));
   });
 
   app.delete('/locais-estoque/:id', { onRequest: [app.autenticar], preHandler: [GUARDAS.localEstoque.excluir], schema: EXCLUIR_SCHEMA }, async (request, reply) => {

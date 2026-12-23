@@ -29,6 +29,7 @@
  *    depreciação são PARÂMETROS e a prévia é simulação (§6).
  */
 
+import { extrasParaGravar } from '../../plataforma/porta/camposExtras.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
@@ -533,16 +534,17 @@ const criarComId = async (contexto, auth, entrada, idDoAparelho) => {
     const tanques = capacidades.tanques ? await validarTanques(tx, cli, empresaId, entrada.tanques ?? [], []) : null;
     validarAquisicaoEDepreciacao(estado);
     await exigirCodigoFrotaLivre(tx, cli, empresaId, estado.codigo_frota, null);
+    const extras = await extrasParaGravar(tx, contexto, 'bem_patrimonial', entrada, { empresa_id: empresaId });
     const numero = String(await reservarNumero(tx, { clienteId: cli, entidade: ENTIDADE, escopoTipo: ESCOPO_TENANT }));
     // D-PROD-297: o produto do implemento (só IMPLEMENTO; a mesma conferência do tipo, D-PROD-279).
     const produto = produtoDoCorpo(entrada, natureza, null);
     const { id } = await tx.bemPatrimonial.create({
-      data: { ...(idDoAparelho ? { id: idDoAparelho } : {}), cliente_id: cli, empresa_id: empresaId, numero, natureza, ...paraGravacao(estado), ...(produto ?? {}) },
+      data: { ...(idDoAparelho ? { id: idDoAparelho } : {}), cliente_id: cli, empresa_id: empresaId, numero, natureza, ...paraGravacao(estado), ...(produto ?? {}), ...extras.dados },
       select: { id: true },
     });
     if (tanques?.desejados.length) await sincronizarTanques(tx, cli, id, tanques.desejados, []);
     const r = await buscar(tx, cli, empresaId, id);
-    await registrarEvento(contexto, { acao: 'create', entidade: ENTIDADE, entidadeId: id, dadosNovos: paraAuditoria(r) }, tx);
+    await registrarEvento(contexto, { acao: 'create', entidade: ENTIDADE, entidadeId: id, dadosNovos: { ...paraAuditoria(r), ...extras.depois } }, tx);
     return comoBemPublico(r, null);
   });
 };
@@ -619,10 +621,11 @@ export const atualizar = async (contexto, id, entrada) => {
       if ((produto.capacidade ?? null) !== (texto(atual.capacidade, 4) ?? null)) produtoMudou.capacidade = produto.capacidade;
       if ((produto.capacidade_unidade ?? null) !== (atual.capacidade_unidade ?? null)) produtoMudou.capacidade_unidade = produto.capacidade_unidade;
     }
-    if (!Object.keys(dados).length && !mudouTanques && !Object.keys(produtoMudou).length) return comoBemPublico(atual, piso);
+    const extras = await extrasParaGravar(tx, contexto, 'bem_patrimonial', entrada, { id, empresa_id: empresaId });
+    if (!Object.keys(dados).length && !mudouTanques && !Object.keys(produtoMudou).length && !Object.keys(extras.dados).length) return comoBemPublico(atual, piso);
     if ('codigo_frota' in dados) await exigirCodigoFrotaLivre(tx, cli, empresaId, dados.codigo_frota, id);
     if (mudouTanques) await sincronizarTanques(tx, cli, id, tanques.desejados, gravados);
-    await atualizarComVersao(tx.bemPatrimonial, { clienteId: cli, id, versao: entrada.versao, data: { ...paraGravacao(dados), ...produtoMudou } });
+    await atualizarComVersao(tx.bemPatrimonial, { clienteId: cli, id, versao: entrada.versao, data: { ...paraGravacao(dados), ...produtoMudou, ...extras.dados } });
     const depois = await buscar(tx, cli, empresaId, id);
     /** @type {Array<{ acao: string, entidade: string, entidadeId: string, dadosAnteriores: unknown, dadosNovos: unknown }>} */
     const eventos = [
@@ -631,7 +634,7 @@ export const atualizar = async (contexto, id, entrada) => {
         entidade: ENTIDADE,
         entidadeId: id,
         dadosAnteriores: paraAuditoria(atual),
-        dadosNovos: { ...paraAuditoria(depois), campos_alterados: [...nomesAlterados(dados, mudouTanques), ...Object.keys(produtoMudou)].sort() },
+        dadosNovos: { ...paraAuditoria(depois), ...extras.depois, campos_alterados: [...nomesAlterados(dados, mudouTanques), ...Object.keys(produtoMudou), ...Object.keys(extras.depois)].sort() },
       },
     ];
     if (medidor.correcao) {

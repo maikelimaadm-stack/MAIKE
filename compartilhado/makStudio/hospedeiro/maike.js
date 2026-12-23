@@ -13,18 +13,19 @@
  *    uma escolha explícita de quem administra, e então só o nome aparece);
  *  - `dados`: o que se pode copiar do cadastro escolhido para outro campo do registro;
  *  - `listas`: listas que dependem do cadastro escolhido (ex.: os combustíveis que a máquina aceita).
+ *  - `extensivel`: aceita campos a mais, criados no Studio (D-PROD-748); o valor fica na coluna `extras` do cadastro.
  * @type {Readonly<Record<string, import('../catalogo.js').AlvoNativo>>}
  */
 const ALVOS = Object.freeze({
   empresa: { nome: 'Fazenda ou empresa', tela: 'EMPRESA', porEmpresa: false, dados: {}, listas: {}, estado: 'funcional' },
-  setor: { nome: 'Propriedade ou setor', tela: 'SETORES', porEmpresa: true, dados: {}, listas: {}, estado: 'funcional' },
-  parceiro: { nome: 'Parceiro', tela: 'PARCEIROS', porEmpresa: true, dados: {}, listas: {}, estado: 'funcional' },
-  produto: { nome: 'Produto', tela: 'PRODUTOS', porEmpresa: true, dados: { unidade: { nome: 'Unidade de estoque', base: 'texto' } }, listas: {}, estado: 'funcional' },
-  local_estoque: { nome: 'Depósito', tela: 'LOCAIS', porEmpresa: false, dados: {}, listas: {}, estado: 'funcional' },
+  setor: { nome: 'Propriedade ou setor', tela: 'SETORES', porEmpresa: true, dados: {}, listas: {}, extensivel: true, estado: 'funcional' },
+  parceiro: { nome: 'Parceiro', tela: 'PARCEIROS', porEmpresa: true, dados: {}, listas: {}, extensivel: true, estado: 'funcional' },
+  produto: { nome: 'Produto', tela: 'PRODUTOS', porEmpresa: true, dados: { unidade: { nome: 'Unidade de estoque', base: 'texto' } }, listas: {}, extensivel: true, estado: 'funcional' },
+  local_estoque: { nome: 'Depósito', tela: 'LOCAIS', porEmpresa: false, dados: {}, listas: {}, extensivel: true, estado: 'funcional' },
   bem_patrimonial: {
     nome: 'Máquina, veículo ou implemento', tela: 'PATRIMONIO_BENS', porEmpresa: true,
     dados: { placa: { nome: 'Placa', base: 'texto' }, medidor: { nome: 'Medidor atual', base: 'numero' }, codigo_frota: { nome: 'Código de frota', base: 'texto' } },
-    listas: { combustiveis: { nome: 'Combustíveis aceitos', alvo: 'produto' } }, estado: 'funcional',
+    listas: { combustiveis: { nome: 'Combustíveis aceitos', alvo: 'produto' } }, extensivel: true, estado: 'funcional',
   },
   area: { nome: 'Área ou pasto', tela: 'MAPA_GERAL', porEmpresa: true, dados: { hectares: { nome: 'Hectares', base: 'numero' } }, listas: {}, estado: 'funcional' },
   ponto_mapa: { nome: 'Ponto do mapa', tela: 'MAPA_GERAL', porEmpresa: true, dados: {}, listas: {}, estado: 'funcional' },

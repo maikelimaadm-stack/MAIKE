@@ -157,6 +157,15 @@ export const OPERACOES_DO_MODULO = {
   definir_integracao: integracoes.por, remover_integracao: integracoes.tirar,
   definir_grupo: grupos.por, remover_grupo: grupos.tirar,
 };
+/** Campos a mais num cadastro do sistema: as mesmas de campo, opção e grupo, sem o que é só de módulo. @type {Readonly<Record<string, Operacao>>} */
+export const OPERACOES_DA_EXTENSAO = {
+  definir_cadastro: (d, a) => {
+    if (typeof a.cadastro !== 'string' || !a.cadastro) recusar('formato', 'falta o cadastro');
+    if (d.alvo !== undefined && d.alvo !== a.cadastro) recusar('fixo', 'o cadastro não muda depois de escolhido');
+    d.alvo = a.cadastro;
+  },
+  ...Object.fromEntries(['adicionar_campo', 'alterar_campo', 'mover_campo', 'remover_campo', 'reativar_campo', 'substituir_campo', 'adicionar_opcao', 'alterar_opcao', 'definir_grupo', 'remover_grupo'].map((op) => [op, OPERACOES_DO_MODULO[op]])),
+};
 /** @type {Readonly<Record<string, Operacao>>} */
 export const OPERACOES_DO_APLICATIVO = {
   definir_item: itens.por,
@@ -169,7 +178,7 @@ export const OPERACOES_DO_APLICATIVO = {
 };
 /** Valem para qualquer tipo de definição. @type {Readonly<Record<string, Operacao>>} */
 export const OPERACOES_COMUNS = {
-  definir_dados: (d, a) => { Object.assign(d, mesclar(d, a.dados, ['formato', 'tipo', 'campos', 'itens', 'offline', 'telas', 'fluxo', 'regras', 'integracoes', 'grupos_acesso'])); for (const [k, v] of Object.entries(a.dados)) if (v === null) delete d[k]; },
+  definir_dados: (d, a) => { Object.assign(d, mesclar(d, a.dados, ['formato', 'tipo', 'alvo', 'campos', 'itens', 'offline', 'telas', 'fluxo', 'regras', 'integracoes', 'grupos_acesso'])); for (const [k, v] of Object.entries(a.dados)) if (v === null) delete d[k]; },
   definir_offline: (d, a) => { d.offline = { ...(d.offline ?? {}), ...copia(a.offline ?? {}) }; },
 };
 

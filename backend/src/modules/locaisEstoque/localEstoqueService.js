@@ -22,6 +22,7 @@ import {
   montarEnvelopeKeyset,
 } from '../../shared/pagination/keysetCursor.js';
 import { criarComIdDoAparelho, foiExcluidoNoHistorico, idDoAparelhoDe } from '../../shared/idempotency/idDoAparelho.js';
+import { extrasParaGravar } from '../../plataforma/porta/camposExtras.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
 
@@ -138,6 +139,7 @@ const criarComId = async (contexto, auth, entrada, idDoAparelho) => {
   const campos = camposDe(entrada);
 
   const criado = await prisma.$transaction(async (tx) => {
+    const extras = await extrasParaGravar(tx, contexto, 'local_estoque', entrada, {});
     const numero = await reservarNumero(tx, {
       clienteId: auth.clienteId,
       entidade: ENTIDADE_SEQUENCIA,
@@ -147,6 +149,7 @@ const criarComId = async (contexto, auth, entrada, idDoAparelho) => {
     const registro = await inserirLocal(tx, {
       ...(idDoAparelho ? { id: idDoAparelho } : {}),
       ...campos,
+      ...extras.dados,
       cliente_id: auth.clienteId,
       numero_local: String(numero),
       nome: String(campos.nome),
@@ -155,7 +158,7 @@ const criarComId = async (contexto, auth, entrada, idDoAparelho) => {
     const publico = comoLocalPublico(registro);
     await registrarEvento(
       contexto,
-      { acao: 'create', entidade: 'LocalEstoque', entidadeId: registro.id, dadosNovos: publico },
+      { acao: 'create', entidade: 'LocalEstoque', entidadeId: registro.id, dadosNovos: { ...publico, ...extras.depois } },
       tx
     );
     return publico;
@@ -174,8 +177,10 @@ export const atualizar = async (contexto, id, entrada) => {
     if (!anterior) throw localEstoqueNotFound();
 
     const campos = camposDe(entrada);
-    const registro = Object.keys(campos).length
-      ? await atualizarLocalPorId(tx, auth.clienteId, id, campos)
+    const extras = await extrasParaGravar(tx, contexto, 'local_estoque', entrada, { id });
+    const dados = { ...campos, ...extras.dados };
+    const registro = Object.keys(dados).length
+      ? await atualizarLocalPorId(tx, auth.clienteId, id, dados)
       : anterior;
 
     const publico = comoLocalPublico(registro);
@@ -185,8 +190,8 @@ export const atualizar = async (contexto, id, entrada) => {
         acao: 'update',
         entidade: 'LocalEstoque',
         entidadeId: id,
-        dadosAnteriores: comoLocalPublico(anterior),
-        dadosNovos: publico,
+        dadosAnteriores: { ...comoLocalPublico(anterior), ...extras.antes },
+        dadosNovos: { ...publico, ...extras.depois },
       },
       tx
     );

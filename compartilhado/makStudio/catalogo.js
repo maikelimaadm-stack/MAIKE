@@ -4,7 +4,8 @@
  * O núcleo não conhece nenhum cadastro, tela ou lançamento: quem hospeda entrega um catálogo fechado. No MAIKE ele está
  * em `hospedeiro/maike.js`. Sem catálogo, o Studio funciona só com os próprios módulos.
  *
- * @typedef {{ nome: string, tela: string, porEmpresa: boolean, dados: Record<string, { nome: string, base: string }>, listas: Record<string, { nome: string, alvo: string }>, estado: 'funcional'|'preparado' }} AlvoNativo
+ * @typedef {{ nome: string, tela: string, porEmpresa: boolean, dados: Record<string, { nome: string, base: string }>, listas: Record<string, { nome: string, alvo: string }>, estado: 'funcional'|'preparado', extensivel?: boolean, nomes?: readonly string[] }} AlvoNativo
+ * `extensivel`: aceita campos a mais (D-PROD-748); `nomes`: como o sistema já chama os campos dele, que um campo novo não repete
  * @typedef {{ nome: string, destino: string, operacao: string|null, modo: 'simulado', parametros: Record<string, { nome: string, base: string, obrigatorio?: boolean, alvo?: string }> }} IntegracaoDeclarada
  * @typedef {{ id: string, alvos: Readonly<Record<string, AlvoNativo>>, integracoes: Readonly<Record<string, IntegracaoDeclarada>>, telas: Readonly<Record<string, { nome: string, tela: string|null }>>, icones: readonly string[] }} CatalogoDoHospedeiro
  */

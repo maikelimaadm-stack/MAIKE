@@ -19,6 +19,14 @@ import { PrismaClient } from '@prisma/client';
 
 import { env } from '../config/env.js';
 
+/**
+ * D-PROD-748: os campos a mais dos cadastros podem ser restritos a algumas pessoas. A coluna não sai em consulta nenhuma
+ * que não a peça pelo nome, e só `plataforma/porta/camposExtras.js` pede: estoque, financeiro e listas nem a veem.
+ */
+const SEM_OS_EXTRAS = Object.freeze({
+  produto: { extras: true }, bemPatrimonial: { extras: true }, fornecedor: { extras: true }, setor: { extras: true }, localEstoque: { extras: true },
+});
+
 /** @type {PrismaClient | null} */
 let clientePrisma = null;
 /** @type {any} */
@@ -62,10 +70,11 @@ export const getPrismaClient = () => {
     throw new Error('DATABASE_URL ausente: o backend não sobe sem banco configurado.');
   }
 
-  clientePrisma = new PrismaClient({
+  clientePrisma = /** @type {any} */ (new PrismaClient({
     datasources: { db: { url: env.databaseUrl } },
     log: env.nodeEnv === 'development' ? ['error', 'warn'] : ['error'],
-  });
+    omit: SEM_OS_EXTRAS,
+  }));
   porta = criarPorta(clientePrisma);
 
   return porta;

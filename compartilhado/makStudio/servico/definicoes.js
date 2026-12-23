@@ -11,6 +11,7 @@ import { LIMITES, ehObjeto } from '../constantes.js';
 import { politicaOffline } from '../definicao.js';
 import { CICLO_DO_STUDIO } from '../definicoes.js';
 import { visaoDoModulo } from '../aparelho.js';
+import { TIPO_EXTENSAO } from '../extensao.js';
 import { RecusaDoStudio, naoAchei, negarAcao } from './porta.js';
 
 /** @typedef {import('./porta.js').Acesso} Acesso @typedef {import('./porta.js').Armazem} Armazem @typedef {import('./porta.js').LinhaDaDefinicao} LinhaDaDefinicao @typedef {import('./porta.js').ResumoDaDefinicao} ResumoDaDefinicao */
@@ -31,7 +32,7 @@ export const recebe = (d, acesso, empresaId, ambiente) => {
 };
 
 /** O que se abre e se preenche. Automação e relatório rodam no servidor: o aparelho de quem usa não recebe a regra. */
-const DO_APARELHO = new Set(['modulo', 'aplicativo']);
+const DO_APARELHO = new Set(['modulo', 'aplicativo', TIPO_EXTENSAO]);
 
 /** Os tipos de operação do recibo: os três primeiros são os do catálogo do sistema. */
 export const OPERACOES_DA_DEFINICAO = Object.freeze({
@@ -107,9 +108,12 @@ export const criarServicoDeDefinicoes = (porta) => {
 
     /** De um documento, de um tipo em branco, ou dos dois com alterações por cima (módulo grande nasce em partes). */
     criar: comando('criar', 'configurar', async (a, acesso, /** @type {{ operation_id: string, empresa_id?: string, documento?: any, tipo?: string, nome?: string, alteracoes?: any[] }} */ p) => {
-      const id = porta.novoId();
       const documento = nascer(p);
+      // Um só por chave (uma extensão por cadastro): o id sai dela, e o próprio banco impede o segundo.
+      const chave = ciclo.chave(documento);
+      const id = chave ? a.idDaChave(chave) : porta.novoId();
       exigirGuardavel(documento, await contexto(a, id));
+      if (chave && (await a.lerDefinicao(id))) throw new RecusaDoStudio('ja_existe', 'já existe uma definição para este cadastro; abra a que existe', { id }, 'conflito');
       const d = { id, tipo: documento.tipo, nome: String(documento.nome ?? ''), situacao: 'rascunho', rascunho: documento, versao: 1, versao_teste: null, versao_real: null, acesso: { empresas: null, testadores: [] } };
       await a.criarDefinicao(d, acesso.usuario.id);
       await a.anotar({ acao: 'definicao.criar', entidade: 'Definicao', id, depois: { nome: d.nome, tipo: d.tipo } });
@@ -213,7 +217,8 @@ export const criarServicoDeDefinicoes = (porta) => {
         return {
           ...d, alterado_em: x?.alterado_em ?? null,
           modulos: (Array.isArray(doc.itens) ? doc.itens : []).map((/** @type {any} */ i) => i?.modulo).filter(Boolean),
-          sem_internet: d.tipo === 'aplicativo' ? doc.funcionamento !== 'online' : politicaOffline(doc).consultar,
+          ...(d.tipo === TIPO_EXTENSAO ? { alvo: doc.alvo ?? null } : {}),
+          sem_internet: d.tipo === TIPO_EXTENSAO || (d.tipo === 'aplicativo' ? doc.funcionamento !== 'online' : politicaOffline(doc).consultar),
           registros: (x?.registros ?? []).filter((r) => acesso.podeNaEmpresa(r.empresa_id)).reduce((n, r) => n + r.quantos, 0),
         };
       });
@@ -241,16 +246,21 @@ export const criarServicoDeDefinicoes = (porta) => {
      * sem os campos que ela não vê. @param {any} quem @param {{ empresa_id: string, ambiente: 'teste'|'real' }} p
      */
     disponiveis: (quem, { empresa_id, ambiente }) => porta.transacao(quem, async (a, acesso) => {
-      const minhas = (await a.listarDefinicoes()).filter((d) => DO_APARELHO.has(d.tipo) && recebe(d, acesso, empresa_id, ambiente))
-        .map((d) => ({ d, numero: /** @type {number} */ (ambiente === 'teste' ? d.versao_teste : d.versao_real), acoes: d.tipo === 'modulo' ? acesso.acoesDoModulo(d.id) : ['visualizar'] }))
-        .filter((x) => x.acoes.includes('visualizar'));
+      // Campo a mais grava no cadastro de verdade: a versão de teste dele só existe na prévia do Studio.
+      const minhas = (await a.listarDefinicoes()).filter((d) => DO_APARELHO.has(d.tipo) && recebe(d, acesso, empresa_id, ambiente) && !(d.tipo === TIPO_EXTENSAO && ambiente === 'teste'))
+        .map((d) => ({ d, numero: /** @type {number} */ (ambiente === 'teste' ? d.versao_teste : d.versao_real) }))
+        .filter(({ d }) => d.tipo !== 'modulo' || acesso.acoesDoModulo(d.id).includes('visualizar'));
       const versoes = new Map((await a.lerVersoes(minhas.map((x) => ({ definicao_id: x.d.id, numero: x.numero })))).map((v) => [v.definicao_id, v]));
-      const saida = minhas.filter((x) => versoes.has(x.d.id)).map(({ d, numero, acoes }) => {
+      const saida = minhas.filter((x) => versoes.has(x.d.id)).map(({ d, numero }) => {
+        const { documento } = /** @type {any} */ (versoes.get(d.id));
+        // A extensão vale o que a pessoa já pode no cadastro; o módulo tem permissão própria.
+        const acoes = d.tipo === 'modulo' ? acesso.acoesDoModulo(d.id) : d.tipo === TIPO_EXTENSAO ? acesso.acoesDoCadastro(documento.alvo) : ['visualizar'];
         // Quem só vê um campo não pode preenchê-lo sem internet para ser recusado depois: os grupos vão junto.
-        const grupos = d.tipo === 'modulo' ? acesso.gruposDoModulo(d.id) : null;
-        const x = { id: d.id, tipo: d.tipo, versao: numero, acoes, documento: definicaoVisivel(/** @type {any} */ (versoes.get(d.id)).documento, grupos), grupos };
-        return d.tipo === 'modulo' ? { ...x, visao: visaoDoModulo(x, acesso.usuario.id) } : x;
-      });
+        const comGrupos = d.tipo === 'modulo' || d.tipo === TIPO_EXTENSAO;
+        const grupos = comGrupos ? acesso.gruposDoModulo(d.id) : null;
+        const x = { id: d.id, tipo: d.tipo, versao: numero, acoes, documento: definicaoVisivel(documento, grupos), grupos };
+        return comGrupos ? { ...x, visao: visaoDoModulo(x, acesso.usuario.id) } : x;
+      }).filter((x) => x.acoes.includes('visualizar'));
       // O aplicativo só mostra o módulo que a própria pessoa recebeu.
       const meus = new Set(saida.filter((x) => x.tipo === 'modulo').map((x) => x.id));
       return saida.map((x) => (x.tipo === 'aplicativo' ? { ...x, documento: { ...x.documento, itens: x.documento.itens.filter((/** @type {any} */ i) => !i.modulo || meus.has(i.modulo)) } } : x));

@@ -9,6 +9,7 @@ export * from './registro.js';
 export * from './consulta.js';
 export * from './tela.js';
 export * from './versoes.js';
+export * from './extensao.js';
 export * from './alteracoes.js';
 export * from './aplicativo.js';
 export * from './definicoes.js';

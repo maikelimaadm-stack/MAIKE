@@ -27,6 +27,7 @@
  * reason `valor_deve_ser_texto`, `details.campo` = caminho).
  */
 
+import { CORPO_DOS_EXTRAS, comExtras } from '../../plataforma/porta/camposExtras.js';
 import { SCHEMA_ID_DO_APARELHO } from '../../shared/idempotency/idDoAparelho.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
@@ -168,7 +169,7 @@ const CRIAR = {
     required: ['empresa_id', 'nome', 'tipo_id'],
     additionalProperties: false,
     // D-PROD-600: `id` opcional, gerado no aparelho (UUID): repetir a criação devolve o mesmo bem.
-    properties: { empresa_id: ID, id: SCHEMA_ID_DO_APARELHO, ...CAMPOS_DO_BEM, medidor: medidor(false), tanques: tanques(false) },
+    properties: { empresa_id: ID, id: SCHEMA_ID_DO_APARELHO, ...CAMPOS_DO_BEM, medidor: medidor(false), tanques: tanques(false), ...CORPO_DOS_EXTRAS },
   },
 };
 
@@ -186,6 +187,7 @@ const ATUALIZAR = {
       medidor: medidor(true),
       tanques: tanques(true),
       ativo: { type: 'boolean' },
+      ...CORPO_DOS_EXTRAS,
     },
   },
 };
@@ -270,13 +272,14 @@ export const registrarBemPatrimonialRoutes = async (app) => {
   const g = GUARDAS.patrimonioBens;
   const autenticado = { onRequest: [app.autenticar] };
 
-  app.get('/bens-patrimoniais', { ...autenticado, preHandler: [g.ver], schema: LISTAR }, async (request) => listar(ctx(request), consulta(request)));
+  app.get('/bens-patrimoniais', { ...autenticado, preHandler: [g.ver], schema: LISTAR }, async (request) =>
+    comExtras(ctx(request), 'bem_patrimonial', await listar(ctx(request), consulta(request))));
   app.get('/bens-patrimoniais/:id', { ...autenticado, preHandler: [g.ver], schema: DETALHE }, async (request) =>
-    detalhar(ctx(request), idDe(request), consulta(request)));
+    comExtras(ctx(request), 'bem_patrimonial', await detalhar(ctx(request), idDe(request), consulta(request))));
   app.post('/bens-patrimoniais', { ...autenticado, preHandler: [g.criar], schema: CRIAR }, async (request, reply) =>
-    reply.status(201).send(await criar(ctx(request), corpo(request))));
+    reply.status(201).send(await comExtras(ctx(request), 'bem_patrimonial', await criar(ctx(request), corpo(request)))));
   app.patch('/bens-patrimoniais/:id', { ...autenticado, preHandler: [g.editar], schema: ATUALIZAR }, async (request) =>
-    atualizar(ctx(request), idDe(request), corpo(request)));
+    comExtras(ctx(request), 'bem_patrimonial', await atualizar(ctx(request), idDe(request), corpo(request))));
   // D-PROD-287: excluir de vez o bem que nunca foi usado (com histórico → 409 BEM_PATRIMONIAL_EM_USO, só inativar).
   app.delete('/bens-patrimoniais/:id', { ...autenticado, preHandler: [g.excluir], schema: EXCLUIR }, async (request, reply) => {
     await excluir(ctx(request), idDe(request), consulta(request));

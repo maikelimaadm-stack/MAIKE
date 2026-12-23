@@ -16976,6 +16976,28 @@ A migration foi para produção ANTES do merge, pelo [runbook](./MAIKE-COCHO-FAT
 - **Desligar:** esvaziar a chave na Vercel e publicar de novo. Nada é apagado.
 - **Testes:** `makStudioDefinicoes` (administrador fora da lista não vê o módulo no catálogo) e `assistenteConhecimentoProduto`.
 
+## D-PROD-748 — Campos criados no MAK Studio nos cadastros que já existem: o servidor
+
+**Data:** 2026-12-22 · **Tipo:** configuração (servidor, código compartilhado e banco), sem tela, com migração EXPAND `20270203100000_campos_extras_nos_cadastros` · **Base:** D-PROD-740, D-PROD-741, D-PROD-745, D-PROD-730 · **Substitui:** D-PROD-30, só no ponto abaixo
+
+- **Contexto:** pedido de Maike em 22/12, "também vou poder incluir novos campos em módulos existente ?", depois "Pode começar as duas". Relatório: [`MAIKE-CAMPOS-EXTRAS-D748-REPORT.md`](./MAIKE-CAMPOS-EXTRAS-D748-REPORT.md).
+- **O que muda na D-PROD-30:** ela tirou do produto todo campo criado pela pessoa. Isso deixa de valer para campo criado e publicado no MAK Studio. O resto dela fica: nada de `Layout*`, e `campos_personalizados` dos lotes segue só guardado, sem uso.
+- **Decisão, definição:** um tipo novo no ciclo comum (rascunho, versões, publicação), `extensao`: "campos a mais em Produtos". Uma por cadastro e organização, garantida pelo id, que sai do nome do cadastro. Vale em Produtos, Máquinas, Parceiros, Setores e Depósitos. Só acrescenta: não muda, não esconde e não torna obrigatório campo do sistema. Até 40 campos; sem foto, posição, itens, numeração, confirmação nem efeito em outro módulo.
+- **Decisão, valor:** uma coluna `extras` (JSON, vazia) na tabela do próprio cadastro, com a chave pelo id do campo. A gravação entra na mesma transação do cadastro: a versão, a data, a trilha e a lixeira são as dele. O servidor junta campo a campo, com a linha travada.
+- **Decisão, quem lê:** o cliente do Prisma omite a coluna em toda consulta, e só `plataforma/porta/camposExtras.js` a pede. Por isso estoque, custo e financeiro não a veem, e um teste recusa outro arquivo que a cite.
+- **Decisão, permissão:** quem edita o cadastro edita os campos novos. Campo restrito segue o grupo de acesso do Studio, no servidor: não sai na resposta, e gravá-lo é recusado.
+- **Decisão, aparelho antigo ou sem sinal:** quem não manda `extras` não apaga nada. Quem manda diz a versão que usou: campo obrigatório criado depois não recusa, campo retirado continua guardado.
+- **Decisão, trilha:** antes e depois em Produtos, Setores e Depósitos; em Parceiros e Máquinas só o nome do campo, como já é com os dados deles; do restrito, só que mudou.
+- **Decisão, teste:** versão "em teste" não mexe no cadastro de verdade; a pessoa testa na prévia. Vale só o publicado para todos.
+- **Banco:** a conferência de antes do merge recusava coluna JSON em tabela antiga. Passa a aceitar a que nasce vazia (sem padrão e sem obrigar), e segue recusando o resto, com teste dos dois lados. Ordem: `20270202100000_mak_documentos_e_canais`, depois esta, depois o merge.
+- **Chave:** a mesma, `MAK_STUDIO_LIGADO_PARA`. Sem ela, sem campo publicado ou sem a coluna, tudo responde como antes.
+- **Alternativas recusadas:** uma tabela à parte (a lixeira não a pegaria e a gravação viraria duas); uma coluna por campo (mudar o banco a cada campo criado).
+- **Limite conhecido:** mudar um produto de fazenda não confere de novo o cadastro que um campo novo cita; a próxima gravação daquele campo confere.
+- **R10:** `cliente_id` em toda consulta. **R14/R15/R16:** servidor, igual no site, Android e iPhone. As telas vêm na PR seguinte e pedem uma versão do iPhone.
+- **Fora:** telas, exportação, importação, relatórios, conversa e Lotes.
+- **Reversão:** tirar a chave esconde tudo; ou reverter o commit. A coluna pode ficar; tirá-la apagaria o que foi preenchido.
+- **Testes:** backend `cadastrosCamposExtras` (rotas reais dos cinco cadastros); smoke `makStudioExtensao`; `premerge-migrate` B98a a B98c e `preflight-schema`.
+
 ## D-PROD-746 — MAK Studio: depois de criar, a tela diz onde o módulo está e leva a lançar; moldura para as outras partes
 
 **Data:** 2026-12-22 · **Tipo:** visual, sem migração · **Base:** D-PROD-743, D-PROD-744, D-PROD-742
