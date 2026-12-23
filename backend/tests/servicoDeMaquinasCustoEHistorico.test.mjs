@@ -203,6 +203,9 @@ describe('o serviço de uma etapa do planejamento', () => {
 
     const conclusao = await x.ok(x.req('POST', '/processos-area/servicos-concluidos', { servico_id: servicoId, area_id: x.pasto.id, tipo_atividade_id: x.tipo.id, data: '2027-06-12' }), 201);
     assert.equal(conclusao.servico_id, servicoId);
+    // Concluir o serviço da etapa termina a etapa: ela não volta para as planejadas.
+    const etapa = await prisma().processoAreaEtapa.findFirst({ where: { processo_area_id: processoId }, include: { apontamentos: true, processo: true } });
+    assert.deepEqual([etapa.situacao, etapa.apontamentos.map((a) => a.concluiu_etapa)], ['FEITA', [true]]);
     // As máquinas já saíram na própria conclusão: a tela não precisa (nem pode) tirá-las depois.
     const [saiu] = (await x.ok(x.req('GET', `/processos-area/maquinas-servico?empresa_id=${x.e.id}&incluir_inativas=true`))).filter((m) => m.id === ms.id);
     assert.equal(saiu.ativo, false);

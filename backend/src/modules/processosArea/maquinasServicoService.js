@@ -27,6 +27,7 @@ import { registrarEvento } from '../auditoria/auditService.js';
 import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
 import { agoraDoServidor, hojeDaEmpresa } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import { buscarNomeDoUsuario } from './processoAreaRepository.js';
+import { terminarEtapaDoServico } from './apontamentoAtividadeService.js';
 import { exigirMaquinasServicoNoBanco, maquinaServicoInvalido } from './maquinasServicoBanco.js';
 import { capacidadeTanqueL, carregarServico, dataPura, servicoConcluidoEm, validarBem, validarOperador } from './servicoComum.js';
 
@@ -342,7 +343,7 @@ const buscarConclusao = (db, cli, servicoId) => db.servicoConcluido.findFirst({ 
 
 /**
  * Concluir o serviço. Quem conclui é o usuário autenticado (R11): `por_id` do corpo, se vier, tem de ser ele. As
- * máquinas ativas saem do serviço na mesma transação. Já concluído: devolve a conclusão que existe (`criada: false`).
+ * máquinas ativas saem do serviço na mesma transação, e a etapa do planejamento termina com ele. Já concluído: devolve a conclusão que existe (`criada: false`).
  * @param {Contexto} contexto
  * @param {{ servico_id: string, area_id?: string|null, tipo_atividade_id: string, data: string, por_id?: string, por_nome?: string, observacao?: string|null }} entrada
  * @returns {Promise<{ criada: boolean, conclusao: ReturnType<typeof comoServicoConcluidoPublico> & { maquinas_encerradas: number } }>}
@@ -361,6 +362,7 @@ export const concluirServico = async (contexto, entrada) => {
         if (entrada.por_id !== undefined && entrada.por_id !== auth.usuarioId) {
           throw maquinaServicoInvalido('por_divergente', 'quem conclui é o usuário que está logado', { field: 'por_id' });
         }
+        const terminarEtapa = await terminarEtapaDoServico(contexto, tx, servicoId);
         await travarServico(tx, cli, servicoId);
         const servico = await carregarServico(tx, cli, servicoId);
         exigirMesmoServico(servico, entrada);
@@ -409,6 +411,7 @@ export const concluirServico = async (contexto, entrada) => {
           },
           tx
         );
+        await terminarEtapa();
         return { criada: true, conclusao: { ...comoServicoConcluidoPublico(criada), maquinas_encerradas: ativas.length } };
       },
       {},

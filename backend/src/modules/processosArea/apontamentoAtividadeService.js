@@ -744,6 +744,53 @@ export const excluirApontamento = async (contexto, processoId, apontamentoId) =>
   });
 
 /**
+ * Quem conclui o serviço de uma ETAPA terminou a etapa: o último lançamento dela leva o "terminou", como na tela do
+ * lançamento, e as situações da etapa e do planejamento são recalculadas. Sem isto a etapa concluída no pasto voltava
+ * para "Planejadas". Serviço sem planejamento, planejamento fechado ou etapa já FEITA: nada a fazer. Trava o
+ * planejamento antes do lançamento (a ordem de `comandoNoProcesso`): chame ANTES de travar o serviço.
+ * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {import('@prisma/client').Prisma.TransactionClient} tx @param {string} servicoId
+ * @returns {Promise<() => Promise<void>>} o que fazer depois de gravar a conclusão
+ */
+export const terminarEtapaDoServico = async (contexto, tx, servicoId) => {
+  const cli = exigirAuthContext(contexto?.auth).clienteId;
+  const lancamento = await tx.apontamentoAtividade.findFirst({
+    where: { cliente_id: cli, id: servicoId, excluido_em: null },
+    select: { processo_area_etapa_id: true, etapa: { select: { processo_area_id: true } } },
+  });
+  const processoId = lancamento?.etapa?.processo_area_id;
+  if (!processoId) return async () => {};
+  await travarProcessoArea(tx, cli, processoId);
+  return async () => {
+    const processo = await buscarProcessoArea(cli, processoId, tx);
+    const etapa = processo?.etapas.find((/** @type {any} */ e) => e.id === lancamento.processo_area_etapa_id);
+    if (!etapa || processo.situacao !== 'ABERTO' || etapa.situacao !== 'EM_ANDAMENTO') return;
+    const ultimo = [...etapa.apontamentos].sort((a, b) => Number(b.data) - Number(a.data) || Number(b.createdAt) - Number(a.createdAt) || (a.id < b.id ? 1 : -1))[0];
+    if (!ultimo) return;
+    await atualizarApontamentoPorId(tx, cli, ultimo.id, { concluiu_etapa: true });
+    const situacao = await recalcularSituacoes(tx, cli, processoId);
+    await registrarEvento(
+      contexto,
+      {
+        acao: 'update',
+        entidade: 'ProcessoAreaEtapa',
+        entidadeId: etapa.id,
+        dadosAnteriores: { situacao: etapa.situacao },
+        dadosNovos: { situacao: 'FEITA', data_conclusao: comoDataPura(ultimo.data), servico_concluido: servicoId },
+      },
+      tx
+    );
+    if (situacao !== processo.situacao) {
+      await registrarEvento(
+        contexto,
+        { acao: 'update', entidade: 'ProcessoArea', entidadeId: processoId, dadosAnteriores: { situacao: processo.situacao }, dadosNovos: { situacao } },
+        tx
+      );
+    }
+  };
+};
+
+/**
  * Reabrir uma etapa FEITA: tira o "terminou" do apontamento que a concluiu → EM_ANDAMENTO. Processo CONCLUIDO volta
  * a ABERTO (se a área não tem outro aberto).
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto

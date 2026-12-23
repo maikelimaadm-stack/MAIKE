@@ -129,7 +129,7 @@ export function useMaquinasDoServico(fazenda) {
       return conclusao;
     },
     onSuccess: () => {
-      relerServicos();
+      reler(); // a etapa do planejamento termina com o serviço
       notifySuccess(t("common.sucesso", "Sucesso"), t("machinery.servicoConcluido", "Serviço concluído."));
     },
   });
