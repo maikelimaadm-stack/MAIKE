@@ -5,6 +5,7 @@
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 
 import { aplicarNaAutomacao, automacaoVazia, conferirAutomacao } from '../../compartilhado/plataforma/automacoes/index.js';
 import { codificarCursor } from '../src/centralEventos/centralEventos.js';
@@ -19,6 +20,7 @@ import { TELAS } from '../src/shared/auth/autorizacaoTela.js';
 import { criarApp, encerrar, limparBanco } from './helpers.mjs';
 import { corpoAbastecimento, montarAbastecimento, prisma } from './patrimonioP1AbastecimentoCenario.mjs';
 
+const COPIA_DO_MONTADOR = new URL('../../tests/apoio/montadorDasAutomacoes.js', import.meta.url);
 const recibo = () => `op-${randomUUID()}`;
 let app;
 let s;
@@ -629,6 +631,11 @@ describe('de ponta a ponta, pela base de definições', () => {
     const { existe, pessoas } = (await chamar('GET', '/plataforma/automacoes/montador', s.token)).corpo;
     assert.deepEqual(conferirAutomacao(doc, { existe }), { ok: true, guardavel: true, problemas: [] }, 'a tela confere com as mesmas regras do servidor');
     assert.ok(pessoas.some((p) => p.id === s.usuario.id && p.nome) && existe.pessoas.includes(s.usuario.id));
+    // Os testes da tela usam uma cópia do que esta rota manda; mudou de propósito, `ATUALIZAR_MONTADOR=1` regrava.
+    const cita = { ...existe };
+    delete cita.pessoas;
+    if (process.env.ATUALIZAR_MONTADOR === '1') writeFileSync(COPIA_DO_MONTADOR, `/** Gerado: o que \`GET /plataforma/automacoes/montador\` manda. Regrave com \`ATUALIZAR_MONTADOR=1\` em plataformaAutomacoes.test.mjs. */\nexport default {\n${Object.entries(cita).map(([k, g]) => ` ${JSON.stringify(k)}: {\n${Object.entries(g).map(([i, v]) => `  ${JSON.stringify(i)}: ${JSON.stringify(v)}`).join(',\n')}\n }`).join(',\n')}\n};\n`);
+    assert.deepEqual(cita, (await import(COPIA_DO_MONTADOR.href)).default, 'tests/apoio/montadorDasAutomacoes.js ficou para trás: rode este teste com ATUALIZAR_MONTADOR=1');
     const comum = await pessoaCom([{ tela_id: 'sup-estoque', visualizar: true }]);
     assert.ok(pessoas.length && !Object.hasOwn(pessoas[0], 'login') && comum.u.id);
   });

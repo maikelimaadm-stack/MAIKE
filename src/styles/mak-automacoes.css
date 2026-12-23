@@ -1,0 +1,65 @@
+/* D-PROD-737 — automações no MAK Studio: só o que as peças do sistema e do Studio não têm. Cores e medidas dos tokens. */
+.mk-aut__mesa { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); align-items: start; gap: 12px; }
+.mk-aut__etapas, .mk-aut__painel { min-width: 0; }
+.mk-aut__titulo { display: flex; align-items: center; gap: 8px; }
+.mk-aut__titulo > small { color: var(--ds-texto-2); font-size: 13px; font-weight: 400; }
+.mk-aut__numero { display: grid; width: 22px; height: 22px; flex: none; place-items: center; border-radius: 999px; background: var(--ds-acento); color: var(--ds-acento-sobre); font-size: 12px; font-weight: 700; }
+.mk-aut__campos { --b1-colunas: 1; }
+.mk-aut__grade { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
+
+.mk-aut__dias { display: flex; grid-column: span 9; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+.mk-aut__dias > button { min-width: 46px; min-height: 34px; padding: 0 10px; border: 1px solid var(--ds-borda); border-radius: 999px; background: var(--ds-superficie); color: var(--ds-texto-2); font-size: 13px; font-weight: 500; }
+.mk-aut__dias > button[aria-pressed="true"] { border-color: var(--ds-acento-texto); background: color-mix(in srgb, var(--ds-acento) 12%, transparent); color: var(--ds-acento-texto); }
+
+.mk-aut__regra { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.mk-aut__regra > .mk-aut__campos { min-width: 0; flex: 1 1 auto; }
+.mk-aut__regra.is-propria { min-height: 44px; padding: 0 0 0 12px; border: 1px solid var(--ds-borda); border-radius: 12px; }
+.mk-aut__regra.is-propria > p { min-width: 0; flex: 1 1 auto; margin: 0; overflow-wrap: anywhere; color: var(--ds-texto); font-size: 13px; }
+.mk-aut__tirar { flex: none; }
+.mk-aut__depois { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 8px; }
+.mk-aut__mais { display: inline-flex; min-height: 34px; align-items: center; gap: 6px; padding: 0; border: 0; background: transparent; color: var(--ds-acento-texto); font-size: 13px; font-weight: 600; }
+.mk-aut__modo { min-height: 34px; padding: 0; border: 0; background: transparent; color: var(--ds-texto-2); font-size: 13px; text-decoration: underline dotted; text-underline-offset: 3px; }
+
+/* O texto com os campos realçados: a mesma letra e a mesma quebra da caixa, por trás dela. */
+.mk-aut__caixa { position: relative; display: block; width: 100%; }
+.mk-aut__realce { position: absolute; inset: 0; overflow: hidden; color: transparent; font: inherit; letter-spacing: inherit; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; }
+.mk-aut__realce > mark { border-radius: 5px; background: color-mix(in srgb, var(--ds-acento) 18%, transparent); color: transparent; }
+.mk-aut__campo-no-texto { margin-top: -6px; }
+
+.mk-aut__resumo { margin: 0; }
+.mk-aut__resumo > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; padding: 8px 0; border-top: 1px solid var(--ds-linha); font-size: 13px; }
+.mk-aut__resumo > div:first-child { border-top: 0; }
+.mk-aut__resumo dt { color: var(--ds-texto-2); }
+.mk-aut__resumo dd { margin: 0; overflow-wrap: anywhere; color: var(--ds-texto); }
+.mk-aut__falta { margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--ds-aviso-fundo); color: var(--ds-aviso-texto); font-size: 13px; list-style: none; }
+.mk-aut__falta > li { display: flex; gap: 8px; padding: 2px 0; }
+.mk-aut__falta svg { flex: none; margin-top: 2px; }
+.mk-aut__achado { margin: 0 0 4px; color: var(--ds-acento-texto); font-size: 14px; font-weight: 600; }
+.mk-aut__legenda { margin: 12px 0 6px; color: var(--ds-texto); font-size: 13px; font-weight: 600; }
+.mk-aut__aviso { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 12px; background: var(--ds-superficie-2); color: var(--ds-texto-2); font-size: 12.5px; overflow-wrap: anywhere; }
+.mk-aut__aviso > b { color: var(--ds-texto); font-size: 13px; }
+
+.mk-aut__esperando { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--ds-borda); border-radius: 12px; background: var(--ds-superficie); color: var(--ds-texto); font-size: 13.5px; }
+.mk-aut__esperando > svg { flex: none; color: var(--ds-acento-texto); }
+.mk-aut__esperando > span { min-width: 0; flex: 1 1 auto; }
+.mk-aut__ligada { display: inline-flex; align-items: center; gap: 8px; color: var(--ds-texto-2); font-size: 13px; }
+
+.mk-aut__nome { display: block; margin-bottom: 4px; color: var(--ds-texto); font-size: 15px; }
+.mk-aut__faixa { display: flex; flex-direction: column; gap: 2px; margin: 12px 0; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--ds-acento) 12%, transparent); color: var(--ds-texto); font-size: 13px; }
+.mk-aut__ligar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0; padding: 12px 14px; border-radius: 12px; background: var(--ds-superficie-2); }
+.mk-aut__ligar b, .mk-aut__ligar small { display: block; color: var(--ds-texto); font-size: 14px; }
+.mk-aut__ligar small { color: var(--ds-texto-2); font-size: 12.5px; }
+
+.mk-aut__proposta { padding: 12px 14px; border: 1px solid var(--ds-borda); border-radius: 12px; }
+.mk-aut__proposta + .mk-aut__proposta { margin-top: 10px; }
+.mk-aut__proposta > b { display: block; color: var(--ds-texto); font-size: 14px; }
+.mk-aut__proposta > small { color: var(--ds-texto-2); font-size: 12.5px; }
+.mk-aut__decidir { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+
+@media (max-width: 1099px) { .mk-aut__mesa { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 767px) {
+  .mk-aut__esperando { margin: 0 8px 8px; }
+  .mk-aut__ligada { width: 100%; justify-content: space-between; }
+  .mk-aut__modo { padding: 0 16px; }
+  .mk-aut__decidir > button { height: 46px; flex: 1 1 0; }
+}

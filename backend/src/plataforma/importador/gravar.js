@@ -64,7 +64,7 @@ export const criarGravacao = (porta, importador) => {
     if (i.situacao === 'SIMULADA' && !i.simulacao?.por_situacao?.PRONTA) throw recusa('NADA_PARA_GRAVAR', 'nenhuma linha está pronta para gravar; veja os motivos e corrija a planilha', null, conflito);
     if (i.situacao === 'SIMULADA' && i.simulacao_digest === simulacao) {
       if (Date.now() - i.simulada_em.getTime() > SIMULACAO_VALE_MS) throw recusa('SIMULACAO_VENCIDA', 'esta simulação tem mais de um dia; simule de novo antes de gravar', null, conflito);
-      const todas = await base.banco.linhas(i, { situacao: 'PRONTA', limite: LIMITES.linhas });
+      const todas = await base.banco.linhas(i, { situacoes: ['PRONTA'], limite: LIMITES.linhas });
       if ((await importador.reconferir(contexto, pessoa, empresaId, i, d, todas)).size) throw recusa('CADASTRO_MUDOU', 'uma lista usada por esta planilha (como categoria, unidade ou tipo) mudou depois da simulação; simule de novo', null, conflito);
     }
     const r = await base.banco.pegarVez(contexto, i, simulacao);
@@ -80,7 +80,7 @@ export const criarGravacao = (porta, importador) => {
       const op = base.operacao(d);
       // O cadastro pode ter mudado desde a simulação: outra planilha, outra pessoa. O que esta importação gravou não conta.
       const existentes = await base.existentes(pessoa, empresaId, d, await base.banco.recibos(r.vez));
-      const lote = await base.banco.linhas(r.vez, { situacao: 'PRONTA', limite });
+      const lote = await base.banco.linhas(r.vez, { situacoes: ['PRONTA'], limite });
       const mudaram = await importador.reconferir(contexto, pessoa, empresaId, r.vez, d, lote);
       for (const l of lote) {
         if (agora() > ate) break;

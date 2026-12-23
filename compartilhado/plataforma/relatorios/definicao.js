@@ -38,7 +38,7 @@ const ID = /^[a-z][a-z0-9_]{0,39}$/;
 
 /**
  * @typedef {import('../automacoes/definicao.js').OQueExiste} OQueExiste @typedef {import('../automacoes/definicao.js').CampoVisto} CampoVisto @typedef {import('../automacoes/definicao.js').Problema} Problema
- * @typedef {{ id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, unidade_de?: string, por?: string, grupo?: boolean, campo?: string, total?: string, composta?: boolean }} ColunaPronta
+ * @typedef {{ id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, unidade_de?: string, por?: string, grupo?: boolean, campo?: string, total?: string, composta?: boolean, porcento?: 'parte'|'variacao' }} ColunaPronta  `porcento`: o número é uma porcentagem, e de quê
  */
 const ehObjeto = (/** @type {any} */ v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const lista = (/** @type {any} */ v) => (Array.isArray(v) ? v : []);
@@ -140,7 +140,7 @@ export const colunasDoRelatorio = (doc, existe) => {
     }
     const de = prontas.find((x) => x.id === c[especie] && !x.grupo);
     if (!de) continue;
-    if (especie === 'percentual' || especie === 'variacao') prontas.push({ ...base, tipo: 'decimal', casas: c.casas ?? 1 });
+    if (especie === 'percentual' || especie === 'variacao') prontas.push({ ...base, tipo: 'decimal', casas: c.casas ?? 1, porcento: especie === 'variacao' ? 'variacao' : 'parte' });
     else prontas.push({ ...de, ...base });
   }
   return prontas;

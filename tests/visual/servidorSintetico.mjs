@@ -7,6 +7,10 @@
  */
 import { rotearEstoque } from '../smoke/fixtures/estoqueConsultaFake.js';
 import { itensDaLixeira, rotearLixeira } from '../smoke/fixtures/lixeiraFake.js';
+import { aplicarNaAutomacao, automacaoVazia } from '../../compartilhado/plataforma/automacoes/index.js';
+import { aplicarNoRelatorio, relatorioVazio } from '../../compartilhado/plataforma/relatorios/index.js';
+import { criarServidorDasAutomacoes } from '../apoio/servidorDasAutomacoes.js';
+import { criarServidorDosRelatorios } from '../apoio/servidorDosRelatorios.js';
 import { criarServidorDoStudio } from '../apoio/servidorDoStudio.js';
 import { criarEstadoLancamentos, rotearLancamentos, semearDocumento } from '../smoke/fixtures/lancamentosFakeCore.js';
 
@@ -172,6 +176,50 @@ const semearStudio = async () => {
   return studio;
 };
 
+/** D-PROD-737: as automações da imagem aprovada, com dois lançamentos esperando a confirmação. */
+const semearAutomacoes = async () => {
+  const horario = (/** @type {number} */ hora, /** @type {number[]|undefined} */ dias) => ({ op: 'no_horario', hora, ...(dias ? { dias } : {}) });
+  const avisar = (/** @type {string} */ titulo, /** @type {string} */ texto, /** @type {string} */ categoria) => ({ op: 'avisar', aviso: { titulo, texto, categoria } });
+  const montar = (/** @type {string} */ nome, /** @type {any[]} */ ...alteracoes) => /** @type {any} */ (aplicarNaAutomacao(automacaoVazia(nome), alteracoes)).definicao;
+  const servidor = criarServidorDasAutomacoes({
+    agora: AGORA,
+    simulacao: {
+      agora: { total: 4, exemplos: [], aviso: { titulo: 'Produtos para repor', texto: 'Diesel S10 · Tanque da sede: 420 L → 4.580 L\nMilho moído · Barracão: 1.200 kg → 8.800 kg\nSal mineral · Barracão: 90 kg → 910 kg\nVermífugo · Farmácia: 3 L → 17 L' } },
+      historico: { dias: 7, fatos: null, avisos: 2, cortado: false }, avisos: [],
+    },
+    propostas: [
+      { id: 'prop-1', titulo: 'Revisão de Trator TP-02', operacao_nome: 'Manutenção de máquina', vence_em: '2026-11-23T13:00:00.000Z', linhas: [{ rotulo: 'Máquina', valor: 'Trator TP-02' }, { rotulo: 'Data', valor: '16/11/2026' }, { rotulo: 'Descrição', valor: 'Revisão de Trator TP-02' }, { rotulo: 'Tipo', valor: 'PREVENTIVA' }] },
+      { id: 'prop-2', titulo: 'Revisão de Pá carregadeira', operacao_nome: 'Manutenção de máquina', vence_em: '2026-11-23T13:00:00.000Z', linhas: [{ rotulo: 'Máquina', valor: 'Pá carregadeira' }, { rotulo: 'Data', valor: '16/11/2026' }, { rotulo: 'Descrição', valor: 'Revisão de Pá carregadeira' }, { rotulo: 'Tipo', valor: 'PREVENTIVA' }] },
+    ],
+  });
+  const ligada = (/** @type {string} */ ultima_em, /** @type {string} */ proxima_em, /** @type {number} */ valendo_agora) => ({ publicada: true, linha: { ativo: true, ultima_em, proxima_em, valendo_agora } });
+  await servidor.semear(montar('Produto no ponto de reposição', horario(6), { op: 'olhar_dados', fonte: 'estoque.reposicao' }, { op: 'definir_condicao', condicao: { campo: 'pede_reposicao', op: 'igual', valor: true } }, avisar('Produtos para repor', '{produto} · {local}: {saldo} → {repor}', 'estoque')), ligada('2026-11-16T10:00:00.000Z', '2026-11-17T10:00:00.000Z', 4));
+  await servidor.semear(montar('Contas que vencem em 3 dias', horario(7), { op: 'olhar_dados', fonte: 'financeiro.titulos', periodo: { tipo: 'proximos_dias', dias: 3 } }, { op: 'definir_condicao', condicao: { campo: 'direcao', op: 'igual', valor: 'PAGAR' } }, avisar('Contas a vencer', '{parceiro}: {saldo}', 'financeiro')), ligada('2026-11-16T11:00:00.000Z', '2026-11-17T11:00:00.000Z', 2));
+  await servidor.semear(montar('Revisão de máquina vencida', horario(7), { op: 'olhar_dados', fonte: 'patrimonio.preventivas' }, { op: 'definir_condicao', condicao: { campo: 'situacao', op: 'igual', valor: 'VENCIDO' } }, { op: 'propor', proposta: { titulo: 'Revisão de {bem}', operacao: 'manutencao.confirmar', corpo: { bem_id: { campo: 'bem_id' }, tipo: 'PREVENTIVA', descricao: { texto: 'Revisão de {bem}' }, data: { hoje: true } } } }), ligada('2026-11-16T11:00:00.000Z', '2026-11-17T11:00:00.000Z', 2));
+  await servidor.semear(montar('Abastecimento acima de 300 litros', { op: 'quando_acontecer', fatos: ['abastecimento.confirmado'] }, { op: 'olhar_dados', fonte: 'patrimonio.abastecimentos', so_do_fato: true }, { op: 'definir_condicao', condicao: { campo: 'quantidade', op: 'maior', valor: '300' } }, avisar('Abastecimento grande', '{bem}: {quantidade}', 'maquinas')), { publicada: true, linha: { ativo: false, falhas: 8, ultimo_erro: 'a consulta demorou demais; use um período menor', ultima_em: '2026-11-15T18:40:00.000Z' } });
+  await servidor.semear(montar('Mortalidade acima de 1% no mês', horario(7, [1]), { op: 'olhar_indicador', indicador: 'rebanho.mortalidade', periodo: { tipo: 'mes_atual' } }, { op: 'definir_condicao', condicao: { campo: 'valor', op: 'maior', valor: '1' } }, avisar('Mortalidade alta', 'No mês: {valor}', 'pecuaria')));
+  return servidor;
+};
+
+/** D-PROD-738: os relatórios da imagem aprovada. */
+const semearRelatorios = async () => {
+  const servidor = criarServidorDosRelatorios({ agora: AGORA });
+  const montar = (/** @type {string} */ nome, /** @type {string} */ fonte, /** @type {any} */ periodo, /** @type {string|null} */ comparar, /** @type {any[]} */ ...alteracoes) => /** @type {any} */ (aplicarNoRelatorio(relatorioVazio(nome), [{ op: 'escolher_dados', fonte }, { op: 'definir_periodo', periodo, comparar }, ...alteracoes])).definicao;
+  const soma = (/** @type {string} */ campo, /** @type {string} */ nome) => ({ id: `total_${campo}`, nome, conta: 'soma', campo });
+  const por = (/** @type {string} */ campo, /** @type {any[]} */ ...colunas) => [{ op: 'agrupar', grupos: [{ campo }] }, { op: 'definir_colunas', colunas }];
+  const mes = { tipo: 'mes_ate_hoje' };
+  await servidor.semear(montar(
+    'Combustível por máquina', 'patrimonio.abastecimentos', mes, 'periodo_anterior', { op: 'agrupar', grupos: [{ campo: 'bem' }, { campo: 'unidade' }] },
+    { op: 'definir_colunas', colunas: [soma('quantidade', 'Quantidade'), soma('custo', 'Custo'), { id: 'parte', percentual: 'total_custo' }, { id: 'antes', anterior: 'total_custo' }, { id: 'mudou', variacao: 'total_custo' }] },
+    { op: 'ordenar', por: [{ coluna: 'total_custo', sentido: 'decresce' }] }, { op: 'escolher_indicadores', ids: ['patrimonio.custo_combustivel', 'patrimonio.litros_por_hora', 'patrimonio.km_por_litro'] },
+  ), 'todos');
+  await servidor.semear(montar('Contas a pagar da semana', 'financeiro.titulos', { tipo: 'proximos_dias', dias: 7 }, null, { op: 'definir_colunas', colunas: [{ id: 'vencimento', campo: 'vencimento' }, { id: 'parceiro', campo: 'parceiro' }, { id: 'saldo', campo: 'saldo', total: 'soma' }] }), 'todos');
+  await servidor.semear(montar('Entradas de estoque por fornecedor', 'estoque.movimentos', { tipo: 'mes_anterior' }, 'mesmo_periodo_ano_anterior', ...por('fornecedor', soma('valor', 'Valor'))), 'todos');
+  await servidor.semear(montar('Rebanho por pasto e categoria', 'rebanho.grupos', null, null, ...por('pasto', soma('cabecas', 'Cabeças'))));
+  await servidor.semear(montar('Tarefas por responsável', 'tarefas.lancamentos', null, null, ...por('responsavel', { id: 'quantos', conta: 'contagem' })), 'so_eu');
+  return servidor;
+};
+
 /** D-PROD-744: a Saída de madeira publicada e em uso, com uma carga de cada situação. O módulo é sempre `mod_1`. */
 const semearUsoDoStudio = async () => {
   const cadastro = (/** @type {string} */ id, /** @type {string} */ rotulo, /** @type {Record<string, any>} */ dados = {}) => [id, { id, rotulo, ativo: true, dados, listas: {} }];
@@ -225,6 +273,8 @@ const semearCampos = async () => {
  * @param {{ comStudio?: boolean | 'em-uso' | 'campos' }} [o] `comStudio`: a conta tem o MAK Studio ligado; `em-uso`: com um módulo já lançado; `campos`: com campos criados em Produtos
  */
 export const criarServidorSintetico = ({ comStudio = false } = {}) => {
+  const automacoes = comStudio === true ? semearAutomacoes() : null;
+  const relatorios = comStudio === true ? semearRelatorios() : null;
   const studio = comStudio ? ({ 'em-uso': semearUsoDoStudio, campos: semearCampos }[String(comStudio)] ?? semearStudio)() : null;
   // D-PROD-724: a entrada que já recebeu a mercadoria da compra (com menos milho que a nota).
   const lancamentos = criarEstadoLancamentos({
@@ -272,6 +322,10 @@ export const criarServidorSintetico = ({ comStudio = false } = {}) => {
     if (fixa) return { status: 200, body: studio && req.path === '/auth/contexto' ? { .../** @type {any} */ (fixa(req.query)), mak_studio: true } : fixa(req.query) };
     const lixeira = rotearLixeira(naLixeira, req, { agora: AGORA });
     if (lixeira) return lixeira;
+    const dasAutomacoes = await (await automacoes)?.responder(req);
+    if (dasAutomacoes) return dasAutomacoes;
+    const dosRelatorios = await (await relatorios)?.responder(req);
+    if (dosRelatorios) return dosRelatorios;
     const doStudio = await (await studio)?.responder(req);
     if (doStudio) return doStudio;
     const estoque = await rotearEstoque(/** @type {any} */ (req));

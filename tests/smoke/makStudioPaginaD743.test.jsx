@@ -85,7 +85,7 @@ describe('a moldura', () => {
   it('parte que não existe abre os módulos', async () => {
     await abrirTela('/makstudio?parte=nada');
     expect((await screen.findAllByRole('button', { name: /Novo/ })).length).toBeGreaterThan(0);
-    expect(screen.queryByTestId('studio-partes')).toBeNull();
+    expect(within(screen.getByTestId('studio-partes')).getByRole('button', { name: 'Módulos' })).toHaveAttribute('aria-current', 'page');
   });
 });
 

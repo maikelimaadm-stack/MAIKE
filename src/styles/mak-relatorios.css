@@ -1,0 +1,67 @@
+/* D-PROD-738 — relatórios e indicadores no MAK Studio: só o que as peças do sistema, do Studio e das automações não têm. */
+.mk-rel__troca { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.mk-rel__troca small { color: var(--ds-texto-2); font-size: 12.5px; }
+.mk-rel__ver { display: flex; min-height: 100%; flex-direction: column; gap: 12px; }
+.mk-rel__pilulas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mk-rel__pilulas small { color: var(--ds-texto-2); font-size: 12.5px; }
+.mk-rel__indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.mk-rel__indicadores > li { min-width: 0; padding: 12px 14px; border-radius: 12px; background: var(--ds-superficie); box-shadow: var(--ds-s1); }
+.mk-rel__indicadores span, .mk-rel__indicadores small { color: var(--ds-texto-2); font-size: 12.5px; }
+.mk-rel__indicadores div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 2px 0; }
+.mk-rel__indicadores b { overflow-wrap: anywhere; color: var(--ds-texto); font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mk-rel .mk-rel__var, .mk-rel__var { color: var(--ds-texto-2); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.mk-rel .mk-rel__var.is-bom, .mk-rel__var.is-bom { color: var(--ds-acento-texto); }
+.mk-rel .mk-rel__var.is-ruim, .mk-rel__var.is-ruim { color: var(--ds-erro); }
+.mk-rel__num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mk-rel__vazio { color: var(--ds-texto-3); }
+.mk-rel__tabela { overflow: hidden; border-radius: 12px; background: var(--ds-superficie); box-shadow: var(--ds-s1); }
+.mk-rel__tabela .mg-grid-wrap { height: auto; max-height: 62vh; }
+.mk-rel__pe { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 14px; border-top: 1px solid var(--ds-linha); color: var(--ds-texto-2); font-size: 13px; }
+
+.mk-rel__grupos { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; color: var(--ds-texto-2); font-size: 13px; }
+.mk-studio__cab + .mk-rel__grupos { margin: 0 0 10px; }
+.mk-rel__grupos > b { color: var(--ds-texto); font-weight: 600; }
+.mk-rel__marca { display: inline-flex; min-height: 30px; align-items: center; gap: 6px; padding: 0 4px 0 12px; border: 1px solid color-mix(in srgb, var(--ds-acento) 35%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--ds-acento) 12%, transparent); color: var(--ds-acento-texto); font-size: 13px; font-weight: 600; }
+.mk-rel__marca > button { display: inline-flex; min-width: 24px; height: 24px; align-items: center; justify-content: center; gap: 4px; padding: 0 4px; border: 0; background: transparent; color: inherit; font-size: 12.5px; font-weight: 500; }
+.mk-rel__colunas { margin: 0; padding: 0; border: 1px solid var(--ds-borda); border-radius: 12px; list-style: none; }
+.mk-rel__colunas > li { display: flex; min-height: 44px; align-items: center; gap: 8px; padding: 0 6px 0 10px; border-top: 1px solid var(--ds-linha); background: var(--ds-superficie); }
+.mk-rel__colunas > li:first-child { border-top: 0; border-radius: 12px 12px 0 0; }
+.mk-rel__colunas > li:last-child { border-radius: 0 0 12px 12px; }
+.mk-rel__colunas small { color: var(--ds-texto-2); font-size: 12.5px; font-weight: 400; }
+.mk-rel__pega { display: grid; width: 24px; height: 32px; flex: none; place-items: center; color: var(--ds-texto-3); cursor: grab; }
+.mk-rel__coluna { min-width: 0; min-height: 40px; flex: 1 1 auto; overflow: hidden; padding: 0; border: 0; background: transparent; color: var(--ds-texto); font-size: 13.5px; font-weight: 500; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.mk-rel__conta { display: inline-flex; min-height: 32px; flex: none; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid var(--ds-borda); border-radius: 10px; background: var(--ds-superficie-2); color: var(--ds-texto); font-size: 13px; font-weight: 600; }
+.mk-rel__mover { display: flex; gap: 8px; margin-top: 12px; }
+.mk-rel__mover > button { flex: 1 1 0; }
+
+.mk-rel__previa { overflow-x: auto; }
+.mk-rel__previa table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.mk-rel__previa :is(th, td) { max-width: 180px; overflow: hidden; padding: 7px 8px 7px 0; border-top: 1px solid var(--ds-linha); color: var(--ds-texto); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.mk-rel__previa th { border-top: 0; color: var(--ds-texto-2); font-weight: 500; }
+.mk-rel__previa :is(th, td).mk-rel__num { text-align: right; }
+.mk-rel__previa .is-soma > td { font-weight: 700; }
+
+/* No celular, cada linha do relatório: o nome e o número principal; embaixo, o resto. */
+.mk-rel__linhas { margin: 0; padding: 0; list-style: none; }
+.mk-rel__linhas > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 11px 16px; border-top: 1px solid var(--ds-linha); font-size: 13px; }
+.mk-rel__linhas > li:first-child { border-top: 0; }
+.mk-rel__linhas > li > b { overflow-wrap: anywhere; color: var(--ds-texto); font-size: 15px; font-weight: 600; }
+.mk-rel__linhas > li > span { color: var(--ds-texto-2); }
+.mk-rel__linhas > li.is-soma { background: var(--ds-superficie-2); }
+.mk-rel__lado { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.mk-rel__lado > b { color: var(--ds-texto); font-size: 15px; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 767px) {
+  .mk-rel > .mk-studio__topo > [data-testid="relatorio-situacao"] { display: none; }
+  .mk-rel .mk-aut__etapas .mk-aut__depois, .mk-rel__grupos { margin-bottom: 14px; }
+  .mk-rel__pilulas .b1-fr-chip__rot { display: none; }
+  .mk-rel__troca { margin: 0 8px 8px; }
+  .mk-rel__troca small { padding: 0 8px; }
+  .mk-rel__troca > .ds-segmentado { width: 100%; }
+  .mk-rel__indicadores { display: flex; margin: 0 -16px; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+  .mk-rel__indicadores > li { flex: 0 0 172px; }
+  .mk-rel__indicadores b { font-size: 16px; }
+  .mk-rel__tabela { overflow: visible; }
+  .mk-rel__linhas > li:first-child, .mk-rel__linhas { border-radius: 12px 12px 0 0; }
+  .mk-rel__grupos, .mk-rel__incluir { padding: 0 16px; }
+}
