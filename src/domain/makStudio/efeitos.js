@@ -97,7 +97,7 @@ export const problemaDasEscolhas = (infos, f) => {
 };
 
 /**
- * O efeito acontece na confirmação: sem ela, a confirmação é ligada junto.
+ * O efeito ligado acontece na confirmação: sem ela, a confirmação é ligada junto.
  * @param {Record<string, any>} def @param {string} tipo @param {Record<string, string>} escolhas @param {any} [item] @returns {any[]}
  */
 export const definirEfeito = (def, tipo, escolhas, item) => {
@@ -108,6 +108,8 @@ export const definirEfeito = (def, tipo, escolhas, item) => {
     if (i.texto && v.startsWith(DO_CAMPO)) return [[i.id, deOnde(semMarca(v))]];
     return [[i.id, i.texto || i.opcoes ? { fixo: v } : deOnde(v)]];
   }));
+  // A desligada continua desligada: mudar de que campo sai cada informação não é ligar.
+  const ligada = item?.ativa !== false;
   const id = item?.id ?? novoIdDe(tipo.replace('.', ' '), (def.integracoes ?? []).map((/** @type {any} */ x) => x.id), 'i');
-  return [...(def.fluxo?.confirmacao === true ? [] : [{ op: 'definir_fluxo', fluxo: { confirmacao: true } }]), { op: 'definir_integracao', item: { ...item, id, tipo, ativa: true, liga } }];
+  return [...(def.fluxo?.confirmacao === true || !ligada ? [] : [{ op: 'definir_fluxo', fluxo: { confirmacao: true } }]), { op: 'definir_integracao', item: { ...(item ?? { ativa: true }), id, tipo, liga } }];
 };

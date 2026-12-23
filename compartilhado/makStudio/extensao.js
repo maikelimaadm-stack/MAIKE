@@ -22,7 +22,7 @@ export const LIMITE_DE_CAMPOS_EXTRAS = 40;
 export const TIPOS_DA_EXTENSAO = Object.freeze([
   'texto_curto', 'texto_longo', 'observacoes', 'email', 'telefone', 'url', 'codigo',
   'inteiro', 'decimal', 'percentual', 'monetario', 'quantidade', 'peso', 'area', 'volume', 'distancia', 'horimetro', 'quilometragem', 'duracao',
-  'data', 'hora', 'data_hora', 'lista', 'lista_multipla', 'situacao', 'categoria', 'classificacao', 'sim_nao', 'marcacao', 'vinculo', 'formula',
+  'data', 'hora', 'data_hora', 'lista', 'lista_multipla', 'situacao', 'categoria', 'classificacao', 'sim_nao', 'marcacao', 'vinculo', 'formula', 'data_calculada',
 ]);
 
 const CHAVES = Object.freeze(['formato', 'tipo', 'alvo', 'nome', 'descricao', 'traducoes', 'campos', 'grupos_acesso']);

@@ -51,6 +51,8 @@ const guardarUnidade = (c, escolhida) => {
 
 /* ── O que cada campo aceita ──────────────────────────────────────────────────────────────────────────────── */
 
+/** Os valores iniciais que se resolvem na hora de lançar. */
+const ESPECIAIS = ['hoje', 'agora', 'usuario_atual'];
 /** Com que o campo pode começar, além de vazio. O valor de uma opção leva "op:" na frente, para nunca se confundir. */
 const COMECA_COM = {
   texto: ['#fixo'], texto_longo: ['#fixo'], numero: ['#fixo'], data: ['hoje', '#fixo'], hora: ['agora', '#fixo'], data_hora: ['agora'], logico: ['sim', 'nao'],
@@ -86,7 +88,7 @@ const comecoNaTela = (c) => {
   const p = c.padrao;
   const nada = { inicial: '', valor: '', valores: /** @type {string[]} */ ([]) };
   if (vazio(p)) return nada;
-  if (['hoje', 'agora', 'usuario_atual'].includes(p)) return { ...nada, inicial: p };
+  if (ESPECIAIS.includes(p)) return { ...nada, inicial: p };
   if (typeof p === 'boolean') return { ...nada, inicial: p ? 'sim' : 'nao' };
   if (base(c) === 'opcoes') return { ...nada, valores: p };
   if (base(c) === 'opcao') return { ...nada, inicial: `op:${p}` };
@@ -149,6 +151,8 @@ export const dadosDosAjustes = (c, a, opcoes, { def = null, emUso = false } = {}
   } else if (mudou('inicial') || mudou('valor')) {
     const p = a.inicial === '#fixo' ? lido(a.valor) : a.inicial === 'sim' ? true : a.inicial === 'nao' ? false : a.inicial || null;
     if (p === undefined || (a.inicial === '#fixo' && p === null)) return { problema: t('studio.escrevaOValorInicial', 'Escreva o valor inicial.') };
+    // No texto, estas palavras escritas seriam lidas como o dia, a hora ou a pessoa, e o módulo não publicaria.
+    if (a.inicial === '#fixo' && ESPECIAIS.includes(String(p))) return { problema: t('studio.inicialNaoServe', 'O valor inicial não serve para este campo. Confira os limites e o tamanho.') };
     if (a.inicial !== '#como') d.padrao = p;
   }
 
@@ -158,7 +162,7 @@ export const dadosDosAjustes = (c, a, opcoes, { def = null, emUso = false } = {}
     const solto = { tipo: c.tipo, casas: pronto.casas, minimo: base(c) === 'numero' ? '-99999999999999' : undefined };
     if (cabe.limites && !(serve(solto, pronto.minimo) && serve(solto, pronto.maximo))) return { problema: t('studio.limiteNaoServe', 'O mínimo ou o máximo não serve para este campo. Confira as casas decimais.') };
     if (cabe.limites && !vazio(pronto.minimo) && !lerValor({ ...solto, maximo: pronto.maximo }, pronto.minimo).ok) return { problema: t('studio.minimoAcimaDoMaximo', 'O mínimo é maior que o máximo.') };
-    if (!['hoje', 'agora', 'usuario_atual'].includes(pronto.padrao) && !serve(pronto, pronto.padrao)) return { problema: t('studio.inicialNaoServe', 'O valor inicial não serve para este campo. Confira os limites e o tamanho.') };
+    if (!ESPECIAIS.includes(pronto.padrao) && !serve(pronto, pronto.padrao)) return { problema: t('studio.inicialNaoServe', 'O valor inicial não serve para este campo. Confira os limites e o tamanho.') };
   }
   // Quem usa não o preenche: sem valor inicial, ficaria vazio para sempre. O que já está em uso pode ser só fechado.
   if (d.somente_leitura && vazio(pronto.padrao) && !emUso) return { problema: t('studio.leituraPedeInicial', 'Um campo só leitura precisa de um valor inicial. Sem ele, ficaria sempre vazio.') };

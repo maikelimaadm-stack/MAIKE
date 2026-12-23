@@ -16,6 +16,8 @@ import { efeitoLigado } from './studioLigado.js';
 /** O registro já aconteceu: a pessoa tem tempo para confirmar, e a proposta não fica para sempre. */
 const DIAS = 90;
 const DIA_MS = 86_400_000;
+/** O banco não guarda o ano 10000. */
+const ULTIMO_DIA = Date.parse('9999-12-31T00:00:00.000Z');
 /** Depois disto a confirmação ficou pela metade, e a lista de lançamentos prontos a oferece de novo. */
 const PRESA_MS = 2 * 60_000;
 const recusa = (/** @type {string} */ motivo, /** @type {string} */ mensagem) => portaMaike.recusa(motivo, mensagem, null, { especie: 'conflito' });
@@ -181,7 +183,7 @@ export const efeitosNoMaike = ({ tx, acesso }, armazem) => {
         skipDuplicates: true,
         data: [{
           cliente_id, empresa_id: registro.empresa_id, operacao: op.id, titulo: titulo.slice(0, 160), url: pronto.url, corpo: pronto.pedido, fonte: `studio.${modulo.id}`, campos, // só quem vê todos estes campos vê a proposta
-          chave: chaveDaProposta(chave), origem: registro.id, vence_em: new Date(partida + DIAS * DIA_MS),
+          chave: chaveDaProposta(chave), origem: registro.id, vence_em: new Date(Math.min(partida + DIAS * DIA_MS, ULTIMO_DIA)),
         }],
       });
     },

@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { campoAutomatico, camposVivos, casasDoCampo, etapasDe, grandezaDoCampo, podeEditarCampo, podeVerCampo, textoDoValor, tipoDe, tituloDoRegistro, unidadeDoCampo, vazio } from '../../../../compartilhado/makStudio/index.js';
+import { campoAutomatico, camposVivos, casasDoCampo, cortar, etapasDe, grandezaDoCampo, podeEditarCampo, podeVerCampo, textoDoValor, tipoDe, tituloDoRegistro, unidadeDoCampo, vazio } from '../../../../compartilhado/makStudio/index.js';
 import { ErroPlataforma, lerGrandeza, unidadeCanonica } from '../../../../compartilhado/plataforma/index.js';
 import { escreverDecimal, lerDecimal } from '../../../../compartilhado/plataforma/decimal.js';
 import { CRIAR_REGISTRO, seLeDeUmaCelula } from './destinos/camposDoStudio.js';
@@ -59,7 +59,7 @@ const comoGuarda = async (/** @type {any} */ db, /** @type {any} */ pessoa, /** 
   if (v === null || v === undefined || v === '') return null;
   switch (ESPECIE[baseDe(c)]) {
     case 'numero': return escreverDecimal(lerDecimal(v), casasDoCampo(c));
-    case 'texto': { const t = String(v).trim(); return t.slice(0, Math.min(Number(c.max_caracteres) || Infinity, baseDe(c) === 'texto_longo' ? 4000 : 255)); }
+    case 'texto': { const t = String(v).trim(); return cortar(t, Math.min(Number(c.max_caracteres) || Infinity, baseDe(c) === 'texto_longo' ? 4000 : 255)); }
     case 'vinculo': { const x = await nomeDoApontado(db, pessoa, c, typeof v === 'object' ? v.id : String(v), empresaId); return c.multiplo === true ? [x] : x; }
     default: return v;
   }

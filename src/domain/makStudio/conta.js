@@ -4,15 +4,16 @@
  */
 import { formatarNumero } from '@/lib/dinheiroDecimal';
 import { t } from '@/lib/i18n';
-import { cabeNaTela } from './condicao';
+import { cabeNaTela, numeroNaEdicao } from './condicao';
 import { lerNumero } from './lerNumero';
 import { condicaoEmPalavras } from './textosDoStudio';
-import { motorDe } from '../../../compartilhado/makStudio/motor.js';
+import { iguais } from '../../../compartilhado/makStudio/constantes.js';
+import { motorDe, unidadeTrocada } from '../../../compartilhado/makStudio/motor.js';
 import { grandezaDoCampo, unidadeDoCampo } from '../../../compartilhado/makStudio/tipos.js';
 import { GRANDEZAS, converterGrandeza, lerGrandeza, unidadeEscrita } from '../../../compartilhado/plataforma/grandezas.js';
 
 /** @typedef {Record<string, any>} Campo */
-/** @typedef {{ campo: string, dias: Parcela|null }} DataDaConta `campo`: o id, ou `HOJE`; `dias`: quantos dias depois dela */
+/** @typedef {{ campo: string, dias: Parcela|null, antes?: boolean }} DataDaConta `campo`: o id, ou `HOJE`; `dias`: quantos dias depois dela, ou `antes` dela */
 /**
  * `campo`: o id de um campo; vazio = um número escrito (`numero`, com ponto); ou uma das `PARTES`, com o que ela leva.
  * `vazio`: sem preencher, vale zero; `para`: a unidade para a qual o valor é convertido.
@@ -51,7 +52,7 @@ export const parteNova = (campo, sinal) => {
 
 const CEM = { valor: '100' };
 /** @param {DataDaConta} d */
-const noDaData = (d) => { const no = d.campo === HOJE ? { hoje: true } : { campo: d.campo }; return d.dias ? { op: 'somar_dias', args: [no, noDaParcela(d.dias)] } : no; };
+const noDaData = (d) => { const no = d.campo === HOJE ? { hoje: true } : { campo: d.campo }; const dias = d.dias && noDaParcela(d.dias); return dias ? { op: 'somar_dias', args: [no, d.antes ? { op: 'negativo', args: [dias] } : dias] } : no; };
 /** @param {Parcela} p @returns {any} */
 const noDaParcela = (p) => {
   const lista = () => (p.lista ?? []).map(noDaParcela);
@@ -106,7 +107,11 @@ const ehPorCento = (/** @type {any} */ no) => no?.op === 'dividir' && no.args?.l
 
 /** @param {any} no @returns {DataDaConta|null} */
 const dataDoNo = (no) => {
-  if (no?.op === 'somar_dias' && no.args?.length === 2) { const [d, dias] = [dataDoNo(no.args[0]), parcelaDoNo(no.args[1])]; return d && !d.dias && dias && !dias.campo.startsWith('#') ? { ...d, dias } : null; }
+  if (no?.op === 'somar_dias' && no.args?.length === 2) {
+    const antes = no.args[1]?.op === 'negativo' && no.args[1].args?.length === 1;
+    const [d, dias] = [dataDoNo(no.args[0]), parcelaDoNo(antes ? no.args[1].args[0] : no.args[1])];
+    return d && !d.dias && dias && !dias.campo.startsWith('#') ? { ...d, dias, ...(antes ? { antes } : {}) } : null;
+  }
   return no?.hoje === true && so(no, 'hoje') ? { campo: HOJE, dias: null } : typeof no?.campo === 'string' && so(no, 'campo') ? { campo: no.campo, dias: null } : null;
 };
 /** Um valor só; `null` = a tela não monta. @param {any} no @returns {Parcela|null} */
@@ -189,7 +194,7 @@ export const contaEmPalavras = (arvore, campos) => {
       case 'se': return frase(t('studio.seEntaoSenao', 'se {{condicao}}, {{entao}}; senão, {{senao}}', { condicao: condicaoEmPalavras(no.condicao, campos, solto), entao: solto(a), senao: solto(b) }));
       case 'se_vazio': return ehZeroSeVazio(no) ? frase(comZero ? solto(a) : t('studio.vazioValeZero', '{{campo}} (vazio vale zero)', { campo: solto(a) }), 3) : frase(t('studio.seEstiverVazio', '{{valor}}, ou {{outro}} se estiver vazio', { valor: preso(a), outro: preso(b) }));
       case 'dias_entre': return frase(t('studio.diasEntre', 'dias de {{de}} até {{ate}}', { de: preso(a), ate: preso(b) }));
-      case 'somar_dias': return frase(t('studio.maisDias', '{{data}} mais {{dias}} dias', { data: preso(a), dias: preso(b) }));
+      case 'somar_dias': if (b?.op === 'negativo' && b.args?.length === 1) return frase(t('studio.menosDias', '{{data}} menos {{dias}} dias', { data: preso(a), dias: preso(b.args[0]) })); return frase(t('studio.maisDias', '{{data}} mais {{dias}} dias', { data: preso(a), dias: preso(b) }));
       case 'converter': return frase(t('studio.valorEmUnidade', '{{valor}} em {{unidade}}', { valor: preso(a), unidade: unidadeEscrita(String(no.para)) }));
       case 'negativo': return frase(`−${preso(a)}`, 1);
       default: return frase(t('studio.contaPropria', 'conta própria'));
@@ -270,7 +275,8 @@ export const medidaDaConta = (arvore, campos) => {
   if (!r.ok) return { problema: diferentes ? t('studio.medidasDiferentes', 'Esses campos medem coisas diferentes e não se somam. Troque o sinal ou o campo.') : r.erros[0]?.mensagem ?? t('studio.contaInvalida', 'Esta conta não fecha.') };
   if (r.tipo !== 'inteiro' && r.tipo !== 'decimal') return { problema: t('studio.contaSemNumero', 'A conta precisa dar um número.') };
   if (!chaves.length) return { grandeza: null, unidade: null };
-  if (chaves.length > 1 || chaves[0][1] !== 1) return { grandeza: r.grandeza, unidade: null };
+  // Preço costuma ser só "dinheiro", sem dizer por quanto: quantidade × preço é dinheiro para quem lê, como na conversa e nos modelos.
+  if (chaves.length > 1 || chaves[0][1] !== 1) return { grandeza: r.grandeza.dinheiro === 1 ? 'dinheiro' : r.grandeza, unidade: null };
   const [chave] = chaves[0];
   // A unidade fica escrita como está no campo de onde ela veio ("m³", e não "m3").
   const origem = campos.find((c) => {
@@ -280,4 +286,35 @@ export const medidaDaConta = (arvore, campos) => {
   });
   const [grandeza, unidade] = chave.split(':');
   return { grandeza, unidade: origem?.unidade ?? unidade ?? null };
+};
+
+/**
+ * O que a conta montada grava no campo. A medida que o campo já dizia fica quando a conta é a mesma (preço por m³ guardado como dinheiro) ou
+ * quando ela mesma converte (t × 1000 num campo em kg): trocá-la mudaria o sentido do número. @param {Campo|null} campo @param {any} arvore
+ * @param {{ grandeza: any, unidade: string|null }} medida @param {readonly Campo[]} campos @returns {Record<string, any>} `null` tira a chave
+ */
+export const dadosDaConta = (campo, arvore, medida, campos) => {
+  const { grandeza, unidade } = medida;
+  if (!campo) return { formula: arvore, ...(grandeza ? { grandeza } : {}), ...(unidade ? { unidade } : {}) };
+  const antes = parcelasDaConta(campo.formula);
+  const pronta = antes && contaPronta(contaNaTela(antes, numeroNaEdicao));
+  const mesma = Boolean(pronta) && iguais(arvore, arvoreDaConta(/** @type {Parcela[]} */ (pronta)));
+  const formula = mesma ? campo.formula : arvore;
+  const trocada = unidadeTrocada({ ...campo, formula }, /** @type {any} */ (motorDe([...campos]).conferirFormula(formula)));
+  return !trocada && (mesma || (typeof grandeza === 'string' && campo.grandeza === grandeza)) ? { formula } : { formula, grandeza, unidade };
+};
+
+/* ── A conta que dá uma data ─────────────────────────────────────────────────────────────────── */
+
+/** Uma data mais (ou menos) dias, como a tela a edita; `null` = a tela não monta. @param {any} arvore @param {(n: string) => string} escrever @returns {DataDaConta|null} */
+export const dataNaTela = (arvore, escrever) => { const d = dataDoNo(arvore); return d?.dias ? { ...d, dias: contaNaTela([d.dias], escrever)[0] } : d; };
+/** @returns {DataDaConta} */
+export const dataVazia = () => ({ campo: '', dias: { ...parcelaVazia(), campo: UM_NUMERO } });
+/** A árvore da data, ou o que falta nela. @param {DataDaConta} data @param {readonly Campo[]} campos @returns {{ arvore: any } | { problema: string }} */
+export const arvoreDaData = (data, campos) => {
+  const dias = data.dias && contaPronta([data.dias]);
+  if (!data.campo || (data.dias && !dias)) return { problema: t('studio.completeAData', 'Complete a data: falta escolher de que dia ela sai ou quantos dias.') };
+  const arvore = noDaData({ ...data, dias: dias ? dias[0] : null });
+  const r = /** @type {any} */ (motorDe([...campos]).conferirFormula(arvore));
+  return r.ok && r.tipo === 'data' ? { arvore } : { problema: r.erros[0]?.mensagem ?? t('studio.contaInvalida', 'Esta conta não fecha.') };
 };

@@ -144,8 +144,9 @@ const DOS_CAMPOS = {
   },
   adicionar_opcao: (d, a) => {
     const c = d.campos[achar(d.campos, a.campo, 'o campo')];
+    if (!ehObjeto(a.opcao)) recusar('formato', 'falta a opção');
     const opcoes = Array.isArray(c.opcoes) ? c.opcoes : [];
-    const id = a.opcao?.id ?? novoIdDe(String(a.opcao?.rotulo ?? ''), opcoes.map((/** @type {any} */ o) => o.id), 'o');
+    const id = a.opcao.id ?? novoIdDe(String(a.opcao.rotulo ?? ''), opcoes.map((/** @type {any} */ o) => o.id), 'o');
     if (!idValido(id) || opcoes.some((/** @type {any} */ o) => o.id === id)) recusar('id_repetido', 'a opção precisa de um id próprio');
     c.opcoes = [...opcoes, { ...copia(a.opcao), id }];
     a.criado = id;

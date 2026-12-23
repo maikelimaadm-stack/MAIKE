@@ -30,13 +30,13 @@ const gravadas = (conjunto) => conjunto.pecas.map((p) => ({ chave: p.chave, id: 
  * D-PROD-743 — a mesa de quem cria: o que está aberto, a proposta ainda não guardada e as mudanças, venham da conversa ou
  * da tela. As duas usam o mesmo caminho (`criarConversaSimulada`), e só `guardar` fala com o servidor.
  *
- * @param {{ linha: LinhaDoStudio|null, modulos: ReadonlyArray<{ id: string, nome: string, publicado: boolean }>, empresaId: string|null, aoGuardar: (id: string) => void }} o
+ * @param {{ linha: LinhaDoStudio|null, modulos: ReadonlyArray<{ id: string, nome: string, publicado: boolean, paraTodos?: boolean }>, empresaId: string|null, aoGuardar: (id: string) => void }} o
  *   `linha`: o que está sendo aberto; `null` = nasce agora
  */
 export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
   const cliente = useQueryClient();
   const hoje = hojeNoFuso(undefined);
-  const mapa = useMemo(() => new Map(modulos.map((m) => [m.id, { nome: m.nome, publicado: m.publicado }])), [modulos]);
+  const mapa = useMemo(() => new Map(modulos.map((m) => [m.id, { nome: m.nome, publicado: m.publicado, paraTodos: m.paraTodos }])), [modulos]);
   // A tela é só de administradores, que abrem todos os cadastros.
   const conversa = useMemo(() => criarConversaSimulada({ hoje, modelos: MODELOS_DO_MAIKE, catalogo: CATALOGO_DO_MAIKE, podeAbrir: () => true, modulos: mapa }), [hoje, mapa]);
   const conversaRef = useRef(conversa);
@@ -87,7 +87,23 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
   // Chegou do servidor (abriu, guardou, publicou): a mesa recomeça do que está gravado.
   const deOnde = useRef(/** @type {Conjunto|null|undefined} */ (undefined));
   const recomecar = useCallback((/** @type {Conjunto|null} */ c) => { deOnde.current = c; semResposta.current = null; geracao.current += 1; por(c ? { mesa: conversaRef.current.abrir(gravadas(c)), base: c.pecas.find((p) => p.chave === "modulo")?.definicao.rascunho ?? null, cartao: false } : { mesa: conversaRef.current.mesa(), base: null, cartao: false }); }, [por]);
-  useEffect(() => { if (gravado !== deOnde.current) recomecar(gravado); }, [gravado, linha?.id, recomecar]);
+  /**
+   * O que se pediu enquanto outra coisa gravava ou publicava ainda não está no servidor, e não pode sumir quando ele responde: se o rascunho
+   * que chegou é o mesmo de onde a mesa partiu, só a versão muda. @param {Conjunto} c @returns {boolean} falso = não dá para juntar, e vale o que chegou
+   */
+  const juntar = useCallback((c) => {
+    const { mesa, cartao } = atual.current;
+    const daqui = (/** @type {Conjunto["pecas"][number]} */ q) => mesa.pecas.find((p) => p.chave === q.chave && p.id === q.definicao.id);
+    if (!conversaRef.current.paraGuardar(mesa).length || !c.pecas.every((q) => daqui(q) && iguais(q.definicao.rascunho, mesa.gravadas[q.chave]))) return false;
+    deOnde.current = c;
+    if (c.pecas.some((q) => daqui(q)?.versao !== q.definicao.versao)) geracao.current += 1;
+    por({
+      mesa: { ...mesa, antes: null, publicados: { ...mesa.publicados, ...Object.fromEntries(c.pecas.map((q) => [q.chave, q.publicados])) }, pecas: mesa.pecas.map((p) => { const q = c.pecas.find((x) => x.chave === p.chave); return q ? { ...p, versao: q.definicao.versao } : p; }) },
+      base: c.pecas.find((p) => p.chave === "modulo")?.definicao.rascunho ?? null, cartao,
+    });
+    return true;
+  }, [por]);
+  useEffect(() => { if (gravado !== deOnde.current && !(gravado && juntar(gravado))) recomecar(gravado); }, [gravado, linha?.id, recomecar, juntar]);
 
   /** A primeira proposta de algo novo é a base: o que vier depois aparece como novo. @param {Mesa} mesa @param {boolean} [comCartao] veio da conversa, que mostra o cartão */
   const aceitar = useCallback((mesa, comCartao = false) => {

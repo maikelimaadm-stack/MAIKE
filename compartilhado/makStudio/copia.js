@@ -90,6 +90,8 @@ export const duplicarCampo = (def, id, rotulo) => {
   const vivos = camposVivos(def);
   campo.rotulo = nomeLivre(rotulo, vivos.map((c) => texto(c.rotulo)), LIMITES.rotulo);
   delete campo.traducoes;
+  // O campo já retirado de uma lista de itens só existe para ler registro antigo, e a cópia não tem nenhum.
+  if (Array.isArray(campo.campos)) campo.campos = campo.campos.filter((/** @type {any} */ f) => f?.aposentado !== true).map((/** @type {any} */ { substitui: _x, ...f }) => f);
   // Sem lugar no índice, a cópia nasce sem filtro nem ordenação, para o módulo continuar podendo ser publicado.
   if (vivos.filter(campoIndexado).length >= LIMITES.indexados) { delete campo.filtro; delete campo.ordenavel; }
   const secao = def.telas?.formulario?.secoes?.find((/** @type {any} */ s) => s.grupos.flat().includes(id));

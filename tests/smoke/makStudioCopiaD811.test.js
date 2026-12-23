@@ -240,7 +240,9 @@ describe('o que falta para publicar', () => {
     const [m, a] = S.pecasDoModelo(modelos.find((x) => x.id === 'saida-de-madeira'));
     const lista = oQueFalta({ pecas: [m, a], modulos: new Map() });
     expect(lista).toMatchObject([{ aba: 'regras', alvo: 'studio-efeitos', soParaTodos: true }]);
-    expect(oQueFalta({ pecas: [m, a], modulos: new Map(), efeitosLigados: ['financeiro.receita'] })).toEqual([]);
+    // Ligado, não é mais simulado; mas o servidor só publica para todos com o parceiro e a categoria (D-PROD-813).
+    const ligado = oQueFalta({ pecas: [m, a], modulos: new Map(), efeitosLigados: ['financeiro.receita'] });
+    expect(ligado.map((x) => [x.texto.split(': ')[1], x.soParaTodos])).toEqual([['Escolha o campo de Parceiro.', true], ['Escolha o campo de Categoria financeira.', true]]);
     const outro = { ...a, documento: { ...a.documento, itens: [...a.documento.itens, { id: 'a_x', modulo: 'mod_7' }] } };
     expect(oQueFalta({ pecas: [m, outro], modulos: new Map([['mod_7', { nome: 'Lotes', publicado: false }]]) })[0]).toMatchObject({ texto: 'O módulo "Lotes" ainda não foi publicado.', aba: 'aplicativo' });
     expect(falta(doc([texto('c_a1')]), { quebram: [{ campo: 'c_a1', mensagem: 'a1 muda de unidade' }] })).toEqual([{ texto: 'A1 muda de unidade.', aba: 'campos', alvo: 'studio-campo-c_a1' }]);

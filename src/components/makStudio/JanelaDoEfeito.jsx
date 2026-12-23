@@ -5,7 +5,7 @@ import { Nota } from "./PecasDoStudio";
 import { DO_CAMPO, definirEfeito, escolhasDoEfeito, faltaParaOEfeito, informacoesDoEfeito, problemaDasEscolhas } from "@/domain/makStudio/efeitos";
 import { nomeDoEfeito } from "@/domain/makStudio/textosDoStudio";
 import { t } from "@/lib/i18n";
-import { LIMITES } from "../../../compartilhado/makStudio/constantes.js";
+import { LIMITES, iguais } from "../../../compartilhado/makStudio/constantes.js";
 
 /** O que vale quando não se escreve nada. @type {Record<string, string>} */
 const PADRAO = { get motivo() { return t("studio.consumoInterno", "Consumo interno"); }, get unidade() { return t("studio.aUnidadeDoProduto", "A do campo ou a do produto"); } };
@@ -25,8 +25,10 @@ export default function JanelaDoEfeito({ definicao, tipo, item, salvar, aoFechar
     e.preventDefault();
     const errado = problemaDasEscolhas(infos, f);
     if (errado) { setErro(errado); return; }
+    const mudancas = definirEfeito(definicao, tipo, f, item);
+    if (mudancas.length === 1 && iguais(mudancas[0].item, item)) { aoFechar(); return; }
     setSalvando(true);
-    const problema = await salvar(definirEfeito(definicao, tipo, f, item));
+    const problema = await salvar(mudancas);
     setSalvando(false);
     if (problema) setErro(problema); else aoFechar();
   };

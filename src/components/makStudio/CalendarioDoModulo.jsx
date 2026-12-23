@@ -21,9 +21,9 @@ const NO_DIA = 3;
 /**
  * O que foi lançado, no dia de um campo de data. No computador, o mês com os registros dentro; no celular, o calendário do
  * sistema, com os dias que têm registro sublinhados, e a lista do dia embaixo.
- * @param {{ definicao: Record<string, any>, lista: any, campoId: string, linhas: any[], hoje: string, fuso?: string|null, aoAbrir: (r: any) => void }} props
+ * @param {{ definicao: Record<string, any>, lista: any, campoId: string, linhas: any[], hoje: string, fuso?: string|null, aoAbrir: (r: any) => void, aoIncluir?: ((dia: string) => void)|null }} props `aoIncluir`: abre um registro novo já com este dia
  */
-export default function CalendarioDoModulo({ definicao, lista, campoId, linhas, hoje, fuso = null, aoAbrir }) {
+export default function CalendarioDoModulo({ definicao, lista, campoId, linhas, hoje, fuso = null, aoAbrir, aoIncluir = null }) {
   const celular = useCelular();
   const [dia, setDia] = useState(hoje);
   const [mes, setMes] = useState(hoje.slice(0, 7));
@@ -35,7 +35,8 @@ export default function CalendarioDoModulo({ definicao, lista, campoId, linhas, 
   const tituloDe = (/** @type {any} */ r) => linhaDoCelular(definicao, [], r).titulo;
   const listaDoDia = (
     <section className="mk-studio__cartao" style={{ marginTop: 12 }} data-testid="calendario-do-dia">
-      <div className="mk-studio__cab"><h3>{dia ? diaNaTela(dia) : t("studio.semData", "Sem data")}</h3>{dia && semData ? <Botao rotulo={t("studio.semDataQuantos", "Sem data ({{quantidade}})", { quantidade: semData })} onClick={() => setDia("")} testId="calendario-sem-data" /> : null}</div>
+      {/* No celular os botões ficam à esquerda, embaixo do dia: à direita, a pilha de botões da tela os cobriria. */}
+      <div className="mk-studio__cab" style={celular ? { justifyContent: "flex-start" } : undefined}><h3 style={celular ? { flex: "1 0 100%" } : undefined}>{dia ? diaNaTela(dia) : t("studio.semData", "Sem data")}</h3><div className="mk-studio__cab-acoes">{dia && semData ? <Botao rotulo={t("studio.semDataQuantos", "Sem data ({{quantidade}})", { quantidade: semData })} onClick={() => setDia("")} testId="calendario-sem-data" /> : null}{dia && aoIncluir ? <Botao comMais rotulo={t("studio.novoNesteDia", "Novo neste dia")} onClick={() => aoIncluir(dia)} testId="calendario-novo" /> : null}</div></div>
       {doDia.length ? (
         <Linhas>
           {doDia.map((r) => {
@@ -53,7 +54,7 @@ export default function CalendarioDoModulo({ definicao, lista, campoId, linhas, 
   );
   if (celular) {
     return (
-      <div style={{ paddingBottom: 72 }} data-testid="uso-calendario">
+      <div data-testid="uso-calendario">
         <div className="cadastro-b1 b1-calendario" style={{ margin: "0 auto" }}><B1CalendarioDoSistema valor={dia} escolher={setDia} inicial={new Date(`${hoje}T00:00:00`)} marcas={marcas} /></div>
         {listaDoDia}
       </div>

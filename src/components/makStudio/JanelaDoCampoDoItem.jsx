@@ -4,10 +4,10 @@ import { B1CampoChave } from "@/components/cadastro/base1/B1Field";
 import { CampoSelect, CampoTexto } from "@/components/gestao/GestaoFormParts";
 import { CampoTextoLongo } from "@/components/patrimonio/PatrimonioFormParts";
 import CondicaoDoCampo, { condicaoPronta } from "./CondicaoDoCampo";
-import ContaDoCampo, { contaNaTela, contaPronta } from "./ContaDoCampo";
+import ContaDoCampo, { DataDoCampo, contaNaTela, contaPronta } from "./ContaDoCampo";
 import { Nota } from "./PecasDoStudio";
-import { TIPOS_DO_ITEM, alteracoesDoCampoDoItem, comoNasceNoItem, dependeDe, dependenciasPossiveis, unidadePadrao, unidadesDoTipo } from "@/domain/makStudio/listaDeItens";
-import { CASAS_DA_CONTA, arvoreDaConta, camposDaCondicao, camposParaConta, campoComONome, contaVazia, escolhaDaCondicao, medidaDaConta, parcelasDaConta } from "@/domain/makStudio/montagem";
+import { TIPOS_DO_ITEM, alteracoesDoCampoDoItem, comoNasceNoItem, dependeDe, dependenciasPossiveis, opcaoRepetida, unidadePadrao, unidadesDoTipo } from "@/domain/makStudio/listaDeItens";
+import { CASAS_DA_CONTA, arvoreDaConta, arvoreDaData, camposDaCondicao, camposParaConta, campoComONome, contaVazia, dadosDaConta, dataNaTela, dataVazia, escolhaDaCondicao, medidaDaConta, parcelasDaConta } from "@/domain/makStudio/montagem";
 import { condicaoEmPalavras } from "@/domain/makStudio/textosDoStudio";
 import { paraTextoDeEdicao } from "@/lib/dinheiroDecimal";
 import { t } from "@/lib/i18n";
@@ -38,7 +38,10 @@ export default function JanelaDoCampoDoItem({ lista, campo, publicado, modulos, 
   const numeros = camposParaConta(lista, campo?.id);
   const daCondicao = camposDaCondicao(lista, campo?.id);
   // A conta ou a condição que esta tela não sabe montar fica como está.
-  const contaDeAntes = campo?.formula ? parcelasDaConta(campo.formula) : null;
+  const contaDeAntes = campo?.tipo === "formula" && campo.formula ? parcelasDaConta(campo.formula) : null;
+  const dataDeAntes = campo?.tipo === "data_calculada" ? dataNaTela(campo.formula, naEdicao) : null;
+  const [dataDaConta, setDataDaConta] = useState(() => dataDeAntes ?? dataVazia());
+  const temData = numeros.some((c) => tipoDe(c.tipo)?.base === "data");
   const [conta, setConta] = useState(() => contaNaTela(contaDeAntes ?? contaVazia(), naEdicao));
   const [escolha, setEscolha] = useState(() => {
     const e = escolhaDaCondicao(campo?.visivel_se, daCondicao);
@@ -55,7 +58,7 @@ export default function JanelaDoCampoDoItem({ lista, campo, publicado, modulos, 
     ...Object.entries(CATALOGO_DO_MAIKE.alvos).filter(([, a]) => a.estado === "funcional").map(([value, a]) => ({ value, label: a.nome })),
     ...[...modulos].filter(([, m]) => m.publicado).map(([id, m]) => ({ value: `modulo:${id}`, label: m.nome })),
   ];
-  const oferecidos = TIPOS_DO_ITEM.filter((x) => numeros.length || x.value !== "formula");
+  const oferecidos = TIPOS_DO_ITEM.filter((x) => (numeros.length || x.value !== "formula") && (temData || x.value !== "data_calculada"));
   const tipos = oferecidos.some((x) => x.value === f.tipo) ? oferecidos : [...oferecidos, { value: f.tipo, label: tipoDe(f.tipo)?.nome ?? f.tipo }];
   const unidades = unidadesDoTipo(f.tipo);
   const dependencias = f.tipo === "vinculo" ? dependenciasPossiveis(lista, f.alvo, campo?.id) : [];
@@ -68,17 +71,22 @@ export default function JanelaDoCampoDoItem({ lista, campo, publicado, modulos, 
     e.preventDefault();
     const outro = f.rotulo.trim() && f.rotulo.trim() !== campo?.rotulo ? campoComONome(lista, f.rotulo, campo?.id) : null;
     const falta = !f.rotulo.trim() ? t("studio.digaONome", "Diga o nome do campo.") : f.tipo === "vinculo" && !f.alvo ? t("studio.escolhaOCadastro", "Escolha o cadastro.")
-      : temOpcoes && !temOpcaoEscrita(f.opcoes) ? t("studio.escrevaAsOpcoes", "Escreva pelo menos uma opção.") : outro ? t("studio.jaExisteOCampo", "Já existe o campo \"{{campo}}\". Dê outro nome.", { campo: outro.rotulo }) : "";
+      : temOpcoes && !temOpcaoEscrita(f.opcoes) ? t("studio.escrevaAsOpcoes", "Escreva pelo menos uma opção.") : temOpcoes && opcaoRepetida(f.opcoes) ? t("studio.opcaoRepetida", "A opção \"{{opcao}}\" está repetida.", { opcao: String(opcaoRepetida(f.opcoes)) }) : outro ? t("studio.jaExisteOCampo", "Já existe o campo \"{{campo}}\". Dê outro nome.", { campo: outro.rotulo }) : "";
     if (falta) { setErro(falta); return; }
     /** @type {Record<string, any>} */
     const montado = {};
     if (f.tipo === "formula" && (!campo || contaDeAntes)) {
       const pronta = contaPronta(conta);
       if (!pronta) { setErro(t("studio.completeAConta", "Complete a conta: falta escolher um valor.")); return; }
-      montado.formula = arvoreDaConta(pronta);
-      const medida = medidaDaConta(montado.formula, numeros);
+      const arvore = arvoreDaConta(pronta);
+      const medida = medidaDaConta(arvore, numeros);
       if ("problema" in medida) { setErro(medida.problema); return; }
-      Object.assign(montado, { grandeza: medida.grandeza, unidade: medida.unidade });
+      Object.assign(montado, dadosDaConta(campo, arvore, medida, numeros));
+    }
+    if (f.tipo === "data_calculada" && (!campo || dataDeAntes)) {
+      const pronta = arvoreDaData(dataDaConta, numeros);
+      if ("problema" in pronta) { setErro(pronta.problema); return; }
+      montado.formula = pronta.arvore;
     }
     if (aparece === "condicao" && !propria) {
       montado.visivel_se = condicaoPronta(escolha, daCondicao);
@@ -112,6 +120,8 @@ export default function JanelaDoCampoDoItem({ lista, campo, publicado, modulos, 
           {f.tipo === "vinculo" ? <CampoSelect label={t("studio.cadastro", "Cadastro")} value={f.alvo} onChange={porAlvo} options={cadastros} readOnly={Boolean(campo)} required span={12} /> : null}
           {dependencias.length || f.depende ? <CampoSelect label={t("studio.soOQueServePara", "Só mostrar o que serve para")} value={f.depende || PADRAO} onChange={porOuPadrao("depende")} options={[{ value: PADRAO, label: t("studio.mostrarTodos", "Mostrar todos") }, ...dependencias]} span={12} /> : null}
           {f.tipo === "formula" ? (!campo || contaDeAntes ? <ContaDoCampo parcelas={conta} campos={numeros} aoMudar={setConta} casas={casasDoCampo({ tipo: f.tipo, ...(f.casas === "" ? {} : { casas: Number(f.casas) }) })} />
+            : <div style={{ gridColumn: "1 / -1" }}><Nota>{t("studio.contaDaConversa", "Esta conta foi montada pela conversa ou por um modelo. Para mudar, peça na conversa.")}</Nota></div>) : null}
+          {f.tipo === "data_calculada" ? (!campo || dataDeAntes ? <DataDoCampo data={dataDaConta} campos={numeros} aoMudar={setDataDaConta} />
             : <div style={{ gridColumn: "1 / -1" }}><Nota>{t("studio.contaDaConversa", "Esta conta foi montada pela conversa ou por um modelo. Para mudar, peça na conversa.")}</Nota></div>) : null}
           {temOpcoes ? <CampoTextoLongo label={t("studio.opcoesUmaPorLinha", "Opções, uma por linha")} value={f.opcoes} onChange={por("opcoes")} maxLength={LIMITES.textoLongo} /> : null}
           {unidades.length ? <CampoSelect label={t("studio.unidadeDoItem", "Unidade")} value={f.unidade} onChange={por("unidade")} options={(unidades.includes(f.unidade) ? unidades : [...unidades, f.unidade]).map((u) => ({ value: u, label: u }))} readOnly={publicado} span={12} dica={publicado ? t("studio.unidadeFixa", "Este campo já foi usado: outra unidade mudaria o sentido dos números gravados.") : undefined} /> : null}

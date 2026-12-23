@@ -15,7 +15,7 @@ import { guardarPecas } from '../../compartilhado/makStudio/modelos.js';
 /** Tudo o que existe: as linhas da lista e os módulos que um campo pode citar. */
 export const listarDoStudio = async () => {
   const definicoes = await definicoesDoStudio.listar();
-  return { linhas: linhasDoStudio(definicoes), modulos: definicoes.filter((d) => d.tipo === 'modulo').map((d) => ({ id: String(d.id), nome: String(d.nome), publicado: d.situacao === 'publicado' })) };
+  return { linhas: linhasDoStudio(definicoes), modulos: definicoes.filter((d) => d.tipo === 'modulo').map((d) => ({ id: String(d.id), nome: String(d.nome), publicado: d.situacao === 'publicado', paraTodos: d.situacao === 'publicado' && d.versao_real != null })) };
 };
 
 /** @param {LinhaDoStudio} linha @returns {Promise<Conjunto>} */

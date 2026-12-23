@@ -9,6 +9,7 @@ import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginado
 import VisualizadorDeFotos from "@/components/tarefas/VisualizadorDeFotos";
 import CampoDeAssinatura from "./CampoDeAssinatura";
 import { CodigoEmUso, PontoEmUso } from "./PontoECodigo";
+import { comoFrase, fraseDaFalha } from "@/domain/makStudio/frasesDoUso";
 import { valorNoRegistro } from "@/domain/makStudio/usoNaTela";
 import { CHAVE_DO_USO, prepararFoto, usoDoStudio } from "@/services/usoDoStudioService";
 import { ACOES_DO_MODELO } from "@/lib/base1/modeloMobile";
@@ -24,8 +25,8 @@ import { t } from "@/lib/i18n";
 /** @typedef {import("@/services/usoDoStudioService").Disponivel} Disponivel @typedef {import("@/services/usoDoStudioService").Quem} Quem */
 /**
  * @typedef {{ modulo: Disponivel, quem: Quem, registroId: string|null, valores: Record<string, any>, novas: Map<string, Blob>,
- *   aoIncluirFoto: (arquivo: { arquivo_id: string, mime: string, conteudo: Blob }) => void, abrirLigado?: ((moduloId: string, registroId: string) => void)|null, abrem?: ReadonlySet<string> }} EmUso
- *   `novas`: as fotos escolhidas agora, que ainda não foram salvas; `abrirLigado`: leva a um registro de outro módulo; `abrem`: os módulos que esta pessoa usa
+ *   aoIncluirFoto: (arquivo: { arquivo_id: string, mime: string, conteudo: Blob }) => void, aoComecar?: (leitura: Promise<unknown>) => void, abrirLigado?: ((moduloId: string, registroId: string) => void)|null, abrem?: ReadonlySet<string> }} EmUso
+ *   `novas`: as fotos escolhidas agora, que ainda não foram salvas; `aoComecar`: algo que o aparelho começou a ler e ainda vai pôr no campo; `abrirLigado`: leva a um registro de outro módulo; `abrem`: os módulos que esta pessoa usa
  */
 const Camera = ICONE_DA_ACAO.tirarFoto.web;
 const Tirar = ICONE_DA_ACAO.fechar.web;
@@ -194,9 +195,8 @@ export function FotosEmUso({ campo, onChange, uso }) {
   const cabem = limite === null ? Infinity : limite - fotos.length;
   const conta = limite ? t("studio.fotosDe", "{{count}} de {{limite}}", { count: fotos.length, limite }) : fotos.length ? numeroNaTela(fotos.length) : "";
 
-  const incluir = async (/** @type {React.ChangeEvent<HTMLInputElement>} */ e) => {
-    const arquivos = Array.from(e.target.files ?? []).slice(0, cabem === Infinity ? undefined : cabem);
-    e.target.value = "";
+  const ler = async (/** @type {File[]} */ escolhidos) => {
+    const arquivos = escolhidos.slice(0, cabem === Infinity ? undefined : cabem);
     setLendo(true);
     try {
       for (const arquivo of arquivos) {
@@ -207,7 +207,13 @@ export function FotosEmUso({ campo, onChange, uso }) {
         atuais.current = [...atuais.current, valor];
         onChange(atuais.current);
       }
+      if (escolhidos.length > arquivos.length) await avisar(t("studio.fotoNaoEntrou", "A foto não entrou"), comoFrase(fraseDaFalha(uso.modulo.documento, { campo: campo.id, codigo: "quantidade", mensagem: "" })));
     } finally { setLendo(false); }
+  };
+  const incluir = (/** @type {React.ChangeEvent<HTMLInputElement>} */ e) => {
+    const lendoAgora = ler(Array.from(e.target.files ?? []));
+    e.target.value = "";
+    uso.aoComecar?.(lendoAgora);
   };
   const abrir = () => {
     // O iPhone pergunta sozinho de onde vem a foto; no computador é sempre um arquivo.
@@ -264,8 +270,8 @@ export function FotosEmUso({ campo, onChange, uso }) {
 /** "Marcada, a 6 m". @param {any} v */
 export const posicaoEmPalavras = (v) => (v?.precisao_m ? t("studio.posicaoMarcadaA", "Marcada, a {{metros}} m", { metros: numeroNaTela(Math.round(v.precisao_m)) }) : t("studio.posicaoMarcada", "Marcada"));
 
-/** Pergunta ao aparelho onde ele está. @param {(v: any) => void} onChange */
-function useMarcar(onChange) {
+/** Pergunta ao aparelho onde ele está. @param {(v: any) => void} onChange @param {EmUso["aoComecar"]} [aoComecar] */
+function useMarcar(onChange, aoComecar) {
   const [marcando, setMarcando] = useState(false);
   const vivo = useRef(true);
   useEffect(() => { vivo.current = true; return () => { vivo.current = false; }; }, []);
@@ -273,24 +279,27 @@ function useMarcar(onChange) {
   const marcar = () => {
     if (!localizacaoDisponivel()) { falhou(mensagemErroGeolocation({ code: 2 })); return; }
     setMarcando(true);
+    let acabou = () => {};
+    aoComecar?.(new Promise((r) => { acabou = () => r(null); }));
     localizacaoNativa.getCurrentPosition((p) => {
+      acabou();
       const lida = parseGeolocationPosition(p);
       if (!lida) { falhou(mensagemErroGeolocation({ code: 2 })); return; }
       if (!vivo.current) return;
       setMarcando(false);
       onChange({ lat: lida.lat, lng: lida.lng, ...(lida.accuracy === null ? {} : { precisao_m: lida.accuracy }), em: new Date(lida.timestamp).toISOString() });
-    }, (e) => falhou(mensagemErroGeolocation(e)), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    }, (e) => { acabou(); falhou(mensagemErroGeolocation(e)); }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
   };
   return { marcando, marcar };
 }
 
-/** @param {{ campo: any, onChange: (v: any) => void }} props */
-const PontoDoAparelho = (props) => <PontoEmUso {...props} {...useMarcar(props.onChange)} />;
+/** @param {{ campo: any, onChange: (v: any) => void, uso: EmUso }} props */
+const PontoDoAparelho = ({ uso, ...props }) => <PontoEmUso {...props} {...useMarcar(props.onChange, uso.aoComecar)} />;
 
-/** Onde o aparelho está: um toque marca, outro marca de novo. @param {{ campo: any, onChange: (v: any) => void }} props */
-export function PosicaoEmUso({ campo, onChange }) {
+/** Onde o aparelho está: um toque marca, outro marca de novo. @param {{ campo: any, onChange: (v: any) => void, uso: EmUso }} props */
+export function PosicaoEmUso({ campo, onChange, uso }) {
   const celular = useCelular();
-  const { marcando, marcar } = useMarcar(onChange);
+  const { marcando, marcar } = useMarcar(onChange, uso.aoComecar);
   const texto = marcando ? t("studio.marcando", "Marcando…") : campo.valor ? posicaoEmPalavras(campo.valor) : "";
   const dentro = campo.valor || marcando
     ? <span className="mk-studio__posicao">{campo.valor && !marcando ? <Posicao className="h-4 w-4" aria-hidden /> : null}{texto}</span>
@@ -320,8 +329,8 @@ export function useCamposEmUso(uso) {
     cadastro: (campo, onChange) => <CadastroEmUso campo={campo} onChange={onChange} uso={uso} />,
     fotos: (campo, onChange) => <FotosEmUso campo={campo} onChange={onChange} uso={uso} />,
     assinatura: (campo, onChange) => <CampoDeAssinatura campo={campo} onChange={onChange} uso={uso} />,
-    posicao: (campo, onChange) => <PosicaoEmUso campo={campo} onChange={onChange} />,
-    ponto: (campo, onChange) => <PontoDoAparelho campo={campo} onChange={onChange} />,
-    codigo: (campo, onChange) => <CodigoEmUso campo={campo} onChange={onChange} />,
+    posicao: (campo, onChange) => <PosicaoEmUso campo={campo} onChange={onChange} uso={uso} />,
+    ponto: (campo, onChange) => <PontoDoAparelho campo={campo} onChange={onChange} uso={uso} />,
+    codigo: (campo, onChange) => <CodigoEmUso campo={campo} onChange={onChange} aoComecar={uso.aoComecar} />,
   }), [uso]);
 }

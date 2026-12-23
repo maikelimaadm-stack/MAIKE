@@ -11,7 +11,7 @@ import { GRANDEZAS, decimal, lerGrandeza, ordenarDependencias, unidadeCanonica, 
 import { CATALOGO_VAZIO, CATEGORIAS, doCatalogo } from './catalogo.js';
 import { ACOES_DO_MODULO, FORMATO_DEFINICAO, LIMITES, ehObjeto, idValido, textoLimpo } from './constantes.js';
 import { arvoreDoTotal, contaDoCampo, medidaServe, motorDe, unidadeGuardada, unidadeTrocada } from './motor.js';
-import { grandezaDoCampo, lerValor, tipoDe, unidadeDoCampo, vazio } from './tipos.js';
+import { grandezaDoCampo, lerValor, levaFormula, tipoDe, unidadeDoCampo, vazio } from './tipos.js';
 
 /**
  * @typedef {Record<string, any>} Definicao
@@ -158,6 +158,8 @@ export const conferirModulo = (documento, contexto = {}) => {
     textoCurto(campo.mascara, `${caminho}.mascara`, 40);
     traducoes(campo.traducoes, `${caminho}.traducoes`);
     for (const k of ['obrigatorio', 'visivel', 'somente_leitura', 'filtro', 'ordenavel', 'pesquisa', 'relatorio', 'exporta', 'multiplo', 'so_nome', 'aposentado']) logico(campo[k], `${caminho}.${k}`);
+    // Torto, nem as contas conseguem ler o campo: a recusa vem antes delas.
+    for (const k of ['opcoes', 'campos']) if (![undefined, null].includes(campo[k]) && !Array.isArray(campo[k])) { barra('formato', `${caminho}.${k}`, 'deve ser uma lista'); return; }
     if (campo.largura !== undefined && !(Number.isInteger(campo.largura) && campo.largura >= 2 && campo.largura <= 12)) barra('formato', `${caminho}.largura`, 'a largura vai de 2 a 12');
     if (campo.casas !== undefined && !(Number.isInteger(campo.casas) && campo.casas >= 0 && campo.casas <= 8 && tipo.base === 'numero')) barra('formato', `${caminho}.casas`, 'casas decimais de 0 a 8, só em número');
     if (campo.max_caracteres !== undefined && !(Number.isInteger(campo.max_caracteres) && campo.max_caracteres >= 1 && campo.max_caracteres <= LIMITES.textoLongo)) barra('formato', `${caminho}.max_caracteres`, 'limite de letras inválido');
@@ -237,6 +239,7 @@ export const conferirModulo = (documento, contexto = {}) => {
           ids.add(f.id);
           conferirSeVivo(f, c, true);
         });
+        if (problemas.some((p) => p.impede === 'rascunho' && p.caminho.startsWith(`${caminho}.campos`))) return;
         // As contas do item só enxergam o próprio item.
         const doItem = camposVivos(campo);
         comOsRetirados.set(doItem, campo.campos);
@@ -244,7 +247,7 @@ export const conferirModulo = (documento, contexto = {}) => {
         campo.campos.forEach((f, i) => {
           if (!doItem.includes(f)) return;
           for (const k of ['visivel_se', 'obrigatorio_se']) if (f[k] !== undefined) doMotor(motorDoItem.conferirCondicao(f[k]), `${caminho}.campos[${i}].${k}`, `a condição de "${f.rotulo}"`, doItem);
-          if (f.tipo === 'formula') daConta(motorDoItem.conferirFormula(f.formula), f, `${caminho}.campos[${i}].formula`, doItem);
+          if (levaFormula(f.tipo)) daConta(motorDoItem.conferirFormula(f.formula), f, `${caminho}.campos[${i}].formula`, doItem);
           daRestricao(f, `${caminho}.campos[${i}].restrito_por`, doItem);
           // O valor pronto entra sozinho em cada item, e ninguém conferiria se ele serve para o cadastro escolhido.
           if (f.restrito_por !== undefined && !vazio(f.padrao)) falta('restricao_com_padrao', `${caminho}.campos[${i}].padrao`, `"${f.rotulo}" depende de outro cadastro do item e não pode já vir preenchido`);
@@ -253,7 +256,7 @@ export const conferirModulo = (documento, contexto = {}) => {
         if (circulo) falta('formula_em_circulo', `${caminho}.campos`, `as contas ou regras dependem uma da outra: ${nomes(circulo, doItem)}`);
       }
     } else if (campo.campos !== undefined) falta('campos_fora', `${caminho}.campos`, 'só lista de itens tem campos dentro');
-    if (tipo.id !== 'formula' && campo.formula !== undefined) falta('formula_fora', `${caminho}.formula`, 'só campo calculado tem fórmula');
+    if (!levaFormula(tipo.id) && campo.formula !== undefined) falta('formula_fora', `${caminho}.formula`, 'só campo calculado tem fórmula');
     if (tipo.id !== 'totalizador' && campo.total !== undefined) falta('total_fora', `${caminho}.total`, 'só total dos itens tem soma');
   };
   /** A lista que depende do cadastro escolhido noutro campo, entre os mesmos `campos`. @param {Record<string, any>} campo @param {string} caminho @param {Array<Record<string, any>>} campos */
@@ -291,11 +294,11 @@ export const conferirModulo = (documento, contexto = {}) => {
     if (!r.erros.length) falta('regra_invalida', caminho, 'a regra não é válida');
   };
 
-  /** A conta vira o número do campo: tem de dar número, na medida que ele declara. @param {any} r @param {Record<string, any>} campo @param {string} caminho @param {Array<Record<string, any>>} [campos] */
+  /** A conta vira o valor do campo: tem de dar uma data, ou um número na medida que ele declara. @param {any} r @param {Record<string, any>} campo @param {string} caminho @param {Array<Record<string, any>>} [campos] */
   const daConta = (r, campo, caminho, campos) => {
     doMotor(r, caminho, `a conta de "${campo.rotulo}"`, campos);
     if (!r.ok) return;
-    if (!['inteiro', 'decimal'].includes(r.tipo)) falta('conta_sem_numero', caminho, `a conta de "${campo.rotulo}" não dá um número`);
+    if (campo.tipo === 'data_calculada') { if (r.tipo !== 'data') falta('conta_sem_data', caminho, `a conta de "${campo.rotulo}" não dá uma data`); } else if (!['inteiro', 'decimal'].includes(r.tipo)) falta('conta_sem_numero', caminho, `a conta de "${campo.rotulo}" não dá um número`);
     else if (unidadeTrocada(campo, r)) falta('unidade_trocada', caminho, `a conta de "${campo.rotulo}" sai em ${unidadeEscrita(unidadeCanonica(r.grandeza))}, e o campo está em ${unidadeDoCampo(campo)}; use a mesma unidade`);
   };
 
@@ -324,7 +327,7 @@ export const conferirModulo = (documento, contexto = {}) => {
       doMotor(r, `${caminho}.${k}`, `a condição de "${campo.rotulo}"`);
       if (r.dependencias.includes(campo.id)) falta('regra_sobre_si', `${caminho}.${k}`, 'a regra do campo não pode depender dele mesmo');
     }
-    if (campo.tipo === 'formula') daConta(motor.conferirFormula(campo.formula), campo, `${caminho}.formula`);
+    if (levaFormula(campo.tipo)) daConta(motor.conferirFormula(campo.formula), campo, `${caminho}.formula`);
     if (campo.tipo === 'totalizador') {
       if (!ehObjeto(campo.total)) falta('total_invalido', `${caminho}.total`, 'escolha a lista de itens e o que somar');
       else {

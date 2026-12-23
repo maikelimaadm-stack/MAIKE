@@ -17828,3 +17828,20 @@ Sem migração.
 - **A escolha não se perde** ao trocar o gatilho da automação, quando a lista continua a mesma.
 - **O que mudou:** nas versões de automações e relatórios, ver o que mudou desde uma delas até o rascunho, como nos módulos.
 - **Reversão:** reverter o commit; definição com recorte continua valendo.
+
+## D-PROD-816 — MAK Studio: o campo que é uma data tirada de outra
+
+**Data:** 2026-12-23 · **Tipo:** funcionalidade (servidor, web, Android e iPhone), sem migração · **Base:** D-PROD-784, D-PROD-740
+
+- **Contexto:** a conta do Studio só dava número. Vencimento, fim da carência e próxima revisão eram digitados à mão, e ficavam errados quando a data de origem mudava.
+- **Decisão:** tipo novo `data_calculada` (base e índice de data), com a conta em `formula`. Usa o motor que já existe (`somar_dias`); nada é executado. Serve em módulo, dentro de um item e em campo a mais de cadastro. Filtra, ordena, entra em calendário, condição, relatório e automação como qualquer data.
+- **Montar:** "A partir de" (uma data do módulo), quantos dias (um número ou um campo) e se é antes ou depois. A janela mostra em palavras e com um exemplo. O dia de hoje não é oferecido como origem: a data mudaria a cada vez que se salva.
+- **Começar de onde se está:** no quadro, cada coluna em que se pode começar ganha um "+" (a opção da coluna, ou só a primeira etapa); no calendário, "Novo neste dia". Só para quem pode criar e preencher aquele campo.
+- **Recusas:** conta que não dá data (`conta_sem_data`), círculo, e valor que vem de fora. Data fora do calendário não grava e aponta o campo.
+- **Quantidade × preço é dinheiro:** a tela passa a gravar a conta assim, como a conversa e os modelos já faziam. Antes o total saía sem R$ e não servia ao Financeiro.
+- **Segunda volta de erros (35, todos com teste que falhava antes):** núcleo e servidor (13), montar (13), usar com e sem internet (9). Os graves: nome comprido com emoji no corte nunca gravava; valor de campo restrito e já retirado aparecia no efeito do registro; tipo trocado e campo retirado no mesmo rascunho passava pela publicação; abrir e salvar uma conta trocava a medida dela (R$ por m³ × R$, kg por t); pedido na conversa durante uma gravação sumia; ligação desligada se religava ao mudar os campos dela; registro com mais de 90 dias mudado sem internet perdia os outros campos na tela; foto ainda sendo preparada ficava de fora do Salvar; o nome de um registro guardado no aparelho podia mostrar um campo que virou restrito.
+- **Novas recusas:** campo retirado que mudou de tipo não publica (`retirado_mudado`); passar de etapa não apaga conta que deixa de fechar; caractere nulo e cursor adulterado são 400, e não erro do sistema; aprovar ou recusar um registro com mudança minha parada na fila pede para resolver antes, em vez de jogá-la fora.
+- **Em aberto, sem dano hoje:** o vínculo guarda o nome do dia, também quando o campo que dá esse nome vira restrito depois; módulo desativado ainda aparece para ser escolhido em outro; data com hora usa o relógio do aparelho na lista e o da fazenda no calendário.
+- **Alternativa recusada:** deixar o "Campo calculado" dar número ou data conforme a conta. Trocar a conta mudaria o tipo do que já está gravado.
+- **R14/R15/R16:** a mesma janela no site, no Android e no iPhone, com os componentes que já existem.
+- **Prova:** `makStudioDataCalculadaD816.test.jsx`, `makStudioNucleo.test.js`, `makStudioVoltaDoisNucleo.test.js`, `makStudioVoltaDoisMontar.test.jsx`, `makStudioVoltaDoisUso.test.jsx`, `makStudioVoltaDois.test.mjs`.

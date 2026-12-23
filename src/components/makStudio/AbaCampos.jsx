@@ -96,11 +96,13 @@ export default function AbaCampos({ mesa }) {
   };
   const itensDaParte = (/** @type {{ id: string, rotulo: string }} */ s) => {
     const i = secoes.findIndex((x) => x.id === s.id);
+    // Cada mudança leva todas as partes: a seguinte espera a de antes gravar, para não desfazer o que estava na fila.
+    const parado = mesa.guardando;
     return [
-      { id: "renomear", titulo: t("studio.renomear", "Renomear"), simbolo: "pencil", fazer: () => setNaParte({ parte: s }) },
-      { id: "subir", titulo: t("studio.subir", "Subir"), simbolo: "arrow.up", desativado: i === 0, fazer: () => mudar(moverParte(def, s.id, -1)) },
-      { id: "descer", titulo: t("studio.descer", "Descer"), simbolo: "arrow.down", desativado: i === secoes.length - 1, fazer: () => mudar(moverParte(def, s.id, 1)) },
-      { id: "retirar", titulo: t("studio.juntarNaOutra", "Juntar com a parte ao lado"), simbolo: "trash", desativado: secoes.length < 2, fazer: () => mudar(retirarParte(def, s.id)) },
+      { id: "renomear", titulo: t("studio.renomear", "Renomear"), simbolo: "pencil", desativado: parado, fazer: () => setNaParte({ parte: s }) },
+      { id: "subir", titulo: t("studio.subir", "Subir"), simbolo: "arrow.up", desativado: parado || i === 0, fazer: () => mudar(moverParte(def, s.id, -1)) },
+      { id: "descer", titulo: t("studio.descer", "Descer"), simbolo: "arrow.down", desativado: parado || i === secoes.length - 1, fazer: () => mudar(moverParte(def, s.id, 1)) },
+      { id: "retirar", titulo: t("studio.juntarNaOutra", "Juntar com a parte ao lado"), simbolo: "trash", desativado: parado || secoes.length < 2, fazer: () => mudar(retirarParte(def, s.id)) },
     ];
   };
   const detalhe = (/** @type {any} */ c) => [
