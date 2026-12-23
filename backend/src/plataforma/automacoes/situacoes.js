@@ -18,6 +18,9 @@ export const exigirQueValha = (doc, existe) => {
   if (!ok) throw new ErroPlataforma('REGRA_NAO_VALE', problemas[0].mensagem, problemas[0].caminho);
 };
 
+/** De que dados a regra parte: é o que decide quem vê o que ela deixa. @param {any} doc @param {any} porta @param {any} pessoa @returns {string} */
+export const origemDaRegra = (doc, porta, pessoa) => (!doc.olhar ? porta.ORIGEM_FATOS : doc.olhar.fonte ?? porta.origemDoIndicador(porta.oQueExiste(pessoa).indicadores.get(doc.olhar.indicador)));
+
 /** @param {Fato[]} fatos @param {any} existe */
 const resumoDosFatos = (fatos, existe) => {
   /** @type {Map<string, number>} */

@@ -20,7 +20,7 @@ export const MAXIMO_POR_CHAMADA = 20;
 /** @typedef {import('./contratoIndicador.js').IndicadorPronto} IndicadorPronto @typedef {import('../../../../compartilhado/plataforma/periodos.js').Periodo} Periodo */
 
 /** Campos que as contas de um indicador usam em cada tabela. @param {IndicadorPronto} i @returns {Record<string, Set<string>>} */
-const camposPorTabela = (i) => {
+export const camposPorTabela = (i) => {
   const r = Object.fromEntries(Object.entries(i.tabelas).map(([nome, t]) => [nome, new Set([...citadosPor(t.onde), ...Object.keys(t.recorte ?? {}), ...(t.data ? [t.data] : []), ...(i.unidades?.somados.map((u) => u.unidade_de) ?? [])])]));
   const andar = (no) => {
     if (!no || typeof no !== 'object') return;

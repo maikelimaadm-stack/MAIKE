@@ -25,7 +25,7 @@ import { criarFormatador, regionalDaFazenda, formatadorDaFazenda } from './forma
 import { relatoriosComIndicador, relatoriosNoBanco } from './relatorios.js';
 import { fazerZip } from './fazerZip.js';
 import { studioLigadoPara } from './studioLigado.js';
-import { ORIGEM_FATOS, oQueVe, veOrigem } from './visibilidade.js';
+import { ORIGEM_FATOS, oQueVe, origemDoIndicador, veOrigem } from './visibilidade.js';
 import { confirmarProposta, listarPropostas, recusarProposta } from './propostas.js';
 import { FONTES_CADASTROS } from './fontes/cadastros.js';
 import { FONTES_CAMPO } from './fontes/campo.js';
@@ -171,6 +171,7 @@ export const portaMaike = Object.freeze({
     recusar: (/** @type {any} */ contexto, /** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {string} */ id) => recusarProposta(contexto, pessoa, oQueVe(oQueExiste(pessoa), pessoa), empresaId, id),
   }),
   ORIGEM_FATOS,
+  origemDoIndicador,
   /** Das pessoas escolhidas, o nome das que não veem estes dados (e por isso não receberiam). @param {any} pessoa @param {string} empresaId @param {string[]} ids @param {{ fonte: string, campos: string[] }} origem @returns {Promise<string[]>} */
   quemNaoVe: (pessoa, empresaId, ids, origem) => nomesDosQueNaoVeem(pessoa.clienteId, ids, (/** @type {any} */ p) => veOrigem(oQueVe(oQueExiste(p), p), origem), (contexto) => pessoaComModulos(contexto, empresaId)),
   /** O erro como a pessoa pode ler: o que é nosso sai como está; o do banco ou do código, não. @param {unknown} erro */

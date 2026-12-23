@@ -6,12 +6,13 @@ import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { aplicarNaAutomacao, automacaoVazia, conferirAutomacao } from '../../compartilhado/plataforma/automacoes/index.js';
+import { aplicarNaAutomacao, automacaoVazia, conferirAutomacao, encontrar } from '../../compartilhado/plataforma/automacoes/index.js';
 import { aplicarNoRelatorio, colunasDoIndicador, conferirRelatorio, montarRelatorio, relatorioVazio, resumirRelatorio } from '../../compartilhado/plataforma/relatorios/index.js';
 import { lerSituacoes } from '../src/plataforma/automacoes/situacoes.js';
 import { calcularIndicadores } from '../src/plataforma/indicadores/calcularIndicadores.js';
 import { indicadoresDosRelatorios } from '../src/plataforma/indicadores/indicadorDaPessoa.js';
 import { existePara } from '../src/plataforma/porta/existePara.js';
+import { oQueVe } from '../src/plataforma/porta/visibilidade.js';
 import { portaMaike } from '../src/plataforma/porta/portaMaike.js';
 import { criarApp, encerrar, limparBanco } from './helpers.mjs';
 import { montarAbastecimento, prisma } from './patrimonioP1AbastecimentoCenario.mjs';
@@ -132,6 +133,21 @@ describe('a conta, com dados escolhidos', () => {
     assert.equal((await calcular(comMeta({ valor: '4100', quando: 'ate' }), { recorte: { bem_id: 'b1' } })).i.meta, null, 'a meta é da fazenda, e não de uma máquina');
     linhas = [linha({ valor: '-150' })];
     assert.deepEqual((await calcular(comMeta({ valor: '-100', quando: 'a_partir' }))).i.meta, { valor: '-100', quando: 'a_partir', percentual: null, bateu: false });
+  });
+  test('a origem do aviso leva os dados: mudar a lista ou o campo do relatório muda a origem', () => {
+    const existe = existePara({ catalogo, indicadores: new Map() }, pessoa);
+    const origem = (d) => [...oQueVe({ catalogo, indicadores: indicadoresDosRelatorios([{ id: 'x', documento: d }], 'publicado', { existe, catalogo }) }, pessoa).indicadores][0];
+    const soma = { id: 'v', campo: 'valor', total: 'soma' };
+    assert.match(origem(doc(soma)), /^indicador:proprio\.d_x#[0-9a-f]{12}$/);
+    assert.equal(origem(doc(soma)), origem({ ...doc(soma), nome: 'Outro nome', indicador: { coluna: 'v', meta: { valor: '9', quando: 'ate' } } }), 'o nome e a meta não mudam de onde vem');
+    assert.notEqual(origem(doc(soma)), origem(doc({ id: 'v', campo: 'qtd', total: 'soma' })));
+    assert.notEqual(origem(doc(soma)), origem(doc(soma, { se: { campo: 'quem', op: 'igual', valor: 'A' } })), 'o filtro também conta o que há por trás');
+  });
+  test('quantos é inteiro, e a meta pode ter casas', () => {
+    const existe = { fontes: {}, fatos: {}, operacoes: {}, indicadores: { x: { nome: 'Quantos', modulo: 'm', tipo: 'inteiro', casas: 0, com_periodo: false, recortes: [], proprio: true, meta: { valor: '1.5', quando: 'a_partir' } } } };
+    const d = { ...automacaoVazia('A'), quando: { tipo: 'horario', hora: 7 }, olhar: { indicador: 'x' }, se: { campo: 'valor', op: 'maior', valor: { campo: 'meta' } }, entao: [{ id: 'a', tipo: 'avisar', titulo: 'Passou de {meta}', texto: '{valor}', categoria: 'informacao', prioridade: 'normal', juntar: false, para: { quem: 'eu' } }] };
+    assert.deepEqual(conferirAutomacao(d, { existe }).problemas, []);
+    assert.deepEqual([1, 2].map((valor) => encontrar(d, [{ _id: 'indicador', valor: String(valor), meta: '1.5' }], { existe, hoje: '2026-12-23' }).length), [0, 1]);
   });
   test('documento torto feito à mão é recusado, e não quebra', () => {
     const existe = existePara({ catalogo, indicadores: new Map() }, pessoa);

@@ -17798,6 +17798,8 @@ Sem migração.
 - **Unidades:** quilo com litro não dá um número. Quem recusa é o motor, como no relatório: o zero e a contagem não contam como outra unidade. O cálculo só acha a unidade a mostrar.
 - **Comparação:** a mesma do relatório: o mês que ainda corre compara com o mesmo trecho de antes, a não ser que já haja registro para a frente. Litro contra quilo não se compara. O relatório cujo período não tem anterior (começa no ano 1026) fica sem comparação, e não derruba os outros da lista.
 - **Limite aceito:** quem monta uma automação vê os indicadores de qualquer fazenda do cliente, como já é com os módulos. Se o relatório não chega à fazenda em que ela roda, ela para e diz por quê.
+- **Aviso antigo não muda de dono:** o relatório pode trocar de lista sem mudar de código. O aviso e a proposta guardam, junto do código do indicador, a marca dos dados que a conta usou; se os dados mudam, os avisos de antes deixam de aparecer, em vez de abrir com a permissão dos dados novos.
+- **Meta com casas:** vale também para o que se conta inteiro ("1,5").
 - **Rotas:** `GET /plataforma/indicadores` aceita `empresa_id`, e com ela traz os da pessoa. Sem ela, responde como antes.
 - **Reversão:** reverter o commit; a chave fica no documento e volta a ser recusada só ao montar. **Testes:** `plataformaIndicadorDaPessoa`, contra PostgreSQL.
 

@@ -62,7 +62,8 @@ export const formulaDaConta = (c) => (c.conta === 'contagem' ? { agregar: 'conta
 
 const DO_INDICADOR = (/** @type {IndicadorVisto} */ i) => /** @type {CampoVisto[]} */ ([
   { id: 'valor', nome: i.nome, tipo: i.tipo, casas: i.casas ?? 4, grandeza: i.grandeza },
-  ...(i.meta ? [{ id: 'meta', nome: 'Meta', tipo: i.tipo, casas: i.casas ?? 4, grandeza: i.grandeza }] : []),
+  // De quantos se conta inteiro, mas a meta pode ser 1,5: as casas dela são as que a pessoa escreveu.
+  ...(i.meta ? [{ id: 'meta', nome: 'Meta', tipo: 'decimal', casas: Math.max(i.casas ?? 4, i.meta.valor.split('.')[1]?.length ?? 0), grandeza: i.grandeza }] : []),
   ...(i.com_periodo ? [
     { id: 'anterior', nome: 'No período anterior', tipo: i.tipo, casas: i.casas ?? 4, grandeza: i.grandeza },
     { id: 'variacao', nome: 'Variação (%)', tipo: 'decimal', casas: 1 },

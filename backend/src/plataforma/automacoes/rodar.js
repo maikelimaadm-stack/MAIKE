@@ -13,7 +13,7 @@
  */
 import { ErroPlataforma, somarDias } from '../../../../compartilhado/plataforma/index.js';
 import { SEPARADOS_POR_RODADA, camposDaFonteUsados, camposDaRegra, escrever, montarAvisos, oQueFalta, preencherCorpo } from '../../../../compartilhado/plataforma/automacoes/index.js';
-import { LIMITE_DE_SITUACOES, exigirQueValha, lerSituacoes } from './situacoes.js';
+import { LIMITE_DE_SITUACOES, exigirQueValha, lerSituacoes, origemDaRegra } from './situacoes.js';
 
 export const AVISOS_POR_DIA = 50;
 export const FALHAS_ATE_PARAR = 8;
@@ -87,7 +87,7 @@ const rodarUma = (porta, regra, agora) => porta.agendador.comTrava(regra, agora,
   const antes = doFato ? {} : linha.situacoes;
   const modulo = existe.fontes[doc.olhar?.fonte]?.modulo ?? existe.indicadores[doc.olhar?.indicador]?.modulo ?? 'automacoes';
   // Sem dados, não há o que esconder de ninguém: vale a origem dos fatos, sem nenhum citado.
-  const fonte = doc.olhar ? doc.olhar.fonte ?? `indicador:${doc.olhar.indicador}` : porta.ORIGEM_FATOS;
+  const fonte = origemDaRegra(doc, porta, pessoa);
   const planejar = (/** @type {any[]} */ quais) => doc.entao.flatMap((/** @type {any} */ acao) => {
     const faltam = oQueFalta(acao, doc.repetir, quais, antes, dia);
     if (!faltam.length) return [];

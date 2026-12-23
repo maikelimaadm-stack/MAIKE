@@ -10,7 +10,7 @@
 import { ehNumerico, validarFormula } from '../index.js';
 import { grandezaDoCampo } from '../campos.js';
 import { camposDoMotor, doMapa } from '../leitura.js';
-import { agrupado, colunasDoRelatorio, contaDasLinhas, especieDa, formulaDaColuna } from './definicao.js';
+import { agrupado, colunasDoRelatorio, contaDasLinhas, especieDa, formulaDaColuna } from './colunas.js';
 
 export const METAS = Object.freeze(['ate', 'a_partir']);
 const NUMERO = /^-?\d{1,12}(\.\d{1,6})?$/;
