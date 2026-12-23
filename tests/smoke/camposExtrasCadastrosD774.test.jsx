@@ -116,6 +116,17 @@ describe.each(CADASTROS)('campos criados em $nome', (c) => {
     await waitFor(() => expect(campo('Ponto de encontro')).toHaveAttribute('readonly'));
     expect(campo('Ponto de encontro')).toHaveValue('Porteira 5');
   });
+  it('o que outra pessoa mudou enquanto a ficha estava aberta aparece depois de salvar', async () => {
+    await preparar(c);
+    await abrir(c);
+    await editar(c, 'AGRO SUL');
+    linhas[0] = { ...linhas[0], extras: { ...linhas[0].extras, c_grupo: 'o_b' } };
+    await escrever(campo('Ponto de encontro'), 'Porteira 5');
+    await salvar(c);
+    await waitFor(() => expect(campo('Ponto de encontro')).toHaveAttribute('readonly'));
+    expect(campo('Ponto de encontro')).toHaveValue('Porteira 5');
+    expect(campo('Grupo de rota')).toHaveValue('Rota B');
+  });
   it('o obrigatório vazio não grava e fica vermelho', async () => {
     await preparar(c, [{ ...CAMPOS[0], obrigatorio: true }, CAMPOS[1]]);
     await abrir(c);

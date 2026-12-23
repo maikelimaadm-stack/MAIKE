@@ -124,11 +124,14 @@ export default function LocaisEstoque() {
     /** @param {{ id: string, data: object }} vars */
     mutationFn: ({ id, data }) =>
       atualizarLocal({ id, dados: data, locais: controller.visibleRows }),
-    onSuccess: (atualizado, { id, data }) => {
+    onSuccess: ({ atualizado }, { id, data }) => {
       queryClient.invalidateQueries({ queryKey: ["locais_estoque"] });
       invalidateMapa();
-      // A ficha aberta passa a mostrar o que foi gravado; no aparelho pode ter vindo só o que mudou.
-      if (controller.editingItem?.id === id) controller.setEditingItem({ ...somarEdicao(somarEdicao(controller.editingItem, data), atualizado && typeof atualizado === "object" ? atualizado : {}), id });
+      // A ficha aberta passa a mostrar o que foi gravado: do servidor vem inteiro; do aparelho pode vir só o que mudou.
+      if (controller.editingItem?.id === id) {
+        const antes = { ...somarEdicao(controller.editingItem, data), id };
+        controller.setEditingItem(!atualizado ? antes : atualizado._isOffline ? somarEdicao(antes, atualizado) : { ...antes, ...atualizado });
+      }
       controller.setIsEditing(false);
       notifySuccess(t("common.sucesso", "Sucesso"), t("inventory.localAtualizado", "Local atualizado"));
     },
