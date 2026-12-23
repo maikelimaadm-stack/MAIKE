@@ -27,6 +27,7 @@ vi.mock("@/services/estoqueConsultaService", async (orig) => ({
 
 const { default: TelaLancarAtividade } = await import("@/components/lancar-atividade/TelaLancarAtividade");
 const { DetalheDaLancada, textoDaMaquinaDaLancada } = await import("@/components/lancar-atividade/ListaDeLancadas");
+const { corpoDaEdicaoDoApontamento, corpoDaEdicaoDoAvulso } = await import("@/apis/tarefas/processoAreaNativePort.js");
 const { etapaAvulsa, lancamentoSemPlanejamento, operadorDoLancamento, particularDaMaquina } = await import("@/components/lancar-atividade/montarLancamento");
 
 if (!window.matchMedia) {
@@ -114,6 +115,25 @@ describe("operador responsável", () => {
     expect(screen.getByTestId("atividade-operador-campo").getAttribute("aria-invalid")).not.toBe("true");
     expect(dados.salvar.mutate).toHaveBeenCalledTimes(1);
     expect(dados.salvar.mutate.mock.calls[0][0].dados).not.toHaveProperty("operador_id");
+  });
+
+  it("trocar o funcionário gravado por 'Você' tira o operador no servidor; sem trocar, vai o mesmo", async () => {
+    const apontamento = { id: "av1", data: "2026-12-05", quantidade: 4, usuario_id: "u-1", usuario_nome: "ANA LIMA", operador_id: "f1", operador_nome: "JOÃO", maquinas: [] };
+    const lancamento = { tipo: "editar", origem: "avulsa", chave: "e2", processo: { area_nome: "PASTO 1" }, etapa: etapaAvulsa(TIPOS[0]), apontamento, apontamentoId: "av1", areaId: "a1", onde: "com_areas" };
+    const dados = abrir(lancamento);
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    expect(dados.salvar.mutate.mock.calls[0][0].dados).toMatchObject({ operador_id: "f1" });
+    await escolher("atividade-operador-campo", "Ana Lima");
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    const enviado = dados.salvar.mutate.mock.calls[1][0].dados;
+    expect(enviado.operador_id).toBeNull();
+    // Chega ao servidor: o campo ausente é "não mexer". Ao lançar, nada muda.
+    for (const corpo of [corpoDaEdicaoDoAvulso(enviado), corpoDaEdicaoDoApontamento(enviado)]) {
+      expect(corpo.operador_id).toBeNull();
+      expect(corpo).not.toHaveProperty("operador_nome");
+    }
+    expect(corpoDaEdicaoDoAvulso({ quantidade: 4 })).not.toHaveProperty("operador_id");
+    expect(operadorDoLancamento({ id: "usuario:u-1", nome: "Ana Lima" })).toEqual({});
   });
 });
 

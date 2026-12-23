@@ -519,7 +519,7 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
     if (dataFutura) setErro(t("activities.aDataNaoPodeSerDepoisDe", "A data não pode ser depois de hoje ({{hoje}}).", { hoje: diaBr(hoje) }));
     if (faltando.length) return;
     /** @type {Record<string, any>} */
-    const corpo = { data, quantidade: numero, observacao: observacao.trim() ? observacao.trim().toUpperCase() : null, ...operadorDoLancamento(operador) };
+    const corpo = { data, quantidade: numero, observacao: observacao.trim() ? observacao.trim().toUpperCase() : null, ...operadorDoLancamento(operador, editando ? apontamento?.operador_id : null) };
     if (planejado) corpo.concluiu_etapa = terminou;
     if (vaiProdutos) {
       corpo.produtos = produtos.map((l) => {

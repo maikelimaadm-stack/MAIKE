@@ -105,13 +105,15 @@ const idDoOperador = (id) => {
 
 /**
  * O operador responsável no corpo do lançamento: `operador_id` e `operador_nome` (em maiúsculas). Sem operador (ou
- * quando o operador é a própria pessoa que lança), nada.
- * @param {{ id?: string|null, nome?: string|null }|null|undefined} operador
- * @returns {{ operador_id?: string, operador_nome?: string }}
+ * quando o operador é a própria pessoa que lança), nada. Na edição de um lançamento com operador `gravado`, vai
+ * `operador_id: null`: para o servidor, o campo que não vem é "não mexer".
+ * @param {{ id?: string|null, nome?: string|null }|null|undefined} operador @param {unknown} [gravado] o operador gravado
+ * @returns {{ operador_id?: string|null, operador_nome?: string }}
  */
-export const operadorDoLancamento = (operador) => {
+export const operadorDoLancamento = (operador, gravado = null) => {
   const id = idDoOperador(operador?.id);
-  return id ? { operador_id: id, operador_nome: maiusculo(operador?.nome) } : {};
+  if (id) return { operador_id: id, operador_nome: maiusculo(operador?.nome) };
+  return gravado ? { operador_id: null } : {};
 };
 
 /**
