@@ -545,6 +545,26 @@ describe('o modelo guardado', () => {
   });
 });
 
+describe('os modelos guardados, na lista', () => {
+  const abrirModelos = async () => {
+    await abrirTela();
+    await clicar(await screen.findByRole('button', { name: 'Mais opções' }));
+    await clicar(await screen.findByText('Modelos de planilha'));
+    return screen.findByTestId('importacao-janela-modelos');
+  };
+  it('mostra o cadastro e as colunas de cada um, e exclui depois de perguntar', async () => {
+    guardarModeloCom([{ titulo: 'descricao', campo: 'nome_produto' }, { titulo: 'und', campo: 'unidade_medida' }]);
+    const janela = await abrirModelos();
+    await waitFor(() => expect(within(janela).getByTestId('importacao-modelo')).toHaveTextContent(/Meu modelo.*Produtos · 2 colunas/));
+    await clicar(within(janela).getByRole('button', { name: 'Opções de Meu modelo' }));
+    await clicar(await screen.findByRole('menuitem', { name: 'Excluir' }));
+    expect(servidor.modelos).toHaveLength(1);
+    await noDialogo('Excluir');
+    await waitFor(() => expect(janela).toHaveTextContent('Nenhum modelo guardado ainda.'));
+    expect(servidor.modelos).toEqual([]);
+  });
+});
+
 describe('mudar quem já está no cadastro (D-PROD-806)', () => {
   const LISTA = 'Descrição;Mínimo\nSal branco;40\nMilho novo;10';
   const escolher = async (nome) => escolherOpcao(screen.getByRole('combobox', { name: 'Se já estiver no cadastro' }), nome);

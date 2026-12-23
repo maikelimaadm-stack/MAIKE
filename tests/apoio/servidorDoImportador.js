@@ -86,7 +86,7 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
     modelos: {
       listar: async () => modelos,
       salvar: async (/** @type {any} */ _c, /** @type {any} */ p) => { const m = { id: novoId('mod'), criado_por: 'u1', updatedAt: new Date(), ...structuredClone(p) }; modelos.push(m); return m; },
-      excluir: async () => true,
+      excluir: async (/** @type {any} */ _c, /** @type {string} */ id) => { const n = modelos.findIndex((m) => m.id === id); if (n >= 0) modelos.splice(n, 1); return n >= 0; },
     },
   };
   const impressao = (/** @type {any} */ v) => { let h = 5381; for (const c of JSON.stringify(v)) h = (h * 33 + /** @type {number} */ (c.codePointAt(0))) >>> 0; return h.toString(16).padStart(64, '0'); };
@@ -116,6 +116,7 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
     ['GET', /^\/plataforma\/importacoes\/destinos$/, async () => importador.destinos({}, EU, 'emp-1')],
     ['GET', /^\/plataforma\/importacoes\/modelos$/, async () => importador.modelos.listar({}, EU, 'emp-1')],
     ['POST', /^\/plataforma\/importacoes\/modelos$/, async (_id, { empresa_id: e, ...p }) => importador.modelos.salvar({}, EU, e, p)],
+    ['DELETE', /^\/plataforma\/importacoes\/modelos\/([^/]+)$/, async (id) => importador.modelos.excluir({}, EU, 'emp-1', id)],
     ['GET', /^\/plataforma\/importacoes$/, async (_id, _c, q) => importador.historico({}, EU, String(q.get('empresa_id')), { limite: numero(q.get('limite')) })],
     ['POST', /^\/plataforma\/importacoes$/, async (_id, { empresa_id: e, ...p }) => comRecusa(porta, () => importador.ler({}, EU, e, p))],
     ['GET', /^\/plataforma\/importacoes\/([^/]+)$/, async (id, _c, q) => { const { i, d } = await importador.abrir({}, EU, String(q.get('empresa_id')), id); return { importacao: await importador.publica(i, d) }; }],
