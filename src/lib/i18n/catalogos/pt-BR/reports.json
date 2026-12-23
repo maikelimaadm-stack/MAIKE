@@ -206,6 +206,8 @@
   "prontoContasNota": "O que vence nos próximos 7 dias, com o total.",
   "prontoGastos": "Gastos por fornecedor",
   "prontoGastosNota": "O que foi pago no mês passado, do maior para o menor.",
+  "prontoMortes": "Mortes por causa",
+  "prontoMortesNota": "O ano até hoje, por causa e categoria, com a mortalidade ao lado.",
   "prontoRebanho": "Rebanho por pasto e categoria",
   "prontoRebanhoNota": "Quantas cabeças e quantas unidades animais em cada pasto, agora.",
   "prontoSaldo": "Estoque por depósito",

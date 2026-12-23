@@ -206,6 +206,8 @@
   "prontoContasNota": "Lo que vence en los próximos 7 días, con el total.",
   "prontoGastos": "Gastos por proveedor",
   "prontoGastosNota": "Lo que se pagó el mes pasado, de mayor a menor.",
+  "prontoMortes": "Muertes por causa",
+  "prontoMortesNota": "El año hasta hoy, por causa y categoría, con la mortalidad al lado.",
   "prontoRebanho": "Rodeo por potrero y categoría",
   "prontoRebanhoNota": "Cuántas cabezas y unidades animales hay en cada potrero, ahora.",
   "prontoSaldo": "Inventario por depósito",

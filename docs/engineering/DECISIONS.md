@@ -17793,3 +17793,4 @@ Sem migração.
 - **Histórico:** sem a lista carregada, não diz mais que nunca rodou; com cem, diz que há mais.
 - **Quem só vê** não ganha Voltar, Tirar de uso nem Arquivar (R10: o servidor já recusava).
 - **Reversão:** reverter o commit. **Testes:** `makSegundaRevisaoD807` e `makRelatoriosTelaD738`.
+- **Rebanho e Financeiro na tela (D-PROD-808):** os nomes dos fatos novos nos três idiomas, duas automações prontas (morte no rebanho, pagamento grande) e um relatório pronto (mortes por causa).

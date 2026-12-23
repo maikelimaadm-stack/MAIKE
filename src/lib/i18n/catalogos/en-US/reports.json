@@ -206,6 +206,8 @@
   "prontoContasNota": "What is due in the next 7 days, with the total.",
   "prontoGastos": "Spending by supplier",
   "prontoGastosNota": "What was paid last month, from highest to lowest.",
+  "prontoMortes": "Deaths by cause",
+  "prontoMortesNota": "Year to date, by cause and category, with the mortality rate alongside.",
   "prontoRebanho": "Herd by pasture and category",
   "prontoRebanhoNota": "How many head and animal units in each pasture right now.",
   "prontoSaldo": "Inventory by warehouse",
