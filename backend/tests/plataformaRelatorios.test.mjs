@@ -135,6 +135,20 @@ describe('gerar', () => {
 });
 
 describe('a permissão de quem abre', () => {
+  test('cruzado (D-PROD-841): uma coluna por mês, igual na tela e na planilha, e colunas demais explica', async () => {
+    const plano = { ...relatorioVazio('Contas'), fonte: 'financeiro.titulos', periodo: { tipo: 'intervalo', de: '2027-01-01', ate: '2027-12-31' }, grupos: [{ campo: 'parceiro' }, { campo: 'vencimento', por: 'mes' }], colunas: [{ id: 'v', nome: 'Valor', conta: 'soma', campo: 'valor' }] };
+    const documento = { ...plano, cruzar: 'vencimento_mes' };
+    const [a, b] = [await ok(gerar(plano)), await ok(gerar(documento))];
+    const meses = [...new Set(a.linhas.map((l) => l.valores.vencimento_mes))].sort();
+    assert.ok(meses.length);
+    assert.deepEqual(b.colunas.map((c) => c.cruza?.valor ?? (c.cruza ? 'total' : c.id)), ['parceiro', ...meses, 'total']);
+    assert.equal(b.total.valores.v, a.total.valores.v);
+    for (const l of a.linhas) assert.equal(b.linhas.find((x) => x.valores.parceiro === l.valores.parceiro).valores[`v::"${l.valores.vencimento_mes}"`], l.valores.v);
+    const csv = await exportar({ documento, formato: 'csv' });
+    assert.equal(csv.statusCode, 200, csv.body);
+    assert.ok(meses.every((m) => csv.body.includes(m.split('-').reverse().join('/'))));
+    assert.equal((await gerar({ ...documento, cruzar: 'parceiro_x' })).status, 400);
+  });
   test('sem ver a tela de origem, nada; ver não basta para exportar', async () => {
     const soEstoque = await pessoaCom({ 'sup-estoque': ['visualizar'] });
     await recusa(gerar(TITULOS, {}, soEstoque.token), 403, 'relatorio_nao_abre');

@@ -19,8 +19,10 @@ const PROBLEMAS_NA_RESPOSTA = 20;
 export const TRABALHO_MAXIMO = 22_000_000;
 const PESO_DA_COLUNA = 10;
 const partesDe = (/** @type {any} */ no) => (no && typeof no === 'object' ? 1 + Object.values(no).reduce((n, x) => n + partesDe(x), 0) : 0);
+// O cruzado se monta três vezes (células, linhas e colunas), e mais uma se tiver gráfico.
+const vezes = (/** @type {any} */ doc) => (doc.cruzar ? 3 + Number(Boolean(doc.grafico)) : 1);
 /** @param {any} doc @param {number} registros */
-export const trabalhoDe = (doc, registros) => registros * doc.colunas.reduce((/** @type {number} */ n, /** @type {any} */ c) => n + PESO_DA_COLUNA + partesDe(c.formula), PESO_DA_COLUNA);
+export const trabalhoDe = (doc, registros) => vezes(doc) * registros * doc.colunas.reduce((/** @type {number} */ n, /** @type {any} */ c) => n + PESO_DA_COLUNA + partesDe(c.formula), PESO_DA_COLUNA);
 
 /** O documento como esta pessoa pode abrir, ou os problemas. @param {any} porta @param {any} pessoa @param {any} documento @param {Record<string, any>} [ajustes] */
 export const prepararRelatorio = (porta, pessoa, documento, ajustes = {}) => {
@@ -80,7 +82,7 @@ export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajus
   const pronto = montarRelatorio(doc, { linhas, anteriores }, { existe, hoje: lido.hoje });
   return {
     nome: doc.nome, descricao: doc.descricao ?? '', dados: fonte.nome, registros: linhas.length, escondidas, ...resto, ...pronto,
-    ...(doc.grafico ? { grafico: montarGrafico(doc, pronto) } : {}),
+    ...(doc.grafico ? { grafico: montarGrafico(doc, doc.cruzar ? montarRelatorio({ ...doc, cruzar: undefined }, { linhas, anteriores }, { existe, hoje: lido.hoje }) : pronto) } : {}),
     ...(para_exportar ? { doc, indicadores_fora: indicadoresFora } : {}),
   };
 };

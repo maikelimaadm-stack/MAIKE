@@ -17886,3 +17886,17 @@ Sem migração.
 - **Alternativa recusada:** deixar o "Campo calculado" dar número ou data conforme a conta. Trocar a conta mudaria o tipo do que já está gravado.
 - **R14/R15/R16:** a mesma janela no site, no Android e no iPhone, com os componentes que já existem.
 - **Prova:** `makStudioDataCalculadaD816.test.jsx`, `makStudioNucleo.test.js`, `makStudioVoltaDoisNucleo.test.js`, `makStudioVoltaDoisMontar.test.jsx`, `makStudioVoltaDoisUso.test.jsx`, `makStudioVoltaDois.test.mjs`.
+
+## D-PROD-841 — Relatório cruzado
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-732, 738 e 799
+
+- **O que é:** um dos grupos vira colunas. "Custo por máquina, uma coluna para cada mês." O documento ganha a chave opcional `cruzar`, com o id de um dos grupos (`data_mes`). Sem ela, nada muda.
+- **Nenhuma conta nova:** cada célula, o total de cada linha e o total de cada coluna saem do mesmo montador, sobre as linhas dele. A média do total é a média de todos os registros, e nunca a média das médias. Litro com quilo e real com dólar continuam sem se juntar.
+- **Ordem e limite** são das linhas, pelo total delas. As colunas vêm na ordem do valor (os meses, do mais antigo para o mais novo), e o registro sem valor vai em "Sem data".
+- **Até três números por coluna e sessenta colunas ao todo.** Passou disso, a recusa diz quantos valores há e o que fazer, em vez de cortar em silêncio.
+- **Fora do cruzado:** subtotal (o total de cada linha já está no fim) e acumulado (depende da ordem das linhas).
+- **O gráfico e o indicador** são os do relatório sem cruzar.
+- **Permissão:** a mesma. O campo que a pessoa não vê não vira coluna, e o relatório é recusado como já era.
+- **Conversa do MAK IA:** a alteração `cruzar` vale também lá, e o cartão mostra "Cruza".
+- **Reversão:** reverter o commit; um relatório guardado com `cruzar` volta a ser recusado como chave desconhecida, sem perder dado.
