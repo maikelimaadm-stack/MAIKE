@@ -54,14 +54,14 @@ export const criarServidorDoStudio = ({ agora = '2026-11-16T13:00:00.000Z', cada
   };
   /**
    * O que o servidor de verdade faz com `extras` num cadastro, sobre linhas em memória: junta na leitura, confere na gravação.
-   * @param {string} alvo @param {string} caminho @param {any[]} linhas cada uma pode trazer `extras`
+   * @param {string} alvo @param {string} caminho @param {any[]} linhas cada uma pode trazer `extras`; `emPaginas`: a lista vem em página
    */
-  const cadastroComExtras = (alvo, caminho, linhas) => {
+  const cadastroComExtras = (alvo, caminho, linhas, { emPaginas = false } = {}) => {
     const comTudo = (/** @type {any} */ x, /** @type {any} */ l) => { const { extras, ...o } = l; return x ? { ...o, extras: lerExtras(x, extras), extras_versao: x.atual.numero } : o; };
     return async (/** @type {{ method: string, path: string, body?: any }} */ req) => {
       const m = new RegExp(`^${caminho}(?:/([^/]+))?$`).exec(req.path);
       if (!m) return null;
-      const pagina = m[1] === 'page';
+      const pagina = m[1] === 'page' || (emPaginas && req.method === 'GET' && !m[1]);
       const id = pagina ? null : m[1] ?? req.body?.id ?? null;
       try {
         return await armazem.transacao(/** @type {any} */ (EU), async (a, acesso) => {

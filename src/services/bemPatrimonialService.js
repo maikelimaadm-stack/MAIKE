@@ -279,6 +279,9 @@ export const formaDeEdicaoDoBem = (detalhe) => {
   return forma;
 };
 
+/** Os campos criados no MAK Studio (D-PROD-773): só vão quando a tela diz que algo mudou, com a versão em que foram preenchidos. @param {any} dados */
+const extrasDoCorpo = (dados) => (ehObjeto(dados?.extras) ? { extras: dados.extras, extras_versao: dados.extras_versao } : {});
+
 // ─── Operações ───────────────────────────────────────────────────────────
 
 /**
@@ -328,7 +331,7 @@ export const criarBem = async (empresaId, dados) => {
   const aquisicao = corpoDaAquisicao(dados?.aquisicao);
   if (Object.keys(aquisicao).length) corpo.aquisicao = aquisicao;
   if (ehObjeto(dados?.depreciacao) && dados.depreciacao.depreciavel === true) corpo.depreciacao = corpoDaDepreciacao(dados.depreciacao);
-  return createBemPatrimonial(corpo);
+  return createBemPatrimonial({ ...corpo, ...extrasDoCorpo(dados) });
 };
 
 /**
@@ -362,6 +365,7 @@ export const atualizarBem = async (empresaId, original, dados) => {
     const novos = corpoDosTanques(dados.tanques, { novo: false });
     if (!iguais(novos, corpoDosTanques(antes.tanques, { novo: false }), 'tanques')) corpo.tanques = novos;
   }
+  Object.assign(corpo, extrasDoCorpo(dados));
   if (!Object.keys(corpo).length) return { alterado: false, registro: original };
   const registro = await updateBemPatrimonial(original.id, { empresa_id: empresa, versao: original.versao, ...corpo });
   return { alterado: true, registro };

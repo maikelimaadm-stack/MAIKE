@@ -130,7 +130,7 @@ const montar = async () => {
 
 const mutacoes = () => backend.chamadas.filter((c) => c.method !== 'GET');
 const opcoesDeTipos = () => backend.chamadas.filter((c) => c.method === 'GET' && c.path === '/bens-patrimoniais-opcoes/tipos');
-const abas = () => screen.getAllByRole('tab').map((t) => t.textContent.trim());
+const abas = () => screen.getAllByRole('tab').map((t) => t.textContent.trim().replace(/^\d+\. /, ''));
 const novoBem = async () => {
   await screen.findByTestId('bem-nome-b1');
   fireEvent.click(screen.getByRole('button', { name: 'Novo' }));
@@ -215,7 +215,7 @@ describe('Bens — "Tipo de bem" + "Tipo" sem Família (D-PROD-169)', () => {
     await waitFor(() => expect(within(form).getByTestId('bem-seletor-tipo')).toHaveTextContent('Pivô 8 torres'));
 
     fireEvent.change(within(form).getByLabelText(/^Nome/), { target: { value: 'Pivô da várzea' } });
-    fireEvent.click(screen.getByRole('tab', { name: 'Operação' }));
+    fireEvent.click(screen.getByRole('tab', { name: /^\d+\. Operação$/ }));
     await escolherOpcao(within(form).getByRole('combobox', { name: 'Medidor' }), 'Sem medidor');
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }));
     await screen.findByText('Bem patrimonial criado');

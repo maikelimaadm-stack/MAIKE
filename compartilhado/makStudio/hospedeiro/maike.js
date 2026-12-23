@@ -30,6 +30,7 @@ const ALVOS = Object.freeze({
     nome: 'Máquina, veículo ou implemento', tela: 'PATRIMONIO_BENS', porEmpresa: true,
     dados: { placa: { nome: 'Placa', base: 'texto' }, medidor: { nome: 'Medidor atual', base: 'numero' }, codigo_frota: { nome: 'Código de frota', base: 'texto' } },
     listas: { combustiveis: { nome: 'Combustíveis aceitos', alvo: 'produto' } }, extensivel: true, estado: 'funcional',
+    nomes: ['Nome', 'Código de frota', 'Nº patrimonial', 'Tipo de bem', 'Tipo', 'Situação', 'Propriedade', 'Proprietário', 'Responsável', 'Centro de custo', 'Marca', 'Modelo', 'Ano de fabricação', 'Ano do modelo', 'Número de série', 'Chassi', 'Potência', 'Placa', 'UF da placa', 'Renavam', 'Material', 'Ano de conclusão', 'Compatibilidade', 'Especificações', 'Observações', 'Medidor', 'Custo por hora/km', 'Tanques', 'Leva produto', 'Quanto cabe no tanque', 'Data de aquisição', 'Valor de aquisição', 'Fornecedor', 'Depreciação'],
   },
   area: { nome: 'Área ou pasto', tela: 'MAPA_GERAL', porEmpresa: true, dados: { hectares: { nome: 'Hectares', base: 'numero' } }, listas: {}, estado: 'funcional' },
   ponto_mapa: { nome: 'Ponto do mapa', tela: 'MAPA_GERAL', porEmpresa: true, dados: {}, listas: {}, estado: 'funcional' },
