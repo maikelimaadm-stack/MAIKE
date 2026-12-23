@@ -8,7 +8,7 @@ import { novoIdDoAparelho } from '@/lib/offline/idDoAparelho';
 import { guardarPecas } from '../../compartilhado/makStudio/modelos.js';
 
 /** @typedef {import('@/domain/makStudio/listaDoStudio').LinhaDoStudio} LinhaDoStudio */
-/** @typedef {{ chave: 'modulo'|'aplicativo'|'extensao', definicao: any, publicados: string[], publicacao: { ok: boolean, igual: boolean, problemas: any[], quebram: any[], mudancas: any[] }, versoes: any[] }} PecaAberta */
+/** @typedef {{ chave: 'modulo'|'aplicativo'|'extensao', definicao: any, publicados: string[], publicacao: { ok: boolean, igual: boolean, problemas: any[], quebram: any[], mudancas: any[] }, versoes: any[], efeitos_ligados?: string[] }} PecaAberta */
 /** @typedef {{ linha: LinhaDoStudio, pecas: PecaAberta[] }} Conjunto */
 
 /** Tudo o que existe: as linhas da lista e os módulos que um campo pode citar. */

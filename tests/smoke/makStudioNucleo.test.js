@@ -134,7 +134,7 @@ describe('registro', () => {
     expect(S.tituloDoRegistro(d, valores, 7)).toBe('7 · Serraria Norte');
     expect(S.buscaDoRegistro(d, valores, 7)).toBe('7 joao serraria norte');
     expect(S.indiceDoRegistro(d, valores).map((l) => [l.campo_id, l.codigo ?? l.texto ?? l.numero ?? l.data])).toEqual([['c_data', '2026-12-21T00:00:00.000Z'], ['c_especie', 'o_teca'], ['c_quantidade', '30.5'], ['c_total', '7628.05']]);
-    expect(S.pedidosDeIntegracao(d, valores)).toEqual([{ integracao_id: 'i_receita', tipo: 'financeiro.receita', pedido: { valor: '7628.05', data: '2026-12-21', descricao: 'Venda de madeira' } }]);
+    expect(S.pedidosDeIntegracao(d, valores)).toEqual([{ integracao_id: 'i_receita', tipo: 'financeiro.receita', pedido: { valor: '7628.05', data: '2026-12-21', descricao: 'Venda de madeira' }, campos: ['c_total', 'c_data'], unidades: { valor: 'moeda' } }]);
   });
 });
 

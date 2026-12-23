@@ -43,6 +43,8 @@ export const montarProposta = (operacao, corpo, empresaId, pessoa) => {
 const PRESA_MS = 2 * 60_000;
 const publica = (/** @type {any} */ p, /** @type {any} */ op) => ({
   id: p.id, titulo: p.titulo, operacao: p.operacao, operacao_nome: op?.descricao ?? p.operacao, situacao: p.situacao, automacao_id: p.automacao_id,
+  // Feita por um registro de módulo criado, e não por automação: a tela do módulo mostra só as suas.
+  ...(p.automacao_id ? {} : { fonte: p.fonte, registro_id: p.origem }),
   corpo: Object.fromEntries(Object.entries(p.corpo).filter(([k]) => k !== 'empresa_id' && k !== campoDoRecibo(op))), resultado: p.resultado ?? null,
   vence_em: p.vence_em.toISOString(), criado_em: p.createdAt.toISOString(), decidida_por: p.decidida_por, decidida_em: p.decidida_em?.toISOString() ?? null,
 });

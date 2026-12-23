@@ -11,7 +11,7 @@ import { podeEditarCampo, podeVerCampo } from './acesso.js';
 import { ehObjeto, semAcento, iguais, textoEstavel } from './constantes.js';
 import { campoDe, campoIndexado, camposVivos, dependenciasDosCampos } from './definicao.js';
 import { contaDoCampo, motorDe } from './motor.js';
-import { campoAutomatico, casasDoCampo, lerValor, linhasDoIndice, naEscalaDoCampo, tipoDe, vazio } from './tipos.js';
+import { campoAutomatico, casasDoCampo, lerValor, linhasDoIndice, naEscalaDoCampo, tipoDe, unidadeDoCampo, vazio } from './tipos.js';
 
 /**
  * @typedef {{ campo: string|null, linha?: string, item?: string, codigo: string, mensagem: string }} Falha
@@ -228,7 +228,8 @@ export const assinaturaDoIndice = (def) => textoEstavel([def.nome, def.titulo ??
   .map((c) => [c.id, c.tipo, campoIndexado(c), c.pesquisa === true && podeVerCampo(c, {}), (c.opcoes ?? []).map((/** @type {any} */ o) => [o.id, o.rotulo])])]);
 
 /**
- * O pedido que cada integração receberia deste registro (a execução é do servidor, e hoje sempre simulada).
+ * O pedido que cada integração recebe deste registro (quem leva adiante é o servidor). `campos`: de onde saiu cada informação;
+ * `unidades`: a medida das que têm uma.
  * @param {Record<string, any>} def @param {Record<string, any>} valores @param {{ hoje?: string }} [o]
  */
 export const pedidosDeIntegracao = (def, valores, o = {}) => (def.integracoes ?? [])
@@ -236,6 +237,8 @@ export const pedidosDeIntegracao = (def, valores, o = {}) => (def.integracoes ??
   .map((/** @type {any} */ x) => ({
     integracao_id: x.id, tipo: x.tipo,
     pedido: Object.fromEntries(Object.entries(x.liga ?? {}).map(([nome, l]) => [nome, l.fixo !== undefined ? l.fixo : valorParaIntegrar(def, l.campo, valores)])),
+    campos: [...new Set(Object.values(x.liga ?? {}).map((l) => l.campo).filter(Boolean))],
+    unidades: Object.fromEntries(Object.entries(x.liga ?? {}).flatMap(([nome, l]) => { const u = l.campo && unidadeDoCampo(campoDe(def, l.campo)); return u ? [[nome, u]] : []; })),
   }));
 /** @param {Record<string, any>} def @param {string} id @param {Record<string, any>} valores */
 const valorParaIntegrar = (def, id, valores) => {

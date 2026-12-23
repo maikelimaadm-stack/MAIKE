@@ -127,7 +127,7 @@
 .mk-uso__nota, .mk-uso__faixa { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 14px; border: 1px solid var(--ds-aviso-borda); border-radius: 12px; background: var(--ds-aviso-fundo); color: var(--ds-aviso-texto); font-size: 13px; }
 .mk-uso__situacao { display: flex; }
 .mk-uso__nota > svg, .mk-uso__faixa > svg { flex: none; }
-.mg-b1-form-grid + .mk-uso__nota { margin-top: 14px; }
+.mg-b1-form-grid + .mk-uso__nota, .mk-studio__nota + .mg-b1-form-grid { margin-top: 14px; }
 .mk-uso__teste { flex-wrap: wrap; margin-bottom: 8px; }
 .mk-uso__teste > span { flex: 1 1 180px; }
 .mk-studio__tirar-item { align-self: end; justify-self: start; }

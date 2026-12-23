@@ -150,6 +150,8 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
     carregando: Boolean(linha) && aberto.isPending, erro: aberto.data ? null : aberto.error, tentarDeNovo: aberto.refetch, conjunto,
     modulo, aplicativo: daMesa(estado.mesa, "aplicativo"), base: estado.base, hoje, modulos: mapa,
     novos: modulo ? camposNovosDesde(modulo, estado.base).map((c) => c.id) : [],
+    /** Em que outros módulos o servidor já deixa um lançamento pronto; fora daí, é só simulado. */
+    efeitosLigados: /** @type {string[]} */ (gravado?.pecas.find((p) => p.chave === "modulo")?.efeitos_ligados ?? []),
     /** Proposta de algo que ainda não existe no servidor. */
     nasce: estado.mesa.pecas.length > 0 && estado.mesa.pecas.every((p) => p.id === undefined),
     pendente: pendentes.length > 0, guardando, dizer, mudar, mudarJuntos, guardar, publicar, comecar, descartar: () => { recomecar(gravado); if (linha) void aberto.refetch(); },

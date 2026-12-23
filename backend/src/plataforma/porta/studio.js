@@ -16,6 +16,7 @@ import { catalogoVisivel } from '../catalogoDados/catalogoDados.js';
 import { criarArmazemDoBanco } from '../studio/armazem.js';
 import { registrarRotasDoStudio } from '../studio/rotas.js';
 import { acessoDoStudio, temTabelasDoStudio } from './acessoStudio.js';
+import { efeitoDeVerdade, efeitosNoMaike } from './efeitosDoStudio.js';
 import { fontesDoStudio } from './leiturasStudio.js';
 import { listarCadastro } from './listaCadastros.js';
 import { PECAS, novoId } from './pecasStudio.js';
@@ -45,6 +46,7 @@ export const portaDoStudio = Object.freeze({
     ciclo: criarCicloDeDefinicoes([...TIPOS_DO_STUDIO, TIPO_DE_DEFINICAO_AUTOMACAO, TIPO_DE_DEFINICAO_RELATORIO]),
     agora: () => new Date().toISOString(),
     novoId,
+    efeitoLigado: efeitoDeVerdade,
     transacao: (contexto, fazer) => portaMaike.emGravacao(contexto, async (g) => {
       await exigirTabela(g.tx);
       const listar = (/** @type {string} */ alvo, /** @type {string} */ empresaId, /** @type {any} */ o) => listarCadastro(g.tx, g.acesso, alvo, empresaId, o);
@@ -52,7 +54,8 @@ export const portaDoStudio = Object.freeze({
       /** @type {Promise<any>|null} */
       let existe = null;
       const contextoDaPessoa = async () => ({ existe: await (existe ??= portaMaike.comModulos(g.acesso, contexto, null, g.tx).then(portaMaike.existeParaPublicar)) });
-      return fazer({ ...criarArmazemDoBanco({ ...g, listarCadastro: listar }, PECAS), contexto: contextoDaPessoa }, acessoDoStudio(g.acesso));
+      const armazem = criarArmazemDoBanco({ ...g, listarCadastro: listar }, PECAS);
+      return fazer({ ...armazem, ...efeitosNoMaike(g, armazem), contexto: contextoDaPessoa }, acessoDoStudio(g.acesso));
     }),
   }),
 });

@@ -189,10 +189,18 @@ export const criarServicoDeRegistros = (porta) => {
         const decl = porta.catalogo.integracoes[p.tipo];
         const falta = Object.entries(decl?.parametros ?? {}).filter(([k, x]) => x.obrigatorio && vazio(p.pedido[k])).map(([, x]) => x.nome);
         if (!decl || falta.length) throw new RecusaDoStudio('integracao_incompleta', `falta ${falta.join(', ')} para ${decl?.nome ?? p.tipo}`);
-        await a.criarEfeito({ chave: `${depois.id}:${p.integracao_id}:${depois.versao}`, registro_id: depois.id, integracao_id: p.integracao_id, tipo: p.tipo, modo: 'simulado', estado: 'simulado', pedido: p.pedido, criado_em: agora });
+        const chave = `${depois.id}:${p.integracao_id}:${depois.versao}`;
+        // Nada é lançado daqui: com o destino ligado, fica um lançamento pronto, que só uma pessoa confirma. Teste é sempre simulado.
+        if (depois.ambiente !== 'real' || !a.proporEfeito || !porta.efeitoLigado?.(p.tipo)) await a.criarEfeito({ chave, registro_id: depois.id, integracao_id: p.integracao_id, tipo: p.tipo, modo: 'simulado', estado: 'simulado', pedido: p.pedido, criado_em: agora });
+        else await a.proporEfeito({ chave, tipo: p.tipo, pedido: p.pedido, unidades: p.unidades, campos: p.campos, registro: depois, modulo: { id: d.id, nome: doc.nome, documento: doc }, hoje: acesso.hoje(c.empresa_id, agora) });
       }
     }
-    if (c.acao === 'cancelar') for (const e of await a.efeitosDoRegistro(depois.id)) if (e.estado !== 'desfeito') await a.desfazerEfeito(e.chave);
+    if (c.acao === 'cancelar') for (const e of await a.efeitosDoRegistro(depois.id)) {
+      if (e.estado === 'desfeito') continue;
+      // O que já entrou no destino se desfaz lá primeiro: cancelar aqui deixaria os dois contando histórias diferentes.
+      const { impede } = e.modo === 'proposta' && a.desfazerProposta ? await a.desfazerProposta(e) : { impede: await a.desfazerEfeito(e.chave) };
+      if (impede) throw new RecusaDoStudio('efeito_lancado', impede, { integracao: e.tipo }, 'conflito');
+    }
 
     const mudou = camposVivos(doc).filter((x) => !iguais(antes?.valores[x.id], depois.valores[x.id])).map((x) => x.id);
     const fato = c.acao === 'confirmar' && depois.situacao === 'aguardando_aprovacao' ? 'pedir_aprovacao' : c.acao;

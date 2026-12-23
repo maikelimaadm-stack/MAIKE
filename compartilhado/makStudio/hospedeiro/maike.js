@@ -51,7 +51,8 @@ const ALVOS = Object.freeze({
 /**
  * Integrações que um módulo pode pedir. `parametros` são as informações que a definição liga a campos (ou a um valor
  * fixo). `modo: 'simulado'` = o pedido é conferido, gravado e pode ser desfeito, mas NENHUM lançamento é criado no
- * módulo de destino. Virar `real` exige o serviço oficial do destino, revisão e decisão própria.
+ * módulo de destino. `proposta` = o servidor sabe deixar o lançamento pronto para uma pessoa confirmar; enquanto o destino
+ * não estiver ligado nele (`efeitoLigado`), vale como simulado.
  * @type {Readonly<Record<string, import('../catalogo.js').IntegracaoDeclarada>>}
  */
 const INTEGRACOES = Object.freeze({
@@ -70,10 +71,11 @@ const INTEGRACOES = Object.freeze({
     },
   },
   'estoque.saida': {
-    nome: 'Dar saída no Estoque', destino: 'Movimentos de estoque', operacao: 'estoque.saida.confirmar', modo: 'simulado',
+    nome: 'Dar saída no Estoque', destino: 'Movimentos de estoque', operacao: 'estoque.saida.confirmar', modo: 'proposta',
     parametros: {
       produto: { nome: 'Produto', base: 'vinculo', alvo: 'produto', obrigatorio: true }, deposito: { nome: 'Depósito', base: 'vinculo', alvo: 'local_estoque', obrigatorio: true },
       quantidade: { nome: 'Quantidade', base: 'numero', obrigatorio: true }, data: { nome: 'Data', base: 'data' },
+      motivo: { nome: 'Motivo da saída', base: 'texto' },
     },
   },
   'manutencao.tarefa': {

@@ -2,8 +2,7 @@ import React, { useCallback, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
 import { MenuSuspensoNaPagina, useMenuSuspenso } from "@/components/common/MenuSuspenso";
-import { Botao } from "@/components/makStudio/PecasDoStudio";
-import JanelaDePropostas, { usePropostas } from "./JanelaDePropostas";
+import JanelaDePropostas, { LancamentosEsperando, usePropostas } from "./JanelaDePropostas";
 import TabelaDeAutomacoes, { AUTOMACOES_COLUNAS, valorDaAutomacao } from "./TabelaDeAutomacoes";
 import { CHAVE_DAS_AUTOMACOES } from "./useMesaDaAutomacao";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
@@ -15,7 +14,6 @@ import { t } from "@/lib/i18n";
 import { semAcento } from "../../../compartilhado/makStudio/constantes.js";
 
 /** @typedef {import("@/domain/makAutomacoes/lista").LinhaDaAutomacao} LinhaDaAutomacao */
-const Pronto = ICONE_DA_ACAO.camposDaLista.web;
 const nada = () => {};
 /** O botão que abriu: o "+ Nova" do computador ou o "+" do celular. */
 const botaoNovo = () => document.querySelector(".mg-act-novo, .mk-dial__fab, .mk-sheet__new");
@@ -84,13 +82,7 @@ export default function ListaDeAutomacoes({ barra, empresaId, abrir, comecar }) 
         listBanner={(
           <>
             {barra}
-            {prontas ? (
-              <div className="mk-aut__esperando" role="status" data-testid="automacao-esperando">
-                <Pronto className="h-5 w-5" aria-hidden />
-                <span>{t("automation.esperamVoce", { one: "{{count}} lançamento pronto espera a sua confirmação.", other: "{{count}} lançamentos prontos esperam a sua confirmação." }, { count: prontas })}</span>
-                <Botao rotulo={t("automation.ver", "Ver")} onClick={() => setPropostas(true)} />
-              </div>
-            ) : null}
+            {prontas ? <LancamentosEsperando quantos={prontas} aoVer={() => setPropostas(true)} /> : null}
           </>
         )}
         listSlot={(

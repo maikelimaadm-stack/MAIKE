@@ -166,7 +166,7 @@ export const criarServicoDeDefinicoes = (porta) => {
       if (para === 'todos') {
         const [v] = d.versao_teste === null ? [] : await a.lerVersoes([{ definicao_id: id, numero: d.versao_teste }]);
         if (!v) throw new RecusaDoStudio('sem_teste', 'publique primeiro para teste');
-        if ((v.documento.integracoes ?? []).some((/** @type {any} */ x) => x.ativa !== false)) throw new RecusaDoStudio('integracao_so_simulada', 'as integrações ainda são simuladas; desligue-as para publicar para todos');
+        if ((v.documento.integracoes ?? []).some((/** @type {any} */ x) => x.ativa !== false && !porta.efeitoLigado?.(x.tipo))) throw new RecusaDoStudio('integracao_so_simulada', 'as integrações ainda são simuladas; desligue-as para publicar para todos');
         const feito = await gravar(a, acesso, d, versao, { versao_real: v.numero, situacao: 'publicado' });
         await a.anotar({ acao: 'definicao.publicar', entidade: 'Definicao', id, depois: { versao: v.numero, para } });
         return { ...feito, numero: v.numero };
@@ -229,7 +229,7 @@ export const criarServicoDeDefinicoes = (porta) => {
       exigir(acesso, 'visualizar');
       exigirEmpresa(acesso, de.empresa_id);
       const [definicao, ultima] = [await ler(a, id), await a.ultimaVersao(id)];
-      return { definicao, publicados: publicados(ultima), publicacao: ciclo.paraPublicar(definicao.rascunho, ultima?.documento ?? null, await contexto(a, id)), versoes: await a.listarVersoes(id) };
+      return { definicao, publicados: publicados(ultima), publicacao: ciclo.paraPublicar(definicao.rascunho, ultima?.documento ?? null, await contexto(a, id)), versoes: await a.listarVersoes(id), efeitos_ligados: Object.keys(porta.catalogo.integracoes).filter((t) => porta.efeitoLigado?.(t)) };
     }),
 
     /** O que mudou entre duas versões: sem `de`, desde a última publicada; sem `ate`, até o rascunho. @param {any} quem @param {{ id: string, de?: number, ate?: number, empresa_id?: string }} p */

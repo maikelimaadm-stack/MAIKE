@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from "react";
+import EfeitosDoRegistro from "./EfeitosDoRegistro";
 import FormularioDoModulo from "./FormularioDoModulo";
 import SeloDoRegistro from "./SeloDoRegistro";
 import { useCamposEmUso } from "./CamposEmUso";
@@ -82,6 +83,7 @@ export default function RegistroDoModulo({ modulo, quem, registro, editando, for
           <Atencao className="h-4 w-4" aria-hidden /> <span>{parado ?? t("studio.motivoDado", "Motivo: {{motivo}}", { motivo })}</span>
         </p>
       ) : null}
+      {registro && !editando ? <EfeitosDoRegistro modulo={modulo} quem={quem} registro={registro} /> : null}
       <div className="mg-b1-record-form">
         <FormularioDoModulo
           tela={tela}

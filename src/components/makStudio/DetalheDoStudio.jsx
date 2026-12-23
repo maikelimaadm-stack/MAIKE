@@ -68,7 +68,7 @@ export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMud
       return;
     }
     if (para === "todos") {
-      const efeitos = efeitosLigados(modulo);
+      const efeitos = efeitosLigados(modulo).filter((x) => !mesa.efeitosLigados.includes(x.tipo));
       if (efeitos.length) {
         const ver = await confirmar({
           titulo: t("studio.aindaSimulada", "Ainda não dá para publicar para todos"), textoConfirmar: t("studio.verRegras", "Ver em Regras"),

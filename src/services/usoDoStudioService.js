@@ -1,6 +1,7 @@
 /** MAK Studio (D-PROD-744) — o que a tela de usar um módulo criado chama. */
 import { reduzirFoto } from '@/lib/imagens/reduzirFoto';
 import { conferirFotoEscolhida } from '@/lib/imagens/fotosDaTarefa';
+import { operacoesDoStudio } from '@/apis/mak-studio';
 import { usoDoStudio } from '@/makStudio/porta/usoNoMaike.js';
 import { LIMITES } from '../../compartilhado/makStudio/constantes.js';
 import { t } from '@/lib/i18n';
@@ -17,6 +18,9 @@ export const listarDisponiveis = async (onde) => {
   if (!todos) throw new Error('sem a lista do que foi criado neste aparelho');
   return todos;
 };
+
+/** O que o registro deixou em outros módulos; só com internet. @param {{ modulo_id: string, empresa_id: string, ambiente: 'teste'|'real', registro_id: string }} onde */
+export const efeitosDoRegistro = (onde) => operacoesDoStudio.efeitos(onde);
 
 /** Do tamanho de sempre ao menor que ainda se lê: a foto precisa caber num envio, que pode sair de um sinal fraco. */
 const REDUCOES = [{}, { lado: 1280, qualidade: 0.7 }, { lado: 1024, qualidade: 0.6 }];

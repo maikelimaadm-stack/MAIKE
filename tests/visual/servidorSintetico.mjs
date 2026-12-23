@@ -261,6 +261,29 @@ const semearUsoDoStudio = async () => {
   return studio;
 };
 
+/** D-PROD-775: um módulo que deixa a saída de estoque pronta, com um registro já confirmado, e outro ainda sem a ligação. */
+const semearEfeito = async () => {
+  const item = (/** @type {string} */ id, /** @type {string} */ rotulo) => [id, { id, rotulo, ativo: true, dados: {}, listas: {} }];
+  const studio = criarServidorDoStudio({ agora: AGORA, efeitosLigados: ['estoque.saida'], cadastros: { produto: Object.fromEntries([item('p1', 'Sal mineral 80'), item('p2', 'Diesel S10')]), local_estoque: Object.fromEntries([item('d1', 'Barracão'), item('d2', 'Tanque da sede')]) } });
+  const documento = {
+    formato: 1, tipo: 'modulo', nome: 'Uso de insumo', nome_plural: 'Usos de insumo', categoria: 'operacao', titulo: ['c_produto'], fluxo: { confirmacao: true },
+    campos: [
+      { id: 'c_data', tipo: 'data', rotulo: 'Data', obrigatorio: true }, { id: 'c_produto', tipo: 'vinculo', alvo: 'produto', rotulo: 'Produto', obrigatorio: true }, { id: 'c_deposito', tipo: 'vinculo', alvo: 'local_estoque', rotulo: 'Depósito', obrigatorio: true },
+      { id: 'c_peso', tipo: 'peso', unidade: 'kg', rotulo: 'Quanto usou', obrigatorio: true }, { id: 'c_onde', tipo: 'texto_curto', rotulo: 'Onde usou' },
+    ],
+  };
+  const liga = { produto: { campo: 'c_produto' }, deposito: { campo: 'c_deposito' }, quantidade: { campo: 'c_peso' }, data: { campo: 'c_data' } };
+  const alterado_em = '2026-11-14T12:00:00.000Z';
+  const [modulo] = await studio.semear({ pecas: [{ chave: 'principal', documento: { ...documento, integracoes: [{ id: 'i_saida', tipo: 'estoque.saida', liga }] } }], ate: 'todos', alterado_em });
+  await studio.semear({ pecas: [{ chave: 'principal', documento: { ...documento, nome: 'Trato do gado', nome_plural: 'Tratos do gado' } }], alterado_em });
+  for (const [i, [data, produto, deposito, peso, onde, confirmar]] of [['2026-11-13', 'p1', 'd1', '120', 'Pasto 4', false], ['2026-11-16', 'p1', 'd1', '90', 'Pasto 7', true]].entries()) {
+    const base = { modulo_id: modulo, versao_definicao: 1, empresa_id: 'emp-1', ambiente: 'real', registro_id: `00000000-0000-4000-8000-00000000001${i}` };
+    const { registro } = await studio.registros.executar(studio.EU, /** @type {any} */ ({ ...base, operation_id: `semente-efeito-${i}`, acao: 'criar', valores: { c_data: data, c_produto: { id: produto }, c_deposito: { id: deposito }, c_peso: peso, c_onde: onde } }));
+    if (confirmar) await studio.registros.executar(studio.EU, /** @type {any} */ ({ ...base, operation_id: `semente-efeito-${i}-c`, acao: 'confirmar', versao_registro: registro.versao }));
+  }
+  return studio;
+};
+
 /** O uso como a ficha o oferece. @type {Record<string, string>} */
 const USO = { Combustível: 'Operacional', Defensivo: 'Lavoura', Suplemento: 'Nutrição Animal', Medicamento: 'Produção Animal' };
 const bem = (/** @type {string} */ id, /** @type {number} */ numero, /** @type {string} */ nome, /** @type {string} */ frota, /** @type {string} */ natureza, /** @type {string} */ tipo, /** @type {any} */ extras, /** @type {any} */ mais = {}) => ({
@@ -347,13 +370,13 @@ const semearCampos = async () => {
 
 /**
  * Um estado por página aberta, para um teste não ver o que o outro fez.
- * @param {{ comStudio?: boolean | 'em-uso' | 'campos' }} [o] `comStudio`: a conta tem o MAK Studio ligado; `em-uso`: com um módulo já lançado; `campos`: com campos criados nos cinco cadastros
+ * @param {{ comStudio?: boolean | 'em-uso' | 'campos' | 'efeito' }} [o] `comStudio`: a conta tem o MAK Studio ligado; `em-uso`: com um módulo já lançado; `campos`: com campos criados nos cinco cadastros; `efeito`: com um módulo que deixa a saída de estoque pronta
  */
 export const criarServidorSintetico = ({ comStudio = false } = {}) => {
   const automacoes = comStudio === true ? semearAutomacoes() : null;
   const relatorios = comStudio === true ? semearRelatorios() : null;
   const importador = comStudio === true ? semearImportador() : null;
-  const studio = comStudio ? ({ 'em-uso': semearUsoDoStudio, campos: semearCampos }[String(comStudio)] ?? semearStudio)() : null;
+  const studio = comStudio ? ({ 'em-uso': semearUsoDoStudio, campos: semearCampos, efeito: semearEfeito }[String(comStudio)] ?? semearStudio)() : null;
   // D-PROD-724: a entrada que já recebeu a mercadoria da compra (com menos milho que a nota).
   const lancamentos = criarEstadoLancamentos({
     entradasDoEstoque: [{

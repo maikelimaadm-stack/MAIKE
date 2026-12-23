@@ -9,15 +9,28 @@ import { confirmarProposta, fraseDaRecusa, listarPropostas, recusarProposta } fr
 import { notifySuccess } from "@/lib/maikeNotify";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { dataNaTela } from "@/lib/regional/formato";
+import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { t } from "@/lib/i18n";
 
-/** Os lançamentos que as automações deixaram prontos nesta fazenda. @param {string} empresaId */
-export const usePropostas = (empresaId) => useQuery({ queryKey: [CHAVE_DAS_AUTOMACOES, "propostas", empresaId], queryFn: () => listarPropostas(empresaId) });
+const Pronto = ICONE_DA_ACAO.camposDaLista.web;
 
-/** Confere e decide um por um: confirmar grava o lançamento, com o nome de quem confirmou. @param {{ empresaId: string, aoFechar: () => void }} props */
-export default function JanelaDePropostas({ empresaId, aoFechar }) {
+/** Os lançamentos prontos nesta fazenda que a pessoa pode decidir. @param {string} empresaId @param {{ enabled?: boolean, retry?: boolean }} [o] */
+export const usePropostas = (empresaId, o) => useQuery({ queryKey: [CHAVE_DAS_AUTOMACOES, "propostas", empresaId], queryFn: () => listarPropostas(empresaId), ...o });
+
+/** O aviso de que há lançamento esperando, com o caminho para conferir. @param {{ quantos: number, aoVer: () => void }} props */
+export const LancamentosEsperando = ({ quantos, aoVer }) => (
+  <div className="mk-aut__esperando" role="status" data-testid="automacao-esperando">
+    <Pronto className="h-5 w-5" aria-hidden />
+    <span>{t("automation.esperamVoce", { one: "{{count}} lançamento pronto espera a sua confirmação.", other: "{{count}} lançamentos prontos esperam a sua confirmação." }, { count: quantos })}</span>
+    <Botao rotulo={t("automation.ver", "Ver")} onClick={aoVer} />
+  </div>
+);
+
+/** Confere e decide um por um: confirmar grava o lançamento, com o nome de quem confirmou. @param {{ empresaId: string, so?: (proposta: any) => boolean, aoFechar: () => void }} props `so`: mostra só estes */
+export default function JanelaDePropostas({ empresaId, so, aoFechar }) {
   const cliente = useQueryClient();
   const lista = usePropostas(empresaId);
+  const propostas = so ? lista.data?.filter(so) : lista.data;
   const [ocupada, setOcupada] = useState(/** @type {string|null} */ (null));
   const [recusas, setRecusas] = useState(/** @type {Record<string, string>} */ ({}));
   const decidir = async (/** @type {any} */ p, /** @type {"confirmar"|"recusar"} */ como) => {
@@ -39,8 +52,8 @@ export default function JanelaDePropostas({ empresaId, aoFechar }) {
   return (
     <B1Janela aberto onFechar={aoFechar} podeFechar={!ocupada} titulo={t("automation.lancamentosProntos", "Lançamentos prontos")} testId="automacao-janela-propostas">
       {lista.error && !lista.data ? <><Nota>{fraseDaRecusa(lista.error, t("automation.confiraAInternet", "Confira a internet e tente de novo."))}</Nota><Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void lista.refetch()} /></> : null}
-      {lista.data && !lista.data.length ? <Nota>{t("automation.nadaPronto", "Nenhum lançamento esperando.")}</Nota> : null}
-      {(lista.data ?? []).map((p) => (
+      {propostas && !propostas.length ? <Nota>{t("automation.nadaPronto", "Nenhum lançamento esperando.")}</Nota> : null}
+      {(propostas ?? []).map((p) => (
         <section key={p.id} className="mk-aut__proposta" data-testid="automacao-proposta">
           <b>{p.titulo}</b>
           <small>{[p.operacao_nome, t("automation.valeAte", "vale até {{data}}", { data: dataNaTela(new Date(p.vence_em)) })].filter(Boolean).join(" · ")}</small>
