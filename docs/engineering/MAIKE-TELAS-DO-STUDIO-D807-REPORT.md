@@ -14,6 +14,7 @@
 | Versões | Só voltar | Ver o que mudou desde cada uma |
 | Lista de indicadores | Todos com o mesmo período | Cada um no período dele, com a coluna Período |
 | Simulação, painéis, histórico e versões | 13 erros da segunda revisão | Corrigidos, com teste |
+| As telas novas desta fase | 6 erros da terceira revisão | Corrigidos, com teste |
 | Automações e relatórios prontos | Sem rebanho no acontecimento | Morte no rebanho, pagamento grande e mortes por causa |
 
 ## Vale em
