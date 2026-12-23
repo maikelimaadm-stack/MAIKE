@@ -30,6 +30,9 @@ export const recebe = (d, acesso, empresaId, ambiente) => {
   return d.versao_real !== null;
 };
 
+/** O que se abre e se preenche. Automação e relatório rodam no servidor: o aparelho de quem usa não recebe a regra. */
+const DO_APARELHO = new Set(['modulo', 'aplicativo']);
+
 /** Os tipos de operação do recibo: os três primeiros são os do catálogo do sistema. */
 export const OPERACOES_DA_DEFINICAO = Object.freeze({
   criar: 'studio.definicao.criar', alterar: 'studio.definicao.alterar', publicar: 'studio.definicao.publicar',
@@ -238,7 +241,7 @@ export const criarServicoDeDefinicoes = (porta) => {
      * sem os campos que ela não vê. @param {any} quem @param {{ empresa_id: string, ambiente: 'teste'|'real' }} p
      */
     disponiveis: (quem, { empresa_id, ambiente }) => porta.transacao(quem, async (a, acesso) => {
-      const minhas = (await a.listarDefinicoes()).filter((d) => recebe(d, acesso, empresa_id, ambiente))
+      const minhas = (await a.listarDefinicoes()).filter((d) => DO_APARELHO.has(d.tipo) && recebe(d, acesso, empresa_id, ambiente))
         .map((d) => ({ d, numero: /** @type {number} */ (ambiente === 'teste' ? d.versao_teste : d.versao_real), acoes: d.tipo === 'modulo' ? acesso.acoesDoModulo(d.id) : ['visualizar'] }))
         .filter((x) => x.acoes.includes('visualizar'));
       const versoes = new Map((await a.lerVersoes(minhas.map((x) => ({ definicao_id: x.d.id, numero: x.numero })))).map((v) => [v.definicao_id, v]));

@@ -36,6 +36,9 @@ export const horaDaEmpresa = (empresa) => {
 /** Os ids de quem ainda usa a conta. @param {string} clienteId */
 export const pessoasAtivas = async (clienteId) => (await getPrismaClient().usuario.findMany({ where: { cliente_id: clienteId, ativo: true }, select: { id: true } })).map((u) => u.id);
 
+/** Quem ainda usa a conta, com o nome, para escolher quem recebe. @param {string} clienteId */
+export const nomesDasPessoas = (clienteId) => getPrismaClient().usuario.findMany({ where: { cliente_id: clienteId, ativo: true }, select: { id: true, nome: true }, orderBy: [{ nome: 'asc' }, { id: 'asc' }] });
+
 /** @param {string} clienteId @param {string[]} ids @param {(pessoa: any) => boolean} ve @returns {Promise<string[]>} */
 export const nomesDosQueNaoVeem = async (clienteId, ids, ve) => {
   const usuarios = await getPrismaClient().usuario.findMany({ where: { cliente_id: clienteId, id: { in: ids } }, select: { id: true, nome: true, login: true }, orderBy: { nome: 'asc' } });
