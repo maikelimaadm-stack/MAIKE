@@ -137,6 +137,7 @@
   "criadoEm": "Created on",
   "curvasDeGanhoNaoPuderamSerExcluidas": "{{nBloqueados}} gain curves could not be deleted.",
   "dadosInvalidosConfiraONomeEOs": "Invalid data (check the name and the texts). Nothing was saved.",
+  "data": "Date",
   "de": "From",
   "deUmNomeEToqueEmPara": "Enter a name and tap + to choose the file.",
   "depoisDe": "After",

@@ -28,6 +28,7 @@ const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
  *
  * `maximo`: até quantas dá para marcar; ao chegar nele, as que não estão marcadas ficam desligadas (na janela, na
  * folha e na lista do sistema) até desmarcar alguma.
+ * `maiusculas={false}` escreve o valor como ele é; `textoDeTodas` é o que o campo mostra com todas marcadas.
  *
  * @param {{
  *   rotulo: string,
@@ -37,6 +38,8 @@ const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
  *   disabled?: boolean,
  *   placeholder?: string,
  *   maximo?: number,
+ *   maiusculas?: boolean,
+ *   textoDeTodas?: string,
  *   id?: string,
  *   'aria-invalid'?: boolean,
  *   'aria-describedby'?: string,
@@ -50,6 +53,8 @@ export default function B1MultiSelecao({
   disabled = false,
   placeholder = "",
   maximo = undefined,
+  maiusculas = true,
+  textoDeTodas = "",
   id = undefined,
   "aria-invalid": ariaInvalid = undefined,
   "aria-describedby": ariaDescribedBy = undefined,
@@ -65,6 +70,7 @@ export default function B1MultiSelecao({
   );
   const itens = opcoes.map((o) => (typeof o === "string" ? { value: o, label: o } : o));
   const marcados = itens.filter((o) => valor.includes(o.value));
+  const todas = Boolean(textoDeTodas) && marcados.length === itens.length;
   // No limite, só dá para desmarcar: as opções fora da escolha ficam desligadas.
   const cheio = typeof maximo === "number" && valor.length >= maximo;
   const desligada = (/** @type {string} */ opcao) => disabled || (cheio && !valor.includes(opcao));
@@ -138,7 +144,7 @@ export default function B1MultiSelecao({
             aria-expanded={open}
             aria-invalid={ariaInvalid}
             aria-describedby={ariaDescribedBy}
-            texto={marcados.length ? marcados.map((o) => textoDeLinha(String(o.label))).join(", ") : ""}
+            texto={todas ? textoDeTodas : marcados.length ? marcados.map((o) => textoDeLinha(String(o.label))).join(", ") : ""}
             vazio={placeholder}
           />
         ) : (
@@ -146,7 +152,7 @@ export default function B1MultiSelecao({
             <input
               id={id}
               readOnly
-              value={marcados.map((o) => o.label).join(", ")}
+              value={todas ? textoDeTodas : marcados.map((o) => o.label).join(", ")}
               placeholder={placeholder}
               disabled={disabled}
               role="combobox"
@@ -162,8 +168,8 @@ export default function B1MultiSelecao({
                   setOpen(true);
                 }
               }}
-              className="flex w-full bg-transparent pr-8 h-8 text-xs rounded-none cursor-pointer outline-none uppercase"
-              style={{ textTransform: "uppercase" }}
+              className="flex w-full bg-transparent pr-8 h-8 text-xs rounded-none cursor-pointer outline-none"
+              style={{ textTransform: maiusculas ? "uppercase" : "none" }}
             />
             <ChevronDown className="mk-ac-chev" aria-hidden />
           </>

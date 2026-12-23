@@ -1,0 +1,284 @@
+/**
+ * D-PROD-738 — relatórios e indicadores dentro do MAK Studio: tela, service e porta HTTP, com o serviço real das definições, a
+ * conferência e a conta reais por trás (em memória). Mocks só da borda: sessão. O caminho contra o banco está em
+ * plataformaRelatorios. Dados inventados.
+ */
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { API_FAKE, escolherOpcao, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
+import { criarServidorDosRelatorios } from '../apoio/servidorDosRelatorios.js';
+import { documentoPronto } from '@/domain/makRelatorios/prontos';
+
+vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ clienteId: 'cli-1', user: { id: 'u1', nome: 'DONO' } }) }));
+vi.mock('@/services/sessionService', async (importOriginal) => ({ ...(await importOriginal()), getCurrentUser: vi.fn(async () => ({ login: 'dono', cliente_id: 'cli-1', role: 'admin' })), carregarPermissaoEfetiva: vi.fn(async () => null) }));
+
+let servidor; let backend; let cair; let segurar;
+beforeEach(async () => {
+  vi.stubEnv('VITE_MAIKE_API_URL', API_FAKE);
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+  window.localStorage.setItem('empresa_selecionada_id', 'emp-1');
+  window.localStorage.setItem('empresa_selecionada_cliente_id', 'cli-1');
+  (await import('@/lib/auth/nativeTokenStorage')).setNativeToken('jwt.teste');
+  servidor = criarServidorDosRelatorios();
+  cair = null;
+  segurar = null;
+  backend = instalarBackendFake(async (req) => {
+    if (req.path === '/empresas') return { status: 200, body: [{ id: 'emp-1', nome: 'FAZENDA BOA VISTA', ativo: true }] };
+    const r = await servidor.responder(req);
+    await segurar?.(req);
+    if (cair?.(req)) { cair = null; throw new TypeError('Failed to fetch'); }
+    return r ?? undefined;
+  });
+});
+afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+const clicar = (el) => act(async () => { fireEvent.click(el); });
+const digitar = (el, value) => act(async () => { fireEvent.change(el, { target: { value } }); });
+const Endereco = () => { const ir = useNavigate(); return <><output data-testid="endereco">{useLocation().search}</output><button type="button" data-testid="voltar-do-aparelho" onClick={() => ir(-1)} /></>; };
+const abrirTela = async (endereco = '/makstudio?parte=relatorios') => {
+  const { default: MakStudio } = await import('@/pages/MakStudio');
+  const { default: AvisosHost } = await import('@/components/common/MaikeAvisosHost');
+  const cliente = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
+  render(<MemoryRouter initialEntries={[endereco]}><QueryClientProvider client={cliente}><MakStudio /><AvisosHost /><Endereco /></QueryClientProvider></MemoryRouter>);
+};
+const endereco = () => screen.getByTestId('endereco').textContent;
+const noDialogo = async (nome) => clicar(within(await screen.findByRole('alertdialog')).getByRole('button', { name: nome }));
+const naLista = async (nome) => (await screen.findByText(nome)).closest('tr');
+const abrirDaLista = async (nome) => { const linha = await naLista(nome); await act(async () => { fireEvent.doubleClick(linha); }); return screen.findByTestId('relatorio-detalhe'); };
+const aba = (nome) => clicar(screen.getByRole('tab', { name: nome }));
+const comecar = async (pronto) => {
+  await clicar((await screen.findAllByRole('button', { name: /Novo/ }))[0]);
+  await clicar(await screen.findByText(pronto ? 'Usar um pronto' : 'Começar em branco'));
+  if (pronto) await clicar(await within(await screen.findByTestId('relatorio-janela-prontos')).findByText(pronto));
+  return screen.findByTestId('relatorio-detalhe');
+};
+const escolherNoMenu = async (testId, opcao) => { await clicar(screen.getByTestId(testId)); await clicar(await within(await screen.findByTestId(`${testId}-itens`)).findByText(opcao)); };
+const texto = (el) => el.textContent.replace(/\s/g, ' ').trim();
+const colunas = () => screen.queryAllByTestId('relatorio-coluna').map(texto);
+
+describe('a lista', () => {
+  it('mostra quem abre cada um, com os dados e o período, e abre pelo endereço sem gravar nada', async () => {
+    const chave = await servidor.semear(documentoPronto('combustivel'), 'todos');
+    await servidor.semear(documentoPronto('contas-da-semana'), 'so_eu');
+    await servidor.semear(documentoPronto('rebanho-por-pasto'));
+    servidor.gravacoes.length = 0;
+    await abrirTela();
+    const linha = await naLista('Combustível por máquina');
+    expect(within(screen.getByTestId('studio-partes')).getByRole('button', { name: 'Relatórios' })).toHaveAttribute('aria-current', 'page');
+    await waitFor(() => { for (const x of ['Abastecimentos', 'Este mês, até hoje', 'Período anterior', 'Todos']) expect(linha).toHaveTextContent(x); });
+    expect(await naLista('Contas a pagar da semana')).toHaveTextContent(/Próximos 7 dias.*Só eu/);
+    expect(await naLista('Rebanho por pasto e categoria')).toHaveTextContent('Rascunho');
+    await abrirDaLista('Combustível por máquina');
+    expect(endereco()).toContain(`relatorio=${encodeURIComponent(chave)}`);
+    expect(servidor.gravacoes).toEqual([]);
+  });
+  it('sem internet diz que não carregou', async () => {
+    cair = (req) => req.path === '/plataforma/relatorios';
+    await abrirTela();
+    expect(await screen.findByText(/Não foi possível carregar os relatórios|Sem internet|internet/i)).toBeInTheDocument();
+  });
+});
+
+describe('ver', () => {
+  beforeEach(async () => { await servidor.semear(documentoPronto('combustivel'), 'todos'); await abrirTela(); await abrirDaLista('Combustível por máquina'); });
+  it('traz a tabela, o total, os indicadores e com que dias compara', async () => {
+    const linha = (await screen.findByText('TRATOR TP-02')).closest('tr');
+    expect(texto(linha)).toBe('TRATOR TP-021.240 LR$ 7.564,0032,4%R$ 6.750,00+12,1%');
+    expect(texto(screen.getByTestId('relatorio-total'))).toBe('Total3.830 LR$ 23.363,00100,0%R$ 22.915,00+2,0%');
+    const cartao = within(screen.getByTestId('relatorio-indicadores')).getByText('Custo de combustível').closest('li');
+    expect(cartao).toHaveTextContent('+2,0%');
+    expect(cartao.querySelector('.is-ruim')).not.toBeNull();
+    expect(screen.getByText('01/11/2026 a 16/11/2026, com 01/10/2026 a 16/10/2026')).toBeInTheDocument();
+    expect(screen.getByText('5 linhas, de 5 registros')).toBeInTheDocument();
+  });
+  it('trocar o período ou a ordem muda o que se vê, e não o que está guardado', async () => {
+    await screen.findByText('TRATOR TP-02');
+    await escolherNoMenu('relatorio-periodo', 'Mês passado');
+    await waitFor(() => expect(servidor.pedidos.at(-1).ajustes).toEqual({ periodo: { tipo: 'mes_anterior' }, comparar: 'periodo_anterior' }));
+    await screen.findByText('TRATOR TP-02');
+    await clicar(screen.getByRole('button', { name: /^Quantidade/ }));
+    await waitFor(() => expect(servidor.pedidos.at(-1).documento.ordenar).toEqual([{ coluna: 'total_quantidade', sentido: 'decresce' }]));
+    expect(screen.queryByTestId('relatorio-pendente')).toBeNull();
+    // As colunas "antes" e variação precisam da comparação: não dá para tirar.
+    await clicar(screen.getByTestId('relatorio-comparar'));
+    expect(within(await screen.findByTestId('relatorio-comparar-itens')).queryByText('Não comparar')).toBeNull();
+    expect(servidor.gravacoes.filter((g) => !g.includes('publicar') && g !== 'POST /studio/definicoes')).toEqual([]);
+  });
+  it('escolher as datas pede as duas, e o fim não vem antes do começo', async () => {
+    await screen.findByText('TRATOR TP-02');
+    await escolherNoMenu('relatorio-periodo', 'Escolher as datas');
+    const janela = await screen.findByTestId('relatorio-janela-datas');
+    await clicar(within(janela).getByRole('button', { name: 'Aplicar' }));
+    await waitFor(() => expect(servidor.pedidos.at(-1).ajustes.periodo).toMatchObject({ tipo: 'intervalo', de: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) }));
+  });
+  it('baixa a planilha com o que está na tela', async () => {
+    await screen.findByText('TRATOR TP-02');
+    const criar = vi.fn(() => 'blob:x');
+    Object.assign(URL, { createObjectURL: criar, revokeObjectURL: vi.fn() });
+    const nomes = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function clique() { nomes.push(this.download); });
+    const antes = backend.fetchFake.getMockImplementation();
+    backend.fetchFake.mockImplementation(async (url, init) => (String(url).includes('/exportar') ? { ok: true, status: 200, headers: new Headers({ 'content-type': 'text/csv' }), arrayBuffer: async () => new TextEncoder().encode('a;b').buffer, text: async () => 'a;b' } : antes(url, init)));
+    await escolherNoMenu('relatorio-baixar', 'Arquivo CSV');
+    await waitFor(() => expect(nomes).toEqual(['combustivel-por-maquina-2026-11-16.csv']));
+    const pedido = JSON.parse(backend.fetchFake.mock.calls.find(([u]) => String(u).includes('/exportar'))[1].body);
+    expect(pedido).toMatchObject({ empresa_id: 'emp-1', formato: 'csv', ajustes: { periodo: { tipo: 'mes_ate_hoje' } } });
+  });
+});
+
+describe('o que vale para todos', () => {
+  it('com o rascunho mudado, Ver mostra e baixa o publicado; Montar guarda o rascunho', async () => {
+    const chave = await servidor.semear(documentoPronto('combustivel'), 'todos');
+    const id = chave.slice(2);
+    const { definicao } = await servidor.defs.abrir(servidor.EU, id);
+    await servidor.defs.trocarRascunho(servidor.EU, { operation_id: 'mudou-rascunho', id, versao: definicao.versao, documento: { ...definicao.rascunho, nome: 'Rascunho novo', periodo: { tipo: 'mes_anterior' }, ordenar: [] } });
+    await abrirTela(`/makstudio?parte=relatorios&relatorio=${encodeURIComponent(chave)}`);
+    await screen.findByText('TRATOR TP-02');
+    expect(screen.getByText(/Este é o que todos abrem/)).toBeInTheDocument();
+    expect(servidor.pedidos.at(-1)).toMatchObject({ id, ajustes: { periodo: { tipo: 'mes_ate_hoje' }, comparar: 'periodo_anterior' } });
+    await escolherNoMenu('relatorio-periodo', 'Mês passado');
+    await waitFor(() => expect(servidor.pedidos.at(-1)).toMatchObject({ id, ajustes: { periodo: { tipo: 'mes_anterior' } } }));
+    await aba('Montar');
+    expect(screen.getByTestId('relatorio-nome')).toHaveValue('Rascunho novo');
+    await digitar(screen.getByTestId('relatorio-nome'), 'Mais novo');
+    await aba('Ver');
+    expect(screen.queryByText(/Este é o que todos abrem/)).toBeNull();
+    await waitFor(() => expect(servidor.pedidos.at(-1)).toMatchObject({ id: null, documento: { nome: 'Mais novo' } }));
+  });
+  it('quem não vê uma coluna ou um indicador abre o relatório sem eles', async () => {
+    const documento = documentoPronto('combustivel');
+    documento.indicadores = [...documento.indicadores, 'coisa.que_nao_ve'];
+    servidor.meus.set('meu_1', { id: 'meu_1', documento });
+    await abrirTela('/makstudio?parte=relatorios&relatorio=g%3Ameu_1');
+    await screen.findByText('TRATOR TP-02');
+    expect(screen.getByText(/^1 coluna não aparece/)).toBeInTheDocument();
+    await aba('Montar');
+    expect(screen.getByTestId('relatorio-problemas')).toBeInTheDocument();
+  });
+});
+
+describe('montar', () => {
+  it('em branco: escolher os dados já dá um relatório; juntar por máquina e pôr a parte do total', async () => {
+    await abrirTela();
+    await comecar();
+    expect(screen.getByTestId('relatorio-problemas')).toBeInTheDocument();
+    await escolherOpcao(screen.getByRole('combobox', { name: /Olhar/ }), 'Abastecimentos');
+    expect(screen.queryByTestId('relatorio-problemas')).toBeNull();
+    expect(await within(screen.getByTestId('relatorio-previa')).findByText('TRATOR TP-02', {}, { timeout: 3000 })).toBeInTheDocument();
+    await escolherNoMenu('relatorio-mais-grupo', 'Máquina ou veículo');
+    expect(colunas()).toEqual(['QuantidadeSoma', 'CustoSoma']);
+    await escolherNoMenu('relatorio-mais-coluna', 'Custo');
+    await clicar(screen.getAllByTestId('relatorio-conta')[2]);
+    await clicar(await screen.findByRole('menuitemradio', { name: 'Parte do total' }));
+    expect(colunas()).toEqual(['QuantidadeSoma', 'CustoSoma', 'CustoParte do total']);
+    expect(await within(screen.getByTestId('relatorio-previa')).findByText('32,4%', {}, { timeout: 3000 })).toBeInTheDocument();
+    await digitar(screen.getByTestId('relatorio-nome'), 'Diesel por máquina');
+    await clicar(screen.getByTestId('relatorio-guardar'));
+    await waitFor(() => expect(endereco()).toMatch(/relatorio=g%3Ameu_/));
+    expect([...servidor.meus.values()][0].documento).toMatchObject({ nome: 'Diesel por máquina', fonte: 'patrimonio.abastecimentos', grupos: [{ campo: 'bem' }, { campo: 'unidade' }] });
+    expect(servidor.gravacoes).toEqual(['POST /plataforma/relatorios/meus']);
+  });
+  it('a condição e o que depende de uma coluna: tirar o custo avisa que a parte sai junto', async () => {
+    await abrirTela();
+    await comecar('Combustível por máquina');
+    await clicar(screen.getByTestId('relatorio-condicao-mais'));
+    expect(screen.getByTestId('relatorio-em-palavras')).toHaveTextContent('Filtro');
+    await clicar(within(screen.getAllByTestId('relatorio-coluna')[1]).getByRole('button', { name: /^Tirar/ }));
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Saem junto');
+    await noDialogo('Tirar');
+    expect(colunas()).toEqual(['QuantidadeSoma']);
+  });
+  it('publicar para todos cria uma vez só, mesmo quando a internet cai no meio', async () => {
+    await abrirTela();
+    await comecar('Combustível por máquina');
+    const publicar = async () => { await clicar(screen.getByTestId('relatorio-publicar')); await clicar(within(await screen.findByTestId('relatorio-janela-publicar')).getByTestId('relatorio-confirmar-publicar')); };
+    cair = (req) => req.method === 'POST' && req.path === '/studio/definicoes';
+    await publicar();
+    await noDialogo(/OK|Entendi|Fechar/i);
+    await publicar();
+    await waitFor(() => expect(endereco()).toMatch(/relatorio=d%3Arel_/));
+    const todas = await servidor.defs.listar(servidor.EU);
+    expect(todas).toHaveLength(1);
+    expect(todas[0]).toMatchObject({ situacao: 'publicado', versao_real: 1 });
+    expect(servidor.meus.size).toBe(0);
+  });
+  it('enquanto guarda, nada muda; o que foi guardado é o que fica', async () => {
+    await abrirTela();
+    await comecar('Combustível por máquina');
+    let soltar = () => {};
+    segurar = (req) => (req.method === 'POST' && req.path === '/plataforma/relatorios/meus' ? new Promise((r) => { soltar = r; }) : null);
+    await digitar(screen.getByTestId('relatorio-nome'), 'Nome um');
+    await clicar(screen.getByTestId('relatorio-guardar'));
+    await waitFor(() => expect(screen.getByTestId('relatorio-nome').closest('[inert]')).not.toBeNull());
+    await digitar(screen.getByTestId('relatorio-nome'), 'Nome dois');
+    await act(async () => { soltar(); });
+    await waitFor(() => expect(endereco()).toContain('relatorio='));
+    expect(await screen.findByRole('heading', { name: 'Nome um' })).toBeInTheDocument();
+    expect([...servidor.meus.values()].map((m) => m.nome ?? m.documento?.nome)).toEqual(['Nome um']);
+  });
+  it('sair com mudança pergunta, também no Voltar do aparelho', async () => {
+    await servidor.semear(documentoPronto('contas-da-semana'), 'so_eu');
+    await abrirTela();
+    await abrirDaLista('Contas a pagar da semana');
+    await aba('Montar');
+    await digitar(screen.getByTestId('relatorio-nome'), 'Contas da semana');
+    await clicar(screen.getByTestId('voltar-do-aparelho'));
+    await noDialogo('Cancelar');
+    expect(screen.getByTestId('relatorio-nome')).toHaveValue('Contas da semana');
+    await clicar(screen.getByTestId('relatorio-guardar'));
+    await waitFor(() => expect(servidor.gravacoes.at(-1)).toMatch(/^PUT \/plataforma\/relatorios\/meus\//));
+    await clicar(screen.getByTestId('voltar-do-aparelho'));
+    expect(await naLista('Contas da semana')).toHaveTextContent('Só eu');
+  });
+  it('excluir o que é só dela pergunta antes e volta à lista', async () => {
+    await servidor.semear(documentoPronto('contas-da-semana'), 'so_eu');
+    await abrirTela();
+    await abrirDaLista('Contas a pagar da semana');
+    await aba('Uso');
+    await clicar(screen.getByTestId('relatorio-excluir'));
+    expect(servidor.meus.size).toBe(1);
+    await noDialogo('Excluir');
+    await screen.findByText('Nenhum relatório ainda');
+    expect(servidor.meus.size).toBe(0);
+  });
+  it('quem não publica só guarda para si', async () => {
+    servidor = criarServidorDosRelatorios({ pode: { ver: true, montar: false, publicar: false } });
+    await abrirTela();
+    await comecar('Combustível por máquina');
+    expect(screen.getByTestId('relatorio-guardar')).toBeInTheDocument();
+    expect(screen.queryByTestId('relatorio-publicar')).toBeNull();
+  });
+  it('quem publica e não monta: publica o rascunho pronto, e não cria um de todos', async () => {
+    servidor = criarServidorDosRelatorios({ pode: { ver: true, montar: false, publicar: true } });
+    await servidor.semear(documentoPronto('contas-da-semana'));
+    await abrirTela();
+    await comecar('Combustível por máquina');
+    expect(screen.queryByTestId('relatorio-publicar')).toBeNull();
+    cleanup();
+    await abrirTela();
+    await abrirDaLista('Contas a pagar da semana');
+    expect(screen.getByTestId('relatorio-publicar')).toBeInTheDocument();
+  });
+});
+
+describe('os indicadores', () => {
+  it('valor, antes e variação; a cor só onde o sentido é certo; o toque diz como se calcula', async () => {
+    await abrirTela();
+    await clicar(await screen.findByRole('radio', { name: 'Indicadores' }));
+    const custo = await naLista('Custo de combustível');
+    expect(texto(custo)).toContain('MáquinasR$ 23.363,00R$ 22.915,00+2,0%');
+    expect(custo.querySelector('.is-ruim')).not.toBeNull();
+    expect((await naLista('Recebido no período')).querySelector('.is-bom')).not.toBeNull();
+    expect((await naLista('Pago no período')).querySelector('.is-bom, .is-ruim')).toBeNull();
+    // Até 20 por pedido.
+    const pedidos = backend.chamadas.filter((c) => c.path === '/plataforma/indicadores/valores').map((c) => c.query.ids.split(',').length);
+    expect(pedidos).toEqual([20, Object.keys(servidor.existe.indicadores).length - 20]);
+    await act(async () => { fireEvent.doubleClick(custo); });
+    expect(await screen.findByTestId('indicador-janela')).toHaveTextContent('Conta de teste de Custo de combustível.');
+    expect(servidor.gravacoes).toEqual([]);
+  });
+});

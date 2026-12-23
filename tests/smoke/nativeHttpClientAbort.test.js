@@ -138,3 +138,16 @@ describe('limitador da elegibilidade + nativeRequest real (PR181-R2)', () => {
     expect(__estadoLimiteConsultas()).toEqual({ ativos: 0, espera: 0 });
   });
 });
+
+describe('a resposta é um arquivo (D-PROD-738)', () => {
+  const pedir = async () => { await autenticar(); const { nativeRequest } = await import('@/apis/_core/nativeHttpClient'); return nativeRequest('/plataforma/relatorios/exportar', { method: 'POST', body: {}, autenticado: true, arquivo: true }, CTX); };
+  it('volta em bytes, com o tipo', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(new Uint8Array([80, 75, 3, 4]), { status: 200, headers: { 'content-type': 'application/zip' } })));
+    const r = /** @type {any} */ (await pedir());
+    expect([r.tipo, [...new Uint8Array(r.bytes)]]).toEqual(['application/zip', [80, 75, 3, 4]]);
+  });
+  it('a recusa continua sendo lida como nas outras', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: 'ACAO_NAO_PERMITIDA', message: 'x' }), { status: 403, headers: { 'content-type': 'application/json' } })));
+    await expect(pedir()).rejects.toMatchObject({ code: 'ACAO_NAO_PERMITIDA' });
+  });
+});

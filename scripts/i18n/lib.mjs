@@ -12,6 +12,7 @@ export const DOMINIOS = Object.freeze([
   'common', 'navigation', 'authentication', 'livestock', 'inventory', 'finance', 'machinery', 'activities', 'maps',
   'reports', 'settings', 'validation', 'notifications', 'errors', 'status', 'sync', 'units', 'countries',
   'studio', // D-PROD-743
+  'automation', // D-PROD-737
 ]);
 export const IDIOMAS_TRADUZIDOS = Object.freeze(['en-US', 'es-419']);
 export const PASTA_CATALOGOS = 'src/lib/i18n/catalogos';

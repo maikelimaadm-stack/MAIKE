@@ -1,0 +1,97 @@
+import React, { useMemo } from "react";
+import Base1Grid from "@/components/cadastro/base1/Base1Grid";
+import { PortalComprasSkinContext } from "@/components/cadastro/base1/portalComprasSkinContext";
+import { useCelular } from "@/components/common/MobileSheet";
+import { celulaNaTela, colunasNaTela } from "@/domain/makRelatorios/valores";
+import { t } from "@/lib/i18n";
+import { grandezaDoCampo } from "../../../compartilhado/plataforma/campos.js";
+import { ehNumerico } from "../../../compartilhado/plataforma/index.js";
+
+/** @typedef {import("@/domain/makRelatorios/valores").ColunaPronta} ColunaPronta @typedef {import("@/domain/makRelatorios/valores").LinhaPronta} LinhaPronta */
+const NADA_MARCADO = /** @type {Set<string>} */ (new Set());
+const nada = () => {};
+const LARGURA_DO_NUMERO = 140;
+const LARGURA_DO_TEXTO = 190;
+const aDireita = (/** @type {ColunaPronta} */ c) => Boolean(c.porcento) || ehNumerico(c.tipo);
+
+const ehDinheiro = (/** @type {ColunaPronta} */ c) => ehNumerico(c.tipo) && Boolean(grandezaDoCampo(/** @type {any} */ (c)).dinheiro);
+
+/** O nome da linha de soma; o do subtotal leva o grupo dele. @param {ColunaPronta[]} colunas @param {LinhaPronta} l */
+const nomeDaSoma = (colunas, l) => {
+  if (l.tipo === "total") return t("reports.total", "Total");
+  const grupo = colunas.find((c) => c.grupo);
+  return t("reports.totalDe", "Total de {{nome}}", { nome: (grupo && celulaNaTela(grupo, l)) || t("reports.semNome", "sem nome") });
+};
+/** O texto de cada célula; a linha de soma diz o que ela é na primeira coluna de texto. @param {ColunaPronta[]} colunas */
+export const textosDaLinha = (colunas) => (/** @type {LinhaPronta} */ l) => {
+  const textos = colunas.map((c) => celulaNaTela(c, l));
+  if (l.tipo !== "linha") { const i = colunas.findIndex((c) => !aDireita(c)); if (i >= 0) { colunas.forEach((c, n) => { if (c.grupo) textos[n] = ""; }); textos[i] = nomeDaSoma(colunas, l); } }
+  return textos;
+};
+
+/** No celular, a linha tem o nome e o número principal em cima e o resto embaixo. @param {{ colunas: ColunaPronta[], textos: string[], l: LinhaPronta }} props */
+function LinhaCelular({ colunas, textos, l }) {
+  const dinheiro = colunas.findIndex((c) => !c.grupo && !c.porcento && ehDinheiro(c));
+  const principal = dinheiro >= 0 ? dinheiro : colunas.findIndex((c) => aDireita(c) && !c.porcento);
+  const variacao = colunas.findIndex((c) => c.porcento === "variacao");
+  const nome = Math.max(0, colunas.findIndex((c, i) => i !== principal && textos[i] && !aDireita(c)));
+  const resto = colunas.flatMap((c, i) => {
+    if (i === nome || i === principal || i === variacao || !textos[i]) return [];
+    return [c.porcento === "parte" ? t("reports.parteDoTotal", "{{valor}} do total", { valor: textos[i] }) : aDireita(c) && !l.unidades[c.id] ? t("reports.nomeEValor", "{{nome}}: {{valor}}", { nome: c.nome, valor: textos[i] }) : textos[i]];
+  });
+  return (
+    <li className={l.tipo === "linha" ? undefined : "is-soma"} data-testid="relatorio-linha">
+      <b>{textos[nome] || "–"}</b>
+      {principal >= 0 ? <b className="mk-rel__num">{textos[principal] || "–"}</b> : null}
+      <span>{resto.join(" · ")}</span>
+      {variacao >= 0 ? <span className="mk-rel__num">{textos[variacao]}</span> : null}
+    </li>
+  );
+}
+
+/**
+ * O relatório pronto: a tabela do sistema, na ordem em que o servidor mandou, com os subtotais e o total de tudo.
+ * @param {{ colunas: ColunaPronta[], linhas: LinhaPronta[], total: LinhaPronta|null, carregando?: boolean, ordem?: { coluna: string, sentido: string }|null, aoOrdenar?: ((coluna: string) => void)|null, ordenaveis?: string[] }} props
+ */
+export default function TabelaDoRelatorio({ colunas: todas, linhas, total, carregando = false, ordem = null, aoOrdenar = null, ordenaveis = [] }) {
+  const celular = useCelular();
+  const colunas = useMemo(() => colunasNaTela(todas), [todas]);
+  const prontas = useMemo(() => { const escrever = textosDaLinha(colunas); return linhas.map((l, i) => ({ id: String(i), l, textos: escrever(l) })); }, [colunas, linhas]);
+  const doTotal = useMemo(() => (total ? textosDaLinha(colunas)(total) : null), [colunas, total]);
+  const vazio = t("reports.nadaNoPeriodo", "Nada encontrado com este período e estas condições");
+  if (celular) {
+    return prontas.length ? (
+      <ul className="mk-rel__linhas">
+        {prontas.map((p) => <LinhaCelular key={p.id} colunas={colunas} {...p} />)}
+        {total && doTotal ? <LinhaCelular colunas={colunas} textos={doTotal} l={total} /> : null}
+      </ul>
+    ) : <p className="mk-studio__cartao mk-studio__nota">{vazio}</p>;
+  }
+  const desenhar = (/** @type {any} */ p, /** @type {number} */ i) => (p.l.tipo === "linha" ? p.textos[i] || <span className="mk-rel__vazio">–</span> : <b>{p.textos[i]}</b>);
+  return (
+    <PortalComprasSkinContext.Provider value>
+      <Base1Grid
+        columns={colunas.map((c, i) => ({ key: c.id, label: c.nome, sortable: Boolean(aoOrdenar) && ordenaveis.includes(c.id), align: aDireita(c) ? "right" : undefined, width: aDireita(c) ? LARGURA_DO_NUMERO : LARGURA_DO_TEXTO, text: (/** @type {any} */ p) => p.textos[i], render: (/** @type {any} */ p) => desenhar(p, i) }))}
+        rows={prontas} loading={carregando} referenceHeaders colunaSelecao={false} selecaoSticky={false} emptyText={vazio}
+        sort={ordem ? { key: ordem.coluna, dir: ordem.sentido === "decresce" ? "desc" : "asc" } : undefined} onSort={aoOrdenar ?? undefined}
+        selected={NADA_MARCADO} onSelectClick={nada} onToggle={nada} onToggleAll={nada}
+        footer={doTotal ? <tr data-testid="relatorio-total">{doTotal.map((x, i) => <td key={colunas[i].id} className={aDireita(colunas[i]) ? "mk-rel__num" : undefined}><b>{x}</b></td>)}</tr> : null}
+      />
+    </PortalComprasSkinContext.Provider>
+  );
+}
+
+/** As primeiras linhas, na prévia de quem monta. @param {{ resultado: any }} props */
+export function TabelaDaPrevia({ resultado }) {
+  const colunas = colunasNaTela(resultado.colunas);
+  const escrever = textosDaLinha(colunas);
+  const linha = (/** @type {LinhaPronta} */ l, /** @type {number|string} */ k) => <tr key={k} className={l.tipo === "linha" ? undefined : "is-soma"}>{escrever(l).map((x, i) => <td key={colunas[i].id} className={aDireita(colunas[i]) ? "mk-rel__num" : undefined}>{x || "–"}</td>)}</tr>;
+  return (
+    <div className="mk-rel__previa">
+      <table>
+        <thead><tr>{colunas.map((c) => <th key={c.id} scope="col" className={aDireita(c) ? "mk-rel__num" : undefined}>{c.nome}</th>)}</tr></thead>
+        <tbody>{resultado.linhas.map(linha)}{resultado.total ? linha(resultado.total, "total") : null}</tbody>
+      </table>
+    </div>
+  );
+}
