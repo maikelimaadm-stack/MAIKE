@@ -77,6 +77,22 @@ export const operacoesDoStudio = Object.freeze({
   efeitos: async ({ registro_id, ...o }) => (await pedir(`/studio/registros/${encodeURIComponent(registro_id)}?${consulta(o)}`, { somenteRede: true }, 'efeitosDoRegistroStudio')).efeitos,
   /** O que aconteceu com o registro, uma página por vez. @param {OndeNoModulo & { registro_id: string, cursor?: string|null }} o @returns {Promise<{ passos: import('../../../compartilhado/makStudio/servico/registros.js').Passo[], proximo: string|null }>} */
   historico: ({ registro_id, ...o }) => pedir(`/studio/registros/${encodeURIComponent(registro_id)}/historico?${consulta(o)}`, { somenteRede: true }, 'historicoDoRegistroStudio'),
+  /** Os comentários do registro, uma página por vez. @param {OndeNoModulo & { registro_id: string, cursor?: string|null }} o @returns {Promise<{ disponivel: boolean, comentarios: import('../../../compartilhado/makStudio/servico/comentarios.js').Comentario[], proximo: string|null }>} */
+  comentarios: ({ registro_id, ...o }) => pedir(`/studio/registros/${encodeURIComponent(registro_id)}/comentarios?${consulta(o)}`, { somenteRede: true }, 'comentariosDoRegistroStudio'),
+  /** @param {OndeNoModulo & { operation_id: string, registro_id: string, texto: string, marcados: string[] }} o */
+  comentar: ({ registro_id, ...o }) => pedir(`/studio/registros/${encodeURIComponent(registro_id)}/comentarios`, { method: 'POST', body: o }, 'comentarStudio'),
+  /** @param {OndeNoModulo & { operation_id: string, registro_id: string, comentario_id: string }} o */
+  apagarComentario: ({ comentario_id, ...o }) => pedir(`/studio/comentarios/${encodeURIComponent(comentario_id)}`, { method: 'DELETE', body: o }, 'apagarComentarioStudio'),
+  /** Quem mais usa o módulo. @param {OndeNoModulo} o @returns {Promise<Array<{ id: string, nome: string }>>} */
+  pessoas: async (o) => (await pedir(`/studio/pessoas?${consulta(o)}`, { somenteRede: true }, 'pessoasStudio')).pessoas,
+  /** As visões guardadas. @param {OndeNoModulo} o @returns {Promise<{ disponivel: boolean, para_todos: boolean, visoes: import('../../../compartilhado/makStudio/servico/visoes.js').Visao[] }>} */
+  visoes: (o) => pedir(`/studio/visoes?${consulta(o)}`, { somenteRede: true }, 'visoesStudio'),
+  /** @param {OndeNoModulo & { operation_id: string, nome: string, de_todos: boolean, dados: any }} o */
+  criarVisao: (o) => pedir('/studio/visoes', { method: 'POST', body: o }, 'criarVisaoStudio'),
+  /** @param {OndeNoModulo & { operation_id: string, id: string, versao: number, nome?: string, dados?: any }} o */
+  alterarVisao: ({ id, ...o }) => pedir(`/studio/visoes/${encodeURIComponent(id)}`, { method: 'PATCH', body: o }, 'alterarVisaoStudio'),
+  /** @param {OndeNoModulo & { operation_id: string, id: string, versao: number }} o */
+  apagarVisao: ({ id, ...o }) => pedir(`/studio/visoes/${encodeURIComponent(id)}`, { method: 'DELETE', body: o }, 'apagarVisaoStudio'),
   /** O nome de quem lançou; só o servidor sabe o das outras pessoas. @param {OndeNoModulo & { registro_id: string }} o @returns {Promise<string|null>} */
   lancadoPor: async ({ registro_id, ...o }) => (await pedir(`/studio/registros/${encodeURIComponent(registro_id)}?${consulta(o)}`, { somenteRede: true }, 'autorDoRegistroStudio')).lancado_por ?? null,
   /** Sempre o de agora, nunca o da cópia. @param {OndeNoModulo & { registro_id: string }} o */

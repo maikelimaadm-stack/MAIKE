@@ -28,9 +28,9 @@ const tentar = async (/** @type {() => Promise<any>} */ fn) => {
 /** @returns {never} */
 const semPosicao = () => { throw new RecusaDoStudio('cursor_invalido', 'a página pedida não existe mais; volte ao começo da lista'); };
 /** O cursor leva a posição, não só o id: quem está entre uma página e outra não se perde se a linha mudar de lugar. */
-const guardarPosicao = (/** @type {Array<string|number|null>} */ p) => Buffer.from(JSON.stringify(p), 'utf8').toString('base64url');
+export const guardarPosicao = (/** @type {Array<string|number|null>} */ p) => Buffer.from(JSON.stringify(p), 'utf8').toString('base64url');
 /** @param {string|null} texto @returns {[any, any]|null} */
-const lerPosicao = (texto) => {
+export const lerPosicao = (texto) => {
   if (!texto) return null;
   try {
     const p = JSON.parse(Buffer.from(texto, 'base64url').toString('utf8'));
@@ -38,7 +38,7 @@ const lerPosicao = (texto) => {
   } catch { /* cai na recusa */ }
   return semPosicao();
 };
-const instante = (/** @type {any} */ v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v) : semPosicao());
+export const instante = (/** @type {any} */ v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v) : semPosicao());
 const decimal = (/** @type {any} */ v) => (typeof v === 'string' && /^-?\d{1,30}(\.\d{1,10})?$/.test(v) ? v : semPosicao());
 
 /**

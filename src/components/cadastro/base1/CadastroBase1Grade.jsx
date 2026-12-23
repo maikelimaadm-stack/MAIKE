@@ -62,8 +62,11 @@ export function colunasBase1(defs) {
  * @param {(open: boolean) => void} [props.setShowConfigColunas]
  * @param {string} [props.searchQuery]
  * @param {number} [props.resetFiltersKey]
- * @param {{ chave: number, filtros: Record<string, { op: string, v1: string, v2: string, valores: Set<string> | null }> } | null} [props.filtrosExternos]
- *   filtros de cabeçalho vindos de fora (Assistente, D-PROD-230): cada `chave` nova SUBSTITUI os filtros da grade
+ * @param {{ chave: number, filtros: Record<string, { op: string, v1: string, v2: string, valores: Set<string> | null }>, ordem?: { key: string, direction: 'asc'|'desc' }, colunas?: string[] } | null} [props.filtrosExternos]
+ *   filtros de cabeçalho vindos de fora (Assistente, D-PROD-230): cada `chave` nova SUBSTITUI os filtros da grade;
+ *   opt-in (D-PROD-817): `ordem` ({ key, direction }) e `colunas` (as à vista, na ordem) trocam também a ordenação e as colunas
+ * @param {{ current: { filtros: Record<string, any>, ordem: { key: string, direction: string }, colunas: string[] } | null }} [props.estadoRef] opt-in
+ *   (D-PROD-817): a tela lê aqui como a pessoa deixou a lista
  * @param {(ids: string[]) => void} [props.onSelectionChange]
  * @param {(active: boolean) => void} [props.onFiltersActiveChange]
  * @param {(item: object, query: string) => boolean} [props.matchesSearch]
@@ -146,6 +149,7 @@ export default function CadastroBase1Grade({
   compararParaOrdenar,
   renderAcoesDaLinha = undefined,
   filtrosExternos = undefined,
+  estadoRef = undefined,
   cardsAvatar = undefined,
   cardsSubtitle = undefined,
   cardsBody = undefined,
@@ -229,6 +233,15 @@ export default function CadastroBase1Grade({
     if (!filtrosExternos?.filtros || externosVistos.current === filtrosExternos.chave) return;
     externosVistos.current = filtrosExternos.chave;
     setHeaderFilters(filtrosExternos.filtros);
+    if (filtrosExternos.ordem) setSortConfig(filtrosExternos.ordem);
+    if (filtrosExternos.colunas) {
+      const { colunas } = filtrosExternos;
+      setColunasVisiveis(colunas);
+      setColunasOrdem((antes) => [...colunas, ...antes.filter((id) => !colunas.includes(id))]);
+      const ajuste = clampColumnPrefsToVisible({ frozenCount, autoFitKeys }, colunas);
+      setFrozenCount(ajuste.frozenCount);
+      setAutoFitKeys(ajuste.autoFitKeys);
+    }
   }, [filtrosExternos]);
 
   // Só um pedido novo de limpar conta: voltar do registro com um pedido já atendido não apaga os filtros de novo.
@@ -384,6 +397,10 @@ export default function CadastroBase1Grade({
         .filter((c) => c && colunasVisiveis.includes(c.id)),
     [colunasOrdem, colunasVisiveis, dataCols],
   );
+
+  useEffect(() => {
+    if (estadoRef) estadoRef.current = { filtros: headerFilters, ordem: sortConfig, colunas: colunasOrdenadas.map((c) => c.id) };
+  }, [estadoRef, headerFilters, sortConfig, colunasOrdenadas]);
 
   const composedRenderCell = useMemo(
     () => composeCadastroBase1RenderCell(dataCols, renderCell),

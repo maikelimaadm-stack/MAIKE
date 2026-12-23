@@ -422,7 +422,7 @@ test('campo restrito na versão de hoje não se altera citando a versão antiga'
   assert.equal(certo(await chamar(A.admin, 'GET', `/studio/registros/${r.id}?${consulta(A, d)}`)).registro.valores.c_preco, r.valores.c_preco);
 });
 
-test('o banco recusa o que o serviço não deixaria passar, e as quatro tabelas têm a trava de linha', async () => {
+test('o banco recusa o que o serviço não deixaria passar, e as cinco tabelas têm a trava de linha', async () => {
   const r = await novo(A, madeira);
   const muda = (data) => prisma().registroStudio.update({ where: { id: r.id }, data });
   await assert.rejects(muda({ situacao: 'pago' }));
@@ -438,7 +438,7 @@ test('o banco recusa o que o serviço não deixaria passar, e as quatro tabelas 
   assert.ok(apagar.corpo.details.vinculos.some((/** @type {any} */ v) => v.entidade === 'RegistroStudio'));
   await assert.rejects(prisma().definicao.delete({ where: { id: madeira.id } }), 'definição com registro não se apaga');
   const [rls] = await prisma().$queryRaw`SELECT count(*)::int AS n, bool_and(relrowsecurity) AS ligado FROM pg_class WHERE relkind = 'r' AND relname LIKE 'RegistroStudio%'`;
-  assert.deepEqual(rls, { n: 4, ligado: true });
+  assert.deepEqual(rls, { n: 5, ligado: true });
 });
 
 describe('o módulo visto pelo resto da plataforma', () => {

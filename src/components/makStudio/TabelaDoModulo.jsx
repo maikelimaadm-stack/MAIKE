@@ -7,13 +7,15 @@ import { useCelular } from "@/components/common/MobileSheet";
 import SeloDoRegistro from "./SeloDoRegistro";
 import SelosDaOpcao from "./SelosDaOpcao";
 import { ordensSemColuna } from "@/domain/makStudio/lista";
-import { linhaDoCelular, nomesDoRegistro, opcoesComCor, situacaoDoRegistro, valorNaLista, valorNoRegistro } from "@/domain/makStudio/usoNaTela";
+import { linhaDoCelular, nomesDoRegistro, opcoesComCor, textoDaCelula, valorNaLista, valorNoRegistro } from "@/domain/makStudio/usoNaTela";
 import { t } from "@/lib/i18n";
 import { campoDe, camposVivos } from "../../../compartilhado/makStudio/definicao.js";
 import { CONTROLES } from "../../../compartilhado/makStudio/tela.js";
 import { tipoDe, vazio } from "../../../compartilhado/makStudio/tipos.js";
+import { COLUNA_DA_SITUACAO as SITUACAO } from "../../../compartilhado/makStudio/visoesGuardadas.js";
 
-export const SITUACAO = "_situacao";
+export { SITUACAO, textoDaCelula };
+
 /** Largura de cada coluna pelo que ela mostra; o nome comprido pede um pouco mais. Num notebook, nove colunas cabem sem rolar. @type {Record<string, number>} */
 const LARGURA = { numero_automatico: 84, data: 102, hora: 90, data_hora: 150, numero: 118, sim_nao: 100, escolha: 104, cadastro: 120 };
 const DIREITA = ["numero", "numero_automatico"];
@@ -37,14 +39,6 @@ export const nomeDoGrupo = (def, r, id) => textoDaCelula(def, r, id) || t("studi
 
 /** O que a lista diz quando não há nada. @param {Record<string, any>} def */
 export const semRegistros = (def) => { const { um, feminino } = nomesDoRegistro(def); return feminino ? t("studio.nenhumaLancada", "Nenhuma {{nome}} por aqui ainda", { nome: um }) : t("studio.nenhumLancado", "Nenhum {{nome}} por aqui ainda", { nome: um }); };
-
-/** O texto de uma célula, o mesmo na tela, no filtro e na planilha. @param {Record<string, any>} def @param {any} r @param {string} id */
-export const textoDaCelula = (def, r, id) => {
-  if (id === SITUACAO) return situacaoDoRegistro(r).rotulo;
-  const c = campoDe(def, id);
-  if (c?.tipo === "numero_automatico") return r.numero ? String(r.numero) : "";
-  return valorNoRegistro(c, valorNaLista(def, r, id));
-};
 
 /** O valor como a tabela o mostra: a opção com cor vira selo. @param {Record<string, any>|undefined} c @param {any} v @returns {React.ReactNode} */
 export const valorDaCelula = (c, v) => (c && opcoesComCor(c, v) ? <SelosDaOpcao campo={c} valor={v} /> : valorNoRegistro(c, v));

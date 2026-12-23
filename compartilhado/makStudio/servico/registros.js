@@ -46,6 +46,21 @@ const CHEGOU_DEPOIS_MS = 60_000;
  *   `sem_valor`: mudou, mas a trilha não guarda o que era (documento, segredo)
  */
 
+/**
+ * O módulo em vigor para esta pessoa, com a permissão pedida; sem ela, recusa.
+ * @param {Acesso} acesso @param {Armazem} a @param {string} moduloId @param {string} empresaId @param {'teste'|'real'} ambiente @param {string} permissao
+ */
+export const abrir = async (acesso, a, moduloId, empresaId, ambiente, permissao) => {
+  const d = await a.lerDefinicao(moduloId);
+  if (!d || d.tipo !== 'modulo') naoAchei('o módulo');
+  const linha = /** @type {import('./porta.js').LinhaDaDefinicao} */ (d);
+  if (!recebe(linha, acesso, empresaId, ambiente)) throw new RecusaDoStudio('modulo_indisponivel', `"${linha.nome}" não está disponível para você nesta empresa`, {}, 'proibido');
+  const acoes = acesso.acoesDoModulo(moduloId);
+  if (!acoes.includes('visualizar') || !acoes.includes(permissao)) negarAcao();
+  const [atual] = await a.lerVersoes([{ definicao_id: moduloId, numero: /** @type {number} */ (ambiente === 'teste' ? linha.versao_teste : linha.versao_real) }]);
+  return { d: linha, atual: atual ?? naoAchei('a versão'), grupos: acesso.gruposDoModulo(moduloId) };
+};
+
 /** @param {import('./porta.js').PortaDoSistema} porta */
 export const criarServicoDeRegistros = (porta) => {
   /** @param {any} def @param {LinhaDoRegistro} r @param {import('../acesso.js').GruposDaPessoa} grupos */
@@ -65,18 +80,6 @@ export const criarServicoDeRegistros = (porta) => {
     const docs = new Map((await a.lerVersoes(usadas.map((n) => ({ definicao_id: id, numero: n })))).map((v) => [v.numero, v.documento]));
     const certa = assinaturaDoIndice(atual.documento);
     return usadas.filter((n) => !docs.has(n) || assinaturaDoIndice(docs.get(n)) !== certa);
-  };
-
-  /** @param {Acesso} acesso @param {Armazem} a @param {string} moduloId @param {string} empresaId @param {'teste'|'real'} ambiente @param {string} permissao */
-  const abrir = async (acesso, a, moduloId, empresaId, ambiente, permissao) => {
-    const d = await a.lerDefinicao(moduloId);
-    if (!d || d.tipo !== 'modulo') naoAchei('o módulo');
-    const linha = /** @type {import('./porta.js').LinhaDaDefinicao} */ (d);
-    if (!recebe(linha, acesso, empresaId, ambiente)) throw new RecusaDoStudio('modulo_indisponivel', `"${linha.nome}" não está disponível para você nesta empresa`, {}, 'proibido');
-    const acoes = acesso.acoesDoModulo(moduloId);
-    if (!acoes.includes('visualizar') || !acoes.includes(permissao)) negarAcao();
-    const [atual] = await a.lerVersoes([{ definicao_id: moduloId, numero: /** @type {number} */ (ambiente === 'teste' ? linha.versao_teste : linha.versao_real) }]);
-    return { d: linha, atual: atual ?? naoAchei('a versão'), grupos: acesso.gruposDoModulo(moduloId) };
   };
 
   /**
@@ -434,7 +437,7 @@ const avisoParaQuem = (def, aviso, grupos) => {
   return Boolean(regra) && avisoServe(def, motorDe(camposVivos(def)), regra.quando, grupos);
 };
 /** @param {Armazem} a @param {Onde & { registro_id: string }} p */
-const lerVivo = async (a, p) => {
+export const lerVivo = async (a, p) => {
   const r = await a.lerRegistro(p.registro_id);
   if (!r || r.excluido_em || r.definicao_id !== p.modulo_id || r.empresa_id !== p.empresa_id || r.ambiente !== p.ambiente) naoAchei('o registro');
   return /** @type {LinhaDoRegistro} */ (r);

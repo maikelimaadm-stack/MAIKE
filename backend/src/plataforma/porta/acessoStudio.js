@@ -23,10 +23,17 @@ export const acessoDoStudio = (a) => ({
   gruposDoModulo: (id) => a.gruposDe(alvoDoModulo(id)),
 });
 
+/** As tabelas dos comentários e das visões (D-PROD-817) chegaram depois: cada uma se pergunta à parte, e a falta dela não derruba o resto. */
+const tem = { RegistroStudioComentario: false, VisaoStudio: false };
+/** @param {any} tx @param {keyof typeof tem} tabela */
+export const temTabela = async (tx, tabela) => {
+  if (!tem[tabela]) tem[tabela] = (await tx.$queryRaw`SELECT to_regclass(format('public.%I', ${tabela}::text)) IS NOT NULL AS ok`)[0]?.ok === true;
+  return tem[tabela];
+};
 /** As tabelas já existem? O "sim" vale para sempre; o "não" é perguntado de novo. */
-let temTabela = false;
+let temTudo = false;
 /** @param {any} tx */
 export const temTabelasDoStudio = async (tx) => {
-  if (!temTabela) temTabela = (await tx.$queryRaw`SELECT to_regclass('public."DefinicaoVersao"') IS NOT NULL AND to_regclass('public."RegistroStudioArquivo"') IS NOT NULL AS ok`)[0]?.ok === true;
-  return temTabela;
+  if (!temTudo) temTudo = (await tx.$queryRaw`SELECT to_regclass('public."DefinicaoVersao"') IS NOT NULL AND to_regclass('public."RegistroStudioArquivo"') IS NOT NULL AS ok`)[0]?.ok === true;
+  return temTudo;
 };

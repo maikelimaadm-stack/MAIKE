@@ -5,15 +5,15 @@
 import { CATALOGO_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/maike.js';
 import { MODELOS_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/modelos/index.js';
 import { guardarPecas, pecasDoModelo } from '../../compartilhado/makStudio/modelos.js';
-import { RecusaDoStudio, abrirExtensao, criarArmazemEmMemoria, criarServicoDeDefinicoes, criarServicoDeRegistros, lerExtras, prepararExtras } from '../../compartilhado/makStudio/servico/index.js';
+import { RecusaDoStudio, abrirExtensao, criarArmazemEmMemoria, criarServicoDeComentarios, criarServicoDeDefinicoes, criarServicoDeRegistros, criarServicoDeVisoes, lerExtras, prepararExtras } from '../../compartilhado/makStudio/servico/index.js';
 
 const SITUACAO_HTTP = { invalido: [400, 'REQUEST_VALIDATION_FAILED'], proibido: [403, 'ACAO_NAO_PERMITIDA'], nao_encontrado: [404, 'PLATAFORMA_NAO_ENCONTRADO'], conflito: [409, 'PLATAFORMA_CONFLITO'] };
 const TODAS = ['visualizar', 'novo', 'editar', 'excluir', 'confirmar', 'cancelar', 'aprovar'];
 const EU = { clienteId: 'cli-1', usuario: { id: 'u1', rotulo: 'Dono' }, construtor: ['visualizar', 'configurar', 'publicar'], podeNaEmpresa: () => true, acoesDoModulo: () => TODAS, acoesDoCadastro: () => ['visualizar', 'novo', 'editar'], fazendaPadrao: () => 'emp-1', gruposDoModulo: () => null, hoje: (/** @type {string} */ _e, /** @type {string} */ i) => i.slice(0, 10) };
 
-/** @param {{ agora?: string, cadastros?: Record<string, Record<string, any>>, efeitosLigados?: string[] }} [o] `cadastros`: alvo → id → cadastro da fazenda de mentira; `efeitosLigados`: os destinos que recebem o lançamento pronto (D-PROD-775) */
-export const criarServidorDoStudio = ({ agora = '2026-11-16T13:00:00.000Z', cadastros = {}, efeitosLigados = [] } = {}) => {
-  const armazem = criarArmazemEmMemoria({ cadastros });
+/** @param {{ agora?: string, cadastros?: Record<string, Record<string, any>>, efeitosLigados?: string[], outros?: any[], semTabelas?: boolean }} [o] `cadastros`: alvo → id → cadastro da fazenda de mentira; `efeitosLigados`: os destinos que recebem o lançamento pronto (D-PROD-775); `outros`: o que muda, de `EU`, no acesso de cada outra pessoa da conta, e `semTabelas`: banco sem os comentários e as visões (D-PROD-817) */
+export const criarServidorDoStudio = ({ agora = '2026-11-16T13:00:00.000Z', cadastros = {}, efeitosLigados = [], outros = [], semTabelas = false } = {}) => {
+  const armazem = criarArmazemEmMemoria({ cadastros, acessos: [EU, ...outros.map((x) => ({ ...EU, ...x }))], semTabelas });
   let n = 0;
   let operacao = 0;
   /** O que o armazém em memória não guarda: quando mudou e quantos registros há. @type {Map<string, { alterado_em: string, registros: number }>} */
@@ -33,9 +33,11 @@ export const criarServidorDoStudio = ({ agora = '2026-11-16T13:00:00.000Z', cada
     desfazerProposta: async (/** @type {any} */ e) => { const p = propostas.find((x) => x.chave === e.chave); if (p.estado === 'lancado') return { impede: 'exclua antes a saída no Estoque' }; p.estado = 'desfeito'; return { impede: null }; },
   });
   const decidir = (/** @type {string} */ id, /** @type {string} */ estado) => { const p = propostas.find((x) => x.chave === decodeURIComponent(id) && x.estado === 'proposto'); if (p) p.estado = estado; return Boolean(p); };
-  const sistema = /** @type {any} */ ({ catalogo: CATALOGO_DO_MAIKE, agora: () => agora, novoId: () => `mod_${(n += 1)}`, efeitoLigado: (/** @type {string} */ tipo) => efeitosLigados.includes(tipo), transacao: (/** @type {any} */ _q, /** @type {any} */ fazer) => armazem.transacao(/** @type {any} */ (EU), (/** @type {any} */ a, /** @type {any} */ acesso) => fazer({ ...a, ...comPropostas(a) }, acesso)) });
+  const sistema = /** @type {any} */ ({ catalogo: CATALOGO_DO_MAIKE, agora: () => agora, novoId: () => `mod_${(n += 1)}`, efeitoLigado: (/** @type {string} */ tipo) => efeitosLigados.includes(tipo), transacao: (/** @type {any} */ quem, /** @type {any} */ fazer) => armazem.transacao(quem, (/** @type {any} */ a, /** @type {any} */ acesso) => fazer({ ...a, ...comPropostas(a) }, acesso)) });
   const defs = criarServicoDeDefinicoes(sistema);
   const registros = criarServicoDeRegistros(sistema);
+  const comentarios = criarServicoDeComentarios(sistema);
+  const visoes = criarServicoDeVisoes(sistema);
   /** @type {string[]} */ const gravacoes = [];
   const comigo = { criar: (/** @type {any} */ p) => defs.criar(EU, p), alterar: (/** @type {any} */ p) => defs.alterar(EU, p) };
 
@@ -118,6 +120,14 @@ export const criarServidorDoStudio = ({ agora = '2026-11-16T13:00:00.000Z', cada
     ['GET', /^\/studio\/registros\/([^/]+)$/, (id, _c, q) => registros.ler(EU, { ...onde(q), registro_id: id })],
     ['GET', /^\/studio\/registros\/([^/]+)\/historico$/, (id, _c, q) => registros.historico(EU, { ...onde(q), registro_id: id })],
     ['GET', /^\/studio\/registros\/([^/]+)\/arquivos\/([^/]+)$/, (id, _c, q, arquivo) => registros.arquivo(EU, { ...onde(q), registro_id: id, arquivo_id: arquivo })],
+    ['GET', /^\/studio\/registros\/([^/]+)\/comentarios$/, (id, _c, q) => comentarios.listar(EU, { ...onde(q), registro_id: id })],
+    ['POST', /^\/studio\/registros\/([^/]+)\/comentarios$/, (id, c) => comentarios.comentar(EU, { ...c, registro_id: id })],
+    ['DELETE', /^\/studio\/comentarios\/([^/]+)$/, (id, c) => comentarios.apagar(EU, { ...c, comentario_id: id })],
+    ['GET', /^\/studio\/pessoas$/, async (_id, _c, q) => ({ pessoas: await comentarios.pessoas(EU, onde(q)) })],
+    ['GET', /^\/studio\/visoes$/, (_id, _c, q) => visoes.listar(EU, onde(q))],
+    ['POST', /^\/studio\/visoes$/, (_id, c) => visoes.criar(EU, c)],
+    ['PATCH', /^\/studio\/visoes\/([^/]+)$/, (id, c) => visoes.alterar(EU, { ...c, visao_id: id })],
+    ['DELETE', /^\/studio\/visoes\/([^/]+)$/, (id, c) => visoes.apagar(EU, { ...c, visao_id: id })],
     ['GET', /^\/studio\/aparelho\/([^/]+)\/([^/]+)\/([^/]+)\/[^/]+\/registros$/, async (empresa_id, _c, _q, ambiente, modulo_id) => (await registros.mudancas(EU, /** @type {any} */ ({ empresa_id, ambiente, modulo_id, tudo: true }))).itens],
   ];
   // Sem destino ligado, a lista de lançamentos prontos é só das automações, que têm servidor próprio.
@@ -146,5 +156,5 @@ export const criarServidorDoStudio = ({ agora = '2026-11-16T13:00:00.000Z', cada
     }
     return null;
   };
-  return { responder, semear, semearExtensao, cadastroComExtras, doModelo, gravacoes, propostas, defs, registros, EU };
+  return { responder, semear, semearExtensao, cadastroComExtras, doModelo, gravacoes, propostas, defs, registros, comentarios, visoes, armazem, EU };
 };

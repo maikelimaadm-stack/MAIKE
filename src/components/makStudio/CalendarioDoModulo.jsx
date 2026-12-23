@@ -54,7 +54,7 @@ export default function CalendarioDoModulo({ definicao, lista, campoId, linhas, 
   );
   if (celular) {
     return (
-      <div data-testid="uso-calendario">
+      <div style={{ paddingBottom: 72 }} data-testid="uso-calendario">
         <div className="cadastro-b1 b1-calendario" style={{ margin: "0 auto" }}><B1CalendarioDoSistema valor={dia} escolher={setDia} inicial={new Date(`${hoje}T00:00:00`)} marcas={marcas} /></div>
         {listaDoDia}
       </div>

@@ -74,6 +74,12 @@ const RECUSAS = {
   passagem_nao_permitida: (d, def) => t('studio.recusaPassagem', 'Neste módulo não se passa de {{de}} para {{para}}', passo(def, d)),
   sem_permissao_etapa: (d, def) => t('studio.recusaPassagemSua', 'Você não pode passar de {{de}} para {{para}}', passo(def, d)),
   condicao_da_etapa: (d, def) => t('studio.recusaCondicao', 'Para passar para {{para}}, falta: {{condicao}}', { ...passo(def, d), condicao: condicaoEmPalavras(etapasDe(def)?.passagens?.find((p) => p.de === d.de && p.para === d.para)?.quando, def.campos ?? []) }),
+  comentario_invalido: () => t('studio.recusaComentario', 'O comentário aceita até {{maximo}} letras', { maximo: LIMITES.letrasDoComentario }),
+  pessoa_sem_acesso: () => t('studio.recusaMarcado', 'Uma das pessoas marcadas não usa mais este módulo. Tire e tente de novo'),
+  so_o_autor_apaga: () => t('studio.recusaApagarComentario', 'Só quem escreveu apaga o comentário'),
+  nome_em_uso: () => t('studio.recusaNomeDaVisao', 'Já há uma visão com este nome. Escolha outro'),
+  visoes_demais: () => t('studio.recusaVisoesDemais', 'Cada pessoa guarda até {{maximo}} visões por módulo. Apague uma antes', { maximo: LIMITES.visoesPorPessoa }),
+  visao_desatualizada: () => t('studio.recusaVisaoDesatualizada', 'Outra pessoa mudou esta visão. Abra de novo e repita'),
   falta_revisar: () => t('studio.recusaFaltaRevisar', 'Complete o registro antes de confirmar'),
 };
 

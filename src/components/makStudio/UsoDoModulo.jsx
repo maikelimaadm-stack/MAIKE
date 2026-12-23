@@ -10,7 +10,8 @@ import JanelaDePassar from "./JanelaDePassar";
 import JanelaDoMotivo from "./JanelaDoMotivo";
 import QuadroDoModulo from "./QuadroDoModulo";
 import RegistroDoModulo, { AvisoDeTeste } from "./RegistroDoModulo";
-import TabelaDoModulo, { colunasDaTabela, semRegistros, textoDaCelula } from "./TabelaDoModulo";
+import TabelaDoModulo, { chaveDaOrdem, colunasDaTabela, semRegistros, textoDaCelula } from "./TabelaDoModulo";
+import { BarraDasVisoesGuardadas, JanelaDaVisao, useVisoesGuardadas } from "./VisoesGuardadas";
 import { BarraDeVisoes, FotoDoRegistro } from "./VisoesDoModulo";
 import { useCelular } from "@/components/common/MobileSheet";
 import { useIdaEVolta } from "./useIdaEVolta";
@@ -22,6 +23,7 @@ import { chaveDasColunas } from "@/domain/makStudio/lista";
 import { efeitosLigados } from "@/domain/makStudio/textosDoStudio";
 import { comoFrase, fraseDaFalha, fraseDaRecusa } from "@/domain/makStudio/frasesDoUso";
 import { avisoSemInternet, nomeDesteRegistro, envioParado, nomesDoRegistro, soNesteAparelho } from "@/domain/makStudio/usoNaTela";
+import { avisoDosQueFaltam, filtrosNaTela, visaoParaGuardar } from "@/domain/makStudio/visaoGuardada";
 import { SEM_VALOR, apareceNoRegistro, colunaDoRegistro, guardarVisao, lerVisao, quantosRegistros, somaDoCampo } from "@/domain/makStudio/visoes";
 import { CHAVE_DO_USO, usoDoStudio } from "@/services/usoDoStudioService";
 import { ICONE_DA_ACAO, ICONE_DO_STATUS, sfDaAcao } from "@/lib/icones/iconesDoSistema";
@@ -46,6 +48,7 @@ const Confirmar = ICONE_DA_ACAO.salvar.web;
 const Aprovar = ICONE_DA_ACAO.aprovar.web;
 const Recusar = ICONE_DA_ACAO.fechar.web;
 const Passar = ICONE_DA_ACAO.trocarImplemento.web;
+const Filtrar = ICONE_DA_ACAO.filtrar.web;
 const FORMULARIO = "uso-do-modulo";
 /** A lista traz até aqui; mais do que isso, quem procura é a busca. */
 const MAXIMO = 2000;
@@ -168,6 +171,26 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
     onSubmitRecord: () => {}, onRequestDeleteMutation: (ids) => void excluir(ids), saving: salvando,
   });
   const linhas = /** @type {any[]} */ (c.visibleRows);
+  // D-PROD-817: a lista como está, para guardar com um nome; e a que se guardou, de volta nela.
+  const estadoDaLista = useRef(/** @type {any} */ (null));
+  const [daVisao, setDaVisao] = useState(/** @type {any} */ (null));
+  const guardadas = useVisoesGuardadas({
+    modulo, quem, online,
+    naTela: () => visaoParaGuardar(def, colunas, {
+      busca: c.chrome.appliedSearch, linhas: c.lista.items, estado: estadoDaLista.current,
+      // As linhas do celular são a lista de lá, e não os cartões do computador.
+      forma: especial && especial !== "painel" ? { modo: especial, campo: campoDaVisao(especial) } : { modo: !celular && c.chrome.viewMode === "cards" ? "cartoes" : "tabela" },
+    }),
+    aoAbrir: ({ busca = "", filtros, ordem, colunas: aVista, forma: comoVer }, fora) => {
+      const { modo, campo } = comoVer ?? { modo: lista.modo, campo: undefined };
+      const cartoes = celular || modo === "cartoes";
+      c.handleSearchApply(busca);
+      setDaVisao({ chave: Date.now(), filtros: filtrosNaTela(def, colunas, filtros), ordem: ordem ? { key: ordem.campo, direction: ordem.direcao } : { key: chaveDaOrdem(def, lista), direction: lista.ordem.direcao }, colunas: aVista ?? visiveis.map((x) => x.id) });
+      if (modo === "quadro" || modo === "calendario") verComo({ visao: modo, ...(campo ? { [`${modo}_por`]: campo } : {}) });
+      else { verComo({ visao: cartoes ? "cartoes" : "tabela" }); c.chrome.setViewMode(cartoes ? "cards" : "table"); }
+      if (fora) notifyWarning(t("common.atencao", "Atenção"), avisoDosQueFaltam(fora));
+    },
+  });
   const foto = useMemo(() => (visoes.foto ? (/** @type {any} */ r, /** @type {boolean} */ pequena) => <FotoDoRegistro modulo={modulo} quem={quem} registro={r} campo={/** @type {any} */ (visoes.foto)} altura={pequena ? 44 : 132} largura={pequena ? 44 : undefined} /> : undefined), [visoes, modulo, quem]);
   // A sugestão procura no mesmo texto e do mesmo jeito que a busca: o que ela mostra, o Enter também acha.
   const digitado = c.chrome.searchInput;
@@ -415,6 +438,7 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
           // O quadro e o calendário rolam como os cartões; a caixa da tabela não rola, quem rola é a grade.
           ...(especial ? { chrome: { ...c.chrome, viewMode: "cards" } } : {}),
           onViewModeChange: (/** @type {string} */ modo) => { if (modo === "table" || modo === "cards") verComo({ visao: modo === "cards" ? "cartoes" : "tabela" }); c.onViewModeChange(modo); },
+          handleClearFilters: () => { guardadas.soltar(); c.handleClearFilters(); },
           searchSuggestions: sugestoes, handleSearchSuggestionPick: escolherSugestao,
           // Sem a permissão de exportar, o botão não aparece; o administrador tem todas.
           exportCsv: modulo.acoes.includes("exportar") && especial !== "painel" ? exportar : undefined,
@@ -439,7 +463,8 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
           <PillBtn key={key} tone="gray" className="mg-act-ic mg-toolbar__action--wide" onClick={onSelect} disabled={salvando} aria-label={label} title={label} data-testid={`uso-${key}`}><Icone className="h-4 w-4" aria-hidden /></PillBtn>
         )) : null}
         extraToolbarNoFlutuante={(salvando ? [] : acoes).map(({ key, label, Icone, onSelect }) => ({ key, label, icon: <Icone />, onSelect }))}
-        additionalMoreActions={[...(aoImportar && podeCriar && online ? [{ key: "importar-planilha", label: t("importer.importarPlanilha", "Importar planilha"), simbolo: sfDaAcao("importar"), onSelect: aoImportar }] : []), ...(esperando ? [{ key: "prontos", label: t("automation.lancamentosProntos", "Lançamentos prontos"), simbolo: sfDaAcao("historico"), onSelect: () => setVendoProntos(true) }] : []), ...(um && pode(um, "cancelar") ? [{ key: "cancelar-registro", disabled: salvando, label: t("studio.cancelarEste", "Cancelar {{nome}}", { nome: nomeDesteRegistro(def, um) }), simbolo: sfDaAcao("fechar"), icon: <Recusar className="h-4 w-4" />, onSelect: () => setPedindoMotivo({ acao: "cancelar", registros: [um] }) }] : [])]}
+        additionalMoreActions={[...(aoImportar && podeCriar && online ? [{ key: "importar-planilha", label: t("importer.importarPlanilha", "Importar planilha"), simbolo: sfDaAcao("importar"), onSelect: aoImportar }] : []), ...(esperando ? [{ key: "prontos", label: t("automation.lancamentosProntos", "Lançamentos prontos"), simbolo: sfDaAcao("historico"), onSelect: () => setVendoProntos(true) }] : []), ...(um && pode(um, "cancelar") ? [{ key: "cancelar-registro", disabled: salvando, label: t("studio.cancelarEste", "Cancelar {{nome}}", { nome: nomeDesteRegistro(def, um) }), simbolo: sfDaAcao("fechar"), icon: <Recusar className="h-4 w-4" />, onSelect: () => setPedindoMotivo({ acao: "cancelar", registros: [um] }) }] : []),
+          ...(guardadas.disponivel && !c.showForm && especial !== "painel" ? [{ key: "guardar-visao", label: t("studio.guardarVisao", "Guardar esta visão"), simbolo: sfDaAcao("filtrar"), icon: <Filtrar className="h-4 w-4" />, onSelect: () => guardadas.setJanela("nova") }] : [])]}
         deleteDialog={{
           title: t("studio.excluirPergunta", "Excluir?"), descriptionOne: um ? t("studio.excluirUm", "{{nome}} sai da lista.", { nome: nomeDesteRegistro(def, um) }) : "",
           descriptionMany: (n) => t("studio.excluirVarios", { one: "{{count}} registro sai da lista.", other: "{{count}} registros saem da lista." }, { count: n }),
@@ -448,6 +473,7 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
           <>
           {/* No celular o aviso fica entre os filtros e a lista; com um registro aberto, quem diz é o topo. */}
           {celular ? aviso : null}
+          <BarraDasVisoesGuardadas guardadas={guardadas} />
           <BarraDeVisoes
             formas={[{ id: "lista", campos: [] }, ...(["quadro", "calendario"]).flatMap((id) => { const qual = /** @type {"quadro"|"calendario"} */ (id); return visoes[qual].length ? [{ id: qual, campos: visoes[qual] }] : []; }), ...(temPainel ? [{ id: /** @type {const} */ ("painel"), campos: [] }] : [])]}
             atual={especial ?? "lista"} campo={especial && especial !== "painel" ? campoDaVisao(especial) : null}
@@ -472,6 +498,8 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
             searchQuery=""
             matchesSearch={c.matchesSearch}
             resetFiltersKey={c.chrome.resetFiltersKey}
+            filtrosExternos={daVisao}
+            estadoRef={estadoDaLista}
             onSelectionChange={c.chrome.onSelectionChange}
             onFiltersActiveChange={c.chrome.setFiltersActive}
             viewMode={c.chrome.viewMode === "cards" ? "cards" : "table"}
@@ -487,6 +515,7 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
         )}
       />
       {imprimindo ? <ImpressaoDoRegistro modulo={modulo} quem={quem} registro={imprimindo} onFim={fimDaImpressao} /> : null}
+      {guardadas.janela ? <JanelaDaVisao guardadas={guardadas} /> : null}
       {passando ? (
         <JanelaDePassar
           destinos={(campoDe(def, etapasDe(def)?.campo)?.opcoes ?? []).map((/** @type {any} */ o) => ({ id: o.id, rotulo: o.rotulo, quantos: passando.filter((r) => paraOnde(r).some((x) => x.id === o.id)).length })).filter((/** @type {any} */ o) => o.quantos)}
