@@ -15,13 +15,17 @@ import { registroPedido } from '@/lib/vinculos/vinculosBus';
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ clienteId: 'cli-1', user: { id: 'u1', nome: 'DONO' } }) }));
 vi.mock('@/services/sessionService', async (importOriginal) => ({ ...(await importOriginal()), getCurrentUser: vi.fn(async () => ({ login: 'dono', cliente_id: 'cli-1', role: 'admin' })), carregarPermissoes: vi.fn(async () => ({ isAdmin: true, permissoes: [] })) }));
 
+/** A lista do sistema, no lugar do aparelho: `tem` liga o recurso, `pedido` é o que a tela mandou. @type {{ tem: boolean, abre: boolean, pedido: any }} */
+const aparelho = vi.hoisted(() => ({ tem: false, abre: true, pedido: null }));
+vi.mock('@/lib/nativo/listaDoSistema', async (importOriginal) => ({ ...(await importOriginal()), listaComChaveDisponivel: () => aparelho.tem, useListaDoSistema: (/** @type {any} */ p) => { if (p.aberta) aparelho.pedido = p; return Boolean(p.aberta) && aparelho.abre; } }));
+
 const AVISOS = [
   { id: 'a1', modulo: 'estoque', titulo: 'Sal mineral acabando', texto: 'Sal mineral: 40 kg', prioridade: 'critica', registro_tipo: 'Produto', registro_id: 'p1' },
   { id: 'a2', modulo: 'studio', titulo: 'Venda de madeira entregue', texto: 'João: entregue', categoria: 'tarefa', registro_tipo: 'studio.mod-1', registro_id: 'reg-9' },
   { id: 'a3', modulo: 'patrimonio', titulo: 'Revisão pronta para conferir', categoria: 'aprovacao', registro_tipo: 'PropostaAutomacao' },
   { id: 'a4', modulo: 'automacoes', titulo: 'Lembrete da semana', categoria: 'informacao', lido_em: '2026-11-15T10:00:00.000Z' },
 ];
-let backend; let cair;
+let backend; let cair; let caixa;
 beforeEach(async () => {
   vi.stubEnv('VITE_MAIKE_API_URL', API_FAKE);
   window.localStorage.clear();
@@ -29,11 +33,14 @@ beforeEach(async () => {
   window.localStorage.setItem('empresa_selecionada_cliente_id', 'cli-1');
   Element.prototype.scrollIntoView = vi.fn();
   (await import('@/lib/auth/nativeTokenStorage')).setNativeToken('jwt.teste');
-  const servidor = criarServidorDasAutomacoes({ avisos: AVISOS });
+  Object.assign(aparelho, { tem: false, abre: true, pedido: null });
+  caixa = AVISOS;
+  let servidor = null;
   cair = null;
   backend = instalarBackendFake(async (req) => {
     if (req.path === '/empresas') return { status: 200, body: [{ id: 'emp-1', nome: 'FAZENDA BOA VISTA', ativo: true }] };
     if (cair?.(req)) { cair = null; throw new TypeError('Failed to fetch'); }
+    servidor ??= criarServidorDasAutomacoes({ avisos: caixa });
     return (await servidor.responder(req)) ?? undefined;
   });
 });
@@ -94,6 +101,15 @@ describe('os avisos', () => {
     await waitFor(() => expect(screen.queryByTestId('automacao-avisos-novos')).toBeNull());
   });
 
+  it('com mais avisos do que a janela carregou, marcar todos alcança os outros', async () => {
+    caixa = Array.from({ length: 230 }, (_, n) => ({ ...AVISOS[0], id: `v${n}`, titulo: `Aviso ${n}` }));
+    await abrir();
+    await waitFor(() => expect(titulos()).toHaveLength(50));
+    await clicar(screen.getByRole('button', { name: 'Marcar todos como lidos' }));
+    expect(await screen.findByText('Nenhum aviso novo.')).toBeTruthy();
+    expect(marcacoes().map((m) => m.ids.length)).toEqual([100, 100, 30]);
+  });
+
   it('sem internet, o aviso continua e a pessoa sabe', async () => {
     await abrir();
     cair = (req) => req.path === '/plataforma/avisos/marcar';
@@ -135,6 +151,26 @@ describe('os avisos', () => {
     expect(gravou.body).toEqual({ desligadas: ['maquinas'], silencio_de: 21, silencio_ate: 5 });
     await clicar(screen.getByRole('button', { name: 'O que me avisa' }));
     expect(await screen.findByRole('switch', { name: 'Máquinas' })).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('no iPhone, os assuntos abrem na lista do sistema; se ela não abrir, valem as chaves da página', async () => {
+    aparelho.tem = true;
+    await abrir();
+    await clicar(screen.getByRole('button', { name: 'O que me avisa' }));
+    const janela = await screen.findByTestId('automacao-janela-preferencias');
+    await clicar(await within(janela).findByRole('button', { name: /^Assuntos: (\d+) de \1 avisam$/ }));
+    expect(within(janela).queryByRole('switch', { name: 'Máquinas' })).toBeNull();
+    expect(aparelho.pedido.opcoes).toContainEqual({ id: 'maquinas', rotulo: 'Máquinas', tipo: 'chave', ligado: true });
+    // Duas trocas seguidas, antes de a tela desenhar de novo.
+    await act(async () => { aparelho.pedido.aoChavear('maquinas', false); aparelho.pedido.aoChavear('estoque', false); });
+    await act(async () => { aparelho.pedido.aoFechar(); });
+    await clicar(within(janela).getByRole('button', { name: 'Salvar' }));
+    await screen.findByTestId('automacao-janela-avisos');
+    expect(backend.chamadas.find((c) => c.method === 'PUT').body.desligadas).toEqual(['maquinas', 'estoque']);
+    aparelho.abre = false;
+    await clicar(screen.getByRole('button', { name: 'O que me avisa' }));
+    await clicar(await screen.findByRole('button', { name: /^Assuntos:/ }));
+    expect(screen.getByRole('switch', { name: 'Máquinas' })).toHaveAttribute('aria-checked', 'false');
   });
 });
 

@@ -8,6 +8,7 @@ import { CHAVE_DAS_AUTOMACOES } from "./useMesaDaAutomacao";
 import { HORAS_DO_DIA } from "@/domain/makAutomacoes/palavras";
 import { nomeDaCategoria } from "@/domain/makAutomacoes/avisos";
 import { fraseDaRecusa, guardarPreferenciasDeAviso, preferenciasDeAviso } from "@/services/makAutomacoesService";
+import { listaComChaveDisponivel, useListaDoSistema } from "@/lib/nativo/listaDoSistema";
 import { notifySuccess } from "@/lib/maikeNotify";
 import { t } from "@/lib/i18n";
 
@@ -24,6 +25,14 @@ export default function OQueMeAvisa({ aoGuardar, aoFechar }) {
   const [recusa, setRecusa] = useState("");
   const p = mudou ?? guardadas.data ?? null;
   const mudar = (/** @type {any} */ o) => { setRecusa(""); setMudou({ ...p, ...o }); };
+  const ligar = (/** @type {string} */ c, /** @type {boolean} */ v) => { setRecusa(""); setMudou((/** @type {any} */ m) => { const b = m ?? guardadas.data; return { ...b, desligadas: [...b.desligadas.filter((/** @type {string} */ x) => x !== c), ...(v ? [] : [c])] }; }); };
+  // R16: no app do iPhone os assuntos abrem na lista do sistema, com a chave do sistema. Fora dele, ou se ela não abrir, as chaves da página.
+  const [assuntos, setAssuntos] = useState(false);
+  const temLista = Boolean(p) && listaComChaveDisponivel();
+  const naLista = useListaDoSistema({
+    aberta: assuntos && temLista, titulo: t("automation.assuntos", "Assuntos"), aoChavear: ligar, aoFechar: () => setAssuntos(false),
+    opcoes: (p?.categorias ?? []).map((/** @type {string} */ c) => ({ id: c, rotulo: nomeDaCategoria(c), tipo: "chave", ligado: !p.desligadas.includes(c) })),
+  });
   const silencio = p && p.silencio_de !== null;
   const iguais = Boolean(silencio && p.silencio_de === p.silencio_ate);
   const salvar = async () => {
@@ -63,9 +72,13 @@ export default function OQueMeAvisa({ aoGuardar, aoFechar }) {
           ) : null}
           {iguais ? <p role="alert" className="mg-b1-field-msg">{t("automation.horasDiferentes", "Escolha duas horas diferentes.")}</p> : null}
           <Nota>{t("automation.criticoSempre", "O aviso crítico aparece sempre, mesmo com o assunto desligado.")}</Nota>
-          <div className="mk-aut__chaves">
-            {p.categorias.map((/** @type {string} */ c) => chaveDe(nomeDaCategoria(c), !p.desligadas.includes(c), (v) => mudar({ desligadas: v ? p.desligadas.filter((/** @type {string} */ x) => x !== c) : [...p.desligadas, c] })))}
-          </div>
+          {temLista && (!assuntos || naLista) ? (
+            <Botao rotulo={t("automation.assuntosLigados", "Assuntos: {{ligados}} de {{total}} avisam", { ligados: p.categorias.length - p.desligadas.length, total: p.categorias.length })} onClick={() => setAssuntos(true)} disabled={ocupada} />
+          ) : (
+            <div className="mk-aut__chaves">
+              {p.categorias.map((/** @type {string} */ c) => chaveDe(nomeDaCategoria(c), !p.desligadas.includes(c), (v) => ligar(c, v)))}
+            </div>
+          )}
         </>
       ) : null}
       {recusa ? <p role="alert" className="mg-b1-field-msg">{recusa}</p> : null}

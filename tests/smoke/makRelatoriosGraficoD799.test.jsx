@@ -78,6 +78,16 @@ describe('o desenho', () => {
     for (const m of [1, 10, 999, 1000, 1001, 123456789]) { const r = marcasDoEixo([m]); expect([r[0], r.at(-1) >= m, r.length <= 6]).toEqual([0, true, true]); }
     expect(texto({ textContent: marcaNaTela(12000) })).toBe('12 mil');
   });
+  it('o resultado novo com menos pontos não derruba a tela com um ponto marcado', async () => {
+    const com = (g) => <GraficoDoRelatorio grafico={/** @type {any} */ (g)} colunas={/** @type {any} */ (COLUNAS)} />;
+    const { rerender } = render(com(grafico()));
+    const svg = within(screen.getByTestId('relatorio-grafico')).getByRole('img');
+    for (let n = 0; n < 2; n += 1) await act(async () => { fireEvent.keyDown(svg, { key: 'ArrowRight' }); });
+    expect(texto(screen.getByRole('status'))).toContain('TP-05');
+    rerender(com(grafico({ pontos: grafico().pontos.slice(0, 1) })));
+    expect(screen.getByTestId('relatorio-grafico')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
   it('colunas: um valor em cada ponta, e o ponto tocado diz o valor inteiro; as setas andam pelos pontos', async () => {
     const el = desenhar(grafico());
     expect(within(el).getByText('Custo por máquina')).toBeInTheDocument();

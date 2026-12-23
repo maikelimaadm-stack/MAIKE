@@ -26,6 +26,8 @@
   "arquivarDetalhe": "Para e sai da lista.",
   "arquivarNota": "Ela para, sai da lista e não recebe mais versões. Os avisos já enviados continuam.",
   "arquivarPergunta": "Arquivar {{nome}}?",
+  "assuntos": "Assuntos",
+  "assuntosLigados": "Assuntos: {{ligados}} de {{total}} avisam",
   "ate": "até",
   "ateOCampo": "até o campo",
   "automacao": "automação",

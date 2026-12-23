@@ -56,7 +56,9 @@ const caminhoDaColuna = (/** @type {number} */ x, /** @type {number} */ y, /** @
 /** Colunas e linha dividem o eixo de baixo e a escala do lado. @param {{ g: GraficoPronto, nomes: string[], series: SerieNaTela[], rotulo: string }} props */
 function EmPe({ g, nomes, series, rotulo }) {
   const [ref, largura] = useLargura();
-  const [ativo, setAtivo] = useState(/** @type {number|null} */ (null));
+  const [marcado, setAtivo] = useState(/** @type {number|null} */ (null));
+  // O resultado novo pode ter menos pontos do que o que estava na tela.
+  const ativo = marcado !== null && marcado < g.pontos.length ? marcado : null;
   const linha = g.tipo === "linha";
   const empilha = g.empilha && !linha;
   const totais = g.pontos.map((p) => series.reduce((n, s) => n + (altura(p.valores[s.id]) ?? 0), 0));

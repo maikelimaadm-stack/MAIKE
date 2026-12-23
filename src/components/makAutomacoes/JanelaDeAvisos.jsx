@@ -7,7 +7,7 @@ import OQueMeAvisa from "./OQueMeAvisa";
 import { Segmento } from "./PecasDaAutomacao";
 import { CHAVE_DAS_AUTOMACOES } from "./useMesaDaAutomacao";
 import { ADIAR, NOME_DA_VISTA, VAZIO_DA_VISTA, VISTAS, destinoDoAviso, nomeDaCategoria, voltaEm } from "@/domain/makAutomacoes/avisos";
-import { contarAvisosNovos, fraseDaRecusa, listarAvisosDaFazenda, marcarAvisos } from "@/services/makAutomacoesService";
+import { contarAvisosNovos, fraseDaRecusa, listarAvisosDaFazenda, marcarAvisos, marcarTodosLidos } from "@/services/makAutomacoesService";
 import { ICONE_DO_STATUS } from "@/lib/icones/iconesDoSistema";
 import { dataHoraNaTela, dataNaTela } from "@/lib/regional/formato";
 import { pedirRegistro } from "@/lib/vinculos/vinculosBus";
@@ -57,15 +57,15 @@ export default function JanelaDeAvisos({ empresaId, aoVerPropostas, aoFechar }) 
     queryFn: ({ pageParam }) => listarAvisosDaFazenda(empresaId, vista, pageParam), getNextPageParam: (u) => u.proximo ?? undefined,
   });
   const avisos = consulta.data?.pages.flatMap((p) => p.itens) ?? [];
-  const novos = avisos.filter((a) => a.novo).map((a) => a.id);
 
-  const marcar = async (/** @type {string[]} */ ids, /** @type {Parameters<typeof marcarAvisos>[2]} */ acao, /** @type {string} */ ate = "") => {
+  const mudar = async (/** @type {() => Promise<unknown>} */ fazer) => {
     setOcupada(true);
     setRecusa("");
-    try { await marcarAvisos(empresaId, ids, acao, ate); } catch (e) { setRecusa(`${t("automation.naoDeu", "Não deu para mudar")}. ${fraseDaRecusa(e, semNet())}`); }
+    try { await fazer(); } catch (e) { setRecusa(`${t("automation.naoDeu", "Não deu para mudar")}. ${fraseDaRecusa(e, semNet())}`); }
     await cliente.invalidateQueries({ queryKey: [CHAVE_DAS_AUTOMACOES, CHAVE] });
     setOcupada(false);
   };
+  const marcar = (/** @type {string[]} */ ids, /** @type {Parameters<typeof marcarAvisos>[2]} */ acao, /** @type {string} */ ate = "") => mudar(() => marcarAvisos(empresaId, ids, acao, ate));
   const abrir = (/** @type {Aviso} */ a, /** @type {NonNullable<ReturnType<typeof destinoDoAviso>>} */ para) => {
     if (a.novo) void marcar([a.id], "ler");
     aoFechar();
@@ -90,7 +90,7 @@ export default function JanelaDeAvisos({ empresaId, aoVerPropostas, aoFechar }) 
       rodape={(
         <>
           <Botao rotulo={t("automation.oQueMeAvisa", "O que me avisa")} onClick={() => setEscolhendo(true)} />
-          <Botao rotulo={t("automation.marcarTodosLidos", "Marcar todos como lidos")} onClick={() => void marcar(novos.slice(0, 100), "ler")} disabled={ocupada || !novos.length} />
+          <Botao rotulo={t("automation.marcarTodosLidos", "Marcar todos como lidos")} onClick={() => void mudar(() => marcarTodosLidos(empresaId))} disabled={ocupada || !avisos.some((a) => a.novo)} />
         </>
       )}
     >

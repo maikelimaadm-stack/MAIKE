@@ -17716,5 +17716,7 @@ Sem migração.
 - **Abrir:** leva ao registro do módulo criado, ao registro do sistema quando a tela dele sabe abrir (o mesmo caminho dos Vínculos), ou aos lançamentos prontos. Sem registro, o aviso só informa.
 - **Adiar:** amanhã, 3, 7 ou 30 dias; volta às 6h e conta como novo outra vez.
 - **O que me avisa:** um interruptor por assunto e o horário de silêncio. O crítico aparece sempre. Vale para a pessoa em todas as fazendas dela.
+- **iPhone (R16):** os assuntos abrem na lista do sistema, com a chave do sistema; se o app instalado não a tiver, valem as chaves da página.
+- **Marcar todos como lidos** alcança também os que a janela ainda não carregou.
 - **R10:** nada muda no servidor: a cada consulta ele relê o que a pessoa pode ver. **Reversão:** reverter o commit.
 - **Testes:** `makAvisosD805`; o servidor, em `plataformaAutomacoes`.

@@ -26,6 +26,8 @@
   "arquivarDetalhe": "Stops and leaves the list.",
   "arquivarNota": "It stops, leaves the list and gets no more versions. Alerts already sent stay.",
   "arquivarPergunta": "Archive {{nome}}?",
+  "assuntos": "Topics",
+  "assuntosLigados": "Topics: {{ligados}} of {{total}} notify you",
   "ate": "until",
   "ateOCampo": "up to the field",
   "automacao": "automation",
