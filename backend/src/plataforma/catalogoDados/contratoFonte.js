@@ -15,11 +15,16 @@
  *   caminho — coluna do modelo, ou de uma relação para UM registro (`bem.nome`); `senao` é a segunda opção, quando vazia;
  *   busca   — coluna de outro modelo, achada pelo id que outro campo da linha traz (quando o banco não tem a relação);
  *   conta   — fórmula sobre os outros campos da linha.
- * Uma fonte CALCULADA não tem `modelo`: `ler` devolve as linhas prontas (ex.: o consumo entre dois tanques cheios);
+ * Duas formas só existem no catálogo de UMA pessoa, montado a cada pedido (`porta/fontesDaPessoa.js`), nunca em código:
+ *   ler     — junto do `caminho`: transforma o que veio da coluna (campo criado no MAK Studio, dentro de `extras`);
+ *   liga    — campo de outra fonte, achado pelo id que `por` traz. Só o vê quem vê a outra fonte; só exporta quem a exporta.
+ * Uma fonte CALCULADA não tem `modelo`: `ler` devolve as linhas prontas (ex.: o consumo entre dois tanques cheios); com
+ * `por_registro`, também sabe devolver só os registros pedidos, cada um com o `_id`;
  * `chave` diz que campos juntos identificam uma linha (sem ela, a automação só usa a fonte agrupada).
  *
  * As dos módulos criados no MAK Studio não passam por aqui: nascem por pessoa, já sem o que ela não vê, e no lugar de `exige`
- * trazem `exportavel` (D-PROD-773) e `periodo_livre`: aceitam ficar sem período.
+ * trazem `exportavel` (D-PROD-773) e `periodo_livre`: aceitam ficar sem período. Trazem
+ * também o nome do `registro` e os `fatos` deles (D-PROD-798).
  *
  * `adiante`: a data costuma estar no futuro (vencimento, prazo), então "este mês" vale até o último dia dele.
  * `opcoes_da_pessoa`: as opções são o que a pessoa escreveu, e não código com nome para mostrar.
@@ -48,12 +53,13 @@ const PROIBIDOS = /(^|_)(cpf|cnpj|rg|senha|token|telefone|email|endereco|data_na
  *   id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, unidade_de?: string, opcoes?: readonly string[], cadastro?: string,
  *   caminho?: string, senao?: string, busca?: { modelo: string, por: string, caminho: string }, conta?: any,
  *   converte?: { valores: Record<string, string>, outros: string }, exige?: Exigencia[], descricao?: string, adiante?: boolean, opcoes_da_pessoa?: boolean,
+ *   ler?: (valor: any) => any, liga?: { por: string, fonte: any, campo: string }, interno?: boolean, alvo?: string, rotulo?: string, ligado?: boolean,
  * }} CampoDaFonte
- * @typedef {{ tx: any, clienteId: string, empresaId: string, periodo: (import('../../../../compartilhado/plataforma/periodos.js').Periodo & { campo?: string })|null, recorte: Record<string, string>, hoje: string, limite: number }} PedidoDeLeitura
+ * @typedef {{ tx: any, clienteId: string, empresaId: string, periodo: (import('../../../../compartilhado/plataforma/periodos.js').Periodo & { campo?: string })|null, recorte: Record<string, string>, hoje: string, limite: number, registros?: string[]|null }} PedidoDeLeitura
  * @typedef {{
  *   id: string, modulo: string, nome: string, descricao: string, versao: number, natureza: string, modelo?: string,
  *   ler?: (pedido: PedidoDeLeitura) => Promise<Array<Record<string, any>>>, chave?: string[],
- *   exige: Exigencia[], exportavel?: boolean, filtro_base?: Record<string, any>, data?: string, periodo_livre?: boolean, campos: CampoDaFonte[],
+ *   exige: Exigencia[], exportavel?: boolean, filtro_base?: Record<string, any>, data?: string, periodo_livre?: boolean, por_registro?: boolean, registro?: string, fatos?: any[], campos: CampoDaFonte[],
  * }} Fonte
  * @typedef {Map<string, { fields: ReadonlyArray<any> }>} Modelos  metadados do banco, por nome do modelo
  * @typedef {{ telas: Record<string, any>, acoes: readonly string[], modelos: Modelos, cadastros: readonly string[] }} Referencias

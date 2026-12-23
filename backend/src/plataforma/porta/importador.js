@@ -9,12 +9,15 @@ import { formatoDaRota } from '../../modules/assistente/assistenteEnsaio.js';
 import { cnpjValido, cpfValido } from '../../modules/fornecedores/fornecedorDominio.js';
 import { montarDestinos } from '../importador/contratoDestino.js';
 import { agoraDoServidor, diaNoFuso, normalizarFusoIana } from '../../modules/rebanhoLedger/rebanhoLedgerTempo.js';
+import { temTabelasDoStudio } from './acessoStudio.js';
 import { diaDaEmpresa } from './acesso.js';
+import { agoraIso, destinosCriados, moduloDoDestino } from './destinos/criados.js';
 import { DESTINOS } from './destinos/index.js';
 import { campoDoRecibo, corpoDaResposta, executarPedido, montarPedido } from './executorDeOperacoes.js';
 import { emOrdem } from './gravacao.js';
 import { importacoesNoBanco } from './importacoesNoBanco.js';
 import { PROPONIVEIS } from './propostas.js';
+import { studioLigadoPara } from './studioLigado.js';
 import { abrirZip } from './zipSeguro.js';
 
 const DOCUMENTOS = Object.freeze([{ id: 'cpf', digitos: 11, valido: cpfValido }, { id: 'cnpj', digitos: 14, valido: cnpjValido }]);
@@ -32,17 +35,28 @@ const emPalavras = (e) => {
 /** O corpo como a rota recebe, com o recibo que a linha guarda desde que foi lida. @param {any} op @param {{ corpo: any, recibo: string, empresaId: string }} p */
 const pedidoDaLinha = (op, { corpo, recibo, empresaId }) => {
   const { url, pedido } = montarPedido(op, { corpo, empresaId, origem: 'importacao' });
-  return { url, pedido: { ...pedido, [campoDoRecibo(op)]: recibo } };
+  return { url, pedido: { ...pedido, [campoDoRecibo(op)]: recibo, ...(op.recibo_no_registro ? { [op.recibo_no_registro]: recibo } : {}) } };
 };
 
 /** @type {ReadonlyMap<string, import('../importador/contratoDestino.js').Destino>|null} */
 let destinos = null;
 
 export const portaDoImportador = Object.freeze({
-  /** Os destinos que existem, conferidos no primeiro uso. */
+  /** Os destinos do sistema, conferidos no primeiro uso. */
   destinos: () => { destinos ??= montarDestinos(/** @type {any} */ (DESTINOS), OPERACOES); return destinos; },
+  /**
+   * Os que ESTA pessoa pode importar nesta fazenda, já com os campos criados no MAK Studio e com os módulos criados. `id`: só este.
+   * @param {any} contexto @param {{ usuarioId: string, podeFazer: (op: any) => boolean }} pessoa @param {string} empresaId @param {string|null} [id]
+   * @returns {Promise<import('../importador/contratoDestino.js').Destino[]>}
+   */
+  destinosDe: async (contexto, pessoa, empresaId, id = null) => {
+    const doSistema = [...portaDoImportador.destinos().values()].filter((d) => (!id || d.id === id) && pessoa.podeFazer(OPERACOES.get(d.operacao)));
+    const db = getPrismaClient();
+    if (!studioLigadoPara(pessoa.usuarioId) || !(await temTabelasDoStudio(db))) return doSistema;
+    return doSistema.length || !id || moduloDoDestino(id) ? destinosCriados(db, contexto, empresaId, { id, doSistema }) : [];
+  },
   /** @param {import('../importador/contratoDestino.js').Destino} d */
-  operacao: (d) => OPERACOES.get(d.operacao),
+  operacao: (d) => d.op ?? OPERACOES.get(d.operacao),
   abrirZip,
   /** Do base64 aos bytes; `null` se não for base64. @param {string} base64 @returns {Uint8Array|null} */
   bytes: (base64) => { const b = Buffer.from(base64, 'base64'); return b.toString('base64').replace(/=+$/, '') === base64.replace(/=+$/, '') ? b : null; },
@@ -60,12 +74,15 @@ export const portaDoImportador = Object.freeze({
     const db = getPrismaClient();
     await d.preparar?.(contexto);
     const empresa = await db.empresa.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: empresaId } }, select: { id: true, fuso_horario: true, perfilFinanceiro: { select: { moeda: true } } } });
+    const fuso = normalizarFusoIana(empresa?.fuso_horario);
     return {
       listas: await d.listas(db, { clienteId, empresaId }), documentos: DOCUMENTOS, moeda: empresa?.perfilFinanceiro?.moeda ?? 'BRL',
+      // Para os campos criados: o instante, o fuso e o dia, que sem fuso é o do servidor, como na gravação deles.
+      agora: agoraIso(), fuso: fuso ?? 'UTC', dia: diaNoFuso(agoraDoServidor(), fuso ?? 'UTC'),
       // Só quem confere data precisa do fuso da fazenda; sem ele, os outros cadastros seguem.
       get hoje() { return diaDaEmpresa(/** @type {any} */ (empresa)); },
       // O limite de nascimento e compra. Sem fuso, o dia mais adiantado do mundo: serve para achar o ano errado.
-      get ultimo_dia() { return normalizarFusoIana(empresa?.fuso_horario) ? diaDaEmpresa(/** @type {any} */ (empresa)) : new Date(agoraDoServidor().getTime() + 14 * 3_600_000).toISOString().slice(0, 10); },
+      get ultimo_dia() { return fuso ? diaDaEmpresa(/** @type {any} */ (empresa)) : new Date(agoraDoServidor().getTime() + 14 * 3_600_000).toISOString().slice(0, 10); },
     };
   },
   /** O dia da fazenda num instante; sem fuso configurado, o do servidor. @param {{ clienteId: string }} pessoa @param {string} empresaId @param {Date} instante @returns {Promise<string>} */
@@ -78,7 +95,7 @@ export const portaDoImportador = Object.freeze({
    * @param {{ clienteId: string }} pessoa @param {string} empresaId @param {import('../importador/contratoDestino.js').Destino} d @param {ReadonlySet<string>} [desta]
    */
   existentes: async ({ clienteId }, empresaId, d, desta = new Set()) => {
-    const m = await d.existentes(getPrismaClient(), { clienteId, empresaId });
+    const m = await d.existentes(getPrismaClient(), { clienteId, empresaId }, desta);
     if (desta.size) for (const [k, l] of m) { const fora = l.filter((x) => !desta.has(x.id)); if (fora.length) m.set(k, fora); else m.delete(k); }
     return m;
   },
@@ -106,16 +123,19 @@ export const portaDoImportador = Object.freeze({
 
   /**
    * Roda a gravação de verdade desta linha, com a sessão da pessoa, e desfaz. `null`: o ensaio em si não rodou.
-   * @param {any} op @param {{ corpo: any, recibo: string, empresaId: string }} linha @param {import('./executorDeOperacoes.js').EscreverRota} escreverRota
+   * @param {import('../importador/contratoDestino.js').Destino} d @param {{ corpo: any, recibo: string, empresaId: string }} linha @param {import('./executorDeOperacoes.js').EscreverRota} escreverRota
    * @returns {Promise<{ status: number, mensagem: string|null, campo: string|null }|null>}
    */
-  ensaiar: async (op, linha, escreverRota) => {
+  ensaiar: async (d, linha, escreverRota) => {
+    const op = portaDoImportador.operacao(d);
     const { url, pedido } = pedidoDaLinha(op, linha);
     try {
       const r = await emEnsaioDesfeito(() => escreverRota(op.rota.metodo, url, pedido), ENSAIO);
       if (r.statusCode >= 500) return null;
       const c = r.statusCode >= 400 ? corpoDaResposta(r) : null;
-      return { status: r.statusCode, mensagem: c ? String(c.message ?? 'o cadastro recusou esta linha').replace(/; nada foi gravado$/, '') : null, campo: c?.details?.field ?? null };
+      // Campo criado: a recusa diz qual em `erros`, e não no campo do cadastro.
+      const criado = c?.details?.erros?.[0]?.campo;
+      return { status: r.statusCode, mensagem: c ? String(c.message ?? 'o cadastro recusou esta linha').replace(/; nada foi gravado$/, '') : null, campo: criado ? d.campoDaRota?.(criado) ?? criado : c?.details?.field ?? null };
     } catch {
       return null;
     }

@@ -21,7 +21,9 @@ import { comRecusa, criarImportador } from './importador/importador.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
 const RECIBO = { type: 'string', minLength: 8, maxLength: 128, pattern: '^[A-Za-z0-9_.:-]+$' };
-const CAMPO = { type: 'string', maxLength: 40, pattern: '^[a-z][a-z0-9_-]+$' };
+const DESTINO = { type: 'string', maxLength: 40, pattern: '^[a-z][a-z0-9_-]+$' };
+/** O código de um campo criado no MAK Studio é maior do que o dos campos do sistema. */
+const CAMPO = { ...DESTINO, maxLength: 60 };
 const IMPRESSAO = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9]+$' };
 const ABA = { type: 'integer', minimum: 0, maximum: LIMITES.abas - 1 };
 const LINHA = { type: 'integer', minimum: 1, maximum: 1_048_576 };
@@ -45,26 +47,30 @@ export const registrarRotasDoImportador = async (app, porta) => {
     return { pessoa, empresaId: await porta.empresa(pessoa, empresaPedida) };
   };
 
-  app.get('/plataforma/importacoes/destinos', { ...comSessao, schema: { querystring: FAZENDA } }, async (request) => importador.destinos((await entrar(request, /** @type {any} */ (request.query).empresa_id)).pessoa));
+  app.get('/plataforma/importacoes/destinos', { ...comSessao, schema: { querystring: FAZENDA } }, async (request) => {
+    const { pessoa, empresaId } = await entrar(request, /** @type {any} */ (request.query).empresa_id);
+    return importador.destinos(request.contexto, pessoa, empresaId);
+  });
 
   app.post('/plataforma/importacoes', {
     ...comSessao, bodyLimit: CORPO_DO_ARQUIVO,
-    schema: { body: objeto({ empresa_id: ID, operation_id: RECIBO, destino: CAMPO, nome: { type: 'string', minLength: 1, maxLength: 255 }, conteudo: { type: 'string', minLength: 4, maxLength: EM_BASE64 }, separador: { type: 'string', enum: [...SEPARADORES] } }, ['empresa_id', 'operation_id', 'destino', 'nome', 'conteudo']) },
+    schema: { body: objeto({ empresa_id: ID, operation_id: RECIBO, destino: DESTINO, nome: { type: 'string', minLength: 1, maxLength: 255 }, conteudo: { type: 'string', minLength: 4, maxLength: EM_BASE64 }, separador: { type: 'string', enum: [...SEPARADORES] } }, ['empresa_id', 'operation_id', 'destino', 'nome', 'conteudo']) },
   }, async (request, reply) => {
     const { empresa_id: empresa, ...p } = /** @type {any} */ (request.body);
     const { pessoa, empresaId } = await entrar(request, empresa);
     return reply.status(201).send(await comRecusa(porta, () => importador.ler(request.contexto, pessoa, empresaId, p)));
   });
 
-  app.get('/plataforma/importacoes', { ...comSessao, schema: { querystring: objeto({ empresa_id: ID, destino: CAMPO, limite: { type: 'integer', minimum: 1, maximum: 100 }, antes: ID }, ['empresa_id']) } }, async (request) => {
+  app.get('/plataforma/importacoes', { ...comSessao, schema: { querystring: objeto({ empresa_id: ID, destino: DESTINO, limite: { type: 'integer', minimum: 1, maximum: 100 }, antes: ID }, ['empresa_id']) } }, async (request) => {
     const { empresa_id: empresa, ...o } = /** @type {any} */ (request.query);
     const { pessoa, empresaId } = await entrar(request, empresa);
-    return importador.historico(pessoa, empresaId, o);
+    return importador.historico(request.contexto, pessoa, empresaId, o);
   });
 
-  app.get('/plataforma/importacoes/modelos', { ...comSessao, schema: { querystring: objeto({ empresa_id: ID, destino: CAMPO }, ['empresa_id']) } }, async (request) => {
+  app.get('/plataforma/importacoes/modelos', { ...comSessao, schema: { querystring: objeto({ empresa_id: ID, destino: DESTINO }, ['empresa_id']) } }, async (request) => {
     const q = /** @type {any} */ (request.query);
-    return importador.modelos.listar((await entrar(request, q.empresa_id)).pessoa, q.destino);
+    const { pessoa, empresaId } = await entrar(request, q.empresa_id);
+    return importador.modelos.listar(request.contexto, pessoa, empresaId, q.destino);
   });
   app.post('/plataforma/importacoes/modelos', { ...comSessao, schema: { body: objeto({ empresa_id: ID, importacao_id: ID, nome: { type: 'string', minLength: 1, maxLength: 80, pattern: '\\S' } }) } }, async (request) => {
     const { empresa_id: empresa, ...p } = /** @type {any} */ (request.body);
@@ -72,13 +78,14 @@ export const registrarRotasDoImportador = async (app, porta) => {
     return importador.modelos.salvar(request.contexto, pessoa, empresaId, p);
   });
   app.delete('/plataforma/importacoes/modelos/:id', { ...comSessao, schema: { params: COM_ID, querystring: FAZENDA } }, async (request) => {
-    const { pessoa } = await entrar(request, /** @type {any} */ (request.query).empresa_id);
-    return importador.modelos.excluir(request.contexto, pessoa, /** @type {any} */ (request.params).id);
+    const { pessoa, empresaId } = await entrar(request, /** @type {any} */ (request.query).empresa_id);
+    return importador.modelos.excluir(request.contexto, pessoa, empresaId, /** @type {any} */ (request.params).id);
   });
 
   app.get('/plataforma/importacoes/:id', { ...comSessao, schema: { params: COM_ID, querystring: FAZENDA } }, async (request) => {
     const { pessoa, empresaId } = await entrar(request, /** @type {any} */ (request.query).empresa_id);
-    return { importacao: await importador.publica((await importador.abrir(pessoa, empresaId, /** @type {any} */ (request.params).id)).i) };
+    const { i, d } = await importador.abrir(request.contexto, pessoa, empresaId, /** @type {any} */ (request.params).id);
+    return { importacao: await importador.publica(i, d) };
   });
   app.get('/plataforma/importacoes/:id/sugestao', { ...comSessao, schema: { params: COM_ID, querystring: objeto({ empresa_id: ID, aba: ABA, cabecalho: LINHA }, ['empresa_id']) } }, async (request) => {
     const { empresa_id: empresa, ...o } = /** @type {any} */ (request.query);
@@ -104,7 +111,7 @@ export const registrarRotasDoImportador = async (app, porta) => {
   app.post('/plataforma/importacoes/:id/simular', { ...comSessao, schema: { params: COM_ID, body: FAZENDA } }, async (request) => {
     const { pessoa, empresaId } = await entrar(request, /** @type {any} */ (request.body).empresa_id);
     const id = /** @type {any} */ (request.params).id;
-    const { d } = await importador.abrir(pessoa, empresaId, id);
+    const { d } = await importador.abrir(request.contexto, pessoa, empresaId, id);
     const validar = porta.importador.validadorDaRota(request, porta.importador.operacao(d), empresaId);
     return importador.simular(request.contexto, pessoa, empresaId, id, { validar, escreverRota: porta.escreverRotaDe(request) });
   });
@@ -122,6 +129,6 @@ export const registrarRotasDoImportador = async (app, porta) => {
   app.get('/plataforma/importacoes/:id/linhas', { ...comSessao, schema: { params: COM_ID, querystring: objeto({ empresa_id: ID, situacao: { type: 'string', enum: ['PRONTA', 'DUPLICADA', 'ERRO', 'PULADA', 'GRAVADA', 'RECUSADA', 'FORA'] }, depois: { type: 'integer', minimum: 0, maximum: 1_048_576 }, limite: { type: 'integer', minimum: 1, maximum: 200 } }, ['empresa_id']) } }, async (request) => {
     const { empresa_id: empresa, ...o } = /** @type {any} */ (request.query);
     const { pessoa, empresaId } = await entrar(request, empresa);
-    return importador.linhas(pessoa, empresaId, /** @type {any} */ (request.params).id, o);
+    return importador.linhas(request.contexto, pessoa, empresaId, /** @type {any} */ (request.params).id, o);
   });
 };

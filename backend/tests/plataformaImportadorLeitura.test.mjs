@@ -169,7 +169,7 @@ describe('texto feito para gastar tempo ou memória', () => {
     for (const p of piores) {
       const { linhas } = depressa(() => csv(`Produto;${p}\n${`${p};KG\n`.repeat(500)}`).abas[0]);
       depressa(() => { for (const d of DESTINOS) sugerirCorrespondencia(lerColunas(linhas, 1, portaDoImportador.documentos), d); });
-      depressa(() => { for (const tipo of ['texto', 'codigo', 'decimal', 'dinheiro', 'data', 'booleano', 'documento', 'email', 'opcao']) for (let n = 0; n < 100; n += 1) converter({ id: 'x', nome: 'X', tipo, varios: true }, p, null, { documentos: portaDoImportador.documentos, listas: { x: listaDeNomes([]) }, moeda: 'BRL' }); });
+      depressa(() => { for (const tipo of ['texto', 'codigo', 'decimal', 'dinheiro', 'data', 'data_hora', 'hora', 'booleano', 'documento', 'email', 'opcao']) for (let n = 0; n < 100; n += 1) converter({ id: 'x', nome: 'X', tipo, varios: true }, p, null, { documentos: portaDoImportador.documentos, listas: { x: listaDeNomes([]) }, moeda: 'BRL' }); });
     }
     assert.equal(converter({ id: 'e', nome: 'E', tipo: 'email' }, 'a.b@c.com.br', null, {}).valor, 'a.b@c.com.br');
     assert.equal(numeroDaPlanilha('9'.repeat(1_000_000)), null);
@@ -294,6 +294,27 @@ describe('datas e números: a coluna decide, a dúvida vai para a pessoa', () =>
     assert.equal(converter(op, 'SAL  MINERAL', null, contexto).valor, 'SAL');
     assert.equal(converter(op, 'Igual', null, contexto).erro.codigo, 'NOME_REPETIDO');
     assert.equal(converter(op, 'Outro', null, contexto).erro.codigo, 'NAO_CADASTRADO');
+  });
+});
+
+describe('hora, e data com hora (D-PROD-796)', () => {
+  const ler = (tipo, c, formato = null) => { const r = converter({ id: 'x', nome: 'X', tipo }, c, formato, {}); return r.erro?.codigo ?? r.valor; };
+  test('a hora se escreve de vários jeitos; número solto, letra e hora que não existe não viram hora', () => {
+    assert.deepEqual(['8:30', '08:30:59', '8h', '08h05', '8:30 PM', '12:10 am', '23:59'].map((c) => ler('hora', c)), ['08:30', '08:30', '08:00', '08:05', '20:30', '00:10', '23:59']);
+    assert.deepEqual(['830', '24:00', '13:00 pm', '10:75', 'cedo', { n: '0.5' }, { d: '2026-12-20' }].map((c) => ler('hora', c)), Array(7).fill('HORA_INVALIDA'));
+    assert.equal(ler('hora', null), null);
+  });
+  test('data com hora: o dia segue a regra das datas, e sem hora fica meia-noite, com aviso', () => {
+    assert.deepEqual(['20/12/2026 08:30', '2026-12-20 8:30', { d: '2026-12-20T14:05' }, '20/12/2026 2:05 PM', '2026-12-20T08:30:00-04:00'].map((c) => ler('data_hora', c)), ['2026-12-20T08:30', '2026-12-20T08:30', '2026-12-20T14:05', '2026-12-20T14:05', '2026-12-20T12:30:00.000Z']);
+    for (const c of ['2026-12-05T08:30:00-0300', '2026-12-05 11:30:00Z', '2026-12-05 08:30-03:00', '2026-12-05T11:30:00.123456Z']) assert.equal(ler('data_hora', c), '2026-12-05T11:30:00.000Z', c);
+    assert.equal(ler('data_hora', '2026-02-30T08:00:00Z'), 'HORA_INVALIDA');
+    assert.deepEqual([ler('data_hora', '05/12/2026 08:30'), ler('data_hora', '05/12/2026 08:30', 'mda'), ler('data_hora', '20/12/2026 25:00'), ler('data_hora', 'ontem')], ['FORMATO_AMBIGUO', '2026-05-12T08:30', 'HORA_INVALIDA', 'DATA_INVALIDA']);
+    assert.deepEqual(converter({ id: 'x', nome: 'X', tipo: 'data_hora' }, { d: '2026-12-20' }, null, {}), { valor: '2026-12-20T00:00', aviso: 'sem hora na planilha: ficou 00:00' });
+  });
+  test('o nome do campo com a unidade entre parênteses casa com o título; unidade diferente é outro campo', () => {
+    const destino = { id: 'd', nome: 'D', campos: [{ id: 'brl', nome: 'Valor (R$)', tipo: 'decimal' }, { id: 'usd', nome: 'Valor (US$)', tipo: 'decimal' }, { id: 'q', nome: 'Quantidade (m³)', tipo: 'decimal' }] };
+    const colunas = lerColunas([{ numero: 1, celulas: ['Valor (US$)', 'Valor (R$)', 'Quantidade'] }, { numero: 2, celulas: ['1', '2', '3'] }], 1);
+    assert.deepEqual(sugerirCorrespondencia(colunas, destino).map((s) => s.campo), ['usd', 'brl', 'q']);
   });
 });
 
@@ -489,8 +510,8 @@ describe('planilhas de verdade da fazenda (D-PROD-777)', () => {
 });
 
 describe('destinos e resposta da rota', () => {
-  test('três destinos disponíveis; os preparados são só contrato', () => {
-    assert.deepEqual([...portaDoImportador.destinos().keys()], ['produtos', 'parceiros', 'maquinas']);
+  test('cinco destinos disponíveis; os preparados são só contrato', () => {
+    assert.deepEqual([...portaDoImportador.destinos().keys()], ['produtos', 'parceiros', 'maquinas', 'setores', 'depositos']);
     for (const p of DESTINOS_PREPARADOS) assert.ok(!portaDoImportador.destinos().has(p.id) && p.falta, p.id);
     for (const d of DESTINOS) for (const f of d.fora) for (const s of f.sinonimos) assert.ok(!d.campos.some((c) => [c.nome, ...(c.sinonimos ?? [])].includes(s)), `${d.id}: "${s}" está dentro e fora`);
   });

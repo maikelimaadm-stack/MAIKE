@@ -6,7 +6,7 @@
  */
 import { somarDias } from '../../../../compartilhado/plataforma/index.js';
 import { dataDoPeriodo } from '../../../../compartilhado/plataforma/leitura.js';
-import { camposDaFonteUsados, camposDaRegra, escrever, montarAvisos, oQueFalta } from '../../../../compartilhado/plataforma/automacoes/index.js';
+import { camposDaFonteUsados, camposDaRegra, escrever, montarAvisos, horasDo, oQueFalta } from '../../../../compartilhado/plataforma/automacoes/index.js';
 import { exigirQueValha, lerSituacoes } from './situacoes.js';
 
 export const DIAS_DOS_FATOS = 30;
@@ -18,7 +18,7 @@ const PASSADA_MS = 300_000;
 const EXEMPLOS = 3;
 
 /** De manhã, "hoje" ainda está quase vazio. @param {any} doc @param {any} existe */
-const cedoDemais = (doc, existe) => doc.quando.tipo === 'horario' && doc.quando.hora < 12 && doc.olhar?.periodo?.tipo === 'hoje' && Boolean(doc.olhar.fonte) && !dataDoPeriodo(existe.fontes[doc.olhar.fonte], doc.olhar.periodo)?.adiante;
+const cedoDemais = (doc, existe) => doc.quando.tipo === 'horario' && Math.max(...horasDo(doc.quando)) < 12 && doc.olhar?.periodo?.tipo === 'hoje' && Boolean(doc.olhar.fonte) && !dataDoPeriodo(existe.fontes[doc.olhar.fonte], doc.olhar.periodo)?.adiante;
 /** O primeiro aviso, escrito como a pessoa vai receber. @param {any} a */
 const comoChega = (a) => ({ titulo: a.titulo, texto: a.texto });
 
@@ -43,6 +43,7 @@ export const simularAutomacao = async ({ doc, porta, pessoa, contexto, empresaId
     let historico = null;
     let agora = null;
     const doFato = !doc.olhar || doc.olhar.so_do_fato === true;
+    if (!doc.olhar && !recentes) agora = resumo((await lerSituacoes({ doc, existe, porta, pessoa, f })).situacoes);
     if (recentes) {
       /** @type {Map<number, any[]>} */
       const passadas = new Map();
@@ -87,7 +88,7 @@ export const simularAutomacao = async ({ doc, porta, pessoa, contexto, empresaId
     return {
       agora, historico,
       avisos: [
-        ...(cedoDemais(doc, existe) ? [`às ${doc.quando.hora}h o dia mal começou: ela só veria o que já tiver sido lançado hoje. Para o dia inteiro, use o período "ontem"`] : []),
+        ...(cedoDemais(doc, existe) ? [`às ${Math.max(...horasDo(doc.quando))}h o dia mal começou: ela só veria o que já tiver sido lançado hoje. Para o dia inteiro, use o período "ontem"`] : []),
         ...(demais ? ['avisaria muitas vezes por dia: junte num aviso só ou troque por um resumo diário'] : []),
         ...(semVer.length ? [`não receberia, por não ver estes dados: ${semVer.join(', ')}`] : []),
       ],

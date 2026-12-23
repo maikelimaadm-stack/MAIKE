@@ -164,7 +164,17 @@ describe('guardados e publicados', () => {
     const abrir = (token) => chamar('POST', '/plataforma/relatorios/gerar', { empresa_id: s.e1.id, salvo: feito.id }, token);
     assert.equal((await ok(abrir())).nome, 'Julho');
     const lista = await ok(chamar('GET', `/plataforma/relatorios?empresa_id=${s.e1.id}`));
-    assert.deepEqual(lista.meus.map((m) => [m.id, m.abre]), [[feito.id, true]]);
+    assert.deepEqual(lista.meus.map((m) => [m.id, m.abre, m.painel]), [[feito.id, true, null]]);
+    // D-PROD-800: a lista já diz o que vai no painel, por que campo separa e se é uma linha do tempo.
+    const noPainel = async (grupos) => {
+      const d = { ...TITULOS, nome: 'Painel', painel: true, grupos, subtotais: false, ordenar: [], colunas: [{ id: 'quantos', conta: 'contagem' }] };
+      const g = await ok(meus(d), 201);
+      const { meus: agora } = await ok(chamar('GET', `/plataforma/relatorios?empresa_id=${s.e1.id}`));
+      assert.equal((await chamar('DELETE', `/plataforma/relatorios/meus/${g.id}`)).status, 204);
+      return agora.find((m) => m.id === g.id).painel;
+    };
+    assert.deepEqual([await noPainel([{ campo: 'parceiro' }]), await noPainel([{ campo: 'vencimento', por: 'mes' }]), await noPainel([])], [{ grupo: 'parceiro', por_tempo: false }, { grupo: 'vencimento', por_tempo: true }, { grupo: null, por_tempo: false }]);
+    await recusa(meus({ ...TITULOS, nome: 'Torto', painel: 'sim' }), 400, 'relatorio_invalido');
     assert.deepEqual((await ok(chamar('GET', `/plataforma/relatorios?empresa_id=${s.e1.id}`, null, colega.token))).meus, []);
     await recusa(abrir(colega.token), 404, 'relatorio_nao_encontrado');
     await recusa(chamar('PUT', `/plataforma/relatorios/meus/${feito.id}`, { documento: TITULOS }, colega.token), 404, 'relatorio_nao_encontrado');
@@ -174,7 +184,7 @@ describe('guardados e publicados', () => {
     assert.equal((await meus({ ...TITULOS, nome: 'Julho' }, colega.token)).status, 201, 'o nome é por pessoa');
     assert.equal((await ok(chamar('PUT', `/plataforma/relatorios/meus/${feito.id}`, { documento: { ...LISTA, nome: 'Agosto' } }))).nome, 'Agosto');
     assert.equal((await chamar('DELETE', `/plataforma/relatorios/meus/${feito.id}`)).status, 204);
-    const [apagado] = await prisma().auditLog.findMany({ where: { cliente_id: s.c, acao: 'relatorio.excluir' } });
+    const [apagado] = await prisma().auditLog.findMany({ where: { cliente_id: s.c, acao: 'relatorio.excluir', entidade_id: feito.id } });
     assert.equal(apagado.dados_anteriores.documento.nome, 'Agosto', 'o que saiu fica no histórico');
   });
 

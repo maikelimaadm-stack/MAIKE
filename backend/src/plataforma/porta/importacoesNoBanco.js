@@ -40,12 +40,12 @@ export const importacoesNoBanco = Object.freeze({
 
   /** @param {{ clienteId: string }} pessoa @param {string} id @returns {Promise<any>} */
   abrir: (pessoa, id) => getPrismaClient().importacao.findUnique({ where: { cliente_id_id: { cliente_id: pessoa.clienteId, id } } }),
-  /** @param {{ clienteId: string }} pessoa @param {string} empresaId @param {{ destinos: string[], limite: number, antes?: string|null }} o @returns {Promise<any[]>} */
-  listar: async (pessoa, empresaId, { destinos, limite, antes = null }) => {
+  /** @param {{ clienteId: string, usuarioId: string }} pessoa @param {string} empresaId @param {{ destinos: string[], so_minhas?: string[], limite: number, antes?: string|null }} o `so_minhas`: destes, só as que a própria pessoa enviou @returns {Promise<any[]>} */
+  listar: async (pessoa, empresaId, { destinos, so_minhas = [], limite, antes = null }) => {
     const db = getPrismaClient();
     const de = antes ? await db.importacao.findUnique({ where: { cliente_id_id: { cliente_id: pessoa.clienteId, id: antes } }, select: { id: true, createdAt: true } }) : null;
     return db.importacao.findMany({
-      where: { cliente_id: pessoa.clienteId, empresa_id: empresaId, destino: { in: destinos }, ...(de ? { OR: [{ createdAt: { lt: de.createdAt } }, { createdAt: de.createdAt, id: { lt: de.id } }] } : {}) },
+      where: { cliente_id: pessoa.clienteId, empresa_id: empresaId, destino: { in: destinos }, NOT: { destino: { in: so_minhas }, criado_por: { not: pessoa.usuarioId } }, ...(de ? { OR: [{ createdAt: { lt: de.createdAt } }, { createdAt: de.createdAt, id: { lt: de.id } }] } : {}) },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: limite,
     });
   },

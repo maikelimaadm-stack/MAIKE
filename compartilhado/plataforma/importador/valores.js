@@ -11,7 +11,7 @@ import { ERROS_DE_CELULA, chaveDoTexto, cortar, textoDaCelula } from './celulas.
 /** @typedef {import('./celulas.js').Celula} Celula */
 /** Um documento de pessoa ou empresa que o destino conhece. @typedef {{ id: string, digitos: number, valido: (v: string) => boolean }} Documento */
 
-export const TIPOS_DE_CAMPO = Object.freeze(['texto', 'codigo', 'inteiro', 'decimal', 'dinheiro', 'data', 'booleano', 'documento', 'email', 'opcao']);
+export const TIPOS_DE_CAMPO = Object.freeze(['texto', 'codigo', 'inteiro', 'decimal', 'dinheiro', 'data', 'data_hora', 'hora', 'booleano', 'documento', 'email', 'opcao']);
 export const FORMATOS_DE_DATA = Object.freeze(['dma', 'mda']);
 export const FORMATOS_DE_NUMERO = Object.freeze(['virgula', 'ponto']);
 
@@ -148,6 +148,21 @@ export const formatoDaColuna = (celulas, pista) => {
   return { situacao: duvidas ? 'ambiguo' : 'tanto_faz', formato: null, lidos, exemplo };
 };
 
+// ── Hora ──
+
+/** "8:30", "08h30", "8h", "8:30 PM" → "08:30"; `null` se não for hora. @param {string} t */
+const lerHora = (t) => {
+  const m = /^(\d{1,2})(?:(?::|h)(\d{2}))?(?::\d{2}(?:\.\d+)?)?\s*(h|hs|horas|[ap]\.?m\.?)?$/i.exec(t.trim());
+  if (!m || !(m[2] || m[3])) return null;
+  const metade = /^[ap]/i.test(m[3] ?? '') ? /** @type {string} */ (m[3])[0].toLowerCase() : null;
+  const h = Number(m[1]);
+  if (metade ? h < 1 || h > 12 : h > 23) return null;
+  const hora = metade ? (h % 12) + (metade === 'p' ? 12 : 0) : h;
+  return Number(m[2] ?? 0) > 59 ? null : `${String(hora).padStart(2, '0')}:${m[2] ?? '00'}`;
+};
+/** A hora no fim de "05/12/2026 08:30"; `''` se não há nenhuma. @param {string} t */
+const horaNoFim = (t) => /[t ](\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:[ap]\.?m\.?)?)\s*$/i.exec(t)?.[1] ?? '';
+
 // ── A conversão ──
 
 const SIM = new Set(['sim', 's', 'si', 'yes', 'y', 'true', 'verdadeiro', 'v', '1', 'x', 'ativo', 'ativa', 'active', 'activo']);
@@ -241,7 +256,7 @@ const conferirDia = (campo, dia, curto, contexto) => {
 };
 
 /** Como se lê o que a pessoa digitou para todas as linhas, quando sozinho ele teria duas leituras: a escrita do sistema. */
-const ESCRITA_DO_SISTEMA = Object.freeze({ data: 'dma', inteiro: 'virgula', decimal: 'virgula', dinheiro: 'virgula' });
+const ESCRITA_DO_SISTEMA = Object.freeze({ data: 'dma', data_hora: 'dma', inteiro: 'virgula', decimal: 'virgula', dinheiro: 'virgula' });
 /**
  * O valor igual para todas as linhas. Não há coluna que prove a escrita, nem o que escolher: "05/12" é cinco de dezembro.
  * @param {CampoDoDestino} campo @param {string} texto @param {ContextoDaConversao} contexto @returns {Convertido}
@@ -273,6 +288,24 @@ export const converter = (campo, c, formato, contexto) => {
       if (!formato && l.dma && l.mda) return erro('FORMATO_AMBIGUO', 'diga se a data desta coluna começa pelo dia ou pelo mês');
       const v = formato ? l[/** @type {'dma'|'mda'} */ (formato)] : l.dma ?? l.mda;
       return v ? conferirDia(campo, v, curto, contexto) : erro('DATA_INVALIDA', 'a data não está no formato escolhido para a coluna');
+    }
+    case 'data_hora': {
+      // Já com o fuso escrito: é um instante, sem conta nenhuma a fazer.
+      const comFuso = typeof c === 'string' ? /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2})?(?:\.\d+)?\s*(?:(z)|([+-]\d{2}):?(\d{2}))$/i.exec(c.trim()) : null;
+      if (comFuso) {
+        const instante = Date.parse(`${comFuso[1]}T${comFuso[2]}${comFuso[3] ?? ':00'}${comFuso[4] ? 'Z' : `${comFuso[5]}:${comFuso[6]}`}`);
+        return Number.isNaN(instante) || !leiturasDaData(comFuso[1]) ? erro('HORA_INVALIDA', 'a data ou a hora não existe') : { valor: new Date(instante).toISOString() };
+      }
+      const doDia = converter({ ...campo, tipo: 'data' }, c, formato, contexto);
+      if (doDia.erro) return doDia;
+      const escrita = typeof c === 'object' && 'd' in c ? c.d.slice(11) : horaNoFim(texto);
+      const h = escrita ? lerHora(escrita) : '00:00';
+      if (!h) return erro('HORA_INVALIDA', 'a hora não existe');
+      return { valor: `${doDia.valor}T${h}`, ...(escrita ? {} : { aviso: 'sem hora na planilha: ficou 00:00' }) };
+    }
+    case 'hora': {
+      const h = typeof c === 'string' ? lerHora(c) : null;
+      return h ? { valor: h } : erro('HORA_INVALIDA', 'não é uma hora; escreva como 08:30');
     }
     case 'booleano': {
       if (typeof c === 'object' && 'b' in c) return { valor: c.b };

@@ -120,6 +120,9 @@ export const preencher = (v, s, o) => {
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, preencher(x, s, o)]));
 };
 
+/** O corpo inteiro, campo a campo: um campo que se chame "texto" ou "campo" não é uma marca. @param {any} corpo @param {Situacao} s @param {{ campos: readonly CampoVisto[], formatar: Formatar, hoje: string }} o */
+export const preencherCorpo = (corpo, s, o) => Object.fromEntries(Object.entries(corpo).map(([k, v]) => [k, preencher(v, s, o)]));
+
 /** O que cada ação já fez por uma situação que ainda vale. @typedef {Record<string, Record<string, string>>} Andamento  `{ situação: { ação: dia } }` */
 /**
  * O que falta uma ação fazer. Aviso com `todo_dia` lembra uma vez por dia; proposta sai uma vez só enquanto a situação durar.

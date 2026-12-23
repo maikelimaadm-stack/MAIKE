@@ -17282,3 +17282,76 @@ Sem migração.
 - **Montar:** uma gravação por vez, na ordem dos pedidos (`useFilaDeGravacao`); o que mudou enquanto gravava parte do que ficou no servidor. Criação sem resposta é repetida igual, com o mesmo código, e o resto vai como mudança: não nasce um segundo módulo. Descartar um módulo que nascia não derruba a tela.
 - **Fila:** o que espera atrás de um envio recusado aparece como "precisa de atenção", com o motivo. O formulário volta com o que foi digitado, e a correção leva junto as mudanças que esperavam, que saem da fila só depois de ela gravar (`alterarNaFila` com `juntando`; quem não foi citado continua impedindo, como antes).
 - **Prova:** `makStudioErros.test.mjs`, `makStudioErrosNaMontagemD776.test.jsx`, `makStudioErrosNaFilaD776.test.jsx`.
+
+## D-PROD-796 — Importar planilha para o que foi criado no MAK Studio
+
+**Data:** 2026-12-23 · **Tipo:** servidor e tela, sem migração · **Base:** D-PROD-739, D-PROD-748, D-PROD-769, D-PROD-777
+
+- **Contexto:** Maike pediu o Studio completo. A importação só conhecia os campos de fábrica de três cadastros. Relatório das quatro abas: [`MAIKE-STUDIO-COMPLETO-ABAS-D796-REPORT.md`](./MAIKE-STUDIO-COMPLETO-ABAS-D796-REPORT.md).
+- **Decisão:** cada módulo criado e publicado vira um destino, com a ação "importar" dele, e os campos criados entram nos cinco cadastros (setores e depósitos passam a ser destinos). Quem grava é o serviço dos registros, com a mesma conferência de um lançamento feito à mão.
+- **Vínculo:** a planilha traz o nome ou o código; o importador acha o cadastro, e o que não acha ou acha em dobro fica reprovado na linha, nunca escolhido por conta própria.
+- **O que falta e o que sobra:** a data obrigatória com valor inicial "hoje" tem de vir na planilha, porque a de quem importa seria errada; a que não é obrigatória entra com aviso. O valor de um campo que não vale para a linha fica de fora, com aviso. A repetição se confere pelo que fica gravado, sem contar o campo que a planilha não trouxe.
+- **Quem abre a planilha:** se o módulo tem campo que a pessoa não vê, ela só abre a importação que ela mesma enviou, porque as células trazem tudo.
+- **R10:** o destino, a fazenda e o que ela vê vêm da sessão. **Reversão:** reverter o commit. O que foi importado são registros comuns.
+- **Testes:** `plataformaImportadorStudio`.
+
+## D-PROD-797 — Relatórios com os campos criados e com o que um módulo aponta
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-732, D-PROD-748, D-PROD-773
+
+- **Decisão:** o campo criado num cadastro vira coluna da lista dele e de toda lista que cita esse cadastro (o relatório de saídas mostra o campo criado no produto). O módulo que aponta para outro módulo ou cadastro ganha as colunas de lá, um passo só.
+- **Decisão, `ligado`:** o que vem de outro registro se repete de linha em linha: começa pela média, nunca pela soma.
+- **Permissão:** a coluna só existe para quem vê os dois lados; exportar pede exportar nos dois.
+- **Listas novas:** `cadastros.setores` e `cadastros.depositos`. **Testes:** `plataformaRelatoriosStudio`, `plataformaDados`.
+
+## D-PROD-798 — Automação quando um registro de um módulo criado nasce, muda, confirma, cancela ou muda de escolha
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-736, D-PROD-744, D-PROD-773
+
+- **Decisão:** os fatos saem da trilha que cada mudança de registro já grava, no mesmo cursor dos fatos do sistema: nada se perde nem se repete, e nenhuma tabela nova. O tipo diz o módulo e o passo (`studio.<id>.confirmado`, `studio.<id>.mudou.<campo>`).
+- **Permissão:** só os fatos de módulo que a pessoa vê hoje, e só os campos que ela vê. **Testes:** `plataformaAutomacoesStudio`.
+
+## D-PROD-799 — O gráfico do relatório
+
+**Data:** 2026-12-23 · **Tipo:** servidor e tela, sem migração · **Base:** D-PROD-732, D-PROD-738
+
+- **Decisão:** o gráfico não tem conta própria: cada ponto é o valor de uma linha da tabela que está embaixo, e os dois nunca discordam. Chave opcional `grafico: { tipo, colunas }`; relatório antigo abre igual.
+- **Regras:** um eixo só, por isso só colunas da mesma medida dividem um gráfico; até seis cores, e o resto vira "Outros"; pizza só do que se soma; mês sem registro vale zero na soma e fica sem valor no resto. O mês que "só as primeiras linhas" cortou, a moeda misturada, o acumulado e o preço médio nunca viram zero, nem se somam em "Outros". Com unidade ou moeda misturada, diz o motivo no lugar do desenho.
+- **Desenho próprio em SVG**, sem pacote novo. As cores passaram no conferidor de contraste e de daltonismo, no claro e no escuro.
+- **Testes:** `plataformaRelatoriosGrafico`, `makRelatoriosGraficoD799`.
+
+## D-PROD-800 — O painel de cada módulo criado e de cada lista de dados
+
+**Data:** 2026-12-23 · **Tipo:** tela, com um campo novo na resposta da lista · **Base:** D-PROD-799
+
+- **Decisão:** o painel já nasce pronto, pelos campos que o módulo tem: quantos, as somas, por mês e por cada escolha. A pessoa ajusta um cartão, ou marca "Mostrar no painel" num relatório dela, e ele toma o lugar do pronto que separa pelo mesmo campo. Cada cartão é um relatório comum, com a permissão de quem abre.
+- **Decisão, sem definição nova:** um painel é um conjunto de relatórios marcados (`painel: true`); nada novo para publicar, versionar ou dar permissão.
+- **Testes:** `makRelatoriosPainelD800`.
+
+## D-PROD-801 — Condições completas na automação e no relatório
+
+**Data:** 2026-12-23 · **Tipo:** tela · **Base:** D-PROD-737, D-PROD-738
+
+- **Decisão:** a tela passa a montar o que o motor já aceitava: "entre", "começa com", vazio em qualquer tipo, um campo comparado com outro da mesma medida, e condições juntas (uma camada). O que passar disso continua vindo da conversa e aparece escrito.
+- **Testes:** `makCondicoesD801`.
+
+## D-PROD-802 — A automação completa pela tela
+
+**Data:** 2026-12-23 · **Tipo:** servidor (horário) e tela, sem migração · **Base:** D-PROD-736, D-PROD-737
+
+- **Decisão, horário:** até seis horas por dia (`mais_horas`) e dias do mês no lugar dos da semana (`dias_do_mes`); o dia que o mês não tem vale no último. "Todo dia" continua sendo uma vez por dia para cada caso.
+- **Decisão, juntar e somar:** um caso para cada grupo, com até cinco contas; a unidade entra junto, porque litro não se soma com quilo. As listas que só se leem somadas passam a aparecer.
+- **Decisão, várias ações:** até cinco, avisos e lançamentos prontos na mesma automação.
+- **Testes:** `plataformaAutomacoes`, `plataformaAutomacoesMotor`, `makAutomacoesCompletasD802`.
+
+## D-PROD-803 — A automação deixa pronto um registro em outro módulo criado, e roda só pelo horário
+
+**Data:** 2026-12-23 · **Tipo:** servidor e tela, sem migração · **Base:** D-PROD-736, D-PROD-741, D-PROD-798
+
+- **Decisão:** cada módulo criado em que a pessoa pode lançar vira uma opção de "Deixar pronto" (`studio.<módulo>.criar`), com os campos que ela preenche. Cada campo recebe um valor fixo, um campo do que a automação olha, um texto com campos dentro, ou o dia. O que os dados já respondem (o mesmo cadastro, o mesmo nome, o próprio registro) vem ligado.
+- **Nada se grava sozinho:** continua sendo uma proposta. Uma pessoa confere pelos nomes e confirma, e quem grava é o comando de sempre dos registros, com a sessão dela e a conferência inteira do módulo.
+- **Quem decide:** só quem lança naquele módulo, vê os dados de origem e preenche todos os campos que vieram prontos. Para os outros, a proposta não existe.
+- **O que não serve é dito antes de publicar:** campo de outro tipo ou de outra unidade, opção que saiu de uso, obrigatório vazio, e o módulo que pede foto ou lista de itens (só se preenche na tela).
+- **Só o horário:** a automação com hora marcada não precisa mais olhar dados. É o lembrete, ou o registro de toda segunda. Na mesma hora, o que já espera não se repete.
+- **R10:** o módulo, a fazenda e a permissão vêm da sessão de quem publicou e, na confirmação, de quem confirma. **Reversão:** reverter o commit; as propostas pendentes vencem sozinhas em sete dias.
+- **Testes:** `plataformaAutomacoesStudio`, `makLancamentoNoModuloD803`.

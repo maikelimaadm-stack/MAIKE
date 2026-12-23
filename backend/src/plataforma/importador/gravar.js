@@ -56,11 +56,11 @@ export const criarGravacao = (porta, importador) => {
    * @param {{ simulacao: string, limite?: number, escreverRota: any, agora?: () => number }} p
    */
   return async (contexto, pessoa, empresaId, id, { simulacao, limite = LINHAS_POR_CHAMADA, escreverRota, agora = Date.now }) => {
-    const { i, d } = await importador.abrir(pessoa, empresaId, id);
+    const { i, d } = await importador.abrir(contexto, pessoa, empresaId, id);
     importador.exigirNoPrazo(i);
     if (['LIDA', 'MAPEADA'].includes(i.situacao)) throw recusa('FALTA_SIMULAR', 'confira a planilha antes de gravar', null, conflito);
     // Repetir depois do fim (a última resposta se perdeu) só conta o que houve.
-    if (i.situacao === 'CONCLUIDA' && i.simulacao_digest === simulacao) return { gravadas: 0, recusadas: 0, repetidas: 0, terminou: true, parou: null, esperar_s: null, importacao: await importador.publica(i) };
+    if (i.situacao === 'CONCLUIDA' && i.simulacao_digest === simulacao) return { gravadas: 0, recusadas: 0, repetidas: 0, terminou: true, parou: null, esperar_s: null, importacao: await importador.publica(i, d) };
     if (i.situacao === 'SIMULADA' && !i.simulacao?.por_situacao?.PRONTA) throw recusa('NADA_PARA_GRAVAR', 'nenhuma linha está pronta para gravar; veja os motivos e corrija a planilha', null, conflito);
     if (i.situacao === 'SIMULADA' && i.simulacao_digest === simulacao) {
       if (Date.now() - i.simulada_em.getTime() > SIMULACAO_VALE_MS) throw recusa('SIMULACAO_VENCIDA', 'esta conferência tem mais de um dia; confira de novo antes de gravar', null, conflito);
@@ -111,6 +111,6 @@ export const criarGravacao = (porta, importador) => {
     const depois = await base.banco.abrir(pessoa, id);
     // A última linha entrou com a cota baixa: acabou, não há o que esperar.
     if (depois.situacao === 'CONCLUIDA') { parou = null; esperar = null; }
-    return { ...feitas, terminou: depois.situacao === 'CONCLUIDA', parou, esperar_s: esperar, importacao: await importador.publica(depois) };
+    return { ...feitas, terminou: depois.situacao === 'CONCLUIDA', parou, esperar_s: esperar, importacao: await importador.publica(depois, d) };
   };
 };

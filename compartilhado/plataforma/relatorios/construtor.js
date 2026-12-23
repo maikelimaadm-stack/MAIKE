@@ -6,10 +6,12 @@ import { AGREGACOES, TIPOS_COMPARACAO, TIPOS_PERIODO, agregacoesDoTipo } from '.
 import { doMapa } from '../leitura.js';
 import { condicaoEmPalavras, criarComparar, dadosParaMontar, indicadoresParaMontar, lista, operadoresParaMontar, periodoEmPalavras } from '../palavras.js';
 import { ALTERACOES_DO_RELATORIO, OPERACOES_DO_RELATORIO, aplicarNoRelatorio } from './alteracoes.js';
+import { TIPOS_DE_GRAFICO } from './grafico.js';
 import { DERIVADAS, LIMITES_RELATORIO, PARTES_DA_DATA, TIPO_RELATORIO, TOTAIS_DA_LISTA, colunasDoRelatorio, conferirRelatorio, relatorioVazio } from './definicao.js';
 
 /** @typedef {import('./definicao.js').OQueExiste} OQueExiste */
 
+const GRAFICO = Object.freeze(/** @type {Record<string, string>} */ ({ colunas: 'colunas', barras: 'barras', linha: 'linha', pizza: 'pizza' }));
 const POR = Object.freeze(/** @type {Record<string, string>} */ ({ dia: 'por dia', mes: 'por mês', ano: 'por ano' }));
 
 /** As linhas que a pessoa lê, sem código técnico. @param {any} d @param {OQueExiste} nomes @returns {Array<{ rotulo: string, valor: string }>} */
@@ -29,6 +31,7 @@ export const resumirRelatorio = (d, nomes) => {
     { rotulo: 'Colunas', valor: lista(colunas.filter((c) => !c.grupo).map((c) => c.nome)) || 'nenhuma ainda' },
     ...(d.ordenar?.length ? [{ rotulo: 'Ordem', valor: lista(d.ordenar.map((/** @type {any} */ o) => `${nome(o.coluna)}, ${o.sentido === 'decresce' ? 'do maior para o menor' : 'do menor para o maior'}`)) }] : []),
     ...(d.limite ? [{ rotulo: 'Mostra', valor: `só as ${d.limite} primeiras linhas; o total é de tudo` }] : []),
+    ...(d.grafico ? [{ rotulo: 'Gráfico', valor: `${GRAFICO[d.grafico.tipo] ?? d.grafico.tipo}, de ${lista((d.grafico.colunas ?? []).map(nome))}` }] : []),
     ...(d.indicadores?.length ? [{ rotulo: 'No alto', valor: lista(d.indicadores.map((/** @type {string} */ id) => doMapa(nomes.indicadores, id)?.nome ?? id)) }] : []),
   ];
 };
@@ -40,7 +43,7 @@ export const vocabularioDoRelatorio = ({ existe }) => ({
   operadores: operadoresParaMontar(),
   contas: Object.fromEntries(['texto', 'inteiro', 'decimal', 'data'].map((t) => [t, agregacoesDoTipo(t)])),
   todas_as_contas: AGREGACOES, colunas_de_outra: DERIVADAS, totais_da_lista: TOTAIS_DA_LISTA,
-  periodos: TIPOS_PERIODO, comparacoes: TIPOS_COMPARACAO, partes_da_data: PARTES_DA_DATA, limites: LIMITES_RELATORIO,
+  periodos: TIPOS_PERIODO, comparacoes: TIPOS_COMPARACAO, partes_da_data: PARTES_DA_DATA, graficos: TIPOS_DE_GRAFICO, limites: LIMITES_RELATORIO,
 });
 
 /** @param {{ nomes: () => OQueExiste, simular?: (doc: any, contexto: any) => any }} ligacao  `nomes`: tudo que existe, só para escrever o resumo */
@@ -51,7 +54,7 @@ export const criarConstrutorDoRelatorio = ({ nomes, simular }) => Object.freeze(
 });
 
 export const compararRelatorios = criarComparar({
-  fonte: 'os dados', periodo: 'o período', comparar: 'a comparação', recorte: 'o recorte', se: 'o filtro', grupos: 'os grupos', colunas: 'as colunas', ordenar: 'a ordem', subtotais: 'os subtotais', totais: 'o total', limite: 'quantas linhas mostra', indicadores: 'os indicadores',
+  fonte: 'os dados', periodo: 'o período', comparar: 'a comparação', recorte: 'o recorte', se: 'o filtro', grupos: 'os grupos', colunas: 'as colunas', ordenar: 'a ordem', subtotais: 'os subtotais', totais: 'o total', limite: 'quantas linhas mostra', indicadores: 'os indicadores', grafico: 'o gráfico', painel: 'se aparece no painel',
 });
 
 /** O tipo para o ciclo comum das definições. */

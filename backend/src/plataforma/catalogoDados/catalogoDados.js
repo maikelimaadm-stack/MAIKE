@@ -29,7 +29,7 @@ export const montarCatalogoDeDados = (fontes, referencias) => {
 const alguma = (exige, permite) => !exige || exige.some(permite);
 
 /** As datas por onde se escolhe o período: qualquer coluna de data, ou só a da fonte quando ela mesma monta as linhas. @param {Fonte} f @returns {string[]} */
-export const datasDaFonte = (f) => f.campos.filter((c) => c.tipo === 'data' && (c.caminho || c.id === f.data || f.periodo_livre)).map((c) => c.id);
+export const datasDaFonte = (f) => f.campos.filter((c) => c.tipo === 'data' && !c.ler && !c.liga && (c.caminho || c.id === f.data || f.periodo_livre)).map((c) => c.id);
 
 /** Ids citados por uma conta. @param {any} no @returns {string[]} */
 export const citadosPor = (no) => {
@@ -40,7 +40,13 @@ export const citadosPor = (no) => {
 /** Os campos de uma fonte que a pessoa pode ver; `null` se nem a fonte ela vê. @param {Fonte} fonte @param {Permite} permite @returns {CampoDaFonte[]|null} */
 export const camposPermitidos = (fonte, permite) => {
   if (!alguma(fonte.exige, permite)) return null;
-  const vistos = new Set(fonte.campos.filter((c) => !c.conta && alguma(c.exige, permite)).map((c) => c.id));
+  const daOutra = new Map();
+  const veNaOutra = (/** @type {CampoDaFonte} */ { liga }) => {
+    if (!liga) return true;
+    if (!daOutra.has(liga.fonte)) daOutra.set(liga.fonte, new Set((camposPermitidos(liga.fonte, permite) ?? []).map((c) => c.id)));
+    return daOutra.get(liga.fonte).has(liga.campo);
+  };
+  const vistos = new Set(fonte.campos.filter((c) => !c.conta && alguma(c.exige, permite) && veNaOutra(c)).map((c) => c.id));
   return fonte.campos.filter((c) => vistos.has(c.id) || (c.conta && alguma(c.exige, permite) && citadosPor(c.conta).every((x) => vistos.has(x))));
 };
 
@@ -52,7 +58,10 @@ export const podeExportar = (fonte, campos, permite) => {
   const dessas = (/** @type {Exigencia[]|undefined} */ exige) => alguma(exige, ([tela, acao]) => permite([tela, acao]) && permite([tela, 'exportar']));
   const campo = (/** @type {string} */ id) => fonte.campos.find((c) => c.id === id);
   // Campo calculado leva junto a exigência do que ele usa.
-  const sai = (/** @type {string} */ id) => dessas(campo(id)?.exige) && citadosPor(campo(id)?.conta).every(sai);
+  const sai = (/** @type {string} */ id) => {
+    const { exige, conta, liga } = campo(id) ?? {};
+    return dessas(exige) && citadosPor(conta).every(sai) && (!liga || podeExportar(liga.fonte, [liga.campo], permite));
+  };
   return fonte.exportavel !== false && dessas(fonte.exige) && [...campos].every(sai);
 };
 

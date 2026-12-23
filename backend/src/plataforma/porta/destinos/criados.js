@@ -1,0 +1,131 @@
+/**
+ * O que foi criado no MAK Studio como destino da planilha (D-PROD-796): cada módulo publicado que a pessoa pode lançar, e os
+ * campos a mais dos cadastros do sistema. Montado a cada pedido, com a permissão de agora: nada fica guardado de uma pessoa
+ * para outra.
+ */
+import { campoDe, camposVivos, dataDoFato, tituloDoRegistro, vazio } from '../../../../../compartilhado/makStudio/index.js';
+import { chaveDoTexto } from '../../../../../compartilhado/plataforma/importador/index.js';
+import { agoraDoServidor } from '../../../modules/rebanhoLedger/rebanhoLedgerTempo.js';
+import { lerAcesso } from '../acesso.js';
+import { PREFIXO_DOS_EXTRAS, extensaoEmUso } from '../camposExtras.js';
+import { modulosDe } from '../leiturasStudio.js';
+import { CRIAR_REGISTRO, TETO_DE_REGISTROS, colunasDe, linhaDoStudio, listasDe, valorParaComparar } from './camposDoStudio.js';
+import { osQueExistem, porChave } from './comum.js';
+
+/** @typedef {import('../../importador/contratoDestino.js').Destino} Destino */
+const DO_MODULO = 'm_';
+/** O campo criado leva este começo: "marca" do cadastro e "marca" criada não se confundem. */
+const DO_CADASTRO = PREFIXO_DOS_EXTRAS;
+/** Importar é criar muitos de uma vez: pede as três. */
+const PRECISA = Object.freeze(['visualizar', 'novo', 'importar']);
+
+/** @param {string} id de um destino @returns {string|null} o módulo dele */
+export const moduloDoDestino = (id) => (id.startsWith(DO_MODULO) ? id.slice(DO_MODULO.length) : null);
+
+const sem = (/** @type {string} */ chave) => (/** @type {any} */ corpo) => Object.fromEntries(Object.entries(corpo).filter(([k]) => k !== chave));
+/**
+ * A chave de "os mesmos dados". O valor inicial entra sozinho na gravação: o campo que a planilha não trouxe não conta para
+ * nenhum dos dois lados, e por isso vai escrito na própria chave.
+ * @param {any[]} campos os da planilha @param {Record<string, any>} valores @param {readonly string[]} fora
+ */
+const chaveDosDados = (campos, valores, fora) => {
+  const dados = campos.filter((c) => !fora.includes(c.id) && !vazio(valores[c.id])).map((c) => [c.id, valorParaComparar(c, valores[c.id])]);
+  return dados.length ? `dados[${fora.join()}]=${JSON.stringify(dados)}` : null;
+};
+/** O que já está gravado, por chave. Cada conjunto de campos que falta numa planilha monta o seu índice, uma vez, quando a primeira linha pergunta. */
+class JaGravados extends Map {
+  /** @param {any[]} campos @param {any[]} registros @param {ReturnType<typeof porChave>} nomes @param {(r: any) => string} rotulo */
+  constructor(campos, registros, nomes, rotulo) { super(nomes); Object.assign(this, { campos, registros, rotulo, feitos: new Set() }); }
+  /** @param {string} chave */
+  get(chave) {
+    const { campos, registros, rotulo, feitos } = /** @type {any} */ (this);
+    const fora = /^dados\[([^\]]*)\]=/.exec(chave)?.[1];
+    if (fora !== undefined && !feitos.has(fora)) {
+      feitos.add(fora);
+      const ids = fora.split(',').filter(Boolean);
+      for (const [k, l] of porChave(registros, (r) => { const c = chaveDosDados(campos, r.valores ?? {}, ids); return c ? [{ chave: c, nome: '', forca: 'parecida' }] : []; }, rotulo)) this.set(k, l);
+    }
+    return super.get(chave);
+  }
+}
+
+/**
+ * @param {{ id: string, versao: number, documento: any }} m @param {{ acesso: any, pessoa: any, empresaId: string, modulos: ReadonlyMap<string, any> }} o @returns {Destino}
+ */
+const destinoDoModulo = (m, { acesso, pessoa, empresaId, modulos }) => {
+  const { documento: doc } = m;
+  const grupos = acesso.gruposDoModulo(m.id);
+  const { campos, fora, impede, escondidos } = colunasDe(doc, grupos);
+  const daPlanilha = new Set(campos.map((c) => c.id));
+  // O nome só repete numa lista (talhões, rampas); num controle por data, a mesma praga aparece todo dia.
+  const temNome = !dataDoFato(doc, null) && (doc.titulo ?? []).some((/** @type {string} */ id) => campoDe(doc, id)?.tipo !== 'numero_automatico');
+  const comparaveis = camposVivos(doc).filter((c) => daPlanilha.has(c.id));
+  const peloNome = (/** @type {any} */ { valores }) => { const nome = temNome ? chaveDoTexto(tituloDoRegistro({ ...doc, nome: '' }, valores)) : ''; return /** @type {any[]} */ (nome ? [{ chave: `nome~${nome}`, nome: 'mesmo nome', forca: 'parecida' }] : []); };
+  const chaves = (/** @type {any} */ { valores }) => {
+    const dados = chaveDosDados(comparaveis, valores, comparaveis.filter((c) => !vazio(c.padrao) && vazio(valores[c.id])).map((c) => c.id));
+    return /** @type {any[]} */ ([...(dados ? [{ chave: dados, nome: 'mesmos dados', forca: 'parecida' }] : []), ...peloNome({ valores })]);
+  };
+  const rotulo = (/** @type {any} */ r) => `nº ${r.numero}`;
+  return /** @type {any} */ ({
+    id: `${DO_MODULO}${m.id}`, nome: doc.nome_plural ?? doc.nome, operacao: CRIAR_REGISTRO.id, op: CRIAR_REGISTRO, criado: true, campos, fora, so_de_quem_enviou: escondidos,
+    impede: impede ? `"${impede}" é obrigatório e só se preenche na tela; deixe de ser obrigatório para importar` : null,
+    ...(doc.fluxo?.confirmacao === true ? { depois: 'os registros entram abertos, para alguém confirmar' } : {}),
+    listas: (/** @type {any} */ db) => listasDe(db, camposVivos(doc).filter((c) => daPlanilha.has(c.id)), { pessoa, empresaId, modulos }),
+    existentes: async (/** @type {any} */ db, /** @type {any} */ _onde, /** @type {ReadonlySet<string>} */ desta = new Set()) => {
+      const registros = (await db.registroStudio.findMany({ where: { cliente_id: pessoa.clienteId, definicao_id: m.id, empresa_id: empresaId, ambiente: 'real', excluido_em: null, situacao: { not: 'cancelado' } }, select: { id: true, numero: true, valores: true }, orderBy: { numero: 'desc' }, take: TETO_DE_REGISTROS })).filter((/** @type {any} */ r) => !desta.has(r.id));
+      return new JaGravados(comparaveis, registros, porChave(registros, peloNome, rotulo), rotulo);
+    },
+    gravados: (/** @type {any} */ db, /** @type {any} */ onde, /** @type {string[]} */ recibos) => osQueExistem(db.registroStudio, onde, recibos),
+    chaves,
+    montar: (/** @type {Record<string, any>} */ v, /** @type {any} */ contexto) => {
+      const { valores, erros, avisos } = linhaDoStudio(doc, v, { grupos, hoje: contexto.hoje, agora: contexto.agora, fuso: contexto.fuso, usuario: acesso.usuario });
+      return { corpo: { modulo_id: m.id, versao_definicao: m.versao, valores }, erros, avisos };
+    },
+    // Publicar de novo sem mexer nestes campos não invalida o que já foi conferido: o pedido vale na versão em que foi feito.
+    paraComparar: sem('versao_definicao'),
+  });
+};
+
+/** O destino do sistema com os campos que a fazenda criou nele. @param {Destino} d @param {any} x @param {{ pessoa: any, empresaId: string, modulos: ReadonlyMap<string, any> }} o @returns {Destino} */
+const comCamposCriados = (d, x, { pessoa, empresaId, modulos }) => {
+  const doc = x.atual.documento;
+  const { campos, fora, impede, escondidos } = colunasDe(doc, x.grupos, DO_CADASTRO);
+  const daPlanilha = new Set(campos.map((c) => c.id));
+  return /** @type {any} */ ({
+    ...d, campos: [...d.campos, ...campos], fora: [...fora, ...(d.fora ?? [])], so_de_quem_enviou: escondidos, impede: impede ? `"${impede}" é obrigatório e só se preenche na tela; deixe de ser obrigatório para importar` : null,
+    listas: async (/** @type {any} */ db, /** @type {any} */ onde) => ({ ...await d.listas(db, onde), ...await listasDe(db, camposVivos(doc).filter((c) => daPlanilha.has(`${DO_CADASTRO}${c.id}`)), { pessoa, empresaId, modulos, prefixo: DO_CADASTRO }) }),
+    montar: (/** @type {Record<string, any>} */ v, /** @type {any} */ contexto, /** @type {ReadonlySet<string>} */ dePadrao) => {
+      const [criados, doSistema] = [/** @type {Record<string, any>} */ ({}), /** @type {Record<string, any>} */ ({})];
+      for (const [k, valor] of Object.entries(v)) if (daPlanilha.has(k)) criados[k.slice(DO_CADASTRO.length)] = valor; else doSistema[k] = valor;
+      const r = d.montar(doSistema, contexto, dePadrao);
+      // O dia, aqui, só preenche e confere campo criado: fazenda sem fuso não impede de cadastrar.
+      const e = linhaDoStudio(doc, criados, { grupos: x.grupos, hoje: contexto.dia, agora: contexto.agora, fuso: contexto.fuso, usuario: x.acesso.usuario });
+      return {
+        corpo: { ...r.corpo, extras: e.valores, extras_versao: x.atual.numero }, avisos: [...(r.avisos ?? []), ...e.avisos],
+        erros: [...(r.erros ?? []), ...e.erros.map((y) => ({ ...y, campo: y.campo && `${DO_CADASTRO}${y.campo}` }))],
+      };
+    },
+    campoDaRota: (/** @type {string} */ campo) => `${DO_CADASTRO}${campo}`,
+    paraComparar: sem('extras_versao'),
+  });
+};
+
+/**
+ * Os destinos desta pessoa nesta fazenda. `id`: só este, para não ler o que o pedido não usa.
+ * @param {any} db @param {any} contexto @param {string} empresaId @param {{ id?: string|null, doSistema: readonly (Destino & { cadastro?: string })[] }} o @returns {Promise<Destino[]>}
+ */
+export const destinosCriados = async (db, contexto, empresaId, { id = null, doSistema }) => {
+  const pessoa = await lerAcesso(contexto, db);
+  const { acesso, modulos: meus } = await modulosDe(db, contexto, empresaId);
+  const o = { acesso, pessoa, empresaId, modulos: new Map(meus.map((/** @type {any} */ m) => [m.id, m.documento])) };
+  const prontos = [];
+  for (const d of doSistema) {
+    if (id && d.id !== id) continue;
+    const x = d.cadastro ? await extensaoEmUso(contexto, d.cadastro, db, empresaId) : null;
+    prontos.push(x ? comCamposCriados(d, x, o) : d);
+  }
+  for (const m of meus) if ((!id || moduloDoDestino(id) === m.id) && PRECISA.every((a) => acesso.acoesDoModulo(m.id).includes(a))) prontos.push(destinoDoModulo(m, o));
+  return prontos;
+};
+/** @returns {string} */
+export const agoraIso = () => new Date(agoraDoServidor()).toISOString();
