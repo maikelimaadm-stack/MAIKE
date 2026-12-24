@@ -329,5 +329,7 @@
   "verde": "Green",
   "vermelho": "Red",
   "vezes": "× times",
-  "voltarNota": "The draft becomes the one from version {{numero}}. What everyone opens doesn't change until you publish."
+  "voltarNota": "The draft becomes the one from version {{numero}}. What everyone opens doesn't change until you publish.",
+  "registrosDoPonto_one": "{{dados}}: {{registros}} record.",
+  "registrosDoPonto_other": "{{dados}}: {{registros}} records."
 }

@@ -123,7 +123,6 @@
   "naoCancelou": "It was not canceled",
   "naoCarregou": "The imports could not be loaded. Check the internet and try again.",
   "naoConferiu": "It could not be checked",
-  "naoEntra": "Not imported",
   "naoGravou": "Could not save",
   "naoLeuLugar": "Could not switch, so it stayed as it was. {{motivo}}",
   "naoTrazer": "Don't bring in",
@@ -175,5 +174,6 @@
   "venceuNota": "This import was open for too long. Cancel it and send the spreadsheet again.",
   "verColunas": "See the columns",
   "verEm": "See in {{tela}}",
-  "virgulaNasCasas": "Comma for decimals: 1.234,56"
+  "virgulaNasCasas": "Comma for decimals: 1.234,56",
+  "campoForaDoAlcance": "field not available"
 }

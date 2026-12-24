@@ -123,7 +123,6 @@
   "naoCancelou": "No se canceló",
   "naoCarregou": "No se pudieron cargar las importaciones. Revisa internet e intenta de nuevo.",
   "naoConferiu": "No se pudo revisar",
-  "naoEntra": "No entra",
   "naoGravou": "No se pudo guardar",
   "naoLeuLugar": "No se pudo cambiar y quedó como estaba. {{motivo}}",
   "naoTrazer": "No traer",
@@ -175,5 +174,6 @@
   "venceuNota": "Esta importación estuvo abierta demasiado tiempo. Cancélala y envía la planilla de nuevo.",
   "verColunas": "Ver las columnas",
   "verEm": "Ver en {{tela}}",
-  "virgulaNasCasas": "Coma en los decimales: 1.234,56"
+  "virgulaNasCasas": "Coma en los decimales: 1.234,56",
+  "campoForaDoAlcance": "campo que no está disponible"
 }

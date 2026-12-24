@@ -71,7 +71,7 @@ export const FONTES_CADASTROS = [
   {
     id: 'patrimonio.bens', modulo: 'patrimonio', nome: 'Máquinas e bens', versao: 1, natureza: 'cadastro',
     descricao: 'Máquinas, veículos, implementos, equipamentos e benfeitorias, com o medidor.',
-    modelo: 'BemPatrimonial', abre: { titulo: 'nome' }, exige: DE_PATRIMONIO,
+    modelo: 'BemPatrimonial', abre: { titulo: 'nome', so_se: ['ativo', true] }, exige: DE_PATRIMONIO,
     campos: [
       { id: 'bem_id', nome: 'Bem (código interno)', tipo: 'texto', cadastro: 'bem_patrimonial', caminho: 'id' },
       { id: 'numero', nome: 'Número', tipo: 'texto', caminho: 'numero' },

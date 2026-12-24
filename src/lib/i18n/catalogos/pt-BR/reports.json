@@ -265,6 +265,8 @@
   "registroMinusculo": "registro",
   "registrosDaLinha_one": "{{dados}}: {{registros}} registro forma esta linha.",
   "registrosDaLinha_other": "{{dados}}: {{registros}} registros formam esta linha.",
+  "registrosDoPonto_one": "{{dados}}: {{registros}} registro.",
+  "registrosDoPonto_other": "{{dados}}: {{registros}} registros.",
   "relatorioMinusculo": "relatório",
   "relatorios": "Relatórios",
   "relatoriosMinusculo": "relatórios",

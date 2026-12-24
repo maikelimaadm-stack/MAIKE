@@ -495,9 +495,9 @@ describe('do toque para a regra (D-PROD-778)', () => {
 describe('os casos que a simulação achou (D-PROD-853)', () => {
   it('aparecem quando o aviso ao lado não os mostra', async () => {
     const { casosDaSimulacao } = await import('@/components/makAutomacoes/PainelDaAutomacao');
-    const agora = { total: 5, exemplos: ['Diesel: 40 L', 'Milho: 0 kg', 'Milho: 0 kg'], aviso: null };
+    const agora = { total: 5, exemplos: ['Estoque baixo:\nDiesel: 40 L', 'Milho: 0 kg', 'Milho: 0 kg'], aviso: null };
     const avisa = (juntar) => ({ entao: [{ tipo: 'avisar', juntar }] });
-    expect(casosDaSimulacao({ agora }, { entao: [{ tipo: 'propor' }] })).toEqual(['Diesel: 40 L', 'Milho: 0 kg']);
+    expect(casosDaSimulacao({ agora }, { entao: [{ tipo: 'propor' }] })).toEqual(['Estoque baixo: · Diesel: 40 L', 'Milho: 0 kg']);
     const comAviso = { agora: { ...agora, aviso: { titulo: 'x', texto: 'y' } } };
     expect(casosDaSimulacao(comAviso, avisa(true))).toEqual([]);
     expect(casosDaSimulacao(comAviso, avisa(false))).toHaveLength(2);

@@ -157,9 +157,11 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
   deColuna.forEach(({ campo }) => { pedirColuna(campo.caminho); if (campo.senao) pedirColuna(campo.senao); });
   const doRegistro = fonte.abre?.id ?? 'id';
   const porOnde = Object.fromEntries(['numero', 'titulo'].flatMap((k) => { const c = fonte.abre?.[/** @type {'numero'|'titulo'} */ (k)]; return c ? [[k, c]] : []; }));
-  if (com_destino) for (const c of [doRegistro, ...Object.values(porOnde)]) pedirColuna(c);
+  /** A tela dele só mostra os ativos: o inativo não se abre. */
+  const soSe = fonte.abre?.so_se;
+  if (com_destino) for (const c of [doRegistro, ...Object.values(porOnde), ...(soSe ? [soSe[0]] : [])]) pedirColuna(c);
   const naLinha = (r, partes) => partes.reduce((o, p) => o?.[p], r);
-  const destino = (r) => { const id = naLinha(r, doRegistro.split('.')); return id ? { id, ...Object.fromEntries(Object.entries(porOnde).map(([k, c]) => [k, naLinha(r, c.split('.')) ?? null])) } : null; };
+  const destino = (r) => { const id = naLinha(r, doRegistro.split('.')); return id && (!soSe || naLinha(r, soSe[0].split('.')) === soSe[1]) ? { id, ...Object.fromEntries(Object.entries(porOnde).map(([k, c]) => [k, naLinha(r, c.split('.')) ?? null])) } : null; };
   const deBusca = lidos.filter((c) => c.busca).map((c) => ({ campo: c, ...(/** @type {NonNullable<CampoDaFonte['busca']>} */ (c.busca)), achados: new Map() }));
 
   const colunaDoPeriodo = dataDoPeriodo ? /** @type {string} */ (exigir(dataDoPeriodo).caminho) : '';

@@ -48,7 +48,7 @@ const queLinha = (todas, l) => {
   if (l.tipo === "total" || !grupos.length) return null;
   return { nome: (comColuna.length ? comColuna : grupos).map((c) => celulaNaTela(c, l) || t("reports.naoInformado", "Não informado")).join(" · "), dentro: Object.fromEntries(grupos.map((c) => [c.id, l.valores[c.id] ?? null])) };
 };
-/** `dentro`: o valor de cada grupo da linha agrupada; `registro`: o que se abre, na lista. @typedef {{ nome: string, dentro?: Record<string, any>, registro?: LinhaPronta["registro"] }} QualLinha */
+/** `dentro`: o valor de cada grupo da linha agrupada; `registro`: o que se abre, na lista; `separa`: é um ponto do gráfico com mais de uma cor (pagar e receber), que não se somam. @typedef {{ nome: string, separa?: boolean, dentro?: Record<string, any>, registro?: LinhaPronta["registro"] }} QualLinha */
 /** @typedef {(linha: QualLinha) => void} AoAbrirLinha */
 /** @param {{ linha: QualLinha, aoAbrir: AoAbrirLinha, className: string, children?: React.ReactNode }} props */
 const Abrir = ({ linha, aoAbrir, className, children }) => (

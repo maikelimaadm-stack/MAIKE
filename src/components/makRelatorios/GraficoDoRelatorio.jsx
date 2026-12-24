@@ -60,7 +60,7 @@ const caminhoDaColuna = (/** @type {number} */ x, /** @type {number} */ y, /** @
 /** Colunas e linha dividem o eixo de baixo e a escala do lado. @param {{ g: GraficoPronto, nomes: string[], series: SerieNaTela[], rotulo: string, aoAbrir: AoAbrirPonto|null }} props */
 function EmPe({ g, nomes, series, rotulo, aoAbrir }) {
   const [ref, largura] = useLargura();
-  /** No toque, o primeiro mostra o valor e o segundo abre; com o mouse, o valor já apareceu ao passar. */
+  /** No toque, o primeiro mostra o valor e o segundo abre; com o mouse, o valor já apareceu ao passar. O dedo que levanta também "sai", antes do clique: quem apaga o balão no toque é tocar fora. */
   const jaEstava = useRef(/** @type {number|null} */ (null));
   const noToque = useRef(false);
   const [marcado, setAtivo] = useState(/** @type {number|null} */ (null));
@@ -88,7 +88,8 @@ function EmPe({ g, nomes, series, rotulo, aoAbrir }) {
   const teclar = (/** @type {React.KeyboardEvent<SVGSVGElement>} */ e) => {
     const anda = /** @type {Record<string, number>} */ ({ ArrowLeft: -1, ArrowRight: 1 })[e.key];
     if (anda) { e.preventDefault(); setAtivo((i) => Math.max(0, Math.min(g.pontos.length - 1, i === null ? 0 : i + anda))); } else if (e.key === "Escape") setAtivo(null);
-    else if (e.key === "Enter" && aoAbrir && ativo !== null && g.pontos[ativo].valor !== OUTROS) aoAbrir(ativo);
+    // Sem segurar, o mesmo Enter chega ao botão Fechar da janela que acabou de abrir.
+    else if (e.key === "Enter" && aoAbrir && ativo !== null && g.pontos[ativo].valor !== OUTROS) { e.preventDefault(); aoAbrir(ativo); }
   };
   const comValor = !linha && series.length === 1 && g.pontos.length <= PONTOS_COM_VALOR && passo > 44;
 
@@ -112,7 +113,7 @@ function EmPe({ g, nomes, series, rotulo, aoAbrir }) {
 
   return (
     <div ref={ref} className="mk-graf__area">
-      <svg width={largura} height={ALTURA} role="img" aria-label={rotulo} tabIndex={0} onPointerMove={escolher} className={aoAbrir ? "is-abre" : undefined} onPointerDown={tocar} onClick={abrir} onPointerLeave={() => setAtivo(null)} onBlur={() => setAtivo(null)} onKeyDown={teclar}>
+      <svg width={largura} height={ALTURA} role="img" aria-label={rotulo} tabIndex={0} onPointerMove={escolher} className={aoAbrir ? "is-abre" : undefined} onPointerDown={tocar} onClick={abrir} onPointerLeave={(e) => { if (e.pointerType === "mouse") setAtivo(null); }} onPointerCancel={() => setAtivo(null)} onBlur={() => setAtivo(null)} onKeyDown={teclar}>
         {marcas.map((m, i) => <g key={m}><line x1={esquerda} x2={largura - MARGEM.direita} y1={y(m)} y2={y(m)} className={m === 0 ? "is-zero" : undefined} /><text x={esquerda - 6} y={y(m) + 4} textAnchor="end">{escritas[i]}</text></g>)}
         {ativo !== null ? <rect className="mk-graf__faixa" x={esquerda + passo * ativo} y={MARGEM.topo} width={passo} height={chao - MARGEM.topo} /> : null}
         {linha ? series.map((s) => <path key={s.id} d={traco(s)} className="mk-graf__linha" stroke={cor(s.cor)} />) : g.pontos.map((p, i) => <g key={i}>{doPonto(p, i)}</g>)}
@@ -184,7 +185,7 @@ export default function GraficoDoRelatorio({ grafico: g, colunas: mostradas, tit
   const series = seriesNaTela(g, colunas);
   const oQue = g.separa || series.length === 1 ? String(series[0].medida?.nome ?? "") : series.map((s) => s.titulo).join(", ");
   const rotulo = t("reports.graficoDe", "{{oQue}} por {{eixo}}", { oQue, eixo: String(eixo?.nome ?? "").toLowerCase() });
-  const aoAbrir = aoAbrirLinha ? (/** @type {number} */ i) => aoAbrirLinha({ nome: nomes[i], dentro: { [g.eixo]: g.pontos[i].valor } }) : null;
+  const aoAbrir = aoAbrirLinha ? (/** @type {number} */ i) => aoAbrirLinha({ nome: nomes[i], dentro: { [g.eixo]: g.pontos[i].valor }, ...(g.separa ? { separa: true } : {}) }) : null;
   const p = { g, nomes, series, rotulo, aoAbrir };
   return (
     <figure className="mk-graf" data-testid="relatorio-grafico">

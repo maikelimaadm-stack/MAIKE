@@ -24,13 +24,13 @@ export default function JanelaDosRegistros({ empresaId, pedido, marca, linha, pe
   const abrirRegistro = useAbrirRegistro({ empresaId, pendente, tipo: r?.registro_tipo });
   const linhas = consulta.data?.pages.flatMap((/** @type {any} */ p) => p.linhas) ?? [];
   return (
-    <B1Janela aberto onFechar={aoFechar} titulo={linha.nome || t("reports.naoInformado", "Não informado")} testId="relatorio-janela-registros" rodape={<>{baixar ? <button type="button" className="tb-btn tb-btn-gray" onClick={baixar} disabled={!r || saindo}>{saindo ? t("reports.baixando", "Baixando…") : t("reports.baixar", "Baixar")}</button> : null}<button type="button" className="tb-btn tb-btn-green" onClick={aoFechar}>{t("common.fechar", "Fechar")}</button></>}>
+    <B1Janela aberto onFechar={aoFechar} titulo={linha.nome || t("reports.naoInformado", "Não informado")} testId="relatorio-janela-registros" rodape={<>{baixar && !linha.separa ? <button type="button" className="tb-btn tb-btn-gray" onClick={baixar} disabled={!r || saindo}>{saindo ? t("reports.baixando", "Baixando…") : t("reports.baixar", "Baixar")}</button> : null}<button type="button" className="tb-btn tb-btn-green" onClick={aoFechar}>{t("common.fechar", "Fechar")}</button></>}>
       {consulta.error && !r ? (
         <div role="alert"><Nota>{fraseDaRecusa(consulta.error, semInternet())}</Nota><Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void consulta.refetch()} /></div>
       ) : !r ? <Nota>{t("common.carregando", "Carregando…")}</Nota> : (
         <>
-          <Nota>{t("reports.registrosDaLinha", { one: "{{dados}}: {{registros}} registro forma esta linha.", other: "{{dados}}: {{registros}} registros formam esta linha." }, { count: r.registros, dados: r.dados, registros: numeroNaTela(r.registros) })}</Nota>
-          <div className="b1-tabela b1-tabela--solta mk-rel__tabela"><TabelaDoRelatorio colunas={r.colunas} linhas={linhas} total={r.total} aoAbrirLinha={abrirRegistro && ((l) => { if (l.registro) void abrirRegistro(l.registro); })} /></div>
+          <Nota>{linha.separa ? t("reports.registrosDoPonto", { one: "{{dados}}: {{registros}} registro.", other: "{{dados}}: {{registros}} registros." }, { count: r.registros, dados: r.dados, registros: numeroNaTela(r.registros) }) : t("reports.registrosDaLinha", { one: "{{dados}}: {{registros}} registro forma esta linha.", other: "{{dados}}: {{registros}} registros formam esta linha." }, { count: r.registros, dados: r.dados, registros: numeroNaTela(r.registros) })}</Nota>
+          <div className="b1-tabela b1-tabela--solta mk-rel__tabela"><TabelaDoRelatorio colunas={r.colunas} linhas={linhas} total={linha.separa ? null : r.total} aoAbrirLinha={abrirRegistro && ((l) => { if (l.registro) void abrirRegistro(l.registro); })} /></div>
           {consulta.isFetchNextPageError ? <p role="alert" className="mg-b1-field-msg">{fraseDaRecusa(consulta.error, semInternet())}</p> : null}
           {misturado ? <p role="alert" className="mg-b1-field-msg">{MUDANDO()}</p> : null}
           {consulta.hasNextPage ? <Botao rotulo={consulta.isFetchingNextPage ? t("common.carregando", "Carregando…") : t("reports.mostrarMais", "Mostrar mais")} onClick={() => void consulta.fetchNextPage()} disabled={consulta.isFetchingNextPage} /> : null}

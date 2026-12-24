@@ -249,8 +249,8 @@ export const criarImportador = (porta) => {
       /** @param {any} contexto @param {any} pessoa @param {string} empresaId @param {string} [destino] */
       listar: async (contexto, pessoa, empresaId, destino) => {
         const destinos = new Map((await base.destinosDe(contexto, pessoa, empresaId, destino ?? null)).map((/** @type {any} */ d) => [d.id, new Set(d.campos.map((/** @type {any} */ c) => c.id))]));
-        // O valor para todas as linhas de um campo que esta pessoa não vê fica com quem o guardou.
-        const doCampo = (/** @type {any} */ m) => ({ ...m, documento: { ...m.documento, padroes: Object.fromEntries(Object.entries(m.documento.padroes ?? {}).filter(([k]) => destinos.get(m.destino)?.has(k))) } });
+        // O valor para todas as linhas, ou a coluna, de um campo que esta pessoa não vê fica com quem o guardou.
+        const doCampo = (/** @type {any} */ m) => ({ ...m, documento: { ...m.documento, colunas: m.documento.colunas.filter((/** @type {any} */ c) => destinos.get(m.destino)?.has(c.campo)), padroes: Object.fromEntries(Object.entries(m.documento.padroes ?? {}).filter(([k]) => destinos.get(m.destino)?.has(k))) } });
         return { modelos: (await base.banco.modelos.listar(pessoa, [...destinos.keys()])).map((/** @type {any} */ m) => modeloPublico(doCampo(m))) };
       },
       /** Guarda com nome a correspondência já confirmada desta importação. @param {any} contexto @param {any} pessoa @param {string} empresaId @param {{ importacao_id: string, nome: string }} p */
