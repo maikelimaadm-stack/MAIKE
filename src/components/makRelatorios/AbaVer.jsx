@@ -3,10 +3,12 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import ImpressaoCadastroBase1 from "@/components/cadastro/base1/ImpressaoCadastroBase1";
 import { Botao, Nota } from "@/components/makStudio/PecasDoStudio";
 import GraficoDoRelatorio from "./GraficoDoRelatorio";
+import PilulaSoDe, { useNomesDoRecorte } from "./PilulaSoDe";
+import { separaPor } from "./SoDeUm";
 import { CartoesDeIndicadores, NotasDoRelatorio, PilulaDeComparacao, PilulaDePeriodo } from "./PecasDoRelatorio";
 import TabelaDoRelatorio, { textosDaLinha } from "./TabelaDoRelatorio";
 import { CHAVE_DOS_RELATORIOS, semInternet } from "./useMesaDoRelatorio";
-import { daParaComparar, opcoesDeOrdem, periodoDo } from "@/domain/makRelatorios/editor";
+import { daParaComparar, fonteDo, opcoesDeOrdem, periodoDo } from "@/domain/makRelatorios/editor";
 import { periodoNaTela } from "@/domain/makRelatorios/palavras";
 import { colunasNaTela, notasDoRelatorio } from "@/domain/makRelatorios/valores";
 import { LINHAS_PARA_IMPRIMIR, baixarRelatorio, fraseDaRecusa, gerarParaImprimir, gerarRelatorio, listarRelatorios } from "@/services/makRelatoriosService";
@@ -22,6 +24,7 @@ const faixaDeDias = (/** @type {{ de: string, ate: string }} */ p) => (p.de === 
 const diasDoRelatorio = (r) => (!r.periodo ? "" : r.comparacao ? t("reports.periodoComOutro", "{{periodo}}, com {{outro}}", { periodo: faixaDeDias(r.periodo), outro: faixaDeDias(r.comparacao) }) : faixaDeDias(r.periodo));
 const nomeDoArquivo = (/** @type {string} */ nome) => nome.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "relatorio";
 
+const SEM_RECORTE = Object.freeze(/** @type {Record<string, string>} */ ({}));
 /** Abre para ela? O que ela não vê sai das colunas e dos indicadores, como o servidor faz; a falta de outra coisa impede. @param {any} doc @param {any} existe */
 const abreParaEla = (doc, existe) => { const { ok, guardavel } = conferirRelatorio(doc, { existe }); return ok || (guardavel && conferirRelatorio(paraQuemAbre(doc, existe).doc, { existe }).ok); };
 
@@ -38,15 +41,20 @@ export function useVerRelatorio({ mesa, empresaId }) {
   const lista = useQuery({ queryKey: [CHAVE_DOS_RELATORIOS, "linhas", empresaId], queryFn: () => listarRelatorios(empresaId), enabled: deTodos });
   const publicado = deTodos ? lista.data?.find((l) => l.id === mesa.chave) ?? null : null;
   const doc = publicado ? { ...mesa.doc, nome: publicado.nome, fonte: publicado.fonte, periodo: publicado.periodo, comparar: publicado.comparar } : mesa.doc;
-  const [escolhido, setEscolhido] = useState(/** @type {{ de: string, periodo?: any, comparar?: string|null, ordem?: any }} */ ({ de: "" }));
+  const [escolhido, setEscolhido] = useState(/** @type {{ de: string, periodo?: any, comparar?: string|null, ordem?: any, recorte?: Record<string, string> }} */ ({ de: "" }));
   const [saindo, setSaindo] = useState(/** @type {null|"csv"|"xlsx"|"imprimir"} */ (null));
   const [folha, setFolha] = useState(/** @type {any} */ (null));
-  const base = JSON.stringify([doc.periodo, doc.comparar, doc.ordenar, doc.fonte]);
+  const base = JSON.stringify([doc.periodo, doc.comparar, doc.ordenar, doc.fonte, doc.recorte]);
   // A escolha feita ao ver vale enquanto o relatório é o mesmo: mudou em Montar, volta ao que ele diz.
-  const { periodo = doc.periodo, comparar = doc.comparar, ordem = null } = escolhido.de === base ? escolhido : {};
-  const mudar = (/** @type {any} */ o) => setEscolhido({ periodo, comparar, ordem, ...o, de: base });
+  const { periodo = doc.periodo, comparar = doc.comparar, ordem = null, recorte = SEM_RECORTE } = escolhido.de === base ? escolhido : {};
+  const mudar = (/** @type {any} */ o) => setEscolhido({ periodo, comparar, ordem, recorte, ...o, de: base });
+  // Só soma ao que o relatório já separa, e só pelo que todos os números dele aceitam. O publicado à parte do rascunho não diz por quê se separa.
+  const soDe = deTodos ? [] : separaPor((fonteDo(doc, existe)?.campos ?? []).filter((/** @type {any} */ c) => c.cadastro).map((/** @type {any} */ c) => c.id))
+    .filter((c) => !(c in (doc.recorte ?? {})) && doc.indicadores.every((/** @type {string} */ i) => existe.indicadores[i]?.recortes.includes(c)));
+  const nomes = useNomesDoRecorte(empresaId, recorte);
+  const ajustes = { ...(doc.periodo ? { periodo, comparar } : {}), ...(Object.keys(recorte).length ? { recorte: { ...doc.recorte, ...recorte } } : {}) };
   const documento = ordem ? { ...doc, ordenar: [ordem] } : doc;
-  const pedido = { ...(deTodos ? { id: definicao.id } : { documento }), ...(doc.periodo ? { ajustes: { periodo, comparar } } : {}) };
+  const pedido = { ...(deTodos ? { id: definicao.id } : { documento }), ...(Object.keys(ajustes).length ? { ajustes } : {}) };
   const pronto = deTodos || !problemas.length || abreParaEla(doc, existe);
   const consulta = useInfiniteQuery({
     queryKey: [CHAVE_DOS_RELATORIOS, "ver", empresaId, JSON.stringify(pedido)], enabled: pronto && (!deTodos || lista.isFetched), initialPageParam: 1, retry: false, staleTime: 60_000, refetchOnWindowFocus: false,
@@ -73,26 +81,26 @@ export function useVerRelatorio({ mesa, empresaId }) {
     }
   };
   const fim = useCallback(() => setFolha(null), []);
-  const impressao = folha ? <Folha nome={doc.nome} {...folha} onFim={fim} /> : null;
+  const impressao = folha ? <Folha nome={doc.nome} soDe={nomes} {...folha} onFim={fim} /> : null;
   const semDependentes = !doc.colunas.some((/** @type {any} */ c) => c.anterior !== undefined || c.variacao !== undefined);
   // Com uma data só não há dúvida; com mais de uma, o período diz por qual ele vale.
   const porData = periodo && periodoDo(doc, existe).datas.length > 1 ? String(dataDoPeriodo(existe.fontes[doc.fonte], periodo)?.nome ?? "") : "";
   return {
-    porData, pronto, deTodos, comPeriodo: Boolean(doc.periodo), periodo, comparar, ordem: deTodos ? null : ordem ?? doc.ordenar[0] ?? null, mudar, consulta, resultado, saindo, levar, impressao, semDependentes: !deTodos && semDependentes,
+    porData, pronto, deTodos, soDe, recorte, nomes, empresaId, comPeriodo: Boolean(doc.periodo), periodo, comparar, ordem: deTodos ? null : ordem ?? doc.ordenar[0] ?? null, mudar, consulta, resultado, saindo, levar, impressao, semDependentes: !deTodos && semDependentes,
     podeComparar: deTodos ? Boolean(doc.comparar) : daParaComparar(doc, existe) && (Boolean(doc.comparar) || doc.indicadores.length > 0),
     ordenaveis: deTodos || doc.subtotais ? [] : opcoesDeOrdem(doc, existe).map((o) => o.value),
   };
 }
 /** @typedef {ReturnType<typeof useVerRelatorio>} OQueSeVe */
 
-/** @param {{ nome: string, r: any, em: string, onFim: () => void }} props */
-function Folha({ nome, r, em, onFim }) {
+/** @param {{ nome: string, soDe: string, r: any, em: string, onFim: () => void }} props */
+function Folha({ nome, soDe, r, em, onFim }) {
   const colunas = colunasNaTela(r.colunas);
   const escrever = textosDaLinha(colunas);
   const linhas = [...r.linhas, ...(r.total ? [r.total] : [])].map(escrever);
   return (
     <ImpressaoCadastroBase1
-      titulo={nome} modo="lista" geradoEm={em} onFim={onFim} filtrosTexto={[r.dados, diasDoRelatorio(r), ...notasDoRelatorio(r)].filter(Boolean).join(" · ")} registro={null}
+      titulo={nome} modo="lista" geradoEm={em} onFim={onFim} filtrosTexto={[r.dados, soDe, diasDoRelatorio(r), ...notasDoRelatorio(r)].filter(Boolean).join(" · ")} registro={null}
       colunas={colunas.map((c) => ({ id: c.id, label: c.nome }))} linhas={linhas} getFieldValue={(/** @type {string[]} */ l, id) => l[colunas.findIndex((c) => c.id === id)]}
     />
   );
@@ -108,10 +116,11 @@ export default function AbaVer({ mesa, ver }) {
   return (
     <div className="mk-rel__ver">
       {ver.deTodos ? <Nota>{t("reports.vendoODeTodos", "Este é o que todos abrem. O rascunho já mudou e está em Montar; publique para valer para todos.")}</Nota> : null}
-      {ver.comPeriodo ? (
+      {ver.comPeriodo || ver.soDe.length ? (
         <div className="mk-rel__pilulas">
-          <PilulaDePeriodo periodo={ver.periodo} data={ver.porData} onChange={(periodo) => ver.mudar({ periodo })} />
-          {ver.podeComparar ? <PilulaDeComparacao comparar={ver.comparar} podeNao={ver.semDependentes} onChange={(comparar) => ver.mudar({ comparar })} /> : null}
+          {ver.comPeriodo ? <PilulaDePeriodo periodo={ver.periodo} data={ver.porData} onChange={(periodo) => ver.mudar({ periodo })} /> : null}
+          {ver.comPeriodo && ver.podeComparar ? <PilulaDeComparacao comparar={ver.comparar} podeNao={ver.semDependentes} onChange={(comparar) => ver.mudar({ comparar })} /> : null}
+          {ver.soDe.length ? <PilulaSoDe aceitos={ver.soDe} recorte={ver.recorte} nomes={ver.nomes} empresaId={ver.empresaId} onChange={(recorte) => ver.mudar({ recorte })} /> : null}
           {resultado?.periodo ? <small>{diasDoRelatorio(resultado)}</small> : null}
         </div>
       ) : null}

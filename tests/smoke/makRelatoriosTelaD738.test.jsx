@@ -587,6 +587,28 @@ describe('de uma máquina só (D-PROD-809)', () => {
     await aba('Ver');
     await waitFor(() => expect(servidor.pedidos.at(-1).documento.recorte).toEqual({ bem_id: 'bem-1' }));
   });
+
+  it('quem só vê também escolhe, sem mudar o que está guardado; o que o relatório já separa não se troca (D-PROD-849)', async () => {
+    const chave = await servidor.semear(documentoPronto('combustivel'), 'todos');
+    await abrirTela(`/makstudio?parte=relatorios&relatorio=${encodeURIComponent(chave)}`);
+    await clicar(await screen.findByTestId('relatorio-ver-so-de'));
+    const janela = await screen.findByTestId('relatorio-janela-so-de');
+    await clicar(within(janela).getByTestId('ver-bem_id'));
+    await clicar(await screen.findByText('TRATOR 01'));
+    const daTela = () => servidor.pedidos.filter((p) => p.documento.nome === 'Combustível por máquina').at(-1);
+    await waitFor(() => expect(daTela().ajustes.recorte).toEqual({ bem_id: 'bem-1' }));
+    expect([daTela().documento.recorte, daTela().ajustes.periodo.tipo]).toEqual([{}, daTela().documento.periodo.tipo]);
+    await clicar(within(janela).getByRole('button', { name: 'Pronto' }));
+    expect(screen.queryByTestId('relatorio-janela-so-de')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('relatorio-ver-so-de')).toHaveAccessibleName(/^Só de um: .+/));
+    expect(servidor.gravacoes).toEqual([]);
+  });
+  it('separado por uma máquina ao montar, a escolha não aparece para ela', async () => {
+    const chave = await servidor.semear({ ...documentoPronto('combustivel'), recorte: { bem_id: 'bem-1' } }, 'todos');
+    await abrirTela(`/makstudio?parte=relatorios&relatorio=${encodeURIComponent(chave)}`);
+    await screen.findByTestId('relatorio-periodo');
+    expect(screen.queryByTestId('relatorio-ver-so-de')).toBeNull();
+  });
 });
 
 describe('os indicadores', () => {

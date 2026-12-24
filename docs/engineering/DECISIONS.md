@@ -18057,3 +18057,16 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 - **R14/R15/R16:** nenhum componente novo do sistema; a mesma janela da coluna no site, no Android e no iPhone.
 - **Reversão:** reverter o commit. O relatório guardado com destaques deixaria de abrir na versão antiga: antes de reverter, tirar os destaques dele.
 
+
+## D-PROD-849 — Ao ver um relatório, só de uma máquina, de um produto ou de um depósito
+
+**Contexto:** quem abre um relatório já escolhia o período e a comparação, mas para ver uma máquina só precisava montar outro relatório.
+
+**Decisão:**
+
+- **A escolha é de quem vê**, na mesma linha do período. Vale para a tabela, o gráfico, os indicadores do alto, a planilha e a impressão, e não muda o que está guardado.
+- **Só soma:** o que o relatório já separa ao montar não se troca ao ver, e por isso nem aparece como escolha.
+- **Só o que todos os números aceitam:** se um indicador do alto não se separa por depósito, o depósito não é oferecido, em vez de dar um erro depois.
+- **Servidor:** nada novo; o ajuste `recorte` já existia no pedido.
+- **R14/R15/R16:** a mesma pílula dos filtros, e a janela com os seletores que o sistema já tem.
+- **Reversão:** reverter o commit; nada fica guardado.
