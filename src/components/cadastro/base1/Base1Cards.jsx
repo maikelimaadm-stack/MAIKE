@@ -3,6 +3,7 @@ import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { cn } from "@/lib/utils";
 import { useCelular } from "@/components/common/MobileSheet";
 import { IconBtn, MgCheck } from "./Base1Ui";
+import { useListaAosPoucos } from "./listaAosPoucos";
 import { selectClickOf, ehToqueDuplo, useBlockNativeTextSelection } from "./selectClick";
 import {
   ConfiguracaoCamposCardsB1Dialog,
@@ -153,6 +154,8 @@ export function Base1Cards({
     const alvo = ids[ids.length - 1];
     if (alvo) refs.current[alvo]?.scrollIntoView({ block: "nearest" });
   }, [selected]);
+  const [marcado] = selected.size === 1 ? selected : [];
+  const { aVista, fim } = useListaAosPoucos(rows, marcado === undefined ? -1 : rows.findIndex((r) => idOf(r) === marcado));
 
   if (loading && !rows.length) {
     return (
@@ -213,7 +216,7 @@ export function Base1Cards({
     // Um bloco de cantos redondos por grupo: a faixa de grupo (quando a tela tem) abre um bloco novo.
     /** @type {Array<{ faixa: import('react').ReactNode, linhas: object[] }>} */
     const blocos = [];
-    rows.forEach((r, indice) => {
+    aVista.forEach((r, indice) => {
       const faixa = separador ? separador(r, indice > 0 ? rows[indice - 1] : null) : null;
       const temFaixa = faixa != null && faixa !== false;
       if (temFaixa || !blocos.length) blocos.push({ faixa: temFaixa ? faixa : null, linhas: [] });
@@ -341,6 +344,7 @@ export function Base1Cards({
             </div>
           </React.Fragment>
         ))}
+        {fim}
       </div>
     );
   }
@@ -352,7 +356,7 @@ export function Base1Cards({
       role="listbox"
       aria-multiselectable
     >
-      {rows.map((r, indice) => {
+      {aVista.map((r, indice) => {
         const id = idOf(r);
         const faixa = separador ? separador(r, indice > 0 ? rows[indice - 1] : null) : null;
         const on = selected.has(id);
@@ -445,6 +449,7 @@ export function Base1Cards({
           </React.Fragment>
         );
       })}
+      {fim}
     </div>
   );
 }

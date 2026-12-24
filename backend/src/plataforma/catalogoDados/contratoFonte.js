@@ -60,10 +60,10 @@ const PROIBIDOS = /(^|_)(cpf|cnpj|rg|senha|token|telefone|email|endereco|data_na
  *   converte?: { valores: Record<string, string>, outros: string }, exige?: Exigencia[], descricao?: string, adiante?: boolean, opcoes_da_pessoa?: boolean, pesa?: string,
  *   ler?: (valor: any) => any, liga?: { por: string, fonte: any, campo: string }, interno?: boolean, alvo?: string, rotulo?: string, ligado?: boolean,
  * }} CampoDaFonte
- * @typedef {{ tx: any, clienteId: string, empresaId: string, periodo: (import('../../../../compartilhado/plataforma/periodos.js').Periodo & { campo?: string })|null, recorte: Record<string, string>, hoje: string, limite: number, registros?: string[]|null }} PedidoDeLeitura
+ * @typedef {{ tx: any, clienteId: string, empresaId: string, periodo: (import('../../../../compartilhado/plataforma/periodos.js').Periodo & { campo?: string })|null, recorte: Record<string, string>, hoje: string, limite: number, registros?: string[]|null, condicao?: any, campos?: ReadonlySet<string> }} PedidoDeLeitura `condicao` e `campos`: para trazer menos, se a fonte souber; quem decide a condição é o motor
  * @typedef {{
  *   id: string, modulo: string, nome: string, descricao: string, versao: number, natureza: string, modelo?: string,
- *   ler?: (pedido: PedidoDeLeitura) => Promise<Array<Record<string, any>>>, chave?: string[],
+ *   limite?: number, ler?: (pedido: PedidoDeLeitura) => Promise<Array<Record<string, any>>>, chave?: string[],
  *   exige: Exigencia[], exportavel?: boolean, filtro_base?: Record<string, any>, zerados?: { filtro: Record<string, any>, campos: readonly string[], quais: (pedido: any) => Promise<string[]> }, data?: string, periodo_livre?: boolean, por_registro?: boolean, registro?: string, abre?: { tipo?: string, id?: string, numero?: string, titulo?: string, so_se?: readonly [string, any] }, fatos?: any[], campos: CampoDaFonte[],
  * }} Fonte
  * @typedef {Map<string, { fields: ReadonlyArray<any> }>} Modelos  metadados do banco, por nome do modelo

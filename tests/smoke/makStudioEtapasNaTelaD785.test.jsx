@@ -125,7 +125,8 @@ describe('o quadro', () => {
     expect([nomesEm('o_a'), nomesEm('o_b'), nomesEm('#sem')]).toEqual([['Ana'], [], ['Bruno']]);
     await soltar(ana, 'o_a', 'o_b');
     await waitFor(() => expect(nomesEm('o_b')).toEqual(['Ana']));
-    expect((await noServidor(id)).Ana.valores.c_tipo).toBe('o_b');
+    // A ficha muda de coluna na hora; o servidor confirma logo depois.
+    await waitFor(async () => expect((await noServidor(id)).Ana.valores.c_tipo).toBe('o_b'));
     cleanup();
     await abrirUso(id);
     expect(await screen.findByTestId('quadro-coluna-o_b')).toHaveTextContent('Ana');

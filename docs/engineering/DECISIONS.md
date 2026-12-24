@@ -18399,7 +18399,7 @@ O indicador que não segue o período do painel passa a dizer de quando é ("Sit
 6. **O caso é o cadastro, e não o nome dele.** Trocar o nome do produto não avisa de novo.
 7. **Aviso para quem não lê não some.** Quem foi escolhido e perdeu a permissão sai da conta; sem ninguém que leia, vai para quem publicou e para os administradores.
 
-**Consequência.** Nenhuma migração. Ao publicar, a automação que junta por produto, máquina, parceiro ou pasto e tem caso aberto avisa mais uma vez. Fica como está: em lista de várias linhas por registro (natureza financeira), cancelar o lançamento não encerra o que estava pronto; e a natureza, sem código na lista, ainda é outro caso ao trocar de nome.
+**Consequência.** Nenhuma migração. Ao publicar, a automação que junta por produto, máquina, parceiro ou pasto e tem caso aberto avisa mais uma vez. Fica como está: a natureza, sem código na lista, ainda é outro caso ao trocar de nome.
 
 ## D-PROD-865 — Importar: a planilha grava como a tela
 
@@ -18414,3 +18414,32 @@ O indicador que não segue o período do painel passa a dizer de quando é ("Sit
 5. **CEP que a célula de número encurtou** volta a ter oito algarismos, com aviso.
 
 **Consequência.** Nenhuma migração.
+
+## D-PROD-866 — O lançamento com várias partes é um registro só
+
+**Contexto.** Numa lista com várias linhas por registro (gastos por natureza, insumos da atividade), a automação de acontecimento guardava de onde veio cada pedido só pela linha. Cancelar o lançamento não achava nenhum.
+
+**Decisão.** O que fica pronto por causa de um fato guarda o registro e, depois, a linha. Cancelar ou corrigir o registro encerra todas as partes que não valem mais. O aviso que junta só as partes de um lançamento é dele: abre o lançamento e sai com ele.
+
+**Consequência.** Nenhuma migração. O que já esperava confirmação antes desta versão segue a regra antiga e vence em sete dias.
+
+## D-PROD-867 — O módulo com muitos registros se lê pelo índice, e só o que se usa
+
+**Contexto.** Medida com 100 mil registros: painel de um ano em 12 segundos, automação sem período recusada (`MEDIDA-100-MIL-REGISTROS-D866-REPORT.md`).
+
+**Decisão.**
+
+1. **Primeiro quais são, depois os valores.** Uma procura só, com o escopo inteiro no índice; as páginas vêm pelo código.
+2. **Só saem do banco as colunas que a conta usa.**
+3. **O índice corta o que a condição já diz** (escolha, situação, sim ou não, número, data e cadastro, com "e" e "ou"). Ele traz igual ou a mais; quem decide continua sendo o motor. Com o índice de uma versão anterior, o corte não vale.
+4. **O limite do módulo criado é 120 mil registros** depois da condição, e o que não cabe é recusado antes de ler. As outras listas seguem com 50 mil.
+
+**Consequência.** Nenhuma migração e nenhum índice novo.
+
+## D-PROD-868 — A lista comprida aparece aos poucos
+
+**Contexto.** No celular, 2.000 linhas eram desenhadas de uma vez: 8 segundos num processador de celular.
+
+**Decisão.** A lista em linhas e a em cartões abrem com 60 e crescem antes de a pessoa chegar ao fim. Contagem, busca, filtro e "marcar todos" são sobre a lista inteira, e o registro de onde se voltou está sempre desenhado. Vale para todas as telas do Base1. No quadro, o celular começa com 20 por coluna; o computador, com 50.
+
+**Consequência.** Aparelho sem o recurso desenha tudo, como antes.

@@ -57,7 +57,7 @@ export const camposNoMotor = (campos) => Object.fromEntries(campos.flatMap((c) =
 }));
 
 /** @param {Record<string, any>} campo @param {any} valor */
-const valorNoMotor = (campo, valor) => {
+export const valorNoMotor = (campo, valor) => {
   if (vazio(valor)) return Array.isArray(valor) ? [] : null;
   const base = tipoDe(campo.tipo)?.base;
   if (base === 'vinculo') return Array.isArray(valor) ? valor.map((v) => ({ id: v.id })) : valor.id;

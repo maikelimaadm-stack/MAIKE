@@ -10,6 +10,8 @@ import { camposDoMotor, citadosPor, datasDaFonte } from './catalogoDados.js';
 
 export const LIMITE_LINHAS = 50_000;
 const PAGINA = 2_000;
+/** Quem sabe antes de ler que não cabe recusa sem ler. @param {string} nome @param {number} limite */
+export const grandeDemais = (nome, limite) => new ErroPlataforma('CONSULTA_GRANDE_DEMAIS', `mais de ${limite} registros em "${nome}"; use um período menor`);
 
 /** @typedef {import('./contratoFonte.js').Fonte} Fonte @typedef {import('./contratoFonte.js').CampoDaFonte} CampoDaFonte */
 
@@ -77,7 +79,7 @@ const cortesDoBanco = (condicao, campos, hoje) => {
  * }} pedido  `periodo.de` nulo = desde o começo; `periodo.campo`: outra data da fonte; `registros`: só estes; `com_id`: a linha leva `_id`, o id do registro; `com_destino`: leva `_abre`, o registro que a tela abre por ela
  * @returns {Promise<Array<Record<string, any>>>}
  */
-export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, periodo = null, recorte = {}, condicao = null, hoje, limite = LIMITE_LINHAS, registros = null, com_id = false, com_destino = false }) => {
+export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, periodo = null, recorte = {}, condicao = null, hoje, limite = fonte.limite ?? LIMITE_LINHAS, registros = null, com_id = false, com_destino = false }) => {
   if (!clienteId || !empresaId) throw new ErroPlataforma('ESCOPO_AUSENTE', 'leitura sem cliente ou fazenda');
   const todos = new Map(fonte.campos.map((c) => [c.id, c]));
   const exigir = (id) => {
@@ -113,7 +115,7 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
   let vistas = 0;
   const receber = (linha) => {
     vistas += 1;
-    if (vistas > limite) throw new ErroPlataforma('CONSULTA_GRANDE_DEMAIS', `mais de ${limite} registros em "${fonte.nome}"; use um período menor`);
+    if (vistas > limite) throw grandeDemais(fonte.nome, limite);
     for (const c of contas) linha[c.id] = c.calcular(linha).valor;
     if (serve(linha)) linhas.push(linha);
   };
@@ -136,8 +138,11 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
   };
 
   if (fonte.ler) {
-    const brutas = await fonte.ler({ tx, clienteId, empresaId, periodo: /** @type {any} */ (periodo), recorte, hoje: /** @type {string} */ (hoje), limite: limite + 1, ...(registros ? { registros } : {}) });
     const proprios = lidos.filter((c) => !c.conta && !c.liga);
+    const brutas = await fonte.ler({
+      tx, clienteId, empresaId, periodo: /** @type {any} */ (periodo), recorte, hoje: /** @type {string} */ (hoje), limite: limite + 1, ...(registros ? { registros } : {}),
+      condicao, campos: new Set(proprios.flatMap((c) => [c.id, ...(c.caminho ? [c.caminho] : [])])),
+    });
     for (let i = 0; i < brutas.length; i += PAGINA) {
       const lote = brutas.slice(i, i + PAGINA).map((r) => Object.fromEntries([...(com_id ? [['_id', r._id], ...(r._registro ? [['_registro', r._registro]] : [])] : []), ...(com_destino && (r._registro ?? r._id) ? [['_abre', { ...(fonte.registro ? { tipo: fonte.registro } : {}), id: r._registro ?? r._id, ...(r._numero ? { numero: r._numero } : {}) }]] : []), ...proprios.map((c) => [c.id, c.ler ? c.ler(r[/** @type {string} */ (c.caminho)]) : valorDoBanco(c, r[c.id])])]));
       if (ligacoes.length) await trazerLigados(lote);

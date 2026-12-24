@@ -5,11 +5,14 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 
+import { aplicarNaAutomacao, automacaoVazia } from '../../compartilhado/plataforma/automacoes/index.js';
 import { relatorioVazio } from '../../compartilhado/plataforma/relatorios/index.js';
 import { lerFonte } from '../src/plataforma/catalogoDados/leitorFonte.js';
+import { agendador } from '../src/plataforma/porta/agendador.js';
+import { rodarRegrasDaPlataforma } from '../src/plataforma/porta/index.js';
 import { portaMaike } from '../src/plataforma/porta/portaMaike.js';
 import { criarApp, encerrar, limparBanco } from './helpers.mjs';
-import { acoes, docSem, montarTenant, prisma } from './gestaoP3Cenario.mjs';
+import { acoes, docSem, montarTenant, opId, prisma } from './gestaoP3Cenario.mjs';
 
 const ligadoAntes = process.env.MAK_STUDIO_LIGADO_PARA;
 let app; let A; let s; let geral; let porItem;
@@ -83,5 +86,64 @@ describe('itens comprados e vendidos', () => {
     assert.deepEqual(com.linhas.map((l) => [l.valores.unidade, Number(l.valores.preco)]), [['UN', 25]]);
     const sem = await A.req('POST', '/plataforma/relatorios/gerar', s.token, { empresa_id: s.e1.id, documento: { ...relatorioVazio('R'), fonte: 'financeiro.itens', grupos: [{ campo: 'item' }], colunas } });
     assert.match(JSON.stringify(sem.json()), /agrupe também por ..Unidade../);
+  });
+});
+
+describe('D-PROD-866: a automação que olha cada parte do lançamento', () => {
+  /** O atraso de segurança da leitura: a trilha vai para o passado, na mesma ordem. */
+  const envelhecer = async () => {
+    const linhas = await prisma().auditLog.findMany({ where: { cliente_id: s.c }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true } });
+    for (const [i, l] of linhas.entries()) await prisma().auditLog.update({ where: { id: l.id }, data: { createdAt: new Date(Date.now() - 600_000 + i * 10) } });
+  };
+  const DIVIDIDO = () => docSem(s.e1, { valor_bruto: '700.00', rateios: [{ natureza_id: s.e1.desp.id, valor: '400.00' }, { natureza_id: s.e1.desp2.id, valor: '300.00' }] });
+  /** Publica, liga e devolve a passada do servidor, com o que ela deixou esperando. */
+  const ligar = async (juntar) => {
+    const doc = aplicarNaAutomacao(automacaoVazia(`Cada parte ${juntar}`), [
+      { op: 'quando_acontecer', fatos: ['financeiro.confirmado'] }, { op: 'olhar_dados', fonte: 'financeiro.por_natureza', so_do_fato: true }, { op: 'definir_condicao', condicao: { campo: 'valor', op: 'maior', valor: '250' } },
+      { op: 'avisar', aviso: { categoria: 'financeiro', prioridade: 'normal', titulo: 'Parte', texto: '{natureza}', juntar } },
+      { op: 'propor', proposta: { titulo: 'Parte {valor}', operacao: 'cadastros.local_estoque.criar', corpo: { nome: { texto: 'Parte {valor}' } } } },
+    ]);
+    assert.ok(doc.ok, JSON.stringify(doc));
+    let { definicao: d } = await A.ok(A.req('POST', '/studio/definicoes', s.token, { operation_id: opId(), documento: doc.definicao }), 201);
+    for (const para of ['teste', 'todos']) ({ definicao: d } = await A.ok(A.req('POST', `/studio/definicoes/${d.id}/publicar`, s.token, { operation_id: opId(), versao: d.versao, para })));
+    const { id } = await A.ok(A.req('POST', '/plataforma/automacoes/ligar', s.token, { empresa_id: s.e1.id, operation_id: opId(), definicao_id: d.id, ativo: true }));
+    await envelhecer();
+    const ultimo = await prisma().auditLog.findFirst({ where: { cliente_id: s.c }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
+    await prisma().automacao.update({ where: { id }, data: { cursor_eventos: agendador.cursorDoFato({ id: ultimo.id, ocorrido_em: new Date(Date.now() - 900_000).toISOString() }) } });
+    await prisma().auditLog.deleteMany({ where: { cliente_id: s.c } });
+    return async () => {
+      await envelhecer();
+      await prisma().automacao.update({ where: { id }, data: { proxima_em: new Date(0) } });
+      const { erros } = await rodarRegrasDaPlataforma();
+      assert.equal(erros, 0, (await prisma().automacao.findUnique({ where: { id } })).ultimo_erro);
+      await prisma().auditLog.deleteMany({ where: { cliente_id: s.c } });
+      const [prontas, avisos] = [await prisma().propostaAutomacao.findMany({ where: { automacao_id: id, situacao: 'PENDENTE' } }), await prisma().avisoInterno.findMany({ where: { automacao_id: id, resolvido_em: null } })];
+      return { prontas: prontas.map((p) => p.titulo).sort(), avisos: avisos.filter((a) => a.registro_tipo !== 'PropostaAutomacao').map((a) => a.registro_id), pedidos: avisos.filter((a) => a.registro_tipo === 'PropostaAutomacao').length };
+    };
+  };
+
+  for (const juntar of [false, true]) {
+    test(`cancelar o lançamento tira o aviso e o que ficou pronto de todas as partes, e só dele (${juntar ? 'num aviso só' : 'um aviso por parte'})`, async () => {
+      const rodar = await ligar(juntar);
+      const x = await A.criarConfirmar(s.token, DIVIDIDO());
+      const outro = await A.criarConfirmar(s.token, docSem(s.e1, { valor_bruto: '900.00' }));
+      const antes = await rodar();
+      assert.deepEqual(antes.prontas.map((t) => Number(t.replace(/\D/g, '')) / 100), [300, 400, 900]);
+      assert.equal(antes.avisos.filter((r) => r === x.id).length, juntar ? 0 : 2);
+      await A.ok(A.cancelarReq(s.token, x.id, s.e1.id));
+      const depois = await rodar();
+      assert.deepEqual([depois.prontas.map((t) => Number(t.replace(/\D/g, '')) / 100), depois.pedidos], [[900], 1]);
+      assert.deepEqual(depois.avisos, juntar ? antes.avisos : [outro.id]);
+      await A.ok(A.cancelarReq(s.token, outro.id, s.e1.id));
+      assert.deepEqual((await rodar()).prontas, []);
+    });
+  }
+
+  test('o aviso que junta as partes de um lançamento só fala dele: abre o lançamento, e o cancelado o leva', async () => {
+    const rodar = await ligar(true);
+    const x = await A.criarConfirmar(s.token, DIVIDIDO());
+    assert.deepEqual((await rodar()).avisos, [x.id]);
+    await A.ok(A.cancelarReq(s.token, x.id, s.e1.id));
+    assert.deepEqual(await rodar(), { prontas: [], avisos: [], pedidos: 0 });
   });
 });

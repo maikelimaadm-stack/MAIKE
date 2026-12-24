@@ -3,12 +3,12 @@
  * ele produz. Os campos saem no formato do motor comum e já sem os que a pessoa não vê.
  */
 
-import { lerGrandeza, unidadeCanonica } from '../plataforma/index.js';
+import { lerGrandeza, somarDias, unidadeCanonica } from '../plataforma/index.js';
 import { podeVerCampo } from './acesso.js';
-import { camposVivos } from './definicao.js';
-import { campoNoMotor, valoresNoMotor } from './motor.js';
-import { comEtapa, textoDoValor } from './registro.js';
-import { NAO_SE_SOMAM, campoCalculado, grandezaDoCampo, tipoDe, unidadeDoCampo } from './tipos.js';
+import { campoIndexado, camposVivos, etapasDe } from './definicao.js';
+import { campoNoMotor, valorNoMotor } from './motor.js';
+import { textoDoValor } from './registro.js';
+import { NAO_SE_SOMAM, campoCalculado, grandezaDoCampo, tipoDe, unidadeDoCampo, vazio } from './tipos.js';
 
 /** Fatos fixos, iguais para todo módulo: o módulo vai como filtro, não no nome. */
 export const EVENTOS_DO_STUDIO = Object.freeze({
@@ -89,14 +89,20 @@ export const colunasDosCampos = (documento, grupos, cadastros = []) => {
 };
 /** O dia de um instante guardado; o que não é data não tem dia. @param {any} v @param {(instante: string) => string} diaDe */
 const oDia = (v, diaDe) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? diaDe(v) : null);
-/** Os valores dessas colunas. @param {any} documento @param {Record<string, any>|null|undefined} valores @param {import('./acesso.js').GruposDaPessoa} grupos @param {(instante: string) => string} [diaDe] */
-export const valoresDasColunas = (documento, valores, grupos, diaDe = (v) => v.slice(0, 10)) => {
+/**
+ * Como se lê cada uma dessas colunas. A lista de campos se resolve uma vez, e não a cada registro: um relatório lê milhares (D-PROD-867).
+ * @param {any} documento @param {import('./acesso.js').GruposDaPessoa} grupos @param {(instante: string) => string} diaDe @returns {Array<[string, (valores: Record<string, any>|null|undefined) => any]>}
+ */
+const leiturasDasColunas = (documento, grupos, diaDe) => {
   const campos = camposDeFora(documento, grupos);
-  return {
-    ...Object.fromEntries(campos.filter(temHora).map((c) => [`${c.id}_dia`, oDia(valores?.[c.id], diaDe)])), ...valoresNoMotor(campos, valores ?? {}),
-    ...Object.fromEntries(campos.filter(temNome).map((c) => [`${c.id}_nome`, textoDoValor(c, valores?.[c.id]) || null])),
-  };
+  return [
+    ...campos.filter(temHora).map((c) => /** @type {[string, any]} */ ([`${c.id}_dia`, (/** @type {any} */ v) => oDia(v?.[c.id], diaDe)])),
+    ...campos.map((c) => /** @type {[string, any]} */ ([c.id, (/** @type {any} */ v) => valorNoMotor(c, v?.[c.id])])),
+    ...campos.filter(temNome).map((c) => /** @type {[string, any]} */ ([`${c.id}_nome`, (/** @type {any} */ v) => textoDoValor(c, v?.[c.id]) || null])),
+  ];
 };
+/** Os valores dessas colunas. @param {any} documento @param {Record<string, any>|null|undefined} valores @param {import('./acesso.js').GruposDaPessoa} grupos @param {(instante: string) => string} [diaDe] */
+export const valoresDasColunas = (documento, valores, grupos, diaDe = (v) => v.slice(0, 10)) => Object.fromEntries(leiturasDasColunas(documento, grupos, diaDe).map(([id, ler]) => [id, ler(valores)]));
 
 /**
  * O módulo como fonte, já sem o que a pessoa não vê. `cadastros`: os códigos que o sistema aceita como recorte.
@@ -125,11 +131,65 @@ export const diaDoRegistro = (documento, registro, campo, diaDe) => {
   if (!v) return null;
   return proprio ? v : diaDe(v instanceof Date ? v.toISOString() : v);
 };
-/** Uma linha da fonte. @param {any} documento @param {any} registro @param {import('./acesso.js').GruposDaPessoa} grupos @param {(instante: string) => string} [diaDe] o dia de um instante na fazenda */
-export const linhaDaFonte = (documento, registro, grupos, diaDe = (v) => v.slice(0, 10)) => {
-  const doRegistro = (/** @type {string} */ id) => (id === 'registro' ? registro.id : id === 'situacao' ? SITUACAO[registro.situacao] : id.endsWith('_dia') ? oDia(registro[id.slice(0, -4)], diaDe) : registro[id]) ?? null;
-  return {
-    ...Object.fromEntries(DO_REGISTRO.map(({ id }) => [id, doRegistro(id)])),
-    ...valoresDasColunas(documento, comEtapa(documento, registro.valores), grupos, diaDe),
+/**
+ * Quem monta as linhas da fonte. `so`: só estas colunas, porque o relatório usa duas ou três das vinte.
+ * @param {any} documento @param {import('./acesso.js').GruposDaPessoa} grupos @param {(instante: string) => string} [diaDe] o dia de um instante na fazenda @param {ReadonlySet<string>|null} [so]
+ * @returns {(registro: any) => Record<string, any>}
+ */
+export const leitorDasLinhas = (documento, grupos, diaDe = (v) => v.slice(0, 10), so = null) => {
+  const doRegistro = (/** @type {string} */ id) => (/** @type {any} */ r) => (id === 'registro' ? r.id : id === 'situacao' ? SITUACAO[r.situacao] : id.endsWith('_dia') ? oDia(r[id.slice(0, -4)], diaDe) : r[id]) ?? null;
+  const quer = (/** @type {[string, any]} */ [id]) => !so || so.has(id);
+  const fixas = DO_REGISTRO.map(({ id }) => /** @type {[string, (r: any) => any]} */ ([id, doRegistro(id)])).filter(quer);
+  const criadas = leiturasDasColunas(documento, grupos, diaDe).filter(quer);
+  const etapa = etapasDe(documento);
+  return (registro) => {
+    /** @type {Record<string, any>} */
+    const linha = {};
+    for (const [id, ler] of fixas) linha[id] = ler(registro);
+    const { valores } = registro;
+    const comA = etapa && vazio(valores?.[etapa.campo]) ? { ...valores, [etapa.campo]: etapa.inicial } : valores;
+    for (const [id, ler] of criadas) linha[id] = ler(comA);
+    return linha;
   };
+};
+/** Uma linha da fonte. @param {any} documento @param {any} registro @param {import('./acesso.js').GruposDaPessoa} grupos @param {(instante: string) => string} [diaDe] */
+export const linhaDaFonte = (documento, registro, grupos, diaDe) => leitorDasLinhas(documento, grupos, diaDe)(registro);
+
+/** Situação e escolha comparam sem diferenciar maiúscula, como o motor de condições. */
+const mesmoTexto = (/** @type {any} */ a, /** @type {any} */ b) => String(a).toLocaleLowerCase('pt-BR') === String(b).toLocaleLowerCase('pt-BR');
+/** @typedef {{ campo_id: string, codigo?: string[], numero?: Record<string, string>, data?: Record<string, string> }} CorteNoIndice */
+/** @typedef {{ situacao: string[] }|{ indice: CorteNoIndice }|{ e: Corte[] }|{ ou: Corte[] }} Corte */
+/**
+ * O que de uma condição o índice do módulo responde, para o banco trazer menos (D-PROD-867). Traz igual ou A MAIS; quem decide é o
+ * motor. `null`: nada. Texto, "nao" e comparação entre campos ficam para o motor.
+ * @param {any} documento @param {any} condicao @param {string} hoje @returns {Corte|null}
+ */
+export const corteDaCondicao = (documento, condicao, hoje) => {
+  const ir = (/** @type {any} */ no) => corteDaCondicao(documento, no, hoje);
+  if (!condicao || typeof condicao !== 'object') return null;
+  if (Array.isArray(condicao.e)) { const e = condicao.e.map(ir).filter(Boolean); return e.length ? { e } : null; }
+  if (Array.isArray(condicao.ou)) { const ou = condicao.ou.map(ir); return ou.length && ou.every(Boolean) ? { ou } : null; }
+  const { campo: id, op, valor } = condicao;
+  if (typeof id !== 'string') return null;
+  const lista = op === 'igual' ? [valor] : op === 'em' && Array.isArray(valor) ? valor : null;
+  const textos = lista?.every((/** @type {any} */ v) => typeof v === 'string') ? lista : null;
+  const campo = camposVivos(documento).find((c) => c.id === id);
+  if (!campo && id === 'situacao') return textos && { situacao: Object.keys(SITUACAO).filter((k) => textos.some((v) => mesmoTexto(SITUACAO[k], v))) };
+  const daEscolha = campo ?? camposVivos(documento).find((c) => tipoDe(c.tipo)?.base === 'opcao' && `${c.id}_nome` === id);
+  if (!daEscolha || !campoIndexado(daEscolha) || daEscolha.multiplo === true) return null;
+  const base = tipoDe(daEscolha.tipo)?.base;
+  const noIndice = (/** @type {Omit<CorteNoIndice, 'campo_id'>} */ x) => ({ indice: { campo_id: String(daEscolha.id), ...x } });
+  if (base === 'opcao') return textos && noIndice({ codigo: [...new Set([...textos, ...(daEscolha.opcoes ?? []).filter((/** @type {any} */ o) => textos.some((v) => mesmoTexto(campo ? o.id : o.rotulo, v))).map((/** @type {any} */ o) => o.id)])] });
+  if (base === 'vinculo') return textos && noIndice({ codigo: textos });
+  if (base === 'logico') return op === 'igual' && typeof valor === 'boolean' ? noIndice({ codigo: [valor ? 'sim' : 'nao'] }) : null;
+  if (base !== 'numero' && base !== 'data') return null;
+  const constante = (/** @type {any} */ v) => {
+    if (v && typeof v === 'object') return v.hoje === true && base === 'data' ? somarDias(hoje, v.dias ?? 0) : null;
+    const s = typeof v === 'string' || Number.isInteger(v) ? String(v) : '';
+    return (base === 'data' ? /^\d{4}-\d{2}-\d{2}$/ : /^-?\d{1,29}(\.\d{1,10})?$/).test(s) ? s : null;
+  };
+  // "Maior" também traz o igual: o motor tira.
+  const lado = { igual: ['gte', 'lte'], maior: ['gte'], maior_igual: ['gte'], menor: ['lte'], menor_igual: ['lte'] }[String(op)];
+  const pares = op === 'entre' && Array.isArray(valor) ? [['gte', constante(valor[0])], ['lte', constante(valor[1])]] : (lado ?? []).map((k) => [k, constante(valor)]);
+  return pares.length && pares.every(([, v]) => v !== null) ? noIndice({ [base]: Object.fromEntries(pares) }) : null;
 };
