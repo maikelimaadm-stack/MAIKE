@@ -6,7 +6,7 @@ export { documentoDoDetalhe, linhasDaLinha, semColunasVazias, soAsQueSaem } from
 export { contaPorSi } from './cruzar.js';
 export { LIMITES_DO_GRAFICO, OUTROS, TIPOS_DE_GRAFICO, medidaDaColuna, montarGrafico, seSomaNoGrafico } from './grafico.js';
 export { CORES_DO_DESTAQUE, LIMITE_DE_DESTAQUES, QUANDO_DESTACA, corDoNumero } from './destaques.js';
-export { METAS, colunasDoIndicador, metaEscrita } from './indicador.js';
+export { METAS, colunasDoIndicador, metaEscrita, metasDe } from './indicador.js';
 export { tabelaDoRelatorio } from './tabela.js';
 export { escreverCsv, semFormula } from './csv.js';
 export { partesDoXlsx } from './xlsx.js';

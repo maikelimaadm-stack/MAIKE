@@ -192,9 +192,9 @@ export const conferirRelatorio = (doc, { existe, publicado = false, daTela = fal
     else if (fonte && !ids.has(o.coluna)) falta('campo_desconhecido', `ordenar[${i}]`, `não há a coluna ${o.coluna}`);
     else if (soDepois.has(o.coluna)) falta('ordenar', `ordenar[${i}]`, 'o acumulado depende da ordem: ordene por outra coluna');
   });
-  if (doc.grafico !== undefined && doc.grafico !== null) conferirGrafico(doc.grafico, doc, colunasDoRelatorio(doc, existe), { barra, falta });
-  if (doc.indicador !== undefined && doc.indicador !== null) conferirIndicador(doc, existe, { barra, falta });
-  if (doc.destaques !== undefined && doc.destaques !== null) conferirDestaques(doc, colunasDoRelatorio(doc, existe), { barra, falta });
+  if (doc.grafico !== undefined && doc.grafico !== null) conferirGrafico(doc.grafico, doc, colunasDoRelatorio(doc, existe), { barra, falta, daTela });
+  if (doc.indicador !== undefined && doc.indicador !== null) conferirIndicador(doc, existe, { barra, falta, daTela });
+  if (doc.destaques !== undefined && doc.destaques !== null) conferirDestaques(doc, colunasDoRelatorio(doc, existe), { barra, falta, daTela });
   if (doc.cruzar !== undefined && doc.cruzar !== null) {
     const { cruzar } = doc;
     if (typeof cruzar !== 'string') barra('formato', 'cruzar', 'cruzar é o id de um dos grupos');
@@ -215,7 +215,7 @@ export const conferirRelatorio = (doc, { existe, publicado = false, daTela = fal
     }
   });
   if (new Set(doc.indicadores).size !== doc.indicadores.length) barra('repetido', 'indicadores', 'indicador repetido');
-  if (doc.metas !== undefined) conferirMetas(doc, { barra });
+  if (doc.metas !== undefined) conferirMetas(doc, { barra, daTela });
   return fim();
 };
 

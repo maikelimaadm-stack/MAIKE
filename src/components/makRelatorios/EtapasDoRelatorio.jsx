@@ -255,11 +255,11 @@ function DoGrafico({ mesa: { doc, existe, mudar } }) {
 }
 
 const SEM_META = "sem";
-/** Até quanto, ou a partir de quanto. A meta começa no zero, e quem monta escreve o valor. @param {{ rotulo: string, meta: any, casas: number, testId: string, onChange: (meta: any) => void }} props */
-const CamposDaMeta = ({ rotulo, meta, casas, testId, onChange }) => (
+/** Até quanto, ou a partir de quanto. A meta começa no zero, e quem monta escreve o valor. @param {{ rotulo: string, meta: any, casas: number, testId: string, span?: number, onChange: (meta: any) => void }} props */
+const CamposDaMeta = ({ rotulo, meta, casas, testId, span = 4, onChange }) => (
   <>
-    <Escolha label={rotulo} value={meta?.quando ?? SEM_META} span={4} onChange={(quando) => onChange(quando === SEM_META ? null : { valor: meta?.valor ?? "0", quando })} options={[{ value: SEM_META, label: t("reports.semMeta", "Sem meta") }, { value: "ate", label: t("reports.naoPassarDe", "Não passar de") }, { value: "a_partir", label: t("reports.chegarA", "Chegar a") }]} />
-    {meta ? <NumeroDaRegra label={t("reports.valorDaMeta", "Valor da meta")} valor={meta.valor} casas={Math.min(casas, 6)} comSinal teclado="text" span={4} testId={testId} onChange={(v) => { if (v !== "") onChange({ ...meta, valor: v }); }} /> : null}
+    <Escolha label={rotulo} value={meta?.quando ?? SEM_META} span={span} onChange={(quando) => onChange(quando === SEM_META ? null : { valor: meta?.valor ?? "0", quando })} options={[{ value: SEM_META, label: t("reports.semMeta", "Sem meta") }, { value: "ate", label: t("reports.naoPassarDe", "Não passar de") }, { value: "a_partir", label: t("reports.chegarA", "Chegar a") }]} />
+    {meta ? <NumeroDaRegra label={t("reports.valorDaMeta", "Valor da meta")} valor={meta.valor} casas={Math.min(casas, 6)} comSinal teclado="text" span={span} testId={testId} onChange={(v) => { if (v !== "") onChange({ ...meta, valor: v }); }} /> : null}
   </>
 );
 /** O total de uma coluna na lista de indicadores, com a meta (D-PROD-840). @param {PropsDaEtapa} props */
@@ -307,7 +307,7 @@ export function EtapaOrdem({ mesa }) {
   };
   const nomeDoIndicador = (/** @type {string} */ id) => existe.indicadores[id]?.nome ?? id;
   // Os que já têm meta; os outros ganham uma pelo "+ Meta".
-  const comMeta = doc.indicadores.filter((/** @type {string} */ id) => doc.metas?.[id]);
+  const comMeta = doc.indicadores.filter((/** @type {string} */ id) => doc.metas?.[id] && existe.indicadores[id]);
   const semMeta = doc.indicadores.filter((/** @type {string} */ id) => !doc.metas?.[id] && existe.indicadores[id]);
   if (!doc.fonte) return null;
   const indicador = t("reports.indicador", "Indicador");
@@ -337,7 +337,7 @@ export function EtapaOrdem({ mesa }) {
       <DoGrafico mesa={mesa} />
       <B1ChaveRow label={t("reports.noPainelDe", "Mostrar no painel de {{nome}}", { nome: existe.fontes[doc.fonte]?.nome ?? "" })} checked={doc.painel === true} span={12} onChange={(/** @type {boolean} */ painel) => mudar([{ op: "mostrar", painel }])} />
       <DoIndicador mesa={mesa} />
-      {comMeta.map((/** @type {string} */ id) => <CamposDaMeta key={id} rotulo={t("reports.metaDe", "Meta de {{nome}}", { nome: nomeDoIndicador(id) })} meta={doc.metas[id]} casas={existe.indicadores[id]?.casas ?? 2} testId={`relatorio-meta-${id}`} onChange={(m) => mudar(mudarMeta(doc, id, m))} />)}
+      {comMeta.map((/** @type {string} */ id) => <CamposDaMeta key={id} span={6} rotulo={t("reports.metaDe", "Meta de {{nome}}", { nome: nomeDoIndicador(id) })} meta={doc.metas[id]} casas={existe.indicadores[id]?.casas ?? 2} testId={`relatorio-meta-${id}`} onChange={(m) => mudar(mudarMeta(doc, id, m))} />)}
     </Etapa>
   );
 }

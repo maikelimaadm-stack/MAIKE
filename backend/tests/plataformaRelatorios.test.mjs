@@ -117,6 +117,12 @@ describe('gerar', () => {
     const [i] = (await ok(gerar(documento))).indicadores;
     assert.deepEqual([i.meta.valor, i.meta.quando, i.meta.bateu, i.proprio], ['1', 'ate', !(Number(i.valor) > 1), undefined]);
     assert.equal((await ok(gerar(documento, { ajustes: { recorte: { produto_id: s.diesel.id } } }))).indicadores[0].meta, undefined);
+    // O banco devolve as chaves noutra ordem, e o período é o mesmo.
+    const trintaDias = { ...documento, fonte: LISTA.fonte, colunas: LISTA.colunas, grupos: LISTA.grupos, ordenar: LISTA.ordenar, se: LISTA.se, indicadores: ['financeiro.a_pagar_no_periodo', 'estoque.valor'], periodo: { dias: 30, tipo: 'ultimos_dias' }, metas: { ...documento.metas, 'financeiro.a_pagar_no_periodo': { valor: '9', quando: 'ate' } } };
+    const metasCom = async (ajustes) => (await ok(gerar(trintaDias, { ajustes }))).indicadores.map((x) => Boolean(x.meta));
+    assert.deepEqual(await metasCom({}), [true, true]);
+    assert.deepEqual(await metasCom({ periodo: { tipo: 'ultimos_dias', dias: 30 } }), [true, true]);
+    assert.deepEqual(await metasCom({ periodo: { tipo: 'ultimos_dias', dias: 90 } }), [false, true], 'o que é só a situação de agora não muda com o período');
     const chegar = { ...documento, metas: { 'estoque.valor': { valor: '1', quando: 'a_partir' } } };
     assert.equal((await ok(gerar(chegar))).indicadores[0].meta.bateu, Number(i.valor) >= 1);
     for (const metas of [[], { 'estoque.valor': { valor: '1,5', quando: 'ate' } }, { 'estoque.valor': { valor: '1', quando: 'ate', x: 1 } }, { 'estoque.itens_zerados': { valor: '1', quando: 'ate' } }]) await recusa(gerar({ ...documento, metas }), 400, 'relatorio_nao_abre');

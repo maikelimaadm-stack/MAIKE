@@ -2,9 +2,9 @@
  * Relatório — do banco à tela. Só leitura, numa fotografia só da fazenda, com a permissão de quem ABRE relida a cada vez: o
  * relatório que outra pessoa montou nunca mostra mais do que esta pode ver.
  */
-import { periodoDeComparacao, periodoDeComparacaoAteHoje } from '../../../../compartilhado/plataforma/index.js';
+import { mesmoPeriodo, periodoDeComparacao, periodoDeComparacaoAteHoje } from '../../../../compartilhado/plataforma/index.js';
 import { dataDoPeriodo } from '../../../../compartilhado/plataforma/leitura.js';
-import { agrupado, camposUsados, conferirRelatorio, documentoDoDetalhe, linhasDaLinha, montarGrafico, montarRelatorio, paraQuemAbre, planoDoGrafico, semColunasVazias, soAsQueSaem } from '../../../../compartilhado/plataforma/relatorios/index.js';
+import { agrupado, camposUsados, conferirRelatorio, documentoDoDetalhe, linhasDaLinha, metasDe, montarGrafico, montarRelatorio, paraQuemAbre, planoDoGrafico, semColunasVazias, soAsQueSaem } from '../../../../compartilhado/plataforma/relatorios/index.js';
 import { podeExportar } from '../catalogoDados/catalogoDados.js';
 import { lerFonte } from '../catalogoDados/leitorFonte.js';
 import { calcularIndicadores, indicadorExportavel } from '../indicadores/calcularIndicadores.js';
@@ -34,6 +34,21 @@ export const prepararRelatorio = (porta, pessoa, documento, ajustes = {}) => {
   const { doc, escondidas } = paraQuemAbre(pedido, existe);
   return { existe, doc, escondidas, ...conferirRelatorio(doc, { existe, publicado: true }) };
 };
+/** @param {any} a @param {any} b */
+const mesmoRecorte = (a, b) => [...new Set([...Object.keys(a ?? {}), ...Object.keys(b ?? {})])].every((k) => a?.[k] === b?.[k]);
+/**
+ * A meta é do período e do recorte que quem montou escolheu; vendo outro, ela seria de outra conta, e sai. O indicador que é
+ * só a situação de agora não muda com o período, e a meta dele fica.
+ * @param {any} doc o que se vê @param {any} documento o que foi montado @param {(id: string) => boolean} comPeriodo
+ */
+const comAsMetasQueValem = (doc, documento, comPeriodo) => {
+  if (!doc.metas) return doc;
+  const { metas, ...sem } = doc;
+  const [ve, era] = [doc.periodo ?? {}, documento.periodo ?? {}];
+  const noPeriodo = mesmoPeriodo(ve, era) && (ve.campo ?? null) === (era.campo ?? null);
+  if (!mesmoRecorte(doc.recorte, documento.recorte)) return sem;
+  return { ...sem, ...metasDe(metas, noPeriodo ? doc.indicadores : doc.indicadores.filter((/** @type {string} */ id) => !comPeriodo(id))) };
+};
 /** @param {any} porta @param {ReturnType<typeof prepararRelatorio>} p */
 export const exigirQueAbra = (porta, { ok, problemas }) => {
   if (ok) return;
@@ -52,9 +67,8 @@ export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajus
   /** O relatório de onde a linha saiu: é ele que diz quais registros são dela. */
   const deOnde = doc;
   if (dentro) doc = documentoDoDetalhe(doc, existe, dentro);
-  // A meta é do período e do recorte que quem montou escolheu; ao ver outro, ela seria de outra conta.
-  const daMesmaConta = JSON.stringify([doc.periodo, doc.recorte ?? {}]) === JSON.stringify([documento.periodo, documento.recorte ?? {}]);
   const { catalogo, indicadores } = porta.oQueExiste(pessoa);
+  doc = comAsMetasQueValem(doc, documento, (id) => Boolean(indicadores.get(id)?.periodo));
   const fonte = catalogo.get(doc.fonte);
   const usados = (/** @type {any} */ d) => camposUsados(d, (id) => existe.fontes[d.fonte].campos.find((/** @type {any} */ c) => c.id === id));
   const doOriginal = usados(deOnde);
@@ -82,7 +96,7 @@ export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajus
     const anteriores = comparacao ? await ler(comparacao) : null;
     const oficiais = doc.indicadores.length ? (await calcularIndicadores({
       ...f, catalogo, indicadores, clienteId: pessoa.clienteId, permite: pessoa.permite, casasDaMoeda: porta.casasDaMoeda,
-      ids: doc.indicadores, periodo: doc.periodo ?? null, comparar: doc.comparar ?? null, recorte: doc.recorte ?? {}, parametros: {}, objetivos: (daMesmaConta && doc.metas) || {},
+      ids: doc.indicadores, periodo: doc.periodo ?? null, comparar: doc.comparar ?? null, recorte: doc.recorte ?? {}, parametros: {}, objetivos: doc.metas ?? {},
     })).indicadores : [];
     return { hoje: f.hoje, moeda: f.moeda, periodo, comparacao, linhas, anteriores, indicadores: oficiais, ...(com_regional ? { regional: await porta.regional(f, f.moeda) } : {}) };
   });

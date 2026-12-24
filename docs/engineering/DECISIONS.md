@@ -18165,7 +18165,7 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 **Decisão:**
 
 - **A meta mora no relatório que mostra o indicador** (`metas`, por indicador), sem tabela nova: "não passar de" ou "chegar a". O alto do relatório diz a meta, quanto dela já foi, e ganha cor só onde o sentido é certo.
-- **Vale no período e no recorte do relatório.** Quem escolhe outro período ou uma máquina só, ao ver, fica sem a meta, que era de outra conta.
+- **Vale no período e no recorte do relatório.** Quem escolhe outro período ou uma máquina só, ao ver, fica sem a meta, que era de outra conta, na tela e na planilha. O que é só a situação de agora (valor em estoque) mantém a meta quando só o período muda.
 - **Sair do alto leva a meta junto,** e quem não vê o indicador também não vê a meta dele.
 - **O aplicativo instalado pode ser mais antigo que o servidor:** a parte que ele ainda não conhece não impede de ver nem de guardar (`daTela`). Quem confere de verdade é o servidor, que continua recusando o que não existe.
 

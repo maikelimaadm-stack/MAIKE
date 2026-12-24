@@ -98,5 +98,5 @@ export const montarConta = (doc, existe, id, conta, padrao) => {
   const r = /** @type {any} */ (aplicarNoRelatorio(doc, alteracoes));
   if (!r.ok) return { alteracoes: [], problema: r.problemas?.[0]?.mensagem ?? '' };
   const onde = `colunas[${r.definicao.colunas.findIndex((/** @type {any} */ c) => c.id === novo)}]`;
-  return { alteracoes, problema: conferirRelatorio(r.definicao, { existe }).problemas.find((p) => p.caminho === onde || p.caminho?.startsWith(`${onde}.`))?.mensagem ?? '' };
+  return { alteracoes, problema: conferirRelatorio(r.definicao, { existe, daTela: true }).problemas.find((p) => p.caminho === onde || p.caminho?.startsWith(`${onde}.`))?.mensagem ?? '' };
 };

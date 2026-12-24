@@ -168,6 +168,7 @@
   "meta": "Meta",
   "metaAPartir": "A partir de {{valor}}",
   "metaAte": "Hasta {{valor}}",
+  "metaDe": "Meta de {{nome}}",
   "metaValor": "Meta: {{valor}}",
   "moedasDiferentes": "Monedas diferentes",
   "mostrar": "Mostrar",
@@ -331,6 +332,5 @@
   "verde": "Verde",
   "vermelho": "Rojo",
   "vezes": "× por",
-  "voltarNota": "El borrador pasa a ser el de la versión {{numero}}. Lo que todos abren no cambia hasta que usted publique.",
-  "metaDe": "Meta de {{nome}}"
+  "voltarNota": "El borrador pasa a ser el de la versión {{numero}}. Lo que todos abren no cambia hasta que usted publique."
 }

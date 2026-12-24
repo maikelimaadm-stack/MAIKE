@@ -277,7 +277,7 @@ export const textoSugerido = (doc, existe) => {
 /** As marcas do texto que os dados de agora não têm. @param {any} acao @param {readonly CampoVisto[]} campos */
 const citaOQueNaoTem = (acao, campos) => [acao.titulo, acao.texto].some((x) => marcasDoTexto(x).some((m) => !campos.some((c) => c.id === m)));
 /** Com os dados de agora, falta algo nesta ação? @param {any} doc @param {OQueExiste} existe @param {any} acao */
-const temProblema = (doc, existe, acao) => conferirAutomacao(doc, { existe }).problemas.some((p) => String(p.caminho).startsWith(`entao[${doc.entao.indexOf(acao)}]`));
+const temProblema = (doc, existe, acao) => conferirAutomacao(doc, { existe, daTela: true }).problemas.some((p) => String(p.caminho).startsWith(`entao[${doc.entao.indexOf(acao)}]`));
 /** Uma ação escrita antes ainda serve ao que ela olha agora? @param {any} doc @param {OQueExiste} existe @param {any} acao */
 export const acaoServe = (doc, existe, acao) => { const so = { ...doc, entao: [acao] }; return !citaOQueNaoTem(acao, camposDaRegra(doc, existe)) && !temProblema(so, existe, acao); };
 /**

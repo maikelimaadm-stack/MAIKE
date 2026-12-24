@@ -168,6 +168,7 @@
   "meta": "Goal",
   "metaAPartir": "From {{valor}}",
   "metaAte": "Up to {{valor}}",
+  "metaDe": "Goal for {{nome}}",
   "metaValor": "Goal: {{valor}}",
   "moedasDiferentes": "Different currencies",
   "mostrar": "Show",
@@ -331,6 +332,5 @@
   "verde": "Green",
   "vermelho": "Red",
   "vezes": "× times",
-  "voltarNota": "The draft becomes the one from version {{numero}}. What everyone opens doesn't change until you publish.",
-  "metaDe": "Goal for {{nome}}"
+  "voltarNota": "The draft becomes the one from version {{numero}}. What everyone opens doesn't change until you publish."
 }

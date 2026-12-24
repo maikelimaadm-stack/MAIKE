@@ -84,12 +84,15 @@ describe('do toque para o rascunho', () => {
     x = fazer(x, mudarMeta(x, b, { valor: '9', quando: 'a_partir' }));
     expect(x.metas).toEqual({ [a]: { valor: '20000', quando: 'ate' }, [b]: { valor: '9', quando: 'a_partir' } });
     expect(conferirRelatorio(x, { existe }).problemas).toEqual([]);
-    expect(resumirRelatorio(x, existe).find((l) => l.rotulo === 'No alto').valor).toContain('com meta: até 20.000');
+    expect(resumirRelatorio(x, existe).find((l) => l.rotulo === 'No alto').valor).toContain('(meta: até 20.000)');
     // Tirar o indicador leva a meta dele; trocar só a lista não mexe nas outras.
     const semA = fazer(x, [{ op: 'escolher_indicadores', ids: [b] }]);
     expect(semA.metas).toEqual({ [b]: { valor: '9', quando: 'a_partir' } });
     expect('metas' in fazer(semA, mudarMeta(semA, b, null))).toBe(false);
     expect('metas' in fazer(x, escolherDados(x, existe, 'financeiro.titulos'))).toBe(false);
+    // Uma meta nova não apaga a das outras, e quem não vê o indicador não lê a meta dele.
+    expect(fazer(semA, [{ op: 'escolher_indicadores', ids: [a, b], metas: { [a]: { valor: '1', quando: 'ate' } } }]).metas).toEqual({ [a]: { valor: '1', quando: 'ate' }, [b]: { valor: '9', quando: 'a_partir' } });
+    expect(resumirRelatorio(x, { ...existe, indicadores: {} }).find((l) => l.rotulo === 'No alto').valor).not.toContain('meta');
     // Quem não vê o indicador abre o relatório sem ele e sem a meta dele.
     const { [a]: _fora, ...indicadores } = existe.indicadores;
     const { doc } = paraQuemAbre(x, { ...existe, indicadores });
@@ -100,6 +103,10 @@ describe('do toque para o rascunho', () => {
     const doc = { ...documentoPronto('combustivel'), parte_de_amanha: { a: 1 } };
     expect(conferirRelatorio(doc, { existe }).guardavel).toBe(false);
     expect(conferirRelatorio(doc, { existe, daTela: true }).ok).toBe(true);
+    const dentro = { ...documentoPronto('combustivel'), metas: { [doc.indicadores[0]]: { valor: '1', quando: 'ate', cor: 'x' } }, destaques: [{ coluna: 'total_custo', quando: 'a_partir', valor: '1', cor: 'verde', icone: 'x' }] };
+    dentro.grafico = { ...dentro.grafico, empilhar: true };
+    expect(conferirRelatorio(dentro, { existe }).problemas.map((p) => p.caminho.split(/[.[]/)[0]).sort()).toEqual(['destaques', 'grafico', 'metas']);
+    expect(conferirRelatorio(dentro, { existe, daTela: true }).problemas).toEqual([]);
     const regra = { ...automacaoVazia('Regra'), parte_de_amanha: 1 };
     const acusa = (o) => conferirAutomacao(regra, { existe, ...o }).problemas.some((p) => p.caminho === 'parte_de_amanha');
     expect([acusa({}), acusa({ daTela: true })]).toEqual([true, false]);

@@ -467,6 +467,11 @@ describe('o indicador que a pessoa cria, com meta (D-PROD-834)', () => {
     assert.match(JSON.stringify(volta.problemas), /ate ou a_partir/);
   });
 
+  test('a meta de um indicador que já vem pronto, como se fala; mudar uma não apaga a outra (D-PROD-854)', async () => {
+    const comMetas = async (metas) => { const { volta, acao } = await cartao('relatorio', [...GASTO, { op: 'escolher_indicadores', ids: ['A pagar no período'], metas }]); assert.equal(volta.proposto, true, JSON.stringify(volta)); return linhas(acao)['No alto']; };
+    for (const valor of ['50.000', 50000, 'R$ 50.000,00']) assert.match(await comMetas({ 'A pagar no período': { valor, quando: 'no máximo' } }), /\(meta: até 50\.000(,00)?\)$/, String(valor));
+  });
+
   test('o aviso que abre um relatório, pelo nome dele (D-PROD-850)', async () => {
     const toda = (relatorio) => cartao('automacao', [{ op: 'definir_nome', nome: 'Gasto da semana' }, { op: 'no_horario', hora: 7, dias: ['segunda'] }, { op: 'avisar', aviso: { titulo: 'O gasto da semana', texto: 'Veja no relatório', juntar: true, relatorio } }]);
     const motivo = async (/** @type {string} */ r) => JSON.stringify((await toda(r)).volta.problemas);

@@ -71,19 +71,19 @@ export const colunasDoIndicador = (doc, existe) => {
   });
 };
 
-/** @param {any} meta @param {string} caminho @param {(codigo: string, caminho: string, mensagem: string) => void} barra */
-const conferirMeta = (meta, caminho, barra) => {
-  if (!ehObjeto(meta) || !METAS.includes(meta.quando) || typeof meta.valor !== 'string' || !NUMERO.test(meta.valor) || Object.keys(meta).length !== 2) barra('formato', caminho, `a meta é { valor, quando: ${METAS.join(' ou ')} }, com o valor em texto`);
+/** @param {any} meta @param {string} caminho @param {(codigo: string, caminho: string, mensagem: string) => void} barra @param {boolean} daTela */
+const conferirMeta = (meta, caminho, barra, daTela) => {
+  if (!ehObjeto(meta) || !METAS.includes(meta.quando) || typeof meta.valor !== 'string' || !NUMERO.test(meta.valor) || (!daTela && Object.keys(meta).length !== 2)) barra('formato', caminho, `a meta é { valor, quando: ${METAS.join(' ou ')} }, com o valor em texto`);
 };
 /**
  * As metas dos indicadores do alto (D-PROD-854): `metas?: { [indicador]: { valor, quando } }`, só de quem está em `indicadores`.
  * Valem no período e no recorte do relatório; quem os troca ao ver fica sem a meta, que era de outra conta.
- * @param {any} doc @param {{ barra: (codigo: string, caminho: string, mensagem: string) => void }} anotar
+ * @param {any} doc @param {{ barra: (codigo: string, caminho: string, mensagem: string) => void, daTela?: boolean }} anotar
  */
-export const conferirMetas = (doc, { barra }) => {
+export const conferirMetas = (doc, { barra, daTela = false }) => {
   if (!ehObjeto(doc.metas)) { barra('formato', 'metas', 'as metas são { indicador: { valor, quando } }'); return; }
   for (const [id, meta] of Object.entries(doc.metas)) {
-    if (doc.indicadores.includes(id)) conferirMeta(meta, `metas.${id}`, barra);
+    if (doc.indicadores.includes(id)) conferirMeta(meta, `metas.${id}`, barra, daTela);
     else barra('formato', `metas.${id}`, `a meta é de um indicador que não está no alto: ${id}`);
   }
 };
@@ -93,12 +93,12 @@ export const metasDe = (metas, ids) => {
   return ficam.length ? { metas: Object.fromEntries(ficam) } : {};
 };
 
-/** @param {any} doc @param {any} existe @param {{ barra: (codigo: string, caminho: string, mensagem: string) => void, falta: (codigo: string, caminho: string, mensagem: string) => void }} anotar */
-export const conferirIndicador = (doc, existe, { barra, falta }) => {
+/** @param {any} doc @param {any} existe @param {{ barra: (codigo: string, caminho: string, mensagem: string) => void, falta: (codigo: string, caminho: string, mensagem: string) => void, daTela?: boolean }} anotar */
+export const conferirIndicador = (doc, existe, { barra, falta, daTela = false }) => {
   const { indicador } = doc;
-  if (!ehObjeto(indicador) || typeof indicador.coluna !== 'string' || Object.keys(indicador).some((k) => !['coluna', 'meta'].includes(k))) { barra('formato', 'indicador', 'o indicador é { coluna, meta? }'); return; }
+  if (!ehObjeto(indicador) || typeof indicador.coluna !== 'string' || (!daTela && Object.keys(indicador).some((k) => !['coluna', 'meta'].includes(k)))) { barra('formato', 'indicador', 'o indicador é { coluna, meta? }'); return; }
   const { meta } = indicador;
-  if (meta !== undefined) conferirMeta(meta, 'indicador.meta', barra);
+  if (meta !== undefined) conferirMeta(meta, 'indicador.meta', barra, daTela);
   if (doMapa(existe.fontes, doc.fonte) && !colunasDoIndicador(doc, existe).some((c) => c.id === indicador.coluna)) {
     falta('indicador', 'indicador.coluna', doc.colunas.some((/** @type {any} */ c) => c?.id === indicador.coluna) ? 'esta coluna não tem um total que sirva de indicador: escolha outra, ou ponha um total nela' : 'escolha a coluna que vira indicador');
   }
