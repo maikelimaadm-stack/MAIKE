@@ -76,6 +76,7 @@ import { lerFiltrosMapaGeral, salvarFiltrosMapaGeral, normalizarFiltrosMapa, cam
 import { acoesDoFoco, camadasDoFoco, coloracaoDoFoco, focoEmVigor, focosPermitidos, painelDoFoco, tiposDoEditor } from "@/lib/mapaFoco";
 import { useAuth } from "@/lib/AuthContext";
 import { useFiltroDoAssistente } from "@/hooks/useFiltroDoAssistente";
+import { useCantoDoMakIa } from "@/hooks/useCantoDoMakIa";
 import { casarNomes } from "@/domain/assistente/filtroTela";
 import { contextoWebGLPerdido, mensagemFalhaMapa, navegadorTemWebGL, mensagemWebglDesligado } from "@/lib/maplibre/falhaWebGL";
 import { componenteSobDemanda } from "@/lib/paginaSobDemanda.jsx";
@@ -210,6 +211,8 @@ export default function MapaGeral({ ativo = true } = {}) {
   // D-PROD-602: a folha de Visualização, aberta pela barra (computador e tablet) ou pelo olho da pilha (celular).
   const [visualizacaoAberta, setVisualizacaoAberta] = useState(false);
   const celular = useCelular();
+  // D-PROD-836: a coluna da direita (régua, "+" e Mover) mora no canto do botão do MAK IA.
+  useCantoDoMakIa(ativo ? "mapa" : null);
   const celularRef = useRef(celular);
   celularRef.current = celular;
   const [prefShowTaskIcons, setShowTaskIcons] = useState(true);

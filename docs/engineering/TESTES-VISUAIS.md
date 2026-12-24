@@ -6,6 +6,7 @@ Toda PR que mexe em tela, componente ou CSS compara as telas com as imagens de `
 
 - **Telas** (`tests/visual/telas.spec.mjs`): uma de cada tipo: entrada, Início, Mapa, lista (produtos), formulário (lançamento), compra com produtos nas duas portas (entrada do Estoque e Financeiro) e configurações. São poucas de propósito: quem protege as peças são os componentes.
 - **Componentes** (`tests/visual/componentes.spec.mjs`): cada quadro do Design Lab, mais o campo com erro, a janela, o menu e o menu da conta abertos.
+- **O botão do MAK IA** (`tests/visual/botaoMakIa.spec.mjs`): na lista do celular e no mapa ele não cobre nem fica atrás de outro botão; cada um é tocado de verdade. Nas outras telas ele fica escondido (`comMakIa`, em `telaDeTeste.mjs`).
 - **Tamanhos e temas** (`playwright.config.mjs`): celular 390×844 e computador 1366×768, no claro e no escuro; tablet 820×1180 no claro, só telas.
 - As telas também não podem ter rolagem lateral nem erro de JavaScript.
 - **Larguras** (`tests/visual/larguras.spec.mjs`, sem imagem): as telas em 17 tamanhos, dos dois lados de cada corte do sistema e com o celular deitado. Nenhum controle pode ficar fora do alcance, e girar o aparelho no meio de um lançamento não pode perder o digitado nem esconder o Salvar.

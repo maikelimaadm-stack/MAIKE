@@ -51,8 +51,9 @@ export default defineConfig({
   ],
   webServer: {
     // O laboratório de componentes só entra no build com as duas variáveis (scripts/vite/designLabBuild.mjs).
+    // O MAK IA vai ligado como no site; o botão dele só aparece no teste que pede (`comMakIa`, telaDeTeste.mjs).
     command: `npx vite build --outDir dist-visual && npx vite preview --outDir dist-visual --host 127.0.0.1 --port ${PORTA} --strictPort`,
-    env: { VERCEL_ENV: 'preview', MAIKE_DESIGN_LAB: '1', NODE_ENV: 'production' },
+    env: { VERCEL_ENV: 'preview', MAIKE_DESIGN_LAB: '1', NODE_ENV: 'production', VITE_ASSISTENTE_LIGADO: 'true' },
     url: `http://127.0.0.1:${PORTA}`,
     timeout: 180_000,
     reuseExistingServer: !process.env.CI,

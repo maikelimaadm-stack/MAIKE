@@ -17958,3 +17958,17 @@ Sem migração.
 - **Mês parado aparece.** No cruzado por dia, mês ou ano, o que ficou sem registro entre o primeiro e o último também vira coluna. Quando não cabem todos em 60 colunas, ficam só os que têm valor.
 - **Na tela:** "Corrigir" em cada lançamento pronto; e, nos relatórios, "Depois por", a segunda ordem, que o servidor já aceitava.
 - **Reversão:** reverter o commit. Nenhum dado muda de forma.
+
+## D-PROD-836 — O botão do MAK IA dá o lugar a quem já mora no canto
+
+**Data:** 2026-12-24 · **Tipo:** visual, sem servidor e sem migração · **Base:** D-PROD-230, 522, 549 e 602
+
+- **O defeito:** o botão redondo do MAK IA e outros botões usavam o mesmo canto de baixo à direita. Nas listas do celular ele ficava inteiro atrás do "+", sem como tocar. No Mapa Geral era o contrário, em qualquer tamanho de tela: ele cobria o "+" no celular e o Mover e a régua no tablet e no computador.
+- **Decisão:** quem ocupa o canto avisa (`useCantoDoMakIa`, atributo `data-mk-canto` no `<html>`), e o botão do MAK IA vai para um lugar livre. O "+" não sai de onde está: é o botão mais usado e a mão já sabe onde ele fica.
+- **Lista no celular:** vai para a esquerda, na altura do "+". Com itens marcados, sobe junto com a pilha para cima da barra de seleção. Rolando para baixo, some junto com ela, porque ali cobriria o nome dos itens, e volta ao rolar para cima.
+- **Mapa:** no celular fica à esquerda, logo acima da linha do resumo; no tablet e no computador, ao lado da coluna de botões, sem cobrir a atribuição do mapa.
+- **Onde não há dono no canto,** continua no lugar de sempre.
+- **Alternativas recusadas:** empilhar em cima da pilha da lista (já são quatro botões, e no celular baixo chegaria ao meio da tela) e pôr dentro da pilha (o MAK IA não é uma ação da lista).
+- **R14/R15/R16:** o conserto vale para o site, o Android e o iPhone. Hoje o MAK IA está desligado nos aplicativos, então lá nada muda até ele ser ligado.
+- **Prova:** `cantoDoMakIaD836.test.jsx` e `tests/visual/botaoMakIa.spec.mjs`, que toca de verdade em cada botão do canto no navegador. Os testes visuais passam a montar o site com o MAK IA ligado, como em produção; o botão só aparece no teste que pede (`comMakIa`).
+- **Reversão:** reverter o commit.
