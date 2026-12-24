@@ -17934,8 +17934,12 @@ Sem migração.
 **Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-731, 803 e 841
 
 - **Corrigir antes de confirmar.** O lançamento que a automação deixou pronto aceita correção da quantidade, do valor, da data e do texto; num módulo criado, de tudo o que a automação poderia preencher, também o que ficou em branco. Trocar máquina, produto, depósito ou outro cadastro não: aí é outro lançamento, e a pessoa recusa e lança na tela.
+- **O que cada campo aceita vem da rota:** obrigatório, casas e tamanho são lidos do schema dela, e o motivo da recusa diz o campo.
+- **Número que precisa fechar com outro** (parcelas, rateio, lotes, valor da compra) não se corrige aqui. A exceção é o valor da nota com uma parcela só: a parcela acompanha.
+- **Campo de módulo escondido por condição** não é oferecido, e corrigir para um valor que o esconderia é recusado: nada some calado.
+- **Quem confirma confirma o que leu:** se o lançamento mudou depois que a lista abriu, o servidor pede para conferir de novo.
 - **Quem aceita é a rota de sempre.** O corrigido passa pela mesma conferência, com a sessão da pessoa. Se ela recusar, o lançamento volta a ser o que a automação deixou.
-- **Fica na trilha** o que mudou, de quanto para quanto, com o nome de quem confirmou.
+- **Fica na trilha** o que mudou, de quanto para quanto, com o nome de quem confirmou. A correção é guardada antes de gravar, e quem retoma uma confirmação que ficou pelo meio repete o mesmo pedido.
 - **Não se corrige** o que um registro de módulo deixou pronto noutro lugar (o valor é o do registro: corrige-se nele), nem a confirmação que ficou pelo meio, que pode já ter gravado.
 - **Mês parado aparece.** No cruzado por dia, mês ou ano, o que ficou sem registro entre o primeiro e o último também vira coluna. Quando não cabem todos em 60 colunas, ficam só os que têm valor.
 - **Na tela:** "Corrigir" em cada lançamento pronto; e, nos relatórios, "Depois por", a segunda ordem, que o servidor já aceitava.

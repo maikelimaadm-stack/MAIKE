@@ -8,6 +8,7 @@
  * isso a média do total é a média de tudo, e nunca a média das médias.
  */
 import { ErroPlataforma } from '../index.js';
+import { semBuracos } from '../periodos.js';
 import { LIMITES_DO_CRUZAMENTO, idDoGrupo } from './colunas.js';
 
 /** @typedef {import('./montar.js').RelatorioPronto} RelatorioPronto @typedef {import('./montar.js').LinhaPronta} LinhaPronta */
@@ -33,30 +34,15 @@ export const planoDoCruzado = (doc, dados, o, pronto, montar) => {
 /** A coluna conta por si (o total, ou a de um relatório sem cruzar)? A célula de um mês já está dentro do total dela. @param {{ cruza?: { total?: boolean } }} c */
 export const contaPorSi = (c) => !c.cruza || c.cruza.total === true;
 
-const doisDigitos = (/** @type {number} */ n) => String(n).padStart(2, '0');
-/** O dia, o mês ou o ano que vem depois deste. @param {string} v @param {string} por */
-const seguinte = (v, por) => {
-  if (por === 'ano') return String(Number(v) + 1);
-  const [ano, mes, dia] = v.split('-').map(Number);
-  if (por === 'mes') return mes === 12 ? `${ano + 1}-01` : `${ano}-${doisDigitos(mes + 1)}`;
-  const d = new Date(Date.UTC(ano, mes - 1, dia + 1));
-  return `${d.getUTCFullYear()}-${doisDigitos(d.getUTCMonth() + 1)}-${doisDigitos(d.getUTCDate())}`;
-};
-const FORMA = Object.freeze(/** @type {Record<string, RegExp>} */ ({ ano: /^\d{4}$/, mes: /^\d{4}-\d{2}$/, dia: /^\d{4}-\d{2}-\d{2}$/ }));
 /**
  * O mês em que nada aconteceu também é uma coluna, entre o primeiro e o último: junho ao lado de setembro esconderia dois meses
  * parados. Quando não cabem todos, ficam só os que têm valor. @param {any[]} valores em ordem @param {any} grupo @param {number} cabem @returns {any[]}
  */
-export const comOsVazios = (valores, grupo, cabem) => {
-  const por = grupo.por ?? 'dia';
-  const datas = valores.filter((v) => typeof v === 'string' && FORMA[por]?.test(v));
-  if (datas.length < 2) return valores;
-  const todas = [datas[0]];
-  while (todas[todas.length - 1] < datas[datas.length - 1]) {
-    todas.push(seguinte(todas[todas.length - 1], por));
-    if (todas.length + valores.length - datas.length > cabem) return valores;
-  }
-  return valores.flatMap((v) => (v === datas[0] ? todas : datas.includes(v) ? [] : [v]));
+const comOsVazios = (valores, grupo, cabem) => {
+  const datas = valores.filter((v) => typeof v === 'string');
+  const todas = datas.length > 1 ? semBuracos(datas, grupo.por ?? 'dia', cabem - (valores.length - datas.length)) : null;
+  // Uma data torta (o ano 0026) nunca pode tirar uma coluna que tem valor.
+  return todas && datas.every((v) => todas.includes(v)) ? valores.flatMap((v) => (v === datas[0] ? todas : typeof v === 'string' ? [] : [v])) : valores;
 };
 
 /**

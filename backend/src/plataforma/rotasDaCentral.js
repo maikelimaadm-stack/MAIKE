@@ -71,10 +71,10 @@ export const registrarRotasDaCentral = async (app, porta) => {
     const { pessoa, empresaId } = await entrar(request, q.empresa_id);
     return porta.propostas.pagina(pessoa, empresaId, { situacao: q.situacao, depois: q.depois, modulo_id: q.modulo_id, registro_id: q.registro_id });
   });
-  app.post('/plataforma/propostas/:id/confirmar', { ...comSessao, schema: { params: COM_ID, body: objeto({ empresa_id: ID, corrigir: { type: 'array', maxItems: 100, items: objeto({ id: { type: 'string', minLength: 1, maxLength: 80 }, valor: { type: ['string', 'boolean', 'null'], maxLength: 4000 } }, ['id', 'valor']) } }, ['empresa_id']) } }, async (request) => {
-    const { empresa_id, corrigir } = /** @type {any} */ (request.body);
+  app.post('/plataforma/propostas/:id/confirmar', { ...comSessao, schema: { params: COM_ID, body: objeto({ empresa_id: ID, visto: { type: 'string', maxLength: 40 }, corrigir: { type: 'array', maxItems: 100, items: objeto({ id: { type: 'string', minLength: 1, maxLength: 80 }, valor: { type: ['string', 'boolean', 'null'], maxLength: 4000 } }, ['id', 'valor']) } }, ['empresa_id']) } }, async (request) => {
+    const { empresa_id, corrigir, visto } = /** @type {any} */ (request.body);
     const { pessoa, empresaId } = await entrar(request, empresa_id);
-    return porta.propostas.confirmar(request.contexto, pessoa, empresaId, /** @type {any} */ (request.params).id, porta.escreverRotaDe(request), corrigir);
+    return porta.propostas.confirmar(request.contexto, pessoa, empresaId, /** @type {any} */ (request.params).id, porta.escreverRotaDe(request), { corrigir, visto });
   });
   app.post('/plataforma/propostas/:id/recusar', { ...comSessao, schema: { params: COM_ID, body: FAZENDA } }, async (request) => {
     const { pessoa, empresaId } = await entrar(request, /** @type {any} */ (request.body).empresa_id);

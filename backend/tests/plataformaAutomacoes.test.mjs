@@ -364,31 +364,44 @@ describe('propostas', () => {
     await rodar();
     const lista = async () => (await chamar('GET', `/plataforma/propostas?empresa_id=${s.e1.id}`, s.token)).corpo.propostas;
     const [p] = await lista();
-    assert.deepEqual(p.corrigir.map((c) => [c.id, c.especie]).sort(), [['data', 'data'], ['descricao', 'texto']], 'a máquina e o tipo não se corrigem aqui');
-    const confirmar = (corrigir) => chamar('POST', `/plataforma/propostas/${p.id}/confirmar`, s.token, { empresa_id: s.e1.id, corrigir });
+    assert.deepEqual(p.corrigir.map((c) => [c.id, c.especie, c.obrigatorio, c.maximo]).sort(), [['data', 'data', true, undefined], ['descricao', 'texto', true, 2000]], 'a máquina e o tipo não se corrigem aqui; o que cada um aceita vem da rota');
+    assert.deepEqual(p.linhas_fixas.map((l) => l.rotulo).sort(), ['Máquina', 'Tipo'], 'o resumo que fica ao lado dos campos');
+    const confirmar = (corrigir, visto) => chamar('POST', `/plataforma/propostas/${p.id}/confirmar`, s.token, { empresa_id: s.e1.id, corrigir, ...(visto ? { visto } : {}) });
     const antes = await prisma().manutencaoBem.count();
-    for (const errada of [[{ id: 'bem_id', valor: 'outro' }], [{ id: 'data', valor: 'ontem' }], [{ id: 'data', valor: '' }], [{ id: 'operation_id', valor: 'x' }]]) {
+    for (const errada of [[{ id: 'bem_id', valor: 'outro' }], [{ id: 'data', valor: 'ontem' }], [{ id: 'data', valor: '' }], [{ id: 'descricao', valor: ' ' }], [{ id: 'descricao', valor: 'x'.repeat(2001) }], [{ id: 'operation_id', valor: 'x' }]]) {
       const r = await confirmar(errada);
       assert.deepEqual([r.status, r.corpo.confirmada, Boolean(r.corpo.motivo)], [200, false, true], JSON.stringify([errada, r.corpo]));
     }
     // A rota recusou o corrigido: nada gravado, e ela volta a ser a que a automação deixou.
     assert.equal((await confirmar([{ id: 'data', valor: '2099-01-01' }])).corpo.confirmada, false);
-    assert.deepEqual([(await lista())[0].corpo.data, await prisma().manutencaoBem.count()], [p.corpo.data, antes]);
-    assert.equal((await confirmar([{ id: 'descricao', valor: '  Trocar o filtro ' }, { id: 'data', valor: p.corpo.data }])).corpo.confirmada, true);
+    const [depois] = await lista();
+    assert.deepEqual([depois.corpo.data, await prisma().manutencaoBem.count(), Object.keys(depois.resultado)], [p.corpo.data, antes, ['recusa']]);
+    // Quem ficou com a lista de antes aberta confere de novo, em vez de confirmar o que não leu.
+    assert.equal((await confirmar([], p.visto)).corpo.details.motivo, 'proposta_mudou');
+    assert.equal((await confirmar([{ id: 'descricao', valor: '  Trocar o filtro ' }, { id: 'data', valor: p.corpo.data }], depois.visto)).corpo.confirmada, true);
     const gravada = await prisma().manutencaoBem.findFirst({ where: { cliente_id: s.c }, orderBy: { createdAt: 'desc' } });
     assert.deepEqual([gravada.descricao.toLowerCase(), await prisma().manutencaoBem.count()], ['trocar o filtro', antes + 1]);
     const trilha = await prisma().auditLog.findFirst({ where: { cliente_id: s.c, acao: 'automacao.proposta_confirmada' }, orderBy: { createdAt: 'desc' } });
     assert.deepEqual(trilha.dados_novos.corrigido.map((x) => [x.campo, x.para]), [['descricao', 'Trocar o filtro']], 'a data igual não conta como correção');
   });
-  test('uma presa não se corrige: não dá para saber se já gravou como estava', async () => {
+  test('uma presa não se corrige; quem retoma repete o corrigido, e a trilha e a volta sabem como era', async () => {
     await publicar(PRODUTO_NOVO());
     await rodar();
-    const { id } = await prisma().propostaAutomacao.findFirst();
-    await prisma().propostaAutomacao.update({ where: { id }, data: { situacao: 'CONFIRMANDO', decidida_em: new Date(0) } });
+    const { id, corpo } = await prisma().propostaAutomacao.findFirst();
+    const presa = (mudado, mudou) => prisma().propostaAutomacao.update({ where: { id }, data: { situacao: 'CONFIRMANDO', decidida_em: new Date(0), corpo: { ...corpo, ...mudado }, resultado: { correcao: { mudou, corpo } } } });
+    await presa({ data: '2099-01-01' }, [{ campo: 'data', de: corpo.data, para: '2099-01-01' }]);
     const [p] = (await chamar('GET', `/plataforma/propostas?empresa_id=${s.e1.id}`, s.token)).corpo.propostas;
-    assert.deepEqual([p.id, p.corrigir], [id, undefined]);
-    const r = await chamar('POST', `/plataforma/propostas/${id}/confirmar`, s.token, { empresa_id: s.e1.id, corrigir: [{ id: 'descricao', valor: 'OUTRA' }] });
+    assert.deepEqual([p.id, p.corrigir, 'correcao' in p.resultado], [id, undefined, false]);
+    const confirmar = (corrigir) => chamar('POST', `/plataforma/propostas/${id}/confirmar`, s.token, { empresa_id: s.e1.id, ...(corrigir ? { corrigir } : {}) });
+    const r = await confirmar([{ id: 'descricao', valor: 'OUTRA' }]);
     assert.deepEqual([r.status, r.corpo.details?.motivo], [409, 'confirmacao_incerta']);
+    // A rota recusou o que ficou preso: volta a ser o que a automação deixou.
+    assert.equal((await confirmar()).corpo.confirmada, false);
+    assert.deepEqual(await prisma().propostaAutomacao.findUnique({ where: { id }, select: { situacao: true, corpo: true } }), { situacao: 'PENDENTE', corpo });
+    await presa({ descricao: 'Corrigida' }, [{ campo: 'descricao', de: corpo.descricao, para: 'Corrigida' }]);
+    assert.equal((await confirmar()).corpo.confirmada, true);
+    const trilha = await prisma().auditLog.findFirst({ where: { cliente_id: s.c, acao: 'automacao.proposta_confirmada' }, orderBy: { createdAt: 'desc' } });
+    assert.deepEqual(trilha.dados_novos.corrigido, [{ campo: 'descricao', de: corpo.descricao, para: 'Corrigida' }]);
   });
 
   test('a rota recusou: nada gravado, continua pendente com o motivo; recusar encerra', async () => {

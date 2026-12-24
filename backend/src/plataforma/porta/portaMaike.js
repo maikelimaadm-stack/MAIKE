@@ -168,7 +168,7 @@ export const portaMaike = Object.freeze({
   propostas: Object.freeze({
     pagina: (/** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {Parameters<typeof paginaDePropostas>[3]} */ o = {}) => paginaDePropostas(pessoa, oQueVe(oQueExiste(pessoa), pessoa), empresaId, o),
     listar: (/** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {{ situacao?: string, limite?: number, modulo_id?: string, registro_id?: string }} */ o = {}) => listarPropostas(pessoa, oQueVe(oQueExiste(pessoa), pessoa), empresaId, o),
-    confirmar: (/** @type {any} */ contexto, /** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {string} */ id, /** @type {import('./executorDeOperacoes.js').EscreverRota} */ escreverRota, /** @type {Parameters<typeof confirmarProposta>[6]} */ correcoes = []) => confirmarProposta(contexto, pessoa, oQueVe(oQueExiste(pessoa), pessoa), empresaId, id, escreverRota, correcoes),
+    confirmar: (/** @type {any} */ contexto, /** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {string} */ id, /** @type {import('./executorDeOperacoes.js').EscreverRota} */ escreverRota, /** @type {Parameters<typeof confirmarProposta>[6]} */ o = {}) => confirmarProposta(contexto, pessoa, oQueVe(oQueExiste(pessoa), pessoa), empresaId, id, escreverRota, o),
     recusar: (/** @type {any} */ contexto, /** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {string} */ id) => recusarProposta(contexto, pessoa, oQueVe(oQueExiste(pessoa), pessoa), empresaId, id),
   }),
   ORIGEM_FATOS,

@@ -137,11 +137,12 @@ describe('D-PROD-803: lançar em outro módulo criado', () => {
     const corrigindo = (corrigir) => chamar(A.admin, 'POST', `/plataforma/propostas/${p.id}/confirmar`, { empresa_id: A.empresa.id, corrigir });
     assert.match(certo(await corrigindo([{ id: 'c_para', valor: '' }])).motivo, /Para/);
     assert.match(certo(await corrigindo([{ id: 'c_frete', valor: 'o_velho' }])).motivo, /Frete/);
+    assert.match(certo(await corrigindo([{ id: 'c_custo', valor: '7.456' }])).motivo, /até 2 casas/);
     assert.equal(certo(await corrigindo([{ id: 'c_pedido', valor: 'x' }])).confirmada, false);
-    const feito = certo(await corrigindo([{ id: 'c_volumes', valor: '5' }, { id: 'c_custo', valor: '7.456' }, { id: 'c_frete', valor: null }]));
+    const feito = certo(await corrigindo([{ id: 'c_volumes', valor: '5' }, { id: 'c_custo', valor: '7.4' }, { id: 'c_frete', valor: null }]));
     assert.equal(feito.confirmada, true, JSON.stringify(feito));
     const [e] = await prisma().registroStudio.findMany({ where: { definicao_id: entregas.id } });
-    assert.deepEqual([e.id, e.ambiente, e.situacao, e.valores.c_pedido, e.valores.c_para, e.valores.c_volumes, e.valores.c_custo, e.valores.c_frete ?? null, e.criado_por], [feito.registro.id, 'real', e.situacao, { id: x.id, rotulo: 'Ivo' }, 'Entregar para Ivo', '5', '7.46', null, A.usuario.id]);
+    assert.deepEqual([e.id, e.ambiente, e.situacao, e.valores.c_pedido, e.valores.c_para, e.valores.c_volumes, e.valores.c_custo, e.valores.c_frete ?? null, e.criado_por], [feito.registro.id, 'real', e.situacao, { id: x.id, rotulo: 'Ivo' }, 'Entregar para Ivo', '5', '7.4', null, A.usuario.id]);
     assert.equal((await confirmar(A.admin)).status, 409);
     assert.equal(await prisma().registroStudio.count({ where: { definicao_id: entregas.id } }), 1);
   });

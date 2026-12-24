@@ -128,3 +128,16 @@ export const periodoDeComparacaoAteHoje = (p, hoje, comparacao = 'periodo_anteri
   const corresponde = p.de.slice(8) === antes.de.slice(8) ? mesesAntes(hoje, (a - a0) * 12 + (m - m0)) : somarDias(antes.de, diasEntre(p.de, hoje));
   return { de: antes.de, ate: corresponde < antes.ate ? corresponde : antes.ate };
 };
+
+/** O passo seguinte de um eixo de datas. */
+const SEGUINTE = Object.freeze(/** @type {Record<string, (v: string) => string>} */ ({
+  dia: (v) => somarDias(v, 1),
+  mes: (v) => { const [a, m] = v.split('-').map(Number); return m === 12 ? `${String(a + 1).padStart(4, '0')}-01` : `${v.slice(0, 5)}${String(m + 1).padStart(2, '0')}`; },
+  ano: (v) => String(Number(v) + 1).padStart(4, '0'),
+}));
+/** Todos os dias, meses ou anos entre o primeiro e o último; `null` se passar do que cabe. @param {string[]} valores em ordem @param {string} por @param {number} cabem */
+export const semBuracos = (valores, por, cabem) => {
+  const r = [];
+  for (let v = valores[0]; v <= valores[valores.length - 1]; v = SEGUINTE[por](v)) { if (r.length === cabem) return null; r.push(v); }
+  return r;
+};

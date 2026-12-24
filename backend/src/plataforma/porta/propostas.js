@@ -14,7 +14,7 @@ import { ORIGENS, comOrigem } from '../../shared/request/origemDaRequisicao.js';
 import { moduloDaOperacao } from '../../../../compartilhado/plataforma/automacoes/index.js';
 import { ErroPlataforma } from '../../../../compartilhado/plataforma/index.js';
 import { escreverCursor, lerCursor } from './avisos.js';
-import { corrigirPedido, oQueSeCorrige } from './corrigirPedido.js';
+import { corrigirPedido, oQueSeCorrige, semOsCorrigidos } from './corrigirPedido.js';
 import { seguraPorDesligado, semOsDesligados } from './destinosDoStudio.js';
 import { EXECUTAVEIS, campoDoRecibo, executarPedido, montarPedido, pedidoConfere } from './executorDeOperacoes.js';
 import { CRIAR_REGISTRO, modulosParaLancar, montarRegistro, podeDecidirRegistro, registroEmLinhas } from './lancarNoModulo.js';
@@ -67,8 +67,8 @@ const gravado = (p) => {
 };
 const publica = (/** @type {any} */ p, /** @type {any} */ op) => ({
   id: p.id, titulo: p.titulo, operacao: p.operacao, operacao_nome: op?.descricao ?? p.operacao, situacao: p.situacao, automacao_id: p.automacao_id,
-  corpo: Object.fromEntries(Object.entries(p.corpo).filter(([k]) => k !== 'empresa_id' && k !== campoDoRecibo(op))), resultado: p.resultado ?? null, registro: gravado(p), desfeita: desfeita(p),
-  vence_em: p.vence_em.toISOString(), criado_em: p.createdAt.toISOString(), decidida_por: p.decidida_por, decidida_por_nome: p.decidida_por_nome ?? null, decidida_em: p.decidida_em?.toISOString() ?? null,
+  corpo: Object.fromEntries(Object.entries(p.corpo).filter(([k]) => k !== 'empresa_id' && k !== campoDoRecibo(op))), resultado: p.resultado ? { registro: p.resultado.registro, recusa: p.resultado.recusa } : null, registro: gravado(p), desfeita: desfeita(p),
+  visto: p.updatedAt.toISOString(), vence_em: p.vence_em.toISOString(), criado_em: p.createdAt.toISOString(), decidida_por: p.decidida_por, decidida_por_nome: p.decidida_por_nome ?? null, decidida_em: p.decidida_em?.toISOString() ?? null,
 });
 const recusar = (/** @type {string} */ motivo, /** @type {string} */ mensagem, /** @type {'nao_encontrado'|'conflito'} */ especie) => new AppError(especie === 'conflito' ? 'PLATAFORMA_CONFLITO' : 'PLATAFORMA_NAO_ENCONTRADO', mensagem, { details: { motivo } });
 
@@ -106,12 +106,15 @@ export const paginaDePropostas = async (pessoa, visivel, empresaId, { situacao =
   const pagina = lidas.slice(0, limite);
   const linhas = pagina.filter((p) => p.operacao !== CRIAR_REGISTRO.id || historico || podeDecidirRegistro(p, modulos));
   const publicas = linhas.map((p) => publica(p, ops.get(p.operacao)));
-  const doSistema = await pedidosEmLinhas(pessoa.clienteId, empresaId, publicas.filter((p) => p.operacao !== CRIAR_REGISTRO.id));
-  const escritas = publicas.map((p) => (p.operacao === CRIAR_REGISTRO.id ? registroEmLinhas(p.corpo, modulos) : /** @type {any} */ (doSistema.shift())));
-  // Quem confere lê nomes, não códigos.
+  const corrigir = linhas.map((p) => (p.situacao === 'PENDENTE' ? oQueSeCorrige(p, ondeGrava(p, modulos)) : []));
+  // Quem confere lê nomes, não códigos. Com o que corrigir, também o resumo sem isso, para ficar ao lado dos campos.
+  const aEscrever = [...publicas, ...publicas.flatMap((p, i) => (corrigir[i].length ? [{ ...p, corpo: semOsCorrigidos(p.corpo, corrigir[i], ondeGrava(linhas[i], modulos).modulo) }] : []))];
+  const doSistema = await pedidosEmLinhas(pessoa.clienteId, empresaId, aEscrever.filter((p) => p.operacao !== CRIAR_REGISTRO.id));
+  const escritas = aEscrever.map((p) => (p.operacao === CRIAR_REGISTRO.id ? registroEmLinhas(p.corpo, modulos) : /** @type {any} */ (doSistema.shift())));
+  const fixas = escritas.slice(publicas.length);
   return {
     // O histórico chega a quem não vê algum campo do módulo: vão as linhas que ela vê, e não o pedido cru.
-    propostas: publicas.map((p, i) => ({ ...p, operacao_nome: escritas[i].nome ?? p.operacao_nome, linhas: escritas[i].linhas, ...(historico ? { corpo: {} } : linhas[i].situacao === 'PENDENTE' ? { corrigir: oQueSeCorrige(linhas[i], moduloDe(linhas[i], modulos)) } : {}) })),
+    propostas: publicas.map((p, i) => ({ ...p, operacao_nome: escritas[i].nome ?? p.operacao_nome, linhas: escritas[i].linhas, ...(historico ? { corpo: {} } : {}), ...(corrigir[i].length ? { corrigir: corrigir[i], linhas_fixas: /** @type {any} */ (fixas.shift()).linhas } : {}) })),
     proximo: lidas.length > limite ? escreverCursor({ createdAt: pagina[pagina.length - 1].quando, id: pagina[pagina.length - 1].id }) : null,
   };
 };
@@ -127,8 +130,12 @@ const abrir = async (pessoa, visivel, empresaId, id) => {
   if (!p || p.empresa_id !== empresaId || !op || !(doModulo ? podeDecidirRegistro(p, modulosParaLancar(pessoa)) : pessoa.podeFazer(op)) || !veOrigem(visivel, p) || seguraPorDesligado(p)) throw recusar('proposta_nao_encontrada', 'proposta não encontrada', 'nao_encontrado');
   return { p, op };
 };
-/** O módulo criado onde esta grava; nada quando é operação do sistema. @param {any} p @param {ReturnType<typeof modulosParaLancar>} modulos */
-const moduloDe = (p, modulos) => (p.operacao === CRIAR_REGISTRO.id ? modulos.get(p.corpo.modulo_id) : undefined);
+/** O módulo criado onde esta grava, ou o corpo que a rota do sistema aceita. @param {any} p @param {ReturnType<typeof modulosParaLancar>} modulos @returns {import('./corrigirPedido.js').Onde} */
+const ondeGrava = (p, modulos) => {
+  if (p.operacao === CRIAR_REGISTRO.id) return { modulo: modulos.get(p.corpo.modulo_id) };
+  const rota = PROPONIVEIS.find((x) => x.id === p.operacao)?.rota;
+  return { formato: rota && formatoDaRota(rota.metodo, rota.url)?.body };
+};
 const jaDecidida = () => recusar('proposta_decidida', 'esta proposta já foi decidida ou venceu', 'conflito');
 
 /** Sem mais nada pendente destas automações, o aviso das propostas fica resolvido. @param {any} tx @param {string} clienteId @param {string[]} automacoes */
@@ -146,22 +153,26 @@ export const encerrarPropostas = async (tx, { cliente_id, id }, valendo) => {
 /**
  * A pessoa confirmou: a rota real grava, com a sessão, a permissão e o recibo de sempre. Se a rota recusar, a proposta
  * continua pendente, com o motivo e como a automação a deixou.
- * @param {any} contexto @param {any} pessoa @param {OQueVe} visivel @param {string} empresaId @param {string} id @param {import('./executorDeOperacoes.js').EscreverRota} escreverRota @param {readonly import('./corrigirPedido.js').Correcao[]} [correcoes] o que a pessoa mudou antes de confirmar
+ * @param {any} contexto @param {any} pessoa @param {OQueVe} visivel @param {string} empresaId @param {string} id @param {import('./executorDeOperacoes.js').EscreverRota} escreverRota
+ * @param {{ corrigir?: readonly import('./corrigirPedido.js').Correcao[], visto?: string }} [o] `corrigir`: o que a pessoa mudou antes de confirmar; `visto`: de quando é o que ela leu
  */
-export const confirmarProposta = async (contexto, pessoa, visivel, empresaId, id, escreverRota, correcoes = []) => {
+export const confirmarProposta = async (contexto, pessoa, visivel, empresaId, id, escreverRota, { corrigir = [], visto } = {}) => {
   const { p, op } = await abrir(pessoa, visivel, empresaId, id);
+  if (['PENDENTE', 'CONFIRMANDO'].includes(p.situacao) && visto && visto !== p.updatedAt.toISOString()) throw recusar('proposta_mudou', 'este lançamento mudou depois que você abriu a lista; confira e confirme de novo', 'conflito');
   // Presa: pode já ter gravado como estava. Refazer com outro valor diria que gravou o que não gravou.
-  if (correcoes.length && p.situacao !== 'PENDENTE') throw recusar('confirmacao_incerta', 'ainda não dá para saber se este lançamento já foi gravado; confirme como ele está', 'conflito');
-  const corrigido = correcoes.length ? corrigirPedido(/** @type {any} */ (p), correcoes, moduloDe(p, modulosParaLancar(pessoa))) : { corpo: /** @type {any} */ (p.corpo), mudou: [] };
-  if ('motivo' in corrigido) return { confirmada: false, motivo: corrigido.motivo };
-  const { corpo, mudou } = corrigido;
+  if (corrigir.length && p.situacao === 'CONFIRMANDO') throw recusar('confirmacao_incerta', 'ainda não dá para saber se este lançamento já foi gravado; confirme como ele está', 'conflito');
+  const feito = corrigir.length ? corrigirPedido(p, corrigir, ondeGrava(p, modulosParaLancar(pessoa))) : { corpo: /** @type {any} */ (p.corpo), mudou: [] };
+  if ('motivo' in feito) return { confirmada: false, motivo: feito.motivo };
+  const { corpo } = feito;
   if (!pedidoConfere(op, { url: p.url, corpo, empresaId })) throw recusar('proposta_antiga', 'a operação mudou desde que a proposta foi feita; recuse esta e espere a próxima', 'conflito');
+  // A correção fica guardada antes de gravar: quem retomar uma presa repete o mesmo pedido, e ainda sabe o que mudou e como era.
+  const correcao = feito.mudou.length ? { mudou: feito.mudou, corpo: /** @type {any} */ (p.corpo) } : p.situacao === 'CONFIRMANDO' ? /** @type {any} */ (p.resultado)?.correcao ?? null : null;
   const agora = new Date();
   const onde = { cliente_id: p.cliente_id, id: p.id };
   const { count } = await getPrismaClient().propostaAutomacao.updateMany({
-    where: { ...onde, OR: [{ situacao: 'PENDENTE', vence_em: { gt: agora } }, ...(mudou.length ? [] : [{ situacao: 'CONFIRMANDO', decidida_em: { lt: presaDesde() } }])] },
-    // Corrigido, o pedido novo fica guardado antes de gravar: quem retomar uma presa repete o mesmo.
-    data: { situacao: 'CONFIRMANDO', decidida_por: pessoa.usuarioId, decidida_em: agora, ...(mudou.length ? { corpo } : {}) },
+    // `updatedAt`: o pedido que vai para a rota é o que foi lido, e não o que outra pessoa corrigiu no meio.
+    where: { ...onde, updatedAt: p.updatedAt, OR: [{ situacao: 'PENDENTE', vence_em: { gt: agora } }, { situacao: 'CONFIRMANDO', decidida_em: { lt: presaDesde() } }] },
+    data: { situacao: 'CONFIRMANDO', decidida_por: pessoa.usuarioId, decidida_em: agora, ...(correcao ? { corpo, resultado: { correcao } } : {}) },
   });
   if (!count) throw jaDecidida();
   const r = /** @type {any} */ (await comOrigem(ORIGENS.AUTOMACAO, () => executarPedido(op, { url: p.url, corpo }, escreverRota)));
@@ -174,10 +185,10 @@ export const confirmarProposta = async (contexto, pessoa, visivel, empresaId, id
   await getPrismaClient().$transaction(async (tx) => {
     await tx.propostaAutomacao.update({
       where: { cliente_id_id: onde },
-      data: r.lancado ? { situacao: 'CONFIRMADA', resultado: { registro: r.registro ?? null, tipo: tipoGravado(p) } } : { situacao: 'PENDENTE', decidida_por: null, decidida_em: null, resultado: { recusa: motivo }, ...(mudou.length ? { corpo: /** @type {any} */ (p.corpo) } : {}) },
+      data: r.lancado ? { situacao: 'CONFIRMADA', resultado: { registro: r.registro ?? null, tipo: tipoGravado(p) } } : { situacao: 'PENDENTE', decidida_por: null, decidida_em: null, resultado: { recusa: motivo }, ...(correcao ? { corpo: correcao.corpo } : {}) },
     });
     if (!r.lancado) return;
-    await registrarEvento(contexto, { acao: 'automacao.proposta_confirmada', entidade: 'PropostaAutomacao', entidadeId: p.id, dadosNovos: { operacao: p.operacao, registro: r.registro ?? null, ...(mudou.length ? { corrigido: mudou } : {}) } }, tx);
+    await registrarEvento(contexto, { acao: 'automacao.proposta_confirmada', entidade: 'PropostaAutomacao', entidadeId: p.id, dadosNovos: { operacao: p.operacao, registro: r.registro ?? null, ...(correcao ? { corrigido: correcao.mudou } : {}) } }, tx);
     await resolverAvisos(tx, p.cliente_id, [p.automacao_id].filter(Boolean));
   });
   return r.lancado ? { confirmada: true, registro: r.registro ?? null } : { confirmada: false, motivo };
