@@ -23,7 +23,7 @@ beforeEach(async () => {
   window.localStorage.clear(); window.sessionStorage.clear();
   window.localStorage.setItem('empresa_selecionada_id', 'emp-1'); window.localStorage.setItem('empresa_selecionada_cliente_id', 'cli-1');
   (await import('@/lib/auth/nativeTokenStorage')).setNativeToken('jwt.teste');
-  servidor = criarServidorDosRelatorios();
+  servidor = criarServidorDosRelatorios({ bens: { b1: 'TRATOR TP-02' } });
   cair = null;
   instalarBackendFake(async (req) => {
     if (req.path === '/empresas') return { status: 200, body: [{ id: 'emp-1', nome: 'FAZENDA BOA VISTA', ativo: true }] };
@@ -119,7 +119,8 @@ describe('só de uma máquina, de um produto ou de um depósito (D-PROD-858)', (
     await waitFor(() => expect(servidor.pedidos.at(-1).ajustes).toEqual({ periodo: { tipo: 'mes_ate_hoje' }, recorte: { bem_id: 'b1' } }));
     expect(await screen.findByRole('region', { name: 'Gastos por natureza · toda a fazenda' })).toBeInTheDocument();
     expect(await screen.findByText('Mortalidade (%) · toda a fazenda')).toBeInTheDocument();
-    expect(screen.getByText('Custo de combustível')).toBeInTheDocument();
+    // O indicador que se separa por máquina mostra o dela, e não o da fazenda com o nome limpo.
+    await waitFor(() => expect(texto(screen.getByText('Custo de combustível').closest('li'))).toMatch(/R\$ 7\.564,00.*Antes: R\$ 6\.750,00/));
     expect(screen.getByRole('region', { name: 'Combustível por máquina' })).toBeInTheDocument();
     expect(servidor.gravacoes.length).toBe(gravou);
   }, 20_000);

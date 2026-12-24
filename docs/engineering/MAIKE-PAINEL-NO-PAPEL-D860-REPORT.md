@@ -17,3 +17,4 @@ Fatia: MAK Studio, relatórios · branch `claude/imprimir-painel`
 
 - `makMeuPainelD857.test.jsx` e `makRelatoriosTelaD738.test.jsx`: painel montado, painel pronto, relatório com gráfico, tema que volta no fim.
 - Foto `mak-painel-papel`, nos dois temas.
+- Custo de combustível no painel só de uma máquina (D-PROD-858): a foto da PR 858 mostrava o valor da fazenda. Era do servidor inventado das fotos, que não separava o indicador; o de verdade separa, agora provado contra PostgreSQL com abastecimento em duas máquinas (`plataformaDados.test.mjs`). O inventado passa a separar, a foto foi refeita e o teste da tela cobra o valor da máquina.

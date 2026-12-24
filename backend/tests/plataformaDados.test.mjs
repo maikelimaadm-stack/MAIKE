@@ -228,6 +228,15 @@ describe('indicadores oficiais', () => {
       assert.deepEqual([i.valor, i.unidade, i.avisos], ['7.55', 'L/h', []]);
     }
     assert.equal((await um('patrimonio.litros_por_hora', { bem_id: s.caminhonete.id })).motivo, 'DIVISAO_POR_ZERO');
+    // O painel só de uma máquina (D-PROD-858): o custo é o dela, e não o da fazenda.
+    const modelo = await prisma().abastecimentoBem.findFirst({ where: { cliente_id: s.c, bem_id: s.trator.id, status: 'CONFIRMADO' } });
+    const dados = Object.fromEntries(Object.entries(modelo).filter(([k, v]) => v !== null && !['id', 'local_estoque_id', 'movimentacao_estoque_id', 'versao_de_id', 'tanque_id'].includes(k)));
+    const { id: outro } = await prisma().abastecimentoBem.create({ data: { ...dados, numero: 'SO-DE-UM', origem: 'EXTERNO', bem_id: s.caminhonete.id, custo_total: '100', operation_id: randomUUID() } });
+    const custo = async (q = {}) => Number((await um('patrimonio.custo_combustivel', { comparar: 'periodo_anterior', ...q })).valor);
+    const [daFazenda, ...deCada] = [await custo(), await custo({ bem_id: s.trator.id }), await custo({ bem_id: s.caminhonete.id })];
+    await prisma().abastecimentoBem.delete({ where: { id: outro } });
+    assert.deepEqual([deCada[1], (deCada[0] + deCada[1]).toFixed(2)], [100, daFazenda.toFixed(2)]);
+    assert.ok(deCada[0] > 0);
     const estimado = await um('patrimonio.litros_por_hora', { periodo: 'intervalo', de: '2027-06-05', ate: '2027-06-08' });
     // O segundo tanque cheio só vem no dia 10: até o dia 8, 30 L em 5 h (os 20 L do primeiro são de antes da conta).
     assert.deepEqual([estimado.valor, estimado.avisos.map((a) => a.codigo)], ['6.00', ['ESTIMADO']]);
