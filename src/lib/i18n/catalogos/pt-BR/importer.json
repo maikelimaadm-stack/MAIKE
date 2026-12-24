@@ -123,6 +123,7 @@
   "naoCancelou": "Não foi cancelada",
   "naoCarregou": "Não foi possível carregar as importações. Confira a internet e tente de novo.",
   "naoConferiu": "Não deu para conferir",
+  "naoEntra": "Não entra",
   "naoGravou": "Não deu para gravar",
   "naoLeuLugar": "Não deu para trocar, e ficou como estava. {{motivo}}",
   "naoTrazer": "Não trazer",
@@ -172,6 +173,7 @@
   "vazioNaoMuda": "Coluna que não vier e célula vazia não mudam nada. O nome só muda quando quem já existe foi achado por outra coluna.",
   "venceu": "Venceu",
   "venceuNota": "Esta importação ficou aberta tempo demais. Cancele e envie a planilha de novo.",
+  "verColunas": "Ver as colunas",
   "verEm": "Ver em {{tela}}",
   "virgulaNasCasas": "Vírgula nas casas: 1.234,56"
 }

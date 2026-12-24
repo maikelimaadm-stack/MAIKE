@@ -121,6 +121,7 @@
   "dom": "Dom",
   "domingo": "Domingo",
   "e": "es",
+  "eMais": "y {{n}} más",
   "eUmDe": "es uno de",
   "emBrancoEntra": "En blanco, entra {{valor}}.",
   "emDia": "Al día",

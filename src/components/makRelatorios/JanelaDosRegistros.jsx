@@ -30,7 +30,7 @@ export default function JanelaDosRegistros({ empresaId, pedido, marca, linha, pe
       ) : !r ? <Nota>{t("common.carregando", "Carregando…")}</Nota> : (
         <>
           <Nota>{t("reports.registrosDaLinha", { one: "{{dados}}: {{registros}} registro forma esta linha.", other: "{{dados}}: {{registros}} registros formam esta linha." }, { count: r.registros, dados: r.dados, registros: numeroNaTela(r.registros) })}</Nota>
-          <div className="b1-tabela b1-tabela--solta mk-rel__tabela"><TabelaDoRelatorio colunas={r.colunas} linhas={linhas} total={r.total} aoAbrirLinha={abrirRegistro && ((l) => void abrirRegistro(String(l.registro)))} /></div>
+          <div className="b1-tabela b1-tabela--solta mk-rel__tabela"><TabelaDoRelatorio colunas={r.colunas} linhas={linhas} total={r.total} aoAbrirLinha={abrirRegistro && ((l) => { if (l.registro) void abrirRegistro(l.registro); })} /></div>
           {consulta.isFetchNextPageError ? <p role="alert" className="mg-b1-field-msg">{fraseDaRecusa(consulta.error, semInternet())}</p> : null}
           {misturado ? <p role="alert" className="mg-b1-field-msg">{MUDANDO()}</p> : null}
           {consulta.hasNextPage ? <Botao rotulo={consulta.isFetchingNextPage ? t("common.carregando", "Carregando…") : t("reports.mostrarMais", "Mostrar mais")} onClick={() => void consulta.fetchNextPage()} disabled={consulta.isFetchingNextPage} /> : null}

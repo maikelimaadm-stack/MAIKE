@@ -70,7 +70,7 @@ export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajus
 
   const lido = await porta.emLeitura(pessoa, empresaId, async (/** @type {any} */ f) => {
     const periodo = doc.periodo ? porta.periodo(doc.periodo, f.hoje) : null;
-    const ler = (/** @type {any} */ per) => lerFonte(fonte, { com_id: emLista, tx: f.tx, clienteId: pessoa.clienteId, empresaId: f.empresaId, hoje: f.hoje, campos, periodo: per && { ...per, ...(doc.periodo.campo ? { campo: doc.periodo.campo } : {}) }, recorte: doc.recorte ?? {}, condicao: doc.se ?? null });
+    const ler = (/** @type {any} */ per) => lerFonte(fonte, { com_destino: emLista, tx: f.tx, clienteId: pessoa.clienteId, empresaId: f.empresaId, hoje: f.hoje, campos, periodo: per && { ...per, ...(doc.periodo.campo ? { campo: doc.periodo.campo } : {}) }, recorte: doc.recorte ?? {}, condicao: doc.se ?? null });
     const linhas = await ler(periodo);
     // Período que ainda corre compara com o mesmo trecho de antes, como os indicadores. O que já traz registro para a frente
     // (vencimento, prazo) compara inteiro: o resto do período também já está escrito.
@@ -91,7 +91,7 @@ export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajus
   const montado = montarRelatorio(doc, { linhas, anteriores }, { existe, hoje: lido.hoje });
   const pronto = dentro ? semColunasVazias(montado) : montado;
   return {
-    ...(emLista ? { registro_tipo: existe.fontes[doc.fonte].registro ?? null } : {}),
+    ...(emLista ? { registro_tipo: fonte.abre?.tipo ?? existe.fontes[doc.fonte].registro ?? null } : {}),
     nome: doc.nome, descricao: doc.descricao ?? '', dados: fonte.nome, registros: linhas.length, escondidas, ...resto, ...pronto,
     ...(doc.destaques?.length ? { destaques: doc.destaques } : {}),
     ...(doc.grafico ? { grafico: montarGrafico(doc, planoDoGrafico(doc, { linhas, anteriores }, { existe, hoje: lido.hoje }, pronto)) } : {}),

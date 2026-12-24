@@ -53,6 +53,7 @@
   "casas": "Decimales",
   "casasSozinhas": "Automáticos",
   "chegarA": "Llegar a",
+  "cliqueParaVer": "Haga clic para ver los registros",
   "codigo": "Código: {{codigo}}",
   "coluna": "Columna",
   "colunasEscondidas_one": "{{count}} columna no aparece porque usted no ve esos datos.",
@@ -302,6 +303,7 @@
   "tituloPercentual": "{{a}} en % de {{b}}",
   "todasAsLinhas": "Todas",
   "todos": "Todos",
+  "toqueDeNovo": "Toque de nuevo para ver los registros",
   "total": "Total",
   "totalDe": "Total de {{nome}}",
   "totalDeRegistros": "Total de registros",
@@ -327,7 +329,5 @@
   "verde": "Verde",
   "vermelho": "Rojo",
   "vezes": "× por",
-  "voltarNota": "El borrador pasa a ser el de la versión {{numero}}. Lo que todos abren no cambia hasta que usted publique.",
-  "toqueDeNovo": "Toque de nuevo para ver los registros",
-  "cliqueParaVer": "Haga clic para ver los registros"
+  "voltarNota": "El borrador pasa a ser el de la versión {{numero}}. Lo que todos abren no cambia hasta que usted publique."
 }

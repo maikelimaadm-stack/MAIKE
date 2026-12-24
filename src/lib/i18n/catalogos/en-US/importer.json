@@ -123,6 +123,7 @@
   "naoCancelou": "It was not canceled",
   "naoCarregou": "The imports could not be loaded. Check the internet and try again.",
   "naoConferiu": "It could not be checked",
+  "naoEntra": "Not imported",
   "naoGravou": "Could not save",
   "naoLeuLugar": "Could not switch, so it stayed as it was. {{motivo}}",
   "naoTrazer": "Don't bring in",
@@ -172,6 +173,7 @@
   "vazioNaoMuda": "A missing column or an empty cell changes nothing. The name only changes when the record was found by another column.",
   "venceu": "Expired",
   "venceuNota": "This import was open for too long. Cancel it and send the spreadsheet again.",
+  "verColunas": "See the columns",
   "verEm": "See in {{tela}}",
   "virgulaNasCasas": "Comma for decimals: 1.234,56"
 }

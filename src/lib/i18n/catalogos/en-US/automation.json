@@ -121,6 +121,7 @@
   "dom": "Sun",
   "domingo": "Sunday",
   "e": "is",
+  "eMais": "and {{n}} more",
   "eUmDe": "is one of",
   "emBrancoEntra": "If blank, {{valor}} is used.",
   "emDia": "Up to date",

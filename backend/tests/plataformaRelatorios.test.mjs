@@ -174,13 +174,16 @@ describe('a permissão de quem abre', () => {
   });
   test('na lista, cada linha diz qual registro é, para a tela o abrir; no arquivo, não (D-PROD-853)', async () => {
     const r = await ok(gerar(LISTA));
-    assert.equal(r.registro_tipo, 'TituloFinanceiro');
-    const banco = await prisma().tituloFinanceiro.findMany({ where: { empresa_id: s.e1.id }, select: { id: true } });
-    assert.ok(r.linhas.length && r.linhas.every((l) => banco.some((b) => b.id === l.registro)));
-    assert.equal(new Set(r.linhas.map((l) => l.registro)).size, r.linhas.length);
+    assert.equal(r.registro_tipo, 'OperacaoFinanceira', 'a parcela abre o lançamento dela');
+    const banco = await prisma().operacaoFinanceira.findMany({ where: { empresa_id: s.e1.id }, select: { id: true, numero: true } });
+    assert.ok(r.linhas.length && r.linhas.every((l) => banco.some((b) => b.id === l.registro.id && b.numero === l.registro.numero)));
+    const lotes = await ok(gerar({ ...LOTES, grupos: [], colunas: [{ id: 'p', campo: 'produto' }] }));
+    const entradas = await prisma().movimentacaoEstoque.findMany({ where: { empresa_id: s.e1.id }, select: { id: true } });
+    assert.equal(lotes.registro_tipo, 'MovimentacaoEstoque');
+    assert.ok(lotes.linhas.length && lotes.linhas.every((l) => !l.registro || entradas.some((e) => e.id === l.registro.id)));
     assert.equal('registro_tipo' in (await ok(gerar(TITULOS))), false, 'agrupado não é de um registro só');
     const csv = await exportar({ documento: LISTA, formato: 'csv' });
-    assert.ok(!csv.body.includes(r.linhas[0].registro));
+    assert.ok(!csv.body.includes(r.linhas[0].registro.id));
   });
   test('sem ver a tela de origem, nada; ver não basta para exportar', async () => {
     const soEstoque = await pessoaCom({ 'sup-estoque': ['visualizar'] });

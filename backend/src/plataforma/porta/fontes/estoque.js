@@ -13,7 +13,7 @@ export const FONTES_ESTOQUE = [
   {
     id: 'estoque.movimentos', modulo: 'estoque', nome: 'Movimentos do estoque', versao: 1, natureza: 'fato', data: 'data',
     descricao: 'Entradas e saídas do estoque que estão valendo, por produto e depósito. Movimento excluído e o estorno dele não entram.',
-    modelo: 'MovimentacaoEstoque', exige: VER, filtro_base: VALENDO,
+    modelo: 'MovimentacaoEstoque', abre: { numero: 'numero_movimentacao' }, exige: VER, filtro_base: VALENDO,
     campos: [
       { id: 'data', nome: 'Data', tipo: 'data', caminho: 'data_movimentacao' },
       { id: 'tipo', nome: 'Entrada ou saída', tipo: 'opcao', opcoes: ['Entrada', 'Saída'], caminho: 'tipo_movimentacao' },
@@ -35,7 +35,7 @@ export const FONTES_ESTOQUE = [
   {
     id: 'estoque.camadas', modulo: 'estoque', nome: 'Saldo do estoque por lote', versao: 1, natureza: 'retrato',
     descricao: 'O que há agora em cada depósito, por produto e lote, com o custo de cada lote. É a mesma base do Saldo do Estoque.',
-    modelo: 'EstoqueLoteNota', exige: VER, filtro_base: { status: { in: ['Disponivel', 'Esgotado'] }, quantidade_disponivel: { not: 0 } },
+    modelo: 'EstoqueLoteNota', abre: { tipo: 'MovimentacaoEstoque', id: 'movimentacao_entrada_id' }, exige: VER, filtro_base: { status: { in: ['Disponivel', 'Esgotado'] }, quantidade_disponivel: { not: 0 } },
     campos: [
       { id: 'produto_id', nome: 'Produto (código interno)', tipo: 'texto', cadastro: 'produto', caminho: 'produto_id' },
       { id: 'produto', nome: 'Produto', tipo: 'texto', caminho: 'produto_nome' },

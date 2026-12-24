@@ -119,7 +119,7 @@ export const FONTES_CAMPO = [
   {
     id: 'pastos.areas', modulo: 'pastos', nome: 'Pastos e áreas', versao: 1, natureza: 'cadastro',
     descricao: 'As áreas cadastradas, com setor, uso, tamanho e capacidade.',
-    modelo: 'AreaPastagem', exige: PASTOS,
+    modelo: 'AreaPastagem', abre: { titulo: 'nome' }, exige: PASTOS,
     campos: [
       { id: 'nome', nome: 'Pasto', tipo: 'texto', caminho: 'nome' },
       { id: 'setor', nome: 'Setor', tipo: 'texto', caminho: 'setor_nome' },
@@ -134,7 +134,7 @@ export const FONTES_CAMPO = [
   {
     id: 'pastos.cochos', modulo: 'pastos', nome: 'Cochos', versao: 1, natureza: 'cadastro',
     descricao: 'Os cochos e depósitos de sal cadastrados, com o pasto, o produto e a capacidade.',
-    modelo: 'PontoSuplementacao', exige: PASTOS,
+    modelo: 'PontoSuplementacao', abre: { titulo: 'nome_ponto' }, exige: PASTOS,
     campos: [
       { id: 'nome', nome: 'Cocho', tipo: 'texto', caminho: 'nome_ponto' },
       { id: 'numero', nome: 'Número', tipo: 'texto', caminho: 'numero_ponto' },
@@ -170,7 +170,7 @@ export const FONTES_CAMPO = [
   {
     id: 'pastos.bebedouros', modulo: 'pastos', nome: 'Bebedouros', versao: 1, natureza: 'cadastro',
     descricao: 'Os bebedouros cadastrados, com o pasto, a capacidade e de quanto em quanto tempo se limpa e se olha.',
-    modelo: 'Bebedouro', exige: PASTOS,
+    modelo: 'Bebedouro', abre: { titulo: 'nome' }, exige: PASTOS,
     campos: [
       { id: 'nome', nome: 'Bebedouro', tipo: 'texto', caminho: 'nome' },
       { id: 'tipo', nome: 'Tipo', tipo: 'texto', caminho: 'tipo' },

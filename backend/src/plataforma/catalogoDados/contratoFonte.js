@@ -60,7 +60,7 @@ const PROIBIDOS = /(^|_)(cpf|cnpj|rg|senha|token|telefone|email|endereco|data_na
  * @typedef {{
  *   id: string, modulo: string, nome: string, descricao: string, versao: number, natureza: string, modelo?: string,
  *   ler?: (pedido: PedidoDeLeitura) => Promise<Array<Record<string, any>>>, chave?: string[],
- *   exige: Exigencia[], exportavel?: boolean, filtro_base?: Record<string, any>, data?: string, periodo_livre?: boolean, por_registro?: boolean, registro?: string, fatos?: any[], campos: CampoDaFonte[],
+ *   exige: Exigencia[], exportavel?: boolean, filtro_base?: Record<string, any>, data?: string, periodo_livre?: boolean, por_registro?: boolean, registro?: string, abre?: { tipo?: string, id?: string, numero?: string, titulo?: string }, fatos?: any[], campos: CampoDaFonte[],
  * }} Fonte
  * @typedef {Map<string, { fields: ReadonlyArray<any> }>} Modelos  metadados do banco, por nome do modelo
  * @typedef {{ telas: Record<string, any>, acoes: readonly string[], modelos: Modelos, cadastros: readonly string[] }} Referencias
@@ -141,6 +141,10 @@ export const problemasDaFonte = (f, { telas, acoes, modelos, cadastros }) => {
       else if (!alvo || !['id', 'cliente_id'].every((k) => alvo.fields.some((x) => x.name === k))) erro(`${o}: busca em modelo sem id e cliente_id`);
       else coluna(c, o, c.busca.modelo, c.busca.caminho);
     }
+  }
+  for (const [k, caminho] of Object.entries(f?.abre ?? {})) {
+    if (calculada) erro('abre: só em fonte do banco');
+    else if (k === 'tipo' ? !modelos.get(caminho) : !['id', 'numero', 'titulo'].includes(k) || resolverCaminho(modelos, f.modelo, caminho).tipo !== 'String') erro(`abre.${k}: ${caminho} não serve`);
   }
   if (!campos.size) erro('sem campos');
   if (f?.chave && (!calculada || !f.chave.length || f.chave.some((c) => !campos.has(c)))) erro('chave: só em fonte calculada, com campos dela');

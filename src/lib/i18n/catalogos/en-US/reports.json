@@ -53,6 +53,7 @@
   "casas": "Decimals",
   "casasSozinhas": "Automatic",
   "chegarA": "Reach",
+  "cliqueParaVer": "Click to see the records",
   "codigo": "Code: {{codigo}}",
   "coluna": "Column",
   "colunasEscondidas_one": "{{count}} column is hidden because you can't see that data.",
@@ -302,6 +303,7 @@
   "tituloPercentual": "{{a}} as % of {{b}}",
   "todasAsLinhas": "All",
   "todos": "Everyone",
+  "toqueDeNovo": "Tap again to see the records",
   "total": "Total",
   "totalDe": "Total for {{nome}}",
   "totalDeRegistros": "Total records",
@@ -327,7 +329,5 @@
   "verde": "Green",
   "vermelho": "Red",
   "vezes": "× times",
-  "voltarNota": "The draft becomes the one from version {{numero}}. What everyone opens doesn't change until you publish.",
-  "toqueDeNovo": "Tap again to see the records",
-  "cliqueParaVer": "Click to see the records"
+  "voltarNota": "The draft becomes the one from version {{numero}}. What everyone opens doesn't change until you publish."
 }

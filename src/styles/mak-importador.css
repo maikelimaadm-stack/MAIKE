@@ -34,3 +34,9 @@
   .mk-imp__iguais { margin: 4px 0 14px; padding: 0 16px; }
   .mk-imp__parecidas { margin: 0; }
 }
+.mk-imp__colunas { margin-top: 6px; font-size: 13px; }
+.mk-imp__colunas summary { width: fit-content; padding: 4px 0; color: var(--ds-acento-texto); cursor: pointer; }
+.mk-imp__colunas ul { display: grid; gap: 4px; margin: 4px 0 0; padding: 0; list-style: none; color: var(--ds-texto-2); }
+.mk-imp__colunas li { overflow-wrap: anywhere; }
+.mk-imp__colunas b { color: var(--ds-texto); font-weight: 600; }
+@media (max-width: 767px) { .mk-imp__colunas summary { padding: 12px 0; } }
