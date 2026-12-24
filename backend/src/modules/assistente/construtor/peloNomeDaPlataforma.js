@@ -160,6 +160,18 @@ export const comOsCodigosDaPlataforma = (partida, alteracoes, existe) => {
     return { ...dados, id: antes.id, ...(tipo === 'propor' && dados.operacao === undefined ? { operacao: antes.operacao } : {}), ...(mesma ? { corpo: Object.fromEntries(Object.entries({ ...antes.corpo, ...dados.corpo }).filter(([, v]) => v !== null)) } : {}) };
   };
   const agrupa = partida?.tipo !== TIPO_RELATORIO && (partida?.olhar?.agrupar || alteracoes.some((a) => a?.op === 'agrupar'));
+  /**
+   * A preventiva pronta leva o plano e a leitura, como na tela: sem eles, a revisão feita continuaria vencida e voltaria
+   * amanhã. Só a preventiva cumpre um plano; trocar o tipo o tira. @param {any} corpo
+   */
+  const comOPlano = (corpo) => {
+    if (!ehObjeto(corpo) || corpo.tipo === undefined) return corpo;
+    const { plano_id: plano, ...resto } = corpo;
+    if (corpo.tipo !== 'PREVENTIVA') return ehObjeto(plano) ? resto : corpo;
+    const tem = (/** @type {string} */ id) => !agrupa && campos.some((/** @type {any} */ c) => c.id === id);
+    if (plano !== undefined || !tem('plano_id')) return corpo;
+    return { ...corpo, plano_id: { campo: 'plano_id' }, ...(corpo.leitura === undefined && tem('leitura') ? { leitura: { campo: 'leitura' } } : {}) };
+  };
   /** O que o lançamento pronto leva: a chave é um campo do controle, não da lista de dados. @param {any} proposta */
   const daProposta = (proposta) => {
     if (!ehObjeto(proposta)) return proposta;
@@ -169,7 +181,7 @@ export const comOsCodigosDaPlataforma = (partida, alteracoes, existe) => {
       const id = codigoDe(k, doMapa(doControle));
       return [id, ehObjeto(v) ? { ...andar(v, doPedido), ...(typeof v.texto === 'string' ? { texto: noTexto(v.texto) } : {}) } : opcaoDe(v, doControle[id])];
     })) : proposta.corpo;
-    return { ...proposta, ...(operacao === undefined ? {} : { operacao }), ...(corpo === undefined ? {} : { corpo }), ...(proposta.titulo === undefined ? {} : { titulo: noTexto(proposta.titulo) }) };
+    return { ...proposta, ...(operacao === undefined ? {} : { operacao }), ...(corpo === undefined ? {} : { corpo: operacao === 'manutencao.confirmar' ? comOPlano(corpo) : corpo }), ...(proposta.titulo === undefined ? {} : { titulo: noTexto(proposta.titulo) }) };
   };
 
   return comOQueContinua(partida, alteracoes).map((a) => {

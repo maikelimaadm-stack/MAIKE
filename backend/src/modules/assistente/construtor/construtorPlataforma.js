@@ -23,6 +23,7 @@ import { NA_PLATAFORMA } from './cadastrosCitados.js';
 import { CONTAS, contaEmPalavras } from './contaEmPalavras.js';
 import { comoFica, comum, conferirCom, copiaDe } from './construtorStudio.js';
 import { normalizarAutomacao, normalizarRelatorio } from './escritaDaPlataforma.js';
+import { somaDosDoisLados } from './ladosContrarios.js';
 import { LEVA_NA_AUTOMACAO, LEVA_NO_RELATORIO, semSumirNada } from './oQueCadaUmaLeva.js';
 import { comOsCodigosDaPlataforma } from './peloNomeDaPlataforma.js';
 import { ligarConstrutor, mudancasDoResumo } from './contratoConstrutor.js';
@@ -49,8 +50,11 @@ const paraLer = async (ctx) => ({ porta: portaMaike, pessoa: await portaMaike.pe
 /** O que a peça confere e, se ela deixar passar, os cadastros citados pelo código. @param {(d: any, c: any) => { problemas: any[] }} conferir */
 const comOsCadastros = (conferir) => async (/** @type {any} */ d, /** @type {any} */ c) => {
   const { problemas } = conferir(d, c);
-  if (problemas.some((p) => p.impede !== 'publicacao')) return { problemas };
-  return { problemas: [...await NA_PLATAFORMA.naoAchados(d, await paraLer(c.ctx), c.ctx.antes, c.nomes), ...problemas] };
+  // O que já somava os dois lados foi escolha de alguém na tela: mudar outra coisa nele não obriga a desfazer.
+  const lados = c.ctx.antes && somaDosDoisLados(c.ctx.antes, c.existe) ? null : somaDosDoisLados(d, c.existe);
+  const todos = [...(lados ? [{ codigo: 'soma_lados_contrarios', ...lados, impede: 'rascunho' }] : []), ...problemas];
+  if (todos.some((p) => p.impede !== 'publicacao')) return { problemas: todos };
+  return { problemas: [...await NA_PLATAFORMA.naoAchados(d, await paraLer(c.ctx), c.ctx.antes, c.nomes), ...todos] };
 };
 
 /** Palavras que qualquer nome tem: não fazem um parecer com o outro. */
@@ -180,7 +184,7 @@ const linhasDaProposta = async (a, { ctx, nomes }, comCampos) => {
 const linhasDaAutomacao = async (cru, c) => {
   const { d, soDe } = await NA_PLATAFORMA.comOsNomes(cru, await paraLer(c.ctx), c.nomes);
   const campos = camposDaRegra(d, c.nomes);
-  const comCampos = (/** @type {any} */ t) => String(t ?? '').replace(/\{([a-z][a-z0-9_]*)\}/g, (_, id) => `[${campos.find((x) => x.id === id)?.nome ?? id}]`);
+  const comCampos = (/** @type {any} */ t) => String(t ?? '').replace(/\{([a-z][a-z0-9_]*)\}/g, (_, id) => `[${(campos.find((x) => x.id === id)?.nome ?? id).replace(/ \(código interno\)$/, '')}]`);
   const acoes = d.entao ?? [];
   const fonte = c.nomes.fontes[String(d.olhar?.fonte)] ?? null;
   const doCampo = (/** @type {string} */ id) => fonte?.campos.find((/** @type {any} */ x) => x.id === id)?.nome ?? id;
@@ -222,6 +226,7 @@ const COMO_ESCREVER_RELATORIO = Object.freeze({
   coluna: 'id em letras minúsculas e nome curto, do jeito da pessoa. Relatório agrupado só leva coluna com conta, formula ou derivada; lista só leva coluna com campo ou formula.',
   unidade: 'quantidade e dinheiro têm a unidade noutro campo (unidade_de): para somar quantidade, agrupe também por esse campo.',
   filtro: '{ "campo": "direcao", "op": "igual", "valor": "PAGAR" }; junta com { "e": [ … ] } ou { "ou": [ … ] }. Opção se escreve como veio no campo; número vai em texto.',
+  lados: 'o que se paga não se soma com o que se recebe, nem o que entra com o que sai: filtre um lado (direcao, ou tipo nos movimentos) ou agrupe também por ele, com mostrar totais: false.',
   periodo: 'lista com campo_do_periodo pede periodo: { "tipo": "mes_atual" }, { "tipo": "ultimos_dias", "dias": 30 } ou { "tipo": "intervalo", "de": "2026-01-01", "ate": "2026-06-30" }.',
   cruzar: '"uma coluna para cada mês", "por máquina em cada mês": agrupe pelos dois e use cruzar com o id do grupo que vira coluna (data_mes quando a data é por mes). Até 3 números, sem subtotal nem acumulado.',
   grafico: 'só em relatório agrupado: colunas, barras, linha (ao longo do tempo: agrupe a data por mes ou dia) ou pizza (parte de um total). "Um gráfico de…" é um relatório com definir_grafico; para aparecer no painel, mostrar com painel: true.',

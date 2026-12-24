@@ -16,6 +16,7 @@ const { criarApp, limparBanco, encerrar } = await import('./helpers.mjs');
 const { montarTenant, prisma } = await import('./gestaoP3Cenario.mjs');
 const { antiga, final, linhas, usar } = await import('./iaFalsaDoConstrutor.mjs');
 const { MAX_RESULTADO_CHARS_PADRAO, definirFabricaClienteAssistente } = await import('../src/modules/assistente/assistenteService.js');
+const { comOsCodigosDaPlataforma } = await import('../src/modules/assistente/construtor/peloNomeDaPlataforma.js');
 const { contaEmPalavras } = await import('../src/modules/assistente/construtor/contaEmPalavras.js');
 const { CONSTRUTOR_REGRA, CONSTRUTOR_RELATORIO } = await import('../src/modules/assistente/construtor/construtorPlataforma.js');
 const { CONSTRUTOR_APLICATIVO, CONSTRUTOR_CAMPOS, CONSTRUTOR_MODULO } = await import('../src/modules/assistente/construtor/construtorStudio.js');
@@ -184,7 +185,7 @@ describe('nada do que a IA mandou some calado (D-PROD-832)', () => {
     assert.deepEqual([l.Filtro, l.Ordem, l.Dados], ['Pagar ou receber é A pagar', 'Valor, do maior para o menor', 'Contas a pagar e a receber, este mês'], JSON.stringify(solto.volta));
     const emLista = await cartao('relatorio', base({ op: 'definir_condicao', condicao: [{ campo: 'direcao', op: 'igual', valor: 'PAGAR' }, { campo: 'valor', op: '>', valor: 10.5 }] }));
     assert.equal(linhas(emLista.acao).Filtro, 'Pagar ou receber é A pagar e Valor maior que 10,5', JSON.stringify(emLista.volta));
-    const desenho = await cartao('relatorio', [{ op: 'definir_nome', nome: 'Por mês' }, { op: 'escolher_dados', fonte: 'financeiro.titulos' }, { op: 'definir_periodo', tipo: 'ano_atual' }, { op: 'agrupar', grupos: [{ campo: 'vencimento', por: 'mês' }] }, { op: 'definir_colunas', colunas: [{ nome: 'Total', conta: 'soma', campo: 'valor' }] }, { op: 'definir_grafico', tipo: 'coluna', colunas: 'Total' }]);
+    const desenho = await cartao('relatorio', [{ op: 'definir_nome', nome: 'Por mês' }, { op: 'escolher_dados', fonte: 'financeiro.titulos' }, { op: 'definir_periodo', tipo: 'ano_atual' }, { op: 'definir_condicao', condicao: { campo: 'direcao', op: 'igual', valor: 'PAGAR' } }, { op: 'agrupar', grupos: [{ campo: 'vencimento', por: 'mês' }] }, { op: 'definir_colunas', colunas: [{ nome: 'Total', conta: 'soma', campo: 'valor' }] }, { op: 'definir_grafico', tipo: 'coluna', colunas: 'Total' }]);
     assert.equal(linhas(desenho.acao).Gráfico, 'colunas, de Total', JSON.stringify(desenho.volta));
   });
 
@@ -281,7 +282,7 @@ describe('automação com condição', () => {
     assert.equal(volta.proposto, true, JSON.stringify(volta));
     const l = linhas(acao);
     assert.match(l['Deixa pronto'], /só grava com a confirmação de uma pessoa/);
-    assert.match(l['Preenche com'], /bem: \[.+\]; descricao: Revisão de \[.+\]; data: hoje/);
+    assert.match(l['Preenche com'], /bem: \[.+\]; descricao: Revisão de \[.+\]; data: hoje; plano: \[Plano\]; leitura: \[Leitura de agora\]$/, 'sem o plano, a revisão feita continuaria vencida (D-PROD-837)');
     assert.ok(Object.keys(l).some((k) => k.startsWith('Fixo: ')), JSON.stringify(l));
   });
 
@@ -447,7 +448,7 @@ describe('campos novos num cadastro que já existe', () => {
 describe('o indicador que a pessoa cria, com meta (D-PROD-834)', () => {
   const GASTO = [
     { op: 'definir_nome', nome: 'Gasto do mês' }, { op: 'escolher_dados', fonte: 'Contas a pagar e a receber' }, { op: 'definir_periodo', periodo: 'este mês' },
-    { op: 'agrupar', grupos: ['parceiro'] }, { op: 'definir_colunas', colunas: [{ nome: 'Total', conta: 'soma', campo: 'valor' }] },
+    { op: 'definir_condicao', condicao: { campo: 'direcao', op: 'igual', valor: 'PAGAR' } }, { op: 'agrupar', grupos: ['parceiro'] }, { op: 'definir_colunas', colunas: [{ nome: 'Total', conta: 'soma', campo: 'valor' }] },
   ];
   const indicadorNoCartao = async (indicador, extra) => { const { volta, acao } = await cartao('relatorio', [...(extra ? [] : GASTO), { op: 'definir_indicador', ...indicador }], extra); assert.equal(volta.proposto, true, JSON.stringify(volta)); return linhas(acao).Indicador; };
   const passouDaMeta = (se, extra = {}, texto = 'São {Valor}, e a meta é {Meta}') => cartao('automacao', [
@@ -548,7 +549,7 @@ describe('o indicador que a pessoa cria, com meta (D-PROD-834)', () => {
 
 describe('relatório cruzado, cocho e compra de animais (D-PROD-834, com 841 e 842)', () => {
   test('uma coluna para cada mês, do jeito que se fala, e volta a linhas', async () => {
-    const base = [{ op: 'definir_nome', nome: 'Por mês' }, { op: 'escolher_dados', fonte: 'Contas a pagar e a receber' }, { op: 'definir_periodo', periodo: 'este ano' }, { op: 'agrupar', grupos: ['Parceiro', { campo: 'Vencimento', por: 'mês' }] }, { op: 'definir_colunas', colunas: [{ nome: 'Total', conta: 'soma', campo: 'valor' }] }];
+    const base = [{ op: 'definir_nome', nome: 'Por mês' }, { op: 'escolher_dados', fonte: 'Contas a pagar e a receber' }, { op: 'definir_periodo', periodo: 'este ano' }, { op: 'definir_condicao', condicao: { campo: 'direcao', op: 'igual', valor: 'PAGAR' } }, { op: 'agrupar', grupos: ['Parceiro', { campo: 'Vencimento', por: 'mês' }] }, { op: 'definir_colunas', colunas: [{ nome: 'Total', conta: 'soma', campo: 'valor' }] }];
     for (const grupo of ['vencimento_mes', 'vencimento', 'Vencimento por mês', 'mês', { campo: 'Vencimento', por: 'mes' }]) assert.match(linhas((await cartao('relatorio', [...base, { op: 'cruzar', grupo }])).acao)?.Cruza ?? '', /uma coluna para cada vencimento, por mês/, JSON.stringify(grupo));
     const { acao } = await cartao('relatorio', [...base, { op: 'cruzar', grupo: 'mês' }]);
     await confirmar(acao.vale);
@@ -628,16 +629,16 @@ describe('relatório e automação como se fala (D-PROD-835)', () => {
   });
 
   test('mudar só um pedaço do que já existe guarda o resto', async () => {
-    const r = await cartao('relatorio', [{ op: 'definir_nome', nome: 'Gastos' }, { op: 'escolher_dados', fonte: 'Contas a pagar e a receber' }, { op: 'definir_periodo', periodo: 'este mês' }, { op: 'agrupar', grupos: ['Parceiro'] }, { op: 'definir_colunas', colunas: [{ nome: 'Total', conta: 'soma', campo: 'Valor' }, { nome: 'Quantas', conta: 'quantos' }] }]);
+    const r = await cartao('relatorio', [{ op: 'definir_nome', nome: 'Gastos' }, { op: 'escolher_dados', fonte: 'Contas a pagar e a receber' }, { op: 'definir_periodo', periodo: 'este mês' }, { op: 'definir_condicao', condicao: { campo: 'direcao', op: 'igual', valor: 'PAGAR' } }, { op: 'agrupar', grupos: ['Parceiro'] }, { op: 'definir_colunas', colunas: [{ nome: 'Total', conta: 'soma', campo: 'Valor' }, { nome: 'Quantas', conta: 'quantos' }] }]);
     await confirmar(r.acao.vale);
     const rel = (await definicoes()).at(-1).id;
     const nome = linhas((await cartao('relatorio', [{ op: 'coluna', coluna: { id: 'Total', nome: 'Gasto' } }], { id: rel })).acao);
     assert.equal(nome['Coluna Gasto'], 'soma de Valor');
     assert.equal((await cartao('relatorio', [{ op: 'coluna', coluna: { nome: 'Média', conta: 'média', campo: 'Valor' }, antes_de: 'Quantas' }], { id: rel })).volta.proposto, true);
 
-    const a = await cartao('automacao', [{ op: 'definir_nome', nome: 'Muito a pagar' }, { op: 'no_horario', hora: 7 }, { op: 'olhar_dados', fonte: 'Contas a pagar e a receber', periodo: 'próximos 3 dias' }, { op: 'agrupar', campos: ['Parceiro', 'Moeda'], contas: [{ nome: 'Total', conta: 'soma', campo: 'Valor' }] }, { op: 'definir_condicao', condicao: { campo: 'Total', op: 'maior', valor: 'R$ 1.000' } }, { op: 'avisar', aviso: { titulo: 'Contas', texto: '{Parceiro}: {Total}', categoria: 'financeiro' } }]);
+    const a = await cartao('automacao', [{ op: 'definir_nome', nome: 'Muito a pagar' }, { op: 'no_horario', hora: 7 }, { op: 'olhar_dados', fonte: 'Contas a pagar e a receber', periodo: 'próximos 3 dias' }, { op: 'agrupar', campos: ['Parceiro', 'Moeda', 'Pagar ou receber'], contas: [{ nome: 'Total', conta: 'soma', campo: 'Valor' }] }, { op: 'definir_condicao', condicao: { e: [{ campo: 'Pagar ou receber', op: 'igual', valor: 'A pagar' }, { campo: 'Total', op: 'maior', valor: 'R$ 1.000' }] } }, { op: 'avisar', aviso: { titulo: 'Contas', texto: '{Parceiro}: {Total}', categoria: 'financeiro' } }]);
     assert.equal(a.volta.proposto, true, JSON.stringify(a.volta));
-    assert.equal(linhas(a.acao).Se, 'Total maior que 1000');
+    assert.equal(linhas(a.acao).Se, 'Pagar ou receber é A pagar e Total maior que 1000');
     await confirmar(a.acao.vale);
     const { id } = (await definicoes()).at(-1);
     const muda = async (x) => { const { volta, acao } = await cartao('automacao', x, { id }); assert.equal(volta.proposto, true, JSON.stringify(volta)); return linhas(acao); };
@@ -662,6 +663,65 @@ describe('relatório e automação como se fala (D-PROD-835)', () => {
     assert.equal((await cartaoDo('automacao', cocho(['cocho foi lido']))).Quando, 'Um cocho foi lido.');
     assert.match((await recusa('automacao', cocho(['leitura do cocho'])))[0], /leitura do cocho\. Parecidos: Um cocho foi lido\. \(cadastros\.cocho_lido\)$/);
     assert.equal((await cartaoDo('automacao', aviso('{Vencimento}: {Valor}')))['Texto do aviso'], '[Vencimento]: [Valor]');
+  });
+});
+
+describe('a pagar não se soma com a receber, e a revisão pronta cumpre o plano (D-PROD-837)', () => {
+  const TITULOS = [{ op: 'definir_nome', nome: 'Contas do mês' }, { op: 'escolher_dados', fonte: 'Contas a pagar e a receber' }, { op: 'definir_periodo', periodo: 'este mês' }];
+  const SOMA = { op: 'definir_colunas', colunas: [{ id: 'total', nome: 'Total', conta: 'soma', campo: 'Valor' }] };
+  const UM_LADO = { op: 'definir_condicao', condicao: { campo: 'Pagar ou receber', op: 'igual', valor: 'A pagar' } };
+  const motivo = async (tipo, alteracoes, extra) => { const { volta, acao } = await cartao(tipo, alteracoes, extra); assert.ok(volta.proposto === true ? acao : !acao); return volta.proposto === true ? null : volta.problemas.map((p) => p.mensagem).join('\n'); };
+
+  test('no relatório, a soma dos dois lados volta com o que fazer; com um lado, ou separada, passa', async () => {
+    const porParceiro = [...TITULOS, { op: 'agrupar', grupos: ['Parceiro'] }, SOMA];
+    assert.match(await motivo('relatorio', porParceiro), /o que se paga com o que se recebe: escolha um lado com definir_condicao, pelo campo direcao, ou agrupe também por direcao/);
+    assert.equal(await motivo('relatorio', [...porParceiro, UM_LADO]), null);
+
+    const separado = [...TITULOS, { op: 'agrupar', grupos: ['Parceiro', 'Pagar ou receber'] }, SOMA];
+    assert.match(await motivo('relatorio', separado), /o total no fim.*totais: false/);
+    assert.equal(await motivo('relatorio', [...separado, { op: 'mostrar', totais: false }]), null);
+    assert.match(await motivo('relatorio', [...separado, { op: 'mostrar', totais: false, subtotais: true }]), /o subtotal.*agrupe primeiro por direcao/);
+    assert.match(await motivo('relatorio', [...separado, { op: 'mostrar', totais: false }, { op: 'definir_indicador', indicador: 'Total' }]), /indicador é um número só/);
+
+    const lista = (coluna) => [...TITULOS, { op: 'definir_colunas', colunas: ['Parceiro', coluna] }];
+    assert.match(await motivo('relatorio', lista({ campo: 'Valor', total: 'soma' })), /tire o total da coluna/);
+    assert.equal(await motivo('relatorio', lista('Valor')), null, 'a lista sem total não soma nada');
+    assert.equal(await motivo('relatorio', [...TITULOS, { op: 'agrupar', grupos: ['Parceiro'] }, { op: 'definir_colunas', colunas: [{ nome: 'Quantas', conta: 'quantos' }] }]), null, 'contar não é somar');
+    assert.match(await motivo('relatorio', [{ op: 'definir_nome', nome: 'Estoque' }, { op: 'escolher_dados', fonte: 'estoque.movimentos' }, { op: 'definir_periodo', periodo: 'este mês' }, { op: 'agrupar', grupos: ['produto'] }, { op: 'definir_colunas', colunas: [{ nome: 'Total', conta: 'soma', campo: 'quantidade' }] }]), /o que entra com o que sai/);
+  });
+
+  test('a conta feita na hora segue a mesma regra: a IA não diz um número sem sentido', async () => {
+    const conta = [...TITULOS.slice(1), { op: 'agrupar', grupos: ['Parceiro'] }, SOMA];
+    const ia = antiga([usar('calcular_dados', { alteracoes: conta }), usar('calcular_dados', { alteracoes: [...conta, UM_LADO] }), final()]);
+    await perguntar('quanto deu este mês?');
+    assert.equal(ia.voltou(0).calculado, false);
+    assert.match(ia.voltou(0).problemas[0].mensagem, /o que se paga com o que se recebe/);
+    assert.equal(ia.voltou(1).calculado, true, JSON.stringify(ia.voltou(1)));
+  });
+
+  test('na automação, o lado entra no grupo', async () => {
+    const regra = (campos, se) => [{ op: 'definir_nome', nome: 'Muito' }, { op: 'no_horario', hora: 7 }, { op: 'olhar_dados', fonte: 'Contas a pagar e a receber', periodo: 'este mês' }, { op: 'agrupar', campos, contas: [{ nome: 'Total', conta: 'soma', campo: 'Valor' }] }, { op: 'definir_condicao', condicao: se }, { op: 'avisar', aviso: { titulo: 'Contas', texto: '{Total}', categoria: 'financeiro' } }];
+    const passou = { campo: 'Total', op: 'maior', valor: '1000' };
+    assert.match(await motivo('automacao', regra(['Moeda'], passou)), /ponha direcao também em campos de agrupar/);
+    assert.equal(await motivo('automacao', regra(['Moeda', 'Pagar ou receber'], { e: [UM_LADO.condicao, passou] })), null);
+  });
+
+  test('o relatório que já somava os dois lados, feito na tela, aceita outra mudança', async () => {
+    const documento = { ...CONSTRUTOR_RELATORIO.vazia(), nome: 'Feito na tela', fonte: 'financeiro.titulos', periodo: { tipo: 'mes_atual' }, grupos: [{ campo: 'parceiro' }], colunas: [{ id: 'total', nome: 'Total', conta: 'soma', campo: 'valor' }] };
+    const { definicao } = certo(await chamar('POST', '/studio/definicoes', x.token, { operation_id: `op-${randomUUID()}`, documento }), 201);
+    assert.equal(await motivo('relatorio', [{ op: 'definir_nome', nome: 'Outro nome' }], { id: definicao.id }), null);
+  });
+
+  test('a revisão pronta leva o plano e a leitura; a corretiva, e a que junta, não', async () => {
+    const comum = { titulo: 'Revisão de {bem}', operacao: 'manutencao.confirmar' };
+    const corpo = (tipo, mais = {}) => ({ bem_id: { campo: 'bem_id' }, tipo, descricao: { texto: 'Revisão de {bem}' }, data: { hoje: true }, ...mais });
+    const existe = { fontes: { 'patrimonio.preventivas': { nome: 'P', campos: ['plano_id', 'bem_id', 'bem', 'leitura'].map((id) => ({ id, nome: id, tipo: 'texto' })) }, outra: { nome: 'O', campos: [{ id: 'bem_id', nome: 'bem_id', tipo: 'texto' }] } }, fatos: {}, operacoes: { 'manutencao.confirmar': { nome: 'Manutenção' } }, indicadores: {} };
+    const feito = (c, { fonte = 'patrimonio.preventivas', partida = {}, mais = [] } = {}) => comOsCodigosDaPlataforma(partida, [{ op: 'olhar_dados', fonte }, ...mais, { op: 'propor', proposta: { ...comum, corpo: c } }], existe).at(-1).proposta.corpo;
+    assert.deepEqual([feito(corpo('PREVENTIVA')).plano_id, feito(corpo('PREVENTIVA')).leitura], [{ campo: 'plano_id' }, { campo: 'leitura' }]);
+    assert.deepEqual(feito(corpo('PREVENTIVA', { leitura: '10' })).leitura, '10', 'o que a IA escreveu fica');
+    assert.equal(feito(corpo('CORRETIVA', { plano_id: { campo: 'plano_id' } })).plano_id, undefined);
+    assert.equal(feito(corpo('PREVENTIVA'), { fonte: 'outra' }).plano_id, undefined);
+    assert.equal(feito(corpo('PREVENTIVA'), { mais: [{ op: 'agrupar', campos: ['bem'], contas: [] }] }).plano_id, undefined, 'no grupo não há um plano só');
   });
 });
 
