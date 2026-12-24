@@ -125,12 +125,12 @@ export const importacoesNoBanco = Object.freeze({
   /**
    * A vez de gravar: uma chamada por vez em cada cadastro da fazenda, senão duas planilhas iguais passariam juntas pela
    * conferência de repetição. A primeira vez é a confirmação da pessoa.
-   * @param {any} contexto @param {any} i @param {string} digest @returns {Promise<{ vez: any }|{ motivo: 'outra_gravando'|'ja_gravando'|'mudou' }>}
+   * @param {any} contexto @param {any} i @param {string} digest @param {boolean} [doCliente] o cadastro vale para todas as fazendas @returns {Promise<{ vez: any }|{ motivo: 'outra_gravando'|'ja_gravando'|'mudou' }>}
    */
-  pegarVez: (contexto, i, digest) => emGravacao(contexto, async ({ tx, acesso, anotar }) => {
-    await travarEscopo(tx, `importacao:${i.cliente_id}:${i.empresa_id}:${i.destino}`);
+  pegarVez: (contexto, i, digest, doCliente = false) => emGravacao(contexto, async ({ tx, acesso, anotar }) => {
+    await travarEscopo(tx, `importacao:${i.cliente_id}:${doCliente ? '*' : i.empresa_id}:${i.destino}`);
     const agora = new Date();
-    const outra = await tx.importacao.findFirst({ where: { cliente_id: i.cliente_id, empresa_id: i.empresa_id, destino: i.destino, gravando_ate: { gt: agora } }, select: { id: true } });
+    const outra = await tx.importacao.findFirst({ where: { cliente_id: i.cliente_id, ...(doCliente ? {} : { empresa_id: i.empresa_id }), destino: i.destino, gravando_ate: { gt: agora } }, select: { id: true } });
     if (outra) return { motivo: outra.id === i.id ? 'ja_gravando' : 'outra_gravando' };
     const primeira = (await tx.importacao.findUnique({ where: onde(i), select: { confirmado_em: true } }))?.confirmado_em === null;
     const { count } = await tx.importacao.updateMany({

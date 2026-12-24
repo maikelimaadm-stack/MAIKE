@@ -68,7 +68,7 @@ export const criarGravacao = (porta, importador) => {
       const todas = await base.banco.linhas(i, { situacoes: ['PRONTA'], limite: LIMITES.linhas });
       if ((await importador.reconferir(contexto, pessoa, empresaId, i, d, todas)).size) throw recusa('CADASTRO_MUDOU', 'uma lista usada por esta planilha (como categoria, unidade ou tipo) mudou depois da conferência; confira de novo', null, conflito);
     }
-    const r = await base.banco.pegarVez(contexto, i, simulacao);
+    const r = await base.banco.pegarVez(contexto, i, simulacao, d.do_cliente === true);
     if (!r.vez) { const [motivo, texto] = PORQUES[/** @type {keyof typeof PORQUES} */ (r.motivo)]; throw recusa(motivo, texto, null, conflito); }
 
     const feitas = { gravadas: 0, recusadas: 0, repetidas: 0 };

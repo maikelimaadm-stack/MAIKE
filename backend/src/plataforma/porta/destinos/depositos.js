@@ -9,6 +9,7 @@ export const DESTINO_DEPOSITOS = Object.freeze({
   nome: 'Depósitos',
   operacao: 'cadastros.local_estoque.criar',
   cadastro: 'local_estoque',
+  do_cliente: true,
   campos: [
     { id: 'nome', nome: 'Nome do depósito', tipo: 'texto', obrigatorio: true, maximo_de_letras: 255, sinonimos: ['Nome', 'Depósito', 'Local', 'Local de estoque', 'Almoxarifado', 'Armazém', 'Galpão', 'Warehouse', 'Name', 'Nombre', 'Depósito/Local'] },
     { id: 'capacidade', nome: 'Capacidade', tipo: 'codigo', maximo_de_letras: 255, sinonimos: ['Capacidade máxima', 'Tamanho'] },
