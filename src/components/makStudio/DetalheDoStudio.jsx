@@ -16,7 +16,7 @@ import { Botao, Nota } from "./PecasDoStudio";
 import useChatDaTela from "@/hooks/useChatDaTela";
 import { usePublishMobileShell } from "@/lib/mobileShellContext";
 import { temInicioProprio } from "@/domain/makStudio/aplicativoNoMenu";
-import { ROTULO_DA_SITUACAO, efeitosLigados, quemUsaOModulo } from "@/domain/makStudio/textosDoStudio";
+import { ROTULO_DA_SITUACAO, efeitosLigados, nomeDoEfeito, quemUsaOModulo } from "@/domain/makStudio/textosDoStudio";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { avisar, confirmar } from "@/lib/maikeConfirmar";
 import { notifySuccess } from "@/lib/maikeNotify";
@@ -89,18 +89,23 @@ export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMud
     if (para === "todos") {
       const efeitos = efeitosLigados(modulo).filter((x) => !mesa.efeitosLigados.includes(x.tipo));
       if (efeitos.length) {
-        const ver = await confirmar({
-          titulo: t("studio.aindaSimulada", "Ainda não dá para publicar para todos"), textoConfirmar: t("studio.verRegras", "Ver em Regras"),
-          descricao: t("studio.aindaSimuladaNota", "O que este módulo faz em outros módulos ainda é só simulado. Desligue em Regras, teste de novo e publique."),
+        // D-PROD-819: o que ainda é só simulado nunca fez nada; a tela desliga e publica o resto, em vez de mandar a pessoa a Regras e pedir outro teste.
+        const nomes = [...new Set(efeitos.map((x) => nomeDoEfeito(x.tipo)))].join(", ");
+        const sem = await confirmar({
+          titulo: t("studio.publicarSemPergunta", "Publicar sem {{nomes}}?", { nomes }), textoConfirmar: t("studio.publicarAssim", "Publicar assim"),
+          descricao: `${t("studio.publicarSemNota", "Ainda é só simulado, e fica desligado neste módulo. O resto passa a valer para todas as pessoas que têm acesso a ele.")} ${quemUsaOModulo()}`,
         });
-        if (ver) setAba("regras");
-        return;
+        if (!sem) return;
+        const impediu = await mesa.mudar("modulo", efeitos.map((x) => ({ op: "definir_integracao", item: { ...x, ativa: false } })));
+        const emTeste = impediu ? { ok: false, mensagem: impediu } : await mesa.publicar("teste");
+        if (!emTeste.ok) { await avisar(t("studio.naoPubliquei", "Não foi publicado"), emTeste.mensagem ?? ""); return; }
+      } else {
+        const ok = await confirmar({
+          titulo: t("studio.publicarPergunta", "Publicar {{nome}}?", { nome }), textoConfirmar: t("studio.publicar", "Publicar"),
+          descricao: `${t("studio.publicarNota", "A versão testada passa a valer para todas as pessoas que têm acesso a ele.")} ${quemUsaOModulo()}`,
+        });
+        if (!ok) return;
       }
-      const ok = await confirmar({
-        titulo: t("studio.publicarPergunta", "Publicar {{nome}}?", { nome }), textoConfirmar: t("studio.publicar", "Publicar"),
-        descricao: `${t("studio.publicarNota", "A versão testada passa a valer para todas as pessoas que têm acesso a ele.")} ${quemUsaOModulo()}`,
-      });
-      if (!ok) return;
     }
     const r = await mesa.publicar(para);
     if (!r.ok) { await avisar(para === "todos" ? t("studio.naoPubliquei", "Não foi publicado") : t("studio.naoFoiParaTeste", "Não foi para teste"), r.mensagem ?? ""); return; }

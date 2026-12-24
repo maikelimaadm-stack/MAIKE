@@ -23,8 +23,6 @@
   "acimaDe": "{{campo}} por encima de {{valor}}",
   "agruparPor": "Agrupar por",
   "agruparPorNota": "Vale en las tarjetas y en el celular. En la tabla, la lista queda sin grupos.",
-  "aindaSimulada": "Todavía no se puede publicar para todos",
-  "aindaSimuladaNota": "Lo que este módulo hace en otros módulos todavía es solo simulado. Desactívelo en Reglas, pruebe de nuevo y publique.",
   "ajuda": "Texto de ayuda",
   "algunsDiasAtras": "Hace algunos días",
   "alteradoEm": "Modificado el",
@@ -1035,5 +1033,8 @@
   "voltarLevaAoInicio": "Volver lleva al inicio de la aplicación.",
   "voltarNota": "El borrador de ahora se cambia por el de la versión {{numero}}. Lo publicado no cambia hasta que publique de nuevo.",
   "voltarPara": "¿Volver a la versión {{numero}}?",
-  "voltarParaEsta": "Volver a esta"
+  "voltarParaEsta": "Volver a esta",
+  "publicarAssim": "Publicar así",
+  "publicarSemNota": "Todavía es solo simulado y queda desactivado en este módulo. El resto pasa a valer para todas las personas que tienen acceso a él.",
+  "publicarSemPergunta": "¿Publicar sin {{nomes}}?"
 }

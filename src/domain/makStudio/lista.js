@@ -6,7 +6,7 @@ import { t } from '@/lib/i18n';
 import { LIMITES } from '../../../compartilhado/makStudio/constantes.js';
 import { campoDe, campoIndexado, camposVivos } from '../../../compartilhado/makStudio/definicao.js';
 import { listaDoModulo, serveDeColuna } from '../../../compartilhado/makStudio/tela.js';
-import { casasDoCampo, tipoDe } from '../../../compartilhado/makStudio/tipos.js';
+import { NAO_SE_SOMAM, casasDoCampo, tipoDe } from '../../../compartilhado/makStudio/tipos.js';
 
 /** @typedef {Record<string, any>} Campo @typedef {Record<string, any>} Definicao @typedef {{ campo: string, direcao: 'asc'|'desc' }} Ordem */
 const base = (/** @type {Campo} */ c) => String(tipoDe(c.tipo)?.base);
@@ -27,10 +27,8 @@ export const camposParaONome = (def) => camposVivos(def).filter((c) => !c.grupo_
 const listagemDe = (def) => def.telas?.listagem ?? {};
 /** @param {Definicao} def */
 export const camposParaFiltrar = (def) => camposVivos(def).filter(temIndice);
-/** Somar uma leitura ou um percentual não diz nada. */
-const SEM_SOMA = ['percentual', 'horimetro', 'quilometragem'];
 /** @param {Definicao} def */
-export const camposParaSomar = (def) => camposVivos(def).filter((c) => base(c) === 'numero' && (!SEM_SOMA.includes(c.tipo) || (listagemDe(def).totais ?? []).includes(c.id)));
+export const camposParaSomar = (def) => camposVivos(def).filter((c) => base(c) === 'numero' && (!NAO_SE_SOMAM.includes(c.tipo) || (listagemDe(def).totais ?? []).includes(c.id)));
 /** @param {Definicao} def */
 export const camposParaAgrupar = (def) => camposVivos(def).filter((c) => listagemDe(def).agrupar === c.id || (['opcao', 'logico', 'vinculo', 'data'].includes(base(c)) && c.multiplo !== true));
 
