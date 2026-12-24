@@ -13,6 +13,14 @@ import { sqlDaCopia } from './lixeiraCopia.js';
 import { levarJunto } from './lixeiraJunto.js';
 import { DIAS_NA_LIXEIRA, DIA_MS, tipoDaLixeira } from './lixeiraTipos.js';
 
+/** As tabelas do tipo que este banco já tem: a `recente` sobe no código antes da migração dela. @param {import('@prisma/client').Prisma.TransactionClient} tx @param {readonly import('./lixeiraTipos.js').TabelaDoTipo[]} tabelas */
+const asQueExistem = async (tx, tabelas) => {
+  const recentes = tabelas.filter((t) => t.recente).map((t) => t.tabela);
+  if (!recentes.length) return tabelas;
+  const faltam = (/** @type {Array<{ nome: string }>} */ (await tx.$queryRaw`SELECT t.nome FROM unnest(${recentes}::text[]) AS t(nome) WHERE to_regclass(format('public.%I', t.nome)) IS NULL`)).map((l) => l.nome);
+  return tabelas.filter((t) => !faltam.includes(t.tabela));
+};
+
 /**
  * Guarda na lixeira o registro que ESTA transação vai excluir. Chamar antes de apagar as linhas.
  *
@@ -29,7 +37,7 @@ export const guardarNaLixeira = async (contexto, tx, { entidade, id, nome = null
   const tipo = tipoDaLixeira(entidade);
   if (!tipo) throw new Error(`entidade fora da lixeira: ${entidade}`);
   const raiz = tipo.tabelas?.[0]?.tabela ?? null;
-  let copia = raiz ? sqlDaCopia(tipo.tabelas ?? [], auth.clienteId, id) : Prisma.sql`${dados ? JSON.stringify(dados) : null}::jsonb`;
+  let copia = raiz ? sqlDaCopia(await asQueExistem(tx, tipo.tabelas ?? []), auth.clienteId, id) : Prisma.sql`${dados ? JSON.stringify(dados) : null}::jsonb`;
   for (const [chave, texto] of Object.entries(copias)) copia = Prisma.sql`COALESCE(${copia}, '{}'::jsonb) || jsonb_build_object(${chave}::text, ${texto}::jsonb)`;
   const doRegistro = (/** @type {string} */ coluna) => (raiz ? Prisma.sql`NULLIF(btrim(c.d->${raiz}::text->0->>${coluna}::text), '')` : Prisma.sql`NULL::text`);
   const nomes = [Prisma.sql`NULLIF(btrim(${nome}::text), '')`, ...(tipo.nome ?? []).map(doRegistro), Prisma.sql`${tipo.rotulo}::text`];

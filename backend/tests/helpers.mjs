@@ -67,7 +67,9 @@ const ORDEM_DE_LIMPEZA = [
   'documentoAssistente',
   'tarefaAssistente',
   // D-PROD-741: o registro do módulo criado leva junto índice, efeitos e fotos (CASCADE) e aponta para a definição (RESTRICT).
+  // D-PROD-817: os comentários saem com o registro (CASCADE); a visão guardada aponta para a definição (RESTRICT).
   'registroStudio',
+  'visaoStudio',
   // D-PROD-740: a versão publicada aponta para a definição (RESTRICT); as duas apontam para o Cliente.
   'definicaoVersao',
   'definicao',

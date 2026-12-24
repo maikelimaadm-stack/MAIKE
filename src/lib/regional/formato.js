@@ -224,3 +224,13 @@ export const dataHoraNaTela = (d, opcoes) => d.toLocaleString(atual.locale, { ..
  * @param {Date} d @param {Intl.DateTimeFormatOptions} opcoes
  */
 export const dataPorExtenso = (d, opcoes) => d.toLocaleDateString(lerPreferenciasRegionais().idioma, opcoes);
+
+/** Minutos do fuso em relação ao UTC num instante; sem fuso, os do aparelho. @param {string|undefined} fuso @param {Date} quando */
+export const minutosDoUtc = (fuso, quando) => {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', { timeZone: fuso, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', numberingSystem: 'latn' })
+      .formatToParts(quando)
+      .map((x) => [x.type, Number(x.value)]),
+  );
+  return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - quando.getTime()) / 60000);
+};

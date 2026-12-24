@@ -19,12 +19,12 @@ const procuraveis = (e, f) => doEscopo(e, f).filter((r) => !f.sem_busca_em?.incl
 const noRecorte = (e, f) => new Set(f.nenhum ? [] : doEscopo(e, f).filter((r) => (f.mexido_desde === null || r.alterado_em >= f.mexido_desde || f.pendentes.includes(r.situacao)) && (f.criado_por === null || r.criado_por === f.criado_por))
   .sort((a, b) => (a.alterado_em < b.alterado_em ? 1 : -1)).slice(0, f.maximo).map((r) => r.id));
 
-/** @param {{ cadastros?: Record<string, Record<string, any>>, pessoas?: string[] }} [o] `cadastros`: alvo → id → cadastro; `pessoas`: ids que existem (sem a lista, qualquer um) */
-export const criarArmazemEmMemoria = ({ cadastros = {}, pessoas } = {}) => {
+/** @param {{ cadastros?: Record<string, Record<string, any>>, pessoas?: string[], acessos?: import('./porta.js').Acesso[], semTabelas?: boolean }} [o] `cadastros`: alvo → id → cadastro; `pessoas`: ids que existem (sem a lista, qualquer um); `acessos`: o de cada pessoa da conta; `semTabelas`: como um banco sem os comentários e as visões */
+export const criarArmazemEmMemoria = ({ cadastros = {}, pessoas, acessos = [], semTabelas = false } = {}) => {
   /** @type {Map<string, any>} */
   const clientes = new Map();
   let vez = Promise.resolve();
-  const novo = () => ({ definicoes: {}, versoes: [], registros: {}, efeitos: [], arquivos: {}, numeros: {}, operacoes: {}, trilha: [] });
+  const novo = () => ({ definicoes: {}, versoes: [], registros: {}, efeitos: [], arquivos: {}, numeros: {}, operacoes: {}, trilha: [], comentarios: [], visoes: {}, avisos: [] });
 
   /** @param {any} e @param {import('./porta.js').Acesso} acesso @returns {import('./porta.js').Armazem} */
   const armazem = (e, { usuario }) => ({
@@ -48,6 +48,7 @@ export const criarArmazemEmMemoria = ({ cadastros = {}, pessoas } = {}) => {
       return { itens: copia(todos.slice(0, limite)), completo: todos.length <= limite };
     },
     lerRegistro: async (id) => copia(e.registros[id] ?? null),
+    lerRegistros: async (ids) => copia(ids.map((id) => e.registros[id]).filter(Boolean)),
     criarRegistro: async (r) => { e.registros[r.id] = copia(r); },
     alterarRegistro: async (id, versao, dados) => { if (e.registros[id]?.versao !== versao) return false; Object.assign(e.registros[id], copia(dados)); return true; },
     listarRegistros: async (f) => {
@@ -80,6 +81,25 @@ export const criarArmazemEmMemoria = ({ cadastros = {}, pessoas } = {}) => {
     donoDoArquivo: async (id) => e.arquivos[id]?.registro_id ?? null,
     lerArquivo: async (id) => copia(e.arquivos[id] ?? null),
     criarArquivo: async (f) => { e.arquivos[f.id] = copia(f); },
+    acessosDaConta: async () => acessos,
+    nomesDasPessoas: async (ids) => Object.fromEntries([...acessos.map((x) => x.usuario), usuario].filter((u) => ids.includes(u.id)).map((u) => [u.id, u.rotulo])),
+    temComentarios: async () => !semTabelas,
+    comentariosDoRegistro: async (id, { cursor, limite }) => {
+      const todos = e.comentarios.filter((/** @type {any} */ c) => c.registro_id === id).reverse();
+      const inicio = cursor ? todos.findIndex((/** @type {any} */ c) => c.id === cursor) + 1 : 0;
+      const linhas = todos.slice(inicio, inicio + limite);
+      return { linhas: copia(linhas), proximo: inicio + limite < todos.length ? linhas[linhas.length - 1].id : null };
+    },
+    lerComentario: async (id) => copia(e.comentarios.find((/** @type {any} */ c) => c.id === id) ?? null),
+    criarComentario: async (c) => { e.comentarios.push(copia(c)); },
+    apagarComentario: async (id, em) => { const c = e.comentarios.find((/** @type {any} */ x) => x.id === id); if (c) Object.assign(c, { apagado_em: em, texto: '', marcados: [] }); },
+    avisarMarcados: async (o) => { e.avisos.push(copia(o)); },
+    temVisoes: async () => !semTabelas,
+    visoesDoModulo: async (f) => copia(Object.values(e.visoes).filter((v) => v.definicao_id === f.definicao_id && v.empresa_id === f.empresa_id && v.ambiente === f.ambiente && (v.de_todos || v.dono_id === f.pessoa))),
+    lerVisao: async (id) => copia(e.visoes[id] ?? null),
+    criarVisao: async (v) => { e.visoes[v.id] = copia(v); },
+    alterarVisao: async (id, versao, dados) => { if (e.visoes[id]?.versao !== versao) return false; Object.assign(e.visoes[id], copia(dados)); return true; },
+    apagarVisao: async (id) => { delete e.visoes[id]; },
     umaVezSo: async (tipo, operationId, conteudo, fazer) => {
       const marca = textoEstavel(conteudo);
       const chave = `${tipo}:${operationId}`;

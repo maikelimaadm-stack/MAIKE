@@ -14,11 +14,44 @@ import { RecusaDoStudio } from './porta.js';
 /** Os códigos de um vínculo, de uma escolha ou de várias. @param {any} v @returns {string[]} */
 const idsDe = (v) => (vazio(v) ? [] : (Array.isArray(v) ? v : [v]).map((/** @type {any} */ x) => x?.id));
 
-/** O documento que vale agora num módulo citado por outro. @param {Armazem} a @param {string} id @param {string} ambiente */
+/** O documento que vale agora num módulo citado por outro. @param {Pick<Armazem, 'lerDefinicao'|'lerVersoes'>} a @param {string} id @param {string} ambiente */
 export const emVigor = async (a, id, ambiente) => {
   const d = await a.lerDefinicao(id);
   const numero = ambiente === 'teste' ? d?.versao_teste : d?.versao_real;
   return numero ? (await a.lerVersoes([{ definicao_id: id, numero }]))[0]?.documento ?? null : null;
+};
+
+/** Quantos registros se buscam de uma vez. */
+const POR_VEZ = 5000;
+/**
+ * Os mesmos valores, com o nome de hoje nos registros citados de outro módulo. O nome fica guardado como era no dia; se um campo que
+ * entrava nele virou restrito, sairia para quem não pode vê-lo. Só relê do módulo que tem campo restrito (D-PROD-817).
+ * @template {Record<string, any>|null|undefined} V
+ * @param {Pick<Armazem, 'lerDefinicao'|'lerVersoes'|'lerRegistros'>} a @param {any} def @param {string} ambiente @param {V[]} todos @returns {Promise<V[]>}
+ */
+export const comNomesDeHoje = async (a, def, ambiente, todos) => {
+  const doModulo = (/** @type {any} */ c) => c.tipo === 'vinculo' && String(c.alvo).startsWith('modulo:');
+  /** @type {any[]} */ const campos = (def.campos ?? []).filter((/** @type {any} */ c) => doModulo(c) || (c.tipo === 'subtabela' && (c.campos ?? []).some(doModulo)));
+  /** @type {Map<string, any>} */ const docs = new Map();
+  for (const alvo of new Set(campos.flatMap((c) => (doModulo(c) ? [c] : c.campos.filter(doModulo))).map((c) => String(c.alvo).slice(7)))) {
+    const doc = todos.length ? await emVigor(a, alvo, ambiente) : null;
+    if (doc?.campos?.some((/** @type {any} */ c) => c.grupo_acesso)) docs.set(alvo, doc);
+  }
+  if (!docs.size) return todos;
+  /** @param {(alvo: string, v: any) => any} fazer @param {any} c @param {any} v */
+  const noCampo = (fazer, c, v) => {
+    if (doModulo(c)) return docs.has(String(c.alvo).slice(7)) && !vazio(v) ? (Array.isArray(v) ? v.map((x) => fazer(String(c.alvo).slice(7), x)) : fazer(String(c.alvo).slice(7), v)) : v;
+    return c.tipo === 'subtabela' && Array.isArray(v) ? v.map((l) => ({ ...l, valores: { ...l?.valores, ...Object.fromEntries(c.campos.filter((/** @type {any} */ f) => doModulo(f) && l?.valores?.[f.id] !== undefined).map((/** @type {any} */ f) => [f.id, noCampo(fazer, f, l.valores[f.id])])) } })) : v;
+  };
+  const percorrer = (/** @type {(alvo: string, v: any) => any} */ fazer) => todos.map((v) => (v ? { ...v, ...Object.fromEntries(campos.filter((c) => v[c.id] !== undefined).map((c) => [c.id, noCampo(fazer, c, v[c.id])])) } : v));
+  /** @type {Set<string>} */ const ids = new Set();
+  percorrer((_, v) => { if (typeof v?.id === 'string') ids.add(v.id); return v; });
+  /** @type {Map<string, string>} */ const nomes = new Map();
+  const lista = [...ids];
+  for (let i = 0; i < lista.length; i += POR_VEZ) {
+    for (const r of await a.lerRegistros(lista.slice(i, i + POR_VEZ))) if (docs.has(r.definicao_id)) nomes.set(`${r.definicao_id}:${r.id}`, tituloDoRegistro(docs.get(r.definicao_id), r.valores, r.numero));
+  }
+  return percorrer((alvo, v) => { const rotulo = nomes.get(`${alvo}:${v?.id}`); return rotulo === undefined ? v : { ...v, rotulo }; });
 };
 
 /**

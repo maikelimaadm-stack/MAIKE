@@ -19,6 +19,11 @@
  *  GET   /studio/registros/:id              o registro e os pedidos de integração (simulados)
  *  GET   /studio/registros/:id/historico    o que aconteceu com o registro, só com os campos que a pessoa vê
  *  GET   /studio/registros/:id/arquivos/:arquivo_id   uma foto
+ *  GET|POST /studio/registros/:id/comentarios             os comentários do registro, e escrever um (D-PROD-817)
+ *  DELETE /studio/comentarios/:id           apaga o próprio comentário
+ *  GET   /studio/pessoas                    quem usa o módulo, para marcar
+ *  GET|POST /studio/visoes                  a lista como cada um a deixou, com um nome: as minhas e as de todos (D-PROD-817)
+ *  PATCH|DELETE /studio/visoes/:id          renomear, atualizar ou apagar
  *  GET   /studio/opcoes                     o que se pode escolher num campo de cadastro
  *  GET   /studio/fontes                     os módulos como fonte de dados para relatório e automação, por pessoa
  *  GET   /studio/aparelho/…/registros[/mudancas]      a lista que o celular guarda, pelo que mudou; e `…/mudancas/conferir`
@@ -31,7 +36,7 @@
  * atropelo). Nasce desligado: quem não está na lista do servidor recebe a recusa antes de qualquer leitura.
  */
 import { AMBIENTES, LIMITES, ORDENS_DO_REGISTRO, PERMISSAO_DA_ACAO, SITUACOES_DO_REGISTRO } from '../../../../compartilhado/makStudio/index.js';
-import { RecusaDoStudio, criarServicoDeDefinicoes, criarServicoDeRegistros } from '../../../../compartilhado/makStudio/servico/index.js';
+import { RecusaDoStudio, criarServicoDeComentarios, criarServicoDeDefinicoes, criarServicoDeRegistros, criarServicoDeVisoes } from '../../../../compartilhado/makStudio/servico/index.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
 const NUMERO = { type: 'integer', minimum: 1, maximum: 2147483647 };
@@ -52,6 +57,10 @@ const UUID = { type: 'string', pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[1-9a-f][0-9a-
 const INSTANTE = { type: 'string', minLength: 10, maxLength: 40, pattern: '^\\d{4}-\\d{2}-\\d{2}T[0-9:.]+(Z|[+-]\\d{2}:\\d{2})$' };
 const AMBIENTE = { type: 'string', enum: [...AMBIENTES] };
 const ONDE = { modulo_id: ID, empresa_id: ID, ambiente: { ...AMBIENTE, default: 'real' } };
+/** Quem grava num módulo sem mexer no registro: comentário e visão guardada. */
+const GRAVA_NO_MODULO = ['operation_id', 'modulo_id', 'empresa_id', 'ambiente'];
+const NO_MODULO = { ...GRAVA, modulo_id: ID, ambiente: AMBIENTE };
+const NOME_DA_VISAO = { type: 'string', minLength: 1, maxLength: 200 };
 const PAGINA = { limite: { type: 'integer', minimum: 1, maximum: LIMITES.registrosPorPagina, default: 50 }, cursor: { type: 'string', minLength: 1, maxLength: 600, pattern: '^[A-Za-z0-9_-]+$' } };
 const COMANDO = objeto(['operation_id', 'acao', 'modulo_id', 'versao_definicao', 'empresa_id', 'ambiente', 'registro_id'], {
   ...GRAVA, modulo_id: ID, ambiente: AMBIENTE, acao: { type: 'string', enum: Object.keys(PERMISSAO_DA_ACAO) }, versao_definicao: NUMERO, registro_id: UUID, versao_registro: NUMERO,
@@ -67,6 +76,8 @@ const CORPO_DO_COMANDO = 4 * 1024 * 1024;
 export const registrarRotasDoStudio = async (app, porta) => {
   const definicoes = criarServicoDeDefinicoes(porta.sistema);
   const registros = criarServicoDeRegistros(porta.sistema);
+  const comentarios = criarServicoDeComentarios(porta.sistema);
+  const visoes = criarServicoDeVisoes(porta.sistema);
   /** @param {any} [guarda] */
   const de = (guarda) => ({ onRequest: [app.autenticar], preHandler: [porta.exigirLigado, ...(guarda ? [guarda] : [])] });
   const [ver, configurar, publicar] = [porta.guardas.ver, porta.guardas.configurar, porta.guardas.publicar].map(de);
@@ -125,6 +136,22 @@ export const registrarRotasDoStudio = async (app, porta) => {
   }));
   app.get('/studio/registros/:id', { ...de(), schema: { params: COM_ID, querystring: objeto(['modulo_id', 'empresa_id'], ONDE) } }, responder((r) => registros.ler(r.contexto, { ...r.query, registro_id: r.params.id })));
   app.get('/studio/registros/:id/historico', { ...de(), schema: { params: COM_ID, querystring: objeto(['modulo_id', 'empresa_id'], { ...ONDE, ...PAGINA, limite: { type: 'integer', minimum: 1, maximum: 100, default: 30 } }) } }, responder((r) => registros.historico(r.contexto, { ...r.query, registro_id: r.params.id })));
+  app.get('/studio/registros/:id/comentarios', { ...de(), schema: { params: COM_ID, querystring: objeto(['modulo_id', 'empresa_id'], { ...ONDE, ...PAGINA, limite: { type: 'integer', minimum: 1, maximum: 100, default: 30 } }) } }, responder((r) => comentarios.listar(r.contexto, { ...r.query, registro_id: r.params.id })));
+  app.post('/studio/registros/:id/comentarios', { ...de(), schema: { params: COM_ID, body: objeto([...GRAVA_NO_MODULO, 'texto'], { ...NO_MODULO, texto: { type: 'string', maxLength: LIMITES.letrasDoComentario * 2 }, marcados: { type: 'array', maxItems: 100, items: ID } }) } }, responder(async (r, reply) => {
+    const feito = await comentarios.comentar(r.contexto, { ...r.body, registro_id: r.params.id });
+    return reply.code(feito.repetido ? 200 : 201).send(feito);
+  }));
+  app.delete('/studio/comentarios/:id', { ...de(), schema: { params: COM_ID, body: objeto([...GRAVA_NO_MODULO, 'registro_id'], { ...NO_MODULO, registro_id: UUID }) } }, responder((r) => comentarios.apagar(r.contexto, { ...r.body, comentario_id: r.params.id })));
+  app.get('/studio/pessoas', { ...de(), schema: { querystring: objeto(['modulo_id', 'empresa_id'], ONDE) } }, responder(async (r) => ({ pessoas: await comentarios.pessoas(r.contexto, r.query) })));
+
+  app.get('/studio/visoes', { ...de(), schema: { querystring: objeto(['modulo_id', 'empresa_id'], ONDE) } }, responder((r) => visoes.listar(r.contexto, r.query)));
+  app.post('/studio/visoes', { ...de(), schema: { body: objeto([...GRAVA_NO_MODULO, 'nome', 'dados'], { ...NO_MODULO, nome: NOME_DA_VISAO, de_todos: { type: 'boolean' }, dados: DOCUMENTO }) } }, responder(async (r, reply) => {
+    const feito = await visoes.criar(r.contexto, r.body);
+    return reply.code(feito.repetido ? 200 : 201).send(feito);
+  }));
+  app.patch('/studio/visoes/:id', { ...de(), schema: { params: COM_ID, body: objeto([...GRAVA_NO_MODULO, 'versao'], { ...NO_MODULO, versao: NUMERO, nome: NOME_DA_VISAO, dados: DOCUMENTO }) } }, responder((r) => visoes.alterar(r.contexto, { ...r.body, visao_id: r.params.id })));
+  app.delete('/studio/visoes/:id', { ...de(), schema: { params: COM_ID, body: objeto([...GRAVA_NO_MODULO, 'versao'], { ...NO_MODULO, versao: NUMERO }) } }, responder((r) => visoes.apagar(r.contexto, { ...r.body, visao_id: r.params.id })));
+
   app.get('/studio/registros/:id/arquivos/:arquivo_id', { ...de(), schema: { params: objeto(['id', 'arquivo_id'], { id: ID, arquivo_id: ID }), querystring: objeto(['modulo_id', 'empresa_id'], ONDE) } }, responder((r) => registros.arquivo(r.contexto, { ...r.query, registro_id: r.params.id, arquivo_id: r.params.arquivo_id })));
   app.get('/studio/opcoes', {
     ...de(), schema: { querystring: objeto(['modulo_id', 'empresa_id', 'campo_id'], { ...ONDE, campo_id: { type: 'string', maxLength: 100, pattern: '^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)?$' }, busca: { type: 'string', maxLength: 100 } }) },

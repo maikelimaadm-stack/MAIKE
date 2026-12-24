@@ -6,6 +6,7 @@
  */
 import { AppError } from '../../shared/errors/AppError.js';
 import { construirAuthContext, exigirAuthContext } from '../../shared/auth/authContext.js';
+import { ehAdminTenantAtivo } from '../../shared/auth/exigirAdminTenant.js';
 import { TELAS, acaoNaoPermitida, acessoTotal, carregarAutorizacao, telaPermite } from '../../shared/auth/autorizacaoTela.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { CATALOGO, operacaoPermitida } from '../../catalogoSistema/catalogoSistema.js';
@@ -113,6 +114,21 @@ export const lerAcesso = async (contexto, tx) => {
     /** @param {string} empresaId @param {string|Date} [instante] */
     hoje: (empresaId, instante) => diaDaEmpresa(daEmpresa(empresaId), instante),
     fuso: (/** @type {string} */ empresaId) => normalizarFusoIana(daEmpresa(empresaId).fuso_horario) || null,
+  });
+};
+/**
+ * O acesso de cada pessoa que ainda usa a conta, em duas consultas: a mesma regra de `carregarAutorizacao`, sem reler uma por uma.
+ * As fazendas e o dia são os do cliente, iguais para todas. @param {any} tx @param {AcessoDaPorta} acesso @returns {Promise<AcessoDaPorta[]>}
+ */
+export const acessosDaConta = async (tx, acesso) => {
+  const onde = { cliente_id: acesso.clienteId };
+  const usuarios = await tx.usuario.findMany({ where: { ...onde, ativo: true, excluido_em: null }, select: { id: true, nome: true, login: true, ativo: true, papel_tenant: true }, orderBy: [{ nome: 'asc' }, { id: 'asc' }] });
+  const linhas = await tx.permissao.findMany({ where: onde, orderBy: { id: 'asc' } });
+  const semCaixa = (/** @type {unknown} */ v) => String(v ?? '').trim().toLowerCase();
+  return usuarios.map((/** @type {any} */ u) => {
+    const adminReal = ehAdminTenantAtivo(u);
+    const registro = adminReal ? null : linhas.find((/** @type {any} */ l) => l.user_email === u.login) ?? linhas.find((/** @type {any} */ l) => String(l.user_email).toLowerCase() === semCaixa(u.login)) ?? null;
+    return Object.freeze({ ...acesso, ...montar(acesso.clienteId, u.id, { usuarioId: u.id, ativo: true, adminReal, registro }), usuario: Object.freeze({ id: u.id, rotulo: u.nome }) });
   });
 };
 /** @typedef {Awaited<ReturnType<typeof lerPessoa>>} PessoaDaPorta @typedef {Awaited<ReturnType<typeof lerAcesso>>} AcessoDaPorta */

@@ -90,7 +90,7 @@ const exemplo = (schema) => {
     return Object.fromEntries(nomes.map((n) => [n, exemplo(props[n])]));
   }
   if (schema.format === 'date' || /4\}-/.test(schema.pattern ?? '')) return '2027-06-10';
-  const candidatos = ['VARREDURA', '1', '1.5', 'varredura-0001', '#112233', '12:00'];
+  const candidatos = ['VARREDURA', '1', '1.5', 'varredura-0001', '#112233', '12:00', '00000000-0000-4000-8000-000000000000'];
   return candidatos.find((c) => !schema.pattern || new RegExp(schema.pattern, 'u').test(c)) ?? 'VARREDURA';
 };
 
@@ -137,7 +137,10 @@ const montarClienteCheio = async () => {
   await criar('/estoque/ajustes', { operation_id: opId(), itens: [{ produto_id: e.sal.id, local_estoque_id: s.local.id, unidade: 'KG', quantidade_contada: '90' }] });
   const { definicao } = await criar('/studio/definicoes', { operation_id: opId(), tipo: 'modulo', nome: 'MODULO ALHEIO', alteracoes: [{ op: 'adicionar_campo', campo: { tipo: 'texto_curto', rotulo: 'CAMPO ALHEIO' } }] });
   for (const [versao, para] of [[1, 'teste'], [2, 'todos']]) await A.ok(A.req('POST', `/studio/definicoes/${definicao.id}/publicar`, s.token, { operation_id: opId(), versao, para }));
-  await criar('/studio/registros', { operation_id: opId(), acao: 'criar', modulo_id: definicao.id, versao_definicao: 1, ambiente: 'real', registro_id: randomUUID(), valores: { c_campo_alheio: 'VALOR ALHEIO' } });
+  const [registro_id, noModulo] = [randomUUID(), { modulo_id: definicao.id, ambiente: 'real' }];
+  await criar('/studio/registros', { operation_id: opId(), acao: 'criar', ...noModulo, versao_definicao: 1, registro_id, valores: { c_campo_alheio: 'VALOR ALHEIO' } });
+  await criar(`/studio/registros/${registro_id}/comentarios`, { operation_id: opId(), ...noModulo, texto: 'COMENTARIO ALHEIO' });
+  await criar('/studio/visoes', { operation_id: opId(), ...noModulo, nome: 'VISAO ALHEIA', de_todos: true, dados: {} });
   return s;
 };
 
@@ -189,7 +192,7 @@ describe('D-PROD-704 — o id de outro cliente não abre nada', () => {
       const chamadas = amostra.flatMap(({ tabela, modelo, id }) => {
         const url = comId(r.url, id, modelo);
         return (r.metodo === 'GET' || r.metodo === 'DELETE'
-          ? [{ url }, { url: `${url}?empresa_id=${eu.e1.id}` }, ...(r.consulta?.required?.includes('modulo_id') ? [{ url: `${url}?${new URLSearchParams({ ...exemplo(r.consulta), empresa_id: eu.e1.id, modulo_id: id })}` }] : [])]
+          ? [{ url }, { url: `${url}?empresa_id=${eu.e1.id}` }, ...(r.consulta?.required?.includes('modulo_id') ? [{ url: `${url}?${new URLSearchParams({ ...exemplo(r.consulta), empresa_id: eu.e1.id, modulo_id: id })}` }] : []), ...(r.metodo === 'DELETE' && r.corpo?.required ? [{ url, payload: { ...exemplo(r.corpo), empresa_id: eu.e1.id } }] : [])]
           : [{ url, payload: { empresa_id: eu.e1.id, versao: 1, operation_id: `op-${randomUUID()}`, motivo: 'varredura' } }, { url, payload: { ...exemplo(r.corpo), ...(r.corpo?.properties?.empresa_id ? { empresa_id: eu.e1.id } : {}) } }]
         ).map((t) => () => chamar(r, tabela, id, t));
       });
