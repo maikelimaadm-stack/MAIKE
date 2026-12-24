@@ -10,7 +10,7 @@ import { ehNumerico } from '../../../compartilhado/plataforma/index.js';
 import { datasDoPeriodo } from '../../../compartilhado/plataforma/leitura.js';
 import { conferirRelatorio, relatorioVazio } from '../../../compartilhado/plataforma/relatorios/index.js';
 import { LIMITES_DO_GRAFICO } from '../../../compartilhado/plataforma/relatorios/grafico.js';
-import { SO_DEPOIS, numerosDoComeco, paraVer } from './editor';
+import { ficaParaDepois, numerosDoComeco, paraVer } from './editor';
 import { campoSeSoma } from './somas';
 
 /** @typedef {import('../../../compartilhado/plataforma/automacoes/definicao.js').OQueExiste} OQueExiste @typedef {import('../../../compartilhado/plataforma/automacoes/definicao.js').CampoVisto} CampoVisto @typedef {import('./lista').LinhaDoRelatorio} LinhaDoRelatorio */
@@ -23,7 +23,7 @@ const CARTOES = 4;
 const BARRAS = 10;
 const TITULO = 60;
 /** Nas listas do sistema, os textos que juntam vários registros: um nome próprio daria uma barra para cada linha. */
-const JUNTAM = Object.freeze(['categoria', 'pasto', 'lote', 'setor', 'tipo', 'uso', 'marca', 'cidade', 'atividade', 'responsavel', 'forrageira', 'capim']);
+const JUNTAM = Object.freeze(['categoria', 'pasto', 'lote', 'setor', 'tipo', 'uso', 'marca', 'cidade', 'atividade', 'responsavel', 'forrageira', 'capim', 'natureza', 'centro_custo', 'item']);
 const curto = (/** @type {string} */ s) => (s.length > TITULO ? `${s.slice(0, TITULO - 1).trimEnd()}…` : s);
 
 /** A data por onde o painel conta: a da lista ou, sem ela, quando o registro foi criado. @param {any} f */
@@ -31,10 +31,10 @@ const dataDo = (f) => { const datas = datasDoPeriodo(f); return f.data ?? (datas
 /** @param {any} f @param {any} periodo */
 const noPeriodo = (f, periodo) => { const campo = dataDo(f); return campo ? comData(f, campo === f.data ? periodo : { ...periodo, campo }) : null; };
 /** Os números que dizem alguma coisa somados, sem o que muda de unidade em cada linha. @param {any} f @returns {CampoVisto[]} */
-const numerosDo = (f) => numerosDoComeco(paraVer(f.campos).filter((c) => ehNumerico(c.tipo) && campoSeSoma(c) && !SO_DEPOIS.includes(c.id) && (!c.unidade_de || c.grandeza === 'dinheiro')));
+const numerosDo = (f) => numerosDoComeco(paraVer(f.campos).filter((c) => ehNumerico(c.tipo) && campoSeSoma(c) && !ficaParaDepois(f, c) && (!c.unidade_de || c.grandeza === 'dinheiro')));
 /** Por que campos separar: as escolhas primeiro, depois os nomes. O que vem de outro registro e o texto livre ficam de fora. @param {any} f @returns {CampoVisto[]} */
 const separadores = (f) => {
-  const campos = paraVer(f.campos).filter((c) => !c.ligado && !SO_DEPOIS.includes(c.id));
+  const campos = paraVer(f.campos).filter((c) => !c.ligado && !ficaParaDepois(f, c));
   const nomes = new Set(f.campos.filter((/** @type {any} */ c) => c.interno || c.cadastro).map((/** @type {any} */ c) => c.id));
   const situacao = campos.filter((c) => c.id === 'situacao');
   const vinculos = campos.filter((c) => c.tipo === 'texto' && (nomes.has(c.id.replace(/_nome$/, '')) || nomes.has(`${c.id}_id`) || JUNTAM.includes(c.id)));

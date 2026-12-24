@@ -11,6 +11,8 @@ import { ehObjeto } from '../../../../../compartilhado/makStudio/index.js';
 export const LADOS = Object.freeze(/** @type {Record<string, { campo: string, junta: string }>} */ ({
   'financeiro.titulos': { campo: 'direcao', junta: 'o que se paga com o que se recebe' },
   'financeiro.baixas': { campo: 'direcao', junta: 'o que se paga com o que se recebe' },
+  'financeiro.itens': { campo: 'direcao', junta: 'o que se compra com o que se vende' },
+  'financeiro.por_natureza': { campo: 'direcao', junta: 'o que se paga com o que se recebe' },
   'estoque.movimentos': { campo: 'tipo', junta: 'o que entra com o que sai' },
   'rebanho.movimentos': { campo: 'tipo', junta: 'o que entra com o que sai' },
   'rebanho.acontecimentos': { campo: 'tipo', junta: 'nascimento, morte e os outros acontecimentos' },

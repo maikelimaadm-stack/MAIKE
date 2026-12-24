@@ -1,6 +1,8 @@
 /** Fontes do rebanho, dos pastos, das tarefas e das atividades. */
 import { TIPOS_DE_ENTRADA } from '../../../modules/lotes/compraDaEntrada.js';
 import { ESCORES, ESTRUTURAS, MOTIVOS_DESVIO, COCHO_PRECISA } from '../../../modules/leiturasCocho/leituraCochoService.js';
+import { SITUACOES } from '../../../modules/medicoesForragem/medicaoForragemCalculo.js';
+import { lerInsumosDasAtividades } from '../insumosDasAtividades.js';
 import { lerEntradasDeAnimais } from '../entradasDeAnimais.js';
 import { lerAcontecimentosDoRebanho } from '../rebanhoAcontecimentos.js';
 import { lerRebanhoPorDia } from '../rebanhoPorDia.js';
@@ -10,6 +12,15 @@ const LOTES = /** @type {Array<[string, string]>} */ ([['LOTES', 'visualizar']])
 const PASTOS = /** @type {Array<[string, string]>} */ ([['MAPA_CADASTRO', 'visualizar'], ['MAPA_GERAL', 'visualizar']]);
 /** 1 UA = 450 kg de peso vivo: a regra única do sistema (`shared/pecuaria/unidadeAnimal.js`). */
 const KG_POR_UA = '450';
+const ATIVIDADES = /** @type {Array<[string, string]>} */ ([['LANCAR_ATIVIDADE', 'visualizar']]);
+const VER_CUSTO = /** @type {Array<[string, string]>} */ ([['PROCESSOS_AREA', 'ver_custo']]);
+/** O que a máquina e a pessoa herdam da atividade. O pasto e o centro de custo vão pelo nome de hoje: renomear não divide o total. */
+const DO_APONTAMENTO = [
+  { id: 'data', nome: 'Data', tipo: 'data', caminho: 'apontamento.data' },
+  { id: 'atividade', nome: 'Atividade', tipo: 'texto', caminho: 'apontamento.tipo_atividade_nome', senao: 'apontamento.etapa.tipo_atividade_nome' },
+  { id: 'pasto', nome: 'Pasto', tipo: 'texto', caminho: 'apontamento.avulsoArea.nome', senao: 'apontamento.etapa.processo.area.nome' },
+  { id: 'centro_custo', nome: 'Centro de custo (só no lançamento sem pasto)', tipo: 'texto', caminho: 'apontamento.avulsoCentroCusto.nome' },
+];
 const TIPOS_DO_REBANHO = Object.freeze(['SALDO_ABERTURA', 'ENTRADA', 'TRANSFERENCIA', 'MORTE', 'ABATE', 'NASCIMENTO', 'PESAGEM', 'MUDANCA_CATEGORIA', 'JUNCAO']);
 
 export const FONTES_CAMPO = [
@@ -212,6 +223,87 @@ export const FONTES_CAMPO = [
       { id: 'centro_custo', nome: 'Centro de custo (só no lançamento sem pasto)', tipo: 'texto', caminho: 'centro_custo_nome' },
       { id: 'quantidade', nome: 'Quantidade feita', tipo: 'decimal', casas: 4, unidade_de: 'medido_em', caminho: 'quantidade' },
       { id: 'medido_em', nome: 'Medido em', tipo: 'texto', caminho: 'medido_em' },
+    ],
+  },
+  {
+    id: 'atividades.produtos', modulo: 'atividades', nome: 'Insumos usados nas atividades', versao: 1, natureza: 'fato', data: 'data',
+    descricao: 'Cada produto que saiu do estoque numa atividade, no lançamento ou no diário da máquina, com o pasto, a quantidade e o custo. Combustível fica em Abastecimentos. Excluído não entra.',
+    ler: lerInsumosDasAtividades, por_registro: true, registro: 'ApontamentoAtividade', exige: ATIVIDADES,
+    campos: [
+      { id: 'data', nome: 'Data', tipo: 'data' },
+      { id: 'atividade', nome: 'Atividade', tipo: 'texto' },
+      { id: 'pasto', nome: 'Pasto', tipo: 'texto' },
+      { id: 'centro_custo', nome: 'Centro de custo (só no lançamento sem pasto)', tipo: 'texto' },
+      { id: 'maquina', nome: 'Máquina (quando saiu pelo diário dela)', tipo: 'texto' },
+      { id: 'produto_id', nome: 'Produto (código interno)', tipo: 'texto', cadastro: 'produto' },
+      { id: 'produto', nome: 'Produto', tipo: 'texto' },
+      { id: 'categoria', nome: 'Categoria do produto', tipo: 'texto' },
+      { id: 'local', nome: 'Depósito', tipo: 'texto' },
+      { id: 'quantidade', nome: 'Quantidade', tipo: 'decimal', casas: 4, unidade_de: 'unidade' },
+      { id: 'unidade', nome: 'Unidade', tipo: 'texto' },
+      { id: 'custo', nome: 'Custo', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', exige: VER_CUSTO },
+    ],
+  },
+  {
+    id: 'atividades.maquinas', modulo: 'atividades', nome: 'Máquinas usadas nas atividades', versao: 1, natureza: 'fato', data: 'data',
+    descricao: 'As máquinas lançadas em cada atividade, com o uso do medidor, a área feita e o custo gravado no dia. O que foi lançado dia a dia fica em Diário das máquinas. Excluída não entra.',
+    modelo: 'ApontamentoAtividadeMaquina', exige: ATIVIDADES,
+    filtro_base: { excluido_em: null, apontamento: { is: { excluido_em: null } } },
+    campos: [
+      ...DO_APONTAMENTO,
+      { id: 'bem_id', nome: 'Bem (código interno)', tipo: 'texto', cadastro: 'bem_patrimonial', caminho: 'bem_id' },
+      { id: 'bem', nome: 'Máquina ou veículo', tipo: 'texto', caminho: 'bem.nome' },
+      { id: 'implemento', nome: 'Implemento', tipo: 'texto', caminho: 'implemento.nome' },
+      { id: 'operador', nome: 'Operador', tipo: 'texto', caminho: 'operador_nome' },
+      { id: 'servico', nome: 'Serviço', tipo: 'texto', caminho: 'servico_nome' },
+      { id: 'trabalho', nome: 'Horas ou quilômetros trabalhados', tipo: 'decimal', casas: 4, unidade_de: 'uso_unidade', caminho: 'uso' },
+      { id: 'uso_unidade', nome: 'Unidade do medidor', tipo: 'texto', caminho: 'medidor_unidade' },
+      { id: 'custo', nome: 'Custo', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', exige: VER_CUSTO, conta: { op: 'multiplicar', args: [{ campo: 'trabalho' }, { campo: 'custo_unitario' }] } },
+      { id: 'area_feita', nome: 'Área feita', tipo: 'decimal', casas: 4, grandeza: 'area', caminho: 'area_feita' },
+      { id: 'custo_unitario', nome: 'Custo por hora ou quilômetro', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', caminho: 'custo_unitario', exige: VER_CUSTO },
+    ],
+  },
+  {
+    id: 'atividades.pessoas', modulo: 'atividades', nome: 'Mão de obra das atividades', versao: 1, natureza: 'fato', data: 'data',
+    descricao: 'Cada pessoa que trabalhou numa atividade, em horas ou diárias, com o custo gravado no dia. Excluída não entra.',
+    modelo: 'ApontamentoAtividadeMaoObra', exige: ATIVIDADES,
+    filtro_base: { excluido_em: null, apontamento: { is: { excluido_em: null } } },
+    campos: [
+      ...DO_APONTAMENTO,
+      { id: 'pessoa', nome: 'Pessoa', tipo: 'texto', caminho: 'parceiro.nome' },
+      { id: 'quantidade', nome: 'Horas ou diárias', tipo: 'decimal', casas: 4, unidade_de: 'unidade', caminho: 'quantidade' },
+      { id: 'unidade', nome: 'Hora ou diária', tipo: 'opcao', opcoes: ['HORA', 'DIARIA'], caminho: 'unidade' },
+      { id: 'custo_unitario', nome: 'Custo da hora ou da diária', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', caminho: 'custo_unitario', exige: VER_CUSTO },
+      { id: 'custo', nome: 'Custo', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', exige: VER_CUSTO, conta: { op: 'multiplicar', args: [{ campo: 'quantidade' }, { campo: 'custo_unitario' }] } },
+    ],
+  },
+  {
+    id: 'atividades.planejamentos', modulo: 'atividades', nome: 'Planejamentos nos pastos', versao: 1, natureza: 'fato', data: 'inicio',
+    descricao: 'Os processos planejados em cada pasto (reforma, adubação, plantio), com o início, a área e a situação.',
+    modelo: 'ProcessoArea', exige: [['PROCESSOS_AREA', 'visualizar']],
+    campos: [
+      { id: 'inicio', nome: 'Início', tipo: 'data', adiante: true, caminho: 'data_inicio' },
+      { id: 'processo', nome: 'Processo', tipo: 'texto', caminho: 'modelo_processo_nome' },
+      { id: 'pasto', nome: 'Pasto', tipo: 'texto', caminho: 'area.nome' },
+      { id: 'setor', nome: 'Setor', tipo: 'texto', caminho: 'area.setor_nome' },
+      { id: 'area', nome: 'Área trabalhada', tipo: 'decimal', casas: 4, grandeza: 'area', caminho: 'area_trabalhada_ha' },
+      { id: 'situacao', nome: 'Situação', tipo: 'opcao', opcoes: ['ABERTO', 'CONCLUIDO', 'CANCELADO'], caminho: 'situacao' },
+    ],
+  },
+  {
+    id: 'pastos.forragem', modulo: 'pastos', nome: 'Medições de forragem', versao: 1, natureza: 'fato', data: 'data',
+    descricao: 'Cada medição de capim: a altura média ou a massa por hectare, e como o pasto estava.',
+    modelo: 'MedicaoForragem', exige: PASTOS,
+    campos: [
+      { id: 'data', nome: 'Data', tipo: 'data', caminho: 'data_medicao' },
+      { id: 'pasto', nome: 'Pasto', tipo: 'texto', caminho: 'area.nome' },
+      { id: 'setor', nome: 'Setor', tipo: 'texto', caminho: 'area.setor_nome' },
+      { id: 'capim', nome: 'Capim', tipo: 'texto', caminho: 'cultura.nome' },
+      { id: 'altura_media', nome: 'Altura média (cm)', tipo: 'decimal', casas: 1, caminho: 'altura_media_cm' },
+      { id: 'situacao', nome: 'Como estava', tipo: 'opcao', opcoes: SITUACOES, caminho: 'situacao' },
+      { id: 'massa_verde', nome: 'Massa verde por hectare', tipo: 'decimal', casas: 1, grandeza: { massa: 1, area: -1 }, caminho: 'massa_verde_kg_ha' },
+      { id: 'massa_seca', nome: 'Massa seca por hectare', tipo: 'decimal', casas: 1, grandeza: { massa: 1, area: -1 }, caminho: 'massa_seca_kg_ha' },
+      { id: 'quem', nome: 'Quem mediu', tipo: 'texto', caminho: 'registrado_por_nome' },
     ],
   },
 ];

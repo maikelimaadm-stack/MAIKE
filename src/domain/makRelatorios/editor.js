@@ -23,7 +23,9 @@ export const QUANTOS = '#';
 /** Os códigos internos não dizem nada a quem lê. A data com hora fica: numa coluna ela serve, só não numa condição. @param {readonly CampoVisto[]} campos */
 export const paraVer = (campos) => campos.filter((c) => !c.cadastro && !c.interno && !c.id.endsWith('_id'));
 /** Existem para quem quiser incluir, mas não abrem o relatório. */
-export const SO_DEPOIS = Object.freeze(['origem', 'detalhe', 'motivo', 'documento', 'numero', 'lancamento', 'frota', 'emissao', 'uso', 'categoria_oficial', 'custo_unitario']);
+export const SO_DEPOIS = Object.freeze(['origem', 'detalhe', 'motivo', 'documento', 'numero', 'lancamento', 'frota', 'emissao', 'uso', 'categoria_oficial', 'custo_unitario', 'valor_unitario']);
+/** Ficam para depois, menos a data por onde a lista conta. @param {any} f @param {CampoVisto} c */
+export const ficaParaDepois = (f, c) => SO_DEPOIS.includes(c.id) && c.id !== f.data;
 const TEXTOS_NO_COMECO = 4;
 const NUMEROS_NO_COMECO = 2;
 const TITULO = LIMITES_RELATORIO.titulo;
@@ -56,7 +58,7 @@ export const comDataEscrita = (doc, existe) => {
 export const escolherDados = (doc, existe, fonte) => {
   const f = existe.fontes[fonte];
   if (!f || doc.fonte === fonte) return [];
-  const campos = paraVer(f.campos).filter((c) => !SO_DEPOIS.includes(c.id) && !f.campos.some((/** @type {any} */ x) => x.unidade_de === c.id));
+  const campos = paraVer(f.campos).filter((c) => !ficaParaDepois(f, c) && !f.campos.some((/** @type {any} */ x) => x.unidade_de === c.id));
   const [numeros, textos] = [campos.filter((c) => ehNumerico(c.tipo)), campos.filter((c) => !ehNumerico(c.tipo))];
   const vistos = [...textos.slice(0, TEXTOS_NO_COMECO), ...numerosDoComeco(numeros)];
   const usados = new Set();
@@ -171,7 +173,7 @@ export const daParaComparar = (doc, existe) => Boolean(doc.periodo) && !(doc.gru
 
 // ── As linhas ──
 /** Os campos de unidade que o agrupamento precisa ter por causa das contas. @param {any} doc @param {OQueExiste} existe @returns {string[]} */
-const unidadesPedidas = (doc, existe) => [...new Set((doc.colunas ?? []).flatMap((/** @type {any} */ c) => { const de = c.conta !== undefined && c.conta !== 'contagem_distinta' ? achar(doc, existe, c.campo) : null; return de?.unidade_de && !ehDinheiro(de) ? [de.unidade_de] : []; }))];
+const unidadesPedidas = (doc, existe) => [...new Set((doc.colunas ?? []).flatMap((/** @type {any} */ c) => { const de = c.conta !== undefined && c.conta !== 'contagem_distinta' ? achar(doc, existe, c.campo) : null; const mede = de?.pesa ? achar(doc, existe, de.pesa) : de; return mede?.unidade_de && !ehDinheiro(mede) ? [mede.unidade_de] : []; }))];
 /** Os grupos que a pessoa escolheu: a unidade que entrou sozinha não aparece. Sem outro grupo, ou quando é a das colunas, foi a pessoa que a escolheu. @param {any} doc @param {OQueExiste} existe @returns {any[]} */
 export const gruposVistos = (doc, existe) => {
   const [sozinhas, grupos] = [unidadesPedidas(doc, existe), doc.grupos ?? []];
@@ -190,8 +192,12 @@ export const camposDeGrupo = (doc, existe) => {
 const idsUsados = (/** @type {any[]} */ grupos, /** @type {any[]} */ colunas) => new Set([...grupos.map(idDoGrupo), ...colunas.map((c) => c.id)]);
 /** Soma leva o nome do campo; as outras contas, o nome que o servidor dá. @param {string} conta @param {CampoVisto|undefined} campo */
 const nomeDa = (conta, campo) => (conta === 'soma' && campo ? { nome: campo.nome.length > TITULO ? `${campo.nome.slice(0, TITULO - 1).trimEnd()}…` : campo.nome } : {});
+/** O preço de cada quilo tem média pela quantidade: 1.000 kg a R$ 2 e 1 kg a R$ 10 não dão R$ 6. @param {any} c */
+const mediaDo = (c) => (c.pesa ? 'media_ponderada' : 'media');
+/** @param {string} conta @param {any} campo */
+const comPeso = (conta, campo) => (conta === 'media_ponderada' ? { peso: campo.pesa } : {});
 /** A conta com que um campo entra num relatório agrupado. @param {CampoVisto} c */
-const contaInicial = (c) => (campoSeSoma(c) ? 'soma' : ehNumerico(c.tipo) ? 'media' : 'contagem_distinta');
+const contaInicial = (c) => (campoSeSoma(c) ? 'soma' : ehNumerico(c.tipo) ? mediaDo(c) : 'contagem_distinta');
 
 /** O campo por onde separar antes de somar; nulo quando não precisa, ou quando o filtro já deixa um lado só. @param {any} doc @param {OQueExiste} existe @returns {string|null} */
 export const faltaSeparar = (doc, existe) => {
@@ -298,7 +304,7 @@ const trocarGrupos = (doc, existe, grupos) => {
   if (separa && doc.colunas.some((/** @type {any} */ c) => { const de = achar(doc, existe, c.campo); return de && campoSeSoma(de); })) grupos = [...grupos, { campo: separa }];
   if (!era) {
     const usados = new Set(grupos.map(idDoGrupo));
-    colunas = doc.colunas.flatMap((/** @type {any} */ c) => { const de = achar(doc, existe, c.campo); return de && ehNumerico(de.tipo) ? [{ id: idLivre(`total_${de.id}`, usados), ...nomeDa(contaInicial(de), de), conta: contaInicial(de), campo: de.id }] : []; });
+    colunas = doc.colunas.flatMap((/** @type {any} */ c) => { const de = achar(doc, existe, c.campo); return de && ehNumerico(de.tipo) ? [{ id: idLivre(`total_${de.id}`, usados), ...nomeDa(contaInicial(de), de), conta: contaInicial(de), campo: de.id, ...comPeso(contaInicial(de), de) }] : []; });
     if (!colunas.length) colunas = [{ id: idLivre('quantos', usados), conta: 'contagem' }];
     colunas = [...colunas, ...contasRefeitas(doc.colunas, colunas, true)];
   }
@@ -335,7 +341,7 @@ export const verColuna = (doc, existe, c) => {
   const conta = especie === 'conta' ? c.conta : especie === 'campo' ? c.total ?? '' : String(especie);
   const simples = origem?.conta === 'contagem' || Boolean(campo);
   const nome = colunasDoRelatorio(doc, existe).find((x) => x.id === c.id)?.nome ?? c.nome ?? c.id;
-  return { id: c.id, nome, campo: campo?.nome ?? nome, conta, temConta: agrupado(doc) || Boolean(conta) || Boolean(campo && ehNumerico(campo.tipo)), editavel: simples && especie !== 'formula' && c.conta !== 'media_ponderada' };
+  return { id: c.id, nome, campo: campo?.nome ?? nome, conta, temConta: agrupado(doc) || Boolean(conta) || Boolean(campo && ehNumerico(campo.tipo)), editavel: simples && especie !== 'formula' && (c.conta !== 'media_ponderada' || c.peso === /** @type {any} */ (campo)?.pesa) };
 };
 /** As contas que servem à coluna. @param {any} doc @param {OQueExiste} existe @param {any} c @returns {string[]} */
 export const contasDa = (doc, existe, c) => {
@@ -351,7 +357,7 @@ export const contasDa = (doc, existe, c) => {
   if (!campo) return ['contagem', ...cabem(['percentual', ...daOrdem, ...comparaveis])];
   // A parte do total e o acumulado só saem do que se soma: enquanto existirem, esta continua soma.
   const presa = doc.colunas.some((/** @type {any} */ x) => x.percentual === c.id || x.acumulado === c.id);
-  const contas = agregacoesDoTipo(campo.tipo).filter((a) => a !== 'media_ponderada' && a !== 'contagem' && (!presa || a === 'soma'));
+  const contas = agregacoesDoTipo(campo.tipo).filter((a) => a !== (/** @type {any} */ (campo).pesa ? 'media' : 'media_ponderada') && a !== 'contagem' && (!presa || a === 'soma'));
   return ehNumerico(campo.tipo) ? [...contas, ...cabem(['percentual', ...daOrdem, ...comparaveis])] : contas;
 };
 /** A coluna, antes desta, de onde uma conta derivada pode sair. @param {any} doc @param {any} c @param {CampoVisto|undefined} campo @param {string} conta */
@@ -364,7 +370,7 @@ export const trocarConta = (doc, existe, id, conta) => {
   if (!agrupado(doc)) { const { total: _t, ...resto } = c; return [{ op: 'coluna', coluna: conta ? { ...resto, total: conta } : resto }]; }
   const origem = origemDa(doc.colunas, c);
   const campo = achar(doc, existe, origem.campo);
-  if (!DERIVADAS.includes(conta)) return comColunas(doc, existe, doc.colunas.map((/** @type {any} */ x) => (x.id === id ? { id, ...nomeDa(conta, campo), conta, ...(campo ? { campo: campo.id } : {}) } : x)));
+  if (!DERIVADAS.includes(conta)) return comColunas(doc, existe, doc.colunas.map((/** @type {any} */ x) => (x.id === id ? { id, ...nomeDa(conta, campo), conta, ...(campo ? { campo: campo.id } : {}), ...comPeso(conta, campo) } : x)));
   // A parte, o acumulado, o antes e a variação saem de uma conta que já está na tabela: sem ela, entra a que serve.
   const base = campo ? 'soma' : 'contagem';
   const antes = baseDa(doc, c, campo, conta);
@@ -394,7 +400,7 @@ export const incluirColuna = (doc, existe, campo) => {
   if (!de) return [];
   if (!agrupado(doc)) return [{ op: 'coluna', coluna: { id: idLivre(de.id, usados), campo: de.id } }];
   const conta = contaInicial(de);
-  return comColunas(doc, existe, [...doc.colunas, { id: idLivre(`${conta === 'soma' ? 'total' : conta === 'media' ? 'media' : 'quantos'}_${de.id}`, usados), ...nomeDa(conta, de), conta, campo: de.id }]);
+  return comColunas(doc, existe, [...doc.colunas, { id: idLivre(`${conta === 'soma' ? 'total' : conta.startsWith('media') ? 'media' : 'quantos'}_${de.id}`, usados), ...nomeDa(conta, de), conta, campo: de.id, ...comPeso(conta, de) }]);
 };
 /** Tira a coluna e as que saíam dela. @param {any} doc @param {OQueExiste} existe @param {string} id @returns {{ alteracoes: any[], juntas: string[] }} */
 export const tirarColuna = (doc, existe, id) => {
