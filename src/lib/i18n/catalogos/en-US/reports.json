@@ -265,6 +265,8 @@
   "registroMinusculo": "record",
   "registrosDaLinha_one": "{{dados}}: {{registros}} record makes up this row.",
   "registrosDaLinha_other": "{{dados}}: {{registros}} records make up this row.",
+  "registrosDoPonto_one": "{{dados}}: {{registros}} record.",
+  "registrosDoPonto_other": "{{dados}}: {{registros}} records.",
   "relatorioMinusculo": "report",
   "relatorios": "Reports",
   "relatoriosMinusculo": "reports",
@@ -329,7 +331,5 @@
   "verde": "Green",
   "vermelho": "Red",
   "vezes": "× times",
-  "voltarNota": "The draft becomes the one from version {{numero}}. What everyone opens doesn't change until you publish.",
-  "registrosDoPonto_one": "{{dados}}: {{registros}} record.",
-  "registrosDoPonto_other": "{{dados}}: {{registros}} records."
+  "voltarNota": "The draft becomes the one from version {{numero}}. What everyone opens doesn't change until you publish."
 }

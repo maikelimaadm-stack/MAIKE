@@ -12,6 +12,7 @@
   "cadastra": "Adds",
   "cadastro": "Record type",
   "campoDaColuna": "Field for {{coluna}}",
+  "campoForaDoAlcance": "field not available",
   "cancelada": "Canceled",
   "canceladaComGravadas": "What had already gone in stays in the records. The rest was discarded.",
   "canceladaSemGravar": "Nothing was saved to the records.",
@@ -174,6 +175,5 @@
   "venceuNota": "This import was open for too long. Cancel it and send the spreadsheet again.",
   "verColunas": "See the columns",
   "verEm": "See in {{tela}}",
-  "virgulaNasCasas": "Comma for decimals: 1.234,56",
-  "campoForaDoAlcance": "field not available"
+  "virgulaNasCasas": "Comma for decimals: 1.234,56"
 }

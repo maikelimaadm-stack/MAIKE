@@ -265,6 +265,8 @@
   "registroMinusculo": "registro",
   "registrosDaLinha_one": "{{dados}}: {{registros}} registro forma esta línea.",
   "registrosDaLinha_other": "{{dados}}: {{registros}} registros forman esta línea.",
+  "registrosDoPonto_one": "{{dados}}: {{registros}} registro.",
+  "registrosDoPonto_other": "{{dados}}: {{registros}} registros.",
   "relatorioMinusculo": "informe",
   "relatorios": "Informes",
   "relatoriosMinusculo": "informes",
@@ -329,7 +331,5 @@
   "verde": "Verde",
   "vermelho": "Rojo",
   "vezes": "× por",
-  "voltarNota": "El borrador pasa a ser el de la versión {{numero}}. Lo que todos abren no cambia hasta que usted publique.",
-  "registrosDoPonto_one": "{{dados}}: {{registros}} registro.",
-  "registrosDoPonto_other": "{{dados}}: {{registros}} registros."
+  "voltarNota": "El borrador pasa a ser el de la versión {{numero}}. Lo que todos abren no cambia hasta que usted publique."
 }
