@@ -26,6 +26,7 @@
 .mk-rel__tabela { overflow: hidden; border-radius: 12px; background: var(--ds-superficie); box-shadow: var(--ds-s1); }
 .mk-rel__tabela .mg-grid-wrap { height: auto; max-height: 62vh; }
 .mk-rel__pe { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 14px; border-top: 1px solid var(--ds-linha); color: var(--ds-texto-2); font-size: 13px; }
+.mk-rel__pe-acoes { display: inline-flex; flex: none; gap: 8px; margin-left: auto; }
 
 .mk-rel__grupos { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; color: var(--ds-texto-2); font-size: 13px; }
 .mk-studio__cab + .mk-rel__grupos, .mk-rel__grupos + .mk-rel__grupos { margin: 0 0 10px; }

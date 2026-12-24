@@ -111,7 +111,8 @@ export const registrarRotasDosRelatorios = async (app, porta) => {
     const { pessoa, empresaId } = await entrar(request, empresa);
     const { id, versao, documento } = await achar(pessoa, empresaId, qual);
     const { linhas, ...r } = await comRecusa(() => gerarRelatorio({ porta, pessoa, empresaId, documento, ajustes }));
-    return { id, versao, ...r, linhas: linhas.slice((pagina - 1) * por_pagina, pagina * por_pagina), pagina, por_pagina, linhas_no_total: linhas.length, paginas: Math.max(1, Math.ceil(linhas.length / por_pagina)) };
+    // `marca`: cada página refaz as contas; com ela, quem lê sabe se algo mudou de uma para a outra (D-PROD-851).
+    return { id, versao, ...r, marca: porta.resumo(JSON.stringify([linhas, r.total])), linhas: linhas.slice((pagina - 1) * por_pagina, pagina * por_pagina), pagina, por_pagina, linhas_no_total: linhas.length, paginas: Math.max(1, Math.ceil(linhas.length / por_pagina)) };
   });
 
   app.post('/plataforma/relatorios/simular', { ...comSessao, bodyLimit: CORPO, schema: { body: objeto({ empresa_id: ID, documento: DOCUMENTO }) } }, async (request) => {

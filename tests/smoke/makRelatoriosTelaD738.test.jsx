@@ -15,7 +15,7 @@ import { documentoPronto } from '@/domain/makRelatorios/prontos';
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ clienteId: 'cli-1', user: { id: 'u1', nome: 'DONO' } }) }));
 vi.mock('@/services/sessionService', async (importOriginal) => ({ ...(await importOriginal()), getCurrentUser: vi.fn(async () => ({ login: 'dono', cliente_id: 'cli-1', role: 'admin' })), carregarPermissaoEfetiva: vi.fn(async () => null) }));
 
-let consultas; let servidor; let backend; let cair; let segurar;
+let consultas; let servidor; let backend; let cair; let segurar; let mexer;
 beforeEach(async () => {
   vi.stubEnv('VITE_MAIKE_API_URL', API_FAKE);
   window.localStorage.clear();
@@ -26,13 +26,14 @@ beforeEach(async () => {
   servidor = criarServidorDosRelatorios();
   cair = null;
   segurar = null;
+  mexer = null;
   backend = instalarBackendFake(async (req) => {
     if (req.path === '/empresas') return { status: 200, body: [{ id: 'emp-1', nome: 'FAZENDA BOA VISTA', ativo: true }] };
     if (req.path === '/bens-patrimoniais') return { status: 200, body: { items: [{ id: 'bem-1', nome: 'TRATOR 01' }], has_more: false, next_cursor: null } };
     const r = await servidor.responder(req);
     await segurar?.(req);
     if (cair?.(req)) { cair = null; throw new TypeError('Failed to fetch'); }
-    return r ?? undefined;
+    return (mexer ? mexer(req, r) : r) ?? undefined;
   });
 });
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -551,6 +552,20 @@ describe('publicar de novo o que é só dela (D-PROD-807)', () => {
     expect(todas.every((d) => d.situacao === 'publicado')).toBe(true);
     expect(servidor.meus.size).toBe(1);
   });
+  it('o de todos com mudança que ninguém publicou não é trocado por baixo (D-PROD-851)', async () => {
+    const doc = documentoPronto('combustivel');
+    const chave = await servidor.semear(doc, 'todos');
+    const { definicao } = await servidor.defs.abrir(servidor.EU, chave.slice(2));
+    await servidor.defs.trocarRascunho(servidor.EU, { id: definicao.id, versao: definicao.versao, operation_id: 'op-de-outro', documento: { ...doc, descricao: 'de outra pessoa' } });
+    const meu = await servidor.semear({ ...doc, descricao: 'a minha' }, 'so_eu');
+    await abrirTela(`/makstudio?parte=relatorios&relatorio=${encodeURIComponent(meu)}`);
+    await clicar(await screen.findByTestId('relatorio-publicar'));
+    const janela = within(await screen.findByTestId('relatorio-janela-publicar'));
+    await janela.findByTestId('relatorio-ja-existe');
+    await clicar(janela.getByTestId('relatorio-confirmar-publicar'));
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('tem mudanças guardadas que ninguém publicou');
+    expect((await servidor.defs.abrir(servidor.EU, definicao.id)).definicao.rascunho.descricao).toBe('de outra pessoa');
+  });
   it('trocado mas não publicado, por queda da internet: tentar de novo segue de onde parou', async () => {
     await abrirTela();
     await comecar('Combustível por máquina');
@@ -573,6 +588,43 @@ describe('publicar de novo o que é só dela (D-PROD-807)', () => {
     await publicar(true);
     expect(servidor.gravacoes.filter((g) => g.includes('rascunho'))).toHaveLength(1);
     expect(await servidor.defs.listar(servidor.EU)).toHaveLength(1);
+  });
+});
+
+describe('ver com os dados de agora (D-PROD-851)', () => {
+  const gerou = () => backend.chamadas.filter((c) => c.path === '/plataforma/relatorios/gerar');
+  const ver = async () => { const chave = await servidor.semear(documentoPronto('combustivel'), 'todos'); await abrirTela(`/makstudio?parte=relatorios&relatorio=${encodeURIComponent(chave)}`); await screen.findByTestId('relatorio-tabela'); };
+  it('alguém lança entre uma página e outra: lê tudo de novo, sem juntar duas contas', async () => {
+    let marca = 'a';
+    let linhas = [];
+    mexer = (req, r) => { if (!req.path.endsWith('/gerar')) return r; if (r.body.linhas.length) ({ linhas } = r.body); return { ...r, body: { ...r.body, marca, linhas, paginas: 2, linhas_no_total: 10 } }; };
+    await ver();
+    const antes = gerou().length;
+    marca = 'b';
+    await clicar(screen.getByTestId('relatorio-mais'));
+    // A segunda página, já de outra conta, e as duas de novo.
+    await waitFor(() => expect(gerou().slice(antes).map((c) => c.body.pagina ?? 1)).toEqual([2, 1, 2]));
+  });
+  it('"Atualizar" refaz as contas', async () => {
+    await ver();
+    const antes = gerou().length;
+    await clicar(screen.getByRole('button', { name: 'Atualizar' }));
+    await waitFor(() => expect(gerou().length).toBe(antes + 1));
+  });
+  it('sem saber o que vale para todos, não faz as contas com o período do rascunho: diz e deixa tentar', async () => {
+    const doc = documentoPronto('combustivel');
+    const chave = await servidor.semear(doc, 'todos');
+    const { definicao } = await servidor.defs.abrir(servidor.EU, chave.slice(2));
+    await servidor.defs.trocarRascunho(servidor.EU, { id: definicao.id, versao: definicao.versao, operation_id: 'op-outra', documento: { ...doc, periodo: { tipo: 'ano_atual' } } });
+    let fora = true;
+    mexer = (req, r) => { if (fora && req.method === 'GET' && req.path === '/plataforma/relatorios') throw new TypeError('Failed to fetch'); return r; };
+    await abrirTela(`/makstudio?parte=relatorios&relatorio=${encodeURIComponent(chave)}`);
+    const denovo = await screen.findByRole('button', { name: 'Tentar novamente' });
+    expect(gerou()).toEqual([]);
+    fora = false;
+    await clicar(denovo);
+    await screen.findByTestId('relatorio-tabela');
+    expect(servidor.pedidos.at(-1).ajustes.periodo).toEqual(doc.periodo);
   });
 });
 

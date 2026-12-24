@@ -83,6 +83,7 @@
   "linha": "Linha",
   "linhaDosTitulos": "Linha dos títulos",
   "linhas": "Linhas",
+  "maisRecentes": "Aqui estão as {{quantas}} mais recentes. As mais antigas continuam guardadas.",
   "mesPrimeiro": "Mês primeiro: 12/31/2026",
   "modeloGuardado": "Modelo guardado",
   "modeloNota": "A próxima planilha com os mesmos títulos já vem com as colunas ligadas. O mesmo nome troca o modelo antigo.",

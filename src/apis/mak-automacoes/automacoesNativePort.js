@@ -26,10 +26,8 @@ export const automacoesDoStudio = Object.freeze({
   /** @param {string} id o andamento, não a definição @param {string} empresaId */
   historico: async (id, empresaId) => /** @type {any[]} */ ((await pedir(`/plataforma/automacoes${de(id)}/historico${naFazenda(empresaId)}`, 'historicoDaAutomacao')).rodadas),
 
-  /** @param {string} empresaId @param {{ modulo_id?: string, registro_id?: string }} [de] só as deste módulo criado, ou deste registro dele */
-  propostas: async (empresaId, de = {}) => /** @type {any[]} */ ((await pedir(`/plataforma/propostas${naFazenda(empresaId)}${Object.entries(de).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('')}`, 'listarPropostas')).propostas),
-  /** O que já se decidiu, em páginas. @param {string} empresaId @param {Record<string, string>} filtro `situacao`, `depois` e de onde saiu @returns {Promise<{ propostas: any[], proximo: string|null }>} */
-  decididas: (empresaId, filtro) => pedir(`/plataforma/propostas?${new URLSearchParams({ empresa_id: empresaId, ...filtro })}`, 'propostasDecididas'),
+  /** O que espera e o que já se decidiu, em páginas. @param {string} empresaId @param {Record<string, string>} filtro `situacao` (sem ela, o que espera), `depois` e de onde saiu @returns {Promise<{ propostas: any[], proximo: string|null }>} */
+  propostas: (empresaId, filtro) => pedir(`/plataforma/propostas?${new URLSearchParams({ empresa_id: empresaId, ...filtro })}`, 'listarPropostas'),
   /** Grava pela rota do próprio lançamento, com a sessão de quem confirma. @param {string} id @param {string} empresaId @param {{ visto?: string, corrigir?: ReadonlyArray<{ id: string, valor: string|boolean|null }> }} [o] `visto`: de quando é o que ela leu; `corrigir`: o que ela mudou @returns {Promise<{ confirmada: boolean, motivo?: string }>} */
   confirmar: (id, empresaId, { visto, corrigir = [] } = {}) => pedir(`/plataforma/propostas${de(id)}/confirmar`, 'confirmarProposta', { method: 'POST', body: { empresa_id: empresaId, ...(visto ? { visto } : {}), ...(corrigir.length ? { corrigir } : {}) } }),
   /** @param {string} id @param {string} empresaId */

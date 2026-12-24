@@ -14,7 +14,7 @@ const LINHAS_POR_PEDIDO = 100;
 
 /** @param {string} empresaId */
 export const lerDestinos = (empresaId) => porta.destinos(empresaId);
-/** @param {string} empresaId */
+/** As importações, e se há outras mais antigas que não vieram. @param {string} empresaId */
 export const listarImportacoes = async (empresaId) => {
   const todas = [];
   /** @type {string|null} */
@@ -25,7 +25,7 @@ export const listarImportacoes = async (empresaId) => {
     antes = r.proxima;
     if (!antes) break;
   }
-  return todas.map(linhaDaImportacao);
+  return { linhas: todas.map(linhaDaImportacao), ha_mais: Boolean(antes) };
 };
 /** @param {{ empresaId: string, operacao: string, destino: string, arquivo: File }} p @returns {Promise<{ importacao: any, sugestao: any }>} */
 export const enviarPlanilha = async ({ empresaId, operacao, destino, arquivo }) => {

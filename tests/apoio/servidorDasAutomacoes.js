@@ -56,8 +56,7 @@ export const criarServidorDasAutomacoes = ({ agora = '2026-11-16T13:00:00.000Z',
   const PROPOSTAS_POR_PAGINA = 50;
   const listarPropostas = async (/** @type {URLSearchParams} */ q) => {
     const situacao = q.get('situacao') ?? 'PENDENTE';
-    if (situacao === 'PENDENTE') return { propostas: pendentes, proximo: null };
-    const achadas = historico.filter((p) => (situacao === 'LANCADA') === (p.situacao === 'CONFIRMADA' || Boolean(p.desfeita)));
+    const achadas = situacao === 'PENDENTE' ? pendentes : historico.filter((p) => (situacao === 'LANCADA') === (p.situacao === 'CONFIRMADA' || Boolean(p.desfeita)));
     const de = Number(q.get('depois') ?? 0);
     return { propostas: achadas.slice(de, de + PROPOSTAS_POR_PAGINA), proximo: achadas.length > de + PROPOSTAS_POR_PAGINA ? String(de + PROPOSTAS_POR_PAGINA) : null };
   };

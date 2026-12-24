@@ -18105,3 +18105,20 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 - **Sem migração:** usa `registro_tipo` e `registro_id`, que o aviso já tem.
 - **Na conversa,** o MAK IA escolhe o relatório pelo nome, entre os publicados, e o cartão diz qual é; se ainda é rascunho, ele diz que falta publicar.
 - **Reversão:** reverter o commit; antes, tirar o relatório das automações que o usam.
+
+## D-PROD-851 — Quinta revisão do Studio: nada se perde calado
+
+**Contexto:** uma revisão independente das quatro abas achou 11 lugares em que o trabalho, um lançamento pronto ou um número se perdia ou se misturava sem ninguém saber.
+
+**Decisão:**
+
+- **Sair pelo menu com algo por guardar pergunta** ("Descartar edição?"), nas telas do Studio como nos cadastros. O ‹ continua sendo perguntado pela própria tela, para não perguntar duas vezes. Vale também para o que o MAK IA abre e para sair da conta.
+- **Lançamentos prontos:** o que vence antes vem primeiro, em páginas, e a faixa diz "Mais de 50". A automação corrigida troca, na rodada seguinte, o que a versão anterior deixou pronto; até lá, cada um diz que é de antes da mudança. Os que nasceram de um acontecimento ficam, porque o acontecimento não se repete.
+- **O que ficou no meio da confirmação se recusa** se o recibo mostra que nada foi gravado; se mostra que foi, só o Confirmar termina.
+- **A rodada em que a automação falhou não se perde** ao religar, por até 31 dias. Uma rodada só, e só se a versão de agora também rodaria naquele dia.
+- **Relatório com os dados de agora:** relê ao voltar para a tela depois de um minuto, e tem "Atualizar". Cada página traz a marca das contas; se mudou de uma para a outra, lê tudo de novo, na tela e na folha impressa. Sem saber o que vale para todos, não faz conta com o rascunho: diz e deixa tentar.
+- **"Trocar o que já existe" não passa por cima** de mudança guardada que ninguém publicou.
+- **O sino do chat abre o relatório do aviso** para quem abre o MAK Studio, que hoje é o administrador.
+- **O histórico de importações diz quando há outras mais antigas.**
+- **Fica como está:** imprimir não pede a permissão de exportar, porque mostra o que já está na tela.
+- **Reversão:** reverter o commit; nada muda no banco.
