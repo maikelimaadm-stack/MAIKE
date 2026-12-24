@@ -30,7 +30,7 @@ export default function JanelaDeIncluir({ doc, relatorios, indicadores, nomeDosD
       aberto onFechar={aoFechar} titulo={t("reports.incluirNoPainel", "Incluir no painel")} testId="painel-janela-incluir"
       rodape={<button type="button" className="tb-btn tb-btn-green" onClick={aoFechar}>{t("common.pronto", "Pronto")}</button>}
     >
-      <Segmento rotulo={t("reports.oQueIncluir", "O que incluir")} value={oque} onChange={setOque} testId="painel-incluir-oque" opcoes={[{ value: "relatorios", label: t("reports.relatorios", "Relatórios") }, { value: "indicadores", label: t("reports.indicadores", "Indicadores") }]} />
+      <div className="mk-pnl__oque"><Segmento rotulo={t("reports.oQueIncluir", "O que incluir")} value={oque} onChange={setOque} testId="painel-incluir-oque" opcoes={[{ value: "relatorios", label: t("reports.relatorios", "Relatórios") }, { value: "indicadores", label: t("reports.indicadores", "Indicadores") }]} /></div>
       <Campos><CampoTexto label={t("common.buscar2", "Buscar")} value={busca} onChange={setBusca} keepCase span={12} testId="painel-incluir-busca" /></Campos>
       {cheio ? <Nota>{t("reports.painelCheio", "O painel já tem {{limite}} partes. Tire uma para incluir outra.", { limite: LIMITES_PAINEL.partes })}</Nota> : null}
       {vistas.length ? (

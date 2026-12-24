@@ -136,4 +136,6 @@
   .mk-pnl .mk-rel__indicadores { display: grid; grid-template-columns: 1fr 1fr; margin: 0; padding: 0; overflow: visible; }
   .mk-pnl .mk-rel__indicadores > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
+/* O modelo de linhas do celular tira o espaço entre o que está em volta dos campos. */
+@media (max-width: 639px) { .mk-pnl > .mk-studio__acoes, .mk-pnl__oque { margin-bottom: 12px; } }
 .mk-aut__painel .mk-graf { margin-bottom: 12px; padding: 0; box-shadow: none; }

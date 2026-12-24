@@ -124,6 +124,8 @@ describe('montar', () => {
     expect(await screen.findByTestId('painel-aberto')).toHaveTextContent('Minha fazenda');
     await waitFor(() => expect(ordem()).toHaveLength(3));
     expect(screen.queryByRole('button', { name: /^Opções de/ })).toBeNull();
+    // Guardar só para si não pede a ação de criar do Studio: a trava que lê o rótulo do botão não vale aqui.
+    expect(screen.getByTestId('painel-novo').closest('[data-permissao-explicita]')).not.toBeNull();
   }, 20_000);
   it('título, período do painel e o que é só dela: publicar para todos diz o que falta', async () => {
     const chave = await servidor.semear(documentoPronto('combustivel'), 'so_eu');
