@@ -98,6 +98,35 @@ describe('as colunas', () => {
   });
 });
 
+describe('as listas do financeiro e das atividades (D-PROD-855)', () => {
+  const doCampo = (/** @type {any} */ d) => d.colunas.map((/** @type {any} */ c) => c.campo ?? c.id);
+  it('a lista abre com a data dela e o valor; o preço de cada um fica para depois', () => {
+    const itens = de('financeiro.itens');
+    expect(doCampo(itens)).toEqual(['emissao', 'direcao', 'item', 'parceiro', 'quantidade', 'valor']);
+    expect(itens.ordenar).toEqual([{ coluna: 'emissao', sentido: 'decresce' }]);
+    expect(doCampo(de('atividades.maquinas'))).toEqual(['data', 'atividade', 'pasto', 'centro_custo', 'trabalho', 'custo']);
+  });
+  it('o preço entra pela média ponderada, com a unidade separada, e a pessoa pode trocar a conta', () => {
+    const base = { ...de('financeiro.itens'), se: { campo: 'direcao', op: 'igual', valor: 'COMPRA' }, ordenar: [], colunas: [{ id: 'quantos', conta: 'contagem' }], grupos: [{ campo: 'item' }] };
+    const d = fazer(base, incluirColuna(base, existe, 'valor_unitario'));
+    expect(problemas({ ...d, grupos: [{ campo: 'item' }] })).toEqual([expect.stringContaining('agrupe também por "Unidade"')]);
+    expect(problemas(d)).toEqual([]);
+    const preco = d.colunas.at(-1);
+    expect([preco.conta, preco.peso]).toEqual(['media_ponderada', 'quantidade']);
+    expect(d.grupos).toEqual([{ campo: 'item' }, { campo: 'unidade' }]);
+    expect(verColuna(d, existe, preco).editavel).toBe(true);
+    expect(contasDa(d, existe, preco)).toContain('media_ponderada');
+    expect(contasDa(d, existe, preco)).not.toContain('media');
+    const maior = fazer(d, trocarConta(d, existe, preco.id, 'maximo'));
+    expect(maior.colunas.at(-1)).not.toHaveProperty('peso');
+    expect(fazer(maior, trocarConta(maior, existe, preco.id, 'media_ponderada')).colunas.at(-1).peso).toBe('quantidade');
+  });
+  it('hora e diária aparecem por extenso', () => {
+    const c = /** @type {any} */ ({ id: 'q', nome: 'Q', tipo: 'decimal', casas: 4, unidade_de: 'unidade' });
+    expect([valorNaTela(c, '8.0000', 'HORA'), valorNaTela(c, '2', 'DIARIA')]).toEqual(['8 h', '2 diária(s)']);
+  });
+});
+
 describe('os prontos e a lista', () => {
   it('todos abrem com o que o servidor diz que existe; sem ver o financeiro, os dele somem', () => {
     expect(prontosQueServem(existe).length).toBe(PRONTOS.length);

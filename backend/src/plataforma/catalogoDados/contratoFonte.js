@@ -32,6 +32,8 @@
  *
  * `unidade_de`: o valor está na unidade que OUTRO campo da linha diz (a quantidade do movimento está em kg ou em L,
  * conforme o produto; o valor está na moeda do título). O motor recusa somar linhas de unidades diferentes.
+ * `pesa`: o número é por unidade de OUTRO (o preço de cada quilo): a média dele leva em conta quantos foram, e pede a unidade desse
+ * outro separada (D-PROD-855).
  * `cadastro`: o campo é o id de um item do catálogo do sistema (`produto`, `bem_patrimonial`): dá para recortar por ele.
  *
  * A validação é fail-closed, contra os metadados do banco: fonte com problema derruba o catálogo na subida.
@@ -53,7 +55,7 @@ const PROIBIDOS = /(^|_)(cpf|cnpj|rg|senha|token|telefone|email|endereco|data_na
  * @typedef {{
  *   id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, unidade_de?: string, opcoes?: readonly string[], cadastro?: string,
  *   caminho?: string, senao?: string, busca?: { modelo: string, por: string, caminho: string }, conta?: any,
- *   converte?: { valores: Record<string, string>, outros: string }, exige?: Exigencia[], descricao?: string, adiante?: boolean, opcoes_da_pessoa?: boolean,
+ *   converte?: { valores: Record<string, string>, outros: string }, exige?: Exigencia[], descricao?: string, adiante?: boolean, opcoes_da_pessoa?: boolean, pesa?: string,
  *   ler?: (valor: any) => any, liga?: { por: string, fonte: any, campo: string }, interno?: boolean, alvo?: string, rotulo?: string, ligado?: boolean,
  * }} CampoDaFonte
  * @typedef {{ tx: any, clienteId: string, empresaId: string, periodo: (import('../../../../compartilhado/plataforma/periodos.js').Periodo & { campo?: string })|null, recorte: Record<string, string>, hoje: string, limite: number, registros?: string[]|null }} PedidoDeLeitura
@@ -151,6 +153,7 @@ export const problemasDaFonte = (f, { telas, acoes, modelos, cadastros }) => {
   const semConta = Object.fromEntries([...campos].filter(([, c]) => !c.conta));
   for (const c of campos.values()) {
     if (c.unidade_de && !['texto', 'opcao'].includes(campos.get(c.unidade_de)?.tipo)) erro(`campo ${c.id}: unidade_de aponta para campo inexistente ou que não é texto`);
+    if (c.pesa && ![c, campos.get(c.pesa)].every((x) => ['decimal', 'inteiro'].includes(x?.tipo))) erro(`campo ${c.id}: pesa aponta para campo que não é número`);
     if (c.busca && !campos.get(c.busca.por)?.caminho) erro(`campo ${c.id}: busca por campo que não é coluna da fonte`);
     if (c.conta) {
       const r = validarFormula(c.conta, { campos: semConta });

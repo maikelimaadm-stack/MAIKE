@@ -48,7 +48,7 @@ export const valorNaTela = (c, v, unidade) => {
     }
     const nome = unidade || c.unidade || (c.unidade_de ? '' : unidadeCanonica(g));
     const numero = escrever(texto, { maximumFractionDigits: CASAS_NA_TELA, minimumFractionDigits: Math.min(CASAS_NA_TELA, casasNoValor(texto)) });
-    return nome && !['cab', 'dia'].includes(nome) ? `${numero} ${unidadeEscrita(nome)}` : numero;
+    return nome && !['cab', 'dia'].includes(nome) ? `${numero} ${nome === 'DIARIA' ? t('reports.diarias', 'diária(s)') : unidadeEscrita(nome)}` : numero;
   }
   if (c.tipo === 'data') return parteDaData(String(v));
   if (c.tipo === 'instante') return dataHoraNaTela(new Date(v), { dateStyle: 'short', timeStyle: 'short' });

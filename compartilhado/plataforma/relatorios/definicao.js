@@ -159,6 +159,9 @@ export const conferirRelatorio = (doc, { existe, publicado = false, daTela = fal
       if (!de) { falta('campo_desconhecido', `${onde}.campo`, `este campo não existe ou você não pode ver: ${c.campo}`); return; }
       if (!agregacoesDoTipo(de.tipo).includes(c.conta)) { falta('conta', `${onde}.conta`, `"${c.conta}" não serve para "${de.nome}"`); return; }
       if (c.conta === 'media_ponderada') { const p = achar(c.peso); if (!p || !ehNumerico(p.tipo)) { falta('campo_desconhecido', `${onde}.peso`, 'a média ponderada pede o campo do peso, que é um número'); return; } }
+      // O preço de cada quilo não se mistura com o de cada saco: quem vale por unidade de outro campo pede a unidade dele.
+      const mede = achar(de.pesa);
+      if (mede?.unidade_de && c.conta !== 'contagem_distinta' && !doc.grupos.some((/** @type {any} */ g) => g?.campo === mede.unidade_de)) falta('unidade', 'grupos', `agrupe também por "${achar(mede.unidade_de)?.nome ?? mede.unidade_de}": "${de.nome}" é por unidade`);
       // Quilo com litro não se soma: a coluna da unidade tem de separar os grupos. Dinheiro, não: a moeda é conferida na conta.
       if (de.unidade_de && de.grandeza !== 'dinheiro' && c.conta !== 'contagem_distinta' && !doc.grupos.some((/** @type {any} */ g) => g?.campo === de.unidade_de)) falta('unidade', 'grupos', `agrupe também por "${achar(de.unidade_de)?.nome ?? de.unidade_de}": "${de.nome}" tem a unidade nesse campo`);
       return;

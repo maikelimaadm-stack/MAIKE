@@ -18177,10 +18177,13 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 
 **Decisão:** oito listas novas, sem tabela nova, com a mesma permissão das telas de cada uma.
 
-- **Gastos e receitas por natureza** (`financeiro.por_natureza`): cada parte do lançamento confirmado, com o grupo da natureza, o centro de custo e o de resultado. O lançamento divide o valor inteiro ou item a item, nunca os dois, então juntar as duas divisões não conta nada duas vezes. Vale a data de emissão, pago ou não; o que foi pago está em Pagamentos e recebimentos.
-- **Itens comprados e vendidos** (`financeiro.itens`): produto ou serviço, quantidade, preço e valor já com desconto e acréscimo.
-- **Insumos, máquinas e mão de obra das atividades** (`atividades.produtos`, `atividades.maquinas`, `atividades.pessoas`) e **peças das manutenções** (`patrimonio.pecas`). O insumo e a peça trazem a quantidade e o valor da saída do estoque. O custo só aparece a quem pode ver custos.
+- **Gastos e receitas por natureza** (`financeiro.por_natureza`): cada parte do lançamento confirmado, com a natureza, os dois primeiros níveis dela, o centro de custo e o de resultado. O lançamento divide o valor inteiro ou item a item, nunca os dois, então juntar as duas divisões não conta nada duas vezes. Vale a data de emissão, pago ou não; o que foi pago está em Pagamentos e recebimentos.
+- **Itens comprados e vendidos** (`financeiro.itens`): produto ou serviço, quantidade, preço e valor já com desconto, acréscimo e as despesas cobradas no documento.
+- **Insumos das atividades** (`atividades.produtos`): os do lançamento e os do diário das máquinas (a calda), como o custo da atividade. Combustível fica nos abastecimentos.
+- **Máquinas e mão de obra das atividades** (`atividades.maquinas`, `atividades.pessoas`) e **peças das manutenções** (`patrimonio.pecas`). O insumo e a peça trazem a quantidade e o valor da saída do estoque. O custo só aparece a quem pode ver custos.
 - **Planejamentos nos pastos** (`atividades.planejamentos`) e **medições de forragem** (`pastos.forragem`).
+- **Nome de hoje:** pasto, natureza e centro vão pelo nome do cadastro, não pelo gravado no dia. Renomear não divide o total em dois.
+- **Preço médio pela quantidade** (`pesa`, no contrato da lista): o preço unitário entra pela média ponderada, e o relatório pede a unidade separada. Preço por quilo não se mistura com preço por saco.
 - **Compra não se soma com venda,** nem gasto com receita: as duas listas do financeiro entram na regra de separar os lados, na tela e na conversa.
 - **O aviso sobre uma lista calculada** abre o registro dela pelo número (`_numero`), como as outras.
 - **Quatro relatórios prontos:** gastos por natureza, centro de custo mês a mês, insumos por pasto e peças por máquina.

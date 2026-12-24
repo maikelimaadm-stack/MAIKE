@@ -34,6 +34,17 @@ test('relatórios: um aberto', async ({ page }) => {
   await expect(page).toHaveScreenshot('mak-relatorios-ponto.png');
 });
 
+test('relatórios: gastos por natureza', async ({ page }) => {
+  await page.goto('/makstudio?parte=relatorios');
+  await esperarTela(page, page.getByText('Gastos por natureza'));
+  await page.getByText('Gastos por natureza').filter({ visible: true }).first().dblclick();
+  await esperarTela(page, page.getByText('Nutrição animal').first());
+  await page.mouse.move(2, 2);
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-relatorios-natureza.png');
+});
+
 test('relatórios: montar', async ({ page }) => {
   await abrir(page);
   await page.getByRole('tab', { name: 'Montar' }).click();

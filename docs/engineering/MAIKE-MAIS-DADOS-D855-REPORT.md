@@ -11,13 +11,14 @@
 
 | Parte | Arquivos |
 |---|---|
-| As listas | `backend/src/plataforma/porta/fontes/{financeiro,campo,cadastros}.js`, `porta/rateiosFinanceiros.js` |
+| As listas | `backend/src/plataforma/porta/fontes/{financeiro,campo,cadastros}.js`, `porta/rateiosFinanceiros.js`, `porta/insumosDasAtividades.js` |
+| O preço médio pela quantidade (`pesa`) | `catalogoDados/contratoFonte.js`, `compartilhado/plataforma/relatorios/definicao.js`, `src/domain/makRelatorios/editor.js` |
 | O registro que a lista calculada abre | `catalogoDados/leitorFonte.js`, `automacoes/situacoes.js` |
 | Os lados que não se somam | `src/domain/makRelatorios/palavras.js`, `assistente/construtor/ladosContrarios.js` |
 | Os prontos | `src/domain/makRelatorios/prontos.js` |
 
 ## Como foi conferido
 
-Com PostgreSQL de verdade: o total por natureza é o dos lançamentos confirmados, com rateio geral e por item; rascunho, cancelado, outra fazenda e outro cliente não entram; sem poder ver custo, a coluna não existe.
+Com PostgreSQL de verdade: o total por natureza é o dos lançamentos confirmados, com rateio geral e por item; rascunho, cancelado, outra fazenda e outro cliente não entram; sem poder ver custo, a coluna não existe. O insumo do diário da máquina bate com o custo da atividade, e a natureza de três níveis mostra os dois de cima. Uma revisão independente achou nove problemas, corrigidos antes de entrar.
 
 **Reversão:** reverter o commit. Relatório montado sobre uma lista nova deixaria de abrir, dizendo por quê.

@@ -21,7 +21,7 @@ before(async () => {
   A = acoes(app);
   s = await montarTenant(app);
   const outro = await montarTenant(app);
-  const pai = await prisma().naturezaFinanceira.create({ data: { cliente_id: s.c, empresa_id: s.e1.id, numero: '19', tipo: 'DESPESA', nome: 'CUSTEIO' } });
+  const pai = await prisma().naturezaFinanceira.create({ data: { cliente_id: s.c, empresa_id: s.e1.id, numero: '19', tipo: 'DESPESA', nome: 'CUSTEIO', pai_id: (await prisma().naturezaFinanceira.create({ data: { cliente_id: s.c, empresa_id: s.e1.id, numero: '18', tipo: 'DESPESA', nome: 'DESPESAS' } })).id } });
   await prisma().naturezaFinanceira.update({ where: { id: s.e1.desp2.id }, data: { pai_id: pai.id } });
   geral = await A.criarConfirmar(s.token, docSem(s.e1, { valor_bruto: '500.00', rateios: [{ natureza_id: s.e1.desp.id, centro_custo_id: s.e1.cc.id, valor: '300.00' }, { natureza_id: s.e1.desp2.id, centro_custo_id: s.e1.cc2.id, valor: '200.00' }] }));
   const servico = (descricao, valor, natureza) => ({ tipo_item: 'SERVICO', unidade: 'UN', quantidade: '2', valor_unitario: valor, descricao, rateios: [{ natureza_id: natureza.id, valor: (Number(valor) * 2).toFixed(2) }] });
@@ -47,7 +47,7 @@ after(async () => {
 const JUNHO = { de: '2027-06-01', ate: '2027-06-30' };
 const ler = (id, campos, extra = {}) => portaMaike.emLeitura({ clienteId: s.c }, s.e1.id, (f) => lerFonte(portaMaike.oQueExiste().catalogo.get(id), { ...f, clienteId: s.c, campos, periodo: JUNHO, ...extra }));
 const gerar = (documento) => A.ok(A.req('POST', '/plataforma/relatorios/gerar', s.token, { empresa_id: s.e1.id, documento: { ...relatorioVazio('R'), periodo: { tipo: 'intervalo', ...JUNHO }, ...documento } }));
-const PAGAR = { campo: 'direcao', op: 'igual', valor: 'PAGAR' };
+const PAGAR = { campo: 'direcao', op: 'igual', valor: 'GASTO' };
 
 describe('gastos por natureza', () => {
   test('o geral e o por item se juntam, e o total é o dos lançamentos confirmados', async () => {
@@ -55,10 +55,13 @@ describe('gastos por natureza', () => {
     assert.deepEqual(r.linhas.map((l) => [l.valores.natureza.replace(/ \S+$/, ''), Number(l.valores.total)]), [['ENERGIA', 20], ['FRETE', 280], ['INSUMOS', 300]]);
     assert.equal(Number(r.total.valores.total), Number(geral.valor_total) + Number(porItem.valor_total));
   });
-  test('o grupo é a natureza de cima; sem ela, a própria; o centro de custo e o item vêm junto', async () => {
-    const linhas = await ler('financeiro.por_natureza', ['grupo', 'centro_custo', 'item', 'valor', 'direcao']);
+  test('os níveis vão de cima até a natureza; o centro de custo e o item vêm junto, pelo nome de hoje', async () => {
+    await prisma().centroCusto.update({ where: { id: s.e1.cc.id }, data: { nome: 'PECUARIA DE CORTE' } });
+    const linhas = await ler('financeiro.por_natureza', ['natureza', 'grupo', 'subgrupo', 'centro_custo', 'item', 'valor', 'direcao']);
     const da = (valor) => linhas.find((l) => Number(l.valor) === valor);
-    assert.deepEqual([da(200).grupo, da(300).grupo.replace(/ \S+$/, ''), da(300).centro_custo.replace(/ \S+$/, ''), da(80).item, da(80).centro_custo, da(900).direcao], ['CUSTEIO', 'INSUMOS', 'REBANHO', 'FRETE DO CALCARIO', null, 'RECEBER']);
+    const semNumero = (t) => t.replace(/ \S+$/, '');
+    assert.deepEqual([da(200).grupo, da(200).subgrupo, semNumero(da(200).natureza), semNumero(da(300).grupo), semNumero(da(300).subgrupo)], ['DESPESAS', 'CUSTEIO', 'FRETE', 'INSUMOS', 'INSUMOS']);
+    assert.deepEqual([da(300).centro_custo, da(80).item, da(80).centro_custo, da(900).direcao, da(300).direcao], ['PECUARIA DE CORTE', 'FRETE DO CALCARIO', null, 'RECEITA', 'GASTO']);
     assert.equal(linhas.length, 5);
   });
   test('só os lançamentos pedidos, e cada linha abre o lançamento dela pelo número', async () => {
@@ -73,5 +76,12 @@ describe('itens comprados e vendidos', () => {
   test('o serviço aparece pela descrição, com quantidade, preço e valor, e abre o lançamento', async () => {
     const linhas = await ler('financeiro.itens', ['item', 'quantidade', 'unidade', 'valor_unitario', 'valor', 'direcao'], { com_destino: true });
     assert.deepEqual(linhas.map((l) => [l.item, Number(l.quantidade), Number(l.valor_unitario), Number(l.valor), l._abre.numero]).sort((a, b) => b[3] - a[3]), [['FRETE DO CALCARIO', 2, 40, 80, porItem.numero], ['ENERGIA DO POCO', 2, 10, 20, porItem.numero]]);
+  });
+  test('o preço médio é pela quantidade, e pede a unidade separada', async () => {
+    const colunas = [{ id: 'preco', conta: 'media_ponderada', campo: 'valor_unitario', peso: 'quantidade' }];
+    const com = await gerar({ fonte: 'financeiro.itens', se: { campo: 'direcao', op: 'igual', valor: 'COMPRA' }, grupos: [{ campo: 'unidade' }], colunas });
+    assert.deepEqual(com.linhas.map((l) => [l.valores.unidade, Number(l.valores.preco)]), [['UN', 25]]);
+    const sem = await A.req('POST', '/plataforma/relatorios/gerar', s.token, { empresa_id: s.e1.id, documento: { ...relatorioVazio('R'), fonte: 'financeiro.itens', grupos: [{ campo: 'item' }], colunas } });
+    assert.match(JSON.stringify(sem.json()), /agrupe também por ..Unidade../);
   });
 });

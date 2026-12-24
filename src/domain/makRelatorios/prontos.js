@@ -41,14 +41,14 @@ export const PRONTOS = Object.freeze([
   {
     id: 'gastos-por-natureza', get nome() { return t('reports.prontoNatureza', 'Gastos por natureza'); }, get descricao() { return t('reports.prontoNaturezaNota', 'Para onde foi o dinheiro no mês passado, pago ou não.'); },
     alteracoes: () => [
-      ...dados('financeiro.por_natureza', { tipo: 'mes_anterior' }, 'periodo_anterior'), { op: 'definir_condicao', condicao: { campo: 'direcao', op: 'igual', valor: 'PAGAR' } }, { op: 'agrupar', grupos: [{ campo: 'natureza' }] },
+      ...dados('financeiro.por_natureza', { tipo: 'mes_anterior' }, 'periodo_anterior'), { op: 'definir_condicao', condicao: { campo: 'direcao', op: 'igual', valor: 'GASTO' } }, { op: 'agrupar', grupos: [{ campo: 'natureza' }] },
       { op: 'definir_colunas', colunas: [soma('valor', t('reports.valor', 'Valor')), { id: 'parte', percentual: 'total_valor' }, { id: 'antes', anterior: 'total_valor' }, { id: 'mudou', variacao: 'total_valor' }] }, maior('total_valor'), desenho('barras', ['total_valor']),
     ],
   },
   {
     id: 'centro-de-custo-por-mes', get nome() { return t('reports.prontoCentroDeCusto', 'Centro de custo mês a mês'); }, get descricao() { return t('reports.prontoCentroDeCustoNota', 'O gasto de cada centro de custo no ano, com uma coluna por mês.'); },
     alteracoes: () => [
-      ...dados('financeiro.por_natureza', { tipo: 'ano_ate_hoje' }), { op: 'definir_condicao', condicao: { campo: 'direcao', op: 'igual', valor: 'PAGAR' } }, { op: 'agrupar', grupos: [{ campo: 'centro_custo' }, { campo: 'emissao', por: 'mes' }] },
+      ...dados('financeiro.por_natureza', { tipo: 'ano_ate_hoje' }), { op: 'definir_condicao', condicao: { campo: 'direcao', op: 'igual', valor: 'GASTO' } }, { op: 'agrupar', grupos: [{ campo: 'centro_custo' }, { campo: 'emissao', por: 'mes' }] },
       { op: 'definir_colunas', colunas: [soma('valor', t('reports.valor', 'Valor'))] }, { op: 'cruzar', grupo: 'emissao_mes' }, maior('total_valor'),
     ],
   },

@@ -349,7 +349,7 @@ describe('o que se gastou em cada atividade e manutenção (D-PROD-855)', () => 
     const [insumo, ...mais] = await ler('atividades.produtos', ['atividade', 'pasto', 'produto', 'quantidade', 'unidade', 'custo']);
     const saida = await prisma().movimentacaoEstoque.findFirst({ where: { cliente_id: s.c, empresa_id: s.e1.id, tipo_movimentacao: 'Saída' }, orderBy: { id: 'asc' } });
     assert.deepEqual([mais.length, insumo.atividade, insumo.pasto, Number(insumo.quantidade), insumo.unidade, Number(insumo.custo)], [0, 'Roçada', 'Pasto A', Number(saida.quantidade), saida.unidade_medida, Number(saida.valor_total)]);
-    assert.deepEqual((await ler('atividades.maquinas', ['bem', 'uso', 'uso_unidade', 'area_feita', 'custo'])).map((l) => [l.uso_unidade, Number(l.uso), Number(l.area_feita), Number(l.custo)]), [['h', 8.5, 12, 1275]]);
+    assert.deepEqual((await ler('atividades.maquinas', ['bem', 'trabalho', 'uso_unidade', 'area_feita', 'custo'])).map((l) => [l.uso_unidade, Number(l.trabalho), Number(l.area_feita), Number(l.custo)]), [['h', 8.5, 12, 1275]]);
     assert.deepEqual((await ler('atividades.pessoas', ['pessoa', 'unidade', 'quantidade', 'custo'])).map((l) => [l.pessoa, l.unidade, Number(l.quantidade), Number(l.custo)]), [['João', 'DIARIA', 2, 360]]);
     const pecas = await ler('patrimonio.pecas', ['bem', 'tipo', 'produto', 'custo']);
     assert.deepEqual(pecas.map((l) => [l.tipo, Number(l.custo)]), [['CORRETIVA', Number(saida.valor_total)]]);
