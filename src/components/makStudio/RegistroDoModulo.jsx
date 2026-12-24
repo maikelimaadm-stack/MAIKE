@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import ComentariosDoRegistro from "./ComentariosDoRegistro";
 import EfeitosDoRegistro from "./EfeitosDoRegistro";
 import FormularioDoModulo from "./FormularioDoModulo";
 import HistoricoDoRegistro from "./HistoricoDoRegistro";
@@ -159,10 +160,11 @@ export default function RegistroDoModulo({ modulo, quem, registro, editando, for
           depoisDaSecao={(s) => (aviso && s.id === doAviso?.id ? <p className="mk-uso__nota" role="note" data-testid="uso-aprovacao"><Aprovar className="h-4 w-4" aria-hidden /> <span>{aviso.texto}</span></p> : null)}
         />
       </div>
-      {/* O que o servidor ainda não conhece não tem quem aponte para ele nem histórico. */}
+      {/* O que o servidor ainda não conhece não tem quem aponte para ele nem histórico, e ninguém o comentou. */}
       {registro?.versao && !editando ? (
         <div>
           {aoIr ? <LigadosDoRegistro modulo={modulo} modulos={modulos ?? []} quem={quem} registro={registro} online={online} aoIr={aoIr} /> : null}
+          <ComentariosDoRegistro modulo={modulo} quem={quem} registro={registro} online={online} />
           <HistoricoDoRegistro modulo={modulo} quem={quem} registro={registro} online={online} />
         </div>
       ) : null}

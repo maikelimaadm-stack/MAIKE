@@ -1,6 +1,6 @@
 /** MAK Studio (D-PROD-789) — o que aconteceu com um registro, em palavras: quem fez, o que mudou (de → para) e quando. */
-import { dataHoraNaTela } from '@/lib/regional/formato';
 import { t } from '@/lib/i18n';
+import { horaDaFazenda } from './horaDaFazenda';
 import { valorNoRegistro } from './usoNaTela';
 import { iguais } from '../../../compartilhado/makStudio/constantes.js';
 import { campoDe } from '../../../compartilhado/makStudio/definicao.js';
@@ -14,7 +14,7 @@ const FEITOS = {
   aprovar: (nome) => t('studio.histAprovou', '{{nome}} aprovou', { nome }), recusar: (nome) => t('studio.histRecusou', '{{nome}} recusou', { nome }),
   cancelar: (nome) => t('studio.histCancelou', '{{nome}} cancelou', { nome }), passar: (nome) => t('studio.histPassou', '{{nome}} passou de etapa', { nome }), excluir: (nome) => t('studio.histExcluiu', '{{nome}} excluiu', { nome }),
 };
-const hora = (/** @type {string} */ iso) => dataHoraNaTela(new Date(iso), { dateStyle: 'short', timeStyle: 'short' });
+const hora = (/** @type {string} */ iso) => horaDaFazenda(new Date(iso));
 
 /** @param {Record<string, any>} c @param {any} v */
 const texto = (c, v) => (tipoDe(c.tipo)?.base === 'gps' && v ? `${v.lat}, ${v.lng}` : valorNoRegistro(c, v)) || t('studio.histVazio', 'vazio');

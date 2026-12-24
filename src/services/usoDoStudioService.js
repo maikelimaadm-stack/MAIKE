@@ -38,6 +38,11 @@ export const efeitosDoRegistro = (onde) => operacoesDoStudio.efeitos(onde);
 /** O que aconteceu com o registro, do mais novo para o mais antigo; só com internet. @param {{ modulo_id: string, empresa_id: string, ambiente: 'teste'|'real', registro_id: string, cursor?: string|null }} onde */
 export const historicoDoRegistro = (onde) => operacoesDoStudio.historico(onde);
 
+/** Os comentários e as visões guardadas (D-PROD-817); só com internet. */
+export const { comentarios: comentariosDoRegistro, comentar, apagarComentario, pessoas: pessoasDoModulo, visoes: visoesGuardadas, criarVisao, alterarVisao, apagarVisao } = operacoesDoStudio;
+/** A recusa do servidor como a tela a diz; nulo quando ele nem respondeu. @param {any} erro @returns {{ codigo: string, mensagem: string }|null} */
+export const recusaDoServidor = (erro) => (typeof erro?.details?.motivo === 'string' ? { codigo: erro.details.motivo, mensagem: String(erro.mensagemDaFila ?? '') } : null);
+
 /** Quem lançou o registro, ou nulo quando não dá para saber agora. O que ainda não subiu é de quem está no aparelho. @param {Disponivel} modulo @param {Quem} quem @param {any} registro @returns {Promise<string|null>} */
 export const quemLancou = async (modulo, quem, registro) => {
   if (!registro.criado_por || registro.criado_por === quem.usuario.id) return quem.usuario.rotulo;

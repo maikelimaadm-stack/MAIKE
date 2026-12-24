@@ -7,6 +7,7 @@ import { B1DatePicker } from "@/components/cadastro/base1/MgDatePicker";
 import { B1Switch } from "@/components/cadastro/base1/Base1Ui";
 import { exemploDoLocale, formatarMoeda, paraTextoDeEdicao } from "@/lib/dinheiroDecimal";
 import { lerNumero, tecladoDoNumero } from "@/domain/makStudio/lerNumero";
+import { doCampoDeInstante, paraOCampoDeInstante } from "@/domain/makStudio/horaDaFazenda";
 import { ehDinheiro, valorNoRegistro } from "@/domain/makStudio/usoNaTela";
 import { t } from "@/lib/i18n";
 
@@ -80,7 +81,7 @@ export default function CampoDoModulo({ campo, novo = false, onChange, emUso = u
       case "numero": return <Numero {...comum} campo={campo} onChange={onChange} />;
       case "data": return <B1DatePicker {...comum} value={valor ?? ""} onChange={onChange} min={campo.minimo ?? undefined} max={campo.maximo ?? undefined} className={CTL} />;
       case "hora": return <B1HoraPicker {...comum} value={valor ?? ""} onChange={onChange} />;
-      case "data_hora": return <input {...comum} type="datetime-local" className={CTL} value={paraOCampoDeInstante(valor)} onChange={(e) => onChange(e.target.value ? new Date(e.target.value).toISOString() : null)} />;
+      case "data_hora": return <input {...comum} type="datetime-local" className={CTL} value={paraOCampoDeInstante(valor)} onChange={(e) => onChange(doCampoDeInstante(e.target.value))} />;
       case "escolha": return daLista(opcoes, valor ?? "", (v) => onChange(v || null));
       case "varias_escolhas": return <B1MultiSelecao rotulo={rotulo} opcoes={opcoes} valor={valor ?? []} onChange={onChange} />;
       // Obrigatório e sem resposta: um interruptor pareceria já dizer "não".
@@ -118,9 +119,3 @@ export default function CampoDoModulo({ campo, novo = false, onChange, emUso = u
     </B1Field>
   );
 }
-
-/** O instante gravado, na hora do aparelho, como o campo do navegador espera. @param {any} iso */
-const paraOCampoDeInstante = (iso) => {
-  const d = iso ? new Date(iso) : null;
-  return d && !Number.isNaN(d.getTime()) ? new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
-};

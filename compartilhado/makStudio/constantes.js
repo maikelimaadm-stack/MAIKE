@@ -46,6 +46,12 @@ export const LIMITES = Object.freeze({
   registrosPorPagina: 200,
   opcoesDoCadastro: 2000,
   registrosNoAparelho: 5000,
+  letrasDoComentario: 2000,
+  marcadosNoComentario: 20,
+  visoesPorPessoa: 30,
+  nomeDaVisao: 60,
+  valoresNaVisao: 500,
+  letrasDaVisao: 30 * 1000,
 });
 
 /** Id técnico: nasce uma vez e nunca muda. O nome que a pessoa vê é outro campo. */

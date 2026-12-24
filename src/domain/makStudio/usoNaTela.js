@@ -8,6 +8,7 @@ import { envioParado } from '../../../compartilhado/makStudio/aparelho.js';
 import { campoDe, etapasDe } from '../../../compartilhado/makStudio/definicao.js';
 import { etapaDoRegistro } from '../../../compartilhado/makStudio/etapas.js';
 import { casasDoCampo, tipoDe, unidadeDoCampo, vazio } from '../../../compartilhado/makStudio/tipos.js';
+import { COLUNA_DA_SITUACAO } from '../../../compartilhado/makStudio/visoesGuardadas.js';
 
 /** "Saída de madeira" → "saída": o que vem depois do "de" diz de que tipo é, e não o que é. @param {unknown} nome */
 const antesDoDe = (nome) => String(nome ?? '').trim().split(/\s+(?:de|da|do|das|dos|na|no|nas|nos|em|para|por|com|del|of|for)\s+/i)[0].toLocaleLowerCase();
@@ -77,6 +78,13 @@ export const opcoesComCor = (c, v) => {
 };
 /** O valor de um campo na lista; o registro de antes das etapas está na primeira, como no quadro. @param {Record<string, any>} def @param {any} r @param {string} id */
 export const valorNaLista = (def, r, id) => (etapasDe(def)?.campo === id ? etapaDoRegistro(def, r.valores) : r.valores?.[id]);
+/** O texto de uma célula da lista, o mesmo na tela, no filtro e na planilha. @param {Record<string, any>} def @param {any} r @param {string} id */
+export const textoDaCelula = (def, r, id) => {
+  if (id === COLUNA_DA_SITUACAO) return situacaoDoRegistro(r).rotulo;
+  const c = campoDe(def, id);
+  if (c?.tipo === 'numero_automatico') return r.numero ? String(r.numero) : '';
+  return valorNoRegistro(c, valorNaLista(def, r, id));
+};
 /** @param {Record<string, any>} c */
 export const ehDinheiro = (c) => unidadeDoCampo(/** @type {any} */ (c)) === 'moeda' || (c.grandeza ?? tipoDe(c.tipo)?.grandeza) === 'dinheiro';
 /** "Quantidade (m³)" → "Quantidade". @param {unknown} rotulo */

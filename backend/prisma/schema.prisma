@@ -178,6 +178,8 @@ model Cliente {
   registrosStudioIndice        RegistroStudioIndice[]
   registrosStudioEfeitos       RegistroStudioEfeito[]
   registrosStudioArquivos      RegistroStudioArquivo[]
+  registrosStudioComentarios   RegistroStudioComentario[] // D-PROD-817
+  visoesStudio                 VisaoStudio[]
   motivosEntradaEstoque        MotivoEntradaEstoque[] // D-PROD-259
   motivosSaidaEstoque          MotivoSaidaEstoque[] // D-PROD-264
   saidasEstoque                SaidaEstoque[]
@@ -2416,6 +2418,7 @@ model Empresa {
   manutencoesBemItem    ManutencaoBemItem[]
   planosManutencaoBem   PlanoManutencaoBem[]
   registrosStudio RegistroStudio[] // D-PROD-741
+  visoesStudio VisaoStudio[] // D-PROD-817
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, numero_empresa])
@@ -5379,6 +5382,7 @@ model Definicao {
   cliente   Cliente           @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   versoes   DefinicaoVersao[]
   registros RegistroStudio[]
+  visoes    VisaoStudio[]
 
   @@unique([cliente_id, id])
   @@index([cliente_id, tipo, situacao])
@@ -5438,6 +5442,7 @@ model RegistroStudio {
   indice    RegistroStudioIndice[]
   efeitos   RegistroStudioEfeito[]
   arquivos  RegistroStudioArquivo[]
+  comentarios RegistroStudioComentario[]
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, empresa_id, id])
@@ -5513,6 +5518,53 @@ model RegistroStudioArquivo {
 
   @@unique([cliente_id, id])
   @@index([cliente_id, registro_id])
+}
+
+// RegistroStudioComentario — D-PROD-817. O que se escreveu num registro de módulo criado. `marcados`: ids das pessoas marcadas.
+// Só o autor apaga o seu, e a linha fica, sem o texto e com `apagado_em`. Teste e real seguem o registro. Não mexe na versão do registro.
+model RegistroStudioComentario {
+  id          String    @id @default(cuid())
+  cliente_id  String    @db.VarChar(64)
+  empresa_id  String    @db.VarChar(64)
+  registro_id String    @db.VarChar(64)
+  autor_id    String    @db.VarChar(64)
+  texto       String    @db.VarChar(2000)
+  marcados    Json      @default("[]")
+  criado_em   DateTime
+  apagado_em  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  cliente  Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  registro RegistroStudio @relation(fields: [cliente_id, empresa_id, registro_id], references: [cliente_id, empresa_id, id], onDelete: Cascade)
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, registro_id, criado_em, id], map: "RegistroStudioComentario_registro_idx")
+}
+
+// VisaoStudio — D-PROD-817. A lista de um módulo como alguém a deixou, com um nome: busca, filtros, ordem, colunas e forma.
+// `dados` só tem as chaves da lista fechada de `compartilhado/makStudio/visoesGuardadas.js`. `de_todos`: aparece para quem usa
+// o módulo nesta fazenda; senão, só para `dono_id`. `versao` é a trava de edição ao mesmo tempo.
+model VisaoStudio {
+  id           String   @id @default(cuid())
+  cliente_id   String   @db.VarChar(64)
+  empresa_id   String   @db.VarChar(64)
+  definicao_id String   @db.VarChar(64)
+  ambiente     String   @db.VarChar(8)
+  dono_id      String   @db.VarChar(64)
+  de_todos     Boolean  @default(false)
+  nome         String   @db.VarChar(60)
+  dados        Json
+  versao       Int      @default(1)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  cliente   Cliente   @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
+  empresa   Empresa   @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Cascade)
+  definicao Definicao @relation(fields: [cliente_id, definicao_id], references: [cliente_id, id], onDelete: Restrict)
+
+  @@unique([cliente_id, id])
+  @@index([cliente_id, definicao_id, empresa_id, ambiente, dono_id], map: "VisaoStudio_modulo_idx")
 }
 
 /// D-PROD-756 — o número (ou usuário) de um canal ligado a uma pessoa do sistema. Uma identidade só vale para uma pessoa por
