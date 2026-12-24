@@ -6,7 +6,7 @@ import { listaDeNomes } from '../../../../../compartilhado/plataforma/importador
 import { PAPEIS, TIPOS_FUNCIONARIO, aplicarPapelFuncionario, dadosFuncionarioDoCorpo, digitos, lerPapeis } from '../../../modules/fornecedores/fornecedorDominio.js';
 import { textoDoCorpo } from '../../../modules/gestao/gestaoComum.js';
 import { TIPOS_PESSOA } from '../../../modules/gestao/parceiroService.js';
-import { TETO_DE_CADASTROS, comARegraDoCadastro, mesmo, mudarPelaTela, nomeParecido, osQueExistem, porChave } from './comum.js';
+import { ESTADOS, TETO_DE_CADASTROS, comARegraDoCadastro, mesmo, mudarPelaTela, nomeParecido, osQueExistem, porChave } from './comum.js';
 
 const [FISICA, JURIDICA] = TIPOS_PESSOA;
 const TEXTOS = ['nome', 'razao_social', 'rg', 'inscricao_estadual', 'nome_responsavel', 'telefone', 'endereco', 'cidade', 'estado', 'cep', 'codigo_ibge', 'observacoes'];
@@ -38,7 +38,7 @@ export const DESTINO_PARCEIROS = Object.freeze({
     { id: 'email', nome: 'E-mail', tipo: 'email', sinonimos: ['Email', 'Correio eletrônico', 'Correo'] },
     { id: 'endereco', nome: 'Endereço', tipo: 'texto', maximo_de_letras: 255, sinonimos: ['Logradouro', 'Rua', 'Address', 'Dirección'] },
     { id: 'cidade', nome: 'Cidade', tipo: 'texto', maximo_de_letras: 128, sinonimos: ['Município', 'City', 'Ciudad'] },
-    { id: 'estado', nome: 'Estado', tipo: 'texto', maximo_de_letras: 8, sinonimos: ['UF', 'State'] },
+    { id: 'estado', nome: 'Estado', tipo: 'texto', maximo_de_letras: 8, traduz: ESTADOS, sinonimos: ['UF', 'State'] },
     { id: 'cep', nome: 'CEP', tipo: 'codigo', maximo_de_letras: 16, sinonimos: ['Código postal', 'Zip'] },
     { id: 'codigo_ibge', nome: 'Código IBGE', tipo: 'codigo', maximo_de_letras: 16, sinonimos: ['IBGE'] },
     { id: 'funcionario_tipo', nome: 'Tipo de funcionário', tipo: 'opcao', sinonimos: ['Vínculo', 'Contrato'] },

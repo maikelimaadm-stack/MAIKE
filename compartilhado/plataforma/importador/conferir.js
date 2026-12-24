@@ -2,8 +2,8 @@
  * Importador — a correspondência confirmada pela pessoa e a conferência de cada linha: pronta, repetida ou com erro.
  * Não grava e não consulta: as listas, o que já existe e a conferência da rota chegam prontos.
  */
-import { chaveDoTexto, cortar, pareceDeGente, semSujeira } from './celulas.js';
-import { FORMATOS_DE_DATA, FORMATOS_DE_NUMERO, converter, converterPadrao } from './valores.js';
+import { chaveDoTexto, cortar, pareceDeGente, semSujeira, semValor } from './celulas.js';
+import { FORMATOS_DE_DATA, FORMATOS_DE_NUMERO, converter, converterPadrao, pistaDoNumero, vaziaPara } from './valores.js';
 
 /** @typedef {import('./reconhecer.js').Campo} Campo @typedef {import('./reconhecer.js').ColunaVista} ColunaVista @typedef {import('./xlsx.js').LinhaLida} LinhaLida */
 /** @typedef {{ codigo: string, mensagem: string, campo?: string|null, coluna?: number|null }} Motivo */
@@ -18,9 +18,9 @@ import { FORMATOS_DE_DATA, FORMATOS_DE_NUMERO, converter, converterPadrao } from
 /**
  * @typedef {{ id: string, nome: string, campos: readonly Campo[], um_destes?: ReadonlyArray<{ campos: readonly string[], mensagem: string }>,
  *   montar: (valores: Record<string, any>, contexto: any, dePadrao?: ReadonlySet<string>) => { corpo: Record<string, any>, erros?: Array<{ campo?: string|null, codigo?: string, mensagem: string }>, avisos?: string[] },
- *   mudar?: { identifica: readonly string[], montar: (valores: Record<string, any>, contexto: any) => { corpo: Record<string, any>, erros?: Array<{ campo?: string|null, codigo?: string, mensagem: string }>, avisos?: string[] },
+ *   mudar?: { identifica: readonly string[], todas?: boolean, montar: (valores: Record<string, any>, contexto: any) => { corpo: Record<string, any>, erros?: Array<{ campo?: string|null, codigo?: string, mensagem: string }>, avisos?: string[] },
  *     conferir?: (corpo: Record<string, any>, alvo: string, contexto: any, existentes: Map<string, JaExiste[]>) => { erros?: Array<{ campo?: string|null, codigo?: string, mensagem: string }>, avisos?: string[] } },
- *   chaves: (corpo: Record<string, any>) => ChaveDaLinha[] }} DestinoDaConferencia `mudar`: como a linha muda um cadastro que já existe, só com o que a planilha traz; `conferir`: o que se diz depois de achar qual é
+ *   chaves: (corpo: Record<string, any>) => ChaveDaLinha[] }} DestinoDaConferencia `mudar`: como a linha muda um cadastro que já existe, só com o que a planilha traz; `todas`: só o conjunto das colunas diz qual é; `conferir`: o que se diz depois de achar qual é
  * @typedef {{ colunas: Array<{ coluna: number, campo: string, formato?: string|null }>, padroes?: Record<string, string>, gravar_parecidas?: boolean, atualizar?: boolean }} Correspondencia
  */
 
@@ -88,12 +88,23 @@ export const conferirCorrespondencia = (pedida, { destino, colunas, contexto }) 
     // Quem já existe só muda no que a planilha traz: o obrigatório que falta impede a linha nova, na conferência, e não a planilha.
     const identifica = destino.mudar?.identifica ?? [];
     if (!identifica.length) problemas.push({ codigo: 'NAO_ATUALIZA', mensagem: 'este cadastro não aceita mudar os que já existem pela planilha' });
+    else if (destino.mudar?.todas) for (const id of identifica.filter((x) => !usados.campo.has(x))) problemas.push({ codigo: 'CAMPO_OBRIGATORIO', mensagem: `para achar os que já existem, falta dizer qual coluna é "${campos.get(id)?.nome ?? id}"`, campo: id });
     else if (!identifica.some((id) => usados.campo.has(id))) problemas.push({ codigo: 'CAMPO_OBRIGATORIO', mensagem: `para achar os que já existem, falta dizer qual coluna é ${identifica.map((id) => `"${campos.get(id)?.nome ?? id}"`).join(' ou ')}`, campo: identifica[0] });
   }
   if (!atualizar) for (const c of destino.campos) if (c.obrigatorio && !tem(c.id)) problemas.push({ codigo: 'CAMPO_OBRIGATORIO', mensagem: `falta dizer qual coluna é "${c.nome}", ou um valor para todas as linhas`, campo: c.id });
   if (!atualizar) for (const g of destino.um_destes ?? []) if (!g.campos.some(tem)) problemas.push({ codigo: 'CAMPO_OBRIGATORIO', mensagem: g.mensagem, campo: g.campos[0] });
   return { problemas, mapa: { colunas: mapa, padroes, gravar_parecidas: pedida.gravar_parecidas === true, ...(atualizar ? { atualizar } : {}) } };
 };
+
+const DE_TOTAL = new Set(['total', 'totais', 'total geral', 'totais gerais', 'subtotal', 'sub total', 'soma', 'somatorio', 'somatoria', 'total general', 'grand total']);
+const DE_RODAPE = /^(?:emitid|gerad|impress[oa]|fonte\b|p[aá]g(?:ina|\.)|relat[oó]rio|observa[cç][aã]o:|obs\.?:|\*|total de (?:registros|linhas|itens))/i;
+/** "Total" na frente e só números no resto: a conta do fim da planilha, e não um cadastro. @param {LinhaLida['celulas']} celulas */
+const ehTotal = (celulas) => {
+  const [primeira, ...resto] = celulas.filter((c) => !semValor(c));
+  return typeof primeira === 'string' && primeira.length <= 40 && DE_TOTAL.has(chaveDoTexto(primeira)) && resto.length > 0 && resto.every((c) => (typeof c === 'string' ? pistaDoNumero(c) !== null : Boolean(c && ('n' in c || 'e' in c))));
+};
+/** Uma célula só, depois da última linha com dados. @param {LinhaLida['celulas']} celulas */
+const ehRodape = (celulas) => { const cheias = celulas.filter((c) => !semValor(c)); return cheias.length === 1 && typeof cheias[0] === 'string' && (DE_RODAPE.test(cheias[0]) || DE_TOTAL.has(chaveDoTexto(cortar(cheias[0], 40)))); };
 
 /**
  * @typedef {{ numero: number, situacao: 'PRONTA'|'DUPLICADA'|'ERRO'|'PULADA', corpo: Record<string, any>|null, motivos: Motivo[], avisos: Motivo[], chaves: ChaveDaLinha[], alvo: string|null }} LinhaConferida `alvo`: o cadastro que esta linha muda, quando não é novo
@@ -109,6 +120,7 @@ export const conferirLinhas = ({ linhas, cabecalho, mapa, destino, contexto, exi
   const colunaDe = new Map(mapa.colunas.map((m) => [m.campo, m]));
   const usados = destino.campos.filter((c) => colunaDe.has(c.id) || Object.hasOwn(mapa.padroes ?? {}, c.id));
   const titulos = linhas.find((l) => l.numero === cabecalho)?.celulas.map(chaveDoTexto).join('|');
+  const ultimaCheia = linhas.reduce((n, l) => (l.celulas.filter((c) => !semValor(c)).length > 1 ? Math.max(n, l.numero) : n), cabecalho);
   /** @type {Map<string, JaExiste[]>} */
   const noArquivo = new Map();
   /** @type {Map<string, { campo: string, valor: string, linhas: number }>} */
@@ -121,7 +133,8 @@ export const conferirLinhas = ({ linhas, cabecalho, mapa, destino, contexto, exi
     const r = { numero: l.numero, situacao: 'PRONTA', corpo: null, motivos: [], avisos: [], chaves: [], alvo: null };
     saida.push(r);
     if (l.celulas.map((c) => (typeof c === 'string' ? chaveDoTexto(c) : '')).join('|') === titulos) { r.situacao = 'PULADA'; r.motivos.push({ codigo: 'CABECALHO_REPETIDO', mensagem: 'é o cabeçalho de novo' }); continue; }
-    if (mapa.colunas.every((m) => (l.celulas[m.coluna] ?? null) === null)) { r.situacao = 'PULADA'; r.motivos.push({ codigo: 'LINHA_VAZIA', mensagem: 'nenhuma das colunas escolhidas está preenchida' }); continue; }
+    if (mapa.colunas.every((m) => semValor(l.celulas[m.coluna]))) { r.situacao = 'PULADA'; r.motivos.push({ codigo: 'LINHA_VAZIA', mensagem: 'nenhuma das colunas escolhidas está preenchida' }); continue; }
+    if (ehTotal(l.celulas) || l.numero > ultimaCheia && ehRodape(l.celulas)) { r.situacao = 'PULADA'; r.motivos.push({ codigo: 'LINHA_DE_TOTAL', mensagem: 'parece o total ou o rodapé da planilha' }); continue; }
     /** @type {Record<string, any>} */
     const valores = {};
     /** @type {Set<string>} */
@@ -131,7 +144,8 @@ export const conferirLinhas = ({ linhas, cabecalho, mapa, destino, contexto, exi
     for (const campo of usados) {
       const m = colunaDe.get(campo.id);
       const coluna = m?.coluna ?? null;
-      const celula = m ? l.celulas[m.coluna] ?? null : null;
+      const escrita = m ? l.celulas[m.coluna] ?? null : null;
+      const celula = vaziaPara(campo, escrita, contexto) ? null : escrita;
       const padrao = celula === null ? mapa.padroes?.[campo.id] : undefined;
       const c = padrao === undefined ? converter(campo, celula, m?.formato ?? null, contexto) : converterPadrao(campo, padrao, contexto);
       if (padrao !== undefined) dePadrao.add(campo.id);
@@ -222,6 +236,18 @@ export const repeticoes = (chaves, noArquivo, existentes) => {
 };
 /** O motivo como fica guardado na linha. @param {Motivo & { forca: string }} m @returns {Motivo} */
 export const semForca = ({ codigo, mensagem }) => ({ codigo, mensagem });
+
+/** As linhas que a conferência deixou de fora ou não achou, para a pessoa ver antes de gravar. @param {readonly LinhaConferida[]} linhas @param {Correspondencia} mapa @returns {string[]} */
+export const avisosDasLinhas = (linhas, mapa) => {
+  const totais = linhas.filter((l) => l.motivos.some((m) => m.codigo === 'LINHA_DE_TOTAL')).map((l) => l.numero);
+  const quais = `${totais.slice(0, 10).join(', ')}${totais.length > 10 ? ` e mais ${totais.length - 10}` : ''}`;
+  const lidas = linhas.filter((l) => l.situacao !== 'PULADA');
+  const achou = (/** @type {LinhaConferida} */ l) => l.alvo !== null || l.motivos.some((m) => m.codigo === 'VARIOS_CADASTROS');
+  return [
+    ...(totais.length ? [totais.length === 1 ? `a linha ${quais} parece o total ou o rodapé da planilha e não entra` : `as linhas ${quais} parecem total ou rodapé da planilha e não entram`] : []),
+    ...(mapa.atualizar && lidas.length && !lidas.some(achou) ? ['nenhuma linha foi achada no que já existe; confira se a coluna que diz qual é está certa, senão todas contam como cadastro novo'] : []),
+  ];
+};
 
 /**
  * O que fica de fora ou merece um olhar antes de gravar: outras abas, colunas sem campo, linhas escondidas e datas que podem

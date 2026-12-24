@@ -14,7 +14,7 @@
  *   gravados: (db: any, onde: { clienteId: string, empresaId: string }, recibos: string[]) => Promise<string[]>,
  *   preparar?: (contexto: any) => Promise<void>,
  *   cadastro?: string, op?: any, criado?: boolean, so_de_quem_enviou?: boolean, impede?: string|null, depois?: string,
- *   mudar?: { op: any, identifica: readonly string[], montar: (v: Record<string, any>, contexto: any) => any, conferir?: (corpo: any, alvo: string, contexto: any, existentes: Map<string, any>) => { erros?: any[], avisos?: string[] }, pedido: (db: any, onde: { clienteId: string, empresaId: string }, linha: { alvo: string, corpo: any, recibo: string }) => Promise<Record<string, any>|null> },
+ *   mudar?: { op: any, identifica: readonly string[], todas?: boolean, montar: (v: Record<string, any>, contexto: any) => any, conferir?: (corpo: any, alvo: string, contexto: any, existentes: Map<string, any>) => { erros?: any[], avisos?: string[] }, pedido: (db: any, onde: { clienteId: string, empresaId: string }, linha: { alvo: string, corpo: any, recibo: string, desde?: Date|null }) => Promise<Record<string, any>|symbol|null> },
  *   campoDaRota?: (campo: string) => string, paraComparar?: (corpo: any) => any,
  * }} Destino `cadastro`: o cadastro do sistema que aceita campos criados; `op`: a operação, quando não é do catálogo; `impede`: por que ninguém pode
  * importar agora; `so_de_quem_enviou`: há campo que esta pessoa não vê, então ela só abre a planilha que ela mesma enviou;
@@ -57,6 +57,6 @@ const OPCOES_NA_TELA = 500;
  * @param {Destino} d @param {Record<string, import('../../../../compartilhado/plataforma/importador/valores.js').ListaDeNomes>|null} [listas]
  */
 export const destinoPublico = (d, listas = null) => ({
-  id: d.id, nome: d.nome, operacao: d.operacao, ...(d.criado ? { criado: true } : {}), ...(d.impede ? { impede: d.impede } : {}), ...(d.depois ? { depois: d.depois } : {}), ...(d.mudar ? { muda: { identifica: [...d.mudar.identifica] } } : {}),
+  id: d.id, nome: d.nome, operacao: d.operacao, ...(d.criado ? { criado: true } : {}), ...(d.impede ? { impede: d.impede } : {}), ...(d.depois ? { depois: d.depois } : {}), ...(d.mudar ? { muda: { identifica: [...d.mudar.identifica], ...(d.mudar.todas ? { todas: true } : {}) } } : {}),
   campos: d.campos.map((c) => ({ id: c.id, nome: c.nome, tipo: c.tipo, obrigatorio: c.obrigatorio === true, varios: c.varios === true, ...(c.casas !== undefined ? { casas: c.casas } : {}), ...(c.ate_hoje ? { ate_hoje: true } : {}), ...(/** @type {any} */ (c).criado ? { criado: true } : {}), ...(listas && c.tipo === 'opcao' ? { opcoes: (listas[c.id]?.opcoes ?? []).slice(0, OPCOES_NA_TELA) } : {}) })),
 });

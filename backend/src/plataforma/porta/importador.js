@@ -12,6 +12,7 @@ import { agoraDoServidor, diaNoFuso, normalizarFusoIana } from '../../modules/re
 import { temTabelasDoStudio } from './acessoStudio.js';
 import { diaDaEmpresa } from './acesso.js';
 import { agoraIso, destinosCriados, moduloDoDestino } from './destinos/criados.js';
+import { MUDOU_DEPOIS } from './destinos/comum.js';
 import { DESTINOS } from './destinos/index.js';
 import { campoDoRecibo, corpoDaResposta, executarPedido, montarPedido, urlComId } from './executorDeOperacoes.js';
 import { emOrdem } from './gravacao.js';
@@ -38,9 +39,11 @@ const pedidoDaLinha = (op, { corpo, recibo, empresaId }) => {
   return { url, pedido: { ...pedido, [campoDoRecibo(op)]: recibo, ...(op.recibo_no_registro ? { [op.recibo_no_registro]: recibo } : {}) } };
 };
 
-/** @typedef {{ corpo: any, recibo: string, empresaId: string, clienteId: string, alvo?: string|null }} Linha `alvo`: o cadastro que ela muda, quando não é novo */
+/** @typedef {{ corpo: any, recibo: string, empresaId: string, clienteId: string, alvo?: string|null, desde?: Date|null }} Linha `alvo`: o cadastro que ela muda, quando não é novo; `desde`: quando a pessoa o conferiu */
 /** O cadastro saiu entre a conferência e a gravação. */
 const SUMIU = Object.freeze({ lancado: false, status: 404, mensagem: 'o cadastro que esta linha mudaria não existe mais', code: null });
+/** Alguém mexeu no cadastro depois da conferência: o que a pessoa aprovou era sobre outro conteúdo. */
+const CORRIGIDO = Object.freeze({ lancado: false, status: 409, mensagem: 'alguém mudou este cadastro depois da conferência; importe esta linha de novo', code: null });
 const SEM_EDITAR = Object.freeze({ lancado: false, status: 403, mensagem: 'você não pode editar este cadastro', code: null });
 /** Cada formato de rota sem o que ela exige: na mudança, a versão e a fazenda entram na hora de gravar. @type {WeakMap<object, any>} */
 const semExigir = new WeakMap();
@@ -52,7 +55,7 @@ const semExigir = new WeakMap();
 const pedidoDe = async (d, linha) => {
   if (linha.alvo && !d.mudar) return null;
   if (!linha.alvo) { const op = portaDoImportador.operacao(d); return { op, ...pedidoDaLinha(op, linha) }; }
-  const pedido = await d.mudar.pedido(getPrismaClient(), linha, { alvo: linha.alvo, corpo: linha.corpo, recibo: linha.recibo });
+  const pedido = await d.mudar.pedido(getPrismaClient(), linha, { alvo: linha.alvo, corpo: linha.corpo, recibo: linha.recibo, desde: linha.desde ?? null });
   return { op: d.mudar.op, url: urlComId(d.mudar.op.rota.url, linha.alvo), pedido };
 };
 
@@ -152,7 +155,7 @@ export const portaDoImportador = Object.freeze({
       const p = await pedidoDe(d, linha);
       if (!p) return { status: SEM_EDITAR.status, mensagem: SEM_EDITAR.mensagem, campo: null };
       const { op, url, pedido } = p;
-      if (!pedido) return { status: SUMIU.status, mensagem: SUMIU.mensagem, campo: null };
+      if (!pedido || typeof pedido === 'symbol') return { status: SUMIU.status, mensagem: SUMIU.mensagem, campo: null };
       if (!Object.keys(pedido).length) return { status: 200, mensagem: null, campo: null };
       const r = await emEnsaioDesfeito(() => escreverRota(op.rota.metodo, url, pedido), ENSAIO);
       if (r.statusCode >= 500) return null;
@@ -178,6 +181,7 @@ export const portaDoImportador = Object.freeze({
       if (!p) return { ...SEM_EDITAR, cota };
       const { op, url, pedido } = p;
       if (!pedido) return { ...SUMIU, cota };
+      if (pedido === MUDOU_DEPOIS) return { ...CORRIGIDO, cota };
       if (!Object.keys(pedido).length) return { lancado: true, igual: true, status: 200, registro: { id: linha.alvo }, cota };
       const r = await executarPedido(op, { url, corpo: pedido }, async (...p) => { const x = await escreverRota(...p); cota = x.cota ?? null; return x; });
       return { ...r, ...(linha.alvo && r.lancado ? { registro: { id: linha.alvo } } : {}), cota };

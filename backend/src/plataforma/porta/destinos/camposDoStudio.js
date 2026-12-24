@@ -43,7 +43,7 @@ const leitura = (c) => {
       const casas = casasDoCampo(c);
       const negativo = ['inteiro', 'decimal'].includes(c.tipo);
       const [minimo, maximo] = [vazio(c.minimo) ? (negativo ? `-${MAIOR}` : '0') : String(c.minimo), vazio(c.maximo) ? MAIOR : String(c.maximo)];
-      return { tipo: c.tipo === 'monetario' ? 'dinheiro' : casas === 0 ? 'inteiro' : 'decimal', casas, minimo, maximo };
+      return { tipo: c.tipo === 'monetario' ? 'dinheiro' : casas === 0 ? 'inteiro' : 'decimal', casas, minimo, maximo, ...(c.tipo === 'percentual' ? { porcento: true } : {}) };
     }
     case 'data': return { tipo: 'data' };
     case 'data_hora': return { tipo: 'data_hora' };
@@ -133,7 +133,7 @@ const registrosPeloNome = async (db, id, modulos, cliente_id, empresa_id) => {
   const doc = modulos.get(id);
   if (!doc) return [];
   const linhas = await db.registroStudio.findMany({ where: { cliente_id, definicao_id: id, empresa_id, ambiente: 'real', excluido_em: null, situacao: { not: 'cancelado' } }, select: { id: true, numero: true, valores: true }, orderBy: { numero: 'desc' }, take: TETO_DE_REGISTROS });
-  return linhas.map((/** @type {any} */ r) => { const rotulo = tituloDoRegistro(doc, r.valores, r.numero); return { valor: { id: r.id, rotulo, dados: {}, listas: {} }, nomes: [rotulo, String(r.numero)] }; });
+  return linhas.map((/** @type {any} */ r) => { const rotulo = tituloDoRegistro(doc, r.valores, r.numero); return { valor: { id: r.id, rotulo, dados: {}, listas: {} }, nomes: [rotulo], numero: r.numero }; });
 };
 
 /**

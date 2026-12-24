@@ -3,7 +3,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  LIMITES, acharCabecalho, acharModelo, avisosDaSimulacao, conferirCorrespondencia, conferirLinhas, lerColunas, lerPlanilha, listaDeNomes, paraModelo, repeticoes, sugerirCorrespondencia, textoDaCelula,
+  LIMITES, acharCabecalho, acharModelo, avisosDaSimulacao, avisosDasLinhas, conferirCorrespondencia, conferirLinhas, lerColunas, lerPlanilha, listaDeNomes, paraModelo, repeticoes, sugerirCorrespondencia, textoDaCelula,
 } from '../../compartilhado/plataforma/importador/index.js';
 import { converter, formatoDaColuna, pistaDaData, pistaDoNumero } from '../../compartilhado/plataforma/importador/valores.js';
 import { formatoEhData } from '../../compartilhado/plataforma/importador/mascaras.js';
@@ -357,7 +357,7 @@ describe('cabeçalho, sugestão e modelo', () => {
   });
   test('o modelo acha as colunas pelo título, em outra ordem, e não serve se faltar uma', () => {
     const cols = (t) => lerColunas([{ numero: 1, celulas: t }, { numero: 2, celulas: t.map(() => 'x') }], 1);
-    const documento = paraModelo({ colunas: [{ coluna: 0, campo: 'nome_produto', formato: null }, { coluna: 2, campo: 'estoque_minimo', formato: 'ponto' }], padroes: { unidade_medida: 'KG' } }, cols(['Material', 'X', 'Mínimo']));
+    const documento = paraModelo({ colunas: [{ coluna: 0, campo: 'nome_produto', formato: null }, { coluna: 2, campo: 'estoque_minimo', formato: 'ponto' }], padroes: { unidade_medida: 'KG' } }, cols(['Material', 'X', 'Mínimo']), produtos.campos);
     const modelos = [{ id: 'm1', nome: 'Mensal', documento }];
     assert.deepEqual(acharModelo(modelos, cols(['Mínimo', 'material ']), produtos), { id: 'm1', nome: 'Mensal', padroes: { unidade_medida: 'KG' }, colunas: [{ coluna: 1, campo: 'nome_produto' }, { coluna: 0, campo: 'estoque_minimo', formato: 'ponto' }] });
     assert.equal(acharModelo(modelos, cols(['Material']), produtos), null);
@@ -488,10 +488,10 @@ describe('planilhas de verdade da fazenda (D-PROD-777)', () => {
     const escrito = conferir(maquinas, 'Nome;Tipo;Horas;Medidor\nA;Trator;;Horímetro', { colunas: [...pedida.colunas, { coluna: 3, campo: 'medidor' }], padroes: { data_leitura: '05/12/2026' } });
     assert.equal(escrito.linhas[0].situacao, 'ERRO');
   });
-  test('o zero contábil é zero; o traço sozinho, não', () => {
+  test('o zero contábil é zero; o traço sozinho é vazio', () => {
     const valor = { id: 'v', nome: 'Valor', tipo: 'dinheiro', casas: 2 };
     for (const t of [' R$ -   ', 'R$ -', 'R$-']) assert.equal(converter(valor, t.trim(), null, { moeda: 'BRL' }).valor, '0', t);
-    assert.equal(converter(valor, '-', null, { moeda: 'BRL' }).erro.codigo, 'NUMERO_INVALIDO');
+    assert.deepEqual(converter(valor, '-', null, { moeda: 'BRL' }), { valor: null });
     assert.equal(converter(valor, 'US$ -', null, { moeda: 'BRL' }).erro.codigo, 'MOEDA_DIFERENTE');
     assert.equal(pistaDoNumero('R$ -'), 'tanto_faz');
   });
@@ -532,5 +532,106 @@ describe('destinos e resposta da rota', () => {
   });
   test('a prévia mostra data, número e erro em palavras', () => {
     assert.deepEqual([null, 'a', { n: '1.5' }, { d: '2026-01-02T10:00' }, { b: true }, { e: 'DATA' }].map(textoDaCelula), ['', 'a', '1.5', '2026-01-02 10:00', 'Sim', '#ERRO']);
+  });
+});
+
+describe('a planilha como a pessoa a vê (D-PROD-845)', () => {
+  const produtos = destino('produtos');
+  const parceiros = destino('parceiros');
+  const pct = { id: 'p', nome: 'Umidade', tipo: 'decimal', casas: 2, porcento: true, minimo: '0', maximo: '100' };
+  const numero = { id: 'n', nome: 'Quantidade', tipo: 'decimal', casas: 4 };
+  const estilos = (codigos) => ({ trocar: { 'xl/styles.xml': `<styleSheet><numFmts>${codigos.map((c, i) => `<numFmt numFmtId="${200 + i}" formatCode="${c}"/>`).join('')}</numFmts><cellXfs><xf numFmtId="0"/>${codigos.map((_, i) => `<xf numFmtId="${200 + i}"/>`).join('')}<xf numFmtId="10"/></cellXfs></styleSheet>` } });
+  const HORAS = { trocar: { 'xl/styles.xml': '<styleSheet><numFmts><numFmt numFmtId="200" formatCode="[h]:mm"/><numFmt numFmtId="201" formatCode="dd/mm/yyyy hh:mm"/></numFmts><cellXfs><xf numFmtId="0"/><xf numFmtId="200"/><xf numFmtId="201"/><xf numFmtId="46"/></cellXfs></styleSheet>' } };
+  const CONTEXTO = { listas: { unidade_medida: listaDeNomes([{ valor: 'KG', nomes: ['KG'] }]), papeis: listaDeNomes([{ valor: 'fornecedor', nomes: ['Fornecedor'] }]) }, documentos: [], moeda: 'BRL' };
+  const conferir = (texto, campos, d = produtos, o = {}) => conferirLinhas({ linhas: csv(texto).abas[0].linhas, cabecalho: 1, mapa: { colunas: campos.map((campo, coluna) => ({ coluna, campo })), padroes: {} }, destino: d, contexto: CONTEXTO, existentes: new Map(), validar: () => [], ...o });
+
+  test('porcentagem: 7,5% é 7,5 no campo de porcentagem, venha da célula ou escrita; nos outros, avisa', () => {
+    const [, l] = celulas(ler(montarXlsx([{ nome: 'A', linhas: [['a', 'b', 'c'], [{ v: '0.075', s: 1 }, { v: '0.12', s: 2 }, { v: '5', s: 0 }]] }], estilos(['0.0%'])), 'a.xlsx'));
+    assert.deepEqual(l, [{ n: '0.075', p: true }, { n: '0.12', p: true }, { n: '5' }]);
+    assert.deepEqual(l.map(textoDaCelula), ['7.5%', '12%', '5']);
+    assert.deepEqual(l.map((c) => converter(pct, c, null, {}).valor), ['7.5', '12', '5']);
+    assert.deepEqual(['7,5%', '7,5 %', '7.5'].map((c) => converter(pct, c, null, {}).valor), ['7.5', '7.5', '7.5']);
+    const fora = converter(numero, l[0], null, {});
+    assert.equal(fora.valor, '0.075');
+    assert.match(fora.aviso, /é uma porcentagem, e entra como 0,075/);
+    assert.equal(converter(numero, '7,5%', null, {}).erro.codigo, 'NUMERO_INVALIDO');
+  });
+  test('horas corridas passam de 24; a hora com o dia junto é a hora; o calendário de 1904 também tem hora', () => {
+    const [, l] = celulas(ler(montarXlsx([{ nome: 'A', linhas: [['a', 'b', 'c'], [{ v: '1.0625', s: 1 }, { v: '1.5', s: 3 }, { v: '46361.354166666664', s: 2 }]] }], HORAS), 'a.xlsx'));
+    assert.deepEqual(l.slice(0, 2), ['25:30', '36:00']);
+    const hora = { id: 'h', nome: 'Hora', tipo: 'hora' };
+    assert.equal(converter(hora, l[2], null, {}).valor, '08:30');
+    assert.equal(converter(hora, '05/12/2026 08:30', null, {}).valor, '08:30');
+    assert.equal(converter(hora, { d: '2026-12-05' }, null, {}).erro.codigo, 'HORA_INVALIDA');
+    assert.deepEqual(celulas(ler(montarXlsx([{ nome: 'A', linhas: [['a'], [{ v: '0.25', s: 1 }]] }], { de1904: true }), 'a.xlsx'))[1], ['06:00']);
+  });
+  test('número de célula mesclada vale em cada linha, com aviso', () => {
+    const x = ler(montarXlsx([{ nome: 'A', linhas: [['Item', 'Qtd'], ['Sal', 90], ['Ureia', null]], extra: '<mergeCells><mergeCell ref="B2:B3"/></mergeCells>' }]), 'a.xlsx');
+    const [, um, dois] = celulas(x);
+    assert.deepEqual([um[1], dois[1]], [{ n: '90' }, { n: '90', m: true }]);
+    assert.match(converter(numero, dois[1], null, {}).aviso, /célula mesclada/);
+    assert.equal(converter(numero, um[1], null, {}).aviso, undefined);
+  });
+  test('traço e "n/a" são vazio: o campo fica como está, e o obrigatório pede; o nome que é um traço continua valendo', () => {
+    for (const t of ['-', '–', '—', '--', 'n/a', 'N/D']) assert.deepEqual([converter(numero, t, null, {}), converter({ id: 'o', nome: 'Obs', tipo: 'texto' }, t, null, {})], [{ valor: null }, { valor: null }], t);
+    const lista = { listas: { o: listaDeNomes([{ valor: 'na', nomes: ['N/A'] }]) } };
+    assert.equal(converter({ id: 'o', nome: 'O', tipo: 'opcao' }, 'n/a', null, lista).valor, 'na');
+    const { linhas } = conferir('Nome;Un;Obs\nSal;KG;-\n-;KG;x\n-;-;-', ['nome_produto', 'unidade_medida', 'observacoes']);
+    assert.deepEqual(linhas.map((l) => [l.situacao, l.motivos[0]?.codigo ?? null]), [['PRONTA', null], ['ERRO', 'VAZIO'], ['PULADA', 'LINHA_VAZIA']]);
+    assert.equal('observacoes' in linhas[0].corpo, false);
+  });
+  test('erro de conta escrito num CSV é erro, e não texto', () => {
+    const [, l] = celulas(csv('a;b;c;d;e;f\n#N/D;#REF!;#VALOR!;#DIV/0!;#NOME?;#1 do lote'));
+    assert.deepEqual(l, [...Array(5).fill({ e: 'CALCULO' }), '#1 do lote']);
+  });
+  test('milhar não começa com zero: "0.500" é meio, e não quinhentos', () => {
+    assert.equal(pistaDoNumero('0.500'), 'ponto');
+    assert.equal(converter(numero, '0.500', null, {}).valor, '0.5');
+    assert.equal(converter(numero, '0.500', 'virgula', {}).erro.codigo, 'NUMERO_INVALIDO');
+    assert.equal(converter(numero, '1.234.567', null, {}).valor, '1234567');
+  });
+  test('a linha de total e o rodapé não viram cadastro, e a pessoa fica sabendo; um produto chamado Total entra', () => {
+    const r = conferir('Nome;Un;Mín\nSal;KG;10\nTotal;KG;5\nTOTAL GERAL;;15\nEmitido em 05/12/2026 por Ana;;', ['nome_produto', 'unidade_medida', 'estoque_minimo']);
+    assert.deepEqual(r.linhas.map((l) => [l.numero, l.situacao, l.motivos[0]?.codigo ?? null]), [[2, 'PRONTA', null], [3, 'PRONTA', null], [4, 'PULADA', 'LINHA_DE_TOTAL'], [5, 'PULADA', 'LINHA_DE_TOTAL']]);
+    assert.deepEqual(avisosDasLinhas(r.linhas, {}), ['as linhas 4, 5 parecem total ou rodapé da planilha e não entram']);
+    // No meio da tabela, uma célula só ainda é uma linha da pessoa.
+    assert.equal(conferir('Nome;Un\nFonte;\nSal;KG', ['nome_produto', 'unidade_medida']).linhas[0].situacao, 'ERRO');
+  });
+  test('vários nomes numa célula: o nome inteiro do cadastro ganha do separador', () => {
+    const o = { id: 'v', nome: 'Serviços', tipo: 'opcao', varios: true };
+    const c = { listas: { v: listaDeNomes(['Lavar', 'Sal e ureia', 'Corte/dobra', 'Vacina, aftosa', 'Pintar'].map((n, i) => ({ valor: i, nomes: [n] }))) } };
+    const v = (/** @type {string} */ t) => { const r = converter(o, t, null, c); return r.erro?.codigo ?? r.valor; };
+    assert.deepEqual(['Sal e ureia', 'LAVAR E SAL E UREIA', 'Corte/dobra, Pintar', 'Vacina, aftosa; Lavar', 'Lavar/Pintar', 'Lavar, ', 'Lavar e Polir'].map(v), [[1], [0, 1], [2, 4], [3, 0], [0, 4], [0], 'NAO_CADASTRADO']);
+  });
+  test('o que só se acha pelo número do registro entra com aviso; o nome igual ao número ganha', () => {
+    const o = { id: 'v', nome: 'Talhão', tipo: 'opcao' };
+    const c = { listas: { v: listaDeNomes([{ valor: { id: 'a', rotulo: 'Norte' }, nomes: ['Norte'], numero: 12 }, { valor: { id: 'b', rotulo: '7' }, nomes: ['7'], numero: 1 }, { valor: { id: 'c', rotulo: 'Sul' }, nomes: ['Sul'], numero: 7 }]) } };
+    const r = converter(o, { n: '12' }, null, c);
+    assert.deepEqual([r.valor.id, /pelo número do registro, e não pelo nome: "Norte"/.test(r.aviso)], ['a', true]);
+    assert.deepEqual([converter(o, '7', null, c).valor.id, converter(o, '7', null, c).aviso], ['b', undefined]);
+  });
+  test('estado por extenso vira a sigla; o que não é estado do Brasil fica como veio', () => {
+    const uf = parceiros.campos.find((c) => c.id === 'estado');
+    assert.deepEqual(['Mato Grosso', 'são paulo', 'MATO GROSSO DO SUL', 'MT', 'Itapúa'].map((t) => converter(uf, t, null, {}).valor), ['MT', 'SP', 'MS', 'MT', 'Itapúa']);
+  });
+  test('ano com dois algarismos volta escrito inteiro em toda data', () => {
+    for (const tipo of ['data', 'data_hora']) assert.match(converter({ id: 'd', nome: 'D', tipo }, '25/12/26 08:00', null, {}).aviso, /lido como 2026/);
+    assert.equal(converter({ id: 'd', nome: 'D', tipo: 'data' }, '25/12/2026', null, {}).aviso, undefined);
+  });
+  test('o modelo não guarda a data igual para todas, nem usa a de um guardado antes', () => {
+    const cols = lerColunas([{ numero: 1, celulas: ['Nome'] }, { numero: 2, celulas: ['A'] }], 1);
+    const campos = parceiros.campos;
+    const mapa = { colunas: [{ coluna: 0, campo: 'nome', formato: null }], padroes: { papeis: 'Fornecedor', data_nascimento: '2026-12-05' } };
+    const documento = paraModelo(mapa, cols, campos);
+    assert.deepEqual(documento.padroes, { papeis: 'Fornecedor' });
+    assert.deepEqual(acharModelo([{ id: 'm', nome: 'M', documento: { ...documento, padroes: mapa.padroes } }], cols, parceiros).padroes, { papeis: 'Fornecedor' });
+  });
+  test('quando só o conjunto das colunas diz qual é, faltar uma é problema; e ninguém achado se diz', () => {
+    const d = { ...produtos, mudar: { ...produtos.mudar, todas: true } };
+    const colunas = lerColunas(csv('Nome;Un\nSal;KG').abas[0].linhas, 1);
+    const { problemas } = conferirCorrespondencia({ colunas: [{ coluna: 0, campo: 'nome_produto' }], atualizar: true }, { destino: d, colunas, contexto: CONTEXTO });
+    assert.deepEqual(problemas.map((p) => [p.campo, p.mensagem]), [['codigo_barras', 'para achar os que já existem, falta dizer qual coluna é "Código de barras"']]);
+    const { linhas } = conferirLinhas({ linhas: csv('Nome;Un\nSal;KG').abas[0].linhas, cabecalho: 1, mapa: { colunas: [{ coluna: 0, campo: 'nome_produto' }, { coluna: 1, campo: 'unidade_medida' }], padroes: {}, atualizar: true }, destino: produtos, contexto: CONTEXTO, existentes: new Map(), validar: () => [] });
+    assert.match(avisosDasLinhas(linhas, { atualizar: true }).join(), /nenhuma linha foi achada no que já existe/);
   });
 });

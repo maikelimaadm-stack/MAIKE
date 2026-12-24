@@ -106,7 +106,8 @@ export const criarGravacao = (porta, importador) => {
           feitas.repetidas += 1;
           continue;
         }
-        const resposta = await base.gravarLinha(d, { corpo: l.corpo, recibo: l.recibo, empresaId, clienteId: pessoa.clienteId, alvo: l.alvo }, escreverRota);
+        // Quem corrigiu o cadastro depois da conferência sabe mais do que a planilha. Numa nova tentativa, a mudança pode ter sido a nossa.
+        const resposta = await base.gravarLinha(d, { corpo: l.corpo, recibo: l.recibo, empresaId, clienteId: pessoa.clienteId, alvo: l.alvo, desde: l.tentativas ? null : r.vez.simulada_em }, escreverRota);
         const s = oQueFazer(resposta, l);
         const { cota } = resposta;
         if (s.dados) await base.banco.marcarLinha(r.vez, l.id, s.dados);

@@ -3,7 +3,7 @@
  *
  * Tudo aqui é SUGESTÃO, com a confiança e o motivo. Nada entra na importação sem a pessoa confirmar a correspondência.
  */
-import { chaveDoTexto, cortar, textoDaCelula } from './celulas.js';
+import { chaveDoTexto, cortar, semValor, textoDaCelula } from './celulas.js';
 import { ehEmail, formatoDaColuna, pistaDaData, pistaDoNumero, simOuNao } from './valores.js';
 
 /** @typedef {import('./celulas.js').Celula} Celula @typedef {import('./xlsx.js').LinhaLida} LinhaLida */
@@ -61,7 +61,7 @@ export const descreverColuna = (celulas, documentos = []) => {
   let logicas = 0;
   let inteiros = 0;
   for (const c of celulas) {
-    if (c === null || c === undefined) continue;
+    if (c === null || c === undefined || semValor(c)) continue;
     cheias += 1;
     const t = textoDaCelula(c);
     if (distintos.size < 200) distintos.add(t);
@@ -74,7 +74,7 @@ export const descreverColuna = (celulas, documentos = []) => {
     else if (typeof c === 'object') soma('n' in c ? (c.s ? 'dinheiro' : 'numero') : 'd' in c ? 'data' : 'b' in c ? 'sim_nao' : 'erro');
     else if (c.includes('@') && ehEmail(c)) soma('email');
     else if (pistaDaData(c)) soma('data');
-    else if (pistaDoNumero(c)) soma(/^0\d/.test(c) ? 'codigo' : /[^\d.,\s()-]/.test(c) ? 'dinheiro' : 'numero');
+    else if (pistaDoNumero(c)) soma(/^0\d/.test(c) ? 'codigo' : /[^\d.,\s()%-]/.test(c) ? 'dinheiro' : 'numero');
     else if (/^(sim|n[aã]o)$/i.test(c)) soma('sim_nao');
     else if (ehTelefone(c)) soma('telefone');
     else if (/\d/.test(c) && /^\S{2,24}$/.test(c)) soma('codigo');
@@ -183,10 +183,12 @@ export const sugerirCorrespondencia = (colunas, destino) => {
 
 // ── Modelos salvos ──
 
-/** O modelo guarda o título de cada coluna, não a posição: a planilha pode mudar de ordem. @param {any} mapa @param {readonly ColunaVista[]} colunas */
-export const paraModelo = (mapa, colunas) => ({
+/** A data igual para todas é a do dia daquela planilha: num modelo, ela entraria calada no mês que vem. @param {Record<string, string>|undefined} padroes @param {readonly Campo[]} campos */
+const semAsDatas = (padroes, campos) => { const tipos = new Map(campos.map((c) => [c.id, c.tipo])); return Object.fromEntries(Object.entries(padroes ?? {}).filter(([k]) => tipos.has(k) && !['data', 'data_hora'].includes(String(tipos.get(k))))); };
+/** O modelo guarda o título de cada coluna, não a posição: a planilha pode mudar de ordem. @param {any} mapa @param {readonly ColunaVista[]} colunas @param {readonly Campo[]} campos os do cadastro */
+export const paraModelo = (mapa, colunas, campos) => ({
   colunas: mapa.colunas.map((/** @type {any} */ m) => ({ titulo: chaveDoTitulo(colunas.find((c) => c.coluna === m.coluna)?.titulo), campo: m.campo, ...(m.formato ? { formato: m.formato } : {}) })),
-  padroes: mapa.padroes ?? {},
+  padroes: semAsDatas(mapa.padroes, campos),
 });
 
 /**
@@ -201,7 +203,7 @@ export const acharModelo = (modelos, colunas, destino) => {
     .sort((a, b) => b.documento.colunas.length - a.documento.colunas.length);
   if (!melhor) return null;
   return {
-    id: melhor.id, nome: melhor.nome, padroes: Object.fromEntries(Object.entries(melhor.documento.padroes ?? {}).filter(([k]) => campos.has(k))),
+    id: melhor.id, nome: melhor.nome, padroes: semAsDatas(melhor.documento.padroes, destino.campos),
     colunas: melhor.documento.colunas.map((/** @type {any} */ x) => ({ coluna: colunas[titulos.indexOf(x.titulo)].coluna, campo: x.campo, ...(x.formato ? { formato: x.formato } : {}) })),
   };
 };

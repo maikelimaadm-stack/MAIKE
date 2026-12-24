@@ -527,14 +527,14 @@ describe('o modelo guardado', () => {
     await conferir();
     expect([...servidor.linhas.values()][0].find((l) => l.corpo).corpo.estoque_minimo).toBe('1.5');
   });
-  it('os valores antigos do modelo abrem nos campos certos', async () => {
+  it('os valores antigos do modelo abrem nos campos certos, menos a data, que era a daquele dia', async () => {
     comData();
     guardarModeloCom(COLUNAS.slice(0, 1), { unidade_medida: 'kg', estoque_minimo: '1.500,50', validade: '05/12/2026', controla_lote: 's' });
     const id = await abrirSemeada('enviada', 'Descrição\nSal');
     expect(screen.getByTestId('importacao-igual-numero')).toHaveValue('1.500,5');
     expect(screen.getAllByTestId('importacao-igual').map(texto).join(' ')).toMatch(/KG.*Sim/);
     await conferir();
-    expect(servidor.importacoes.get(id).correspondencia.padroes).toEqual({ unidade_medida: 'KG', estoque_minimo: '1500,5', validade: '2026-12-05', controla_lote: 'Sim' });
+    expect(servidor.importacoes.get(id).correspondencia.padroes).toEqual({ unidade_medida: 'KG', estoque_minimo: '1500,5', controla_lote: 'Sim' });
   });
   it('o nome comprido do arquivo cabe no nome do modelo', async () => {
     const id = await servidor.semear(`${'a'.repeat(120)}.csv`, PLANILHA, 'gravada');

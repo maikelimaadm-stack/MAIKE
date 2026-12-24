@@ -8,7 +8,7 @@
  */
 import { ErroPlataforma } from '../../../../compartilhado/plataforma/index.js';
 import {
-  LIMITES, acharCabecalho, acharModelo, avisosDaSimulacao, conferirCorrespondencia, conferirLinhas, cortar, lerColunas, lerPlanilha, paraModelo, semSujeira, sugerirCorrespondencia, textoDaCelula,
+  LIMITES, acharCabecalho, acharModelo, avisosDaSimulacao, avisosDasLinhas, conferirCorrespondencia, conferirLinhas, cortar, lerColunas, lerPlanilha, paraModelo, semSujeira, sugerirCorrespondencia, textoDaCelula,
 } from '../../../../compartilhado/plataforma/importador/index.js';
 import { destinoPublico } from './contratoDestino.js';
 import { DESTINOS_PREPARADOS } from './destinosPreparados.js';
@@ -184,7 +184,7 @@ export const criarImportador = (porta) => {
       /** @type {Record<string, number>} */
       const contagem = {};
       for (const l of linhas) contagem[l.situacao] = (contagem[l.situacao] ?? 0) + 1;
-      const avisos = avisosDaSimulacao({ aba: i.aba, mapa: i.correspondencia, abas: i.abas, colunas: lerColunas(guardadas, i.cabecalho, base.documentos) });
+      const avisos = [...avisosDasLinhas(linhas, i.correspondencia), ...avisosDaSimulacao({ aba: i.aba, mapa: i.correspondencia, abas: i.abas, colunas: lerColunas(guardadas, i.cabecalho, base.documentos) })];
       const simulacao = { por_situacao: contagem, nao_cadastrados: faltando, ensaio, avisos, ...(i.correspondencia.atualizar ? { atualizam: linhas.filter((l) => l.situacao === 'PRONTA' && l.alvo).length } : {}) };
       const digest = base.digest({ arquivo: i.arquivo_digest, aba: i.aba, cabecalho: i.cabecalho, correspondencia: i.correspondencia, vez: i.simulacoes + 1, corpos: linhas.map((l) => [l.numero, l.situacao, l.corpo, ...(l.alvo ? [l.alvo] : [])]) });
       const ok = await base.banco.guardarSimulacao(contexto, i, { digest, simulacao, linhas: linhas.map((l) => ({ id: por.get(l.numero).id, situacao: l.situacao, corpo: l.situacao === 'PRONTA' ? l.corpo : null, alvo: l.situacao === 'PRONTA' ? l.alvo : null, motivos: l.motivos, avisos: l.avisos })) });
@@ -248,7 +248,7 @@ export const criarImportador = (porta) => {
         const limpo = cortar(semSujeira(nome).replace(/\s+/g, ' ').trim(), 80);
         if (!limpo) throw recusa('NOME_INVALIDO', 'dê um nome ao modelo', 'nome');
         if (!i.correspondencia || i.situacao === 'CANCELADA') throw recusa('FALTA_CORRESPONDENCIA', 'confirme antes a correspondência das colunas', null, { especie: 'conflito' });
-        const documento = paraModelo(i.correspondencia, lerColunas(await base.banco.celulas(i, i.aba), i.cabecalho, base.documentos));
+        const documento = paraModelo(i.correspondencia, lerColunas(await base.banco.celulas(i, i.aba), i.cabecalho, base.documentos), d.campos);
         if (documento.colunas.some((/** @type {any} */ c) => !c.titulo)) throw recusa('COLUNA_SEM_TITULO', 'há uma coluna sem título; o modelo acha as colunas pelo título');
         return { modelo: modeloPublico(await base.banco.modelos.salvar(contexto, { destino: d.id, nome: limpo, documento })) };
       },

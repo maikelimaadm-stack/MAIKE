@@ -115,8 +115,10 @@ const SO_NUMERO = /^[-+]?[\d.,\s]+%?$/;
 const semConta = (v) => (SO_NUMERO.test(v) ? v : semFormula(v));
 /** O que o importador lê de dois jeitos: "1.234" é mil e tantos ou um e pouco. */
 const DOIS_JEITOS = /^-?[1-9]\d{0,2}[.,]\d{3}$/;
+/** O código que a planilha trocaria por um número: perde o zero da frente, ou os algarismos depois do décimo quinto. */
+const CODIGO_DE_NUMEROS = /^(?:0\d+|\d{16,})$/;
 /** Número de verdade, com o decimal de quem baixa; em dúvida, um zero a mais no fim decide. @param {string} v @param {string} decimal */
-const numeroSemDuvida = (v, decimal) => { const n = v.replace('.', decimal); return DOIS_JEITOS.test(n) ? `${n}0` : n; };
+const numeroSemDuvida = (v, decimal) => { const [n, sinal] = v.endsWith('%') ? [v.slice(0, -1).replace('.', decimal), '%'] : [v.replace('.', decimal), '']; return `${DOIS_JEITOS.test(n) ? `${n}0` : n}${sinal}`; };
 /**
  * As linhas que ficaram de fora, com os títulos da planilha enviada e o motivo na última coluna: corrige e envia de novo, porque a
  * coluna do motivo não se liga a nenhum campo. O número volta igual só onde a coluna entra em campo de número: um código fica como veio.
@@ -125,10 +127,11 @@ const numeroSemDuvida = (v, decimal) => { const n = v.replace('.', decimal); ret
 export const planilhaDeFora = (sugestao, linhas, separador, entra = []) => {
   const deNumero = new Set(entra.filter((e) => leituraDo(e.campo) === 'numero').map((e) => e.coluna));
   const celula = (/** @type {any} */ l, /** @type {number} */ n) => (deNumero.has(n) && l.numeros?.includes(n) ? numeroSemDuvida(l.celulas[n], separador === ';' ? ',' : '.') : l.celulas[n] ?? '');
+  const codigo = (/** @type {any} */ l, /** @type {number} */ n) => { const v = celula(l, n); return !deNumero.has(n) && CODIGO_DE_NUMEROS.test(v) ? `="${v}"` : semConta(v); };
   return emCsv([
-    [...sugestao.colunas.map(tituloDaColuna), t('importer.oQueCorrigir', 'O que corrigir')],
-    ...linhas.map((l) => [...sugestao.colunas.map((/** @type {any} */ c) => celula(l, c.coluna)), motivoDaLinha(l)]),
-  ].map((l) => l.map(semConta)), separador);
+    [...sugestao.colunas.map(tituloDaColuna), t('importer.oQueCorrigir', 'O que corrigir')].map(semConta),
+    ...linhas.map((l) => [...sugestao.colunas.map((/** @type {any} */ c) => codigo(l, c.coluna)), semConta(motivoDaLinha(l))]),
+  ], separador);
 };
 
 /** Os modelos que servem nesta planilha, com as colunas já achadas. @param {any[]} modelos @param {any} sugestao @returns {any[]} */
@@ -138,14 +141,15 @@ export const comModelo = (r, modelo, destino, colunas = []) => comOsObrigatorios
 
 /** @param {{ titulo: string, coluna: number }} c */
 export const tituloDaColuna = (c) => c.titulo || t('importer.colunaSemTitulo', 'Coluna {{numero}}', { numero: c.coluna + 1 });
-/** O que ainda falta para conferir, antes de perguntar ao servidor. @param {Rascunho} r @param {any} sugestao @returns {{ semColuna: string[], comoLer: string[], quemE?: string[] }} os nomes dos campos e os títulos das colunas; `quemE`: falta uma destas para achar quem já existe */
+/** O que ainda falta para conferir, antes de perguntar ao servidor. @param {Rascunho} r @param {any} sugestao @returns {{ semColuna: string[], comoLer: string[], quemE?: string[], quemETodas?: string[] }} os nomes dos campos e os títulos das colunas; `quemE`: falta uma destas para achar quem já existe; `quemETodas`: faltam todas estas */
 export const oQueFalta = (r, sugestao) => {
   const { campos } = sugestao.destino;
   const usados = new Set(Object.values(r.colunas).map((c) => c.campo));
   const identifica = r.atualizar ? sugestao.destino.muda?.identifica ?? [] : [];
+  const todas = r.atualizar && sugestao.destino.muda?.todas === true;
   const nomeDo = (/** @type {string} */ id) => campos.find((/** @type {any} */ c) => c.id === id)?.nome ?? id;
   return {
-    ...(identifica.length && !identifica.some((/** @type {string} */ id) => usados.has(id)) ? { quemE: identifica.map(nomeDo) } : {}),
+    ...(todas ? { quemETodas: identifica.filter((/** @type {string} */ id) => !usados.has(id)).map(nomeDo) } : identifica.length && !identifica.some((/** @type {string} */ id) => usados.has(id)) ? { quemE: identifica.map(nomeDo) } : {}),
     semColuna: r.atualizar ? [] : campos.filter((/** @type {any} */ c) => c.obrigatorio && !usados.has(c.id) && !r.padroes[c.id]?.trim()).map((/** @type {any} */ c) => c.nome),
     comoLer: sugestao.colunas.filter((/** @type {any} */ c) => { const l = r.colunas[c.coluna]; return l && !l.formato && duvidaDaColuna(c, campos.find((/** @type {any} */ x) => x.id === l.campo)); }).map(tituloDaColuna),
   };
