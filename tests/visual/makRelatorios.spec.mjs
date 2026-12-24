@@ -2,6 +2,7 @@
  * Relatórios e indicadores dentro do MAK Studio (D-PROD-738): a lista, um relatório aberto, montar com a prévia e os
  * indicadores. A conta é a do servidor, sobre linhas inventadas.
  */
+import { ID_DO_MODULO } from '../apoio/moduloComoFonte.js';
 import { esperarMovimento, esperarTela, expect, semRolagemLateral, test } from './telaDeTeste.mjs';
 
 test.use({ comStudio: true });
@@ -77,8 +78,50 @@ test('relatórios: a conta própria', async ({ page }) => {
   await expect(page).toHaveScreenshot('mak-relatorios-conta.png');
 });
 
-test('relatórios: o painel de um módulo criado', async ({ page }) => {
+test('relatórios: o painel montado pela pessoa', async ({ page }) => {
   await page.goto('/makstudio?parte=relatorios&ver=paineis');
+  await esperarTela(page, page.getByRole('region', { name: 'Gastos por natureza' }).getByRole('list'));
+  await esperarTela(page, page.getByRole('region', { name: 'Contas a pagar da semana' }).getByRole('table'));
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-painel-ver.png');
+  await page.getByRole('region', { name: 'Contas a pagar da semana' }).scrollIntoViewIfNeeded();
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-painel-ver-fim.png');
+});
+
+test('relatórios: o painel só de uma máquina', async ({ page }) => {
+  await page.goto('/makstudio?parte=relatorios&ver=paineis');
+  await esperarTela(page, page.getByRole('region', { name: 'Gastos por natureza' }).getByRole('list'));
+  await page.getByTestId('relatorio-ver-so-de').click();
+  await page.getByTestId('ver-bem_id').click();
+  await page.getByRole('option', { name: /trator tp-02/i }).click();
+  await page.getByRole('button', { name: 'Pronto' }).click();
+  await esperarTela(page, page.getByRole('region', { name: 'Gastos por natureza · toda a fazenda' }).getByRole('list'));
+  await page.mouse.move(2, 2);
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-painel-so-de.png');
+});
+
+test('relatórios: montar o painel', async ({ page }) => {
+  await page.goto('/makstudio?parte=relatorios&ver=paineis');
+  await esperarTela(page, page.getByTestId('painel-montar'));
+  await page.getByTestId('painel-montar').click();
+  await esperarTela(page, page.getByRole('region', { name: 'Gastos por natureza' }).getByRole('list'));
+  await semRolagemLateral(page);
+  await page.mouse.move(2, 2);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-painel-montar.png');
+  await page.getByTestId('painel-incluir').click();
+  await esperarTela(page, page.getByTestId('painel-janela-incluir').getByText('Tarefas por responsável'));
+  await page.mouse.move(2, 2);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-painel-incluir.png');
+});
+
+test('relatórios: o painel de um módulo criado', async ({ page }) => {
+  await page.goto(`/makstudio?parte=relatorios&ver=paineis&de=${ID_DO_MODULO}`);
   await esperarTela(page, page.getByRole('region', { name: 'Valor total por motorista' }).getByRole('list'));
   await semRolagemLateral(page);
   await esperarMovimento(page);

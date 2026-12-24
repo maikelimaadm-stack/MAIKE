@@ -14,7 +14,7 @@ import { ficaParaDepois, numerosDoComeco, paraVer } from './editor';
 import { campoSeSoma } from './somas';
 
 /** @typedef {import('../../../compartilhado/plataforma/automacoes/definicao.js').OQueExiste} OQueExiste @typedef {import('../../../compartilhado/plataforma/automacoes/definicao.js').CampoVisto} CampoVisto @typedef {import('./lista').LinhaDoRelatorio} LinhaDoRelatorio */
-/** @typedef {{ id: string, grupo: string|null, titulo: string, por_tempo: boolean, documento?: any, chave?: string }} CartaoDoPainel `documento`: um pronto; `chave`: um relatório da pessoa ou de todos */
+/** @typedef {{ id: string, grupo: string|null, titulo: string, por_tempo: boolean, documento?: any, chave?: string, so_de?: LinhaDoRelatorio['so_de'] }} CartaoDoPainel `documento`: um pronto; `chave`: um relatório da pessoa ou de todos */
 
 export const PERIODO_DO_PAINEL = Object.freeze({ tipo: 'mes_ate_hoje' });
 const UM_ANO = Object.freeze({ tipo: 'ultimos_dias', dias: 365 });
@@ -43,13 +43,14 @@ const separadores = (f) => {
 
 /**
  * O painel que qualquer lista já tem.
- * @param {string} fonte @param {OQueExiste} existe @returns {{ numeros: any, graficos: CartaoDoPainel[] }|null} `numeros`: o relatório de uma linha só
+ * @param {string} fonte @param {OQueExiste} existe @returns {{ numeros: any, graficos: CartaoDoPainel[], so_de: LinhaDoRelatorio['so_de'] }|null} `numeros`: o relatório de uma linha só
  */
 export const painelPronto = (fonte, existe) => {
   const f = Object.hasOwn(existe.fontes, fonte) ? existe.fontes[fonte] : null;
   if (!f) return null;
   const abre = (/** @type {any} */ d) => conferirRelatorio(d, { existe, daTela: true }).ok;
   const base = { ...relatorioVazio(curto(f.nome)), fonte, periodo: noPeriodo(f, PERIODO_DO_PAINEL) };
+  const so_de = { recorte: {}, aceita: f.campos.filter((/** @type {any} */ c) => c.cadastro).map((/** @type {any} */ c) => c.id) };
   const numeros = numerosDo(f);
   const principal = numeros.filter((c) => c.calculado).pop() ?? numeros[0] ?? null;
   const quantos = t('reports.quantos', 'Quantos');
@@ -63,9 +64,10 @@ export const painelPronto = (fonte, existe) => {
   const conta = principal ? { ...contas[numeros.indexOf(principal) + 1], id: 'valor' } : { ...contas[0], id: 'valor' };
   const doQue = principal ? principal.nome : quantos;
   /** @param {string} id @param {string} titulo @param {any} mais @returns {CartaoDoPainel[]} */
-  const cartao = (id, titulo, mais) => { const documento = { ...base, nome: curto(titulo), colunas: [conta], ...mais }; return abre(documento) ? [{ id, grupo: documento.grupos[0].campo, titulo, por_tempo: documento.periodo?.tipo === UM_ANO.tipo, documento }] : []; };
+  const cartao = (id, titulo, mais) => { const documento = { ...base, nome: curto(titulo), colunas: [conta], ...mais }; return abre(documento) ? [{ id, grupo: documento.grupos[0].campo, titulo, por_tempo: documento.periodo?.tipo === UM_ANO.tipo, documento, so_de }] : []; };
   const data = dataDo(f);
   return {
+    so_de,
     numeros: abre(alto) ? alto : null,
     graficos: [
       ...(data ? cartao('mes', t('reports.valorPorMes', '{{oQue}} por mês', { oQue: doQue }), { periodo: noPeriodo(f, UM_ANO), grupos: junto([{ campo: data, por: 'mes' }]), ordenar: [{ coluna: `${data}_mes`, sentido: 'cresce' }], grafico: { tipo: 'colunas', colunas: ['valor'] } }) : []),
@@ -77,21 +79,30 @@ export const painelPronto = (fonte, existe) => {
   };
 };
 /** O que olha para a frente (as contas da semana que vem) não troca pelo período do painel, que olha para trás. @param {any} p */
-const paraAFrente = (p) => p?.tipo === 'proximos_dias' || p?.tipo === 'intervalo';
+export const paraAFrente = (p) => p?.tipo === 'proximos_dias' || p?.tipo === 'intervalo';
 /** Os da pessoa na frente; os prontos completam. @param {readonly LinhaDoRelatorio[]} dela já só os deste painel @param {readonly CartaoDoPainel[]} prontos @returns {CartaoDoPainel[]} */
 export const cartoesDoPainel = (dela, prontos) => {
   const usados = new Set(dela.map((l) => l.painel?.grupo));
-  const meus = dela.map((l) => ({ id: l.id, chave: l.id, grupo: l.painel?.grupo ?? null, titulo: paraAFrente(l.periodo) ? `${l.nome} · ${periodoNaTela(l.periodo)}` : l.nome, por_tempo: l.painel?.por_tempo === true, periodo: l.periodo }));
+  const meus = dela.map((l) => ({ id: l.id, chave: l.id, grupo: l.painel?.grupo ?? null, titulo: paraAFrente(l.periodo) ? `${l.nome} · ${periodoNaTela(l.periodo)}` : l.nome, por_tempo: l.painel?.por_tempo === true, periodo: l.periodo, so_de: l.so_de }));
   return [...meus, ...prontos.filter((p) => !usados.has(p.grupo)).slice(0, Math.max(0, CARTOES - meus.length))];
 };
+/** Ele separa por tudo o que se escolheu ver? Separar só por uma parte daria um número que ninguém pediu. @param {LinhaDoRelatorio['so_de']|undefined} so_de @param {Record<string, string>} recorte */
+export const segueAEscolha = (so_de, recorte) => Object.keys(recorte).every((k) => so_de?.aceita.includes(k));
+/** O nome diz quando o número não é só do que se escolheu ver. @param {string} nome @param {LinhaDoRelatorio['so_de']|undefined} so_de @param {Record<string, string>} recorte */
+export const comAEscolha = (nome, so_de, recorte) => (segueAEscolha(so_de, recorte) ? nome
+  : Object.keys(recorte).some((k) => k in (so_de?.recorte ?? {})) ? t('reports.comAEscolhaDele', '{{nome}} · com a escolha dele', { nome }) : t('reports.todaAFazenda', '{{nome}} · toda a fazenda', { nome }));
 /**
  * O pedido de um cartão no período do painel. A linha do tempo tem o período dela; o que é a situação de agora não tem nenhum.
- * @param {CartaoDoPainel & { periodo?: any }} c @param {any} periodo @returns {any}
+ * @param {CartaoDoPainel & { periodo?: any }} c @param {any} periodo @param {Record<string, string>} [recorte] só de uma máquina, de um produto ou de um depósito @returns {any}
  */
-export const pedidoDoCartao = (c, periodo) => {
+export const pedidoDoCartao = (c, periodo, recorte = {}) => {
   const seu = c.documento ? c.documento.periodo : c.periodo;
   const { campo: _outra, ...limpo } = periodo ?? {};
-  const ajustes = seu && periodo && !c.por_tempo && !(c.chave && paraAFrente(seu)) ? { ajustes: { periodo: { ...limpo, ...(seu.campo ? { campo: seu.campo } : {}) } } } : {};
+  const muda = {
+    ...(seu && periodo && !c.por_tempo && !(c.chave && paraAFrente(seu)) ? { periodo: { ...limpo, ...(seu.campo ? { campo: seu.campo } : {}) } } : {}),
+    ...(Object.keys(recorte).length && segueAEscolha(c.so_de, recorte) ? { recorte: { ...c.so_de?.recorte, ...recorte } } : {}),
+  };
+  const ajustes = Object.keys(muda).length ? { ajustes: muda } : {};
   if (c.documento) return { documento: c.documento, ...ajustes };
   const [onde, id] = [String(c.chave)[0], String(c.chave).slice(2)];
   return { ...(onde === 'g' ? { salvo: id } : { id }), ...ajustes };

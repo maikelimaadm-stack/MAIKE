@@ -7,6 +7,7 @@
  */
 import { TIPOS_DO_STUDIO, criarCicloDeDefinicoes } from '../../../../compartilhado/makStudio/index.js';
 import { TIPO_DE_DEFINICAO_AUTOMACAO } from '../../../../compartilhado/plataforma/automacoes/index.js';
+import { TIPO_DE_DEFINICAO_PAINEL } from '../../../../compartilhado/plataforma/paineis/index.js';
 import { TIPO_DE_DEFINICAO_RELATORIO } from '../../../../compartilhado/plataforma/relatorios/index.js';
 import { CATALOGO_DO_MAIKE } from '../../../../compartilhado/makStudio/hospedeiro/maike.js';
 import { guardaQueSoLe } from '../../modules/assistente/assistenteEnsaio.js';
@@ -21,6 +22,7 @@ import { fontesDoStudio } from './leiturasStudio.js';
 import { listarCadastro } from './listaCadastros.js';
 import { PECAS, novoId } from './pecasStudio.js';
 import { portaMaike } from './portaMaike.js';
+import { relatoriosEmUso } from './relatorios.js';
 import { studioLigadoPara } from './studioLigado.js';
 
 /** @param {any} tx */
@@ -43,7 +45,7 @@ export const portaDoStudio = Object.freeze({
   /** @type {import('../../../../compartilhado/makStudio/servico/porta.js').PortaDoSistema} */
   sistema: Object.freeze({
     catalogo: CATALOGO_DO_MAIKE,
-    ciclo: criarCicloDeDefinicoes([...TIPOS_DO_STUDIO, TIPO_DE_DEFINICAO_AUTOMACAO, TIPO_DE_DEFINICAO_RELATORIO]),
+    ciclo: criarCicloDeDefinicoes([...TIPOS_DO_STUDIO, TIPO_DE_DEFINICAO_AUTOMACAO, TIPO_DE_DEFINICAO_RELATORIO, TIPO_DE_DEFINICAO_PAINEL]),
     agora: () => new Date().toISOString(),
     novoId,
     efeitoLigado: efeitoDeVerdade,
@@ -53,7 +55,7 @@ export const portaDoStudio = Object.freeze({
       // O que uma automação ou um relatório pode citar é o que ESTA pessoa vê e faz: quem publica não passa da própria permissão.
       /** @type {Promise<any>|null} */
       let existe = null;
-      const contextoDaPessoa = async () => ({ existe: await (existe ??= portaMaike.comModulos(g.acesso, contexto, null, g.tx).then(portaMaike.existeParaPublicar)) });
+      const contextoDaPessoa = async () => ({ existe: await (existe ??= Promise.all([portaMaike.comModulos(g.acesso, contexto, null, g.tx).then(portaMaike.existeParaPublicar), relatoriosEmUso(g.tx, g.acesso.clienteId)]).then(([e, relatorios]) => ({ ...e, relatorios }))) });
       const armazem = criarArmazemDoBanco({ ...g, listarCadastro: listar }, PECAS);
       return fazer({ ...armazem, ...efeitosNoMaike(g, armazem), contexto: contextoDaPessoa }, acessoDoStudio(g.acesso));
     }),

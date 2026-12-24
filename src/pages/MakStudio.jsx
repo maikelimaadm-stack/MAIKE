@@ -21,6 +21,7 @@ import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { fraseDaRecusa, listarDoStudio } from "@/services/makStudioService";
 import { useAuth } from "@/lib/AuthContext";
 import { confirmar } from "@/lib/maikeConfirmar";
+import AreaPermissaoExplicita from "@/components/common/PermissaoExplicita";
 import { t } from "@/lib/i18n";
 
 const SEM_MODULOS = /** @type {any[]} */ ([]);
@@ -43,9 +44,10 @@ export default function MakStudio() {
   useAbertoNoChat("MakStudio", automacao ? "automacao" : relatorio?.startsWith("d:") ? "relatorio" : null, automacao ?? relatorio?.slice(2));
   const barra = <BarraDePartes partes={PARTES_DO_STUDIO} atual={parte.id} />;
   if (!parte.Tela) return <ModulosDoStudio barra={barra} />;
+  const Area = parte.explicita ? AreaPermissaoExplicita : React.Fragment;
   return (
     <Suspense fallback={<CadastroWorkspace title="MAK Studio" {...BASE1_WORKSPACE_LIST_VISUAL}><div className="mk-studio">{barra}<Nota>{t("common.carregando", "Carregando…")}</Nota></div></CadastroWorkspace>}>
-      <parte.Tela barra={barra} empresaId={empresaId} />
+      <Area><parte.Tela barra={barra} empresaId={empresaId} /></Area>
     </Suspense>
   );
 }

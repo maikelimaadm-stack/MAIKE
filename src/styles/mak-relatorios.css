@@ -9,7 +9,7 @@
 .mk-rel__indicadores span, .mk-rel__indicadores small { color: var(--ds-texto-2); font-size: 12.5px; }
 .mk-rel__indicadores small { display: block; }
 .mk-rel__indicadores small.mk-rel__var { white-space: normal; }
-.mk-rel__indicadores div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 2px 0; }
+.mk-rel__indicadores div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; margin: 2px 0; }
 .mk-rel__indicadores b { overflow-wrap: anywhere; color: var(--ds-texto); font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .mk-rel .mk-rel__var, .mk-rel__var { color: var(--ds-texto-2); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .mk-rel .mk-rel__var.is-bom, .mk-rel__var.is-bom { color: var(--ds-acento-texto); }
@@ -122,13 +122,20 @@
 .mk-pnl :is(.mk-graf h4, .mk-graf figcaption) { display: flex; min-height: 32px; align-items: center; margin: 0 0 4px; padding-right: 44px; }
 .mk-pnl .mk-graf { padding-top: 6px; }
 .mk-pnl { display: grid; gap: 12px; }
+.mk-pnl > .mk-studio__acoes { margin-left: 0; }
 .mk-pnl__cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; }
 .mk-pnl__cartao { position: relative; display: grid; min-width: 0; }
 .mk-pnl [aria-busy="true"] { opacity: .55; }
 .mk-pnl__ajustar { position: absolute; z-index: 1; top: 6px; right: 6px; }
+.mk-pnl .is-inteira { grid-column: 1 / -1; }
+.mk-pnl__titulo { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+.mk-pnl__titulo h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.mk-pnl .mk-pnl__comacao { position: relative; padding-right: 46px; }
 @media (max-width: 767px) {
   .mk-pnl :is(.mk-graf h4, .mk-graf figcaption) { min-height: 44px; }
   .mk-pnl .mk-rel__indicadores { display: grid; grid-template-columns: 1fr 1fr; margin: 0; padding: 0; overflow: visible; }
   .mk-pnl .mk-rel__indicadores > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
+/* O modelo de linhas do celular tira o espaço entre o que está em volta dos campos. */
+@media (max-width: 639px) { .mk-pnl > .mk-studio__acoes, .mk-pnl__oque { margin-bottom: 12px; } }
 .mk-aut__painel .mk-graf { margin-bottom: 12px; padding: 0; box-shadow: none; }
