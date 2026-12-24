@@ -571,6 +571,10 @@ describe('relatório e automação como se fala (D-PROD-835)', () => {
     const lista = [...ABASTECIMENTOS, { op: 'definir_colunas', colunas: ['Data', 'Custo'] }];
     assert.equal((await cartaoDo('relatorio', [...lista, { op: 'ordenar', por: 'Data', sentido: 'desc' }])).Ordem, 'Data, do maior para o menor');
     assert.equal((await cartaoDo('relatorio', [...lista, { op: 'ordenar', por: ['Data', { coluna: 'Custo', sentido: 'asc' }], sentido: 'do maior para o menor' }])).Ordem, 'Data, do maior para o menor e Custo, do menor para o maior');
+    assert.equal((await cartaoDo('relatorio', [...lista, { op: 'ordenar', por: ['Custo desc', 'Data'] }])).Ordem, 'Custo, do maior para o menor e Data, do menor para o maior');
+    assert.match((await recusa('relatorio', [...lista, { op: 'ordenar', por: 'Litros' }]))[0], /não há a coluna Litros; as colunas são: Data \(.*Custo \(/);
+    // O período junto da lista de dados, como se faz na automação.
+    assert.match((await cartaoDo('relatorio', [{ op: 'escolher_dados', fonte: 'Abastecimentos', periodo: 'este mês' }, { op: 'definir_colunas', colunas: ['Data'] }])).Dados, /este mês/);
   });
 
   test('conta, mês, período, comparação e gráfico', async () => {
@@ -589,6 +593,7 @@ describe('relatório e automação como se fala (D-PROD-835)', () => {
     for (const [h, escrito] of [
       [{ hora: '7h', dias: 'segunda a sexta' }, 'segunda, terça, quarta, quinta e sexta, às 07h'], [{ hora: ['18h', '7h'], dias: ['sábado', 'domingo'] }, 'sábado e domingo, às 07h e 18h'], [{ hora: 7, dias: 'segundas-feiras e quintas' }, 'segunda e quinta, às 07h'],
       [{ hora: 7, dias: 'sexta a segunda' }, /sexta.*sábado.*domingo|segunda.*sexta/], [{ hora: 'meio-dia', dias_do_mes: 'dia 5 e 20' }, 'dia 5 e 20 de cada mês, às 12h'], [{ hora: 7, dias: 'todos os dias' }, 'todo dia, às 07h'],
+      [{ hora: '7 da manhã', dias: 'dias úteis' }, 'segunda, terça, quarta, quinta e sexta, às 07h'], [{ hora: '7 da noite' }, 'todo dia, às 19h'], [{ hora: '12 da tarde' }, 'todo dia, às 12h'],
     ]) { const l = await quando(h); if (typeof escrito === 'string') assert.equal(l.Quando, escrito); else assert.match(l.Quando, escrito); assert.equal(l.Avisa, 'Oi, para quem pode ver os dados, num aviso só, prioridade alta'); }
     for (const h of [{ hora: '7:30' }, { hora: 7, dias: 'dia sim, dia não' }]) assert.equal((await recusa('automacao', [{ op: 'no_horario', ...h }, { op: 'olhar_so_o_fato' }, { op: 'avisar', aviso: { titulo: 'Oi', texto: 'x', categoria: 'pendencia' } }])).length, 1, JSON.stringify(h));
   });
@@ -633,6 +638,9 @@ describe('relatório e automação como se fala (D-PROD-835)', () => {
     assert.match((await recusa('relatorio', [{ op: 'escolher_dados', fonte: 'Contas a pagar' }, { op: 'definir_colunas', colunas: ['Valor'] }]))[0], /Parecidos: Contas a pagar e a receber \(financeiro\.titulos\)/);
     const aviso = (texto) => [{ op: 'no_horario', hora: 7 }, { op: 'olhar_dados', fonte: 'Contas a pagar e a receber', periodo: 'hoje' }, { op: 'avisar', aviso: { titulo: 'Contas', texto, categoria: 'financeiro' } }];
     assert.match((await recusa('automacao', aviso('{valor total}')))[0], /cita \{valor total\}, que não é um campo\. Pode citar: .*Valor \(valor\)/);
+    const cocho = (fatos) => [{ op: 'quando_acontecer', fatos }, { op: 'olhar_so_o_fato' }, { op: 'avisar', aviso: { titulo: 'Cocho', texto: 'x', categoria: 'pendencia' } }];
+    assert.equal((await cartaoDo('automacao', cocho(['cocho foi lido']))).Quando, 'Um cocho foi lido.');
+    assert.match((await recusa('automacao', cocho(['leitura do cocho'])))[0], /leitura do cocho\. Parecidos: Um cocho foi lido\. \(cadastros\.cocho_lido\)$/);
     assert.equal((await cartaoDo('automacao', aviso('{Vencimento}: {Valor}')))['Texto do aviso'], '[Vencimento]: [Valor]');
   });
 });

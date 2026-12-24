@@ -46,6 +46,8 @@ const acertarPeriodo = (/** @type {any} */ a) => (a.periodo === undefined ? a : 
 
 // ─── o relatório ─────────────────────────────────────────────────────────────
 
+/** "Total desc", "Total do maior para o menor": a coluna e o sentido. @param {string} dito */
+const comSentido = (dito) => { const m = /^(.+?)[\s,]+(asc|desc|crescente|decrescente|do menor para o maior|do maior para o menor)$/i.exec(dito.trim()); return m ? { coluna: m[1], sentido: m[2] } : { coluna: dito }; };
 const SENTIDO = Object.freeze({ asc: 'cresce', crescente: 'cresce', desc: 'decresce', decrescente: 'decresce', 'do menor para o maior': 'cresce', 'do maior para o menor': 'decresce' });
 const DESENHO = Object.freeze({ coluna: 'colunas', barra: 'barras', linhas: 'linha', pizzas: 'pizza' });
 const CONTA = Object.freeze({
@@ -97,7 +99,10 @@ export const normalizarRelatorio = (alteracoes) => {
     const servem = colunas.filter((c) => c?.campo === v || (typeof c?.nome === 'string' && semAcento(c.nome) === semAcento(v)));
     return servem.length === 1 ? servem[0].id : v;
   };
-  return alteracoes.map((bruta) => {
+  // O período dito junto com a lista de dados, como na automação, é outra alteração; se ela também veio, vale a dela.
+  const comPeriodo = alteracoes.some((x) => x?.op === 'definir_periodo');
+  const abertas = alteracoes.flatMap((x) => { if (!ehObjeto(x) || x.op !== 'escolher_dados' || x.periodo === undefined) return [x]; const { periodo, ...resto } = x; return [resto, ...(comPeriodo ? [] : [{ op: 'definir_periodo', periodo }])]; });
+  return abertas.map((/** @type {any} */ bruta) => {
     if (!ehObjeto(bruta)) return bruta;
     let a = comCondicao(naCaixa(comNome({ ...bruta }), { definir_dados: 'dados', coluna: 'coluna', definir_periodo: 'periodo', definir_grafico: 'grafico', definir_indicador: 'indicador' }, ['antes_de', 'comparar']));
     if (a.op === 'definir_periodo') { a = acertarPeriodo(a); if (a.comparar !== undefined) a.comparar = comparacaoDita(a.comparar, a.periodo); }
@@ -111,7 +116,7 @@ export const normalizarRelatorio = (alteracoes) => {
     if (a.op === 'coluna') { a.coluna = acertarColuna(a.coluna, []); colunas.push(a.coluna); }
     if (a.op === 'ordenar') {
       const { por, coluna, sentido, ...resto } = a;
-      a = { ...resto, por: emLista(por === undefined && coluna !== undefined ? { coluna, sentido } : por)?.map((/** @type {any} */ x) => { const o = typeof x === 'string' ? { coluna: x } : x; return ehObjeto(o) ? { ...o, coluna: daColuna(o.coluna), sentido: peloMapa(SENTIDO, o.sentido ?? sentido) ?? 'cresce' } : o; }) };
+      a = { ...resto, por: emLista(por === undefined && coluna !== undefined ? { coluna, sentido } : por)?.map((/** @type {any} */ x) => { const o = typeof x === 'string' ? comSentido(x) : x; return ehObjeto(o) ? { ...o, coluna: daColuna(o.coluna), sentido: peloMapa(SENTIDO, o.sentido ?? sentido) ?? 'cresce' } : o; }) };
       if (a.por === undefined) delete a.por;
     }
     if (a.op === 'definir_indicador' && a.indicador !== undefined) a.indicador = acertarIndicador(a.indicador);
@@ -127,7 +132,15 @@ const DIAS = Object.freeze({ segunda: 1, terca: 2, quarta: 3, quinta: 4, sexta: 
 const CONJUNTOS = Object.freeze({ 'dias uteis': [1, 2, 3, 4, 5], 'dia util': [1, 2, 3, 4, 5], 'fim de semana': [6, 7], 'fins de semana': [6, 7], 'todos os dias': [1, 2, 3, 4, 5, 6, 7], 'todo dia': [1, 2, 3, 4, 5, 6, 7] });
 const HORA = Object.freeze({ 'meio-dia': 12, 'meio dia': 12, 'meia-noite': 0, 'meia noite': 0 });
 /** "07:00", "7h" e "7" são 7; hora quebrada fica como veio, e volta com o motivo. @param {any} v */
-const horaCheia = (v) => { const falada = peloMapa(HORA, v); if (typeof falada === 'number') return falada; const m = typeof v === 'string' ? /^\s*(\d{1,2})\s*(?:h(?:oras?)?|:00|h00)?\s*$/i.exec(v) : null; return m ? Number(m[1]) : v; };
+const horaCheia = (v) => {
+  const falada = peloMapa(HORA, v);
+  if (typeof falada === 'number') return falada;
+  const parte = typeof v === 'string' ? /^\s*(?:às |as )?(\d{1,2})\s*(?:h|horas?|:00|h00)?\s+da\s+(manhã|manha|tarde|noite|madrugada)\s*$/i.exec(v) : null;
+  // "7 da noite" é 19; "19 da noite" também. "12 da tarde" é meio-dia, "12 da noite" é meia-noite.
+  if (parte) { const h = Number(parte[1]); const tarde = /tarde|noite/i.test(parte[2]); return h === 12 ? (/tarde/i.test(parte[2]) ? 12 : 0) : tarde && h < 12 ? h + 12 : h; }
+  const m = typeof v === 'string' ? /^\s*(\d{1,2})\s*(?:h(?:oras?)?|:00|h00)?\s*$/i.exec(v) : null;
+  return m ? Number(m[1]) : v;
+};
 const diaDaSemana = (/** @type {any} */ v) => (typeof v === 'string' ? peloMapa(DIAS, v.trim().replace(/s$/i, '').replace(/[- ]feira$/i, '').replace(/s$/i, '')) : v);
 /** "segunda a sexta", "sábado e domingo", "dias úteis". O que não se entende fica como veio. @param {any} v @returns {any} */
 const diasDitos = (v) => {

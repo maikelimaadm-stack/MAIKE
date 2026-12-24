@@ -53,7 +53,9 @@ const comOsCadastros = (conferir) => async (/** @type {any} */ d, /** @type {any
   return { problemas: [...await NA_PLATAFORMA.naoAchados(d, await paraLer(c.ctx), c.ctx.antes, c.nomes), ...problemas] };
 };
 
-const palavrasDe = (/** @type {any} */ t) => semAcento(t).split(/[^a-z0-9]+/).filter((p) => p.length > 2).map((p) => p.replace(/s$/, ''));
+/** Palavras que qualquer nome tem: não fazem um parecer com o outro. */
+const SEM_PESO = new Set(['uma', 'foi', 'dos', 'das', 'por', 'para', 'com', 'que', 'nos', 'nas']);
+const palavrasDe = (/** @type {any} */ t) => semAcento(t).split(/[^a-z0-9]+/).filter((p) => p.length > 2 && !SEM_PESO.has(p)).map((p) => p.replace(/s$/, ''));
 /** Os que têm alguma palavra do que foi dito, os de mais palavras em comum primeiro. @param {any} dito @param {Array<{ id: string, nome: string }>} lista */
 const parecidos = (dito, lista) => {
   const ditas = palavrasDe(dito);
@@ -73,6 +75,8 @@ const comDicas = (conferir) => async (/** @type {any} */ d, /** @type {any} */ c
   const dica = (/** @type {any} */ p) => {
     const dito = /: ([^:]+)$/.exec(p.mensagem)?.[1];
     if (p.mensagem === 'período desconhecido') return `; use um de: ${TIPOS_PERIODO.join(', ')}. Uma semana é ultimos_dias com dias 7`;
+    if (p.codigo === 'fato_desconhecido' && dito) { const l = parecidos(dito, Object.entries(c.existe.fatos).map(([id, f]) => ({ id, nome: String(/** @type {any} */ (f).nome ?? f) }))); return l.length ? `. Parecidos: ${comCodigo(l)}` : ''; }
+    if (/^não há a coluna /.test(p.mensagem)) return d.colunas?.length ? `; as colunas são: ${colunasDoRelatorio(d, c.nomes).map((/** @type {any} */ x) => `${x.nome} (${x.id})`).join(', ')}` : '';
     if (p.codigo === 'dados_desconhecidos' && dito) { const l = parecidos(dito, fontes); return l.length ? `. Parecidos: ${comCodigo(l)}` : ''; }
     if (/^opcao_desconhecida$/i.test(p.codigo)) {
       const citados = JSON.stringify(d?.se ?? '');

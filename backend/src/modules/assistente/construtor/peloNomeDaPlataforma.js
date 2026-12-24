@@ -79,7 +79,8 @@ const comOQueContinua = (partida, alteracoes) => {
  */
 export const comOsCodigosDaPlataforma = (partida, alteracoes, existe) => {
   const fontes = doMapa(existe.fontes);
-  const fatos = doMapa(existe.fatos);
+  // "Um cocho foi lido." também se diz "cocho foi lido".
+  const fatos = doMapa(existe.fatos).map((f) => ({ ...f, nomes: [...f.nomes, String(f.nomes[0] ?? '').replace(/^(?:uma?|os?|as?)\s+/i, '')] }));
   const operacoes = doMapa(existe.operacoes);
   const indicadores = doMapa(existe.indicadores);
   // Quem monta na ordem que quer pode citar o campo antes de escolher a lista: vale a que o pedido escolhe, ou a de antes.
