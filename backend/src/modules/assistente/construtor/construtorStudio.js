@@ -66,10 +66,10 @@ const EXEMPLO = Object.freeze([
 const NAO_PUBLICA = 'Liberar para toda a equipe pela conversa: só na tela do MAK Studio, depois de conferir.';
 /** O que a pessoa costuma pedir e o Studio ainda não faz, com o que oferecer no lugar. */
 const naoDa = () => [
-  'Aparecer desenhado no Mapa Geral ou ser lançado tocando no mapa: ainda não dá. Ofereça o controle fora do mapa, com o campo Área ou pasto e, se servir, a Posição GPS de onde a pessoa está.',
+  'Aparecer desenhado no Mapa Geral ou ser lançado tocando no mapa: ainda não dá. Ofereça o controle fora do mapa, com o campo Área ou pasto e, se servir, a Posição GPS da pessoa.',
   ...Object.entries(CATALOGO_DO_MAIKE.integracoes).filter(([t]) => !efeitoDeVerdade(t)).length
     ? [`${Object.entries(CATALOGO_DO_MAIKE.integracoes).filter(([t]) => !efeitoDeVerdade(t)).map(([, i]) => i.nome).join('; ')}: ainda não dá de verdade, só simulado. Não ponha sem a pessoa pedir; se pedir, diga que fica simulado e que assim o módulo só abre em teste.`] : [],
-  'Mandar mensagem: ainda não dá. Anexar PDF ou planilha, assinar, marcar um ponto e ler código de barras dá: documento, assinatura, ponto_geografico e codigo_lido. A ficha de um lançamento se imprime pelo computador, com ele aberto.',
+  'Mandar mensagem: ainda não dá. Anexar PDF ou planilha, assinar, marcar um ponto e ler código de barras dá (veja os tipos). A ficha de um lançamento se imprime no computador.',
   `Campo novo numa tela que já existe: dá em ${EXTENSIVEIS.map((c) => c.nome).join(', ')}, pelo tipo ${TIPO_EXTENSAO}. Nas outras (Lotes, Abastecimento, Atividades, Áreas) ainda não; ofereça um controle novo ligado ao cadastro.`,
   NAO_PUBLICA,
 ];
@@ -79,8 +79,8 @@ const atualDoModulo = (d) => ({
   campos: (d.campos ?? []).map((/** @type {any} */ c) => ({ ...c })),
   ...Object.fromEntries(['titulo', 'regras', 'integracoes', 'fluxo', 'grupos_acesso', 'telas', 'offline'].filter((k) => d[k] !== undefined && !(Array.isArray(d[k]) && !d[k].length)).map((k) => [k, d[k]])),
 });
-/** `*` = o destino não aceita sem ela; entre parênteses, os valores que ele conhece. @param {string} k @param {any} x @param {boolean} deVerdade */
-const parametroParaIA = (k, x, deVerdade) => `${k}${x.obrigatorio || (x.para_lancar && deVerdade) ? '*' : ''}${x.opcoes ? ` (${x.opcoes.join(' ou ')})` : ''}`;
+/** `*` = o destino não aceita sem ela; entre parênteses, os valores que ele conhece, ou de que campo ela pode vir, quando há mais de um jeito. @param {string} k @param {any} x @param {boolean} deVerdade */
+const parametroParaIA = (k, x, deVerdade) => `${k}${x.obrigatorio || (x.para_lancar && deVerdade) ? '*' : ''}${x.opcoes ? ` (${x.opcoes.join(' ou ')})` : x.ou_texto ? ` (vinculo com ${x.alvo} ou texto)` : ''}`;
 /** @param {any} peca @param {boolean} modulo */
 const vocabularioCom = (peca, modulo) => (/** @type {any} */ ctx) => {
   const v = peca.vocabulario(ctx);

@@ -174,6 +174,7 @@ export const FONTES_CADASTROS = [
       { id: 'tipo', nome: 'Tipo', tipo: 'opcao', opcoes: ['PREVENTIVA', 'CORRETIVA'], caminho: 'tipo' },
       { id: 'situacao', nome: 'Situação', tipo: 'opcao', opcoes: ['ABERTA', 'CONCLUIDA'], caminho: 'situacao' },
       { id: 'oficina', nome: 'Oficina', tipo: 'texto', caminho: 'oficina.nome' },
+      { id: 'responsavel', nome: 'Responsável', tipo: 'texto', caminho: 'responsavel.nome' },
       { id: 'horas_parada', nome: 'Horas parada', tipo: 'decimal', casas: 4, grandeza: 'tempo', caminho: 'horas_parada' },
       { id: 'mao_de_obra', nome: 'Mão de obra', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', caminho: 'valor_mao_de_obra', exige: VER_CUSTO },
       { id: 'terceiro', nome: 'Serviço de terceiro', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', caminho: 'valor_terceiro', exige: VER_CUSTO },

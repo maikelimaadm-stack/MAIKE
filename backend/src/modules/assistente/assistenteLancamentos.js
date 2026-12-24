@@ -230,7 +230,7 @@ const ESCREVER = (campo, v) => (typeof v === 'boolean' ? (v ? 'sim' : 'não') : 
 /** Caminhos que as linhas do cartão mostram; o resto sai por `linhasQueFaltam`. O teste confere esta lista rota por rota. */
 const JA_MOSTRADOS = new Set([
   ...CAMPOS.map(([campo]) => campo),
-  'bem_id', 'tanque_id', 'produto_id', 'local_estoque_id', 'motivo_id', 'fornecedor_id', 'parceiro_id', 'area_id', 'area_origem_id', 'area_destino_id', 'area_ids', 'lotes_selecionados', 'setor_id', 'area_atual_id',
+  'bem_id', 'responsavel_usuario_id', 'tanque_id', 'produto_id', 'local_estoque_id', 'motivo_id', 'fornecedor_id', 'parceiro_id', 'area_id', 'area_origem_id', 'area_destino_id', 'area_ids', 'lotes_selecionados', 'setor_id', 'area_atual_id',
   'lote_operacional_id', 'tipo_id', 'categoria_pai_id', 'ponto_suplementacao_id', 'tipo_atividade_id', 'oficina_id', 'plano_id', 'centro_custo_id', 'financeiro', 'baixa_no_ato',
   ...['produto_id', 'posicao_id', 'categoria', 'descricao', 'quantidade', 'quantidade_contada', 'unidade', 'local_estoque_id', 'custo_unitario', 'valor_unitario', 'lote_fabricante', 'data_validade', 'desconto', 'acrescimo'].map((c) => `itens[].${c}`),
   ...['lote_id', 'categoria', 'categoria_atual', 'categoria_nova', 'sexo', 'quantidade', 'cabecas', 'peso_medio_kg', 'causa_morte', 'destino_nome'].map((c) => `linhas[].${c}`),
@@ -412,6 +412,7 @@ export const linhasDoCartao = (corpo, nomes, previa = null) => {
   add('Tanque', corpo.tanque_id && nome('tanque_id', corpo.tanque_id));
   add('Atividade', corpo.maquina_servico_id && nome('maquina_servico_id', corpo.maquina_servico_id));
   add('Responsável', corpo.responsavel_id && nome('responsavel_id', corpo.responsavel_id));
+  add('Responsável', corpo.responsavel_usuario_id && nome('responsavel_usuario_id', corpo.responsavel_usuario_id));
   add('Produto', corpo.produto_id && nome('produto_id', corpo.produto_id));
   add('Depósito', corpo.local_estoque_id && nome('local_estoque_id', corpo.local_estoque_id));
   add('Motivo', corpo.motivo_id && nome('motivo_id', corpo.motivo_id));

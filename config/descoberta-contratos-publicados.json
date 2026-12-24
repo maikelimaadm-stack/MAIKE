@@ -133,7 +133,9 @@
         "corpo.operation_id",
         "corpo.versao"
       ],
-      "eventos": [],
+      "eventos": [
+        "abastecimento.corrigido"
+      ],
       "tipos_aceitos": []
     },
     "abastecimento.detalhar": {
@@ -673,7 +675,9 @@
         "corpo.escore",
         "corpo.ponto_suplementacao_id"
       ],
-      "eventos": [],
+      "eventos": [
+        "cadastros.cocho_lido"
+      ],
       "tipos_aceitos": []
     },
     "cadastros.local_estoque.criar": {
@@ -728,7 +732,9 @@
         "corpo.empresa_id",
         "corpo.tipo"
       ],
-      "eventos": [],
+      "eventos": [
+        "cadastros.animais_entraram"
+      ],
       "tipos_aceitos": []
     },
     "cadastros.marca.criar": {
@@ -1853,6 +1859,27 @@
       "exige": [
         [
           "LANCAR_ATIVIDADE",
+          "visualizar"
+        ]
+      ],
+      "discriminador": null,
+      "obrigatorios": [
+        "consulta.empresa_id"
+      ],
+      "eventos": [],
+      "tipos_aceitos": []
+    },
+    "maquinas.responsaveis.consultar": {
+      "rota": "GET /bens-patrimoniais-opcoes/responsaveis",
+      "registrada": true,
+      "tipo": "leitura",
+      "guarda": [
+        "patrimonioBens",
+        "ver"
+      ],
+      "exige": [
+        [
+          "PATRIMONIO_BENS",
           "visualizar"
         ]
       ],

@@ -273,6 +273,19 @@ describe('o que não dá, e quem não pode', () => {
     assert.equal(await prisma().propostaAutomacao.count(), 0);
   });
 
+  test('D-PROD-871: na tarefa de manutenção, o responsável aceita usuário ou nome escrito', async () => {
+    const pedido = (campo) => [{ op: 'definir_dados', dados: { nome: 'Vistoria de máquina' } }, { op: 'adicionar_campo', campo: { tipo: 'vinculo', alvo: 'bem_patrimonial', rotulo: 'Máquina', obrigatorio: true } },
+      { op: 'adicionar_campo', campo: { tipo: 'texto_longo', rotulo: 'O que fazer', obrigatorio: true } }, { op: 'adicionar_campo', campo: { rotulo: 'Quem cuida', ...campo } }, { op: 'definir_fluxo', fluxo: { confirmacao: true } },
+      { op: 'definir_integracao', item: { id: 'i_m', tipo: 'manutencao.tarefa', liga: { maquina: { campo: 'c_maquina' }, descricao: { campo: 'c_o_que_fazer' }, responsavel: { campo: 'c_quem_cuida' } } } }];
+    for (const campo of [{ tipo: 'vinculo', alvo: 'usuario' }, { tipo: 'texto_curto' }]) {
+      const ia = antiga([usar('vocabulario_construcao', { tipo: 'modulo' }), propor(pedido(campo)), final()]);
+      const [acao] = (await perguntar(PEDIDO)).acoes;
+      const { liga } = ia.voltou(0).ligacoes.find((l) => l.tipo === 'manutencao.tarefa');
+      assert.equal(liga.find((l) => l.startsWith('responsavel')), 'responsavel (vinculo com usuario ou texto)');
+      assert.match(linhas(acao)['Ligação 1'], /^Abrir tarefa de manutenção: .*Responsável: Quem cuida/);
+    }
+  });
+
   test('efeito em outro módulo aparece como simulado, e montar à mão é recusado com o caminho certo', async () => {
     antiga([propor([...PRAGAS, { op: 'adicionar_campo', campo: { tipo: 'vinculo', alvo: 'local_estoque', rotulo: 'Depósito' } }, { op: 'definir_fluxo', fluxo: { confirmacao: true } },
       { op: 'definir_integracao', item: { id: 'i_saida', tipo: 'estoque.saida', liga: { produto: { campo: 'c_produto_usado' }, deposito: { campo: 'c_deposito' }, quantidade: { campo: 'c_quantidade' } } } }]), final()]);
