@@ -66,7 +66,7 @@ export const MODULO_FINANCEIRO = Object.freeze({
     { id: 'financeiro.opcoes_centros_custo.consultar', tipo: 'leitura', descricao: 'Centros de custo, com id.', rota: { metodo: 'GET', url: '/operacoes-financeiras-opcoes/centros-custo' }, permissao: ver },
     { id: 'financeiro.opcoes_centros_resultado.consultar', tipo: 'leitura', descricao: 'Centros de resultado, com id.', rota: { metodo: 'GET', url: '/operacoes-financeiras-opcoes/centros-resultado' }, permissao: ver },
     { id: 'financeiro.opcoes_produtos.consultar', tipo: 'leitura', descricao: 'Produtos que podem entrar num lançamento, com id.', rota: { metodo: 'GET', url: '/operacoes-financeiras-opcoes/produtos' }, permissao: ver },
-    { id: 'financeiro.opcoes_locais.consultar', tipo: 'leitura', descricao: 'Depósitos (locais de estoque) ativos, com id; busca por nome ou número em q.', rota: { metodo: 'GET', url: '/operacoes-financeiras-opcoes/locais' }, permissao: ver },
+    { id: 'financeiro.opcoes_locais.consultar', tipo: 'leitura', descricao: 'Depósitos ativos, com id; busca em q.', rota: { metodo: 'GET', url: '/operacoes-financeiras-opcoes/locais' }, permissao: ver },
   ],
   eventos: [
     { id: 'financeiro.confirmado', descricao: 'Um lançamento financeiro foi confirmado.', entidade: ENTIDADE, origem: 'financeiro.confirmar' },

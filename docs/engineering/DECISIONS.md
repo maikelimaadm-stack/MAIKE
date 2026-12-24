@@ -17612,6 +17612,20 @@ Sem migração.
 - **Prova:** `makStudioSaidaNoAr.test.mjs`, `makStudioDestinos.test.mjs`, `makStudioDestinosD813.test.jsx`, `assistenteConstrutorStudio.test.mjs`.
 - **Tamanho do app:** o JavaScript total foi a 2881 KB, somando as decisões 779 a 813, e o limite subiu de 2840 para 2960 de propósito. O que se baixa antes da primeira tela e o CSS continuam nos limites de antes: tudo do Studio só é baixado por quem o abre.
 
+## D-PROD-871 — O responsável da manutenção na conversa
+
+**Data:** 2026-12-24 · **Tipo:** servidor (conversa do MAK IA), sem migração e sem tela nova · **Base:** D-PROD-870, 752 e 833
+
+- **Contexto:** a manutenção ganhou o Responsável na tela (D-PROD-870). A conversa não tinha como achar a pessoa pelo nome, nem usá-la num relatório.
+- **Lançar:** "a manutenção do trator fica com a Ana" vira o campo Responsável. A consulta nova traz a mesma lista da tela, só com quem está ativo; quem não pode ver a lista na tela não a vê aqui. O cartão mostra o nome, e a rota confere de novo.
+- **Ler:** a consulta de manutenções já traz o nome. Relatórios e automações ganham o campo Responsável em "Manutenções": as abertas por pessoa, ou um aviso das que estão sem ninguém.
+- **Lançamento pronto:** a automação pode deixar a manutenção pronta já com o responsável; continua só gravando com o Confirmar de alguém.
+- **Studio:** o vocabulário diz que o responsável da tarefa de manutenção sai de um campo de usuário ou de texto. Ligar a manutenção vinda do Studio é outra decisão, e nada aqui a liga.
+- **Alternativa recusada:** gravar o nome escrito quando a pessoa não é achada. A conversa mostra quem existe e pergunta.
+- **R14/R15/R16:** a conversa é a mesma no site, no Android e no iPhone.
+- **Reversão:** reverter o commit; o que foi lançado continua com o responsável.
+- **Prova:** `assistenteCampo.test.mjs`, `assistenteConstrutorPlataforma.test.mjs` e `assistenteConstrutorStudio.test.mjs` (D-PROD-871).
+
 ## D-PROD-839 — Comentários, visões guardadas e documentos pela conversa
 
 **Data:** 2026-12-24 · **Tipo:** servidor (conversa do MAK IA), sem migração e sem tela nova · **Base:** D-PROD-781, 817 e 818

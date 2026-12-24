@@ -77,6 +77,31 @@ describe('MAK IA — atividades, máquinas, manutenção e bebedouros (D-PROD-75
     assert.deepEqual(n.acoes, []);
   });
 
+  test('D-PROD-871: o responsável é achado pelo nome, aparece no cartão e na consulta; quem saiu ou é de fora não entra', async () => {
+    const trator = await maquina(x.e1, 'Trator Azul');
+    const pessoa = (nome, cliente_id = x.c, ativo = true) => prisma().usuario.create({ data: { cliente_id, nome, login: `u-${randomUUID().slice(0, 8)}`, senha_hash: 'x', ativo } });
+    const [ana, outraAna, saiu, deFora] = [await pessoa('Ana Lima'), await pessoa('Ana Souza'), await pessoa('Ana Velha', x.c, false), await pessoa('Ana de Fora', (await montarTenant(app)).c)];
+    const { dados } = await consultar('maquinas.responsaveis.consultar', { q: 'ana' });
+    const texto = JSON.stringify(dados);
+    assert.deepEqual([ana, outraAna, saiu, deFora].map((p) => texto.includes(p.id)), [true, true, false, false], texto);
+
+    const preparar = (responsavel_usuario_id) => pedir('preparar_lancamento', { operacao: 'manutencao.confirmar', corpo: { bem_id: trator.id, tipo: 'CORRETIVA', descricao: 'Trocar a mangueira', data: '2026-12-01', responsavel_usuario_id }, resumo: 'Manutenção do trator' });
+    const p = await preparar(ana.id);
+    assert.equal(p.erro, null);
+    assert.deepEqual(p.acoes[0].linhas.filter((l) => l.rotulo === 'Responsável').map((l) => l.valor), ['Ana Lima']);
+    assert.ok(!JSON.stringify(p.acoes[0].linhas).includes(ana.id), 'cartão sem id');
+    assert.equal((await confirmar(p.acoes[0])).lancado, true);
+    assert.equal((await prisma().manutencaoBem.findFirst()).responsavel_usuario_id, ana.id);
+    assert.match(JSON.stringify((await consultar('manutencao.consultar', { bem_id: trator.id })).dados), /"responsavel_nome":"Ana Lima"/);
+
+    for (const [id, diz] of [[saiu.id, /responsável está inativo/], [deFora.id, /não achei usuário/]]) {
+      const n = await preparar(id);
+      assert.match(n.erro ?? '', diz);
+      assert.deepEqual(n.acoes, []);
+    }
+    assert.equal(await prisma().manutencaoBem.count(), 1);
+  });
+
   test('atividade em vários pastos: um cartão, um lançamento por pasto, um fato para cada', async () => {
     const setor = await prisma().setor.create({ data: { cliente_id: x.c, empresa_id: x.e1.id, numero_setor: '1', nome: 'Retiro' } });
     const pastos = await Promise.all(['Pasto A', 'Pasto B'].map((nome, i) => prisma().areaPastagem.create({ data: { cliente_id: x.c, empresa_id: x.e1.id, setor_id: setor.id, setor_nome: setor.nome, nome, numero_area: `${i + 1}`, tamanho_hectares: '10' } })));

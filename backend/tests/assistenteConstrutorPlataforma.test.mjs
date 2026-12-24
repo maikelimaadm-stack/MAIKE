@@ -287,6 +287,29 @@ describe('automação com condição', () => {
     assert.ok(Object.keys(l).some((k) => k.startsWith('Fixo: ')), JSON.stringify(l));
   });
 
+  test('D-PROD-871: o responsável da manutenção no relatório, no aviso e no lançamento que fica pronto', async () => {
+    const r = await cartao('relatorio', [
+      { op: 'definir_nome', nome: 'Manutenções por responsável' }, { op: 'escolher_dados', fonte: 'Manutenções' }, { op: 'definir_periodo', periodo: 'mes_atual' },
+      { op: 'definir_condicao', condicao: { campo: 'Situação', op: 'igual', valor: 'Aberta' } },
+      { op: 'agrupar', grupos: ['Responsável'] }, { op: 'definir_colunas', colunas: [{ nome: 'Quantas', conta: 'contagem' }] },
+    ]);
+    assert.equal(r.volta.proposto, true, JSON.stringify(r.volta));
+    assert.match(JSON.stringify(r.acao.linhas), /Responsável/);
+    const quem = await prisma().usuario.create({ data: { cliente_id: x.c, nome: 'Ana Lima', login: `u-${randomUUID().slice(0, 8)}`, senha_hash: 'x' } });
+    const a = await cartao('automacao', [
+      { op: 'definir_dados', dados: { nome: 'Revisão com a Ana' } }, { op: 'no_horario', hora: 6 }, { op: 'olhar_dados', fonte: 'patrimonio.preventivas' }, { op: 'definir_condicao', condicao: { campo: 'bem', op: 'nao_vazio' } },
+      { op: 'propor', proposta: { titulo: 'Revisão de {bem}', operacao: 'manutencao.confirmar', corpo: { bem_id: { campo: 'bem_id' }, tipo: 'PREVENTIVA', descricao: { texto: 'Revisão de {bem}' }, data: { hoje: true }, responsavel_usuario_id: quem.id } } },
+    ]);
+    assert.equal(a.volta.proposto, true, JSON.stringify(a.volta));
+    const l = linhas(a.acao);
+    assert.equal(l['Fixo: Responsável'], 'Ana Lima', JSON.stringify(l));
+    const aviso = await cartao('automacao', [
+      { op: 'definir_dados', dados: { nome: 'Sem responsável' } }, { op: 'no_horario', hora: 6 }, { op: 'olhar_dados', fonte: 'Manutenções', periodo: { tipo: 'ultimos_dias', dias: 30 } },
+      { op: 'definir_condicao', condicao: { campo: 'Responsável', op: 'vazio' } }, { op: 'avisar', aviso: { titulo: 'Sem responsável', texto: '{Máquina ou bem}' } },
+    ]);
+    assert.equal(aviso.volta.proposto, true, JSON.stringify(aviso.volta));
+  });
+
   test('nos módulos criados: um registro novo deixa pronto outro, e o que se repete vira lançamento com hora', async () => {
     const criado = async (documento) => {
       const { definicao } = certo(await chamar('POST', '/studio/definicoes', x.token, { operation_id: `op-${randomUUID()}`, documento: { formato: 1, tipo: 'modulo', ...documento } }), 201);

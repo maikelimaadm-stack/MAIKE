@@ -26,7 +26,9 @@ export const MODULO_MAQUINAS = Object.freeze({
   operacoes: [
     leitura('maquinas.consultar', 'Lista máquinas, veículos e implementos, com id. Aceita busca por nome (q), tipo_id e ativo.', '/bens-patrimoniais', verBens),
     leitura('maquinas.detalhar', 'Uma máquina ou bem, com todos os dados do cadastro.', '/bens-patrimoniais/:id', verBens),
-    leitura('maquinas.em_servico.consultar', 'As máquinas que estão nos serviços em andamento, com implemento e operador.', '/processos-area/maquinas-servico', verAtividade),
+    // D-PROD-871: a mesma lista do campo Responsável na tela, só com quem está ativo.
+    leitura('maquinas.responsaveis.consultar', 'Usuários que podem ser o responsavel_usuario_id de uma máquina ou manutenção; busca em q.', '/bens-patrimoniais-opcoes/responsaveis', verBens),
+    leitura('maquinas.em_servico.consultar', 'Máquinas nos serviços em andamento, com implemento e operador.', '/processos-area/maquinas-servico', verAtividade),
     leitura('maquinas.diario.consultar', 'O diário das máquinas num serviço (servico_id ou maquina_servico_id): horas, medidor, área feita e paradas.', '/processos-area/diario-maquina', verAtividade),
   ],
   eventos: [],
