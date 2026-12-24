@@ -102,12 +102,14 @@ export const montarAvisos = (acao, situacoes, { campos, formatar }) => {
       if (linha) linhas.add(linha);
     }
     const sobra = lista.length - vistas.length;
+    // As linhas de um lançamento só falam dele: o aviso o abre, e sai com ele (D-PROD-866).
+    const deUm = lista.every((s) => s.registro_id !== null && s.registro_id === lista[0].registro_id);
     return {
       titulo: junto ? acao.titulo.replace(/\{[a-z0-9_]+\}/g, '…') : escrever(acao.titulo, lista[0].valores, campos, formatar),
       texto: [...linhas, ...(sobra > 0 ? [`e mais ${sobra}`] : [])].join('\n'),
       categoria: acao.categoria, prioridade: acao.prioridade, situacoes: lista.map((s) => s.chave), 
       // `abre` nulo: o registro existe, mas a tela dele não o mostra (inativo).
-      registro_id: lista.length === 1 && lista[0].abre !== null ? lista[0].registro_id : null, abre: (lista.length === 1 && lista[0].abre) || null,
+      registro_id: deUm && lista[0].abre !== null ? lista[0].registro_id : null, abre: (deUm && lista[0].abre) || null,
       dados: { titulo: acao.titulo, texto: acao.texto ?? '', campos: descricao, linhas: vistas.map(crus), total: lista.length },
     };
   };

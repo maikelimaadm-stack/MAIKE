@@ -82,9 +82,14 @@ const rodarUma = (porta, regra, agora) => porta.agendador.comTrava(regra, agora,
   // Quem saiu da conta não lê aviso. Se não sobra quem leia dos escolhidos, vai para quem publicou e para os administradores.
   const escolhidas = doc.entao.flatMap((/** @type {any} */ a) => (a.tipo === 'avisar' && a.para.quem === 'pessoas' ? a.para.pessoas ?? [] : []));
   const quemLe = escolhidas.length ? await g.quemLe(escolhidas) : null;
-  const origemDe = (/** @type {any} */ acao, /** @type {any} */ s) => g.resumo(`${acao.id}|${s.chave}`);
-  /** O que cada ação deixou pronto por causa destes registros. */
-  const origensDe = (/** @type {string[]} */ registros) => doc.entao.filter((/** @type {any} */ a) => a.tipo === 'propor').flatMap((/** @type {any} */ a) => registros.map((chave) => origemDe(a, { chave })));
+  const resumoDe = (/** @type {any} */ acao, /** @type {string} */ chave) => g.resumo(`${acao.id}|${chave}`);
+  /** Do fato, o registro que tem várias linhas (um lançamento dividido por natureza) vem na frente de cada uma: é por ele que se acha o que ficou pronto (D-PROD-866). */
+  const origemDe = (/** @type {any} */ acao, /** @type {any} */ s) => `${doFato && s.registro_id && s.registro_id !== s.chave ? resumoDe(acao, s.registro_id) : ''}${resumoDe(acao, s.chave)}`;
+  /** Encerra o que cada ação deixou pronto por causa destes registros, menos o que ainda vale. */
+  const encerrarDos = (/** @type {string[]} */ registros, /** @type {any[]} */ valem = []) => {
+    const acoes = doc.entao.filter((/** @type {any} */ a) => a.tipo === 'propor');
+    return g.encerrarDosRegistros(acoes.flatMap((/** @type {any} */ a) => registros.map((r) => resumoDe(a, r))), acoes.flatMap((/** @type {any} */ a) => valem.map((s) => origemDe(a, s))));
+  };
   /** @type {any[]} */
   let fatos = [];
   let cursor = linha.cursor_eventos;
@@ -96,7 +101,7 @@ const rodarUma = (porta, regra, agora) => porta.agendador.comTrava(regra, agora,
     const desfeitos = fatos.filter((x) => desfazem.includes(x.tipo)).map((x) => x.entidade_id);
     if (desfeitos.length) {
       fatos = fatos.filter((x) => !desfazem.includes(x.tipo));
-      await g.encerrarEstas(origensDe(desfeitos));
+      await encerrarDos(desfeitos);
       await g.resolverDe(desfeitos);
     }
     // Sem fato novo, ela só confere se o que já avisou ainda vale: o que voltou ao normal e cair de novo é outra notícia.
@@ -132,8 +137,7 @@ const rodarUma = (porta, regra, agora) => porta.agendador.comTrava(regra, agora,
     }
   } else if (propoe && doc.olhar) {
     // Corrigido para o que não atende mais: o que estava pronto com o valor de antes não se confirma.
-    const valem = new Set(achadas.map((s) => s.registro_id));
-    await g.encerrarEstas(origensDe(fatos.filter((x) => !valem.has(x.entidade_id)).map((x) => x.entidade_id)));
+    await encerrarDos(fatos.map((x) => x.entidade_id), achadas);
   }
 
   // O que cada ação tem a fazer, antes de gravar qualquer coisa: o teto do dia decide o que sai agora.

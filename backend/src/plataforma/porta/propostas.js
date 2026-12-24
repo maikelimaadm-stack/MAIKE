@@ -175,6 +175,20 @@ export const encerrarEstas = async (tx, { cliente_id, id }, origens) => {
   const { count } = await tx.propostaAutomacao.updateMany({ where: { cliente_id, automacao_id: id, situacao: 'PENDENTE', origem: { in: origens } }, data: { situacao: 'ENCERRADA' } });
   if (count) await resolverAvisos(tx, cliente_id, [id]);
 };
+/** Letras do resumo que diz de onde uma proposta veio. A do registro com várias linhas é o resumo dele e, em seguida, o da linha. */
+export const TAMANHO_DO_RESUMO = 32;
+/**
+ * As que esperam destes registros, linha por linha, menos as que ainda valem. @param {any} tx @param {{ cliente_id: string, id: string }} automacao
+ * @param {string[]} registros o resumo de cada um @param {string[]} valem as origens que ficam
+ */
+export const encerrarDosRegistros = async (tx, { cliente_id, id }, registros, valem) => {
+  if (!registros.length) return;
+  const count = await tx.$executeRaw(Prisma.sql`
+    UPDATE "PropostaAutomacao" SET situacao = 'ENCERRADA', "updatedAt" = now()
+     WHERE cliente_id = ${cliente_id} AND automacao_id = ${id} AND situacao = 'PENDENTE'
+       AND left(origem, ${TAMANHO_DO_RESUMO}::int) = ANY(${registros}::text[]) AND NOT (origem = ANY(${valem}::text[]))`);
+  if (count) await resolverAvisos(tx, cliente_id, [id]);
+};
 /** O recibo é novo a cada vez e não conta. @param {{ titulo: string, operacao: string, corpo: any }} a @param {{ titulo: string, operacao: string, corpo: any }} b */
 export const mesmoPedido = (a, b) => {
   const semRecibo = (/** @type {any} */ p) => Object.fromEntries(Object.entries(p.corpo).filter(([k]) => k !== CAMPO_RECIBO && k !== campoDoRecibo(PROPONIVEIS.find((x) => x.id === p.operacao)) && !(p.operacao === CRIAR_REGISTRO.id && k === 'registro_id')));
