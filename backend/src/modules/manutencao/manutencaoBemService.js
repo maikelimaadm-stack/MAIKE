@@ -67,6 +67,7 @@ export const SELECAO_MANUTENCAO = Object.freeze({
   medidor_tipo: true,
   medidor_unidade: true,
   oficina_id: true,
+  responsavel_usuario_id: true,
   valor_mao_de_obra: true,
   valor_terceiro: true,
   horas_parada: true,
@@ -82,6 +83,7 @@ export const SELECAO_MANUTENCAO = Object.freeze({
   updatedAt: true,
   bem: { select: { nome: true } },
   oficina: { select: { nome: true } },
+  responsavel: { select: { nome: true } },
   plano: { select: { nome: true } },
   itens: {
     where: { excluido_em: null },
@@ -137,6 +139,8 @@ export const comoManutencaoPublica = (m) => {
     medidor_unidade: m.medidor_unidade ?? null,
     oficina_id: m.oficina_id ?? null,
     oficina_nome: m.oficina?.nome ?? null,
+    responsavel_usuario_id: m.responsavel_usuario_id ?? null,
+    responsavel_nome: m.responsavel?.nome ?? null,
     valor_mao_de_obra: maoDeObra,
     valor_terceiro: terceiro,
     horas_parada: textoDecimal(m.horas_parada),
@@ -277,6 +281,18 @@ const conferirOficinaEPlano = async (tx, cli, empresaId, bemId, e) => {
   }
 };
 
+/**
+ * D-PROD-870 — quem fica responsável: um usuário da mesma conta (de outra é "não encontrado", sem oráculo) e ativo. O
+ * que já estava gravado continua valendo depois de inativado, também na volta da lixeira.
+ * @param {any} tx @param {string} cli @param {unknown} id @param {unknown} jaEra
+ */
+const conferirResponsavel = async (tx, cli, id, jaEra) => {
+  if (!informado(id)) return;
+  const u = await tx.usuario.findFirst({ where: { cliente_id: cli, id: String(id) }, select: { ativo: true } });
+  if (!u) throw manutencaoInvalida('responsavel_inexistente', 'o responsável não foi encontrado', { field: 'responsavel_usuario_id' });
+  if (!u.ativo && id !== jaEra) throw manutencaoInvalida('responsavel_inativo', 'o responsável está inativo', { field: 'responsavel_usuario_id' });
+};
+
 /** O nome de quem grava. @param {any} tx @param {string} cli @param {any} auth */
 const nomeDoUsuario = async (tx, cli, auth) => {
   const usuario = await buscarNomeDoUsuario(tx, cli, auth.usuarioId);
@@ -294,6 +310,7 @@ const retrato = (m) => {
     data_conclusao: p.data_conclusao,
     leitura: p.leitura,
     oficina_id: p.oficina_id,
+    responsavel_usuario_id: p.responsavel_usuario_id,
     valor_mao_de_obra: p.valor_mao_de_obra,
     valor_terceiro: p.valor_terceiro,
     horas_parada: p.horas_parada,
@@ -401,6 +418,7 @@ export const criarManutencao = async (contexto, entrada, restauracao = null) => 
     const medidor = medidorDaLeitura(bem, entrada.leitura);
     await conferirSerieDoMedidor(tx, cli, empresaId, bem.id, medidor, { data: String(entrada.data), conclusao: informado(entrada.data_conclusao) ? String(entrada.data_conclusao) : null });
     await conferirOficinaEPlano(tx, cli, empresaId, bem.id, entrada);
+    await conferirResponsavel(tx, cli, entrada.responsavel_usuario_id, restauracao ? entrada.responsavel_usuario_id : null);
     let servicoId = null;
     if (informado(entrada.maquina_servico_id)) {
       const ms = await tx.maquinaServico.findFirst({ where: { cliente_id: cli, id: String(entrada.maquina_servico_id) }, select: { id: true, bem_id: true, servico_id: true } });
@@ -423,6 +441,7 @@ export const criarManutencao = async (contexto, entrada, restauracao = null) => 
         data_conclusao: concluida ? paraData(String(entrada.data_conclusao)) : null,
         ...medidor,
         oficina_id: informado(entrada.oficina_id) ? String(entrada.oficina_id) : null,
+        responsavel_usuario_id: informado(entrada.responsavel_usuario_id) ? String(entrada.responsavel_usuario_id) : null,
         valor_mao_de_obra: informado(entrada.valor_mao_de_obra) ? String(entrada.valor_mao_de_obra) : null,
         valor_terceiro: informado(entrada.valor_terceiro) ? String(entrada.valor_terceiro) : null,
         horas_parada: informado(entrada.horas_parada) ? String(entrada.horas_parada) : null,
@@ -491,6 +510,7 @@ export const corrigirManutencao = async (contexto, id, corpoPedido) => {
       data_conclusao: campo('data_conclusao', dataPura(m.data_conclusao)),
       leitura: campo('leitura', textoDecimal(m.leitura)),
       oficina_id: campo('oficina_id', m.oficina_id),
+      responsavel_usuario_id: campo('responsavel_usuario_id', m.responsavel_usuario_id),
       valor_mao_de_obra: campo('valor_mao_de_obra', textoDinheiro(m.valor_mao_de_obra)),
       valor_terceiro: campo('valor_terceiro', textoDinheiro(m.valor_terceiro)),
       horas_parada: campo('horas_parada', textoDecimal(m.horas_parada)),
@@ -523,6 +543,7 @@ export const corrigirManutencao = async (contexto, id, corpoPedido) => {
       oficina_id: junto.oficina_id === m.oficina_id ? null : junto.oficina_id,
       plano_id: junto.plano_id === m.plano_id ? null : junto.plano_id,
     });
+    await conferirResponsavel(tx, cli, junto.responsavel_usuario_id, m.responsavel_usuario_id);
 
     const vigentes = m.itens ?? [];
     const dataMudou = junto.data !== dataPura(m.data);
@@ -557,6 +578,7 @@ export const corrigirManutencao = async (contexto, id, corpoPedido) => {
         data_conclusao: informado(junto.data_conclusao) ? paraData(String(junto.data_conclusao)) : null,
         ...medidor,
         oficina_id: informado(junto.oficina_id) ? String(junto.oficina_id) : null,
+        responsavel_usuario_id: informado(junto.responsavel_usuario_id) ? String(junto.responsavel_usuario_id) : null,
         valor_mao_de_obra: informado(junto.valor_mao_de_obra) ? String(junto.valor_mao_de_obra) : null,
         valor_terceiro: informado(junto.valor_terceiro) ? String(junto.valor_terceiro) : null,
         horas_parada: informado(junto.horas_parada) ? String(junto.horas_parada) : null,
@@ -655,6 +677,7 @@ export const excluirManutencao = async (contexto, id) => {
           data_conclusao: dataPura(m.data_conclusao),
           leitura: textoDecimal(m.leitura),
           oficina_id: m.oficina_id,
+          responsavel_usuario_id: m.responsavel_usuario_id,
           valor_mao_de_obra: textoDinheiro(m.valor_mao_de_obra),
           valor_terceiro: textoDinheiro(m.valor_terceiro),
           horas_parada: textoDecimal(m.horas_parada),

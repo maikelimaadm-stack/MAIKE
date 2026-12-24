@@ -69,6 +69,7 @@ export const camposDaManutencao = (dados) => ({
   data_conclusao: dados?.data_conclusao ? String(dados.data_conclusao) : null,
   leitura: decimalDeEnvio(dados?.leitura),
   oficina_id: idOuNulo(dados?.oficina_id),
+  responsavel_usuario_id: idOuNulo(dados?.responsavel_usuario_id),
   valor_mao_de_obra: decimalDeEnvio(dados?.valor_mao_de_obra),
   valor_terceiro: decimalDeEnvio(dados?.valor_terceiro),
   horas_parada: decimalDeEnvio(dados?.horas_parada),

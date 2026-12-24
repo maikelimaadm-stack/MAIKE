@@ -81,7 +81,7 @@ const INTEGRACOES = Object.freeze({
     nome: 'Abrir tarefa de manutenção', destino: 'Manutenção de máquinas', operacao: 'manutencao.confirmar', modo: 'proposta',
     parametros: {
       maquina: { nome: 'Máquina', base: 'vinculo', alvo: 'bem_patrimonial', obrigatorio: true }, descricao: { nome: 'O que fazer', base: 'texto', obrigatorio: true },
-      data: { nome: 'Data', base: 'data' }, responsavel: { nome: 'Responsável', base: 'vinculo', alvo: 'usuario' }, tipo: { nome: 'Tipo', base: 'escolha', opcoes: ['Corretiva', 'Preventiva'] },
+      data: { nome: 'Data', base: 'data' }, responsavel: { nome: 'Responsável', base: 'vinculo', alvo: 'usuario', ou_texto: true }, tipo: { nome: 'Tipo', base: 'escolha', opcoes: ['Corretiva', 'Preventiva'] },
     },
   },
 });

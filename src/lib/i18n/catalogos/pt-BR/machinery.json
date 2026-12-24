@@ -640,6 +640,7 @@
   "oQueFoi": "O que foi",
   "oQueFoiFeito": "O que foi feito",
   "oRegistroECorrigidoNoLugarSem": "O registro é corrigido no lugar, sem estorno no diário. O que saiu do estoque é ajustado sozinho.",
+  "oResponsavelEscolhidoEstaInativo": "O responsável escolhido está inativo.",
   "oTanqueEscolhidoNaoAceitaEsteProduto": "O tanque escolhido não aceita este Produto. Marque o Produto nos Produtos aceitos do tanque em Bens Patrimoniais. Nada foi gravado.",
   "oTanqueEstaInativoNadaFoiGravado": "O tanque está inativo. Nada foi gravado.",
   "oTanqueNaoPertenceMaisAEste": "O tanque não pertence mais a este bem. Nada foi gravado.",

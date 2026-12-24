@@ -169,10 +169,12 @@ describe('manutenção de máquina', () => {
     const r = await confirmado(d, { c_data: HOJE, c_maquina: { id: trator.id }, c_oque: 'Trocar o óleo', c_quem: { id: A.usuario.id } });
     const [p] = await propostas();
     assert.deepEqual([p.operacao, p.corpo.bem_id, p.corpo.tipo, p.corpo.descricao, p.corpo.data, (await quantos()).manutencoes], ['manutencao.confirmar', trator.id, 'PREVENTIVA', 'Trocar o óleo', HOJE, 0]);
-    assert.match(p.corpo.observacao, /^Responsável: .+ · Uso .+ nº 1$/);
+    // D-PROD-870: quem é usuário do sistema vai na coluna, e não mais na observação.
+    assert.equal(p.corpo.responsavel_usuario_id, A.usuario.id);
+    assert.match(p.corpo.observacao, /^Uso .+ nº 1$/);
     const { id } = await lancar();
     const m = await prisma().manutencaoBem.findUnique({ where: { id } });
-    assert.deepEqual([m.situacao, m.bem_id, m.usuario_id, await estados(d, r)], ['ABERTA', trator.id, A.usuario.id, ['lancado']]);
+    assert.deepEqual([m.situacao, m.bem_id, m.responsavel_usuario_id, await estados(d, r)], ['ABERTA', trator.id, A.usuario.id, ['lancado']]);
     const x = await agir(d, r, 'cancelar', { motivo: 'engano' });
     recusou(x, 409, 'efeito_lancado');
     assert.match(x.corpo.message, /manutenção de Trator 1/);

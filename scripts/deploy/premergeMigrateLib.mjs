@@ -460,6 +460,9 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // D-PROD-869: CONTRACT que só ACRESCENTA (entrada em MIGRATIONS_CONTRACT_APROVADAS; aplicar só pela liberação do proprietário) — o que um
   // registro do MAK Studio lançou em outro módulo: duas colunas anuláveis e o CHECK do modo recriado aceitando também o de verdade.
   '20270204130000_studio_efeito_real': 'f481e64b2a918d9ee8e6c77b176d261d30ca7f95457ed763abd5796932948e63',
+  // D-PROD-870: CONTRACT que só ACRESCENTA (entrada em MIGRATIONS_CONTRACT_APROVADAS; aplicar só pela liberação do proprietário) — o usuário
+  // responsável pela manutenção: uma coluna anulável em ManutencaoBem, a FK para o usuário da mesma conta e o índice dela.
+  '20270204140000_manutencao_responsavel': 'eecc2a2072f222c0014038a6a3701e49591f490642cbc96a5551d1f9166419a3',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
@@ -611,7 +614,8 @@ export const DO_RLS_APROVADOS = Object.freeze([
  * condição em 2 tabelas antigas; no resto, as 6 tabelas novas).
  * D-PROD-818 (formato de sempre, só alarga: o tipo do arquivo e o CHECK dele nos registros do MAK Studio; sem resto).
  * D-PROD-869 (formato de sempre, só acrescenta: duas colunas e o CHECK do efeito nos registros do MAK Studio; sem resto).
- * São trinta e cinco.
+ * D-PROD-870 (formato de sempre, só acrescenta: uma coluna e a FK dela na manutenção; o resto é o índice).
+ * São trinta e seis.
  */
 export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
   '20261110300000_patrimonio_simplifica': Object.freeze({
@@ -1516,6 +1520,20 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
       'ALTER TABLE "RegistroStudioEfeito" ADD COLUMN "destino_numero" VARCHAR(40)',
       'ALTER TABLE "RegistroStudioEfeito" DROP CONSTRAINT "RegistroStudioEfeito_estado_check"',
       'ALTER TABLE "RegistroStudioEfeito" ADD CONSTRAINT "RegistroStudioEfeito_estado_check" CHECK (("modo" = \'simulado\' AND "estado" IN (\'simulado\', \'desfeito\') AND "destino_id" IS NULL) OR ("modo" = \'real\' AND "estado" IN (\'feito\', \'desfeito\') AND "destino_id" IS NOT NULL))',
+    ]),
+  }),
+  // D-PROD-870: o usuário responsável pela manutenção. Só ACRESCENTA: nenhuma linha muda de valor (as de hoje ficam sem responsável),
+  // nenhuma coluna ou tabela sai ou muda de nome, nenhum DML. Só é CONTRACT porque a allowlist EXPAND recusa FK para tabela antiga.
+  // Depois da guarda (hash pinado; confere que as duas tabelas existem e que a coluna ainda não existe, e trava a tabela em ACCESS
+  // EXCLUSIVE), EXATAMENTE as 2 instruções abaixo, nesta ordem (texto pinado), e o índice da FK, não único.
+  '20270204140000_manutencao_responsavel': Object.freeze({
+    decisao: 'D-PROD-870',
+    guarda_sha256: '1e3630a4c3bc50be198c20366cb69108f0a86acaf60e89bfb222a13d398c633b',
+    drop: Object.freeze([]),
+    literais_guarda: Object.freeze(['ManutencaoBem', 'Usuario']),
+    alter_antigas: Object.freeze([
+      'ALTER TABLE "ManutencaoBem" ADD COLUMN "responsavel_usuario_id" VARCHAR(64)',
+      'ALTER TABLE "ManutencaoBem" ADD CONSTRAINT "ManutencaoBem_cliente_id_responsavel_usuario_id_fkey" FOREIGN KEY ("cliente_id", "responsavel_usuario_id") REFERENCES "Usuario"("cliente_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE',
     ]),
   }),
 });

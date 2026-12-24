@@ -49,6 +49,7 @@ const manutencaoParaATela = (p) => ({
   bem_nome: p?.tela?.bem_nome ?? null,
   plano_nome: p?.tela?.plano_nome ?? null,
   oficina_nome: p?.tela?.oficina_nome ?? null,
+  responsavel_nome: p?.tela?.responsavel_nome ?? null,
   itens: (p.corpo.itens || []).map((/** @type {any} */ i, /** @type {number} */ n) => ({ ...i, ...(p?.tela?.itens?.[n] ?? {}) })),
   situacao: p.corpo.data_conclusao ? "CONCLUIDA" : "ABERTA",
 });

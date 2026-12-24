@@ -640,6 +640,7 @@
   "oQueFoi": "What happened",
   "oQueFoiFeito": "What was done",
   "oRegistroECorrigidoNoLugarSem": "The record is corrected in place, with no reversal in the daily log. What came out of stock is adjusted on its own.",
+  "oResponsavelEscolhidoEstaInativo": "The chosen person in charge is inactive.",
   "oTanqueEscolhidoNaoAceitaEsteProduto": "The chosen tank does not accept this Product. Mark the Product in the tank's accepted Products in Fixed assets. Nothing was saved.",
   "oTanqueEstaInativoNadaFoiGravado": "The tank is inactive. Nothing was saved.",
   "oTanqueNaoPertenceMaisAEste": "The tank no longer belongs to this asset. Nothing was saved.",

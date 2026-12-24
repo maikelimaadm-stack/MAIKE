@@ -26,10 +26,10 @@ import { t } from "@/lib/i18n";
  * valores em R$ que a pessoa não vê (sem "ver custos") não aparecem nem são mexidos.
  *
  * @param {{ registro?: any, bem: { id: string, nome?: string, medidor_tipo?: string|null, medidor_unidade?: string|null }, planos: any[],
- *   produtos: any[], depositos: any[], oficinas: Array<{ id: string, rotulo: string }> | null, hoje: string, sub?: string, enviando: boolean,
+ *   produtos: any[], depositos: any[], oficinas: Array<{ id: string, rotulo: string }> | null, responsaveis?: Array<{ id: string, rotulo: string }> | null, hoje: string, sub?: string, enviando: boolean,
  *   erro: string|null, onGravar: (dados: Record<string, any>, form: ReturnType<typeof formDaManutencao>) => void, onVoltar: () => void }} props
  */
-export default function TelaLancarManutencaoBem({ registro = null, bem, planos, produtos, depositos, oficinas, hoje, sub = "", enviando, erro, onGravar, onVoltar }) {
+export default function TelaLancarManutencaoBem({ registro = null, bem, planos, produtos, depositos, oficinas, responsaveis = null, hoje, sub = "", enviando, erro, onGravar, onVoltar }) {
   const [form, setForm] = useState(() => formDaManutencao(registro, hoje));
   const [erros, setErros] = useState(/** @type {string[]} */ ([]));
   const mudar = (/** @type {Partial<typeof form>} */ m) => setForm((f) => ({ ...f, ...m }));
@@ -50,6 +50,11 @@ export default function TelaLancarManutencaoBem({ registro = null, bem, planos, 
     ...(planos || []).filter((p) => p?.ativo !== false || String(p.id) === form.plano_id).map((p) => ({ id: String(p.id), rotulo: String(p.nome || "").toUpperCase(), detalhe: null })),
   ];
   const opcoesDeOficina = oficinas ? [{ id: "", rotulo: t("machinery.nenhuma2", "NENHUMA"), detalhe: t("machinery.feitaNaFazenda", "Feita na fazenda") }, ...oficinas] : null;
+  const opcoesDeResponsavel = responsaveis ? [{ id: "", rotulo: t("machinery.nenhum2", "NENHUM"), detalhe: null }, ...responsaveis] : null;
+  // O já gravado que saiu da lista (inativado) continua escolhido, com o nome que o servidor mandou.
+  if (opcoesDeResponsavel && registro?.responsavel_usuario_id && !opcoesDeResponsavel.some((o) => o.id === String(registro.responsavel_usuario_id))) {
+    opcoesDeResponsavel.push({ id: String(registro.responsavel_usuario_id), rotulo: String(registro.responsavel_nome || "").toUpperCase(), detalhe: null });
+  }
 
   const mudarPeca = (/** @type {number} */ n, /** @type {Partial<ReturnType<typeof pecaVazia>>} */ m) => setForm((f) => ({ ...f, itens: f.itens.map((i, k) => (k === n ? { ...i, ...m } : i)) }));
   const escolherProduto = (/** @type {number} */ n, /** @type {string} */ id) => {
@@ -104,6 +109,9 @@ export default function TelaLancarManutencaoBem({ registro = null, bem, planos, 
           ) : null}
           {opcoesDeOficina ? (
             <CampoEscolha rotulo={t("machinery.oficina", "Oficina")} valor={form.oficina_id} opcoes={opcoesDeOficina} onEscolher={(v) => mudar({ oficina_id: v })} vazio={t("machinery.nenhuma", "Nenhuma")} testId="manutencao-oficina" dica={t("machinery.pesquisarOficina", "Pesquisar oficina…")} />
+          ) : null}
+          {opcoesDeResponsavel ? (
+            <CampoEscolha rotulo={t("machinery.responsavel", "Responsável")} valor={form.responsavel_usuario_id} opcoes={opcoesDeResponsavel} onEscolher={(v) => mudar({ responsavel_usuario_id: v })} vazio={t("machinery.nenhum", "Nenhum")} testId="manutencao-responsavel" />
           ) : null}
         </Cartao>
 

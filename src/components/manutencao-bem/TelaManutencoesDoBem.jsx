@@ -139,6 +139,7 @@ export function TelaManutencaoDoBem({ registro: m, bem, permissoes, sub = "", ex
           {numeroDoTexto(m.leitura) !== null ? <Dado rotulo={t("machinery.leitura", "Leitura")}>{comUnidade(m.leitura, unidade)}</Dado> : null}
           {m.plano_nome ? <Dado rotulo={t("machinery.planoQueCumpre", "Plano que cumpre")}>{String(m.plano_nome).toUpperCase()}</Dado> : null}
           {m.oficina_nome ? <Dado rotulo={t("machinery.oficina", "Oficina")}>{String(m.oficina_nome).toUpperCase()}</Dado> : null}
+          {m.responsavel_nome ? <Dado rotulo={t("machinery.responsavel", "Responsável")}>{String(m.responsavel_nome).toUpperCase()}</Dado> : null}
           {numeroDoTexto(m.horas_parada) ? <Dado rotulo={t("machinery.horasParada", "Horas parada")}>{`${numeroBr(numeroDoTexto(m.horas_parada))} h`}</Dado> : null}
           {temValor(m.valor_mao_de_obra) ? <Dado rotulo={t("machinery.maoDeObra2", "Mão de obra")}>{reais(m.valor_mao_de_obra)}</Dado> : null}
           {temValor(m.valor_terceiro) ? <Dado rotulo={t("machinery.servicoDeTerceiro2", "Serviço de terceiro")}>{reais(m.valor_terceiro)}</Dado> : null}
