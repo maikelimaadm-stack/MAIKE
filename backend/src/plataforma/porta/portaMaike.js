@@ -22,7 +22,7 @@ import { regrasDaFazenda } from './regrasDaFazenda.js';
 import { criarAvisosNoBanco } from './avisos.js';
 import { existePara } from './existePara.js';
 import { criarFormatador, regionalDaFazenda, formatadorDaFazenda } from './formatador.js';
-import { relatoriosComIndicador, relatoriosNoBanco } from './relatorios.js';
+import { paineisNoBanco, relatoriosComIndicador, relatoriosNoBanco } from './relatorios.js';
 import { fazerZip } from './fazerZip.js';
 import { studioLigadoPara } from './studioLigado.js';
 import { ORIGEM_FATOS, oQueVe, origemDoIndicador, veOrigem } from './visibilidade.js';
@@ -158,6 +158,8 @@ export const portaMaike = Object.freeze({
   regional: async (f, moeda) => { const r = await regionalDaFazenda(f); return { ...r, formatar: criarFormatador({ ...r, moeda }) }; },
   /** Os relatórios publicados e os que a pessoa guardou. */
   relatorios: relatoriosNoBanco,
+  /** Os painéis montados pela pessoa, publicados e guardados. */
+  paineis: paineisNoBanco,
   /** Resumo curto de um texto. */
   resumo: resumoDaChave,
   /** Junta e comprime as partes de um arquivo. */

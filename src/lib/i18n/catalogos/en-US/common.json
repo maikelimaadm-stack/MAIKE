@@ -462,6 +462,7 @@
   "produtos": "products",
   "produtosComSaldo": "{{n}} products with balance",
   "produtosZeradosOuAbaixoDoMinimo": "Products at zero or below minimum",
+  "pronto": "Done",
   "proximo": "Next",
   "proximoRegistro": "Next record",
   "qualquerData": "Any date",

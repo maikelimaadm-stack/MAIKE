@@ -1,0 +1,58 @@
+import React from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Botao, Nota } from "@/components/makStudio/PecasDoStudio";
+import { CartaoDoRelatorio } from "./PainelDaFonte";
+import { CartoesDeIndicadores } from "./PecasDoRelatorio";
+import { useIndicadoresQueVe, useRelatoriosDaFazenda } from "./usePaineis";
+import { CHAVE_DOS_RELATORIOS, semInternet } from "./useMesaDoRelatorio";
+import { blocosDoPainel, pedidoDaParte } from "@/domain/makRelatorios/meuPainel";
+import { fraseDaRecusa, indicadoresDaFazenda } from "@/services/makRelatoriosService";
+import { t } from "@/lib/i18n";
+
+const LINHAS = 10;
+
+/** Os indicadores seguidos, na ordem do painel. @param {{ empresaId: string, partes: any[], periodo: any, acaoDe: null|((parte: any, nome: string) => React.ReactNode) }} props */
+function Indicadores({ empresaId, partes, periodo, acaoDe }) {
+  const ids = partes.map((p) => p.indicador);
+  const { data, error, refetch } = useQuery({
+    queryKey: [CHAVE_DOS_RELATORIOS, "indicadores-do-painel", empresaId, JSON.stringify([periodo, [...ids].sort()])], retry: false, staleTime: 60_000, refetchOnWindowFocus: false, placeholderData: keepPreviousData,
+    queryFn: () => indicadoresDaFazenda(empresaId, periodo, "periodo_anterior", ids),
+  });
+  if (error && !data) return <div className="mk-studio__cartao is-inteira" role="alert"><Nota>{fraseDaRecusa(error, semInternet())}</Nota><Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void refetch()} /></div>;
+  if (!data) return <div className="mk-studio__cartao is-inteira" role="status"><Nota>{t("reports.fazendoAsContas", "Fazendo as contas…")}</Nota></div>;
+  const porId = new Map(data.map((i) => [i.id, i]));
+  const lista = partes.flatMap((p) => { const i = porId.get(p.indicador); return i ? [{ ...i, escolhido: periodo, acao: acaoDe?.(p, i.nome) }] : []; });
+  return <div className="is-inteira"><CartoesDeIndicadores indicadores={lista} /></div>;
+}
+
+/**
+ * D-PROD-857 — o painel montado pela pessoa: indicadores, gráficos, tabelas e títulos na ordem dela, cada um com a permissão de quem abre.
+ * @param {{ doc: any, empresaId: string, periodo: any, acaoDe?: null|((parte: any, nome: string) => React.ReactNode), abrirRelatorio?: null|((chave: string) => void) }} props `acaoDe`: o menu de cada parte, para quem está montando
+ */
+export default function MeuPainel({ doc, empresaId, periodo, acaoDe = null }) {
+  const relatorios = useRelatoriosDaFazenda(empresaId);
+  const indicadores = useIndicadoresQueVe(empresaId);
+  const erro = relatorios.error ?? indicadores.error;
+  if (!relatorios.data || !indicadores.data) {
+    return (
+      <div className="mk-studio__cartao" role="status">
+        <Nota>{erro ? fraseDaRecusa(erro, semInternet()) : t("common.carregando", "Carregando…")}</Nota>
+        {erro ? <Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => { void relatorios.refetch(); void indicadores.refetch(); }} /> : null}
+      </div>
+    );
+  }
+  const { blocos, fora } = blocosDoPainel(doc, relatorios.data, indicadores.data);
+  return (
+    <>
+      <div className="mk-pnl__cartoes" data-testid="meu-painel">
+        {blocos.map((b) => {
+          if (b.tipo === "titulo") return <div key={b.id} className="mk-pnl__titulo is-inteira"><h3>{b.parte.texto}</h3>{acaoDe?.(b.parte, b.parte.texto)}</div>;
+          if (b.tipo === "indicadores") return <Indicadores key={b.id} empresaId={empresaId} partes={b.partes} periodo={periodo} acaoDe={acaoDe} />;
+          const l = /** @type {import("@/domain/makRelatorios/lista").LinhaDoRelatorio} */ (b.linha);
+          return <CartaoDoRelatorio key={b.id} empresaId={empresaId} titulo={l.nome} pedido={pedidoDaParte(l, periodo)} soTabela={b.parte.mostra === "tabela"} inteira={b.parte.largura === "inteira"} linhas={LINHAS} acao={acaoDe?.(b.parte, l.nome)} />;
+        })}
+      </div>
+      {fora.length ? <Nota>{t("reports.partesForaDoPainel", { one: "{{count}} parte não aparece: saiu de uso, ou você não vê esses dados.", other: "{{count}} partes não aparecem: saíram de uso, ou você não vê esses dados." }, { count: fora.length })}{acaoDe ? <> {fora.map((p) => <React.Fragment key={p.id}>{acaoDe(p, t("reports.parteQueSaiu", "Parte que não aparece"))}</React.Fragment>)}</> : null}</Nota> : null}
+    </>
+  );
+}

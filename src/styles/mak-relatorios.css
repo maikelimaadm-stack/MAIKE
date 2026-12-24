@@ -126,6 +126,10 @@
 .mk-pnl__cartao { position: relative; display: grid; min-width: 0; }
 .mk-pnl [aria-busy="true"] { opacity: .55; }
 .mk-pnl__ajustar { position: absolute; z-index: 1; top: 6px; right: 6px; }
+.mk-pnl .is-inteira { grid-column: 1 / -1; }
+.mk-pnl__titulo { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+.mk-pnl__titulo h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.mk-pnl .mk-pnl__comacao { position: relative; padding-right: 46px; }
 @media (max-width: 767px) {
   .mk-pnl :is(.mk-graf h4, .mk-graf figcaption) { min-height: 44px; }
   .mk-pnl .mk-rel__indicadores { display: grid; grid-template-columns: 1fr 1fr; margin: 0; padding: 0; overflow: visible; }

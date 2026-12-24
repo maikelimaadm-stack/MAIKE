@@ -2,6 +2,7 @@
 import { registrarRotas } from '../rotas.js';
 import { registrarRotasDaCentral } from '../rotasDaCentral.js';
 import { registrarRotasDoImportador } from '../rotasDoImportador.js';
+import { registrarRotasDosPaineis } from '../rotasDosPaineis.js';
 import { registrarRotasDosRelatorios } from '../rotasDosRelatorios.js';
 import { rodarRegras } from '../automacoes/rodar.js';
 import { criarCentralDeAvisos } from '../avisos/centralDeAvisos.js';
@@ -16,6 +17,7 @@ export const registrarPlataformaRoutes = async (app) => {
   await registrarRotasDaCentral(app, portaMaike);
   await registrarRotasDoImportador(app, portaMaike);
   await registrarRotasDosRelatorios(app, portaMaike);
+  await registrarRotasDosPaineis(app, portaMaike);
 };
 /**
  * Os avisos sem ler de uma pessoa, com a prioridade, e se ela está no horário de silêncio (D-PROD-758: um canal de fora

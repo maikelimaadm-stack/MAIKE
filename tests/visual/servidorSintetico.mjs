@@ -9,6 +9,7 @@ import { rotearEstoque } from '../smoke/fixtures/estoqueConsultaFake.js';
 import { itensDaLixeira, rotearLixeira } from '../smoke/fixtures/lixeiraFake.js';
 import { aplicarNaAutomacao, automacaoVazia } from '../../compartilhado/plataforma/automacoes/index.js';
 import { criarServidorDoImportador } from '../apoio/servidorDoImportador.js';
+import { aplicarNoPainel, painelVazio } from '../../compartilhado/plataforma/paineis/index.js';
 import { aplicarNoRelatorio, relatorioVazio } from '../../compartilhado/plataforma/relatorios/index.js';
 import { FONTE_DO_MODULO, LANCAR_CONFERENCIA } from '../apoio/moduloComoFonte.js';
 import { criarServidorDasAutomacoes } from '../apoio/servidorDasAutomacoes.js';
@@ -223,21 +224,28 @@ const semearRelatorios = async () => {
   const soma = (/** @type {string} */ campo, /** @type {string} */ nome) => ({ id: `total_${campo}`, nome, conta: 'soma', campo });
   const por = (/** @type {string} */ campo, /** @type {any[]} */ ...colunas) => [{ op: 'agrupar', grupos: [{ campo }] }, { op: 'definir_colunas', colunas }];
   const mes = { tipo: 'mes_ate_hoje' };
-  await servidor.semear(montar(
+  const combustivel = await servidor.semear(montar(
     'Combustível por máquina', 'patrimonio.abastecimentos', mes, 'periodo_anterior', { op: 'agrupar', grupos: [{ campo: 'bem' }, { campo: 'unidade' }] },
     { op: 'definir_colunas', colunas: [soma('quantidade', 'Quantidade'), soma('custo', 'Custo'), { id: 'parte', percentual: 'total_custo' }, { id: 'antes', anterior: 'total_custo' }, { id: 'mudou', variacao: 'total_custo' }] },
     { op: 'ordenar', por: [{ coluna: 'total_custo', sentido: 'decresce' }] }, { op: 'definir_grafico', grafico: { tipo: 'colunas', colunas: ['total_custo'] } }, { op: 'escolher_indicadores', ids: ['patrimonio.custo_combustivel', 'patrimonio.litros_por_hora', 'patrimonio.km_por_litro'], metas: { 'patrimonio.custo_combustivel': { valor: '22000', quando: 'ate' }, 'patrimonio.litros_por_hora': { valor: '10', quando: 'ate' } } },
   ), 'todos');
-  await servidor.semear(montar(
+  const gastos = await servidor.semear(montar(
     'Gastos por natureza', 'financeiro.por_natureza', { tipo: 'mes_ate_hoje' }, 'periodo_anterior', { op: 'definir_condicao', condicao: { campo: 'direcao', op: 'igual', valor: 'GASTO' } }, { op: 'agrupar', grupos: [{ campo: 'natureza' }] },
     { op: 'definir_colunas', colunas: [{ id: 'total_valor', nome: 'Valor', conta: 'soma', campo: 'valor' }, { id: 'parte', percentual: 'total_valor' }, { id: 'antes', anterior: 'total_valor' }, { id: 'mudou', variacao: 'total_valor' }] },
     { op: 'ordenar', por: [{ coluna: 'total_valor', sentido: 'decresce' }] }, { op: 'definir_grafico', grafico: { tipo: 'barras', colunas: ['total_valor'] } },
   ), 'todos');
-  await servidor.semear(montar('Contas a pagar da semana', 'financeiro.titulos', { tipo: 'proximos_dias', dias: 7 }, null, { op: 'definir_colunas', colunas: [{ id: 'vencimento', campo: 'vencimento' }, { id: 'parceiro', campo: 'parceiro' }, { id: 'saldo', campo: 'saldo', total: 'soma' }] }), 'todos');
+  const contas = await servidor.semear(montar('Contas a pagar da semana', 'financeiro.titulos', { tipo: 'proximos_dias', dias: 7 }, null, { op: 'definir_colunas', colunas: [{ id: 'vencimento', campo: 'vencimento' }, { id: 'parceiro', campo: 'parceiro' }, { id: 'saldo', campo: 'saldo', total: 'soma' }] }), 'todos');
   await servidor.semear(montar('Entradas de estoque por fornecedor', 'estoque.movimentos', { tipo: 'mes_anterior' }, 'mesmo_periodo_ano_anterior', ...por('fornecedor', soma('valor', 'Valor'))), 'todos');
   await servidor.semear(montar('Rebanho por pasto e categoria', 'rebanho.grupos', null, null, ...por('pasto', soma('cabecas', 'Cabeças'))));
   await servidor.semear(montar('Gasto com diesel no mês', 'patrimonio.abastecimentos', mes, null, ...por('bem', soma('custo', 'Custo')), { op: 'definir_indicador', indicador: { coluna: 'total_custo', meta: { valor: '25000', quando: 'ate' } } }), 'so_eu');
   await servidor.semear(montar('Tarefas por responsável', 'tarefas.lancamentos', null, null, ...por('responsavel', { id: 'quantos', conta: 'contagem' })), 'so_eu');
+  // D-PROD-857: um painel montado com eles.
+  const relatorio = (/** @type {string} */ chave) => ({ tipo: 'relatorio', [chave.startsWith('g:') ? 'salvo' : 'relatorio']: chave.slice(2) });
+  const partes = [
+    { tipo: 'indicador', indicador: 'rebanho.cabecas' }, { tipo: 'indicador', indicador: 'patrimonio.custo_combustivel' }, { tipo: 'indicador', indicador: 'financeiro.a_pagar' }, { tipo: 'indicador', indicador: 'estoque.valor' },
+    relatorio(gastos), relatorio(combustivel), { tipo: 'titulo', texto: 'O que vence' }, { ...relatorio(contas), mostra: 'tabela', largura: 'inteira' },
+  ];
+  await servidor.semear(/** @type {any} */ (aplicarNoPainel(painelVazio('Minha fazenda hoje'), [{ op: 'definir_periodo', periodo: mes }, ...partes.map((parte) => ({ op: 'incluir_parte', parte }))])).definicao, 'so_eu');
   return servidor;
 };
 

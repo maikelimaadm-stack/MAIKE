@@ -98,11 +98,12 @@ export function Variacao({ id, variacao }) {
   const sentido = sentidoDaVariacao(id, variacao);
   return <span className={sentido ? `mk-rel__var is-${sentido}` : "mk-rel__var"}>{porcento(String(variacao), true)}</span>;
 }
-/** Os indicadores do alto do relatório. @param {{ indicadores: any[] }} props */
+/** Os indicadores do alto do relatório, e os de um painel. @param {{ indicadores: any[] }} props `acao` de cada um: o menu dele, para quem monta o painel */
 export const CartoesDeIndicadores = ({ indicadores }) => (indicadores.length ? (
   <ul className="mk-rel__indicadores" data-testid="relatorio-indicadores">
     {indicadores.map((i) => (
-      <li key={i.id}>
+      <li key={i.id} className={i.acao ? "mk-pnl__comacao" : undefined}>
+        {i.acao ? <div className="mk-pnl__ajustar">{i.acao}</div> : null}
         <span>{i.nome}</span>
         <div><b>{indicadorNaTela(i) || t("reports.semValor", "Sem dados")}</b><Variacao id={i.id} variacao={i.comparacao?.variacao_percentual} /></div>
         {(i.comparacao?.valor ?? null) !== null ? <small>{t("reports.antesValor", "Antes: {{valor}}", { valor: indicadorNaTela(i, i.comparacao.valor) })}</small> : null}
