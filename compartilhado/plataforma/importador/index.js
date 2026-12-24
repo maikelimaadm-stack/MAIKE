@@ -12,7 +12,7 @@ export { ERROS_DE_CELULA, LIMITES, chaveDoTexto, cortar, semSujeira, textoDaCelu
 export { SEPARADORES } from './csv.js';
 export { FORMATOS_DE_DATA, FORMATOS_DE_NUMERO, TIPOS_DE_CAMPO, listaDeNomes } from './valores.js';
 export { acharCabecalho, acharModelo, lerColunas, paraModelo, sugerirCorrespondencia } from './reconhecer.js';
-export { alvoDaLinha, avisosDaSimulacao, avisosDasLinhas, conferirCorrespondencia, conferirLinhas, repeticoes, semForca } from './conferir.js';
+export { acertarGrupos, alvoDaLinha, avisosDaSimulacao, avisosDasLinhas, conferirCorrespondencia, conferirLinhas, repeticoes, semForca } from './conferir.js';
 
 /** Texto de verdade: sem os caracteres de controle que todo arquivo binário tem, e que não é PDF. @param {Uint8Array} b */
 const soTexto = (b) => !comeca(b, [0x25, 0x50, 0x44, 0x46]) && (comeca(b, [0xff, 0xfe]) || comeca(b, [0xfe, 0xff]) || !b.subarray(0, 4096).some((x) => x < 9 || (x > 13 && x < 32)));

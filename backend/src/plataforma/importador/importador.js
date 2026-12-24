@@ -8,7 +8,7 @@
  */
 import { ErroPlataforma } from '../../../../compartilhado/plataforma/index.js';
 import {
-  LIMITES, acharCabecalho, acharModelo, avisosDaSimulacao, avisosDasLinhas, conferirCorrespondencia, conferirLinhas, cortar, lerColunas, lerPlanilha, paraModelo, semSujeira, sugerirCorrespondencia, textoDaCelula,
+  LIMITES, acertarGrupos, acharCabecalho, acharModelo, avisosDaSimulacao, avisosDasLinhas, conferirCorrespondencia, conferirLinhas, cortar, lerColunas, lerPlanilha, paraModelo, semSujeira, sugerirCorrespondencia, textoDaCelula,
 } from '../../../../compartilhado/plataforma/importador/index.js';
 import { destinoPublico } from './contratoDestino.js';
 import { DESTINOS_PREPARADOS } from './destinosPreparados.js';
@@ -110,6 +110,14 @@ export const criarImportador = (porta) => {
     };
   };
 
+  /** Destas linhas, os recibos das que já viraram registro. As que entraram juntas têm um recibo só, o da primeira. @param {any} pessoa @param {string} empresaId @param {any} d @param {Array<{ recibo: string, corpo: any }>} linhas @param {any} [tx] @returns {Promise<string[]>} */
+  const osGravados = async (pessoa, empresaId, d, linhas, tx) => {
+    const achados = new Set(await base.gravados(pessoa, empresaId, d, linhas.map((l) => l.recibo), tx));
+    if (!d.junta || !achados.size) return [...achados];
+    const grupos = new Set(linhas.filter((l) => l.corpo && achados.has(l.recibo)).map((l) => d.junta.chave(l.corpo)));
+    return linhas.filter((l) => l.corpo && grupos.has(d.junta.chave(l.corpo))).map((l) => l.recibo);
+  };
+
   return {
     abrir, exigirNoPrazo, exigirEditar, publica, destinoDe, destinosDe,
     destinos: async (/** @type {any} */ contexto, /** @type {any} */ pessoa, /** @type {string} */ empresaId) => ({ destinos: (await destinosDe(contexto, pessoa, empresaId)).map((d) => destinoPublico(d)), limites: { bytes: LIMITES.bytes, linhas: LIMITES.linhas, colunas: LIMITES.colunas, abas: LIMITES.abas } }),
@@ -180,7 +188,9 @@ export const criarImportador = (porta) => {
         contexto: await base.contexto(contexto, pessoa, empresaId, d), existentes: await base.existentes(pessoa, empresaId, d),
       });
       const por = new Map(guardadas.map((/** @type {any} */ l) => [l.numero, l]));
-      const ensaio = await ensaiar(linhas.filter((l) => l.situacao === 'PRONTA'), (/** @type {any} */ l) => base.ensaiar(d, { corpo: l.corpo, recibo: por.get(l.numero).recibo, empresaId, clienteId: pessoa.clienteId, alvo: l.alvo }, escreverRota), recusa);
+      const juntas = (/** @type {any} */ l) => (d.junta ? d.junta.corpo(linhas.filter((x) => x.situacao === 'PRONTA' && x.grupo === l.grupo).map((x) => x.corpo)) : l.corpo);
+      const ensaio = await ensaiar(linhas.filter((l) => l.situacao === 'PRONTA'), (/** @type {any} */ l) => base.ensaiar(d, { corpo: juntas(l), recibo: por.get(l.numero).recibo, empresaId, clienteId: pessoa.clienteId, alvo: l.alvo }, escreverRota), recusa);
+      acertarGrupos(linhas, d.junta);
       /** @type {Record<string, number>} */
       const contagem = {};
       for (const l of linhas) contagem[l.situacao] = (contagem[l.situacao] ?? 0) + 1;
@@ -201,9 +211,9 @@ export const criarImportador = (porta) => {
       if (!linhas.length) return new Map();
       const paraComparar = d.paraComparar ?? ((/** @type {any} */ corpo) => corpo);
       const { linhas: agora } = conferirLinhas({ linhas, cabecalho: i.cabecalho, mapa: i.correspondencia, destino: d, contexto: await base.contexto(contexto, pessoa, empresaId, d), existentes: new Map(), escolhidos: new Map(linhas.map((l) => [l.numero, l.alvo ?? null])), validar: () => [] });
-      const mudaram = linhas.map((l, n) => ({ id: l.id, recibo: l.recibo, igual: Boolean(agora[n].corpo) && base.digest(paraComparar(agora[n].corpo)) === base.digest(paraComparar(l.corpo)), motivos: agora[n].motivos })).filter((x) => !x.igual);
+      const mudaram = linhas.map((l, n) => ({ id: l.id, recibo: l.recibo, corpo: l.corpo, igual: Boolean(agora[n].corpo) && base.digest(paraComparar(agora[n].corpo)) === base.digest(paraComparar(l.corpo)), motivos: agora[n].motivos })).filter((x) => !x.igual);
       // A que já está no cadastro (o servidor caiu antes de marcar) só precisa ser reconhecida.
-      const jaGravadas = new Set(await base.gravados(pessoa, empresaId, d, mudaram.map((x) => x.recibo)));
+      const jaGravadas = new Set(await osGravados(pessoa, empresaId, d, mudaram));
       return new Map(mudaram.filter((x) => !jaGravadas.has(x.recibo)).map((x) => /** @type {[string, any[]]} */ ([x.id, x.motivos])));
     },
 
@@ -230,7 +240,7 @@ export const criarImportador = (porta) => {
     /** @param {any} contexto @param {any} pessoa @param {string} empresaId @param {string} id */
     cancelar: async (contexto, pessoa, empresaId, id) => {
       const { i, d } = await abrir(contexto, pessoa, empresaId, id);
-      if (!(await base.banco.cancelar(contexto, i, (tx, recibos) => base.gravados(pessoa, empresaId, d, recibos, tx)))) throw recusa('IMPORTACAO_FECHADA', 'esta importação já terminou, ou está gravando agora; espere alguns segundos e tente de novo', null, { especie: 'conflito' });
+      if (!(await base.banco.cancelar(contexto, i, (tx, linhas) => osGravados(pessoa, empresaId, d, linhas, tx)))) throw recusa('IMPORTACAO_FECHADA', 'esta importação já terminou, ou está gravando agora; espere alguns segundos e tente de novo', null, { especie: 'conflito' });
       return { importacao: await publica(await base.banco.abrir(pessoa, id), d) };
     },
 

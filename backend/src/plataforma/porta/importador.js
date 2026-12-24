@@ -162,7 +162,7 @@ export const portaDoImportador = Object.freeze({
       const c = r.statusCode >= 400 ? corpoDaResposta(r) : null;
       // Campo criado: a recusa diz qual em `erros`, e não no campo do cadastro.
       const criado = c?.details?.erros?.[0]?.campo;
-      return { status: r.statusCode, mensagem: c ? String(c.message ?? 'o cadastro recusou esta linha').replace(/; nada foi gravado$/, '') : null, campo: criado ? d.campoDaRota?.(criado) ?? criado : c?.details?.field ?? null };
+      return { status: r.statusCode, mensagem: c ? String(c.message ?? 'o cadastro recusou esta linha').replace(/; nada foi gravado$/, '') : null, campo: criado ? d.campoDaRota?.(criado) ?? criado : c?.details?.field ? d.campoDoPedido?.[c.details.field] ?? c.details.field : null };
     } catch {
       return null;
     }

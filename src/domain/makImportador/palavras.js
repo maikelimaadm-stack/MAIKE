@@ -29,12 +29,13 @@ const CONTADOS = Object.freeze({
   maquinas: (count) => t('importer.nMaquinas', { one: '{{count}} máquina', other: '{{count}} máquinas' }, { count }),
   setores: (count) => t('importer.nSetores', { one: '{{count}} setor', other: '{{count}} setores' }, { count }),
   depositos: (count) => t('importer.nDepositos', { one: '{{count}} depósito', other: '{{count}} depósitos' }, { count }),
+  estoque_inicial: (count) => t('importer.nSaldos', { one: '{{count}} saldo', other: '{{count}} saldos' }, { count }),
 });
 /** @param {string} destino @param {number} count */
 export const contado = (destino, count) => CONTADOS[destino]?.(count) ?? t('importer.nRegistros', { one: '{{count}} registro', other: '{{count}} registros' }, { count });
 
 /** @type {Readonly<Record<string, string>>} */
-const TELA_DO_CADASTRO = Object.freeze({ produtos: 'Produtos', parceiros: 'Parceiros', maquinas: 'BensPatrimoniais', setores: 'CadastroSetores', depositos: 'LocaisEstoque' });
+const TELA_DO_CADASTRO = Object.freeze({ produtos: 'Produtos', parceiros: 'Parceiros', maquinas: 'BensPatrimoniais', setores: 'CadastroSetores', depositos: 'LocaisEstoque', estoque_inicial: 'Estoque' });
 const DE_MODULO = 'm_';
 /** O módulo criado como cadastro que recebe planilha. @param {string} id */
 export const destinoDoModulo = (id) => `${DE_MODULO}${id}`;

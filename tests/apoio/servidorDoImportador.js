@@ -81,7 +81,7 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
     pegarVez: async (/** @type {any} */ _c, /** @type {any} */ i, /** @type {string} */ digest) => { const x = importacoes.get(i.id); if (x.simulacao_digest !== digest) return { motivo: 'mudou' }; x.situacao = 'GRAVANDO'; x.confirmado_em ??= new Date(); return { vez: { ...x } }; },
     soltarVez: async (/** @type {any} */ _c, /** @type {any} */ i) => { if (!daAba(i).some((l) => l.situacao === 'PRONTA')) Object.assign(importacoes.get(i.id), { situacao: 'CONCLUIDA', concluida_em: new Date() }); },
     recibos: async () => new Set(),
-    marcarLinha: async (/** @type {any} */ i, /** @type {string} */ id, /** @type {any} */ x) => { Object.assign(da(i).find((l) => l.id === id), x); },
+    marcarLinhas: async (/** @type {any} */ i, /** @type {string[]} */ ids, /** @type {any} */ x) => { for (const l of da(i)) if (ids.includes(l.id)) Object.assign(l, x); },
     cancelar: async (/** @type {any} */ _c, /** @type {any} */ i) => { if (i.situacao === 'CONCLUIDA') return false; Object.assign(importacoes.get(i.id), { situacao: 'CANCELADA', simulacao: null }); linhas.set(i.id, da(i).filter((l) => l.situacao === 'GRAVADA')); return true; },
     modelos: {
       listar: async () => modelos,

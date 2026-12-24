@@ -514,8 +514,8 @@ describe('planilhas de verdade da fazenda (D-PROD-777)', () => {
 });
 
 describe('destinos e resposta da rota', () => {
-  test('cinco destinos disponíveis; os preparados são só contrato', () => {
-    assert.deepEqual([...portaDoImportador.destinos().keys()], ['produtos', 'parceiros', 'maquinas', 'setores', 'depositos']);
+  test('seis destinos disponíveis; os preparados são só contrato', () => {
+    assert.deepEqual([...portaDoImportador.destinos().keys()], ['produtos', 'parceiros', 'maquinas', 'setores', 'depositos', 'estoque_inicial']);
     for (const p of DESTINOS_PREPARADOS) assert.ok(!portaDoImportador.destinos().has(p.id) && p.falta, p.id);
     for (const d of DESTINOS) for (const f of d.fora) for (const s of f.sinonimos) assert.ok(!d.campos.some((c) => [c.nome, ...(c.sinonimos ?? [])].includes(s)), `${d.id}: "${s}" está dentro e fora`);
   });

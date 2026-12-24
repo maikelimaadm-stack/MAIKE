@@ -12,12 +12,13 @@ import { FORMATOS_DE_DATA, FORMATOS_DE_NUMERO, converter, converterPadrao, pista
  * CPF da linha 12". `distingue`: os sinais de cada lado, por nome (`{ placa, chassi }`); o nome igual só não é repetição se os
  * dois lados têm o MESMO sinal e ele difere. Um com placa e o outro com chassi podem ser a mesma máquina.
  * @typedef {Record<string, string>|null} Sinais
- * @typedef {{ chave: string, nome: string, forca: 'igual'|'parecida', distingue?: Sinais }} ChaveDaLinha
+ * @typedef {{ chave: string, nome: string, forca: 'igual'|'parecida', distingue?: Sinais, ja_existe?: string }} ChaveDaLinha `ja_existe`: só se compara com o que já está no sistema, com esta frase
  * @typedef {{ rotulo: string, id?: string, distingue?: Sinais }} JaExiste
  */
 /**
  * @typedef {{ id: string, nome: string, campos: readonly Campo[], um_destes?: ReadonlyArray<{ campos: readonly string[], mensagem: string }>,
- *   montar: (valores: Record<string, any>, contexto: any, dePadrao?: ReadonlySet<string>) => { corpo: Record<string, any>, erros?: Array<{ campo?: string|null, codigo?: string, mensagem: string }>, avisos?: string[] },
+ *   junta?: Junta,
+ *   montar: (valores: Record<string, any>, contexto: any, dePadrao?: ReadonlySet<string>) => { corpo: Record<string, any>, pular?: string, erros?: Array<{ campo?: string|null, codigo?: string, mensagem: string }>, avisos?: string[] },
  *   mudar?: { identifica: readonly string[], todas?: boolean, montar: (valores: Record<string, any>, contexto: any) => { corpo: Record<string, any>, erros?: Array<{ campo?: string|null, codigo?: string, mensagem: string }>, avisos?: string[] },
  *     conferir?: (corpo: Record<string, any>, alvo: string, contexto: any, existentes: Map<string, JaExiste[]>) => { erros?: Array<{ campo?: string|null, codigo?: string, mensagem: string }>, avisos?: string[] } },
  *   chaves: (corpo: Record<string, any>) => ChaveDaLinha[] }} DestinoDaConferencia `mudar`: como a linha muda um cadastro que já existe, só com o que a planilha traz; `todas`: só o conjunto das colunas diz qual é; `conferir`: o que se diz depois de achar qual é
@@ -98,6 +99,26 @@ export const conferirCorrespondencia = (pedida, { destino, colunas, contexto }) 
 
 const DE_TOTAL = new Set(['total', 'totais', 'total geral', 'totais gerais', 'subtotal', 'sub total', 'soma', 'somatorio', 'somatoria', 'total general', 'grand total']);
 const DE_RODAPE = /^(?:(?:emitid[oa]|gerad[oa]|impress[oa]|exportad[oa]) (?:em|por|pel[oa]|[aà]s)\b|fonte ?:|p[aá]g(?:ina|\.) ?\d|relat[oó]rio (?:de|do|da|gerado|emitido)\b|observa[cç][aã]o ?:|obs\.? ?:|\*|total de (?:registros|linhas|itens)\b)/i;
+/** @typedef {{ campo: string, quem: string, maximo: number, chave: (corpo: any) => string, corpo: (corpos: any[]) => any, impede?: (corpos: any[]) => string|null }} Junta */
+/**
+ * As linhas que entram juntas valem juntas: uma com erro segura as outras, senão o resto do grupo não caberia mais depois.
+ * @param {readonly LinhaConferida[]} linhas @param {Junta|undefined} junta
+ */
+export const acertarGrupos = (linhas, junta) => {
+  if (!junta) return;
+  /** @type {Map<string, LinhaConferida[]>} */
+  const grupos = new Map();
+  for (const l of linhas) if (l.grupo && (l.situacao === 'PRONTA' || l.situacao === 'ERRO')) grupos.set(l.grupo, [...(grupos.get(l.grupo) ?? []), l]);
+  const segurar = (/** @type {LinhaConferida[]} */ quais, /** @type {string} */ mensagem) => { for (const l of quais) { l.situacao = 'ERRO'; l.corpo = null; l.motivos.push({ codigo: 'GRUPO_COM_ERRO', mensagem }); } };
+  for (const g of grupos.values()) {
+    const prontas = g.filter((l) => l.situacao === 'PRONTA');
+    if (!prontas.length) continue;
+    const errada = g.find((l) => l.situacao === 'ERRO');
+    const impede = errada ? null : prontas.length > junta.maximo ? `passa de ${junta.maximo} linhas ${junta.quem}` : junta.impede?.(prontas.map((l) => l.corpo));
+    if (errada) segurar(prontas, `a linha ${errada.numero}, ${junta.quem}, tem erro, e elas entram juntas`);
+    else if (impede) segurar(prontas, impede);
+  }
+};
 const DE_NUMERO = new Set(['inteiro', 'decimal', 'dinheiro']);
 /**
  * "Total" na frente e só números no resto: a conta do fim da planilha, e não um cadastro. Número em coluna que não se soma
@@ -112,7 +133,7 @@ const ehTotal = (celulas, sem_soma) => {
 const ehRodape = (celulas) => { const cheias = celulas.filter((c) => !semValor(c)); return cheias.length === 1 && typeof cheias[0] === 'string' && (DE_RODAPE.test(cheias[0]) || DE_TOTAL.has(chaveDoTexto(cortar(cheias[0], 40)))); };
 
 /**
- * @typedef {{ numero: number, situacao: 'PRONTA'|'DUPLICADA'|'ERRO'|'PULADA', corpo: Record<string, any>|null, motivos: Motivo[], avisos: Motivo[], chaves: ChaveDaLinha[], alvo: string|null }} LinhaConferida `alvo`: o cadastro que esta linha muda, quando não é novo
+ * @typedef {{ numero: number, situacao: 'PRONTA'|'DUPLICADA'|'ERRO'|'PULADA', corpo: Record<string, any>|null, motivos: Motivo[], avisos: Motivo[], chaves: ChaveDaLinha[], alvo: string|null, grupo?: string|null }} LinhaConferida `alvo`: o cadastro que esta linha muda, quando não é novo; `grupo`: as linhas com o mesmo entram juntas
  */
 
 /**
@@ -169,6 +190,7 @@ export const conferirLinhas = ({ linhas, cabecalho, mapa, destino, contexto, exi
       if (c.valor !== null && c.valor !== undefined && !(Array.isArray(c.valor) && !c.valor.length)) valores[campo.id] = c.valor;
       else if (campo.obrigatorio) (mapa.atualizar ? vazios : r.motivos).push({ codigo: 'VAZIO', mensagem: `${campo.nome}: é obrigatório e está vazio`, campo: campo.id, coluna });
     }
+    if (destino.junta) r.grupo = valores[destino.junta.campo]?.id ?? null;
     // O valor para todas as linhas é de quem nasce: num cadastro que já existe, a célula vazia não mexe em nada.
     const mudando = mapa.atualizar && destino.mudar && !r.motivos.length ? destino.mudar.montar(Object.fromEntries(Object.entries(valores).filter(([id]) => !dePadrao.has(id))), contexto) : null;
     const achado = mudando ? (escolhidos ? { id: escolhidos.get(l.numero) ?? null, rotulo: '' } : alvoDaLinha(destino.chaves(mudando.corpo), existentes)) : null;
@@ -176,7 +198,10 @@ export const conferirLinhas = ({ linhas, cabecalho, mapa, destino, contexto, exi
     r.alvo = achado?.id ?? null;
     if (mapa.atualizar && !r.alvo) r.motivos.push(...vazios, ...destino.campos.filter((c) => c.obrigatorio && !usados.includes(c)).map((c) => ({ codigo: 'VAZIO', mensagem: `é novo, e a planilha não traz "${c.nome}"`, campo: c.id, coluna: null })));
     if (!r.motivos.length) {
-      const { corpo, erros: daLinha = [], avisos: ditos = [] } = mudando && r.alvo ? mudando : destino.montar(valores, contexto, dePadrao);
+      const montado = mudando && r.alvo ? mudando : destino.montar(valores, contexto, dePadrao);
+      const pular = /** @type {{ pular?: string }} */ (montado).pular;
+      if (pular) { r.situacao = 'PULADA'; r.motivos.push({ codigo: 'NADA_A_LANCAR', mensagem: pular }); continue; }
+      const { corpo, erros: daLinha = [], avisos: ditos = [] } = montado;
       const doAlvo = r.alvo && !escolhidos && !daLinha.length ? destino.mudar?.conferir?.(corpo, r.alvo, contexto, existentes) : null;
       const [erros, avisos] = [[...daLinha, ...(doAlvo?.erros ?? [])], [...ditos, ...(doAlvo?.avisos ?? [])]];
       r.avisos.push(...avisos.map((mensagem) => ({ codigo: 'AJUSTADO', mensagem })));
@@ -201,8 +226,9 @@ export const conferirLinhas = ({ linhas, cabecalho, mapa, destino, contexto, exi
     const achadas = repeticoes(r.chaves, noArquivo, existentes);
     (achadas.some((a) => a.forca === 'igual') || !mapa.gravar_parecidas ? r.motivos : r.avisos).push(...achadas.map(semForca));
     if (r.motivos.length) { r.situacao = 'DUPLICADA'; continue; }
-    for (const k of r.chaves) noArquivo.set(k.chave, [...(noArquivo.get(k.chave) ?? []), { rotulo: `linha ${r.numero}`, distingue: k.distingue }]);
+    for (const k of r.chaves) if (!k.ja_existe) noArquivo.set(k.chave, [...(noArquivo.get(k.chave) ?? []), { rotulo: `linha ${r.numero}`, distingue: k.distingue }]);
   }
+  acertarGrupos(saida, destino.junta);
   return { linhas: saida, nao_cadastrados: [...faltando.values()].sort((a, b) => b.linhas - a.linhas) };
 };
 
@@ -234,7 +260,7 @@ export const repeticoes = (chaves, noArquivo, existentes) => {
     const igual = (/** @type {Map<string, JaExiste[]>} */ m) => m.get(k.chave)?.find((x) => !contradiz(k, x));
     const cadastro = igual(existentes);
     const linha = cadastro ? null : igual(noArquivo);
-    if (cadastro) achadas.push({ codigo: 'JA_CADASTRADA', mensagem: `${k.nome} de um cadastro que já existe (${cadastro.rotulo})`, forca: k.forca });
+    if (cadastro) achadas.push({ codigo: 'JA_CADASTRADA', mensagem: k.ja_existe ?? `${k.nome} de um cadastro que já existe (${cadastro.rotulo})`, forca: k.forca });
     else if (linha) achadas.push({ codigo: 'REPETIDA_NO_ARQUIVO', mensagem: `${k.nome} da ${linha.rotulo}`, forca: k.forca });
   }
   const iguais = achadas.filter((a) => a.forca === 'igual');
