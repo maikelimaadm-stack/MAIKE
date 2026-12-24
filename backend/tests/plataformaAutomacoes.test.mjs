@@ -280,6 +280,7 @@ describe('rodada', () => {
     assert.deepEqual((await avisosDe(comRelatorio.linha.id)).map((a) => [a.registro_tipo, a.registro_id]), [['Relatorio', 'rel_1']]);
     assert.deepEqual(avisos.map((a) => a.texto), ['30 L']);
     assert.equal(avisos[0].registro_tipo, 'AbastecimentoBem');
+    assert.equal(avisos[0].dados.registro.numero, (await prisma().abastecimentoBem.findUnique({ where: { id: avisos[0].registro_id } })).numero, 'com o número por que a tela o acha (D-PROD-853)');
     assert.ok(avisos[0].registro_id);
     assert.equal((await avisosDe(maior.linha.id)).length, 0);
   });

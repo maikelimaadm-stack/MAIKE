@@ -39,7 +39,7 @@ export function useMesaDoRelatorio({ chave, novo, empresaId, aoGuardar }) {
   const existe = montador.data?.existe ?? null;
   const oQueExiste = useRef(existe);
   oQueExiste.current = existe;
-  const problemas = useMemo(() => (doc && existe ? conferirRelatorio(doc, { existe }).problemas.map((p) => ({ ...p, mensagem: frase(p.mensagem) })) : []), [doc, existe]);
+  const problemas = useMemo(() => (doc && existe ? conferirRelatorio(doc, { existe, daTela: true }).problemas.map((p) => ({ ...p, mensagem: frase(p.mensagem) })) : []), [doc, existe]);
   const pendente = Boolean(doc) && (chave ? Boolean(base) && !rascunho.semMudanca : true);
 
   /** Muda o rascunho da tela pela lista fechada de alterações. @param {any[]} alteracoes */

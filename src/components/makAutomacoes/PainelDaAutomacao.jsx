@@ -4,6 +4,7 @@ import { Resumo } from "./PecasDaAutomacao";
 import { paraResumir } from "@/domain/makAutomacoes/editor";
 import { quandoEmPalavras } from "@/domain/makAutomacoes/palavras";
 import { ICONE_DO_STATUS } from "@/lib/icones/iconesDoSistema";
+import { numeroNaTela } from "@/lib/regional/formato";
 import { t } from "@/lib/i18n";
 import { resumirAutomacao } from "../../../compartilhado/plataforma/automacoes/index.js";
 
@@ -37,9 +38,18 @@ export const simulacaoEmFrases = (s, doc) => {
   ];
 };
 
+/** Quais casos ela achou, quando o aviso ao lado não os mostra: o que só deixa pronto, ou o que avisa um por um. @param {any} s @param {any} doc @returns {string[]} */
+export const casosDaSimulacao = (s, doc) => {
+  const { exemplos = [], total = 0, aviso = null } = s.agora ?? {};
+  const umPorUm = doc.entao.some((/** @type {any} */ a) => a.tipo === "avisar" && a.juntar === false);
+  if (aviso && (!umPorUm || total < 2)) return [];
+  return [...new Set(/** @type {string[]} */ (exemplos).map((x) => String(x).split("\n").filter(Boolean).join(" · ")).filter(Boolean))];
+};
+
 /** O que ela faz, o que falta e o que a simulação achou. @param {{ mesa: import("./useMesaDaAutomacao").MesaDaAutomacao }} props */
 export default function PainelDaAutomacao({ mesa }) {
   const { doc, existe, problemas, simulacao } = mesa;
+  const casos = simulacao ? casosDaSimulacao(simulacao, doc) : [];
   return (
     <aside className="mk-aut__painel">
       <Cartao titulo={t("automation.emPalavras", "Em palavras")} testId="automacao-em-palavras">
@@ -55,6 +65,7 @@ export default function PainelDaAutomacao({ mesa }) {
           <>
             {simulacao.antiga ? <Nota>{t("automation.mudouDepois", "Você mudou a automação depois desta simulação. Toque em Simular de novo.")}</Nota> : null}
             {simulacaoEmFrases(simulacao, doc).map((f, i) => <p key={f} className={i ? "mk-studio__nota" : "mk-aut__achado"}>{f}</p>)}
+            {casos.length ? <ul className="mk-aut__casos" data-testid="automacao-casos">{casos.map((c) => <li key={c}>{c}</li>)}{simulacao.agora.total > casos.length ? <li>{t("automation.eMais", "e mais {{n}}", { n: numeroNaTela(simulacao.agora.total - casos.length) })}</li> : null}</ul> : null}
             {simulacao.avisos.map((/** @type {string} */ a) => <Nota key={a}>{a.charAt(0).toUpperCase() + a.slice(1)}.</Nota>)}
             {simulacao.agora?.aviso ? (
               <>

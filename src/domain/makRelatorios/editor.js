@@ -440,6 +440,8 @@ export const mostrarTotal = (doc, existe, totais) => [
   { op: 'mostrar', totais },
   ...(totais && !totalDo({ ...doc, totais }, existe).ligado ? colunasQueSomam(doc, existe).map((c) => ({ op: 'coluna', coluna: { ...c, total: 'soma' } })) : []),
 ];
+/** Põe, troca ou tira a meta de um indicador do alto (D-PROD-854). @param {any} doc @param {string} id @param {{ valor: string, quando: string }|null} meta @returns {any[]} */
+export const mudarMeta = (doc, id, meta) => [{ op: 'escolher_indicadores', ids: doc.indicadores, metas: { [id]: meta } }];
 /** Os indicadores que cabem neste relatório. @param {any} doc @param {OQueExiste} existe @returns {Array<{ value: string, label: string }>} */
 export const indicadoresQueCabem = (doc, existe) => Object.entries(existe.indicadores)
   .filter(([id, i]) => !doc.indicadores.includes(id) && !(i.com_periodo && !doc.periodo && periodoDo(doc, existe).datas.length) && Object.keys(doc.recorte ?? {}).every((k) => i.recortes.includes(k)))
@@ -469,7 +471,7 @@ export const desenharColunas = (doc, existe, tipo, colunas) => {
 export const umaCorPorColuna = (doc, existe, tipo) => tipo !== 'pizza' && gruposVistos(doc, existe).length < 2;
 /** O que mudou no relatório pode ter deixado o gráfico sem servir: ele se ajusta, ou sai. @param {any} doc @param {OQueExiste} existe @returns {any[]} */
 export const acertarGrafico = (doc, existe) => {
-  if (!doc.grafico || !fonteDo(doc, existe) || !conferirRelatorio(doc, { existe }).problemas.some((p) => p.caminho.startsWith('grafico'))) return [];
+  if (!doc.grafico || !fonteDo(doc, existe) || !conferirRelatorio(doc, { existe, daTela: true }).problemas.some((p) => p.caminho.startsWith('grafico'))) return [];
   const { tipo, colunas } = doc.grafico;
   const servem = colunasDoGrafico(doc, existe, tipo).map((c) => c.value);
   const ficam = colunas.filter((/** @type {string} */ c) => servem.includes(c));

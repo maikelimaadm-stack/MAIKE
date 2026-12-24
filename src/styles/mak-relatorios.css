@@ -7,6 +7,8 @@
 .mk-rel__indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .mk-rel__indicadores > li { min-width: 0; padding: 12px 14px; border-radius: 12px; background: var(--ds-superficie); box-shadow: var(--ds-s1); }
 .mk-rel__indicadores span, .mk-rel__indicadores small { color: var(--ds-texto-2); font-size: 12.5px; }
+.mk-rel__indicadores small { display: block; }
+.mk-rel__indicadores small.mk-rel__var { white-space: normal; }
 .mk-rel__indicadores div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 2px 0; }
 .mk-rel__indicadores b { overflow-wrap: anywhere; color: var(--ds-texto); font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .mk-rel .mk-rel__var, .mk-rel__var { color: var(--ds-texto-2); font-size: 13px; font-weight: 600; white-space: nowrap; }
@@ -101,6 +103,11 @@
 .mk-graf__legenda i, .mk-graf__balao i { display: inline-block; width: 10px; height: 10px; flex: none; margin-right: 4px; border-radius: 3px; }
 .mk-graf__barras { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .mk-graf__barras > li { display: grid; grid-template-columns: minmax(80px, 28%) 1fr; align-items: center; gap: 10px; }
+.mk-graf svg.is-abre { cursor: pointer; }
+.mk-graf svg.sem-contorno { outline: none; }
+.mk-graf__balao small { color: var(--ds-texto-2); }
+.mk-graf__abre { overflow: hidden; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.mk-graf__abre:hover { text-decoration: underline; text-underline-offset: 3px; }
 .mk-graf__barras span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mk-graf__barras div { display: grid; gap: 2px; min-width: 0; }
 .mk-graf__barras p { display: flex; align-items: center; gap: 8px; margin: 0; }

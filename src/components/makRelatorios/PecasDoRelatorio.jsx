@@ -8,7 +8,7 @@ import { Nota } from "@/components/makStudio/PecasDoStudio";
 import { Campos } from "@/components/makAutomacoes/PecasDaAutomacao";
 import { PERIODOS_DA_TELA, nomeDoPeriodo } from "@/domain/makAutomacoes/palavras";
 import { periodoDoTipo } from "@/domain/makRelatorios/editor";
-import { valorDoIndicador } from "@/domain/makRelatorios/indicador";
+import { sentidoDaMeta, valorDoIndicador } from "@/domain/makRelatorios/indicador";
 import { ROTULO_DA_SITUACAO, nomeDaComparacao, periodoNaTela } from "@/domain/makRelatorios/palavras";
 import { avisosDoIndicador, indicadorNaTela, notasDoRelatorio, porcento, sentidoDaVariacao } from "@/domain/makRelatorios/valores";
 import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
@@ -106,7 +106,7 @@ export const CartoesDeIndicadores = ({ indicadores }) => (indicadores.length ? (
         <span>{i.nome}</span>
         <div><b>{indicadorNaTela(i) || t("reports.semValor", "Sem dados")}</b><Variacao id={i.id} variacao={i.comparacao?.variacao_percentual} /></div>
         {(i.comparacao?.valor ?? null) !== null ? <small>{t("reports.antesValor", "Antes: {{valor}}", { valor: indicadorNaTela(i, i.comparacao.valor) })}</small> : null}
-        {i.meta ? <small>{t("reports.metaValor", "Meta: {{valor}}", { valor: valorDoIndicador(i, "meta") })}</small> : null}
+        {i.meta ? <small className={sentidoDaMeta(i) ? `mk-rel__var is-${sentidoDaMeta(i)}` : undefined}>{t("reports.metaValor", "Meta: {{valor}}", { valor: valorDoIndicador(i, "meta") })}</small> : null}
         {avisosDoIndicador(i).map((a) => <small key={a} className="mk-studio__nota">{a}</small>)}
       </li>
     ))}

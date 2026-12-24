@@ -190,7 +190,7 @@ export const comOsCodigosDaPlataforma = (partida, alteracoes, existe) => {
       case 'escolher_dados': case 'olhar_dados': return { ...a, ...(a.fonte === undefined ? {} : { fonte: codigoDe(a.fonte, fontes) }) };
       case 'quando_acontecer': return Array.isArray(a.fatos) ? { ...a, fatos: a.fatos.map((/** @type {any} */ f) => codigoDe(f, fatos)) } : a;
       case 'olhar_indicador': return { ...a, ...(a.indicador === undefined ? {} : { indicador: codigoDe(a.indicador, indicadores) }) };
-      case 'escolher_indicadores': return Array.isArray(a.ids) ? { ...a, ids: a.ids.map((/** @type {any} */ i) => codigoDe(i, indicadores)) } : a;
+      case 'escolher_indicadores': return Array.isArray(a.ids) ? { ...a, ids: a.ids.map((/** @type {any} */ i) => codigoDe(i, indicadores)), ...(ehObjeto(a.metas) ? { metas: Object.fromEntries(Object.entries(a.metas).map(([i, m]) => [codigoDe(i, indicadores), m])) } : {}) } : a;
       case 'avisar': return ehObjeto(a.aviso) ? { ...a, aviso: { ...naAcao(a.aviso, 'avisar'), ...Object.fromEntries(['titulo', 'texto'].filter((k) => a.aviso[k] !== undefined).map((k) => [k, noTexto(a.aviso[k])])), ...(typeof a.aviso.relatorio === 'string' ? { relatorio: codigoDe(a.aviso.relatorio, relatorios) } : {}) } } : a;
       case 'propor': return { ...a, proposta: daProposta(naAcao(a.proposta, 'propor')) };
       // Quem agrupa compara o grupo; o relatório filtra antes de agrupar.

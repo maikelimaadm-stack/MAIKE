@@ -560,9 +560,11 @@ describe('os modelos guardados, na lista', () => {
     return screen.findByTestId('importacao-janela-modelos');
   };
   it('mostra o cadastro e as colunas de cada um, e exclui depois de perguntar', async () => {
-    guardarModeloCom([{ titulo: 'descricao', campo: 'nome_produto' }, { titulo: 'und', campo: 'unidade_medida' }]);
+    guardarModeloCom([{ titulo: 'descricao', campo: 'nome_produto' }, { titulo: 'und', campo: 'unidade_medida' }], { estoque_minimo: '50' });
     const janela = await abrirModelos();
     await waitFor(() => expect(within(janela).getByTestId('importacao-modelo')).toHaveTextContent(/Meu modelo.*Produtos · 2 colunas/));
+    const quais = [...janela.querySelectorAll('details li')].map(texto);
+    expect(quais).toEqual(['descricao → Nome do produto', 'und → Unidade de medida', expect.stringMatching(/^Igual em todas as linhas → .*: 50$/)]);
     await clicar(within(janela).getByRole('button', { name: 'Opções de Meu modelo' }));
     await clicar(await screen.findByRole('menuitem', { name: 'Excluir' }));
     expect(servidor.modelos).toHaveLength(1);

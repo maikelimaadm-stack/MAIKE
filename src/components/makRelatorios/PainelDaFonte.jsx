@@ -5,6 +5,7 @@ import "@/styles/mak-automacoes.css";
 import "@/styles/mak-relatorios.css";
 import { Botao, Nota } from "@/components/makStudio/PecasDoStudio";
 import GraficoDoRelatorio from "./GraficoDoRelatorio";
+import JanelaDosRegistros from "./JanelaDosRegistros";
 import { PilulaDePeriodo, Variacao } from "./PecasDoRelatorio";
 import { TabelaDaPrevia } from "./TabelaDoRelatorio";
 import { CHAVE_DOS_RELATORIOS, semInternet, useMontadorDoRelatorio } from "./useMesaDoRelatorio";
@@ -46,11 +47,13 @@ function Numeros({ empresaId, pedido }) {
 }
 /** @param {{ empresaId: string, cartao: CartaoDoPainel, periodo: any, ajustar?: (c: CartaoDoPainel) => void }} props */
 function Cartao({ empresaId, cartao, periodo, ajustar }) {
-  const { data: r, error, refetch, isPlaceholderData: antigo } = useResultado(empresaId, pedidoDoCartao(cartao, periodo));
+  const pedido = pedidoDoCartao(cartao, periodo);
+  const { data: r, error, refetch, isPlaceholderData: antigo } = useResultado(empresaId, pedido);
+  const [linha, setLinha] = useState(/** @type {null|import("./TabelaDoRelatorio").QualLinha} */ (null));
   return (
     <section className="mk-pnl__cartao" data-testid="painel-cartao" aria-label={cartao.titulo} aria-busy={antigo || (!r && !error)}>
       {ajustar ? <button type="button" className="tb-btn tb-btn-icon mk-pnl__ajustar" aria-label={t("reports.ajustarNome", "Ajustar {{nome}}", { nome: cartao.titulo })} title={t("reports.ajustar", "Ajustar")} onClick={() => ajustar(cartao)}><Editar className="h-4 w-4" aria-hidden /></button> : null}
-      {r?.grafico ? <GraficoDoRelatorio grafico={r.grafico} colunas={r.colunas} titulo={cartao.titulo} /> : (
+      {r?.grafico ? <GraficoDoRelatorio grafico={r.grafico} colunas={r.colunas} titulo={cartao.titulo} aoAbrirLinha={antigo ? null : setLinha} /> : (
         <div className="mk-graf">
           <h4>{cartao.titulo}</h4>
           {error ? <><Nota>{fraseDaRecusa(error, semInternet())}</Nota><Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void refetch()} /></>
@@ -58,6 +61,7 @@ function Cartao({ empresaId, cartao, periodo, ajustar }) {
               : r.linhas.length ? <TabelaDaPrevia resultado={r} /> : <Nota>{t("reports.graficoVazio", "Nada para desenhar neste período.")}</Nota>}
         </div>
       )}
+      {linha ? <JanelaDosRegistros empresaId={empresaId} pedido={pedido} marca={r?.marca} linha={linha} pendente={false} baixar={null} saindo={false} aoFechar={() => setLinha(null)} /> : null}
     </section>
   );
 }

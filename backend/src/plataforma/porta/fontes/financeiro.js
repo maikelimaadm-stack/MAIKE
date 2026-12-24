@@ -6,7 +6,7 @@ export const FONTES_FINANCEIRO = [
   {
     id: 'financeiro.titulos', modulo: 'financeiro', nome: 'Contas a pagar e a receber', versao: 1, natureza: 'fato', data: 'vencimento',
     descricao: 'Parcelas dos lançamentos confirmados, pelo vencimento. Rascunho, cancelado e excluído não entram.',
-    modelo: 'TituloFinanceiro', exige: VER,
+    modelo: 'TituloFinanceiro', abre: { tipo: 'OperacaoFinanceira', id: 'operacao_id', numero: 'operacao.numero' }, exige: VER,
     filtro_base: { status: { in: ['ABERTO', 'PARCIAL', 'QUITADO'] }, operacao: { is: { status: 'CONFIRMADO', excluido_em: null, retificado_em: null } } },
     campos: [
       { id: 'vencimento', nome: 'Vencimento', tipo: 'data', adiante: true, caminho: 'vencimento' },
@@ -31,7 +31,7 @@ export const FONTES_FINANCEIRO = [
   {
     id: 'financeiro.baixas', modulo: 'financeiro', nome: 'Pagamentos e recebimentos', versao: 1, natureza: 'fato', data: 'data',
     descricao: 'Baixas registradas nos títulos, pela data do pagamento. Baixa estornada não entra.',
-    modelo: 'LiquidacaoFinanceira', exige: VER,
+    modelo: 'LiquidacaoFinanceira', abre: { tipo: 'OperacaoFinanceira', id: 'titulo.operacao_id', numero: 'titulo.operacao.numero' }, exige: VER,
     filtro_base: { estornos: { none: {} }, titulo: { is: { operacao: { is: { status: 'CONFIRMADO', excluido_em: null, retificado_em: null } } } } },
     campos: [
       { id: 'data', nome: 'Data', tipo: 'data', caminho: 'data' },

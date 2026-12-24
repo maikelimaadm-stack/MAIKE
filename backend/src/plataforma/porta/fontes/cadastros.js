@@ -12,7 +12,7 @@ export const FONTES_CADASTROS = [
   {
     id: 'cadastros.produtos', modulo: 'cadastros', nome: 'Produtos', versao: 1, natureza: 'cadastro',
     descricao: 'Os produtos cadastrados na fazenda, com o saldo e o estoque mínimo.',
-    modelo: 'Produto', exige: [['PRODUTOS', 'visualizar']],
+    modelo: 'Produto', abre: { titulo: 'nome_produto' }, exige: [['PRODUTOS', 'visualizar']],
     campos: [
       { id: 'produto_id', nome: 'Produto (código interno)', tipo: 'texto', cadastro: 'produto', caminho: 'id' },
       { id: 'numero', nome: 'Número', tipo: 'texto', caminho: 'numero_produto' },
@@ -42,7 +42,7 @@ export const FONTES_CADASTROS = [
   {
     id: 'cadastros.setores', modulo: 'cadastros', nome: 'Setores', versao: 1, natureza: 'cadastro',
     descricao: 'Os setores da fazenda, com a área e a capacidade.',
-    modelo: 'Setor', exige: [['SETORES', 'visualizar']],
+    modelo: 'Setor', abre: { titulo: 'nome' }, exige: [['SETORES', 'visualizar']],
     campos: [
       { id: 'numero', nome: 'Número', tipo: 'texto', caminho: 'numero_setor' },
       { id: 'nome', nome: 'Setor', tipo: 'texto', caminho: 'nome' },
@@ -71,7 +71,7 @@ export const FONTES_CADASTROS = [
   {
     id: 'patrimonio.bens', modulo: 'patrimonio', nome: 'Máquinas e bens', versao: 1, natureza: 'cadastro',
     descricao: 'Máquinas, veículos, implementos, equipamentos e benfeitorias, com o medidor.',
-    modelo: 'BemPatrimonial', exige: DE_PATRIMONIO,
+    modelo: 'BemPatrimonial', abre: { titulo: 'nome', so_se: ['ativo', true] }, exige: DE_PATRIMONIO,
     campos: [
       { id: 'bem_id', nome: 'Bem (código interno)', tipo: 'texto', cadastro: 'bem_patrimonial', caminho: 'id' },
       { id: 'numero', nome: 'Número', tipo: 'texto', caminho: 'numero' },
@@ -91,7 +91,7 @@ export const FONTES_CADASTROS = [
   {
     id: 'patrimonio.abastecimentos', modulo: 'patrimonio', nome: 'Abastecimentos', versao: 1, natureza: 'fato', data: 'data',
     descricao: 'Abastecimentos confirmados, com quantidade e custo. Cancelado não entra.',
-    modelo: 'AbastecimentoBem', exige: [['PATRIMONIO_ABASTECIMENTOS', 'visualizar']], filtro_base: { status: 'CONFIRMADO' },
+    modelo: 'AbastecimentoBem', abre: { numero: 'numero' }, exige: [['PATRIMONIO_ABASTECIMENTOS', 'visualizar']], filtro_base: { status: 'CONFIRMADO' },
     campos: [
       { id: 'data', nome: 'Data', tipo: 'data', caminho: 'data_operacional' },
       { id: 'bem_id', nome: 'Bem (código interno)', tipo: 'texto', cadastro: 'bem_patrimonial', caminho: 'bem_id' },

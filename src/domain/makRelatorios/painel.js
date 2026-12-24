@@ -48,7 +48,7 @@ const separadores = (f) => {
 export const painelPronto = (fonte, existe) => {
   const f = Object.hasOwn(existe.fontes, fonte) ? existe.fontes[fonte] : null;
   if (!f) return null;
-  const abre = (/** @type {any} */ d) => conferirRelatorio(d, { existe }).ok;
+  const abre = (/** @type {any} */ d) => conferirRelatorio(d, { existe, daTela: true }).ok;
   const base = { ...relatorioVazio(curto(f.nome)), fonte, periodo: noPeriodo(f, PERIODO_DO_PAINEL) };
   const numeros = numerosDo(f);
   const principal = numeros.filter((c) => c.calculado).pop() ?? numeros[0] ?? null;

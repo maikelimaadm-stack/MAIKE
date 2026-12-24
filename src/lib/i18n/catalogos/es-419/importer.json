@@ -12,6 +12,7 @@
   "cadastra": "Registra",
   "cadastro": "Registro",
   "campoDaColuna": "Campo de {{coluna}}",
+  "campoForaDoAlcance": "campo que no está disponible",
   "cancelada": "Cancelada",
   "canceladaComGravadas": "Lo que ya había entrado sigue en el registro. El resto se descartó.",
   "canceladaSemGravar": "No se guardó nada en el registro.",
@@ -172,6 +173,7 @@
   "vazioNaoMuda": "La columna que falta y la celda vacía no cambian nada. El nombre solo cambia cuando el registro se encontró por otra columna.",
   "venceu": "Venció",
   "venceuNota": "Esta importación estuvo abierta demasiado tiempo. Cancélala y envía la planilla de nuevo.",
+  "verColunas": "Ver las columnas",
   "verEm": "Ver en {{tela}}",
   "virgulaNasCasas": "Coma en los decimales: 1.234,56"
 }

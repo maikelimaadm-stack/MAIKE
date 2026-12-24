@@ -256,7 +256,7 @@ export const CONSTRUTOR_RELATORIO = ligarConstrutor({
   descricao: 'relatório montado do jeito da pessoa sobre os dados do sistema e dos módulos criados: filtros, grupos, somas, contas, gráfico, comparação com outro período; abre na tela e sai em planilha.',
   ...comum(RELATORIO, contexto), copiar, completar, normalizar: normalizarRelatorio,
   resumir: async (d, ctx) => linhasDoRelatorio(d, await contexto(ctx)),
-  mudancas: mudancasCom(linhasDoRelatorio, compararRelatorios, { nome: ['Nome'], descricao: ['Descrição'], fonte: ['Dados'], periodo: ['Dados'], comparar: ['Compara'], recorte: ['Só de'], se: ['Filtro'], grupos: ['Agrupa'], subtotais: ['Agrupa'], cruzar: ['Cruza'], colunas: ['Coluna'], ordenar: ['Ordem'], totais: ['Total'], limite: ['Mostra'], grafico: ['Gráfico'], painel: ['Painel'], indicador: ['Indicador'], indicadores: ['No alto'] }),
+  mudancas: mudancasCom(linhasDoRelatorio, compararRelatorios, { nome: ['Nome'], descricao: ['Descrição'], fonte: ['Dados'], periodo: ['Dados'], comparar: ['Compara'], recorte: ['Só de'], se: ['Filtro'], grupos: ['Agrupa'], subtotais: ['Agrupa'], cruzar: ['Cruza'], colunas: ['Coluna'], ordenar: ['Ordem'], totais: ['Total'], limite: ['Mostra'], grafico: ['Gráfico'], painel: ['Painel'], indicador: ['Indicador'], indicadores: ['No alto'], metas: ['No alto'] }),
   simular: async (d, ctx) => {
     const { linhas, avisos } = await simularRelatorio({ ...(await paraLer(ctx)), documento: d });
     return { linhas: [...linhas, comoFica('rascunho no MAK Studio, em Relatórios: só quem monta vê, até você publicar')], avisos };

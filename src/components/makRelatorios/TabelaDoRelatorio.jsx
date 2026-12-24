@@ -39,18 +39,20 @@ export const textosDaLinha = (colunas, todas = colunas) => (/** @type {LinhaPron
   return textos;
 };
 
-/** De que linha se fala: o nome, e o valor de cada grupo dela. Sem grupo, ou na linha do total, não há o que abrir. A unidade ao
- * lado do número também separa a linha, mesmo sem coluna. @param {ColunaPronta[]} todas @param {LinhaPronta} l @returns {{ nome: string, dentro: Record<string, any> }|null} */
+/** De que linha se fala: o nome, e o valor de cada grupo dela. Na lista, é o próprio registro. Na linha do total, não há o que abrir. A unidade ao
+ * lado do número também separa a linha, mesmo sem coluna. @param {ColunaPronta[]} todas @param {LinhaPronta} l @returns {QualLinha|null} */
 const queLinha = (todas, l) => {
+  if (l.registro) return { nome: todas.map((c) => celulaNaTela(c, l)).find(Boolean) || t("reports.registro", "Registro"), registro: l.registro };
   const grupos = todas.filter((c) => c.grupo).slice(0, l.tipo === "subtotal" ? 1 : undefined);
   const comColuna = colunasNaTela(todas).filter((c) => grupos.includes(c));
   if (l.tipo === "total" || !grupos.length) return null;
   return { nome: (comColuna.length ? comColuna : grupos).map((c) => celulaNaTela(c, l) || t("reports.naoInformado", "Não informado")).join(" · "), dentro: Object.fromEntries(grupos.map((c) => [c.id, l.valores[c.id] ?? null])) };
 };
-/** @typedef {(linha: { nome: string, dentro: Record<string, any> }) => void} AoAbrirLinha */
-/** @param {{ linha: { nome: string, dentro: Record<string, any> }, aoAbrir: AoAbrirLinha, className: string, children?: React.ReactNode }} props */
+/** `dentro`: o valor de cada grupo da linha agrupada; `registro`: o que se abre, na lista; `separa`: é um ponto do gráfico com mais de uma cor (pagar e receber), que não se somam. @typedef {{ nome: string, separa?: boolean, dentro?: Record<string, any>, registro?: LinhaPronta["registro"] }} QualLinha */
+/** @typedef {(linha: QualLinha) => void} AoAbrirLinha */
+/** @param {{ linha: QualLinha, aoAbrir: AoAbrirLinha, className: string, children?: React.ReactNode }} props */
 const Abrir = ({ linha, aoAbrir, className, children }) => (
-  <button type="button" className={className} aria-label={t("reports.verRegistrosDe", "Ver os registros de {{nome}}", { nome: linha.nome })} onClick={(e) => { e.stopPropagation(); aoAbrir(linha); }}>{children}</button>
+  <button type="button" className={className} aria-label={linha.registro ? t("reports.abrirNome", "Abrir {{nome}}", { nome: linha.nome }) : t("reports.verRegistrosDe", "Ver os registros de {{nome}}", { nome: linha.nome })} onClick={(e) => { e.stopPropagation(); aoAbrir(linha); }}>{children}</button>
 );
 
 /** No celular, a linha tem o nome e o número principal em cima e o resto embaixo. @param {{ colunas: ColunaPronta[], todas: ColunaPronta[], textos: string[], l: LinhaPronta, destaques: Destaques, aoAbrir?: AoAbrirLinha|null }} props */

@@ -83,11 +83,11 @@ const gruposDoGrafico = (prontas) => {
 /**
  * O que falta para o gráfico, sobre as colunas prontas do relatório.
  * @param {any} grafico @param {{ grupos: any[], colunas: any[] }} doc @param {readonly ColunaPronta[]} prontas
- * @param {{ barra: (c: string, onde: string, m: string) => void, falta: (c: string, onde: string, m: string) => void }} o
+ * @param {{ barra: (c: string, onde: string, m: string) => void, falta: (c: string, onde: string, m: string) => void, daTela?: boolean }} o
  */
-export const conferirGrafico = (grafico, doc, prontas, { barra, falta }) => {
+export const conferirGrafico = (grafico, doc, prontas, { barra, falta, daTela = false }) => {
   if (!grafico || typeof grafico !== 'object' || Array.isArray(grafico)) { barra('formato', 'grafico', 'o gráfico é { tipo, colunas }'); return; }
-  for (const k of Object.keys(grafico)) if (!['tipo', 'colunas'].includes(k)) barra('formato', `grafico.${k}`, `"${k}" não é aceito aqui`);
+  if (!daTela) for (const k of Object.keys(grafico)) if (!['tipo', 'colunas'].includes(k)) barra('formato', `grafico.${k}`, `"${k}" não é aceito aqui`);
   if (!TIPOS_DE_GRAFICO.includes(grafico.tipo)) barra('formato', 'grafico.tipo', `tipo: ${TIPOS_DE_GRAFICO.join(', ')}`);
   const ids = grafico.colunas;
   if (!Array.isArray(ids) || !ids.every((x) => typeof x === 'string') || new Set(ids).size !== ids.length || ids.length > LIMITES_DO_GRAFICO.series) { barra('formato', 'grafico.colunas', `de 1 a ${LIMITES_DO_GRAFICO.series} colunas, sem repetir`); return; }

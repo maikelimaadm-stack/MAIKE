@@ -4,6 +4,7 @@ import ImpressaoCadastroBase1 from "@/components/cadastro/base1/ImpressaoCadastr
 import { Botao, Nota } from "@/components/makStudio/PecasDoStudio";
 import GraficoDoRelatorio from "./GraficoDoRelatorio";
 import JanelaDosRegistros from "./JanelaDosRegistros";
+import { useAbrirRegistro } from "./useAbrirRegistro";
 import { MUDANDO, useSemMisturar } from "./useSemMisturar";
 import PilulaSoDe, { useNomesDoRecorte } from "./PilulaSoDe";
 import { separaPor } from "./SoDeUm";
@@ -29,7 +30,7 @@ const nomeDoArquivo = (/** @type {string} */ nome) => nome.normalize("NFD").repl
 
 const SEM_RECORTE = Object.freeze(/** @type {Record<string, string>} */ ({}));
 /** Abre para ela? O que ela não vê sai das colunas e dos indicadores, como o servidor faz; a falta de outra coisa impede. @param {any} doc @param {any} existe */
-const abreParaEla = (doc, existe) => { const { ok, guardavel } = conferirRelatorio(doc, { existe }); return ok || (guardavel && conferirRelatorio(paraQuemAbre(doc, existe).doc, { existe }).ok); };
+const abreParaEla = (doc, existe) => { const { ok, guardavel } = conferirRelatorio(doc, { existe, daTela: true }); return ok || (guardavel && conferirRelatorio(paraQuemAbre(doc, existe).doc, { existe, daTela: true }).ok); };
 
 /**
  * O relatório que está na tela, para ver, baixar e imprimir. Trocar o período ou a ordem aqui não muda o que está guardado.
@@ -69,7 +70,7 @@ export function useVerRelatorio({ mesa, empresaId }) {
   const resultado = primeira ? { ...primeira, linhas: consulta.data?.pages.flatMap((/** @type {any} */ p) => p.linhas) ?? [] } : null;
 
   /** `linha`: só os registros dela. */
-  const levar = async (/** @type {"csv"|"xlsx"|"imprimir"} */ como, /** @type {null|{ nome: string, dentro: Record<string, any> }} */ linha = null) => {
+  const levar = async (/** @type {"csv"|"xlsx"|"imprimir"} */ como, /** @type {null|import("./TabelaDoRelatorio").QualLinha} */ linha = null) => {
     setSaindo(como);
     try {
       if (como === "imprimir") {
@@ -115,7 +116,10 @@ function Folha({ nome, soDe, r, em, onFim }) {
 /** @param {{ mesa: import("./useMesaDoRelatorio").MesaDoRelatorio, ver: OQueSeVe }} props */
 export default function AbaVer({ mesa, ver }) {
   const { consulta, resultado } = ver;
-  const [linha, setLinha] = useState(/** @type {null|{ nome: string, dentro: Record<string, any> }} */ (null));
+  const [linha, setLinha] = useState(/** @type {null|import("./TabelaDoRelatorio").QualLinha} */ (null));
+  const abrirRegistro = useAbrirRegistro({ empresaId: ver.empresaId, pendente: mesa.pendente, tipo: resultado?.registro_tipo });
+  // A linha agrupada mostra os registros dela; a da lista já é um registro, e abre a tela dele.
+  const abrirLinha = resultado && "registro_tipo" in resultado ? abrirRegistro && ((/** @type {any} */ l) => void abrirRegistro(l.registro)) : setLinha;
   if (!ver.pronto) return <div className="mk-studio__cartao" data-testid="relatorio-falta"><Nota>{mesa.problemas[0].mensagem}</Nota></div>;
   const ordenar = (/** @type {string} */ coluna) => ver.mudar({ ordem: { coluna, sentido: ver.ordem?.coluna === coluna && ver.ordem.sentido === "decresce" ? "cresce" : "decresce" } });
   const faltam = resultado ? resultado.linhas_no_total - resultado.linhas.length : 0;
@@ -139,9 +143,9 @@ export default function AbaVer({ mesa, ver }) {
         <>
           <CartoesDeIndicadores indicadores={resultado.indicadores} />
           {resultado.escondidas ? <Nota>{t("reports.colunasEscondidas", { one: "{{count}} coluna não aparece porque você não vê esses dados.", other: "{{count}} colunas não aparecem porque você não vê esses dados." }, { count: resultado.escondidas })}</Nota> : null}
-          {resultado.grafico ? <GraficoDoRelatorio grafico={resultado.grafico} colunas={resultado.colunas} /> : null}
+          {resultado.grafico ? <GraficoDoRelatorio grafico={resultado.grafico} colunas={resultado.colunas} aoAbrirLinha={setLinha} /> : null}
           <div className="b1-tabela b1-tabela--solta mk-rel__tabela" data-testid="relatorio-tabela">
-            <TabelaDoRelatorio colunas={resultado.colunas} linhas={resultado.linhas} total={resultado.total} ordem={ver.ordem} aoOrdenar={ordenar} ordenaveis={ver.ordenaveis} destaques={resultado.destaques} aoAbrirLinha={setLinha} />
+            <TabelaDoRelatorio colunas={resultado.colunas} linhas={resultado.linhas} total={resultado.total} ordem={ver.ordem} aoOrdenar={ordenar} ordenaveis={ver.ordenaveis} destaques={resultado.destaques} aoAbrirLinha={abrirLinha} />
             <div className="mk-rel__pe">
               <span>{t("reports.nLinhas", { one: "{{linhas}} linha", other: "{{linhas}} linhas" }, { count: resultado.linhas_no_total, linhas: numeroNaTela(resultado.linhas_no_total) })}, {t("reports.deNRegistros", { one: "de {{registros}} registro", other: "de {{registros}} registros" }, { count: resultado.registros, registros: numeroNaTela(resultado.registros) })}{resultado.cortadas ? ` · ${t("reports.linhasForaDoLimite", "{{n}} linhas a mais ficaram de fora; o total é de todas", { n: numeroNaTela(resultado.cortadas) })}` : ""}</span>
               {faltam > 0 && naoVeio ? <span role="alert">{t("reports.maisNaoVeio", "As outras linhas não vieram. {{motivo}}", { motivo: fraseDaRecusa(consulta.error, semInternet()) })}</span> : null}
@@ -156,7 +160,7 @@ export default function AbaVer({ mesa, ver }) {
         </>
       )}
       {ver.impressao}
-      {linha ? <JanelaDosRegistros empresaId={ver.empresaId} pedido={ver.pedido} marca={resultado?.marca} linha={linha} baixar={podeImprimirEExportar() ? () => void ver.levar("xlsx", linha) : null} saindo={Boolean(ver.saindo)} aoFechar={() => setLinha(null)} /> : null}
+      {linha ? <JanelaDosRegistros empresaId={ver.empresaId} pedido={ver.pedido} marca={resultado?.marca} linha={linha} pendente={mesa.pendente} baixar={podeImprimirEExportar() ? () => void ver.levar("xlsx", linha) : null} saindo={Boolean(ver.saindo)} aoFechar={() => setLinha(null)} /> : null}
     </div>
   );
 }

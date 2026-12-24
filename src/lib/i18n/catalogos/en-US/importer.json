@@ -12,6 +12,7 @@
   "cadastra": "Adds",
   "cadastro": "Record type",
   "campoDaColuna": "Field for {{coluna}}",
+  "campoForaDoAlcance": "field not available",
   "cancelada": "Canceled",
   "canceladaComGravadas": "What had already gone in stays in the records. The rest was discarded.",
   "canceladaSemGravar": "Nothing was saved to the records.",
@@ -172,6 +173,7 @@
   "vazioNaoMuda": "A missing column or an empty cell changes nothing. The name only changes when the record was found by another column.",
   "venceu": "Expired",
   "venceuNota": "This import was open for too long. Cancel it and send the spreadsheet again.",
+  "verColunas": "See the columns",
   "verEm": "See in {{tela}}",
   "virgulaNasCasas": "Comma for decimals: 1.234,56"
 }

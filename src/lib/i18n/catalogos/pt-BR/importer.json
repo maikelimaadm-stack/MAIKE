@@ -12,6 +12,7 @@
   "cadastra": "Cadastra",
   "cadastro": "Cadastro",
   "campoDaColuna": "Campo de {{coluna}}",
+  "campoForaDoAlcance": "campo que não está disponível",
   "cancelada": "Cancelada",
   "canceladaComGravadas": "O que já tinha entrado continua no cadastro. O resto foi descartado.",
   "canceladaSemGravar": "Nada foi gravado no cadastro.",
@@ -172,6 +173,7 @@
   "vazioNaoMuda": "Coluna que não vier e célula vazia não mudam nada. O nome só muda quando quem já existe foi achado por outra coluna.",
   "venceu": "Venceu",
   "venceuNota": "Esta importação ficou aberta tempo demais. Cancele e envie a planilha de novo.",
+  "verColunas": "Ver as colunas",
   "verEm": "Ver em {{tela}}",
   "virgulaNasCasas": "Vírgula nas casas: 1.234,56"
 }

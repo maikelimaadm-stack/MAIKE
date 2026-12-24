@@ -5,7 +5,7 @@
 import { ErroPlataforma, compilarCondicao, compilarFormula, somarDias } from '../index.js';
 import { camposDaRegra, camposDoMotor, doMapa, formulaDaConta, marcasDoTexto } from './definicao.js';
 
-/** @typedef {{ chave: string, valores: Record<string, any>, registro_id: string|null }} Situacao */
+/** @typedef {{ chave: string, valores: Record<string, any>, registro_id: string|null, abre?: { tipo: string, id: string, numero?: string|null, titulo?: string|null }|null }} Situacao `abre`: o que a tela abre por ela */
 /** @typedef {import('./definicao.js').CampoVisto} CampoVisto @typedef {import('./definicao.js').OQueExiste} OQueExiste */
 /** @typedef {(campo: CampoVisto, valor: any, linha: Record<string, any>) => string} Formatar  escreve um valor para a pessoa ler */
 
@@ -53,7 +53,7 @@ export const encontrar = (doc, linhas, { existe, hoje }) => {
   }
   const daChave = olhar?.fonte ? doMapa(existe.fontes, olhar.fonte)?.chave : null;
   return linhas.filter((l) => serve(l)).map((l) => ({
-    chave: l._id ?? JSON.stringify((daChave ?? []).map((c) => l[c] ?? null)), registro_id: l._registro ?? l._id ?? null,
+    chave: l._id ?? JSON.stringify((daChave ?? []).map((c) => l[c] ?? null)), registro_id: l._registro ?? l._id ?? null, ...(l._abre === undefined ? {} : { abre: l._abre }),
     valores: Object.fromEntries(campos.map((c) => [c.id, l[c.id] ?? null])),
   }));
 };
@@ -101,7 +101,9 @@ export const montarAvisos = (acao, situacoes, { campos, formatar }) => {
     return {
       titulo: junto ? acao.titulo.replace(/\{[a-z0-9_]+\}/g, '…') : escrever(acao.titulo, lista[0].valores, campos, formatar),
       texto: [...linhas, ...(sobra > 0 ? [`e mais ${sobra}`] : [])].join('\n'),
-      categoria: acao.categoria, prioridade: acao.prioridade, situacoes: lista.map((s) => s.chave), registro_id: lista.length === 1 ? lista[0].registro_id : null,
+      categoria: acao.categoria, prioridade: acao.prioridade, situacoes: lista.map((s) => s.chave), 
+      // `abre` nulo: o registro existe, mas a tela dele não o mostra (inativo).
+      registro_id: lista.length === 1 && lista[0].abre !== null ? lista[0].registro_id : null, abre: (lista.length === 1 && lista[0].abre) || null,
       dados: { titulo: acao.titulo, texto: acao.texto ?? '', campos: descricao, linhas: vistas.map(crus), total: lista.length },
     };
   };

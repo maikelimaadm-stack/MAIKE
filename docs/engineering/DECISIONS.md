@@ -18140,3 +18140,33 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 - **Atualizar que falha** diz que os números são os de antes; se entram lançamentos sem parar, a tela diz que podem repetir ou faltar.
 - **Sem migração**, e nada novo guardado. No servidor, `gerar` e `exportar` aceitam `dentro`, com o valor de cada grupo da linha.
 - **Reversão:** reverter o commit.
+
+## D-PROD-853 — Do número ao registro
+
+**Contexto:** a janela dos registros dizia quais eram, mas para corrigir um deles era preciso sair, abrir a tela dele e procurar.
+
+**Decisão:**
+
+- **O registro se abre pela linha,** na janela e em todo relatório em lista, na tela dele: a do módulo criado ou a do sistema. É o mesmo caminho do Abrir dos avisos.
+- **Abre o que a pessoa conhece:** a parcela e a baixa abrem o lançamento financeiro, e o lote do estoque, a entrada dele. Cada lista diz por onde (`abre`), com o número ou o nome por que a tela acha o registro, mesmo fora da primeira página.
+- **O que não tem tela própria** (posição do rebanho, leitura de cocho, manutenção) só mostra, sem botão. O inativo também, onde a tela dele só mostra os ativos.
+- **O aviso da automação também:** a conta a vencer abre o lançamento dela, e o abastecimento, o dele, achados pelo número. Os avisos de antes desta entrega continuam como estavam.
+- **O gráfico também leva aos registros:** pelo nome, nas barras e na pizza; pela coluna ou pelo ponto, nos outros. No toque, o primeiro mostra o valor e o segundo abre. "Outros" não abre, porque junta vários. Com mais de uma cor (pagar e receber, entrada e saída), a janela mostra os registros sem total, porque não se somam. Vale no relatório e no painel do módulo.
+- **Com mudança por guardar,** sair do relatório pergunta antes.
+- **Simulação da automação:** mostra quais casos achou, quando o aviso ao lado não os mostra (a que só deixa pronto e a que avisa um por um).
+- **Modelos de planilha:** a janela mostra que coluna vira que campo e o que é igual em todas as linhas.
+- **O servidor** manda, só nas listas e só para a tela, o registro de cada linha (`registro`: código, número ou nome) e o que ele é (`registro_tipo`). No arquivo baixado, não.
+- **Reversão:** reverter o commit; nada muda no banco.
+
+## D-PROD-854 — Meta nos indicadores que já vêm prontos
+
+**Contexto:** só o indicador criado pela pessoa tinha meta. O gasto de combustível, que já vem pronto, não.
+
+**Decisão:**
+
+- **A meta mora no relatório que mostra o indicador** (`metas`, por indicador), sem tabela nova: "não passar de" ou "chegar a". O alto do relatório diz a meta, quanto dela já foi, e ganha cor só onde o sentido é certo.
+- **Vale no período e no recorte do relatório.** Quem escolhe outro período ou uma máquina só, ao ver, fica sem a meta, que era de outra conta, na tela e na planilha. O que é só a situação de agora (valor em estoque) mantém a meta quando só o período muda.
+- **Sair do alto leva a meta junto,** e quem não vê o indicador também não vê a meta dele.
+- **O aplicativo instalado pode ser mais antigo que o servidor:** a parte que ele ainda não conhece não impede de ver nem de guardar (`daTela`). Quem confere de verdade é o servidor, que continua recusando o que não existe.
+
+**Consequência:** a mesma conta pode ter metas diferentes em relatórios diferentes (a do mês e a do ano), cada uma no seu período.

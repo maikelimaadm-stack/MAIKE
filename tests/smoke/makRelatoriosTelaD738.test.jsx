@@ -10,6 +10,7 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { API_FAKE, escolherOpcao, instalarBackendFake, rotulosDasOpcoes } from './fixtures/gestaoBackendFake.js';
 import { criarServidorDosRelatorios } from '../apoio/servidorDosRelatorios.js';
+import { ID_DO_MODULO } from '../apoio/moduloComoFonte.js';
 import { documentoPronto } from '@/domain/makRelatorios/prontos';
 
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ clienteId: 'cli-1', user: { id: 'u1', nome: 'DONO' } }) }));
@@ -664,6 +665,53 @@ describe('os registros de uma linha (D-PROD-852)', () => {
     await aba('Ver');
     await screen.findByTestId('relatorio-tabela');
     expect(screen.queryByRole('button', { name: /Ver os registros/ })).toBeNull();
+    // Sem dizer qual registro é, a linha não abre nada (D-PROD-853).
+    expect(within(screen.getByTestId('relatorio-tabela')).queryByRole('button', { name: /^Abrir / })).toBeNull();
+  });
+});
+
+describe('do número ao registro (D-PROD-853)', () => {
+  const doModulo = (mais) => ({ ...documentoPronto('combustivel'), nome: 'Saídas', fonte: ID_DO_MODULO, periodo: null, comparar: null, indicadores: [], ordenar: [], destaques: undefined, ...mais });
+  const LISTA = { grupos: [], grafico: undefined, colunas: [{ id: 'a', nome: 'Motorista', campo: 'c_destino' }, { id: 'q', nome: 'Quantidade', campo: 'c_quantidade' }] };
+  const abrirDoModulo = async (mais) => { const chave = await servidor.semear(doModulo(mais), 'todos'); await abrirTela(`/makstudio?parte=relatorios&relatorio=${encodeURIComponent(chave)}`); };
+  it('na lista, a linha abre o registro na tela dele', async () => {
+    await abrirDoModulo(LISTA);
+    await clicar((await screen.findAllByRole('button', { name: 'Abrir Serraria Central' }))[0]);
+    await waitFor(() => expect(endereco()).toMatch(/r=reg-1$/));
+  });
+  it('na coluna do gráfico: no toque, o segundo abre; no teclado, Enter abre e não fecha', async () => {
+    await abrirDoModulo({ grupos: [{ campo: 'c_destino' }], colunas: [{ id: 'n', nome: 'Registros', conta: 'contagem' }], grafico: { tipo: 'colunas', colunas: ['n'] } });
+    const svg = (await screen.findByTestId('relatorio-grafico')).querySelector('svg');
+    // Quem não paira sai do desenho ao levantar o dedo, antes do clique.
+    const mandar = (tipo) => { const e = new MouseEvent(tipo, { bubbles: true, cancelable: true, clientX: 90, clientY: 80 }); Object.defineProperty(e, 'pointerType', { value: 'touch' }); fireEvent(svg, e); };
+    const tocar = async () => { for (const tipo of ['pointerdown', 'pointerup', 'pointerout', 'click']) await act(async () => mandar(tipo)); };
+    await tocar();
+    expect(await screen.findByText('Toque de novo para ver os registros')).toBeInTheDocument();
+    expect(screen.queryByTestId('relatorio-janela-registros')).toBeNull();
+    await tocar();
+    const janela = await screen.findByTestId('relatorio-janela-registros');
+    await clicar(within(janela).getAllByRole('button', { name: 'Fechar' }).at(-1));
+    await act(async () => { fireEvent.keyDown(svg, { key: 'ArrowRight' }); });
+    let passou = true;
+    await act(async () => { passou = fireEvent.keyDown(svg, { key: 'Enter' }); });
+    expect(passou, 'o mesmo Enter não chega ao botão da janela').toBe(false);
+    expect(await screen.findByTestId('relatorio-janela-registros')).toBeInTheDocument();
+  });
+  it('com mais de uma cor, os registros vêm sem total, porque não se somam', async () => {
+    await abrirDoModulo({ grupos: [{ campo: 'c_destino' }, { campo: 'c_especie' }], colunas: [{ id: 'q', nome: 'Quantidade', conta: 'soma', campo: 'c_quantidade' }], grafico: { tipo: 'barras', colunas: ['q'] } });
+    await clicar(within(await screen.findByTestId('relatorio-grafico')).getByRole('button', { name: 'Ver os registros de Serraria Central' }));
+    const janela = await screen.findByTestId('relatorio-janela-registros');
+    expect(await within(janela).findByText('Saídas de madeira: 2 registros.')).toBeInTheDocument();
+    expect(within(janela).queryByTestId('relatorio-total')).toBeNull();
+  });
+  it('do gráfico aos registros do ponto, e deles ao registro', async () => {
+    await abrirDoModulo({ grupos: [{ campo: 'c_destino' }], colunas: [{ id: 'n', nome: 'Registros', conta: 'contagem' }], grafico: { tipo: 'barras', colunas: ['n'] } });
+    await clicar(within(await screen.findByTestId('relatorio-grafico')).getByRole('button', { name: 'Ver os registros de Serraria Central' }));
+    const janela = await screen.findByTestId('relatorio-janela-registros');
+    expect(await within(janela).findByText(/2 registros formam/)).toBeInTheDocument();
+    expect(servidor.pedidos.at(-1).dentro).toEqual({ c_destino: 'Serraria Central' });
+    await clicar(within(janela).getAllByRole('button', { name: /^Abrir / })[0]);
+    await waitFor(() => expect(endereco()).toMatch(/r=reg-[13]$/));
   });
 });
 

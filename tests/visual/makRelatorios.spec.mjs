@@ -26,6 +26,12 @@ test('relatórios: um aberto', async ({ page }) => {
   await semRolagemLateral(page);
   await esperarMovimento(page);
   await expect(page).toHaveScreenshot('mak-relatorios-aberto.png');
+  // No toque, o primeiro mostra o valor e diz que o segundo abre; com o mouse, basta passar.
+  const desenho = page.getByTestId('relatorio-grafico').locator('svg').first();
+  const onde = { x: 100, y: 90 };
+  if (test.info().project.name.startsWith('celular')) await desenho.tap({ position: onde }); else await desenho.hover({ position: onde });
+  await esperarTela(page, page.getByRole('status').getByText(/para ver os registros/));
+  await expect(page).toHaveScreenshot('mak-relatorios-ponto.png');
 });
 
 test('relatórios: montar', async ({ page }) => {
