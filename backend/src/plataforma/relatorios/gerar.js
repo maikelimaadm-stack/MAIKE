@@ -82,6 +82,7 @@ export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajus
   const pronto = montarRelatorio(doc, { linhas, anteriores }, { existe, hoje: lido.hoje });
   return {
     nome: doc.nome, descricao: doc.descricao ?? '', dados: fonte.nome, registros: linhas.length, escondidas, ...resto, ...pronto,
+    ...(doc.destaques?.length ? { destaques: doc.destaques } : {}),
     ...(doc.grafico ? { grafico: montarGrafico(doc, planoDoGrafico(doc, { linhas, anteriores }, { existe, hoje: lido.hoje }, pronto)) } : {}),
     ...(para_exportar ? { doc, indicadores_fora: indicadoresFora } : {}),
   };

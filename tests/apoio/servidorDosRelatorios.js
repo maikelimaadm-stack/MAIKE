@@ -72,7 +72,7 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
     const plano = planoDoGrafico(doc, { linhas, anteriores: null }, { existe, hoje: agora.slice(0, 10) }, pronto);
     const desenho = doc.grafico ? { grafico: montarGrafico(doc, plano) } : {};
     return {
-      ...desenho,
+      ...desenho, ...(doc.destaques?.length ? { destaques: doc.destaques } : {}),
       id: null, versao: null, nome: doc.nome, descricao: doc.descricao, dados: existe.fontes[doc.fonte].nome, registros: linhas.length, escondidas, hoje: agora.slice(0, 10), moeda: 'BRL', periodo: doc.periodo ? (noAno ? O_ANO : PERIODO) : null, comparacao: doc.comparar ? ANTERIOR : null,
       indicadores: doc.indicadores.map((/** @type {string} */ id) => indicador(id, doc.comparar)), ...pronto, linhas: pronto.linhas.slice((pagina - 1) * por_pagina, pagina * por_pagina), pagina, por_pagina, linhas_no_total: pronto.linhas.length, paginas: Math.max(1, Math.ceil(pronto.linhas.length / por_pagina)),
     };

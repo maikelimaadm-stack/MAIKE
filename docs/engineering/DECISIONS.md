@@ -18040,3 +18040,20 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 - **No importador:** o contrato ganha `junta`, para destinos em que várias linhas são um documento só. Contagem de estoque, contas e atividades continuam só preparadas.
 - **R14/R15/R16:** nenhum componente novo; a mesma tela no site, no Android e no iPhone.
 - **Reversão:** reverter o commit. As entradas lançadas ficam, como qualquer entrada, e se excluem pela tela de Estoque.
+
+## D-PROD-848 — O número com cor no relatório
+
+**Contexto:** a pessoa lê uma tabela para achar o que fugiu do normal, e o relatório mostrava todos os números iguais.
+
+**Decisão:**
+
+- **Destaque é do documento:** `destaques: [{ coluna, quando: a_partir | abaixo, valor, cor: verde | amarelo | vermelho }]`, até 12. Entra pela lista fechada de alterações (`destacar`), então vale para a tela e para a conversa.
+- **Vale a faixa mais perto do número.** De 5 mil amarelo e de 10 mil vermelho, 12 mil é vermelho, em qualquer ordem que as faixas tenham sido escritas. "A partir de" inclui o valor; "abaixo de", não.
+- **Só nas linhas.** Total e subtotal juntam várias linhas e passariam sempre. No cruzado, cada célula é olhada por si, e a coluna de total fica de fora.
+- **Só número se destaca**, e a coluna que sai (ou que a pessoa não pode ver) leva os destaques dela.
+- **A cor nunca vai sozinha:** cada uma tem uma forma (círculo, losango, triângulo) e o nome para quem ouve a tela.
+- **Planilha e impressão** saem com os mesmos números, sem a cor.
+- **Tamanho do app:** o limite do JavaScript total subiu de 2960 para 3040 KB, de propósito: as decisões 814 a 848 gastaram a folga, e as duas traduções são 443 KB desse total. O que se baixa antes da primeira tela e o CSS continuam nos limites de antes.
+- **R14/R15/R16:** nenhum componente novo do sistema; a mesma janela da coluna no site, no Android e no iPhone.
+- **Reversão:** reverter o commit. O relatório guardado com destaques deixaria de abrir na versão antiga: antes de reverter, tirar os destaques dele.
+

@@ -7,6 +7,7 @@ import { doMapa } from '../leitura.js';
 import { condicaoEmPalavras, criarComparar, dadosParaMontar, indicadoresParaMontar, lista, operadoresParaMontar, periodoEmPalavras } from '../palavras.js';
 import { ALTERACOES_DO_RELATORIO, OPERACOES_DO_RELATORIO, aplicarNoRelatorio } from './alteracoes.js';
 import { TIPOS_DE_GRAFICO } from './grafico.js';
+import { CORES_DO_DESTAQUE, QUANDO_DESTACA } from './destaques.js';
 import { METAS } from './indicador.js';
 import { DERIVADAS, LIMITES_RELATORIO, PARTES_DA_DATA, TIPO_RELATORIO, TOTAIS_DA_LISTA, colunasDoRelatorio, conferirRelatorio, relatorioVazio } from './definicao.js';
 
@@ -35,6 +36,7 @@ export const resumirRelatorio = (d, nomes) => {
     ...(d.limite ? [{ rotulo: 'Mostra', valor: `só as ${d.limite} primeiras linhas; o total é de tudo` }] : []),
     ...(d.grafico ? [{ rotulo: 'Gráfico', valor: `${GRAFICO[d.grafico.tipo] ?? d.grafico.tipo}, de ${lista((d.grafico.colunas ?? []).map(nome))}` }] : []),
     ...(d.indicador ? [{ rotulo: 'Indicador', valor: `o total de ${nome(d.indicador.coluna)}${d.indicador.meta ? `, com meta: ${d.indicador.meta.quando === 'ate' ? 'até' : 'a partir de'} ${d.indicador.meta.valor.replace('.', ',')}` : ''}` }] : []),
+    ...(d.destaques?.length ? [{ rotulo: 'Destaca', valor: lista(d.destaques.map((/** @type {any} */ x) => `${nome(x.coluna)} ${x.quando === 'abaixo' ? 'abaixo de' : 'a partir de'} ${x.valor.replace('.', ',')} em ${x.cor}`)) }] : []),
     ...(d.indicadores?.length ? [{ rotulo: 'No alto', valor: lista(d.indicadores.map((/** @type {string} */ id) => doMapa(nomes.indicadores, id)?.nome ?? id)) }] : []),
   ];
 };
@@ -46,7 +48,7 @@ export const vocabularioDoRelatorio = ({ existe }) => ({
   operadores: operadoresParaMontar(),
   contas: Object.fromEntries(['texto', 'inteiro', 'decimal', 'data'].map((t) => [t, agregacoesDoTipo(t)])),
   todas_as_contas: AGREGACOES, colunas_de_outra: DERIVADAS, totais_da_lista: TOTAIS_DA_LISTA,
-  periodos: TIPOS_PERIODO, comparacoes: TIPOS_COMPARACAO, partes_da_data: PARTES_DA_DATA, graficos: TIPOS_DE_GRAFICO, metas: METAS, limites: LIMITES_RELATORIO,
+  periodos: TIPOS_PERIODO, comparacoes: TIPOS_COMPARACAO, partes_da_data: PARTES_DA_DATA, graficos: TIPOS_DE_GRAFICO, metas: METAS, destaques: { quando: QUANDO_DESTACA, cores: CORES_DO_DESTAQUE }, limites: LIMITES_RELATORIO,
 });
 
 /** @param {{ nomes: () => OQueExiste, simular?: (doc: any, contexto: any) => any }} ligacao  `nomes`: tudo que existe, só para escrever o resumo */
@@ -57,7 +59,7 @@ export const criarConstrutorDoRelatorio = ({ nomes, simular }) => Object.freeze(
 });
 
 export const compararRelatorios = criarComparar({
-  fonte: 'os dados', periodo: 'o período', comparar: 'a comparação', recorte: 'o recorte', se: 'o filtro', grupos: 'os grupos', cruzar: 'o que vira coluna', colunas: 'as colunas', ordenar: 'a ordem', subtotais: 'os subtotais', totais: 'o total', limite: 'quantas linhas mostra', indicadores: 'os indicadores', indicador: 'o indicador que sai dele', grafico: 'o gráfico', painel: 'se aparece no painel',
+  fonte: 'os dados', periodo: 'o período', comparar: 'a comparação', recorte: 'o recorte', se: 'o filtro', grupos: 'os grupos', cruzar: 'o que vira coluna', colunas: 'as colunas', ordenar: 'a ordem', subtotais: 'os subtotais', totais: 'o total', limite: 'quantas linhas mostra', indicadores: 'os indicadores', indicador: 'o indicador que sai dele', grafico: 'o gráfico', destaques: 'os números com cor', painel: 'se aparece no painel',
 });
 
 /** O tipo para o ciclo comum das definições. */

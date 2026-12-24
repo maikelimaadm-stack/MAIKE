@@ -123,7 +123,7 @@ export default function AbaVer({ mesa, ver }) {
           {resultado.escondidas ? <Nota>{t("reports.colunasEscondidas", { one: "{{count}} coluna não aparece porque você não vê esses dados.", other: "{{count}} colunas não aparecem porque você não vê esses dados." }, { count: resultado.escondidas })}</Nota> : null}
           {resultado.grafico ? <GraficoDoRelatorio grafico={resultado.grafico} colunas={resultado.colunas} /> : null}
           <div className="b1-tabela b1-tabela--solta mk-rel__tabela" data-testid="relatorio-tabela">
-            <TabelaDoRelatorio colunas={resultado.colunas} linhas={resultado.linhas} total={resultado.total} ordem={ver.ordem} aoOrdenar={ordenar} ordenaveis={ver.ordenaveis} />
+            <TabelaDoRelatorio colunas={resultado.colunas} linhas={resultado.linhas} total={resultado.total} ordem={ver.ordem} aoOrdenar={ordenar} ordenaveis={ver.ordenaveis} destaques={resultado.destaques} />
             <div className="mk-rel__pe">
               <span>{t("reports.nLinhas", { one: "{{linhas}} linha", other: "{{linhas}} linhas" }, { count: resultado.linhas_no_total, linhas: numeroNaTela(resultado.linhas_no_total) })}, {t("reports.deNRegistros", { one: "de {{registros}} registro", other: "de {{registros}} registros" }, { count: resultado.registros, registros: numeroNaTela(resultado.registros) })}{resultado.cortadas ? ` · ${t("reports.linhasForaDoLimite", "{{n}} linhas a mais ficaram de fora; o total é de todas", { n: numeroNaTela(resultado.cortadas) })}` : ""}</span>
               {faltam > 0 && naoVeio ? <span role="alert">{t("reports.maisNaoVeio", "As outras linhas não vieram. {{motivo}}", { motivo: fraseDaRecusa(consulta.error, semInternet()) })}</span> : null}

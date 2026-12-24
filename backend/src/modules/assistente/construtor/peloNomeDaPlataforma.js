@@ -188,6 +188,7 @@ export const comOsCodigosDaPlataforma = (partida, alteracoes, existe) => {
       case 'ordenar': return andar(a, doPedido);
       case 'cruzar': return { ...a, ...(a.grupo === undefined ? {} : { grupo: grupoDe(a.grupo) }) };
       case 'definir_indicador': return { ...a, ...(a.indicador === undefined ? {} : { indicador: andar(comODeAntes(a.indicador, partida?.indicador), doPedido) }) };
+      case 'destacar': return Array.isArray(a.destaques) ? { ...a, destaques: a.destaques.map((/** @type {any} */ x) => (ehObjeto(x) ? { ...x, coluna: doPedido(x.coluna) } : x)) } : a;
       case 'definir_grafico': return Array.isArray(a.grafico?.colunas) ? { ...a, grafico: { ...a.grafico, colunas: a.grafico.colunas.map(doPedido) } } : a;
       case 'remover_coluna': return { ...a, id: doPedido(a.id) };
       default: return a;

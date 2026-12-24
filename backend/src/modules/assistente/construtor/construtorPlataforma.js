@@ -219,6 +219,7 @@ const COMO_ESCREVER_RELATORIO = Object.freeze({
   periodo: 'lista com campo_do_periodo pede periodo: { "tipo": "mes_atual" }, { "tipo": "ultimos_dias", "dias": 30 } ou { "tipo": "intervalo", "de": "2026-01-01", "ate": "2026-06-30" }.',
   cruzar: '"uma coluna para cada mês", "por máquina em cada mês": agrupe pelos dois e use cruzar com o id do grupo que vira coluna (data_mes quando a data é por mes). Até 3 números, sem subtotal nem acumulado.',
   grafico: 'só em relatório agrupado: colunas, barras, linha (ao longo do tempo: agrupe a data por mes ou dia) ou pizza (parte de um total). "Um gráfico de…" é um relatório com definir_grafico; para aparecer no painel, mostrar com painel: true.',
+  destacar: '"pinte de vermelho o que passar de 10 mil": destacar, com a coluna, quando (a_partir ou abaixo), o valor em texto e a cor. A lista vai inteira: para somar uma faixa, mande também as que já existem.',
   indicador: 'número que a pessoa quer acompanhar ("quanto gasto de diesel por mês", "minha meta é 5 mil"): um relatório com definir_indicador, na coluna do total; a meta é opcional, e quando diz se é teto (ate) ou alvo (a_partir): se não der para saber, pergunte. Para tirar só a meta, mande a coluna sem ela. Publicado, serve também para automação.',
 });
 const EXEMPLO_RELATORIO = Object.freeze([
