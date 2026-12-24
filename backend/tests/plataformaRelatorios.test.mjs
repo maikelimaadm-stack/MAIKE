@@ -252,6 +252,13 @@ describe('para a tela montar (D-PROD-738)', () => {
     const [achado] = (await montados()).filter((m) => m.nome.startsWith('Ideia'));
     assert.deepEqual([achado.id, achado.nome, achado.situacao, achado.versao_real, achado.fonte, achado.periodo, achado.abre], [ideia.id, 'Ideia nova', 'rascunho', null, 'financeiro.titulos', JULHO, true]);
     assert.ok(!(await montados()).some((m) => m.id === velho.id));
+    // O arquivado não se perde: aparece na lista dele e volta como estava, sem publicar nada sozinho.
+    const arquivados = async (token = s.token, empresa = s.e1.id) => (await ok(chamar('GET', `/plataforma/relatorios/arquivados?empresa_id=${empresa}`, null, token))).arquivados;
+    const [guardado] = await arquivados();
+    assert.deepEqual([guardado.id, guardado.nome, guardado.painel, guardado.versao_teste], [velho.id, 'Ideia velha', false, null]);
+    assert.deepEqual([await arquivados(outro.token, outro.e1.id), await arquivados((await pessoaCom({ [FINANCEIRO]: ['visualizar'] })).token)], [[], []]);
+    await definir('PUT', `/studio/definicoes/${velho.id}/situacao`, { versao: guardado.versao, situacao: 'rascunho' });
+    assert.deepEqual([(await arquivados()).length, (await montados()).find((m) => m.id === velho.id)?.situacao], [0, 'rascunho']);
     const soVe = await pessoaCom({ [FINANCEIRO]: ['visualizar'] });
     assert.deepEqual([await montados(soVe.token), await montados(outro.token, outro.e1.id)], [[], []]);
     let d = await nasce('Só da outra fazenda');

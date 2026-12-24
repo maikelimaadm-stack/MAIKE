@@ -9,7 +9,7 @@
  *  PATCH /studio/definicoes/:id             altera o rascunho pela lista fechada de alterações
  *  PUT   /studio/definicoes/:id/rascunho    troca o rascunho inteiro, ou volta a uma versão
  *  POST  /studio/definicoes/:id/publicar    para teste (versão nova) ou para todos (a versão testada)
- *  PUT   /studio/definicoes/:id/situacao    publicado, desativado ou arquivado
+ *  PUT   /studio/definicoes/:id/situacao    publicado, desativado ou arquivado; rascunho, só para o arquivado que nunca teve versão
  *  PUT   /studio/definicoes/:id/acesso      empresas que recebem e quem testa
  *  POST  /studio/definicoes/:id/indice      refaz os filtros dos registros antigos depois de publicar, um lote por vez
  *  GET   /studio/disponiveis                o que a pessoa usa numa empresa: é o que o aparelho baixa
@@ -97,7 +97,7 @@ export const registrarRotasDoStudio = async (app, porta) => {
     const indice = await registros.refazerIndice(r.contexto, { id: r.params.id, limite: 200 }).catch((e) => { r.log.error({ err: e }, 'studio: o índice não foi refeito ao publicar'); return { feitos: 0, faltam: null }; });
     return { ...feito, indice };
   }));
-  app.put('/studio/definicoes/:id/situacao', { ...publicar, schema: mudanca(['situacao'], { situacao: { type: 'string', enum: ['publicado', 'desativado', 'arquivado'] } }) }, responder((r) => definicoes.mudarSituacao(r.contexto, { ...r.body, id: r.params.id })));
+  app.put('/studio/definicoes/:id/situacao', { ...publicar, schema: mudanca(['situacao'], { situacao: { type: 'string', enum: ['publicado', 'desativado', 'arquivado', 'rascunho'] } }) }, responder((r) => definicoes.mudarSituacao(r.contexto, { ...r.body, id: r.params.id })));
   app.put('/studio/definicoes/:id/acesso', {
     ...publicar, schema: mudanca(['empresas', 'testadores'], { empresas: { type: ['array', 'null'], maxItems: 200, items: ID }, testadores: { type: 'array', maxItems: 200, items: ID } }),
   }, responder((r) => definicoes.definirAcesso(r.contexto, { ...r.body, id: r.params.id })));

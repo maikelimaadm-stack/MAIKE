@@ -25,7 +25,10 @@ const NOVO = Prisma.sql`(m.lido_em IS NULL OR (m.adiado_ate IS NOT NULL AND m.ad
 const ligado = (/** @type {string[]|undefined} */ desligadas) => (desligadas?.length ? Prisma.sql`AND (a.prioridade = 'critica' OR NOT (a.categoria = ANY(${lista(desligadas)})))` : Prisma.empty);
 
 const cursorInvalido = () => new AppError('REQUEST_VALIDATION_FAILED', 'cursor inválido', { details: { field: 'depois' } });
-const lerCursor = (/** @type {string} */ texto) => {
+/** @param {{ createdAt: Date|string, id: string }} item o último da página */
+export const escreverCursor = ({ createdAt, id }) => Buffer.from(JSON.stringify([createdAt, id]), 'utf8').toString('base64url');
+/** Onde a página anterior parou. */
+export const lerCursor = (/** @type {string} */ texto) => {
   try {
     const [t, i] = JSON.parse(Buffer.from(texto, 'base64url').toString('utf8'));
     const d = new Date(t);
@@ -39,7 +42,7 @@ const iso = (/** @type {Date|null} */ d) => d?.toISOString() ?? null;
 export const criarAvisosNoBanco = ({ oQueExiste }) => Object.freeze({
   /** @param {any} pessoa @returns {OQueVe} */
   oQueVe: (pessoa) => oQueVe(oQueExiste(pessoa), pessoa),
-  cursorDe: (/** @type {any} */ item) => Buffer.from(JSON.stringify([item.criado_em, item.id]), 'utf8').toString('base64url'),
+  cursorDe: (/** @type {any} */ item) => escreverCursor({ createdAt: item.criado_em, id: item.id }),
 
   /** @param {Pedido & { mostrar: string, categoria: string|null, prioridade: string|null, limite: number, depois: string|null }} p */
   listar: async (p) => {

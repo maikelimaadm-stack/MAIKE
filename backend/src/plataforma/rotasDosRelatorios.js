@@ -88,6 +88,12 @@ export const registrarRotasDosRelatorios = async (app, porta) => {
       montados: (await porta.relatorios.montados(pessoa, empresaId)).map((/** @type {any} */ d) => ({ id: d.id, situacao: d.situacao, versao: d.versao, versao_teste: d.versao_teste, versao_real: d.versao_real, alterado_em: d.updatedAt.toISOString(), ...cartao(pessoa, d.rascunho) })),
     };
   });
+  /** Os que saíram da lista, para poder voltar. */
+  app.get('/plataforma/relatorios/arquivados', { ...comSessao, schema: { querystring: FAZENDA } }, async (request) => {
+    const { pessoa, empresaId } = await entrar(request, /** @type {any} */ (request.query).empresa_id);
+    const linhas = await porta.relatorios.montados(pessoa, empresaId, { arquivados: true });
+    return { arquivados: linhas.map((/** @type {any} */ d) => ({ id: d.id, nome: String(d.rascunho?.nome ?? ''), painel: d.rascunho?.painel === true, versao: d.versao, versao_teste: d.versao_teste, alterado_em: d.updatedAt.toISOString() })) };
+  });
   app.get('/plataforma/relatorios/montador', { ...comSessao, schema: { querystring: objeto({}) } }, async (request) => {
     const { pessoa } = await entrar(request);
     const { fontes, indicadores } = porta.existePara(pessoa);

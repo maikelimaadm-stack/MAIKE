@@ -32,11 +32,11 @@ export const regrasDaFazenda = Object.freeze({
     return Promise.all(linhas.map(async (a) => ({ ...publica(a), documento: await REGRAS.documento(prisma, a.cliente_id, /** @type {string} */ (a.definicao_id), /** @type {number} */ (a.definicao_versao)) })));
   },
   /**
-   * Tudo o que foi montado e vale nesta fazenda, do rascunho ao que está fora do ar; arquivada, não.
-   * @param {any} pessoa @param {string} empresaId @returns {Promise<any[]>}
+   * Tudo o que foi montado e vale nesta fazenda, do rascunho ao que está fora do ar; arquivada, só quando se pede por elas.
+   * @param {any} pessoa @param {string} empresaId @param {{ arquivadas?: boolean }} [o] @returns {Promise<any[]>}
    */
-  definicoes: async (pessoa, empresaId) => (await getPrismaClient().definicao.findMany({
-    where: { cliente_id: pessoa.clienteId, tipo: TIPO_AUTOMACAO, situacao: { not: 'arquivado' } }, orderBy: [{ nome: 'asc' }, { id: 'asc' }],
+  definicoes: async (pessoa, empresaId, { arquivadas = false } = {}) => (await getPrismaClient().definicao.findMany({
+    where: { cliente_id: pessoa.clienteId, tipo: TIPO_AUTOMACAO, situacao: arquivadas ? 'arquivado' : { not: 'arquivado' } }, orderBy: [{ nome: 'asc' }, { id: 'asc' }],
     select: { id: true, nome: true, situacao: true, versao: true, versao_teste: true, versao_real: true, acesso: true, rascunho: true, updatedAt: true },
   })).filter((d) => { const { empresas } = /** @type {any} */ (d.acesso ?? {}); return !Array.isArray(empresas) || empresas.includes(empresaId); })
     .map((d) => ({

@@ -85,7 +85,8 @@ export const registroEmLinhas = (corpo, modulos) => {
   const m = /** @type {any} */ (modulos.get(corpo.modulo_id));
   return {
     nome: String(m.documento.nome),
-    linhas: camposVivos(m.documento).filter((/** @type {any} */ c) => !vazio(corpo.valores[c.id])).map((/** @type {any} */ c) => {
+    // No histórico o módulo pode ter mudado: o campo que ela não vê fica de fora, e o resto continua.
+    linhas: camposVivos(m.documento).filter((/** @type {any} */ c) => podeVerCampo(c, m.grupos) && !vazio(corpo.valores[c.id])).map((/** @type {any} */ c) => {
       const v = textoDoValor(c, corpo.valores[c.id]);
       return { rotulo: String(c.rotulo), valor: `${ESPECIE[baseDe(c)] === 'numero' ? v.replace('.', ',') : v}${unidadeDoCampo(c) && v ? ` ${unidadeDoCampo(c)}` : ''}` || 'não encontrado' };
     }),

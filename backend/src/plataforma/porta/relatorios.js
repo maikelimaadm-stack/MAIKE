@@ -54,11 +54,11 @@ export const relatoriosComIndicador = async (db, pessoa, empresaId) => {
 /** O que a pessoa pode com o que é de todos: ver o que está em rascunho, montar e publicar. @param {any} pessoa */
 const poderes = (pessoa) => { const tem = pessoa.acoesDe(TELAS.MAK_STUDIO, ACOES_DO_CONSTRUTOR); return { ver: tem.includes('visualizar'), montar: tem.includes('configurar'), publicar: tem.includes('publicar') }; };
 /**
- * Tudo o que foi montado para dividir e vale nesta fazenda, do rascunho ao que está fora do ar; arquivado, não. Só para quem monta.
- * @param {any} pessoa @param {string} empresaId @returns {Promise<any[]>}
+ * Tudo o que foi montado para dividir e vale nesta fazenda, do rascunho ao que está fora do ar; arquivado, só quando se pede por eles. Só para quem monta.
+ * @param {any} pessoa @param {string} empresaId @param {{ arquivados?: boolean }} [o] @returns {Promise<any[]>}
  */
-const montados = async (pessoa, empresaId) => (!poderes(pessoa).ver ? [] : (await getPrismaClient().definicao.findMany({
-  where: { cliente_id: pessoa.clienteId, tipo: TIPO_RELATORIO, situacao: { not: 'arquivado' } }, orderBy: [{ nome: 'asc' }, { id: 'asc' }],
+const montados = async (pessoa, empresaId, { arquivados = false } = {}) => (!poderes(pessoa).ver ? [] : (await getPrismaClient().definicao.findMany({
+  where: { cliente_id: pessoa.clienteId, tipo: TIPO_RELATORIO, situacao: arquivados ? 'arquivado' : { not: 'arquivado' } }, orderBy: [{ nome: 'asc' }, { id: 'asc' }],
   select: { id: true, situacao: true, versao: true, versao_teste: true, versao_real: true, acesso: true, rascunho: true, updatedAt: true },
 })).filter((d) => { const { empresas } = /** @type {any} */ (d.acesso ?? {}); return !Array.isArray(empresas) || empresas.includes(empresaId); }));
 
