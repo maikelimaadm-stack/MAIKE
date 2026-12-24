@@ -10,6 +10,7 @@
 
 import { ehObjeto, semAcento } from '../../../../../compartilhado/makStudio/index.js';
 import { TIPOS_PERIODO } from '../../../../../compartilhado/plataforma/periodos.js';
+import { nomeDaOpcao } from '../../../../../compartilhado/plataforma/opcoes.js';
 import { condicaoEmPalavras } from '../../../../../compartilhado/plataforma/palavras.js';
 import { TIPO_RELATORIO, colunasDoRelatorio, compararRelatorios, criarConstrutorDoRelatorio, metaEscrita, resumirRelatorio } from '../../../../../compartilhado/plataforma/relatorios/index.js';
 import { TIPO_AUTOMACAO, camposDaRegra, compararAutomacoes, criarConstrutorDaAutomacao, resumirAutomacao } from '../../../../../compartilhado/plataforma/automacoes/index.js';
@@ -50,6 +51,46 @@ const comOsCadastros = (conferir) => async (/** @type {any} */ d, /** @type {any
   const { problemas } = conferir(d, c);
   if (problemas.some((p) => p.impede !== 'publicacao')) return { problemas };
   return { problemas: [...await NA_PLATAFORMA.naoAchados(d, await paraLer(c.ctx), c.ctx.antes, c.nomes), ...problemas] };
+};
+
+/** Palavras que qualquer nome tem: não fazem um parecer com o outro. */
+const SEM_PESO = new Set(['uma', 'foi', 'dos', 'das', 'por', 'para', 'com', 'que', 'nos', 'nas']);
+const palavrasDe = (/** @type {any} */ t) => semAcento(t).split(/[^a-z0-9]+/).filter((p) => p.length > 2 && !SEM_PESO.has(p)).map((p) => p.replace(/s$/, ''));
+/** Os que têm alguma palavra do que foi dito, os de mais palavras em comum primeiro. @param {any} dito @param {Array<{ id: string, nome: string }>} lista */
+const parecidos = (dito, lista) => {
+  const ditas = palavrasDe(dito);
+  const pontos = (/** @type {any} */ x) => { const dele = palavrasDe(`${x.nome} ${x.id}`); return ditas.filter((p) => dele.includes(p)).length; };
+  return lista.map((x) => ({ x, n: pontos(x) })).filter((p) => p.n).sort((a, b) => b.n - a.n).slice(0, 5).map((p) => p.x);
+};
+const comCodigo = (/** @type {any[]} */ l) => l.map((x) => `${x.nome} (${x.id})`).join(', ');
+/**
+ * O que não se achou volta com o que há de parecido: a IA acerta na segunda tentativa, em vez de adivinhar outro nome. Sem
+ * nada parecido, vão os nomes todos, uma vez só. @param {(d: any, c: any) => Promise<{ problemas: any[] }>} conferir
+ */
+const comDicas = (conferir) => async (/** @type {any} */ d, /** @type {any} */ c) => {
+  const r = await conferir(d, c);
+  const fontes = Object.entries(c.existe.fontes).map(([id, f]) => ({ id, nome: /** @type {any} */ (f).nome }));
+  const campos = c.existe.fontes[String(d?.fonte ?? d?.olhar?.fonte)]?.campos ?? [];
+  let listados = false;
+  const dica = (/** @type {any} */ p) => {
+    const dito = /: ([^:]+)$/.exec(p.mensagem)?.[1];
+    if (p.mensagem === 'período desconhecido') return `; use um de: ${TIPOS_PERIODO.join(', ')}. Uma semana é ultimos_dias com dias 7`;
+    if (p.codigo === 'fato_desconhecido' && dito) { const l = parecidos(dito, Object.entries(c.existe.fatos).map(([id, f]) => ({ id, nome: String(/** @type {any} */ (f).nome ?? f) }))); return l.length ? `. Parecidos: ${comCodigo(l)}` : ''; }
+    if (/^não há a coluna /.test(p.mensagem)) return d.colunas?.length ? `; as colunas são: ${colunasDoRelatorio(d, c.nomes).map((/** @type {any} */ x) => `${x.nome} (${x.id})`).join(', ')}` : '';
+    if (p.codigo === 'dados_desconhecidos' && dito) { const l = parecidos(dito, fontes); return l.length ? `. Parecidos: ${comCodigo(l)}` : ''; }
+    if (/^opcao_desconhecida$/i.test(p.codigo)) {
+      const citados = JSON.stringify(d?.se ?? '');
+      const comOpcoes = campos.filter((/** @type {any} */ x) => Array.isArray(x.opcoes) && citados.includes(`"campo":"${x.id}"`));
+      return comOpcoes.length ? `. As opções: ${comOpcoes.map((/** @type {any} */ x) => `${x.nome}: ${x.opcoes.map((/** @type {any} */ o) => (ehObjeto(o) ? `${o.nome} (${o.id})` : `${nomeDaOpcao(o, x)} (${o})`)).join(', ')}`).join('; ')}` : '';
+    }
+    if (!['campo_desconhecido', 'CAMPO_DESCONHECIDO'].includes(p.codigo) || !dito || !campos.length || /coluna/.test(p.mensagem)) return '';
+    const l = parecidos(dito, campos);
+    if (l.length) return `. Parecidos: ${comCodigo(l)}`;
+    if (listados) return '';
+    listados = true;
+    return `. Os campos são: ${comCodigo(campos)}`;
+  };
+  return { ...r, problemas: r.problemas.map((/** @type {any} */ p) => ({ ...p, mensagem: `${p.mensagem}${dica(p)}` })) };
 };
 
 /** As listas pelo nome e, das pedidas (ou da que a definição já usa), os campos. @param {any} v @param {any} c @param {string|undefined} [daDefinicao] */
@@ -189,7 +230,7 @@ const EXEMPLO_RELATORIO = Object.freeze([
 /** @type {import('./contratoConstrutor.js').Construtor} */
 export const CONSTRUTOR_RELATORIO = ligarConstrutor({
   ...RELATORIO,
-  conferir: comOsCadastros(conferirCom(RELATORIO)),
+  conferir: comDicas(comOsCadastros(conferirCom(RELATORIO))),
   vocabulario: (/** @type {any} */ c) => {
     const v = RELATORIO.vocabulario(c);
     const { ctx } = c;
@@ -216,7 +257,7 @@ const COMO_ESCREVER_AUTOMACAO = Object.freeze({
   escolha: 'situação que dura ou vence (saldo baixo, conta vencendo, manutenção atrasada): no_horario, uma vez por dia. Coisa que acaba de acontecer: quando_acontecer, com so_do_fato para olhar só aquele registro, ou olhar_so_o_fato para só dizer o que aconteceu.',
   condicao: '{ "campo": "saldo", "op": "menor", "valor": "100" }; data: { "campo": "vencimento", "op": "menor_igual", "valor": { "hoje": true, "dias": 3 } }; junta com { "e": [ … ] } ou { "ou": [ … ] }. Com agrupar, compara o grupo: só o que está em campos e contas; para somar só uma parte (só as mortes), ponha aquele campo também em campos.',
   indicador: 'com olhar_indicador, a condição e o aviso citam valor, meta (se ele tem) e, nos que têm período, anterior e variacao. "Avisa quando passar da meta": { "campo": "valor", "op": "maior", "valor": { "campo": "meta" } }, sem periodo nem recorte. O que ainda é rascunho não aparece aqui: antes, a pessoa publica o relatório dele.',
-  aviso: 'aviso com juntar: true não cita {campo} no título, só no texto. para.quem: quem_ve, eu ou pessoas (com pessoas: [ids]).',
+  aviso: 'aviso com juntar: true não cita {campo} no título, só no texto. para.quem: quem_ve, eu ou pessoas (com pessoas: [ids]). Para mudar um que já existe, mande o id dele e só o que muda.',
   lancamento: 'propor com proposta: { "titulo": "Entrega de {c_cliente}", "operacao": um de lancamentos_que_deixa_prontos, "corpo": { "c_cliente": { "campo": "c_cliente" }, "c_data": { "hoje": true }, "c_obs": { "texto": "Pedido de {c_cliente}" }, "c_situacao": "o_novo" } }. Para ver os campos de um lançamento, chame de novo com o id dele em dados. O que se repete ("toda segunda deixa pronto o checklist") é no_horario com olhar_so_o_fato.',
 });
 const EXEMPLO_AUTOMACAO = Object.freeze([
@@ -225,10 +266,14 @@ const EXEMPLO_AUTOMACAO = Object.freeze([
   { op: 'avisar', aviso: { titulo: 'Contas que vencem em 3 dias', texto: '{parceiro}: {saldo} em {vencimento}', categoria: 'financeiro', juntar: true } },
 ]);
 const SO_ADMINISTRADOR = Object.freeze({ codigo: 'so_administrador', caminho: '', mensagem: 'só o administrador cuida das automações', impede: 'rascunho' });
-const conferirNaPlataforma = comOsCadastros(conferirCom(AUTOMACAO));
+const conferirNaPlataforma = comDicas(comOsCadastros(conferirCom(AUTOMACAO)));
 /** O indicador citado que ainda é rascunho não existe para a regra: a IA fica sabendo o que falta, e não que ele não existe. @param {any} d @param {any} c */
 const conferirAutomacao = async (d, c) => {
-  const r = await conferirNaPlataforma(d, c);
+  const conferido = await conferirNaPlataforma(d, c);
+  // "{valor total}" não é código de campo: sem isto, o aviso chegaria com as chaves escritas.
+  const textos = (/** @type {any} */ a) => [['titulo', a?.titulo], ['texto', a?.texto], ...Object.entries(ehObjeto(a?.corpo) ? a.corpo : {}).map(([k, v]) => [`corpo.${k}`, /** @type {any} */ (v)?.texto])];
+  const soltas = (d?.entao ?? []).flatMap((/** @type {any} */ a, /** @type {number} */ i) => textos(a).flatMap(([k, t]) => (String(t ?? '').match(/\{[^{}]*\}/g) ?? []).filter((m) => !/^\{[a-z][a-z0-9_]*\}$/.test(m)).map((m) => ({ codigo: 'campo_desconhecido', caminho: `entao[${i}].${k}`, mensagem: `o texto cita ${m}, que não é um campo. Pode citar: ${comCodigo(camposDaRegra(d, c.existe))}`, impede: 'rascunho' }))));
+  const r = { ...conferido, problemas: [...conferido.problemas, ...soltas] };
   const citado = d?.olhar?.indicador;
   if (typeof citado !== 'string' || Object.hasOwn(c.existe.indicadores, citado)) return r;
   const rascunho = c.existem.find((/** @type {any} */ x) => x.tipo === TIPO_RELATORIO && (semAcento(x.nome) === semAcento(citado) || codigoDoIndicador('publicado', x.id) === citado));

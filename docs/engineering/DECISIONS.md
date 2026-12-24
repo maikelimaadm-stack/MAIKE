@@ -17612,6 +17612,22 @@ Sem migração.
 - **Prova:** `makStudioSaidaNoAr.test.mjs`, `makStudioDestinos.test.mjs`, `makStudioDestinosD813.test.jsx`, `assistenteConstrutorStudio.test.mjs`.
 - **Tamanho do app:** o JavaScript total foi a 2881 KB, somando as decisões 779 a 813, e o limite subiu de 2840 para 2960 de propósito. O que se baixa antes da primeira tela e o CSS continuam nos limites de antes: tudo do Studio só é baixado por quem o abre.
 
+## D-PROD-835 — Relatório e automação do jeito que se fala, e o motivo que ajuda a acertar
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-780, D-PROD-832, D-PROD-833
+
+- **Dois erros:** a ordem dita ao lado do campo ("Data", do maior para o menor) se perdia, e o relatório saía ao contrário; e um texto que citava `{valor total}`, que não é campo, viraria um aviso com as chaves escritas. O primeiro vale agora, o segundo volta à IA com o que dá para citar.
+- **Como se fala, no relatório:** somar, média, quantidade; "Vencimento por mês" e só "mês" (a data de que a lista conta o período); "01/01/2027"; "mês passado" na comparação, quando o período é um mês; o gráfico só pelo tipo.
+- **Como se fala, na automação:** "segunda a sexta", "fim de semana", "dia 5 e 20", "meio-dia", "7 da noite", vários horários juntos em qualquer ordem, "para todos" (quem pode ver os dados) e categoria com acento.
+- **O que não se acha volta com o parecido:** campo, lista de dados e fato trazem os nomes próximos, e a ordem por uma coluna que não está no relatório volta com as que estão; sem nada próximo, os nomes todos, uma vez. O período desconhecido traz os que existem. Não se escolhe sozinho: "Máquina" sugere "Máquina ou veículo", e a IA decide.
+- **O valor da regra:** "R$ 1.000", "31/12/2026", "hoje", "contém", "maior que", e uma lista com "igual" vira "é um de". A opção que não existe volta com as que existem.
+- **Mudar só um pedaço guarda o resto:** o nome de uma coluna, o período do que a automação olha (a soma por grupo caía junto), o texto do único aviso (virava um segundo aviso) e um campo do lançamento pronto.
+- **Lançamentos prontos na conversa** (`lancamentos_prontos`, só leitura): "ficou algo para confirmar?" e "quem confirmou aquela saída?" respondem com o que espera, o que foi lançado (por quem, quando, o número, se foi desfeito) e o que terminou sem lançar, pela mesma rota e permissão da tela. O dado pessoal não chega à IA, nem dentro do título que a automação escreveu.
+- **Decidir continua na tela:** confirmar, corrigir ou recusar um lançamento pronto não vira cartão. Ele já é um pedido esperando um toque; um cartão para confirmar outro cartão seria pedir duas vezes a mesma coisa. Trazer de volta um relatório ou uma automação arquivada também é na tela, e a conversa diz onde.
+- **O que segue recusado:** hora quebrada, "dia sim, dia não" e semana corrente, que o sistema não tem.
+- **Reversão:** reverter o commit. Nada guardado muda de formato.
+- **Testes:** `assistenteConstrutorPlataforma` e `assistenteRegistrosStudio`, com IA simulada.
+
 ## D-PROD-834 — O indicador da pessoa, com meta, na conversa do MAK IA
 
 **Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-780, D-PROD-781, D-PROD-833, D-PROD-840

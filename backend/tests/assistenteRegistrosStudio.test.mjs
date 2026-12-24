@@ -309,6 +309,54 @@ describe('lançar', () => {
   });
 });
 
+describe('lançamentos prontos (D-PROD-835)', () => {
+  /** O que uma automação deixou: um registro no controle, com o corpo que ela montaria. */
+  const deixar = async (m, valores, mais = {}) => prisma().propostaAutomacao.create({
+    data: {
+      cliente_id: x.c, empresa_id: x.e1.id, operacao: 'studio.registro.criar', titulo: 'Saída de Teca', url: '/studio/registros', fonte: `studio.${m.id}`, campos: [], chave: randomUUID(), origem: randomUUID(), vence_em: new Date(Date.now() + 86_400_000),
+      corpo: { modulo_id: m.id, ambiente: 'real', versao_definicao: m.versao, registro_id: randomUUID(), acao: 'criar', empresa_id: x.e1.id, operation_id: recibo(), valores }, ...mais,
+    },
+  });
+
+  test('o que espera, com o que leva, até quando e onde se decide; nada vira cartão', async () => {
+    const m = await modulo();
+    await deixar(m, { c_data: '2026-12-01', c_especie: 'o_teca', c_volume: '12.5', c_fone: '65 99999-1234' });
+    await deixar(m, { c_data: '2026-12-02', c_especie: 'o_pinus', c_volume: '3', c_fone: '65 98888-0000' }, { titulo: 'Avisar 65 98888-0000' });
+    const { volta, acao } = await passo('lancamentos_prontos', {});
+    assert.equal(acao, undefined);
+    assert.equal(volta.quantidade, 2, JSON.stringify(volta));
+    assert.match(volta.para_decidir, /Lançamentos prontos: confirmar, corrigir/);
+    const teca = volta.lancamentos.find((l) => l.titulo === 'Saída de Teca');
+    assert.deepEqual([teca.lancamento, teca.leva], ['Saída de madeira', { Data: '01/12/2026', Espécie: 'Teca', Volume: '12,5 m³' }]);
+    assert.match(teca.vence_em, /^\d{2}\/\d{2}\/\d{4}/);
+    assert.deepEqual(teca.so_na_tela, ['Telefone do motorista']);
+    // O telefone não chega à IA nem pelo título que a automação escreveu com ele.
+    assert.equal(volta.lancamentos.filter((l) => !l.titulo).length, 1);
+    assert.ok(!/99999-1234|98888/.test(JSON.stringify(volta)));
+    assert.deepEqual((await passo('lancamentos_prontos', { busca: 'pinus' })).volta.lancamentos.map((l) => l.leva['Espécie']), ['Pínus']);
+    assert.equal(await prisma().registroStudio.count(), 0);
+  });
+
+  test('o que já se decidiu: quem lançou e quando, o desfeito, e o que terminou sem lançar', async () => {
+    const m = await modulo();
+    const valores = { c_data: '2026-12-01', c_especie: 'o_teca', c_volume: '12.5' };
+    const decidida = { decidida_por: x.admId, decidida_em: new Date('2026-12-02T15:30:00Z') };
+    await deixar(m, valores, { ...decidida, situacao: 'CONFIRMADA', resultado: { registro: { id: 'r1', numero: 7 }, tipo: `studio.${m.id}` } });
+    await deixar(m, valores, { ...decidida, situacao: 'ENCERRADA', titulo: 'Desfeita', resultado: { registro: { id: 'r2', numero: 8 } } });
+    await deixar(m, valores, { ...decidida, situacao: 'RECUSADA', titulo: 'Recusada' });
+    await deixar(m, valores, { situacao: 'VENCIDA', titulo: 'Vencida' });
+    assert.equal((await passo('lancamentos_prontos', {})).volta.quantidade, 0);
+    const lancados = (await passo('lancamentos_prontos', { situacao: 'lancados' })).volta.lancamentos;
+    const [certa, desfeita] = ['Saída de Teca', 'Desfeita'].map((t) => lancados.find((l) => l.titulo === t));
+    assert.equal(lancados.length, 2);
+    assert.equal(certa.numero, 7);
+    assert.ok(certa.por && /^02\/12\/2026/.test(certa.em), JSON.stringify(certa));
+    assert.equal(desfeita.depois, 'foi desfeito');
+    const nao = (await passo('lancamentos_prontos', { situacao: 'nao_lancados' })).volta.lancamentos;
+    assert.deepEqual(Object.fromEntries(nao.map((l) => [l.titulo, l.terminou])), { Recusada: 'recusado', Vencida: 'venceu sem ninguém decidir' });
+  });
+});
+
 describe('campos criados nos cadastros', () => {
   const NO_PRODUTO = {
     formato: 1, tipo: 'extensao', alvo: 'produto', nome: 'Campos de Produtos', campos: [
