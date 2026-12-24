@@ -2,6 +2,8 @@
  * Propostas: o lançamento que a automação, ou um registro do MAK Studio, deixou pronto. Aqui só se monta e se confere; quem grava é a rota real da operação,
  * com a sessão da pessoa que confirmou.
  */
+import { isDeepStrictEqual } from 'node:util';
+
 import { Prisma } from '@prisma/client';
 
 import { CAMPO_RECIBO } from '../../catalogoSistema/contratoCatalogo.js';
@@ -165,6 +167,18 @@ export const origensVencidas = async (tx, { cliente_id, id }, origens) => new Se
 export const encerrarPropostas = async (tx, { cliente_id, id, definicao_versao }, valendo) => {
   const { count } = await tx.propostaAutomacao.updateMany({ where: { cliente_id, automacao_id: id, situacao: 'PENDENTE', OR: [{ origem: { notIn: valendo } }, { versao: { lt: definicao_versao } }] }, data: { situacao: 'ENCERRADA' } });
   if (count) await resolverAvisos(tx, cliente_id, [id]);
+};
+
+/** As que esperam destas origens: o registro que as pediu mudou. @param {any} tx @param {{ cliente_id: string, id: string }} automacao @param {string[]} origens */
+export const encerrarEstas = async (tx, { cliente_id, id }, origens) => {
+  if (!origens.length) return;
+  const { count } = await tx.propostaAutomacao.updateMany({ where: { cliente_id, automacao_id: id, situacao: 'PENDENTE', origem: { in: origens } }, data: { situacao: 'ENCERRADA' } });
+  if (count) await resolverAvisos(tx, cliente_id, [id]);
+};
+/** O recibo é novo a cada vez e não conta. @param {{ titulo: string, operacao: string, corpo: any }} a @param {{ titulo: string, operacao: string, corpo: any }} b */
+export const mesmoPedido = (a, b) => {
+  const semRecibo = (/** @type {any} */ p) => Object.fromEntries(Object.entries(p.corpo).filter(([k]) => k !== CAMPO_RECIBO && k !== campoDoRecibo(PROPONIVEIS.find((x) => x.id === p.operacao)) && !(p.operacao === CRIAR_REGISTRO.id && k === 'registro_id')));
+  return a.titulo === b.titulo && a.operacao === b.operacao && isDeepStrictEqual(semRecibo(a), semRecibo(b));
 };
 
 /**

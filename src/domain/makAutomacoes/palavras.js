@@ -12,6 +12,7 @@ const FATOS = Object.freeze({
   'estoque.ajuste_confirmado': () => t('automation.quandoAjustar', 'Quando ajustarem o estoque'),
   'estoque.ajuste_excluido': () => t('automation.quandoExcluirAjuste', 'Quando excluírem um ajuste'),
   'abastecimento.confirmado': () => t('automation.quandoAbastecer', 'Quando abastecerem'),
+  'abastecimento.corrigido': () => t('automation.quandoCorrigirAbastecimento', 'Quando corrigirem um abastecimento'),
   'abastecimento.cancelado': () => t('automation.quandoCancelarAbastecimento', 'Quando cancelarem um abastecimento'),
   'atividades.lancada': () => t('automation.quandoLancarAtividade', 'Quando lançarem uma atividade'),
   'manutencao.lancada': () => t('automation.quandoLancarManutencao', 'Quando lançarem uma manutenção'),

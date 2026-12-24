@@ -21,10 +21,10 @@ const MISTURADAS = new Set(['UNIDADES_MISTURADAS', 'MOEDAS_MISTURADAS']);
 
 /**
  * As situações em que a condição vale.
- * @param {any} doc  definição conferida @param {Array<Record<string, any>>} linhas  `_id` = a linha; `_registro` = o registro dela, quando ele tem várias @param {{ existe: OQueExiste, hoje: string }} o
+ * @param {any} doc  definição conferida @param {Array<Record<string, any>>} linhas  `_id` = a linha; `_registro` = o registro dela, quando ele tem várias @param {{ existe: OQueExiste, hoje: string, codigos?: Record<string, string> }} o  `codigos`: do campo com o nome de alguém, o que tem o código dele
  * @returns {Situacao[]}
  */
-export const encontrar = (doc, linhas, { existe, hoje }) => {
+export const encontrar = (doc, linhas, { existe, hoje, codigos = {} }) => {
   const campos = camposDaRegra(doc, existe);
   const serve = doc.se ? compilarCondicao(doc.se, { campos: camposDoMotor(campos) }, { hoje }) : () => true;
   const { olhar } = doc;
@@ -48,7 +48,11 @@ export const encontrar = (doc, linhas, { existe, hoje }) => {
         if (MISTURADAS.has(r.motivo)) throw new ErroPlataforma(r.motivo, 'um grupo junta unidades ou moedas diferentes: agrupe também pela unidade');
         valores[c.id] = r.valor;
       }
-      return serve(valores) ? [{ chave, valores, registro_id: null }] : [];
+      if (!serve(valores)) return [];
+      const nomes = JSON.parse(chave);
+      // Dois com o mesmo nome são um grupo só: vale o código do primeiro.
+      const quem = olhar.agrupar.campos.map((/** @type {string} */ c, /** @type {number} */ i) => (codigos[c] && doGrupo.map((l) => l[codigos[c]]).filter(Boolean).sort()[0]) || nomes[i]);
+      return [{ chave: JSON.stringify(quem), valores, registro_id: null }];
     });
   }
   const daChave = olhar?.fonte ? doMapa(existe.fontes, olhar.fonte)?.chave : null;
