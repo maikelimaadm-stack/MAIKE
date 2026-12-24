@@ -17612,6 +17612,23 @@ Sem migração.
 - **Prova:** `makStudioSaidaNoAr.test.mjs`, `makStudioDestinos.test.mjs`, `makStudioDestinosD813.test.jsx`, `assistenteConstrutorStudio.test.mjs`.
 - **Tamanho do app:** o JavaScript total foi a 2881 KB, somando as decisões 779 a 813, e o limite subiu de 2840 para 2960 de propósito. O que se baixa antes da primeira tela e o CSS continuam nos limites de antes: tudo do Studio só é baixado por quem o abre.
 
+## D-PROD-837 — Na conversa, a pagar não se soma com a receber, e a revisão pronta cumpre o plano
+
+**Data:** 2026-12-24 · **Tipo:** só servidor da conversa, sem migração e sem tela · **Base:** D-PROD-830, 835 e 846
+
+A D-PROD-846 ensinou as telas a não somar lados contrários e a fechar o plano da revisão. A conversa monta os mesmos documentos por outro caminho e ainda errava nos dois.
+
+- **O defeito 1:** "gasto do mês por fornecedor" pela conversa somava contas a pagar com contas a receber, no relatório, no indicador com meta, na automação e na conta feita na hora. O número saía sem aviso.
+- **Decisão:** a soma que junta os dois lados volta ao MAK IA com o que fazer (escolher um lado no filtro, ou agrupar também por ele, sem o total geral), antes de virar cartão ou resposta. Vale nas mesmas cinco listas da tela; um teste compara as duas relações.
+- **Por que recusar, e não separar sozinho como a tela:** quem pergunta "quanto gastei" quer um lado só, e é a IA que sabe qual pela frase. Separar calado poria no cartão um grupo que a pessoa não pediu.
+- **Quem cita o lado no filtro já escolheu,** mesmo com mais de um. Contar não é somar. O relatório que já somava os dois, feito na tela, aceita outra mudança sem precisar ser desfeito.
+- **O defeito 2:** a revisão que a automação criada pela conversa deixava pronta não levava o plano. Confirmada, o plano continuava vencido e a mesma revisão voltava no dia seguinte.
+- **Decisão:** a preventiva pronta leva o plano e a leitura sem a IA precisar pedir, e o cartão mostra os dois. A corretiva não leva plano; a automação que junta registros também não, porque o grupo não é de um plano só.
+- **O que já foi criado não muda sozinho.** Mudar o lançamento pronto pela conversa põe o plano.
+- **R14/R15/R16:** só servidor; vale igual no site, no Android e no iPhone.
+- **Testes:** `assistenteConstrutorPlataforma`, com IA simulada, e `ladosContrariosD837`.
+- **Reversão:** reverter o commit. Nada guardado muda de formato.
+
 ## D-PROD-835 — Relatório e automação do jeito que se fala, e o motivo que ajuda a acertar
 
 **Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-780, D-PROD-832, D-PROD-833
