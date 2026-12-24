@@ -109,7 +109,7 @@ export default function DetalheDoRelatorio({ mesa, empresaId, aoVoltar, aoSair }
         <div className="mk-studio__topo">
           <h2 className="mk-studio__nome">{nome}</h2>
           <SeloDoRelatorio situacao={situacao} />
-          <div className="mk-studio__acoes">{aba === "ver" && (!mesa.pendente || !mesa.chave) ? <>{acoesDeVer}{mesa.chave ? null : guardarAqui}{publicarAqui}</> : <>{guardarAqui}{publicarAqui}</>}</div>
+          <div className="mk-studio__acoes">{aba === "ver" && (!mesa.pendente || !mesa.chave) ? <>{mesa.chave || !celular ? acoesDeVer : null}{mesa.chave ? null : guardarAqui}{publicarAqui}</> : <>{guardarAqui}{publicarAqui}</>}</div>
         </div>
         {mesa.mudouPorFora ? (
           <div className="mk-studio__aviso" role="alert" data-testid="relatorio-mudou-por-fora">

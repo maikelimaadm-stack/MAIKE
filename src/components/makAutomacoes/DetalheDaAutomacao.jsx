@@ -113,7 +113,7 @@ export default function DetalheDaAutomacao({ mesa, empresaId, aoVoltar, aoArquiv
           {situacao === "ligada" || situacao === "desligada" || (linhas.isPending && mesa.id) ? null : <SeloDaAutomacao situacao={situacao} />}
           {linha?.publicada ? <label className="mk-aut__ligada"><span>{t("automation.ligada", "Ligada")}</span><B1Switch checked={situacao === "ligada"} onChange={(/** @type {boolean} */ v) => void trocar(v)} ariaLabel={t("automation.ligarNestaFazenda", "Ligar nesta fazenda")} testId="automacao-ligar" /></label> : null}
           <div className="mk-studio__acoes">
-            <button type="button" className="tb-btn tb-btn-gray" onClick={() => void simular()} disabled={ocupada} data-testid="automacao-simular"><Simular className="h-4 w-4" aria-hidden /> {mesa.ocupada === "simular" ? t("automation.simulando", "Simulando…") : t("automation.verOQueAcharia", "Ver o que acharia")}</button>
+            {!mudando && mesa.simulacao && !mesa.simulacao.antiga ? null : <button type="button" className="tb-btn tb-btn-gray" onClick={() => void simular()} disabled={ocupada} data-testid="automacao-simular"><Simular className="h-4 w-4" aria-hidden /> {mesa.ocupada === "simular" ? t("automation.simulando", "Simulando…") : t("automation.verOQueAcharia", "Ver o que acharia")}</button>}
             {!linha?.publicada && !semLista ? <button type="button" className="tb-btn tb-btn-green" onClick={() => void ligarJa()} disabled={ocupada || (Boolean(mesa.id) && linhas.isPending)} data-testid="automacao-publicar"><Ligar className="h-4 w-4" aria-hidden /> {mesa.ocupada === "publicar" ? t("automation.ligando", "Ligando…") : t("automation.ligar", "Ligar")}</button>
               : mesa.pendente || !mesa.gravada?.publicacao?.igual ? <button type="button" className="tb-btn tb-btn-green" onClick={() => void abrirPublicar()} disabled={ocupada} data-testid="automacao-publicar"><Ligar className="h-4 w-4" aria-hidden /> {t("studio.atualizar", "Atualizar")}</button> : null}
           </div>
@@ -139,9 +139,8 @@ export default function DetalheDaAutomacao({ mesa, empresaId, aoVoltar, aoArquiv
         <div className="mk-studio__corpo" role="tabpanel" id="automacao-corpo" aria-labelledby={`automacao-aba-${aba}`}>
           {aba === "montar" ? (
             <div className={cn("mk-aut__mesa", !mudando && "is-resumo")}>
-              {mudando ? null : <div className="mk-studio__cab-acoes"><Botao rotulo={t("automation.mudarDetalhes", "Mudar")} onClick={() => setMudando(true)} testId="automacao-mudar" /></div>}
               {mudando ? <div className="mk-aut__etapas" {...paradoEnquanto(mesa.gravando)}><EtapaQuando mesa={mesa} mudar={mudar} /><EtapaSe mesa={mesa} mudar={mudar} /><EtapaEntao mesa={mesa} mudar={mudar} /></div> : null}
-              <PainelDaAutomacao mesa={mesa} />
+              <PainelDaAutomacao mesa={mesa} aoMudar={mudando ? undefined : () => setMudando(true)} />
             </div>
           ) : null}
           {aba === "historico" ? <AbaHistorico andamentoId={linha?.andamento_id ?? null} empresaId={empresaId} daLista={linha ? null : linhas} /> : null}

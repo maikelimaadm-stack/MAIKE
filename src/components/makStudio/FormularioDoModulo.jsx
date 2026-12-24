@@ -1,6 +1,7 @@
 import React from "react";
 import Base1PanelTabs from "@/components/cadastro/base1/Base1PanelTabs";
 import { B1TituloGrupo, DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
+import { useCelular } from "@/components/common/MobileSheet";
 import CampoDoModulo from "./CampoDoModulo";
 import { MenuDaLinha } from "./PecasDoStudio";
 import { novoIdDoAparelho } from "@/lib/offline/idDoAparelho";
@@ -21,6 +22,7 @@ const nomeDaSecao = (secoes, i) => `${i + 1}. ${secoes[i].rotulo ?? (secoes.leng
  *   `tela`: o que `formularioDoRegistro` descreve; `depoisDaSecao`: um aviso no pé da seção
  */
 export default function FormularioDoModulo({ tela, secao, aoMudarSecao, por, novos = [], emUso = undefined, depoisDaSecao = undefined, formId = undefined, aoEnviar = undefined, testId }) {
+  const celular = useCelular();
   const secoes = /** @type {any[]} */ (tela.secoes);
   const abas = secoes.map((s, i) => ({ id: s.id, label: nomeDaSecao(secoes, i) }));
   /** Os itens como estão na tela, com o que ainda está errado. @param {any} campo @returns {any[]} */
@@ -41,20 +43,26 @@ export default function FormularioDoModulo({ tela, secao, aoMudarSecao, por, nov
         ) : null}
       </B1TituloGrupo>
       {campo.erro ? <p className="col-span-12 mg-b1-field-msg" role="alert">{campo.erro}</p> : campo.ajuda ? <p className="col-span-12 mk-studio__nota">{campo.ajuda}</p> : null}
-      {campo.itens.map((/** @type {any} */ l, /** @type {number} */ n) => [campo.editavel ? (
-        <div key={`${l.linha_id}.cab`} className="col-span-12 mk-studio__item-cab" data-testid={`item-${n + 1}`}>
-          <span>{t("studio.itemNumero", "Item {{numero}}", { numero: n + 1 })}</span>
-          <MenuDaLinha
-            rotulo={t("studio.opcoesDoItem", "Opções do item {{numero}}", { numero: n + 1 })}
-            itens={[
-              { id: "duplicar", titulo: t("common.duplicar", "Duplicar"), simbolo: "doc.on.doc", desativado: !cabeMais(campo), fazer: () => por(campo, linhasDe(campo).flatMap((x, i) => (i === n ? [x, { linha_id: novoIdDoAparelho(), valores: { ...x.valores } }] : [x]))) },
-              { id: "tirar", titulo: t("studio.tirar", "Tirar"), simbolo: "trash", destrutivo: true, fazer: () => por(campo, linhasDe(campo).filter((x) => x.linha_id !== l.linha_id)) },
-            ]}
-          />
-        </div>
-      ) : null, ...l.campos.map((/** @type {any} */ f) => (
-        <CampoDoModulo key={`${l.linha_id}.${f.id}`} campo={{ ...f, id: `${l.linha_id}.${f.id}`, origem: `${campo.id}.${f.id}`, valores_do_item: l.valores }} emUso={emUso} onChange={(v) => porNaLinha(campo, l, f, v)} />
-      ))])}
+      {campo.itens.map((/** @type {any} */ l, /** @type {number} */ n) => {
+        const campos = l.campos.map((/** @type {any} */ f) => (
+          <CampoDoModulo key={`${l.linha_id}.${f.id}`} campo={{ ...f, id: `${l.linha_id}.${f.id}`, origem: `${campo.id}.${f.id}`, valores_do_item: l.valores }} emUso={emUso} onChange={(v) => porNaLinha(campo, l, f, v)} />
+        ));
+        if (!campo.editavel) return campos;
+        // No celular os três pontos ficam na linha do número do item; no computador, ao lado dos campos.
+        const menu = (
+          <div key={`${l.linha_id}.acoes`} className={celular ? "col-span-12 mk-studio__item-cab" : "col-span-12 md:col-span-6 mk-studio__item-menu"}>
+            {celular ? <span>{t("studio.itemNumero", "Item {{numero}}", { numero: n + 1 })}</span> : null}
+            <MenuDaLinha
+              rotulo={t("studio.opcoesDoItem", "Opções do item {{numero}}", { numero: n + 1 })}
+              itens={[
+                { id: "duplicar", titulo: t("common.duplicar", "Duplicar"), simbolo: "doc.on.doc", desativado: !cabeMais(campo), fazer: () => por(campo, linhasDe(campo).flatMap((x, i) => (i === n ? [x, { linha_id: novoIdDoAparelho(), valores: { ...x.valores } }] : [x]))) },
+                { id: "tirar", titulo: t("studio.tirar", "Tirar"), simbolo: "trash", destrutivo: true, fazer: () => por(campo, linhasDe(campo).filter((x) => x.linha_id !== l.linha_id)) },
+              ]}
+            />
+          </div>
+        );
+        return celular ? [menu, ...campos] : [...campos, menu];
+      })}
     </React.Fragment>
   );
   // Todos os campos podem estar ocultos ou restritos para esta pessoa.

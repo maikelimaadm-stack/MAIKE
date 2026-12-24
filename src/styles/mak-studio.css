@@ -137,6 +137,7 @@
 .mk-uso__teste { flex-wrap: wrap; margin-bottom: 8px; }
 .mk-uso__teste > span { flex: 1 1 180px; }
 /* Cada item da lista: o número e, nos três pontos, duplicar e tirar. */
+.mk-studio__item-menu { align-self: center; justify-self: start; }
 .mk-studio__item-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--ds-texto-2); font-size: 13px; font-weight: 600; }
 /* Já lançado: é só informação, sem a cor de aviso. */
 .mk-uso__nota.is-feito { border-color: var(--ds-borda); background: transparent; color: var(--ds-texto-2); }

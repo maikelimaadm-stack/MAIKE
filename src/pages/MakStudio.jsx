@@ -92,7 +92,7 @@ function ModulosDoStudio({ barra }) {
   const saindo = naLista && aberta.current !== null && pendente.current;
   const mesa = useMesaDoStudio({ linha: saindo ? aberta.current?.linha ?? null : cadastro ? null : linha, modulos: lista.data?.modulos ?? SEM_MODULOS, empresaId, aoGuardar });
 
-  pendente.current = mesa.pendente;
+  pendente.current = mesa.perde;
   // A proposta nasceu com a lista aberta (pela conversa, por um modelo ou em branco): abre a tela dela.
   useEffect(() => { if (naLista && !aberta.current && mesa.nasce) { setJanela(null); navegar("?novo=1"); } }, [naLista, mesa.nasce, navegar]);
   const sair = useRef(async () => {});
@@ -128,7 +128,7 @@ function ModulosDoStudio({ barra }) {
 
   /** `descartar`: a pessoa já disse que sim, na troca de fazenda. @param {{ descartar?: boolean }} [o] */
   const voltar = async (o) => {
-    if (o?.descartar !== true && mesa.pendente && !(await querSair())) return;
+    if (o?.descartar !== true && mesa.perde && !(await querSair())) return;
     mesa.descartar();
     pendente.current = false;
     navegar("?", { replace: true });

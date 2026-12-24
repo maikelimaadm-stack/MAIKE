@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import JanelaDoCampo from "./JanelaDoCampo";
+import JanelaDoNome from "./JanelaDoNome";
 import { partesDoFormulario } from "./AbaCampos";
 import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { descricaoDoTipo } from "@/domain/makStudio/textosDoStudio";
@@ -34,10 +35,13 @@ const comoPreenche = (c, modulos) => {
 export default function MontarOModulo({ mesa, irPara }) {
   const def = /** @type {Record<string, any>} */ (mesa.modulo);
   const [janela, setJanela] = useState(/** @type {null|{ campo: any, secao: string|null }} */ (null));
+  const [nome, setNome] = useState(false);
   const partes = partesDoFormulario(def);
   const secoes = partes.filter((p) => p.id !== null).map((p) => ({ id: String(p.id), rotulo: p.rotulo }));
   const publicados = mesa.conjunto?.pecas.find((p) => p.chave !== "aplicativo")?.publicados ?? [];
   const ajustes = [
+    { id: "nome", nome: t("studio.ajusteNome", "Nome e ícone"), nota: String(def.nome) },
+    { id: "campos", nome: t("studio.ajusteCampos", "Ordem, partes e listas"), nota: t("studio.ajusteCamposNota", "Mudar de lugar, retirar, ligar a outro módulo e quem vê") },
     { id: "lista", nome: t("studio.ajusteLista", "O que aparece na lista"), nota: t("studio.ajusteListaNota", "Colunas, filtros, somas, quadro e calendário") },
     { id: "regras", nome: t("studio.ajusteRegras", "Avisos e aprovação"), nota: t("studio.ajusteRegrasNota", "Avisar, impedir, pedir aprovação e lançar em outro módulo") },
     { id: "aplicativo", nome: t("studio.ajusteAplicativo", "No celular"), nota: t("studio.ajusteAplicativoNota", "Uso sem internet, tela de início e atalhos") },
@@ -64,9 +68,10 @@ export default function MontarOModulo({ mesa, irPara }) {
         <h3>{t("studio.maisAjustes", "Mais ajustes")}</h3>
         <p className="mk-studio__nota">{t("studio.jaVemPronto", "Já vem tudo arrumado. Mexa só se precisar.")}</p>
         <ul className="mk-studio__linhas">
-          {ajustes.map((a) => <li key={a.id}><button type="button" className="mk-studio__linha mk-montar__ajuste" onClick={() => irPara(a.id)}><span className="mk-studio__texto"><b>{a.nome}</b><span>{a.nota}</span></span><Abrir aria-hidden /></button></li>)}
+          {ajustes.map((a) => <li key={a.id}><button type="button" className="mk-studio__linha mk-montar__ajuste" onClick={() => (a.id === "nome" ? setNome(true) : irPara(a.id))} data-testid={`studio-ajuste-${a.id}`}><span className="mk-studio__texto"><b>{a.nome}</b><span>{a.nota}</span></span><Abrir aria-hidden /></button></li>)}
         </ul>
       </section>
+      {nome ? <JanelaDoNome mesa={mesa} aoFechar={() => setNome(false)} /> : null}
       {janela ? <JanelaDoCampo campo={janela.campo} definicao={def} emUso={Boolean(janela.campo) && publicados.includes(janela.campo.id)} secao={janela.secao} secoes={secoes} modulos={mesa.modulos} salvar={(a) => mesa.mudar("modulo", a)} aoFechar={() => setJanela(null)} /> : null}
     </div>
   );

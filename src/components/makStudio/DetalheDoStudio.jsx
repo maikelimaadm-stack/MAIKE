@@ -44,8 +44,8 @@ const ABAS = [
  */
 export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMudarSecao, aoVoltar }) {
   const { modulo, aplicativo } = mesa;
-  // Em branco não há o que ver na prévia: começa pelos campos.
-  const [primeira] = useState(() => (mesa.conjunto?.linha.tipo === "aplicativo" ? "aplicativo" : modulo ? "montar" : "previa"));
+  // Abre no formulário; sem módulo (a conversa ainda vazia), vale a primeira parte que existir.
+  const [primeira] = useState(() => (mesa.conjunto?.linha.tipo === "aplicativo" ? "aplicativo" : "montar"));
   const { aba: guardada, irParaAba: setAba } = mesa;
   const escolhida = guardada ?? primeira;
   // Só ao abrir: daqui em diante, quem troca de aba é a pessoa.
@@ -55,7 +55,7 @@ export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMud
   const navegar = useNavigate();
   const nome = String((modulo ?? aplicativo)?.nome ?? t("studio.novoModulo", "Novo módulo"));
   const situacao = mesa.conjunto?.linha.situacao ?? "rascunho";
-  usePublishMobileShell({ editing: false, pendente: mesa.pendente, migalha: nome, subtitle: ROTULO_DA_SITUACAO[situacao], onBack: aoVoltar });
+  usePublishMobileShell({ editing: false, pendente: mesa.perde, migalha: nome, subtitle: ROTULO_DA_SITUACAO[situacao], onBack: aoVoltar });
   // O aplicativo de vários módulos é aberto sozinho: quem vai para teste e se publica é ele.
   const doModulo = (mesa.conjunto?.pecas.find((p) => p.chave === "modulo") ?? mesa.conjunto?.pecas[0])?.definicao;
   /** Já está em uso como se vê aqui; ou está em uso, com mudança que ainda não chegou a quem usa. */
@@ -83,7 +83,7 @@ export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMud
     // Pôr em uso é um toque só: a conferência do teste acontece por dentro, antes.
     if (para === "todos" && (mesa.pendente || !mesa.conjunto || faltaTestar(mesa.conjunto))) {
       const conferido = await mesa.publicar("teste");
-      if (!conferido.ok) { await avisar(t("studio.naoPubliquei", "Não foi publicado"), conferido.mensagem ?? ""); return; }
+      if (!conferido.ok) { await avisar(t("studio.naoEntrouEmUso", "Não entrou em uso"), conferido.mensagem ?? ""); return; }
     }
     if (para === "todos") {
       const efeitos = efeitosLigados(modulo).filter((x) => !mesa.efeitosLigados.includes(x.tipo));
@@ -91,23 +91,23 @@ export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMud
         // D-PROD-819: o que ainda é só simulado nunca fez nada; a tela desliga e publica o resto, em vez de mandar a pessoa a Regras e pedir outro teste.
         const nomes = [...new Set(efeitos.map((x) => nomeDoEfeito(x.tipo)))].join(", ");
         const sem = await confirmar({
-          titulo: t("studio.publicarSemPergunta", "Publicar sem {{nomes}}?", { nomes }), textoConfirmar: t("studio.publicarAssim", "Publicar assim"),
-          descricao: `${t("studio.publicarSemNota", "Ainda é só simulado, e fica desligado neste módulo. O resto passa a valer para todas as pessoas que têm acesso a ele.")} ${quemUsaOModulo()}`,
+          titulo: t("studio.usarSemPergunta", "Usar sem {{nomes}}?", { nomes }), textoConfirmar: t("studio.usarAssim", "Usar assim"),
+          descricao: `${t("studio.usarSemNota", "Esta parte ainda não está ligada no MAIKE, então fica desligada neste módulo. O resto funciona.")} ${quemUsaOModulo()}`,
         });
         if (!sem) return;
         const impediu = await mesa.mudar("modulo", efeitos.map((x) => ({ op: "definir_integracao", item: { ...x, ativa: false } })));
         const emTeste = impediu ? { ok: false, mensagem: impediu } : await mesa.publicar("teste");
-        if (!emTeste.ok) { await avisar(t("studio.naoPubliquei", "Não foi publicado"), emTeste.mensagem ?? ""); return; }
+        if (!emTeste.ok) { await avisar(t("studio.naoEntrouEmUso", "Não entrou em uso"), emTeste.mensagem ?? ""); return; }
       } else if (usado || !modulo) {
         const ok = await confirmar({
-          titulo: t("studio.publicarPergunta", "Publicar {{nome}}?", { nome }), textoConfirmar: t("studio.publicar", "Publicar"),
-          descricao: `${t("studio.publicarNota", "A versão testada passa a valer para todas as pessoas que têm acesso a ele.")} ${quemUsaOModulo()}`,
+          titulo: t("studio.atualizarPergunta", "Atualizar {{nome}}?", { nome }), textoConfirmar: t("studio.atualizar", "Atualizar"),
+          descricao: `${t("studio.atualizarNota", "O que você mudou passa a valer para todas as pessoas que usam.")} ${quemUsaOModulo()}`,
         });
         if (!ok) return;
       }
     }
     const r = await mesa.publicar(para);
-    if (!r.ok) { await avisar(para === "todos" ? t("studio.naoPubliquei", "Não foi publicado") : t("studio.naoFoiParaTeste", "Não foi para teste"), r.mensagem ?? ""); return; }
+    if (!r.ok) { await avisar(para === "todos" ? t("studio.naoEntrouEmUso", "Não entrou em uso") : t("studio.naoFoiParaTeste", "Não foi para teste"), r.mensagem ?? ""); return; }
     if (para === "teste" && r.emTeste) {
       notifySuccess(t("studio.emTesteAgora", "{{nome}} está em teste", { nome }));
       if (!r.saiu) lancar(r.modulo, "teste");
@@ -123,6 +123,12 @@ export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMud
     else if (r.numero == null) notifySuccess(t("studio.nadaMudouDesde", "Nada mudou desde a última versão"));
     else notifySuccess(para === "todos" ? t("studio.versaoPublicada", "Versão {{numero}} publicada para todos", { numero: r.numero }) : t("studio.versaoEmTeste", "Versão {{numero}} em teste", { numero: r.numero }), para === "todos" ? t("studio.apareceNoMenu", "Ele aparece em Módulos criados, no menu.") : t("studio.abrirEmVersoes", "Para usar, abra Versões e toque em Usar em teste."));
   };
+  const guardar = async () => {
+    const r = await mesa.guardar();
+    if (r.lancado) notifySuccess(t("studio.salvo", "Salvo"));
+    else await avisar(t("studio.naoGuardei", "Não foi guardado"), r.mensagem ?? "");
+  };
+
   return (
     <CadastroWorkspace title="MAK Studio" {...BASE1_WORKSPACE_LIST_VISUAL}>
       <div className={cn("mk-studio", chat.aberto && "is-com-chat")} data-testid="studio-detalhe">
@@ -139,6 +145,13 @@ export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMud
             </button>
           </div>
         </div>
+        {mesa.perde && !(chat.aberto && mesa.comCartao) ? (
+          <div className="mk-studio__aviso" role="status" data-testid="studio-pendente">
+            <span>{t("studio.naoGuardado", "Há mudanças que ainda não foram guardadas.")}</span>
+            <Botao rotulo={t("studio.descartar", "Descartar")} onClick={mesa.descartar} disabled={mesa.guardando} />
+            <button type="button" className="tb-btn tb-btn-green" onClick={guardar} disabled={mesa.guardando} data-testid="studio-guardar">{mesa.guardando ? t("common.salvando", "Salvando…") : t("common.salvar", "Salvar")}</button>
+          </div>
+        ) : null}
         <OQueFalta de={pendencias} comFaixa={Boolean(modulo && camposVivos(modulo).length) && situacao !== "arquivado"} />
         {aba === "montar" ? <p className="mk-montar__dica">{emUso ? t("studio.emUsoToque", "Está em uso. Toque num campo para mudar.") : usado ? t("studio.mudouToque", "Para a mudança valer para quem usa, toque em Atualizar.") : t("studio.toqueParaMudar", "Toque num campo para mudar. Quando estiver do seu jeito, toque em Usar agora.")}</p> : modulo ? (
           <div className="mk-studio__cab-acoes"><Botao rotulo={t("studio.voltarAoFormulario", "Voltar ao formulário")} onClick={() => setAba("montar")} /></div>
