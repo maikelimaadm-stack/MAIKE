@@ -1,0 +1,74 @@
+// O banco do sistema de mentira: só o que um sistema qualquer já teria. As tabelas do Studio NÃO estão aqui: a montagem as
+// copia do schema de verdade, e as ligações com Cliente e Empresa entram no lugar de cada marca `RELACOES_DO_STUDIO`.
+model Cliente {
+  id       String    @id
+  ativo    Boolean   @default(true)
+  empresas Empresa[]
+  // RELACOES_DO_STUDIO
+}
+
+model Empresa {
+  id         String  @id
+  cliente_id String
+  nome       String
+  fuso       String
+  cliente    Cliente @relation(fields: [cliente_id], references: [id])
+  // RELACOES_DO_STUDIO
+
+  @@unique([cliente_id, id])
+}
+
+// `Usuario` e `AuditLog` levam estes nomes, e as colunas `nome`, `ativo`, `entidade`, `entidade_id`, `dados_*` e `createdAt`, porque
+// o armazém do Studio lê as duas direto, sem passar pela porta. Está na lista do que ainda falta soltar.
+model Usuario {
+  id         String     @id
+  cliente_id String
+  nome       String
+  ativo      Boolean    @default(true)
+  chave      String     @unique
+  dono       Boolean    @default(false)
+  permissoes Json       @default("{}")
+  trilha     AuditLog[]
+
+  @@unique([cliente_id, id])
+}
+
+model AuditLog {
+  id               String   @id @default(cuid())
+  ordem            Int      @default(autoincrement())
+  cliente_id       String
+  usuario_id       String?
+  acao             String
+  entidade         String
+  entidade_id      String?
+  dados_anteriores Json?
+  dados_novos      Json?
+  createdAt        DateTime @default(now())
+  usuario          Usuario? @relation(fields: [cliente_id, usuario_id], references: [cliente_id, id])
+}
+
+model Recibo {
+  cliente_id String
+  tipo       String
+  operacao   String
+  marca      String
+  resposta   Json
+
+  @@id([cliente_id, tipo, operacao])
+}
+
+model Contador {
+  cliente_id String
+  nome       String
+  valor      Int
+
+  @@id([cliente_id, nome])
+}
+
+model Cadastro {
+  id         String @id
+  cliente_id String
+  alvo       String
+  nome       String
+  dados      Json   @default("{}")
+}

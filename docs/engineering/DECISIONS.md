@@ -17612,6 +17612,20 @@ Sem migração.
 - **Prova:** `makStudioSaidaNoAr.test.mjs`, `makStudioDestinos.test.mjs`, `makStudioDestinosD813.test.jsx`, `assistenteConstrutorStudio.test.mjs`.
 - **Tamanho do app:** o JavaScript total foi a 2881 KB, somando as decisões 779 a 813, e o limite subiu de 2840 para 2960 de propósito. O que se baixa antes da primeira tela e o CSS continuam nos limites de antes: tudo do Studio só é baixado por quem o abre.
 
+## D-PROD-873 — O MAK Studio roda sem o MAIKE, e um teste cobra isso
+
+**Data:** 2026-12-24 · **Tipo:** teste; nada muda no servidor, nas telas nem no banco · **Base:** D-PROD-734, 740 e 741
+
+- **Contexto:** Maike quer poder ter o Studio separado no futuro. A fronteira (D-PROD-734) garante que o código dele não importa o MAIKE, mas não que ele funciona sem o MAIKE.
+- **A prova:** `studioSeparado.test.mjs` monta uma pasta vazia só com `compartilhado/` e `backend/src/plataforma/`, sem a porta nem o catálogo do MAIKE, e um banco só com as tabelas do Studio, criadas pelas migrações de verdade. Um sistema de mentira, com outra porta, conta a Saída de madeira do começo ao fim: criar, publicar, lançar com e sem internet, automação, relatório e quem não vê valores.
+- **O que ela pega e a fronteira não:** tabela do Studio ligada a tabela de outro módulo, migração que mistura os dois, contrato da porta que passou a pedir algo que só o MAIKE tem.
+- **O schema e as migrações não são copiados à mão:** saem do projeto a cada rodada. Tabela nova do Studio entra na lista `TABELAS_DO_STUDIO`.
+- **A medida do que falta:** `studioSeparado/doStudio.mjs` é o que o sistema de mentira teve de reescrever e que não é dele. Pedaço que sair de `porta/` para `plataforma/` sai também dali.
+- **O que ainda prende o Studio ao MAIKE** está no relatório, com o tamanho de cada parte. As telas são a maior: não rodam separadas hoje.
+- **Alternativa recusada:** simular a separação com o servidor inteiro ligado. Um import esquecido passaria sem ninguém ver.
+- **Reversão:** apagar o teste e a pasta dele.
+- **Prova:** `studioSeparado.test.mjs`, no `test:backend` da CI. Relatório: `MAIKE-STUDIO-SEPARADO-D873-REPORT.md`.
+
 ## D-PROD-872 — O MAK Studio num caminho só: escolher, mudar no formulário e usar
 
 **Data:** 2026-12-24 · **Tipo:** tela, e o nome dos botões no que a conversa diz; sem mudança de banco · **Base:** D-PROD-743, 737, 738, 811, 814 e 819 · **Aprovação:** Maike, sobre as duas imagens
