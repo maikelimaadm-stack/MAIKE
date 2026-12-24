@@ -357,6 +357,123 @@ describe('lançamentos prontos (D-PROD-835)', () => {
   });
 });
 
+describe('comentários e visões guardadas (D-PROD-839)', () => {
+  const comentar = async (m, r, texto) => certo(await chamar('POST', `/studio/registros/${r.id}/comentarios`, x.token, { operation_id: recibo(), modulo_id: m.id, empresa_id: x.e1.id, ambiente: 'real', texto }), 201);
+  const visoes = async (m) => certo(await chamar('GET', `/studio/visoes?${new URLSearchParams({ modulo_id: m.id, empresa_id: x.e1.id, ambiente: 'real' })}`, x.token)).visoes;
+  const guardar = async (m, nome, dados) => certo(await chamar('POST', '/studio/visoes', x.token, { operation_id: recibo(), modulo_id: m.id, empresa_id: x.e1.id, ambiente: 'real', nome, dados }), 201);
+
+  test('o comentário: a IA lê os que há; o novo passa pelo cartão, grava uma vez e não mexe no lançamento', async () => {
+    const m = await modulo();
+    const r = await lancar(m, { c_especie: 'o_teca', c_volume: '10', c_preco: '100' });
+    await comentar(m, r, 'Falta a nota do frete.');
+    const { volta } = await passo('consultar_controle', { controle: m.id, registro: r.id });
+    assert.deepEqual(volta.comentarios.map((c) => c.texto), ['Falta a nota do frete.']);
+    assert.match(volta.comentarios[0].em, /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/);
+
+    const antes = await registros();
+    const { acao, volta: v } = await passo('comentar_registro', { controle: 'madeira', registro: r.id, texto: 'A nota chegou.' });
+    assert.ok(acao, JSON.stringify(v));
+    const l = linhas(acao);
+    assert.deepEqual([acao.titulo, l.Controle, l.Comentário, l.Avisa], ['Comentar no lançamento', 'Saída de madeira', 'A nota chegou.', undefined]);
+    assert.match(l.Lançamento, /^nº 1 · .*Teca/);
+    assert.equal(await prisma().registroStudioComentario.count(), 1, 'preparar não grava');
+    const feito = await confirmar(acao.vale);
+    assert.deepEqual([feito.lancado, feito.no_studio], [true, { tipo: 'comentario', id: r.id, modulo: m.id }], JSON.stringify(feito));
+    assert.equal((await confirmar(acao.vale)).lancado, true);
+    assert.equal(await prisma().registroStudioComentario.count(), 2, 'o segundo toque não escreve de novo');
+    assert.deepEqual(await registros(), antes);
+  });
+
+  test('marcar pelo nome: só quem usa o controle; quem não serve volta com os nomes', async () => {
+    const m = await modulo();
+    const r = await lancar(m, { c_especie: 'o_teca', c_volume: '10', c_preco: '100' });
+    const { pessoas } = certo(await chamar('GET', `/studio/pessoas?${new URLSearchParams({ modulo_id: m.id, empresa_id: x.e1.id, ambiente: 'real' })}`, x.token));
+    const pede = (marcar) => passo('comentar_registro', { controle: m.id, registro: r.id, texto: 'Confere?', marcar });
+    assert.match((await pede(['Fulano de Tal'])).volta.erro, pessoas.length ? /não usa este controle nesta fazenda; dá para marcar/ : /ninguém mais usa este controle/);
+    if (!pessoas.length) return;
+    const { acao } = await pede([pessoas[0].nome]);
+    assert.equal(linhas(acao).Avisa, pessoas[0].nome);
+    assert.equal((await confirmar(acao.vale)).lancado, true);
+    assert.deepEqual((await prisma().registroStudioComentario.findFirst()).marcados, [pessoas[0].id]);
+  });
+
+  test('guardar a visão pelo que ela disse, e abri-la depois pelo nome traz os mesmos lançamentos', async () => {
+    const m = await modulo();
+    await lancar(m, { c_data: '2026-12-01', c_especie: 'o_teca', c_volume: '10', c_preco: '100' });
+    await lancar(m, { c_data: '2026-12-02', c_especie: 'o_teca', c_volume: '30', c_preco: '100' });
+    await lancar(m, { c_data: '2026-12-03', c_especie: 'o_pinus', c_volume: '12', c_preco: '100' });
+    const { acao, volta } = await passo('guardar_visao', { controle: 'madeira', nome: 'Teca até 20', filtros: [{ campo: 'Espécie', op: 'igual', valor: 'teca' }, { campo: 'Volume', op: 'maior_igual', valor: '5' }, { campo: 'Volume', op: 'menor_igual', valor: '20' }], ordem: { campo: 'Data', direcao: 'asc' } });
+    assert.ok(acao, JSON.stringify(volta));
+    assert.deepEqual(acao.linhas, [
+      { rotulo: 'Controle', valor: 'Saída de madeira' }, { rotulo: 'Visão', valor: 'Teca até 20' }, { rotulo: 'Para quem', valor: 'Só você' }, { rotulo: 'Espécie', valor: 'Teca' },
+      { rotulo: 'Volume', valor: 'a partir de 5 m³' }, { rotulo: 'Volume', valor: 'até 20 m³' }, { rotulo: 'Em ordem de', valor: 'Data, do menor para o maior' },
+    ]);
+    const feito = await confirmar(acao.vale);
+    assert.deepEqual([feito.lancado, feito.no_studio?.tipo, feito.no_studio?.modulo], [true, 'visao', m.id], JSON.stringify(feito));
+    const [v] = await visoes(m);
+    assert.deepEqual(v.dados.filtros, [{ campo: 'c_especie', op: '', v1: '', v2: '', valores: ['o_teca'] }, { campo: 'c_volume', op: 'entre', v1: '5', v2: '20', valores: null }]);
+    assert.deepEqual([v.nome, v.de_todos, v.fora], ['Teca até 20', false, 0]);
+
+    assert.deepEqual((await passo('consultar_controle', { controle: 'madeira' })).volta.visoes_guardadas, ['Teca até 20']);
+    const aberta = (await passo('consultar_controle', { controle: 'madeira', visao: 'teca até 20' })).volta;
+    assert.deepEqual([aberta.quantidade, aberta.lancamentos.map((l) => l.valores.Volume), aberta.sem_igual], [1, ['10 m³'], undefined], JSON.stringify(aberta));
+    // O que ela pede agora vale por cima do mesmo campo da visão.
+    assert.equal((await passo('consultar_controle', { controle: 'madeira', visao: 'Teca até 20', filtros: [{ campo: 'Volume', op: 'maior_igual', valor: 5 }] })).volta.quantidade, 2);
+    assert.match((await passo('consultar_controle', { controle: 'madeira', visao: 'Grandes' })).volta.erro, /não há a visão guardada "Grandes"; há: Teca até 20/);
+    assert.match(JSON.stringify((await passo('guardar_visao', { controle: 'madeira', nome: 'teca ATÉ 20', busca: 'x' })).volta), /já há uma visão com este nome/);
+  });
+
+  test('o filtro da tela que a consulta não tem é dito, e o resto da visão vale', async () => {
+    const m = await modulo();
+    await lancar(m, { c_data: '2026-12-01', c_especie: 'o_teca', c_volume: '10', c_preco: '100' });
+    await lancar(m, { c_data: '2026-12-02', c_especie: 'o_teca', c_volume: '30', c_preco: '100' });
+    const f = (campo, op, v1, valores = null) => ({ campo, op, v1, v2: '', valores });
+    await guardar(m, 'Da tela', { filtros: [f('c_volume', 'mai', '10'), f('c_data', 'mai', '2026-12-01'), f('c_especie', 'cont', 'te'), f('_situacao', '', '', ['aberto', 'no_aparelho'])] });
+    const { volta } = await passo('consultar_controle', { controle: m.id, visao: 'Da tela' });
+    assert.equal(volta.quantidade, 1, JSON.stringify(volta));
+    assert.deepEqual(volta.sem_igual, ['Volume igual a 10 entrou, e na visão não entra', 'Espécie contém "te"']);
+  });
+
+  test('o que não cabe numa visão volta com o motivo, sem cartão; e nada disso se monta à mão', async () => {
+    const m = await modulo();
+    const erra = async (e) => { const r = await passo('guardar_visao', { controle: m.id, nome: 'V', ...e }); assert.equal(r.acao, undefined); return r.volta.erro; };
+    assert.match(await erra({}), /diga o que a visão mostra/);
+    assert.match(await erra({ filtros: [{ campo: 'Volume', op: 'igual', valor: 1 }, { campo: 'Volume', op: 'igual', valor: 2 }] }), /cabe um filtro por campo/);
+    assert.match(await erra({ colunas: ['Placa'] }), /não existe o campo "Placa"/);
+    for (const [operacao, ferramenta] of [['studio.comentario.criar', /comentar_registro/], ['studio.visao.criar', /guardar_visao/], ['studio.registro.passar', /preparar_registro/]]) {
+      assert.match((await passo('preparar_lancamento', { operacao, corpo: { modulo_id: m.id }, resumo: 'x' })).volta.erro, ferramenta);
+    }
+  });
+});
+
+describe('documento num campo, pela conversa (D-PROD-839)', () => {
+  const PDF = Buffer.from('%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n%%EOF\n');
+
+  test('"um campo para o PDF do contrato" vira Documento; o que já está lá aparece pelo nome, e pôr o arquivo é na tela', async () => {
+    const { acao, volta } = await passo('propor_construcao', { tipo: 'modulo', resumo: 'Contratos', alteracoes: [{ op: 'definir_nome', nome: 'Contratos' }, { op: 'adicionar_campo', campo: { tipo: 'texto_curto', rotulo: 'Quem', obrigatorio: true } }, { op: 'adicionar_campo', campo: { tipo: 'pdf', rotulo: 'Contrato assinado', limite: 2 } }] });
+    assert.ok(acao, JSON.stringify(volta));
+    assert.match(JSON.stringify(acao.linhas), /Contrato assinado.*[Dd]ocumento/);
+    assert.equal((await confirmar(acao.vale)).lancado, true);
+    const d = await prisma().definicao.findFirst({ where: { cliente_id: x.c, nome: 'Contratos' } });
+    const [quem, contrato] = d.rascunho.campos;
+    assert.deepEqual([contrato.tipo, contrato.limite], ['documento', 2]);
+
+    const m = await modulo({ formato: 1, tipo: 'modulo', nome: 'Arrendamentos', titulo: [quem.id], campos: [quem, contrato] });
+    const arquivo_id = randomUUID();
+    const r = certo(await chamar('POST', '/studio/registros', x.token, {
+      operation_id: recibo(), acao: 'criar', modulo_id: m.id, versao_definicao: 1, empresa_id: x.e1.id, ambiente: 'real', registro_id: randomUUID(),
+      valores: { [quem.id]: 'Ana', [contrato.id]: [{ arquivo_id, nome: 'arrendamento 2027.pdf', mime: 'application/pdf', tamanho: PDF.length }] }, arquivos: [{ arquivo_id, mime: 'application/pdf', conteudo: PDF.toString('base64') }],
+    }), 201).registro;
+    const lista = (await passo('consultar_controle', { controle: 'Arrendamentos' })).volta;
+    assert.equal(lista.campos.find((c) => c.nome === 'Contrato assinado').so_na_tela, true);
+    assert.equal(lista.lancamentos[0].valores['Contrato assinado'], 'arrendamento 2027.pdf');
+    assert.match((await passo('preparar_registro', { controle: 'Arrendamentos', acao: 'alterar', registro: r.id, valores: { 'Contrato assinado': 'outro.pdf' }, resumo: 'x' })).volta.erro, /documento se põe na tela/);
+    const muda = await passo('preparar_registro', { controle: 'Arrendamentos', acao: 'alterar', registro: r.id, valores: { Quem: 'Bia' }, resumo: 'x' });
+    assert.equal((await confirmar(muda.acao.vale)).lancado, true);
+    assert.equal((await registros())[0].valores[contrato.id].length, 1, 'mudar outro campo não perde o documento');
+  });
+});
+
 describe('campos criados nos cadastros', () => {
   const NO_PRODUTO = {
     formato: 1, tipo: 'extensao', alvo: 'produto', nome: 'Campos de Produtos', campos: [

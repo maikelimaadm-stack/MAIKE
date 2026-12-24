@@ -1079,7 +1079,7 @@ function CartaoLancamento({ cartao, aoConfirmar, aoCancelar, aoAbrir }) {
             data-testid="assistente-abrir-no-studio"
             onClick={() => aoAbrir(noStudio)}
             className="ds-botao ds-botao--secundario mt-2 flex w-full items-center justify-center gap-1.5 rounded-full border border-[color:var(--ds-borda)] px-3 py-2 text-sm font-semibold text-[color:var(--ds-texto)]">
-            {noStudio.tipo === 'registro' ? t("settings.verOsLancamentos", "Ver os lançamentos") : t("settings.abrirNoMakStudio", "Abrir no MAK Studio")}
+            {noStudio.modulo ? t("settings.verOsLancamentos", "Ver os lançamentos") : t("settings.abrirNoMakStudio", "Abrir no MAK Studio")}
           </button>
         ) : null}
         </>

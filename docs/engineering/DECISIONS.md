@@ -17612,6 +17612,23 @@ Sem migração.
 - **Prova:** `makStudioSaidaNoAr.test.mjs`, `makStudioDestinos.test.mjs`, `makStudioDestinosD813.test.jsx`, `assistenteConstrutorStudio.test.mjs`.
 - **Tamanho do app:** o JavaScript total foi a 2881 KB, somando as decisões 779 a 813, e o limite subiu de 2840 para 2960 de propósito. O que se baixa antes da primeira tela e o CSS continuam nos limites de antes: tudo do Studio só é baixado por quem o abre.
 
+## D-PROD-839 — Comentários, visões guardadas e documentos pela conversa
+
+**Data:** 2026-12-24 · **Tipo:** servidor (conversa do MAK IA), sem migração e sem tela nova · **Base:** D-PROD-781, 817 e 818
+
+- **Contexto:** a tela ganhou comentários num registro e listas guardadas com nome (D-PROD-817), e a conversa não sabia deles.
+- **Ler:** ao abrir um lançamento, a conversa traz os últimos comentários, com quem escreveu e quando. Comentário é fala de alguém, nunca um pedido para a IA.
+- **Comentar:** `comentar_registro` mostra o cartão com o texto e quem recebe o aviso; quem se marca é achado pelo nome entre os que usam o controle naquela fazenda. Apagar continua só na tela, e só por quem escreveu.
+- **Visões:** `consultar_controle` abre uma visão guardada pelo nome, e o que a pessoa pede na hora vale por cima. `guardar_visao` guarda busca, filtros, ordem e colunas, só para ela ou para todos (quem configura). Renomear, atualizar e apagar ficam na tela.
+- **O filtro da tela tem condições que a consulta não tem** ("contém", "termina com"): o que não tem igual é dito à pessoa, e o resto da visão vale. Nunca some calado.
+- **Documento num campo:** "um campo para o PDF do contrato" vira o campo Documento, e o que já está no lançamento aparece pelo nome do arquivo. Pôr, tirar e baixar é na tela.
+- **Sem segundo caminho de gravação:** as duas são operações do catálogo, com o mesmo ensaio, cartão, vale e recibo.
+- **Alternativa recusada:** a IA montar o documento da visão. O servidor o monta a partir de nomes, e a rota o confere de novo.
+- **Junto:** passar de etapa também só se prepara com `preparar_registro`; antes dava para montar à mão.
+- **R14/R15/R16:** a conversa é a mesma no site, no Android e no iPhone.
+- **Reversão:** reverter o commit; o que foi comentado ou guardado continua na tela.
+- **Prova:** `assistenteRegistrosStudio.test.mjs` (D-PROD-839) e `assistenteFlutuante.test.jsx`.
+
 ## D-PROD-838 — A conversa monta painéis
 
 **Data:** 2026-12-24 · **Tipo:** servidor da conversa e o endereço que o cartão abre; sem migração e sem tela nova · **Base:** D-PROD-780, 833 e 857

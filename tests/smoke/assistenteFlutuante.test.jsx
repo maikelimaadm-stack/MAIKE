@@ -91,9 +91,12 @@ describe('AssistenteFlutuante — o que foi criado no MAK Studio (D-PROD-781)', 
     expect(navegar.mock.calls[0][0].toLowerCase()).toContain('makstudio?');
     expect(navegar.mock.calls[0][0]).toContain(endereco);
   });
-  it.each([[{}, 'm=m1'], [{ teste: true }, 'm=m1&teste=1']])('lançamento num controle criado %o: "Lançado nº", e o botão leva à lista dele', async (extra, endereco) => {
+  it.each([
+    ['Lançado', {}, 'm=m1'], ['Lançado', { teste: true }, 'm=m1&teste=1'],
+    ['Salvo no MAK Studio', { tipo: 'comentario' }, 'm=m1'], ['Salvo no MAK Studio', { tipo: 'visao', teste: true }, 'm=m1&teste=1'],
+  ])('num controle criado, "%s" %o, e o botão leva à lista dele', async (diz, extra, endereco) => {
     const { cliente, navegar } = await criar({ tipo: 'registro', id: 'r1', modulo: 'm1', ...extra });
-    expect(screen.getByTestId('assistente-lancamento-ok').textContent).toContain('Lançado');
+    expect(screen.getByTestId('assistente-lancamento-ok').textContent).toContain(diz);
     expect(cliente.getQueryCache().find({ queryKey: ['mak-studio'], exact: false }).state.isInvalidated).toBe(true);
     const botao = screen.getByTestId('assistente-abrir-no-studio');
     expect(botao.textContent).toBe('Ver os lançamentos');
