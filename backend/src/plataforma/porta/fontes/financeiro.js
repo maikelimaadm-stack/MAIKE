@@ -1,4 +1,6 @@
 /** Fontes do Financeiro. Permissão: ver os Lançamentos financeiros. Sem banco, conciliação, DRE nem plano de contas. */
+import { lerRateios } from '../rateiosFinanceiros.js';
+
 const VER = /** @type {Array<[string, string]>} */ ([['LANCAMENTOS_FINANCEIROS', 'visualizar']]);
 const DIRECOES = Object.freeze(['PAGAR', 'RECEBER']);
 
@@ -42,6 +44,47 @@ export const FONTES_FINANCEIRO = [
       { id: 'lancamento', nome: 'Número do lançamento', tipo: 'texto', caminho: 'titulo.operacao.numero' },
       { id: 'moeda', nome: 'Moeda', tipo: 'texto', caminho: 'titulo.moeda' },
       { id: 'valor', nome: 'Valor', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', unidade_de: 'moeda', caminho: 'valor' },
+    ],
+  },
+  {
+    id: 'financeiro.itens', modulo: 'financeiro', nome: 'Itens comprados e vendidos', versao: 1, natureza: 'fato', data: 'emissao',
+    descricao: 'Cada produto ou serviço dos lançamentos confirmados, com quantidade, preço e valor já com desconto e acréscimo. Pela data de emissão.',
+    modelo: 'OperacaoFinanceiraItem', abre: { tipo: 'OperacaoFinanceira', id: 'operacao_id', numero: 'operacao.numero' }, exige: VER,
+    filtro_base: { operacao: { is: { status: 'CONFIRMADO', excluido_em: null, retificado_em: null } } },
+    campos: [
+      { id: 'emissao', nome: 'Emissão', tipo: 'data', caminho: 'operacao.data_emissao' },
+      { id: 'direcao', nome: 'Compra ou venda', tipo: 'opcao', opcoes: DIRECOES, caminho: 'operacao.direcao' },
+      { id: 'produto_id', nome: 'Produto (código interno)', tipo: 'texto', cadastro: 'produto', caminho: 'produto_id' },
+      { id: 'item', nome: 'Produto ou serviço', tipo: 'texto', caminho: 'produto_nome', senao: 'descricao' },
+      { id: 'parceiro', nome: 'Parceiro', tipo: 'texto', caminho: 'operacao.parceiro_nome' },
+      { id: 'lancamento', nome: 'Número do lançamento', tipo: 'texto', caminho: 'operacao.numero' },
+      { id: 'documento', nome: 'Documento', tipo: 'texto', caminho: 'operacao.documento_referencia' },
+      { id: 'local', nome: 'Depósito', tipo: 'texto', caminho: 'local_estoque_nome' },
+      { id: 'quantidade', nome: 'Quantidade', tipo: 'decimal', casas: 4, unidade_de: 'unidade', caminho: 'quantidade' },
+      { id: 'unidade', nome: 'Unidade', tipo: 'texto', caminho: 'unidade' },
+      { id: 'moeda', nome: 'Moeda', tipo: 'texto', caminho: 'operacao.moeda' },
+      { id: 'valor_unitario', nome: 'Preço unitário', tipo: 'decimal', casas: 6, grandeza: 'dinheiro', unidade_de: 'moeda', caminho: 'valor_unitario' },
+      { id: 'valor', nome: 'Valor', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', unidade_de: 'moeda', caminho: 'valor_liquido' },
+    ],
+  },
+  {
+    id: 'financeiro.por_natureza', modulo: 'financeiro', nome: 'Gastos e receitas por natureza', versao: 1, natureza: 'fato', data: 'emissao',
+    descricao: 'Os lançamentos confirmados, divididos por natureza, centro de custo e centro de resultado. Pela data de emissão, pago ou não.',
+    ler: lerRateios, por_registro: true, registro: 'OperacaoFinanceira', chave: ['parte_id'], exige: VER,
+    campos: [
+      { id: 'emissao', nome: 'Emissão', tipo: 'data' },
+      { id: 'direcao', nome: 'Pagar ou receber', tipo: 'opcao', opcoes: DIRECOES },
+      { id: 'natureza', nome: 'Natureza', tipo: 'texto' },
+      { id: 'grupo', nome: 'Grupo da natureza', tipo: 'texto' },
+      { id: 'centro_custo', nome: 'Centro de custo', tipo: 'texto' },
+      { id: 'centro_resultado', nome: 'Centro de resultado', tipo: 'texto' },
+      { id: 'parceiro', nome: 'Parceiro', tipo: 'texto' },
+      { id: 'item', nome: 'Produto ou serviço (quando dividido por item)', tipo: 'texto' },
+      { id: 'lancamento', nome: 'Número do lançamento', tipo: 'texto' },
+      { id: 'descricao', nome: 'Descrição', tipo: 'texto' },
+      { id: 'moeda', nome: 'Moeda', tipo: 'texto' },
+      { id: 'valor', nome: 'Valor', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', unidade_de: 'moeda' },
+      { id: 'parte_id', nome: 'Parte (código interno)', tipo: 'texto', interno: true },
     ],
   },
 ];

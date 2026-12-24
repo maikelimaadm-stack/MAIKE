@@ -102,7 +102,7 @@ describe('os prontos e a lista', () => {
   it('todos abrem com o que o servidor diz que existe; sem ver o financeiro, os dele somem', () => {
     expect(prontosQueServem(existe).length).toBe(PRONTOS.length);
     const sem = { ...existe, fontes: Object.fromEntries(Object.entries(existe.fontes).filter(([id]) => !id.startsWith('financeiro'))) };
-    expect(prontosQueServem(sem).map((p) => p.id)).toEqual(PRONTOS.map((p) => p.id).filter((id) => !['contas-da-semana', 'gastos-por-fornecedor'].includes(id)));
+    expect(prontosQueServem(sem).map((p) => p.id)).toEqual(PRONTOS.map((p) => p.id).filter((id) => !['contas-da-semana', 'gastos-por-fornecedor', 'gastos-por-natureza', 'centro-de-custo-por-mes'].includes(id)));
   });
   it('uma linha por relatório, com quem abre', () => {
     const c = { nome: 'x', abre: true };

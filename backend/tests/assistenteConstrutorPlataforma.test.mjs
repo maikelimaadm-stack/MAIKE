@@ -237,7 +237,7 @@ describe('automação com condição', () => {
     const [acao] = (await perguntar('me avise todo dia às 7 das contas acima de 100 reais que vencem em 3 dias')).acoes ?? [];
     const v = ia.voltou(0);
     assert.ok(ia.tamanho(0) < MAX_RESULTADO_CHARS_PADRAO, String(ia.tamanho(0)));
-    assert.ok(v.fatos.some((f) => f.id === 'estoque.saida_confirmada') && v.alteracoes.some((a) => a.op === 'no_horario') && v.pessoas.length >= 1);
+    assert.ok(v.fatos.some((f) => String(f.id ?? f).startsWith('estoque.saida_confirmada')) && v.alteracoes.some((a) => a.op === 'no_horario') && v.pessoas.length >= 1 && v.exemplo);
     assert.ok(ia.voltou(1).campos_de[0].campos.some((c) => c.id === 'saldo'));
     assert.equal(ia.voltou(2).proposto, true, JSON.stringify(ia.voltou(2)));
     const l = linhas(acao);

@@ -332,5 +332,13 @@
   "verde": "Green",
   "vermelho": "Red",
   "vezes": "× times",
-  "voltarNota": "The draft becomes the one from version {{numero}}. What everyone opens doesn't change until you publish."
+  "voltarNota": "The draft becomes the one from version {{numero}}. What everyone opens doesn't change until you publish.",
+  "prontoNatureza": "Spending by category",
+  "prontoNaturezaNota": "Where the money went last month, paid or not.",
+  "prontoCentroDeCusto": "Cost center by month",
+  "prontoCentroDeCustoNota": "Spending of each cost center this year, one column per month.",
+  "prontoInsumos": "Inputs by pasture",
+  "prontoInsumosNota": "How much of each product the activities used this year, with a subtotal per pasture.",
+  "prontoPecas": "Parts by machine",
+  "prontoPecasNota": "What each machine spent on parts this year, with a subtotal."
 }

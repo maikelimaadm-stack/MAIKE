@@ -180,6 +180,23 @@ export const FONTES_CADASTROS = [
     ],
   },
   {
+    id: 'patrimonio.pecas', modulo: 'patrimonio', nome: 'Peças usadas nas manutenções', versao: 1, natureza: 'fato', data: 'data',
+    descricao: 'Cada peça ou produto que saiu do estoque numa manutenção, com a máquina, a quantidade e o custo. Excluída não entra.',
+    modelo: 'ManutencaoBemItem', exige: DE_PATRIMONIO, filtro_base: { excluido_em: null, manutencao: { is: { excluido_em: null } } },
+    campos: [
+      { id: 'data', nome: 'Data', tipo: 'data', caminho: 'manutencao.data' },
+      { id: 'bem', nome: 'Máquina ou bem', tipo: 'texto', caminho: 'manutencao.bem.nome' },
+      { id: 'natureza', nome: 'Natureza do bem', tipo: 'opcao', opcoes: NATUREZAS_DE_BEM, caminho: 'manutencao.bem.natureza' },
+      { id: 'tipo', nome: 'Tipo da manutenção', tipo: 'opcao', opcoes: ['PREVENTIVA', 'CORRETIVA'], caminho: 'manutencao.tipo' },
+      { id: 'produto_id', nome: 'Produto (código interno)', tipo: 'texto', cadastro: 'produto', caminho: 'produto_id' },
+      { id: 'produto', nome: 'Peça ou produto', tipo: 'texto', caminho: 'produto.nome_produto' },
+      { id: 'local', nome: 'Depósito', tipo: 'texto', caminho: 'local.nome' },
+      { id: 'quantidade', nome: 'Quantidade', tipo: 'decimal', casas: 4, unidade_de: 'unidade', caminho: 'movimento.quantidade' },
+      { id: 'unidade', nome: 'Unidade', tipo: 'texto', caminho: 'movimento.unidade_medida' },
+      { id: 'custo', nome: 'Custo', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', caminho: 'movimento.valor_total', exige: VER_CUSTO },
+    ],
+  },
+  {
     id: 'patrimonio.preventivas', modulo: 'patrimonio', nome: 'Manutenções preventivas programadas', versao: 1, natureza: 'retrato',
     descricao: 'Os planos de preventiva ativos, com a leitura de agora do medidor e quanto falta para vencer (por medidor ou por dias).',
     exige: DE_PATRIMONIO, chave: ['plano_id'],

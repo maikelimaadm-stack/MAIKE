@@ -65,6 +65,8 @@ const OPCOES = Object.freeze({
   NADA: () => t('automation.nada', 'Nada'), LIMPAR: () => t('automation.limpar', 'Limpar'), CONSERTAR: () => t('automation.consertar', 'Consertar'),
   MAIS_ANIMAIS: () => t('automation.maisAnimais', 'Mais animais'), PASTO_FRACO: () => t('automation.pastoFraco', 'Pasto fraco'), PERDA: () => t('automation.perda', 'Perda'), AGUA_LONGE: () => t('automation.aguaLonge', 'Água longe'),
   PASTO_BOM: () => t('automation.pastoBom', 'Pasto bom'), COCHO_RUIM: () => t('automation.cochoRuim', 'Cocho ruim'), GADO_SAIU: () => t('automation.gadoSaiu', 'O gado saiu'),
+  HORA: () => t('automation.hora', 'Hora'), DIARIA: () => t('automation.diaria', 'Diária'), CONCLUIDO: () => t('automation.concluido', 'Concluído'), CANCELADO: () => t('automation.cancelado', 'Cancelado'),
+  RAPADO: () => t('automation.rapado', 'Rapado'), DESCANSO: () => t('automation.emDescanso', 'Em descanso'), PRONTO: () => t('automation.prontoParaEntrar', 'Pronto'), PASSOU: () => t('automation.passouDoPonto', 'Passou do ponto'),
   EM_DIA: () => t('automation.emDia', 'Em dia'), PROXIMO: () => t('automation.proximo', 'Perto de vencer'), VENCIDO: () => t('automation.vencido', 'Vencido'),
 });
 /** Só para mostrar: o que se guarda e se compara é o valor gravado. A opção que a pessoa escreveu fica como ela escreveu. @param {unknown} v @param {{ opcoes_da_pessoa?: boolean }|null} [campo] @returns {string} */
