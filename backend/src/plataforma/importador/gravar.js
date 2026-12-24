@@ -113,7 +113,9 @@ export const criarGravacao = (porta, importador) => {
           }
         }
         const achadas = l.alvo ? [] : repeticoes(juntas.flatMap((x) => d.chaves(x.corpo)), new Map(), existentes).filter((a) => a.forca === 'igual' || !r.vez.correspondencia.gravar_parecidas);
-        if (achadas.length) {
+        // Com recibo próprio no cadastro, o servidor pode ter caído antes de marcar: repetir devolve a mesma entrada.
+        const eNossa = achadas.length && d.junta ? (await base.gravados(pessoa, empresaId, d, [l.recibo])).length > 0 : false;
+        if (achadas.length && !eNossa) {
           await marcar({ situacao: 'DUPLICADA', motivos: achadas.map(semForca).filter((m, n, todos) => todos.findIndex((x) => x.mensagem === m.mensagem) === n) });
           feitas.repetidas += juntas.length;
           continue;

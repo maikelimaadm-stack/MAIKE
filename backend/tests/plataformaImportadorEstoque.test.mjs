@@ -119,10 +119,9 @@ Total;;1.230,5;;;;;;`;
     const { id, digest } = await ateSimular(`Produto;Depósito;Quantidade;Unidade;Custo unitário;Lote;Data
 SAL ${x.q};GALPAO ${x.q};10;KG;1;;
 SAL ${x.q};NAO EXISTE;5;KG;1;;
-OLEO ${x.q};SALA ${x.q};3;L;7;;
-OLEO ${x.q};SALA ${x.q};3;L;7;;
+OLEO ${x.q};SALA ${x.q};3;litros;7;;
 VACINA ${x.q};SALA ${x.q};3;KG;7;;`, destino);
-    assert.deepEqual(await resumo(id), [[2, 'ERRO', 'GRUPO_COM_ERRO'], [3, 'ERRO', 'NAO_CADASTRADO'], [4, 'PRONTA', null], [5, 'DUPLICADA', 'REPETIDA_NO_ARQUIVO'], [6, 'ERRO', 'NAO_ACEITO']]);
+    assert.deepEqual(await resumo(id), [[2, 'ERRO', 'GRUPO_COM_ERRO'], [3, 'ERRO', 'NAO_CADASTRADO'], [4, 'PRONTA', null], [5, 'ERRO', 'NAO_ACEITO']]);
     assert.equal((await linhas(id))[0].motivos[0].mensagem, 'a linha 3, do mesmo produto, tem erro, e elas entram juntas');
     const g = await ok(gravar(id, digest));
     assert.deepEqual([g.gravadas, g.terminou], [1, true]);
@@ -139,9 +138,46 @@ VACINA ${x.q};SALA ${x.q};3;KG;7;;`, destino);
     const doOleo = await prisma().importacaoLinha.findMany({ where: { importacao_id: id, situacao: 'GRAVADA' } });
     await prisma().importacaoLinha.updateMany({ where: { id: { in: doOleo.map((l) => l.id) } }, data: { situacao: 'PRONTA', registro_id: null, gravada_em: null } });
     const dois = await ok(gravar(id, digest));
-    assert.deepEqual([dois.gravadas + dois.repetidas, dois.terminou], [4, true], JSON.stringify(dois));
-    assert.equal((await entradasDe(x.oleo.id)).length, 1);
+    assert.deepEqual([dois.gravadas, dois.repetidas, dois.terminou], [4, 0, true], JSON.stringify(dois));
+    const [entrada, ...mais] = await entradasDe(x.oleo.id);
+    assert.equal(mais.length, 0);
+    assert.equal(new Set((await linhas(id, '&situacao=GRAVADA')).map((l) => l.registro_id)).has(entrada.id), true);
     assert.equal(String((await prisma().produto.findUnique({ where: { id: x.oleo.id } })).estoque_atual), '3');
+  });
+
+  test('caiu antes de marcar e a pessoa cancelou: o que entrou continua contado', async () => {
+    const x = await cenario();
+    const { id, digest } = await ateSimular(`Produto;Depósito;Quantidade;Custo\nOLEO ${x.q};GALPAO ${x.q};1;1\nOLEO ${x.q};SALA ${x.q};2;1\nSAL ${x.q};SALA ${x.q};2;1`, destino);
+    await ok(gravar(id, digest, { limite: 1 }));
+    await prisma().importacaoLinha.updateMany({ where: { importacao_id: id, situacao: 'GRAVADA' }, data: { situacao: 'PRONTA', registro_id: null, gravada_em: null } });
+    const c = await ok(chamar('POST', `${base}/${id}/cancelar`, { empresa_id: s.e1.id }));
+    assert.equal(c.importacao.relatorio.gravadas, 2, JSON.stringify(c.importacao.relatorio));
+  });
+
+  test('dois lotes iguais em quantidade são dois; a linha repetida, a sem produto e a célula vazia embaixo do produto seguram ou avisam', async () => {
+    const x = await cenario();
+    const a = await ateSimular(`Produto;Depósito;Quantidade;Custo;Lote;Validade\nSAL ${x.q};GALPAO ${x.q};10;2;A1;31/01/2030\nSAL ${x.q};GALPAO ${x.q};10;2;B2;30/06/2030`, destino);
+    assert.deepEqual((await resumo(a.id)).map((l) => l[1]), ['PRONTA', 'PRONTA']);
+    const b = await ateSimular(`Produto;Depósito;Quantidade;Custo\nSAL ${x.q};GALPAO ${x.q};10;2\nSAL ${x.q};GALPAO ${x.q};10;2\nOLEO ${x.q};GALPAO ${x.q};10;2\n;SALA ${x.q};20;2\nVACINO ${x.q};SALA ${x.q};1;1\nMILHO ${x.q};SALA ${x.q};1;1`, destino);
+    assert.deepEqual(await resumo(b.id), [[2, 'ERRO', 'GRUPO_COM_ERRO'], [3, 'DUPLICADA', 'REPETIDA_NO_ARQUIVO'], [4, 'ERRO', 'GRUPO_COM_ERRO'], [5, 'ERRO', 'VAZIO'], [6, 'ERRO', 'NAO_CADASTRADO'], [7, 'ERRO', 'NAO_CADASTRADO']]);
+    const c = await ateSimular(`Produto;Depósito;Quantidade;Custo\nSAL ${x.q};GALPAO ${x.q};10;2\nSLA ${x.q};SALA ${x.q};1;1`, destino);
+    assert.ok(c.importacao.simulacao.avisos.some((t) => /uma linha não diz de qual produto é/.test(t)), JSON.stringify(c.importacao.simulacao.avisos));
+  });
+
+  test('o número da linha não vira produto, e a unidade que não entra é dita na conferência', async () => {
+    const x = await cenario();
+    await prisma().produto.update({ where: { id: x.sal.id }, data: { numero_produto: '1' } });
+    const { sugestao, id } = await ateSimular(`Item;Descrição;Depósito;Qtde;Un;Custo\n1;OLEO ${x.q};GALPAO ${x.q};5;SC;10\n2;SAL ${x.q};GALPAO ${x.q};5;quilos;10`, destino);
+    assert.deepEqual(sugestao.colunas.slice(0, 2).map((c) => c.sugestao.campo), [null, 'produto']);
+    const [oleo, sal] = await linhas(id);
+    assert.deepEqual([oleo.situacao, oleo.motivos[0].mensagem, sal.situacao], ['ERRO', 'Unidade: este produto se conta em L', 'PRONTA'], JSON.stringify([oleo, sal]));
+    // Só o número, sem nome nenhum: não se adivinha.
+    const so = await enviar(`Produto;Depósito;Qtde;Custo\n1;GALPAO ${x.q};5;10\n2;GALPAO ${x.q};5;10`, destino);
+    const c = await ok(corresponder(so.importacao.id, aceitar(so.sugestao, { extra: [{ coluna: 0, campo: 'produto' }] })));
+    assert.ok(c.ok);
+    await ok(simular(so.importacao.id));
+    assert.ok((await linhas(so.importacao.id)).every((l) => l.motivos[0].codigo === 'NAO_CADASTRADO'));
+    await prisma().produto.update({ where: { id: x.sal.id }, data: { numero_produto: randomUUID().slice(0, 12) } });
   });
 
   test('quem não lança entrada de estoque não vê este destino', async () => {

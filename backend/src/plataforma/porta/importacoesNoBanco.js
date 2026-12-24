@@ -158,7 +158,7 @@ export const importacoesNoBanco = Object.freeze({
   /**
    * Cancela. As linhas que não viraram registro são apagadas (podem ter documento de gente); as gravadas ficam no histórico.
    * Antes de apagar, procura no cadastro as que gravaram e não foram marcadas, porque o servidor caiu entre as duas coisas.
-   * @param {any} contexto @param {any} i @param {(tx: any, linhas: Array<{ recibo: string, corpo: any }>) => Promise<string[]>} gravados destas linhas, os recibos das que já são registro @returns {Promise<boolean>} `false`: já terminou, ou está gravando neste instante
+   * @param {any} contexto @param {any} i @param {(tx: any, linhas: Array<{ recibo: string, corpo: any }>) => Promise<Map<string, string>>} gravados destas linhas, o registro de cada recibo que já é um @returns {Promise<boolean>} `false`: já terminou, ou está gravando neste instante
    */
   cancelar: (contexto, i, gravados) => emGravacao(contexto, async ({ tx, anotar }) => {
     const { count } = await tx.importacao.updateMany({
@@ -168,13 +168,14 @@ export const importacoesNoBanco = Object.freeze({
     if (!count) return false;
     const talvez = await tx.importacaoLinha.findMany({ where: { ...daImportacao(i), situacao: { in: ['PRONTA', 'RECUSADA'] } }, select: { recibo: true, corpo: true } });
     const achados = await gravados(tx, talvez);
-    if (achados.length) {
+    if (achados.size) {
       await tx.$executeRaw(Prisma.sql`
-        UPDATE "ImportacaoLinha" SET situacao = 'GRAVADA', registro_id = recibo, gravada_em = now(), motivos = '[]'::jsonb, "updatedAt" = now()
-         WHERE cliente_id = ${i.cliente_id} AND importacao_id = ${i.id} AND recibo IN (${Prisma.join(achados)})`);
+        UPDATE "ImportacaoLinha" l SET situacao = 'GRAVADA', registro_id = f.registro, gravada_em = now(), motivos = '[]'::jsonb, "updatedAt" = now()
+          FROM unnest(${[...achados.keys()]}::text[], ${[...achados.values()]}::text[]) AS f(recibo, registro)
+         WHERE l.cliente_id = ${i.cliente_id} AND l.importacao_id = ${i.id} AND l.recibo = f.recibo`);
     }
     const { count: apagadas } = await tx.importacaoLinha.deleteMany({ where: { ...daImportacao(i), situacao: { not: 'GRAVADA' } } });
-    await anotar({ acao: 'importacao.cancelar', entidade: 'Importacao', id: i.id, depois: { linhas_descartadas: apagadas, ...(achados.length ? { achadas_no_cadastro: achados.length } : {}) } });
+    await anotar({ acao: 'importacao.cancelar', entidade: 'Importacao', id: i.id, depois: { linhas_descartadas: apagadas, ...(achados.size ? { achadas_no_cadastro: achados.size } : {}) } });
     return true;
   }, { demorada: true }),
 

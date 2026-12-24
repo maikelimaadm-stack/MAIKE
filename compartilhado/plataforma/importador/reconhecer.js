@@ -7,7 +7,7 @@ import { chaveDoTexto, cortar, semValor, textoDaCelula } from './celulas.js';
 import { ehEmail, formatoDaColuna, pistaDaData, pistaDoNumero, simOuNao } from './valores.js';
 
 /** @typedef {import('./celulas.js').Celula} Celula @typedef {import('./xlsx.js').LinhaLida} LinhaLida */
-/** @typedef {import('./valores.js').CampoDoDestino & { obrigatorio?: boolean, sinonimos?: readonly string[], conteudo?: string }} Campo `conteudo`: o tipo de coluna que sozinho já lembra este campo */
+/** @typedef {import('./valores.js').CampoDoDestino & { obrigatorio?: boolean, sinonimos?: readonly string[], conteudo?: string, por_extenso?: boolean }} Campo `conteudo`: o tipo de coluna que sozinho já lembra este campo; `por_extenso`: a escolha é pelo nome, e uma coluna de números é outra coisa */
 /** @typedef {{ id: string, nome: string, campos: readonly Campo[], fora?: ReadonlyArray<{ sinonimos: readonly string[], motivo: string }>, nome_da_linha?: readonly string[] }} DestinoVisto */
 
 const LINHAS_DO_CABECALHO = 20;
@@ -109,14 +109,15 @@ export const lerColunas = (linhas, cabecalho, documentos = []) => {
 
 /** Conteúdo que é claramente de outro campo, mesmo com o título certo: "Contato" com telefones não é o responsável. */
 const DE_OUTRO_CAMPO = ['telefone', 'email', 'cpf', 'cnpj'];
+const deTexto = (/** @type {Campo} */ campo) => campo.tipo === 'texto' || campo.por_extenso === true;
 /** Quanto o conteúdo tira da nota do título. @param {Campo} campo @param {ColunaVista} c @returns {number} */
 const desconto = (campo, c) => {
   if (c.tipo === 'vazia' || c.tipo === 'erro') return 0;
   // Sim ou não: sem um dos dois na coluna, "Lote" é o número do lote, e não "controla lote".
   if (campo.tipo === 'booleano') return c.sim_ou_nao ? 0 : 100;
-  if (campo.tipo === 'texto' && DE_OUTRO_CAMPO.includes(c.tipo)) return 60;
+  if (deTexto(campo) && DE_OUTRO_CAMPO.includes(c.tipo)) return 60;
   // Nome feito de um código ("SAL-01") existe, mas a coluna de texto ao lado, se houver, é mais nome do que ela.
-  if (campo.tipo === 'texto' && campo.obrigatorio && c.tipo === 'codigo') return 15;
+  if (deTexto(campo) && campo.obrigatorio && c.tipo === 'codigo') return 15;
   return combina(campo, c) ? 0 : 40;
 };
 /** O tipo da coluna cabe no campo? @param {Campo} campo @param {ColunaVista} c */
@@ -126,7 +127,7 @@ const combina = (campo, c) => {
   if (['inteiro', 'decimal', 'dinheiro'].includes(campo.tipo)) return c.tipo === 'numero' || c.tipo === 'dinheiro';
   if (campo.tipo === 'documento') return !['data', 'email', 'dinheiro', 'texto', 'telefone'].includes(c.tipo);
   if (campo.tipo === 'email') return c.tipo === 'email' || c.tipo === 'texto';
-  if (campo.tipo === 'texto') return !['data', 'numero', 'dinheiro'].includes(c.tipo);
+  if (deTexto(campo)) return !['data', 'numero', 'dinheiro'].includes(c.tipo);
   return true;
 };
 

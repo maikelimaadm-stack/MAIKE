@@ -21,7 +21,7 @@ import { FORMATOS_DE_DATA, FORMATOS_DE_NUMERO, converter, converterPadrao, pista
  *   montar: (valores: Record<string, any>, contexto: any, dePadrao?: ReadonlySet<string>) => { corpo: Record<string, any>, pular?: string, erros?: Array<{ campo?: string|null, codigo?: string, mensagem: string }>, avisos?: string[] },
  *   mudar?: { identifica: readonly string[], todas?: boolean, montar: (valores: Record<string, any>, contexto: any) => { corpo: Record<string, any>, erros?: Array<{ campo?: string|null, codigo?: string, mensagem: string }>, avisos?: string[] },
  *     conferir?: (corpo: Record<string, any>, alvo: string, contexto: any, existentes: Map<string, JaExiste[]>) => { erros?: Array<{ campo?: string|null, codigo?: string, mensagem: string }>, avisos?: string[] } },
- *   chaves: (corpo: Record<string, any>) => ChaveDaLinha[] }} DestinoDaConferencia `mudar`: como a linha muda um cadastro que já existe, só com o que a planilha traz; `todas`: só o conjunto das colunas diz qual é; `conferir`: o que se diz depois de achar qual é
+ *   chaves: (corpo: Record<string, any>, valores?: Record<string, any>) => ChaveDaLinha[] }} DestinoDaConferencia `mudar`: como a linha muda um cadastro que já existe, só com o que a planilha traz; `todas`: só o conjunto das colunas diz qual é; `conferir`: o que se diz depois de achar qual é
  * @typedef {{ colunas: Array<{ coluna: number, campo: string, formato?: string|null }>, padroes?: Record<string, string>, gravar_parecidas?: boolean, atualizar?: boolean }} Correspondencia
  */
 
@@ -108,14 +108,15 @@ export const acertarGrupos = (linhas, junta) => {
   if (!junta) return;
   /** @type {Map<string, LinhaConferida[]>} */
   const grupos = new Map();
-  for (const l of linhas) if (l.grupo && (l.situacao === 'PRONTA' || l.situacao === 'ERRO')) grupos.set(l.grupo, [...(grupos.get(l.grupo) ?? []), l]);
+  const repetida = (/** @type {LinhaConferida} */ l) => l.situacao === 'DUPLICADA' && l.motivos.some((m) => m.codigo === 'REPETIDA_NO_ARQUIVO');
+  for (const l of linhas) if (l.grupo && (l.situacao === 'PRONTA' || l.situacao === 'ERRO' || repetida(l))) grupos.set(l.grupo, [...(grupos.get(l.grupo) ?? []), l]);
   const segurar = (/** @type {LinhaConferida[]} */ quais, /** @type {string} */ mensagem) => { for (const l of quais) { l.situacao = 'ERRO'; l.corpo = null; l.motivos.push({ codigo: 'GRUPO_COM_ERRO', mensagem }); } };
   for (const g of grupos.values()) {
     const prontas = g.filter((l) => l.situacao === 'PRONTA');
     if (!prontas.length) continue;
-    const errada = g.find((l) => l.situacao === 'ERRO');
+    const errada = g.find((l) => l.situacao !== 'PRONTA');
     const impede = errada ? null : prontas.length > junta.maximo ? `passa de ${junta.maximo} linhas ${junta.quem}` : junta.impede?.(prontas.map((l) => l.corpo));
-    if (errada) segurar(prontas, `a linha ${errada.numero}, ${junta.quem}, tem erro, e elas entram juntas`);
+    if (errada) segurar(prontas, `a linha ${errada.numero}, ${junta.quem}, ${repetida(errada) ? 'está repetida' : 'tem erro'}, e elas entram juntas`);
     else if (impede) segurar(prontas, impede);
   }
 };
@@ -190,7 +191,11 @@ export const conferirLinhas = ({ linhas, cabecalho, mapa, destino, contexto, exi
       if (c.valor !== null && c.valor !== undefined && !(Array.isArray(c.valor) && !c.valor.length)) valores[campo.id] = c.valor;
       else if (campo.obrigatorio) (mapa.atualizar ? vazios : r.motivos).push({ codigo: 'VAZIO', mensagem: `${campo.nome}: é obrigatório e está vazio`, campo: campo.id, coluna });
     }
-    if (destino.junta) r.grupo = valores[destino.junta.campo]?.id ?? null;
+    if (destino.junta) {
+      // Planilha agrupada: a célula vazia embaixo de um produto é dele, e não uma linha solta.
+      const vazia = semValor(l.celulas[colunaDe.get(destino.junta.campo)?.coluna ?? -1]);
+      r.grupo = valores[destino.junta.campo]?.id ?? (vazia ? saida[saida.length - 2]?.grupo : null) ?? null;
+    }
     // O valor para todas as linhas é de quem nasce: num cadastro que já existe, a célula vazia não mexe em nada.
     const mudando = mapa.atualizar && destino.mudar && !r.motivos.length ? destino.mudar.montar(Object.fromEntries(Object.entries(valores).filter(([id]) => !dePadrao.has(id))), contexto) : null;
     const achado = mudando ? (escolhidos ? { id: escolhidos.get(l.numero) ?? null, rotulo: '' } : alvoDaLinha(destino.chaves(mudando.corpo), existentes)) : null;
@@ -214,7 +219,7 @@ export const conferirLinhas = ({ linhas, cabecalho, mapa, destino, contexto, exi
       if (!r.motivos.length) r.corpo = corpo;
     }
     if (!r.corpo) { r.situacao = 'ERRO'; continue; }
-    r.chaves = destino.chaves(r.corpo);
+    r.chaves = destino.chaves(r.corpo, valores);
     if (r.alvo) {
       const chave = `alvo=${r.alvo}`;
       const outra = noArquivo.get(chave)?.[0];
@@ -269,14 +274,16 @@ export const repeticoes = (chaves, noArquivo, existentes) => {
 /** O motivo como fica guardado na linha. @param {Motivo & { forca: string }} m @returns {Motivo} */
 export const semForca = ({ codigo, mensagem }) => ({ codigo, mensagem });
 
-/** As linhas que a conferência deixou de fora ou não achou, para a pessoa ver antes de gravar. @param {readonly LinhaConferida[]} linhas @param {Correspondencia} mapa @returns {string[]} */
-export const avisosDasLinhas = (linhas, mapa) => {
+/** As linhas que a conferência deixou de fora ou não achou, para a pessoa ver antes de gravar. @param {readonly LinhaConferida[]} linhas @param {Correspondencia} mapa @param {Junta} [junta] @returns {string[]} */
+export const avisosDasLinhas = (linhas, mapa, junta = undefined) => {
+  const soltas = junta ? linhas.filter((l) => l.situacao === 'ERRO' && !l.grupo && l.motivos.some((m) => m.campo === junta.campo)).length : 0;
   const totais = linhas.filter((l) => l.motivos.some((m) => m.codigo === 'LINHA_DE_TOTAL')).map((l) => l.numero);
   const quais = `${totais.slice(0, 10).join(', ')}${totais.length > 10 ? ` e mais ${totais.length - 10}` : ''}`;
   const lidas = linhas.filter((l) => l.situacao !== 'PULADA');
   const achou = (/** @type {LinhaConferida} */ l) => l.alvo !== null || l.motivos.some((m) => m.codigo === 'VARIOS_CADASTROS');
   return [
     ...(totais.length ? [totais.length === 1 ? `a linha ${quais} parece o total ou o rodapé da planilha e não entra` : `as linhas ${quais} parecem total ou rodapé da planilha e não entram`] : []),
+    ...(soltas && linhas.some((l) => l.situacao === 'PRONTA') ? [`${soltas === 1 ? 'uma linha não diz' : `${soltas} linhas não dizem`} de qual produto é; se for de um que entra agora, corrija antes de gravar, porque depois ele não recebe mais saldo inicial`] : []),
     ...(mapa.atualizar && lidas.length && !lidas.some(achou) ? ['nenhuma linha foi achada no que já existe; confira se a coluna que diz qual é está certa, senão todas contam como cadastro novo'] : []),
   ];
 };

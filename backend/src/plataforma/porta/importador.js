@@ -127,6 +127,9 @@ export const portaDoImportador = Object.freeze({
    */
   gravados: async ({ clienteId }, empresaId, d, recibos, db = getPrismaClient()) => (recibos.length ? d.gravados(db, { clienteId, empresaId }, recibos) : []),
 
+  /** O mesmo, com o id do registro, nos destinos em que ele não é o recibo. @param {{ clienteId: string }} pessoa @param {string} empresaId @param {import('../importador/contratoDestino.js').Destino} d @param {string[]} recibos @param {any} [db] @returns {Promise<Map<string, string>>} */
+  registros: async ({ clienteId }, empresaId, d, recibos, db = getPrismaClient()) => (recibos.length && d.registros ? d.registros(db, { clienteId, empresaId }, recibos) : new Map()),
+
   /**
    * A conferência de campos da própria rota (tamanhos, formatos e campos aceitos), sem chamá-la: serve para todas as linhas.
    * @param {import('fastify').FastifyRequest} request @param {any} op @param {string} empresaId

@@ -50,6 +50,8 @@ const corrigido = async (db, clienteId, tabela, id, campos, desde) => {
   const edicoes = await db.auditLog.findMany({ where: { cliente_id: clienteId, entidade: `${tabela[0].toUpperCase()}${tabela.slice(1)}`, entidade_id: id, acao: 'update', createdAt: { gt: desde } }, select: { dados_anteriores: true, dados_novos: true } });
   return edicoes.some((/** @type {any} */ { dados_anteriores: antes, dados_novos: depois }) => {
     const mudou = Array.isArray(depois?.campos_alterados) ? depois.campos_alterados : null;
+    // Dos campos criados a trilha guarda o nome escrito, e em alguns cadastros só ele: se algum mudou, a pessoa confere de novo.
+    if (campos.includes('extras') && depois?.campos_extras !== undefined) return true;
     return campos.some((c) => mudou?.includes(c) || (Object.hasOwn(depois ?? {}, c) && JSON.stringify(antes?.[c] ?? null) !== JSON.stringify(depois[c] ?? null)));
   });
 };

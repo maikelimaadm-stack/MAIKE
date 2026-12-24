@@ -133,6 +133,12 @@ describe('produtos', () => {
     await gravar(r);
     const { extras } = await prisma().produto.findFirst({ where: { cliente_id: A.c, nome_produto: sal }, select: { extras: true } });
     assert.deepEqual([extras.c_registro, extras.c_dose], ['MA-1', '3.75']);
+    // Corrigido na tela depois da conferência: a planilha não passa por cima.
+    const y = await conferir('produtos', ['Produto;Dose por hectare', `${sal};9`]);
+    const naTela = await chamar(A.admin, 'PATCH', `/produtos/${criado.corpo.id}`, { empresa_id: A.empresa.id, extras: { c_registro: 'MA-1', c_dose: '4' }, extras_versao: 1 });
+    assert.equal(naTela.status, 200, JSON.stringify(naTela.corpo));
+    assert.equal((await gravar(y)).recusadas, 1);
+    assert.equal(Number((await prisma().produto.findFirst({ where: { cliente_id: A.c, nome_produto: sal }, select: { extras: true } })).extras.c_dose), 4);
     // O campo que só vale às vezes: a conferência diz o que a mudança faz com ele.
     const x = await conferir('produtos', ['Produto;Cuidado no uso', `${sal};luvas`]);
     assert.ok(x.linhas[0].avisos.some((a) => /Cuidado no uso: não vale para este registro/.test(a.mensagem)), JSON.stringify(x.linhas));

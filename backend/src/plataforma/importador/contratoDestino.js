@@ -12,6 +12,7 @@
  *   listas: (db: any, onde: { clienteId: string, empresaId: string }) => Promise<Record<string, import('../../../../compartilhado/plataforma/importador/valores.js').ListaDeNomes>>,
  *   existentes: (db: any, onde: { clienteId: string, empresaId: string }, desta?: ReadonlySet<string>) => Promise<Map<string, Array<{ id: string, rotulo: string, distingue?: import('../../../../compartilhado/plataforma/importador/conferir.js').Sinais }>>>,
  *   gravados: (db: any, onde: { clienteId: string, empresaId: string }, recibos: string[]) => Promise<string[]>,
+ *   registros?: (db: any, onde: { clienteId: string, empresaId: string }, recibos: string[]) => Promise<Map<string, string>>,
  *   preparar?: (contexto: any) => Promise<void>,
  *   cadastro?: string, op?: any, criado?: boolean, so_de_quem_enviou?: boolean, impede?: string|null, depois?: string,
  *   mudar?: { op: any, identifica: readonly string[], todas?: boolean, montar: (v: Record<string, any>, contexto: any) => any, conferir?: (corpo: any, alvo: string, contexto: any, existentes: Map<string, any>) => { erros?: any[], avisos?: string[] }, pedido: (db: any, onde: { clienteId: string, empresaId: string }, linha: { alvo: string, corpo: any, recibo: string, desde?: Date|null }) => Promise<Record<string, any>|symbol|null> },

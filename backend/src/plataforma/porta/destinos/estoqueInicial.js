@@ -5,10 +5,11 @@
  */
 import { absoluto, arredondar, comparar, dividir, ehZero, escreverDecimal, lerDecimal, multiplicar, subtrair } from '../../../../../compartilhado/plataforma/decimal.js';
 import { listaDeNomes } from '../../../../../compartilhado/plataforma/importador/index.js';
-import { MAX_ITENS, MOTIVO_IMPLANTACAO, TIPO_CRIAR } from '../../../modules/estoqueEntradas/entradaEstoqueRegras.js';
+import { MAX_ITENS, MOTIVO_IMPLANTACAO, TIPO_CRIAR, efeitoDoItem } from '../../../modules/estoqueEntradas/entradaEstoqueRegras.js';
 import { listarMotivos } from '../../../modules/estoqueEntradas/motivoEntradaEstoqueService.js';
 import { SELECT_CONVERSOES, listarConversoesPublicas, unidadeEstoqueEfetiva } from '../../../modules/produtos/produtoUnidadesConversao.js';
-import { TETO_DE_CADASTROS } from './comum.js';
+import { TETO_DE_CADASTROS, comARegraDoCadastro } from './comum.js';
+import { COMO_SE_ESCREVE } from './produtos.js';
 
 const OBSERVACAO = 'Estoque inicial, importado de planilha';
 const CASAS_DO_CUSTO = 8;
@@ -23,13 +24,19 @@ const custoDe = (quantidade, custo, total) => {
   return { custo, avisos: longe ? ['o valor total não fecha com a quantidade vezes o custo; vale o custo unitário'] : [] };
 };
 
+/** A entrada que cada recibo já lançou: o id está na resposta guardada. @param {any} db @param {import('./comum.js').Onde} onde @param {string[]} recibos @returns {Promise<Map<string, string>>} */
+const entradasDosRecibos = async (db, { clienteId }, recibos) => {
+  const feitas = await db.operacaoIdempotente.findMany({ where: { cliente_id: clienteId, tipo_operacao: TIPO_CRIAR, operation_key: { in: recibos } }, select: { operation_key: true, response_json: true } });
+  return new Map(feitas.flatMap((/** @type {any} */ x) => (x.response_json?.id ? [[x.operation_key, x.response_json.id]] : [])));
+};
+
 export const DESTINO_ESTOQUE_INICIAL = Object.freeze({
   id: 'estoque_inicial',
   nome: 'Estoque inicial',
   operacao: 'estoque.entrada.confirmar',
   campos: [
-    { id: 'produto', nome: 'Produto', tipo: 'opcao', obrigatorio: true, sinonimos: ['Nome do produto', 'Nome', 'Item', 'Material', 'Mercadoria', 'Insumo', 'Descrição do produto', 'Descrição do item', 'Descrição', 'Código do produto', 'Código de barras', 'EAN', 'Product', 'Item name', 'Producto'] },
-    { id: 'deposito', nome: 'Depósito', tipo: 'opcao', obrigatorio: true, sinonimos: ['Local', 'Local de estoque', 'Nome do depósito', 'Almoxarifado', 'Armazém', 'Galpão', 'Onde está', 'Warehouse', 'Location', 'Depósito/Local', 'Almacén'] },
+    { id: 'produto', nome: 'Produto', tipo: 'opcao', por_extenso: true, obrigatorio: true, sinonimos: ['Nome do produto', 'Nome', 'Item', 'Material', 'Mercadoria', 'Insumo', 'Descrição do produto', 'Descrição do item', 'Descrição', 'Código de barras', 'EAN', 'Product', 'Item name', 'Producto'] },
+    { id: 'deposito', nome: 'Depósito', tipo: 'opcao', por_extenso: true, obrigatorio: true, sinonimos: ['Local', 'Local de estoque', 'Nome do depósito', 'Almoxarifado', 'Armazém', 'Galpão', 'Onde está', 'Warehouse', 'Location', 'Depósito/Local', 'Almacén'] },
     { id: 'quantidade', nome: 'Quantidade', tipo: 'decimal', obrigatorio: true, casas: 4, minimo: '0', maximo: '9999999999', sinonimos: ['Qtd', 'Qtde', 'Quant', 'Saldo', 'Saldo atual', 'Estoque', 'Estoque atual', 'Quantidade em estoque', 'Contagem', 'Quantity', 'Stock', 'Cantidad'] },
     { id: 'unidade', nome: 'Unidade', tipo: 'opcao', sinonimos: ['Un', 'Und', 'Unid', 'UM', 'Unidade de medida', 'Medida', 'Unit', 'Unidad'] },
     { id: 'custo_unitario', nome: 'Custo unitário', tipo: 'dinheiro', casas: CASAS_DO_CUSTO, minimo: '0', maximo: '9999999999', sinonimos: ['Custo', 'Custo médio', 'Preço', 'Preço unitário', 'Preço de custo', 'Valor unitário', 'Vlr unit', 'Unit cost', 'Cost', 'Costo'] },
@@ -40,6 +47,7 @@ export const DESTINO_ESTOQUE_INICIAL = Object.freeze({
   ],
   um_destes: [{ campos: ['custo_unitario', 'valor_total'], mensagem: 'falta dizer qual coluna é o "Custo unitário" ou o "Valor total"' }],
   fora: [
+    { sinonimos: ['Código', 'Cód', 'Cod.', 'Código do produto', 'Código interno', 'SKU', 'ID', 'Nº', 'Número'], motivo: 'o produto é achado pelo nome ou pelo código de barras' },
     { sinonimos: ['Categoria', 'Grupo', 'Marca', 'Fabricante', 'Estoque mínimo', 'Mínimo'], motivo: 'é do cadastro do produto; importe em "Produtos"' },
     { sinonimos: ['Fornecedor', 'Nota', 'Nota fiscal', 'NF', 'Documento'], motivo: 'o estoque inicial não tem compra; use a entrada de estoque' },
   ],
@@ -50,18 +58,21 @@ export const DESTINO_ESTOQUE_INICIAL = Object.freeze({
   listas: async (db, { clienteId, empresaId }) => {
     const [produtos, depositos, unidades, motivo] = await Promise.all([
       db.produto.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId, ativo: true }, select: { id: true, nome_produto: true, codigo_barras: true, numero_produto: true, unidade_principal_estoque: true, controla_lote: true, controla_validade: true, unidadesConversao: SELECT_CONVERSOES }, take: TETO_DE_CADASTROS }),
-      db.localEstoque.findMany({ where: { cliente_id: clienteId, ativo: true }, select: { id: true, nome: true, numero_local: true }, take: TETO_DE_CADASTROS }),
+      db.localEstoque.findMany({ where: { cliente_id: clienteId, ativo: true }, select: { id: true, nome: true }, take: TETO_DE_CADASTROS }),
       db.unidadeMedida.findMany({ where: { cliente_id: clienteId, ativo: true }, select: { sigla: true, descricao: true } }),
       db.motivoEntradaEstoque.findFirst({ where: { cliente_id: clienteId, natureza: MOTIVO_IMPLANTACAO, ativo: true }, select: { id: true } }),
     ]);
     const siglas = new Map(unidades.map((/** @type {any} */ u) => [u.sigla.trim().toUpperCase(), u.descricao]));
     for (const u of ['KG', 'L']) if (!siglas.has(u)) siglas.set(u, u === 'KG' ? 'Quilo' : 'Litro');
-    const quais = produtos.map((/** @type {any} */ p) => ({ ...p, unidade: unidadeEstoqueEfetiva(p), conversoes: listarConversoesPublicas(p).filter((c) => c.ativa).map((c) => c.sigla.toUpperCase()) }));
+    const quais = produtos.map((/** @type {any} */ p) => ({ ...p, unidade: unidadeEstoqueEfetiva(p), conversoes: listarConversoesPublicas(p).filter((c) => c.ativa && c.uso_compra).map((c) => c.sigla.toUpperCase()) }));
     for (const p of quais) for (const u of [p.unidade, ...p.conversoes]) if (!siglas.has(u)) siglas.set(u, null);
+    /** @param {string} sigla @returns {string[]} */
+    const escritas = (sigla) => (/** @type {Record<string, string[]>} */ (COMO_SE_ESCREVE)[sigla] ?? []).filter((n) => !siglas.has(n.toUpperCase()));
+    // Pelo número do cadastro não: "Item 1, 2, 3" é a ordem da planilha, e o saldo iria para outro produto.
     return {
-      produto: listaDeNomes(quais.map((/** @type {any} */ p) => ({ valor: { id: p.id, rotulo: p.nome_produto, motivo_id: motivo?.id ?? null, unidade: p.unidade, unidades: [p.unidade, ...p.conversoes], lote: p.controla_lote === true, validade: p.controla_lote === true && p.controla_validade === true }, nomes: [p.nome_produto, p.codigo_barras], numero: p.numero_produto }))),
-      deposito: listaDeNomes(depositos.map((/** @type {any} */ d) => ({ valor: { id: d.id, rotulo: d.nome }, nomes: [d.nome], numero: d.numero_local }))),
-      unidade: listaDeNomes([...siglas].map(([sigla, nome]) => ({ valor: sigla, nomes: [sigla, nome] }))),
+      produto: listaDeNomes(quais.map((/** @type {any} */ p) => ({ valor: { id: p.id, rotulo: p.nome_produto, motivo_id: motivo?.id ?? null, unidade: p.unidade, unidades: [p.unidade, ...p.conversoes], lote: p.controla_lote === true, validade: p.controla_lote === true && p.controla_validade === true, cadastro: p }, nomes: [p.nome_produto, p.codigo_barras] }))),
+      deposito: listaDeNomes(depositos.map((/** @type {any} */ d) => ({ valor: { id: d.id, rotulo: d.nome }, nomes: [d.nome] }))),
+      unidade: listaDeNomes([...siglas].map(([sigla, nome]) => ({ valor: sigla, nomes: [sigla, nome, ...escritas(sigla)] }))),
     };
   },
   /** Os produtos que já se moveram: a entrada de saldo recusa. A que foi lançada e desfeita não conta. @param {any} db @param {import('./comum.js').Onde} onde */
@@ -73,11 +84,12 @@ export const DESTINO_ESTOQUE_INICIAL = Object.freeze({
     return new Map(linhas.map((/** @type {any} */ x) => [`produto=${x.id}`, [{ id: x.id, rotulo: `nº ${x.numero}` }]]));
   },
   /** @param {any} db @param {import('./comum.js').Onde} onde @param {string[]} recibos */
-  gravados: async (db, { clienteId }, recibos) => (await db.operacaoIdempotente.findMany({ where: { cliente_id: clienteId, tipo_operacao: TIPO_CRIAR, operation_key: { in: recibos }, response_json: { not: null } }, select: { operation_key: true } })).map((/** @type {any} */ x) => x.operation_key),
-  /** @param {any} corpo */
-  chaves: ({ itens: [i] }) => [
+  gravados: async (db, onde, recibos) => [...(await entradasDosRecibos(db, onde, recibos)).keys()],
+  registros: entradasDosRecibos,
+  /** `valores`: o lote e a validade como estão na planilha; no produto que não controla lote eles não vão no pedido, mas dizem que são dois. @param {any} corpo @param {Record<string, any>} [valores] */
+  chaves: ({ itens: [i] }, valores = i) => [
     { chave: `produto=${i.produto_id}`, nome: 'produto', forca: 'igual', ja_existe: 'este produto já tem estoque lançado; corrija pela entrada ou pela contagem' },
-    { chave: `linha=${JSON.stringify([i.produto_id, i.local_estoque_id, i.unidade, i.quantidade, i.custo_unitario, i.lote_fabricante ?? null, i.data_validade ?? null])}`, nome: 'o mesmo saldo', forca: 'igual' },
+    { chave: `linha=${JSON.stringify([i.produto_id, i.local_estoque_id, i.unidade, i.quantidade, i.custo_unitario, valores.lote_fabricante ?? null, valores.data_validade ?? null])}`, nome: 'o mesmo saldo', forca: 'igual' },
   ],
   junta: Object.freeze({
     campo: 'produto', maximo: MAX_ITENS, quem: 'do mesmo produto',
@@ -103,6 +115,15 @@ export const DESTINO_ESTOQUE_INICIAL = Object.freeze({
     if (produto.lote && !lote) erros.push({ campo: 'lote_fabricante', mensagem: 'este produto controla lote, e a linha não traz qual' });
     if (produto.validade && !validade) erros.push({ campo: 'data_validade', mensagem: 'este produto controla validade, e a linha não traz qual' });
     if (!produto.motivo_id) erros.push({ campo: 'produto', mensagem: 'o motivo "Saldo de implantação" está desativado nas entradas de estoque' });
+    const item = {
+      produto_id: produto.id, local_estoque_id: deposito.id, unidade, quantidade, custo_unitario: custo, ...(zero ? { custo_zero: true } : {}),
+      ...(produto.lote && lote ? { lote_fabricante: lote } : {}), ...(produto.lote && lote && validade ? { data_validade: validade } : {}),
+    };
+    if (!erros.length) {
+      const r = comARegraDoCadastro(() => efeitoDoItem(item, produto.cadastro));
+      erros.push(...r.erros.map((e) => ({ campo: e.campo ?? 'unidade', mensagem: e.mensagem })));
+      if (r.valor && r.valor.quantidadeEstoque.toFixed(4) === '0.0000') erros.push({ campo: 'quantidade', mensagem: `é pequena demais: em ${produto.unidade} dá zero` });
+    }
     return {
       erros,
       avisos: [
@@ -111,10 +132,7 @@ export const DESTINO_ESTOQUE_INICIAL = Object.freeze({
       ],
       corpo: {
         motivo_id: produto.motivo_id, data_entrada: data ?? contexto.hoje, observacao: OBSERVACAO,
-        itens: [{
-          produto_id: produto.id, local_estoque_id: deposito.id, unidade, quantidade, custo_unitario: custo, ...(zero ? { custo_zero: true } : {}),
-          ...(produto.lote && lote ? { lote_fabricante: lote } : {}), ...(produto.validade && validade ? { data_validade: validade } : {}),
-        }],
+        itens: [item],
       },
     };
   },

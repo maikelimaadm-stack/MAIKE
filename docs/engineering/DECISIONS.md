@@ -17999,7 +17999,7 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 - **"-", "n.a." e "#N/D" são vazio**, e não um texto. Ponto de milhar só vale com o número escrito como milhar: "0.500" continua sendo meio.
 - **Linha de total e de rodapé não vira cadastro:** fica de fora e aparece dita, com o número da linha. Fornecedor chamado "Total", com telefone, e "Gerador" numa lista de uma coluna são cadastro.
 - **O que já existe é achado pelo número com aviso.** Quando o nome não bate e o número bate, a pessoa vê com quem a linha foi ligada antes de confirmar.
-- **O que mudou depois da conferência não é sobrescrito.** Se alguém corrigiu, entre conferir e confirmar, um campo que a planilha também traz, a linha é recusada, com o motivo. Vale pela trilha de quem editou: uma entrada de estoque do produto, ou outro campo mudado na tela, não recusa nada.
+- **O que mudou depois da conferência não é sobrescrito.** Se alguém corrigiu, entre conferir e confirmar, um campo que a planilha também traz, a linha é recusada, com o motivo. Vale pela trilha de quem editou: uma entrada de estoque do produto, ou outro campo mudado na tela, não recusa nada. Nos campos criados, qualquer um corrigido na tela faz conferir de novo.
 - **Estado por extenso** ("Mato Grosso") é aceito; ano com dois algarismos sempre avisa.
 - **Lista numa célula** aceita vírgula, ponto e vírgula, barra e "e". Só junta os pedaços quando o cadastro está escrito assim: "Maria, José" são dois, mesmo havendo uma Maria José.
 - **A planilha dos erros** guarda "007" como texto; o modelo guardado não leva data de quando foi feito.
@@ -18022,3 +18022,19 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 - **Fica como está:** um total pode diferir em um centavo da soma das linhas arredondadas. O total é a soma exata, arredondada uma vez, e é o mesmo número que sai do relatório agrupado e do indicador.
 - **R14/R15/R16:** a mesma regra no site, no Android e no iPhone; nenhum componente novo.
 - **Reversão:** reverter o commit. Nenhum dado muda de forma.
+
+## D-PROD-847 — Estoque inicial pela planilha
+
+**Data:** 2026-12-24 · **Tipo:** servidor e nomes da tela, sem migração · **Base:** D-PROD-257, 733 e 845
+
+- **O que é:** quem começa a usar o sistema traz numa planilha o que há em cada depósito: produto, depósito, quantidade e custo; se quiser, unidade, lote, validade e data. Aparece em Importar planilha para quem pode lançar entrada de estoque.
+- **Nenhuma regra nova de estoque:** cada produto vira uma entrada de verdade com o motivo "Saldo de implantação", pela rota de sempre, com a sessão de quem confirmou. Vale o que ela já exige: uma por produto, e só para produto que nunca se moveu. Quem já tem estoque lançado aparece como "já existe", com o que fazer.
+- **As linhas do mesmo produto entram juntas, ou nenhuma entra.** É uma entrada por produto; se um depósito entrasse e o outro não, o segundo não caberia mais. Uma linha com erro, ou repetida, segura as outras do mesmo produto, dizendo qual é; a célula vazia embaixo de um produto conta como dele. Linha que não diz de qual produto é gera um aviso antes de gravar.
+- **O produto e o depósito são achados pelo nome** (o produto, também pelo código de barras), e nunca pelo número do cadastro: "Item 1, 2, 3" é a ordem da planilha, e o saldo iria para outro produto.
+- **Custo:** o unitário escrito, ou o total dividido pela quantidade, com até oito casas. Zero é aceito só quando está escrito, e avisa que entra sem custo. Sem nenhum dos dois, a linha é erro: custo faltando não vira zero calado.
+- **Quantidade zero** não é erro: a linha fica de fora, com o motivo.
+- **Lote e validade** são cobrados de quem controla lote, e ignorados, com aviso, de quem não controla.
+- **Sem repetir:** o recibo da entrada é o da primeira linha do produto, e as linhas são marcadas todas de uma vez. Se o servidor cair no meio, repetir ou cancelar reconhece a entrada que já existe e conta as linhas dela.
+- **No importador:** o contrato ganha `junta`, para destinos em que várias linhas são um documento só. Contagem de estoque, contas e atividades continuam só preparadas.
+- **R14/R15/R16:** nenhum componente novo; a mesma tela no site, no Android e no iPhone.
+- **Reversão:** reverter o commit. As entradas lançadas ficam, como qualquer entrada, e se excluem pela tela de Estoque.
