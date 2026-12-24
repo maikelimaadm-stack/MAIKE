@@ -67,7 +67,7 @@ const gravado = (p) => {
 };
 const publica = (/** @type {any} */ p, /** @type {any} */ op) => ({
   id: p.id, titulo: p.titulo, operacao: p.operacao, operacao_nome: op?.descricao ?? p.operacao, situacao: p.situacao, automacao_id: p.automacao_id,
-  corpo: Object.fromEntries(Object.entries(p.corpo).filter(([k]) => k !== 'empresa_id' && k !== campoDoRecibo(op))), resultado: p.resultado ? { registro: p.resultado.registro, recusa: p.resultado.recusa } : null, registro: gravado(p), desfeita: desfeita(p),
+  corpo: Object.fromEntries(Object.entries(p.corpo).filter(([k]) => k !== 'empresa_id' && k !== campoDoRecibo(op))), resultado: p.resultado ? { registro: p.resultado.registro, recusa: p.resultado.recusa } : null, registro: gravado(p), desfeita: desfeita(p), de_antes: p.de_antes === true,
   visto: p.updatedAt.toISOString(), vence_em: p.vence_em.toISOString(), criado_em: p.createdAt.toISOString(), decidida_por: p.decidida_por, decidida_por_nome: p.decidida_por_nome ?? null, decidida_em: p.decidida_em?.toISOString() ?? null,
 });
 const recusar = (/** @type {string} */ motivo, /** @type {string} */ mensagem, /** @type {'nao_encontrado'|'conflito'} */ especie) => new AppError(especie === 'conflito' ? 'PLATAFORMA_CONFLITO' : 'PLATAFORMA_NAO_ENCONTRADO', mensagem, { details: { motivo } });
@@ -93,16 +93,18 @@ export const paginaDePropostas = async (pessoa, visivel, empresaId, { situacao =
     ? Prisma.sql`((a.situacao = 'PENDENTE' AND a.vence_em > ${new Date()}) OR (a.situacao = 'CONFIRMANDO' AND a.decidida_em < ${presaDesde()}))`
     : situacao === 'LANCADA' ? FOI_LANCADA : situacao === 'NAO_LANCADA' ? Prisma.sql`(a.situacao IN ('RECUSADA', 'VENCIDA', 'ENCERRADA') AND NOT ${FOI_LANCADA})` : Prisma.sql`a.situacao = ${situacao}`;
   const historico = HISTORICO.includes(situacao);
-  // O que espera, pela ordem em que nasceu; o que terminou, pela ordem em que terminou.
-  const quando = historico ? Prisma.sql`COALESCE(a.decidida_em, a."updatedAt")` : Prisma.sql`a."createdAt"`;
+  // O que espera, o que vence antes primeiro: numa lista comprida, o que está para sair não fica no fim. O que terminou, o mais novo primeiro.
+  const espera = situacao === 'PENDENTE';
+  const quando = historico ? Prisma.sql`COALESCE(a.decidida_em, a."updatedAt")` : espera ? Prisma.sql`a.vence_em` : Prisma.sql`a."createdAt"`;
   const c = depois ? lerCursor(depois) : null;
   // Dentro da consulta, antes do limite: com muitos esperando, os de um registro não podem sumir atrás dos outros.
   const deOnde = modulo || registro ? Prisma.sql`AND a.automacao_id IS NULL ${modulo ? Prisma.sql`AND a.fonte = ${`studio.${modulo}`}` : Prisma.empty} ${registro ? Prisma.sql`AND a.origem = ${registro}` : Prisma.empty}` : Prisma.empty;
   const lidas = /** @type {any[]} */ (await getPrismaClient().$queryRaw(Prisma.sql`
-    SELECT a.*, ${quando} AS quando, u.nome AS decidida_por_nome FROM "PropostaAutomacao" a LEFT JOIN "Usuario" u ON u.cliente_id = a.cliente_id AND u.id = a.decidida_por
+    SELECT a.*, ${quando} AS quando, u.nome AS decidida_por_nome,
+           EXISTS (SELECT 1 FROM "Automacao" r WHERE r.cliente_id = a.cliente_id AND r.id = a.automacao_id AND a.versao < r.definicao_versao) AS de_antes FROM "PropostaAutomacao" a LEFT JOIN "Usuario" u ON u.cliente_id = a.cliente_id AND u.id = a.decidida_por
      WHERE a.cliente_id = ${pessoa.clienteId} AND a.empresa_id = ${empresaId} AND a.operacao = ANY(${[...ops.keys()]}::text[]) AND (a.operacao <> ${CRIAR_REGISTRO.id} OR a.corpo->>'modulo_id' = ANY(${[...modulos.keys()]}::text[])) AND ${qual} AND ${origemVisivel(visivel)} ${deOnde} ${historico ? Prisma.empty : semOsDesligados()}
-       ${c ? Prisma.sql`AND (${quando}, a.id) < (${c.t}, ${c.i})` : Prisma.empty}
-     ORDER BY ${quando} DESC, a.id DESC LIMIT ${limite + 1}`));
+       ${c ? Prisma.sql`AND (${quando}, a.id) ${espera ? Prisma.sql`>` : Prisma.sql`<`} (${c.t}, ${c.i})` : Prisma.empty}
+     ORDER BY ${espera ? Prisma.sql`${quando} ASC, a.id ASC` : Prisma.sql`${quando} DESC, a.id DESC`} LIMIT ${limite + 1}`));
   const pagina = lidas.slice(0, limite);
   const linhas = pagina.filter((p) => p.operacao !== CRIAR_REGISTRO.id || historico || podeDecidirRegistro(p, modulos));
   const publicas = linhas.map((p) => publica(p, ops.get(p.operacao)));
@@ -144,9 +146,12 @@ const resolverAvisos = (tx, clienteId, automacoes) => (automacoes.length ? tx.$e
    WHERE a.cliente_id = ${clienteId} AND a.automacao_id = ANY(${automacoes}::text[]) AND a.registro_tipo = 'PropostaAutomacao' AND a.resolvido_em IS NULL
      AND NOT EXISTS (SELECT 1 FROM "PropostaAutomacao" p WHERE p.cliente_id = a.cliente_id AND p.automacao_id = a.automacao_id AND p.situacao IN ('PENDENTE', 'CONFIRMANDO'))`) : 0);
 
-/** A situação que pediu a proposta acabou: a que ninguém decidiu é encerrada. @param {any} tx @param {{ cliente_id: string, id: string }} automacao @param {string[]} valendo */
-export const encerrarPropostas = async (tx, { cliente_id, id }, valendo) => {
-  const { count } = await tx.propostaAutomacao.updateMany({ where: { cliente_id, automacao_id: id, situacao: 'PENDENTE', origem: { notIn: valendo } }, data: { situacao: 'ENCERRADA' } });
+/**
+ * A situação que pediu a proposta acabou, ou a automação mudou desde então: a que ninguém decidiu é encerrada, e a versão de agora deixa a dela.
+ * @param {any} tx @param {{ cliente_id: string, id: string, definicao_versao: number }} automacao @param {string[]} valendo
+ */
+export const encerrarPropostas = async (tx, { cliente_id, id, definicao_versao }, valendo) => {
+  const { count } = await tx.propostaAutomacao.updateMany({ where: { cliente_id, automacao_id: id, situacao: 'PENDENTE', OR: [{ origem: { notIn: valendo } }, { versao: { lt: definicao_versao } }] }, data: { situacao: 'ENCERRADA' } });
   if (count) await resolverAvisos(tx, cliente_id, [id]);
 };
 
@@ -194,11 +199,25 @@ export const confirmarProposta = async (contexto, pessoa, visivel, empresaId, id
   return r.lancado ? { confirmada: true, registro: r.registro ?? null } : { confirmada: false, motivo };
 };
 
-/** @param {any} contexto @param {any} pessoa @param {OQueVe} visivel @param {string} empresaId @param {string} id */
+/** A confirmação que ficou pelo meio chegou a gravar? O recibo dela diz; no cadastro, que nasce com o código do pedido, o próprio registro. @param {any} p @param {any} op */
+const chegouAGravar = async (p, op) => {
+  const recibo = p.corpo[campoDoRecibo(op)];
+  if (campoDoRecibo(op) === CAMPO_RECIBO) return (await getPrismaClient().operacaoIdempotente.count({ where: { cliente_id: p.cliente_id, operation_key: recibo } })) > 0;
+  const modelo = O_QUE_GRAVA[p.operacao];
+  const tabela = modelo ? /** @type {any} */ (getPrismaClient())[`${modelo[0].toLowerCase()}${modelo.slice(1)}`] : null;
+  // Sem saber onde olhar, não se diz que nada foi gravado.
+  return tabela ? (await tabela.count({ where: { cliente_id: p.cliente_id, id: recibo } })) > 0 : true;
+};
+/**
+ * A que ficou no meio de uma confirmação também se recusa, se nada chegou a ser gravado; se chegou, quem termina é o Confirmar.
+ * @param {any} contexto @param {any} pessoa @param {OQueVe} visivel @param {string} empresaId @param {string} id
+ */
 export const recusarProposta = async (contexto, pessoa, visivel, empresaId, id) => {
-  const { p } = await abrir(pessoa, visivel, empresaId, id);
+  const { p, op } = await abrir(pessoa, visivel, empresaId, id);
+  const presa = p.situacao === 'CONFIRMANDO' && p.decidida_em < presaDesde();
+  if (presa && await chegouAGravar(p, op)) throw recusar('ja_gravada', 'este lançamento já tinha sido gravado quando o sistema parou; toque em Confirmar para terminar, sem gravar de novo', 'conflito');
   await getPrismaClient().$transaction(async (tx) => {
-    const { count } = await tx.propostaAutomacao.updateMany({ where: { cliente_id: p.cliente_id, id: p.id, situacao: 'PENDENTE' }, data: { situacao: 'RECUSADA', decidida_por: pessoa.usuarioId, decidida_em: new Date() } });
+    const { count } = await tx.propostaAutomacao.updateMany({ where: { cliente_id: p.cliente_id, id: p.id, ...(presa ? { situacao: 'CONFIRMANDO', updatedAt: p.updatedAt } : { situacao: 'PENDENTE' }) }, data: { situacao: 'RECUSADA', decidida_por: pessoa.usuarioId, decidida_em: new Date() } });
     if (!count) throw jaDecidida();
     await registrarEvento(contexto, { acao: 'automacao.proposta_recusada', entidade: 'PropostaAutomacao', entidadeId: p.id }, tx);
     await resolverAvisos(tx, p.cliente_id, [p.automacao_id].filter(Boolean));

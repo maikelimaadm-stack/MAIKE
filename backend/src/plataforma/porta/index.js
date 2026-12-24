@@ -35,5 +35,5 @@ export const rodarRegrasDaPlataforma = async (o) => (studioLigado() ? rodarRegra
  */
 export const listarAvisos = async (contexto, filtro) => {
   const { itens } = await central.listar(contexto, filtro?.empresa_id, { limite: Number(filtro?.limite) || 50 });
-  return { items: itens.map((a) => ({ id: a.id, modulo: a.modulo, titulo: a.titulo, texto: a.texto, automacao_id: a.automacao_id, createdAt: a.criado_em })) };
+  return { items: itens.map((a) => ({ id: a.id, modulo: a.modulo, titulo: a.titulo, texto: a.texto, automacao_id: a.automacao_id, createdAt: a.criado_em, ...(a.registro_tipo === 'Relatorio' && a.registro_id ? { no_studio: { tipo: 'relatorio', id: a.registro_id } } : {}) })) };
 };
