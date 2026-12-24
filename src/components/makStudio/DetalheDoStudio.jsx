@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import CadastroWorkspace from "@/components/cadastro/CadastroWorkspace";
 import { BASE1_WORKSPACE_LIST_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
@@ -66,6 +66,9 @@ export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMud
   const abas = modulo ? ["montar", ...Object.keys(NOME_DA_PARTE)] : DO_APLICATIVO;
   // Descartou o módulo que estava nascendo: a parte dele que estava aberta deixa de existir.
   const aba = abas.includes(escolhida) ? escolhida : abas[0];
+  // Cada parte abre do começo, e não na altura em que a outra estava.
+  const corpo = useRef(/** @type {HTMLDivElement|null} */ (null));
+  useLayoutEffect(() => { if (corpo.current) corpo.current.scrollTop = 0; }, [aba]);
 
   /** Abre o módulo já no lançamento novo. @param {string|undefined} id @param {"teste"|"real"} ambiente */
   const lancar = (id, ambiente) => { if (id) navegar(`${createPageUrl(urlDoModuloCriado(id))}${ambiente === "teste" ? "&teste=1" : ""}&lancar=1`); };
@@ -161,7 +164,7 @@ export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMud
             {abas.map((a) => <button key={a} type="button" role="tab" aria-selected={aba === a} aria-controls="studio-corpo" onClick={() => setAba(a)}>{ROTULO_NO_APLICATIVO[a]}</button>)}
           </div>
         )}
-        <div className="mk-studio__corpo" id="studio-corpo" data-parte={aba}>
+        <div className="mk-studio__corpo" id="studio-corpo" data-parte={aba} ref={corpo}>
           {aba === "montar" && modulo ? <MontarOModulo mesa={mesa} irPara={setAba} /> : null}
           {aba === "previa" ? (modulo
             ? <PreviaDoFormulario definicao={modulo} novos={mesa.novos} hoje={mesa.hoje} usuario={usuario} secao={secao} aoMudarSecao={aoMudarSecao} />
