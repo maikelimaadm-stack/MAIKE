@@ -10,6 +10,7 @@
 
 import { ehObjeto, semAcento } from '../../../../../compartilhado/makStudio/index.js';
 import { TIPOS_PERIODO } from '../../../../../compartilhado/plataforma/periodos.js';
+import { nomeDaOpcao } from '../../../../../compartilhado/plataforma/opcoes.js';
 import { condicaoEmPalavras } from '../../../../../compartilhado/plataforma/palavras.js';
 import { TIPO_RELATORIO, colunasDoRelatorio, compararRelatorios, criarConstrutorDoRelatorio, metaEscrita, resumirRelatorio } from '../../../../../compartilhado/plataforma/relatorios/index.js';
 import { TIPO_AUTOMACAO, camposDaRegra, compararAutomacoes, criarConstrutorDaAutomacao, resumirAutomacao } from '../../../../../compartilhado/plataforma/automacoes/index.js';
@@ -73,6 +74,11 @@ const comDicas = (conferir) => async (/** @type {any} */ d, /** @type {any} */ c
     const dito = /: ([^:]+)$/.exec(p.mensagem)?.[1];
     if (p.mensagem === 'período desconhecido') return `; use um de: ${TIPOS_PERIODO.join(', ')}. Uma semana é ultimos_dias com dias 7`;
     if (p.codigo === 'dados_desconhecidos' && dito) { const l = parecidos(dito, fontes); return l.length ? `. Parecidos: ${comCodigo(l)}` : ''; }
+    if (/^opcao_desconhecida$/i.test(p.codigo)) {
+      const citados = JSON.stringify(d?.se ?? '');
+      const comOpcoes = campos.filter((/** @type {any} */ x) => Array.isArray(x.opcoes) && citados.includes(`"campo":"${x.id}"`));
+      return comOpcoes.length ? `. As opções: ${comOpcoes.map((/** @type {any} */ x) => `${x.nome}: ${x.opcoes.map((/** @type {any} */ o) => (ehObjeto(o) ? `${o.nome} (${o.id})` : `${nomeDaOpcao(o, x)} (${o})`)).join(', ')}`).join('; ')}` : '';
+    }
     if (!['campo_desconhecido', 'CAMPO_DESCONHECIDO'].includes(p.codigo) || !dito || !campos.length || /coluna/.test(p.mensagem)) return '';
     const l = parecidos(dito, campos);
     if (l.length) return `. Parecidos: ${comCodigo(l)}`;
@@ -247,7 +253,7 @@ const COMO_ESCREVER_AUTOMACAO = Object.freeze({
   escolha: 'situação que dura ou vence (saldo baixo, conta vencendo, manutenção atrasada): no_horario, uma vez por dia. Coisa que acaba de acontecer: quando_acontecer, com so_do_fato para olhar só aquele registro, ou olhar_so_o_fato para só dizer o que aconteceu.',
   condicao: '{ "campo": "saldo", "op": "menor", "valor": "100" }; data: { "campo": "vencimento", "op": "menor_igual", "valor": { "hoje": true, "dias": 3 } }; junta com { "e": [ … ] } ou { "ou": [ … ] }. Com agrupar, compara o grupo: só o que está em campos e contas; para somar só uma parte (só as mortes), ponha aquele campo também em campos.',
   indicador: 'com olhar_indicador, a condição e o aviso citam valor, meta (se ele tem) e, nos que têm período, anterior e variacao. "Avisa quando passar da meta": { "campo": "valor", "op": "maior", "valor": { "campo": "meta" } }, sem periodo nem recorte. O que ainda é rascunho não aparece aqui: antes, a pessoa publica o relatório dele.',
-  aviso: 'aviso com juntar: true não cita {campo} no título, só no texto. para.quem: quem_ve, eu ou pessoas (com pessoas: [ids]).',
+  aviso: 'aviso com juntar: true não cita {campo} no título, só no texto. para.quem: quem_ve, eu ou pessoas (com pessoas: [ids]). Para mudar um que já existe, mande o id dele e só o que muda.',
   lancamento: 'propor com proposta: { "titulo": "Entrega de {c_cliente}", "operacao": um de lancamentos_que_deixa_prontos, "corpo": { "c_cliente": { "campo": "c_cliente" }, "c_data": { "hoje": true }, "c_obs": { "texto": "Pedido de {c_cliente}" }, "c_situacao": "o_novo" } }. Para ver os campos de um lançamento, chame de novo com o id dele em dados. O que se repete ("toda segunda deixa pronto o checklist") é no_horario com olhar_so_o_fato.',
 });
 const EXEMPLO_AUTOMACAO = Object.freeze([

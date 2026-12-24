@@ -593,6 +593,38 @@ describe('relatório e automação como se fala (D-PROD-835)', () => {
     for (const h of [{ hora: '7:30' }, { hora: 7, dias: 'dia sim, dia não' }]) assert.equal((await recusa('automacao', [{ op: 'no_horario', ...h }, { op: 'olhar_so_o_fato' }, { op: 'avisar', aviso: { titulo: 'Oi', texto: 'x', categoria: 'pendencia' } }])).length, 1, JSON.stringify(h));
   });
 
+  test('o valor da regra como se fala: dinheiro, data, hoje, lista e o sinal por extenso', async () => {
+    const filtro = async (condicao) => (await cartaoDo('relatorio', [{ op: 'escolher_dados', fonte: 'Contas a pagar e a receber' }, { op: 'definir_periodo', periodo: 'este ano' }, { op: 'definir_colunas', colunas: ['Valor'] }, { op: 'definir_condicao', condicao }])).Filtro;
+    for (const [condicao, escrito] of [
+      [{ campo: 'Valor', op: 'maior que', valor: 'R$ 1.000' }, 'Valor maior que 1000'], [{ campo: 'Valor', op: '>', valor: '1.000,50' }, 'Valor maior que 1000,50'], [{ campo: 'Vencimento', op: '<', valor: '31/12/2027' }, 'Vencimento menor que 31/12/2027'],
+      [{ campo: 'Vencimento', op: 'menor que', valor: 'hoje' }, 'Vencimento menor que hoje'], [{ campo: 'Descrição', op: 'contém', valor: 'diesel' }, 'Descrição contém diesel'], [{ campo: 'Parceiro', op: 'igual', valor: ['A', 'B'] }, 'Parceiro é um de A e B'],
+    ]) assert.equal(await filtro(condicao), escrito);
+    assert.match((await recusa('relatorio', [{ op: 'escolher_dados', fonte: 'Contas a pagar e a receber' }, { op: 'definir_periodo', periodo: 'este ano' }, { op: 'definir_colunas', colunas: ['Valor'] }, { op: 'definir_condicao', condicao: { campo: 'Situação', op: 'igual', valor: 'Perdida' } }]))[0], /opção desconhecida: Perdida\. As opções: Situação: .*\(ABERTO\)/i);
+  });
+
+  test('mudar só um pedaço do que já existe guarda o resto', async () => {
+    const r = await cartao('relatorio', [{ op: 'definir_nome', nome: 'Gastos' }, { op: 'escolher_dados', fonte: 'Contas a pagar e a receber' }, { op: 'definir_periodo', periodo: 'este mês' }, { op: 'agrupar', grupos: ['Parceiro'] }, { op: 'definir_colunas', colunas: [{ nome: 'Total', conta: 'soma', campo: 'Valor' }, { nome: 'Quantas', conta: 'quantos' }] }]);
+    await confirmar(r.acao.vale);
+    const rel = (await definicoes()).at(-1).id;
+    const nome = linhas((await cartao('relatorio', [{ op: 'coluna', coluna: { id: 'Total', nome: 'Gasto' } }], { id: rel })).acao);
+    assert.equal(nome['Coluna Gasto'], 'soma de Valor');
+    assert.equal((await cartao('relatorio', [{ op: 'coluna', coluna: { nome: 'Média', conta: 'média', campo: 'Valor' }, antes_de: 'Quantas' }], { id: rel })).volta.proposto, true);
+
+    const a = await cartao('automacao', [{ op: 'definir_nome', nome: 'Muito a pagar' }, { op: 'no_horario', hora: 7 }, { op: 'olhar_dados', fonte: 'Contas a pagar e a receber', periodo: 'próximos 3 dias' }, { op: 'agrupar', campos: ['Parceiro', 'Moeda'], contas: [{ nome: 'Total', conta: 'soma', campo: 'Valor' }] }, { op: 'definir_condicao', condicao: { campo: 'Total', op: 'maior', valor: 'R$ 1.000' } }, { op: 'avisar', aviso: { titulo: 'Contas', texto: '{Parceiro}: {Total}', categoria: 'financeiro' } }]);
+    assert.equal(a.volta.proposto, true, JSON.stringify(a.volta));
+    assert.equal(linhas(a.acao).Se, 'Total maior que 1000');
+    await confirmar(a.acao.vale);
+    const { id } = (await definicoes()).at(-1);
+    const muda = async (x) => { const { volta, acao } = await cartao('automacao', x, { id }); assert.equal(volta.proposto, true, JSON.stringify(volta)); return linhas(acao); };
+    for (const x of [{ op: 'olhar_dados', periodo: 'próximos 7 dias' }, { op: 'olhar_dados', fonte: 'financeiro.titulos', periodo: 'próximos 7 dias' }]) {
+      const l = await muda([x]);
+      assert.match(l['O que olha'], /próximos 3 dias → .*próximos 7 dias/);
+      assert.deepEqual([l['Junta por'], l.Se], [undefined, undefined], 'a soma e a condição não mudam');
+    }
+    const texto = await muda([{ op: 'avisar', aviso: { texto: '{Total} a {Parceiro}' } }]);
+    assert.deepEqual([texto['Texto do aviso'], texto.Avisa], ['[Parceiro]: [Total] → [Total] a [Parceiro]', undefined], 'é o mesmo aviso, e não um segundo');
+  });
+
   test('o que não se acha volta com o parecido, e o aviso não sai com chaves escritas', async () => {
     const m = await recusa('relatorio', [ABASTECIMENTOS[0], { op: 'definir_periodo', periodo: 'esta semana' }, { op: 'definir_colunas', colunas: ['Máquina', 'Litros'] }]);
     assert.match(m.join('\n'), /período desconhecido; use um de: hoje.*ultimos_dias com dias 7/);

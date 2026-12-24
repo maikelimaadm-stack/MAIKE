@@ -30,7 +30,7 @@ const comCondicao = (a) => {
 };
 const PERIODO = Object.freeze({ mes_passado: 'mes_anterior', este_mes: 'mes_atual', mes: 'mes_atual', ano_passado: 'ano_anterior', este_ano: 'ano_atual', ano: 'ano_atual' });
 /** "31/01/2026" como a definição guarda. @param {any} v */
-const diaDito = (v) => { const m = typeof v === 'string' ? /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s*$/.exec(v) : null; return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : v; };
+export const diaDito = (v) => { const m = typeof v === 'string' ? /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s*$/.exec(v) : null; return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : v; };
 /** "mês passado" e "últimos 7 dias", como se fala. @param {any} p */
 export const comoPeriodo = (p) => {
   const dito = typeof p === 'string' ? { tipo: p } : p;

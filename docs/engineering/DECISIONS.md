@@ -17620,6 +17620,8 @@ Sem migração.
 - **Como se fala, no relatório:** somar, média, quantidade; "Vencimento por mês" e só "mês" (a data de que a lista conta o período); "01/01/2027"; "mês passado" na comparação, quando o período é um mês; o gráfico só pelo tipo.
 - **Como se fala, na automação:** "segunda a sexta", "fim de semana", "dia 5 e 20", "meio-dia", vários horários juntos em qualquer ordem, "para todos" (quem pode ver os dados) e categoria com acento.
 - **O que não se acha volta com o parecido:** campo e lista de dados trazem os nomes próximos; sem nada próximo, os nomes todos, uma vez. O período desconhecido traz os que existem. Não se escolhe sozinho: "Máquina" sugere "Máquina ou veículo", e a IA decide.
+- **O valor da regra:** "R$ 1.000", "31/12/2026", "hoje", "contém", "maior que", e uma lista com "igual" vira "é um de". A opção que não existe volta com as que existem.
+- **Mudar só um pedaço guarda o resto:** o nome de uma coluna, o período do que a automação olha (a soma por grupo caía junto), o texto do único aviso (virava um segundo aviso) e um campo do lançamento pronto.
 - **O que segue recusado:** hora quebrada, "dia sim, dia não" e semana corrente, que o sistema não tem.
 - **Reversão:** reverter o commit. Nada guardado muda de formato.
 - **Testes:** `assistenteConstrutorPlataforma`, com IA simulada.
