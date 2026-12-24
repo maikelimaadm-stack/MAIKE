@@ -149,6 +149,7 @@ const comCamposCriados = (d, x, { pessoa, empresaId, modulos }) => {
     },
     ...(d.mudar ? { mudar: {
       ...d.mudar,
+      pedido: (/** @type {any} */ db, /** @type {any} */ onde, /** @type {any} */ l) => d.mudar.pedido(db, onde, { ...l, temExtras: (/** @type {any} */ guardados) => jaTem(doc, l.corpo.extras, guardados) }),
       montar: (/** @type {Record<string, any>} */ v, /** @type {any} */ contexto) => {
         const [criados, doSistema] = repartir(v);
         const r = d.mudar.montar(doSistema, contexto);

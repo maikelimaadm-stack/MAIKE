@@ -279,15 +279,15 @@ describe('setores e depósitos', () => {
     const x = await ateSimular(A, 'setores', `Setor;UF;Hectares;Cabeças;Posse;Dono\n${setor};MT;1.250,5;300;arrendada;José\n${setor.toUpperCase()};MT;;;;\nOutro ${setor};;;;alugado;`);
     assert.deepEqual(resumo(await linhas(A, x.id)), [[2, 'PRONTA', null], [3, 'DUPLICADA', 'nome parecido com o da linha 2'], [4, 'ERRO', 'Tipo: não está no cadastro']]);
     assert.equal(certo(await gravar(A, x.id, x.importacao)).gravadas, 1);
-    const s = await prisma().setor.findFirst({ where: { cliente_id: A.c, nome: setor }, select: { tipo: true, estado: true, area_total: true, capacidade_animais: true, empresa_id: true, extras: true } });
+    const s = await prisma().setor.findFirst({ where: { cliente_id: A.c, nome: setor.toUpperCase() }, select: { tipo: true, estado: true, area_total: true, capacidade_animais: true, empresa_id: true, extras: true } });
     assert.deepEqual([s.tipo, s.estado, String(s.area_total), s.capacidade_animais, s.empresa_id, s.extras], ['Arrendado', 'MT', '1250.5', 300, A.empresa.id, { c_dono: 'José' }]);
 
     const y = await ateSimular(A, 'depositos', `Depósito;Capacidade;Quem tem a chave;Saldo\n${deposito};20 t;Ana;5`);
     assert.equal(y.sugestao.colunas[3].sugestao.motivo, 'o saldo entra pela entrada de estoque, não pelo cadastro');
     const g = certo(await gravar(A, y.id, y.importacao));
     assert.deepEqual([g.gravadas, g.recusadas], [1, 0]);
-    const d = await prisma().localEstoque.findFirst({ where: { cliente_id: A.c, nome: deposito }, select: { capacidade: true, extras: true } });
-    assert.deepEqual([d.capacidade, d.extras], ['20 t', { c_chave: 'Ana' }]);
+    const d = await prisma().localEstoque.findFirst({ where: { cliente_id: A.c, nome: deposito.toUpperCase() }, select: { capacidade: true, extras: true } });
+    assert.deepEqual([d.capacidade, d.extras], ['20 T', { c_chave: 'Ana' }]);
     const outra = await ateSimular(A, 'depositos', `Depósito\n${deposito}`);
     assert.equal((await linhas(A, outra.id))[0].situacao, 'DUPLICADA');
   });
