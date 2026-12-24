@@ -7,19 +7,31 @@
 .mk-rel__indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .mk-rel__indicadores > li { min-width: 0; padding: 12px 14px; border-radius: 12px; background: var(--ds-superficie); box-shadow: var(--ds-s1); }
 .mk-rel__indicadores span, .mk-rel__indicadores small { color: var(--ds-texto-2); font-size: 12.5px; }
-.mk-rel__indicadores div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 2px 0; }
+.mk-rel__indicadores small { display: block; }
+.mk-rel__indicadores small.mk-rel__var { white-space: normal; }
+.mk-rel__indicadores div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; margin: 2px 0; }
 .mk-rel__indicadores b { overflow-wrap: anywhere; color: var(--ds-texto); font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .mk-rel .mk-rel__var, .mk-rel__var { color: var(--ds-texto-2); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .mk-rel .mk-rel__var.is-bom, .mk-rel__var.is-bom { color: var(--ds-acento-texto); }
 .mk-rel .mk-rel__var.is-ruim, .mk-rel__var.is-ruim { color: var(--ds-erro); }
 .mk-rel__num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* D-PROD-848: a forma diz o mesmo que a cor. */
+.mk-rel__cor { font-weight: 700; }
+.mk-rel__cor::before { margin-right: 5px; font-size: 9px; vertical-align: 1px; }
+.mk-rel__cor.is-verde { color: var(--ds-acento-texto); }
+.mk-rel__cor.is-verde::before { content: "●"; content: "●" / ""; }
+.mk-rel__cor.is-amarelo { color: var(--ds-aviso-texto); }
+.mk-rel__cor.is-amarelo::before { content: "◆"; content: "◆" / ""; }
+.mk-rel__cor.is-vermelho { color: var(--ds-erro); }
+.mk-rel__cor.is-vermelho::before { content: "▲"; content: "▲" / ""; }
 .mk-rel__vazio { color: var(--ds-texto-3); }
 .mk-rel__tabela { overflow: hidden; border-radius: 12px; background: var(--ds-superficie); box-shadow: var(--ds-s1); }
 .mk-rel__tabela .mg-grid-wrap { height: auto; max-height: 62vh; }
 .mk-rel__pe { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 14px; border-top: 1px solid var(--ds-linha); color: var(--ds-texto-2); font-size: 13px; }
+.mk-rel__pe-acoes { display: inline-flex; flex: none; gap: 8px; margin-left: auto; }
 
 .mk-rel__grupos { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; color: var(--ds-texto-2); font-size: 13px; }
-.mk-studio__cab + .mk-rel__grupos { margin: 0 0 10px; }
+.mk-studio__cab + .mk-rel__grupos, .mk-rel__grupos + .mk-rel__grupos { margin: 0 0 10px; }
 .mk-rel__grupos > b { color: var(--ds-texto); font-weight: 600; }
 .mk-rel__marca { display: inline-flex; min-height: 30px; align-items: center; gap: 6px; padding: 0 4px 0 12px; border: 1px solid color-mix(in srgb, var(--ds-acento) 35%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--ds-acento) 12%, transparent); color: var(--ds-acento-texto); font-size: 13px; font-weight: 600; }
 .mk-rel__marca > button { display: inline-flex; min-width: 24px; height: 24px; align-items: center; justify-content: center; gap: 4px; padding: 0 4px; border: 0; background: transparent; color: inherit; font-size: 12.5px; font-weight: 500; }
@@ -44,9 +56,15 @@
 /* No celular, cada linha do relatório: o nome e o número principal; embaixo, o resto. */
 .mk-rel__linhas { margin: 0; padding: 0; list-style: none; }
 .mk-rel__linhas > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 11px 16px; border-top: 1px solid var(--ds-linha); font-size: 13px; }
+.mk-rel__linhas > li { position: relative; }
 .mk-rel__linhas > li:first-child { border-top: 0; }
+.mk-rel__toque { position: absolute; inset: 0; border: 0; background: transparent; }
+.mk-rel__toque:active { background: color-mix(in srgb, var(--ds-texto) 6%, transparent); }
+.mk-rel__abre { max-width: 100%; overflow: hidden; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; text-overflow: ellipsis; text-transform: inherit; cursor: pointer; }
+.mk-rel__abre:hover { text-decoration: underline; text-underline-offset: 3px; }
 .mk-rel__linhas > li > b { overflow-wrap: anywhere; color: var(--ds-texto); font-size: 15px; font-weight: 600; }
 .mk-rel__linhas > li > span { color: var(--ds-texto-2); }
+.mk-rel__linhas > li > .mk-rel__meses { display: flex; flex-wrap: wrap; gap: 2px 14px; }
 .mk-rel__linhas > li.is-soma { background: var(--ds-superficie-2); }
 .mk-rel__lado { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .mk-rel__lado > b { color: var(--ds-texto); font-size: 15px; font-variant-numeric: tabular-nums; }
@@ -76,7 +94,7 @@
 .mk-graf .is-zero { stroke: var(--ds-borda-forte); }
 .mk-graf__faixa { fill: var(--ds-texto); opacity: .06; }
 .mk-graf__linha { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.mk-graf__fatia, .mk-graf circle { stroke: var(--ds-superficie); stroke-width: 2; }
+.mk-graf__fatia, .mk-graf circle:not(.mk-graf__anel) { stroke: var(--ds-superficie); stroke-width: 2; }
 .mk-graf__balao { position: absolute; z-index: 1; top: 0; display: grid; gap: 2px; max-width: 60%; margin-left: 12px; padding: 8px 10px; border-radius: 8px; background: var(--ds-superficie); box-shadow: var(--ds-s2); font-size: 13px; pointer-events: none; }
 .mk-graf__balao.is-esq { margin-left: -12px; transform: translateX(-100%); }
 .mk-graf__legenda { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 8px; padding: 0; list-style: none; color: var(--ds-texto-2); font-size: 13px; }
@@ -85,6 +103,11 @@
 .mk-graf__legenda i, .mk-graf__balao i { display: inline-block; width: 10px; height: 10px; flex: none; margin-right: 4px; border-radius: 3px; }
 .mk-graf__barras { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .mk-graf__barras > li { display: grid; grid-template-columns: minmax(80px, 28%) 1fr; align-items: center; gap: 10px; }
+.mk-graf svg.is-abre { cursor: pointer; }
+.mk-graf svg.sem-contorno { outline: none; }
+.mk-graf__balao small { color: var(--ds-texto-2); }
+.mk-graf__abre { overflow: hidden; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.mk-graf__abre:hover { text-decoration: underline; text-underline-offset: 3px; }
 .mk-graf__barras span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mk-graf__barras div { display: grid; gap: 2px; min-width: 0; }
 .mk-graf__barras p { display: flex; align-items: center; gap: 8px; margin: 0; }
@@ -99,13 +122,23 @@
 .mk-pnl :is(.mk-graf h4, .mk-graf figcaption) { display: flex; min-height: 32px; align-items: center; margin: 0 0 4px; padding-right: 44px; }
 .mk-pnl .mk-graf { padding-top: 6px; }
 .mk-pnl { display: grid; gap: 12px; }
+.mk-pnl > .mk-studio__acoes { margin-left: 0; }
 .mk-pnl__cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; }
 .mk-pnl__cartao { position: relative; display: grid; min-width: 0; }
 .mk-pnl [aria-busy="true"] { opacity: .55; }
 .mk-pnl__ajustar { position: absolute; z-index: 1; top: 6px; right: 6px; }
+.mk-pnl .is-inteira { grid-column: 1 / -1; }
+.mk-pnl__titulo { display: flex; align-items: center; justify-content: space-between; min-height: 32px; }
+.mk-pnl__titulo h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.mk-pnl .mk-pnl__comacao { position: relative; padding-right: 46px; }
 @media (max-width: 767px) {
   .mk-pnl :is(.mk-graf h4, .mk-graf figcaption) { min-height: 44px; }
   .mk-pnl .mk-rel__indicadores { display: grid; grid-template-columns: 1fr 1fr; margin: 0; padding: 0; overflow: visible; }
   .mk-pnl .mk-rel__indicadores > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
+/* O modelo de linhas do celular tira o espaço entre o que está em volta dos campos. */
+@media (max-width: 639px) { .mk-pnl > .mk-studio__acoes, .mk-pnl__oque { margin-bottom: 12px; } }
+.er-folha .mk-pnl { margin-top: 14px; }
+.er-folha .mk-pnl__cartoes { display: block; }
+.er-folha .mk-pnl__cartoes > * { margin-bottom: 12px; break-inside: avoid; }
 .mk-aut__painel .mk-graf { margin-bottom: 12px; padding: 0; box-shadow: none; }

@@ -3,11 +3,11 @@
  *
  * Tudo aqui é SUGESTÃO, com a confiança e o motivo. Nada entra na importação sem a pessoa confirmar a correspondência.
  */
-import { chaveDoTexto, cortar, textoDaCelula } from './celulas.js';
+import { chaveDoTexto, cortar, semValor, textoDaCelula } from './celulas.js';
 import { ehEmail, formatoDaColuna, pistaDaData, pistaDoNumero, simOuNao } from './valores.js';
 
 /** @typedef {import('./celulas.js').Celula} Celula @typedef {import('./xlsx.js').LinhaLida} LinhaLida */
-/** @typedef {import('./valores.js').CampoDoDestino & { obrigatorio?: boolean, sinonimos?: readonly string[], conteudo?: string }} Campo `conteudo`: o tipo de coluna que sozinho já lembra este campo */
+/** @typedef {import('./valores.js').CampoDoDestino & { obrigatorio?: boolean, sinonimos?: readonly string[], conteudo?: string, por_extenso?: boolean }} Campo `conteudo`: o tipo de coluna que sozinho já lembra este campo; `por_extenso`: a escolha é pelo nome, e uma coluna de números é outra coisa */
 /** @typedef {{ id: string, nome: string, campos: readonly Campo[], fora?: ReadonlyArray<{ sinonimos: readonly string[], motivo: string }>, nome_da_linha?: readonly string[] }} DestinoVisto */
 
 const LINHAS_DO_CABECALHO = 20;
@@ -61,7 +61,7 @@ export const descreverColuna = (celulas, documentos = []) => {
   let logicas = 0;
   let inteiros = 0;
   for (const c of celulas) {
-    if (c === null || c === undefined) continue;
+    if (c === null || c === undefined || semValor(c)) continue;
     cheias += 1;
     const t = textoDaCelula(c);
     if (distintos.size < 200) distintos.add(t);
@@ -74,7 +74,7 @@ export const descreverColuna = (celulas, documentos = []) => {
     else if (typeof c === 'object') soma('n' in c ? (c.s ? 'dinheiro' : 'numero') : 'd' in c ? 'data' : 'b' in c ? 'sim_nao' : 'erro');
     else if (c.includes('@') && ehEmail(c)) soma('email');
     else if (pistaDaData(c)) soma('data');
-    else if (pistaDoNumero(c)) soma(/^0\d/.test(c) ? 'codigo' : /[^\d.,\s()-]/.test(c) ? 'dinheiro' : 'numero');
+    else if (pistaDoNumero(c)) soma(/^0\d/.test(c) ? 'codigo' : /[^\d.,\s()%-]/.test(c) ? 'dinheiro' : 'numero');
     else if (/^(sim|n[aã]o)$/i.test(c)) soma('sim_nao');
     else if (ehTelefone(c)) soma('telefone');
     else if (/\d/.test(c) && /^\S{2,24}$/.test(c)) soma('codigo');
@@ -109,14 +109,15 @@ export const lerColunas = (linhas, cabecalho, documentos = []) => {
 
 /** Conteúdo que é claramente de outro campo, mesmo com o título certo: "Contato" com telefones não é o responsável. */
 const DE_OUTRO_CAMPO = ['telefone', 'email', 'cpf', 'cnpj'];
+const deTexto = (/** @type {Campo} */ campo) => campo.tipo === 'texto' || campo.por_extenso === true;
 /** Quanto o conteúdo tira da nota do título. @param {Campo} campo @param {ColunaVista} c @returns {number} */
 const desconto = (campo, c) => {
   if (c.tipo === 'vazia' || c.tipo === 'erro') return 0;
   // Sim ou não: sem um dos dois na coluna, "Lote" é o número do lote, e não "controla lote".
   if (campo.tipo === 'booleano') return c.sim_ou_nao ? 0 : 100;
-  if (campo.tipo === 'texto' && DE_OUTRO_CAMPO.includes(c.tipo)) return 60;
+  if (deTexto(campo) && DE_OUTRO_CAMPO.includes(c.tipo)) return 60;
   // Nome feito de um código ("SAL-01") existe, mas a coluna de texto ao lado, se houver, é mais nome do que ela.
-  if (campo.tipo === 'texto' && campo.obrigatorio && c.tipo === 'codigo') return 15;
+  if (deTexto(campo) && campo.obrigatorio && c.tipo === 'codigo') return 15;
   return combina(campo, c) ? 0 : 40;
 };
 /** O tipo da coluna cabe no campo? @param {Campo} campo @param {ColunaVista} c */
@@ -126,7 +127,7 @@ const combina = (campo, c) => {
   if (['inteiro', 'decimal', 'dinheiro'].includes(campo.tipo)) return c.tipo === 'numero' || c.tipo === 'dinheiro';
   if (campo.tipo === 'documento') return !['data', 'email', 'dinheiro', 'texto', 'telefone'].includes(c.tipo);
   if (campo.tipo === 'email') return c.tipo === 'email' || c.tipo === 'texto';
-  if (campo.tipo === 'texto') return !['data', 'numero', 'dinheiro'].includes(c.tipo);
+  if (deTexto(campo)) return !['data', 'numero', 'dinheiro'].includes(c.tipo);
   return true;
 };
 
@@ -183,25 +184,32 @@ export const sugerirCorrespondencia = (colunas, destino) => {
 
 // ── Modelos salvos ──
 
-/** O modelo guarda o título de cada coluna, não a posição: a planilha pode mudar de ordem. @param {any} mapa @param {readonly ColunaVista[]} colunas */
-export const paraModelo = (mapa, colunas) => ({
-  colunas: mapa.colunas.map((/** @type {any} */ m) => ({ titulo: chaveDoTitulo(colunas.find((c) => c.coluna === m.coluna)?.titulo), campo: m.campo, ...(m.formato ? { formato: m.formato } : {}) })),
-  padroes: mapa.padroes ?? {},
+/** A data igual para todas é a do dia daquela planilha: num modelo, ela entraria calada no mês que vem. @param {Record<string, string>|undefined} padroes @param {readonly Campo[]} campos */
+const semAsDatas = (padroes, campos) => { const tipos = new Map(campos.map((c) => [c.id, c.tipo])); return Object.fromEntries(Object.entries(padroes ?? {}).filter(([k]) => tipos.has(k) && !['data', 'data_hora'].includes(String(tipos.get(k))))); };
+/** O modelo guarda o título de cada coluna, não a posição: a planilha pode mudar de ordem. @param {any} mapa @param {readonly ColunaVista[]} colunas @param {readonly Campo[]} campos os do cadastro */
+export const paraModelo = (mapa, colunas, campos) => ({
+  colunas: mapa.colunas.map((/** @type {any} */ m) => {
+    const titulo = chaveDoTitulo(colunas.find((c) => c.coluna === m.coluna)?.titulo);
+    const iguais = colunas.filter((c) => chaveDoTitulo(c.titulo) === titulo);
+    // Duas colunas "Valor": o modelo guarda qual delas é.
+    return { titulo, campo: m.campo, ...(titulo && iguais.length > 1 ? { vez: iguais.findIndex((c) => c.coluna === m.coluna) + 1, de: iguais.length } : {}), ...(m.formato ? { formato: m.formato } : {}) };
+  }),
+  padroes: semAsDatas(mapa.padroes, campos),
 });
 
 /**
- * O modelo que serve para estas colunas: todos os títulos dele estão no arquivo, sem repetição. Vence o que cobre mais.
+ * O modelo que serve para estas colunas: todos os títulos dele estão no arquivo, e os repetidos são tantos quantos eram. Vence o que cobre mais.
  * @param {ReadonlyArray<{ id: string, nome: string, documento: any }>} modelos @param {readonly ColunaVista[]} colunas @param {DestinoVisto} destino
  */
 export const acharModelo = (modelos, colunas, destino) => {
   const titulos = colunas.map((c) => chaveDoTitulo(c.titulo));
   const campos = new Set(destino.campos.map((c) => c.id));
   const [melhor] = modelos
-    .filter((m) => m.documento.colunas.length && m.documento.colunas.every((/** @type {any} */ x) => x.titulo && campos.has(x.campo) && titulos.filter((t) => t === x.titulo).length === 1))
+    .filter((m) => m.documento.colunas.length && m.documento.colunas.every((/** @type {any} */ x) => x.titulo && campos.has(x.campo) && titulos.filter((t) => t === x.titulo).length === (x.de ?? 1)))
     .sort((a, b) => b.documento.colunas.length - a.documento.colunas.length);
   if (!melhor) return null;
   return {
-    id: melhor.id, nome: melhor.nome, padroes: Object.fromEntries(Object.entries(melhor.documento.padroes ?? {}).filter(([k]) => campos.has(k))),
-    colunas: melhor.documento.colunas.map((/** @type {any} */ x) => ({ coluna: colunas[titulos.indexOf(x.titulo)].coluna, campo: x.campo, ...(x.formato ? { formato: x.formato } : {}) })),
+    id: melhor.id, nome: melhor.nome, padroes: semAsDatas(melhor.documento.padroes, destino.campos),
+    colunas: melhor.documento.colunas.map((/** @type {any} */ x) => ({ coluna: colunas.filter((_c, i) => titulos[i] === x.titulo)[(x.vez ?? 1) - 1].coluna, campo: x.campo, ...(x.formato ? { formato: x.formato } : {}) })),
   };
 };

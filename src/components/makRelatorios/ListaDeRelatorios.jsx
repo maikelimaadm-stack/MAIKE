@@ -5,12 +5,13 @@ import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { MenuSuspensoNaPagina, useMenuSuspenso } from "@/components/common/MenuSuspenso";
 import { useCelular } from "@/components/common/MobileSheet";
+import JanelaDosArquivados from "@/components/makStudio/JanelaDosArquivados";
 import { SeloDoRelatorio } from "./PecasDoRelatorio";
 import { CHAVE_DOS_RELATORIOS, useMontadorDoRelatorio } from "./useMesaDoRelatorio";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import useChatDaTela from "@/hooks/useChatDaTela";
 import { ROTULO_DA_SITUACAO, nomeDaComparacao, periodoNaTela } from "@/domain/makRelatorios/palavras";
-import { fraseDaRecusa, listarRelatorios } from "@/services/makRelatoriosService";
+import { fraseDaRecusa, listarArquivados, listarRelatorios, trazerDeVolta } from "@/services/makRelatoriosService";
 import { sfDaAcao } from "@/lib/icones/iconesDoSistema";
 import { t } from "@/lib/i18n";
 import { semAcento } from "../../../compartilhado/makStudio/constantes.js";
@@ -58,6 +59,7 @@ export default function ListaDeRelatorios({ alto, empresaId, abrir, comecar, dup
   const chat = useChatDaTela();
   const montador = useMontadorDoRelatorio();
   const [menu, setMenu] = useState(false);
+  const [arquivados, setArquivados] = useState(false);
   const buscar = t("reports.buscarRelatorios", "Buscar relatórios…");
   const novo = t("common.novo", "Novo");
   const fontes = montador.data?.existe.fontes;
@@ -93,7 +95,7 @@ export default function ListaDeRelatorios({ alto, empresaId, abrir, comecar, dup
         workspaceTitle="MAK Studio" searchPlaceholder={buscar} formId="mak-relatorios" createLabel={novo} createText={novo} columnsForCardsToolbar={RELATORIOS_COLUNAS}
         controller={{ ...c, saving: false, handleEdit: (/** @type {any} */ l) => abrir(l.id), handleEditSelected: abrirMarcado, onViewModeChange: (/** @type {string} */ m) => (m === "record" ? void abrirMarcado() : c.onViewModeChange(m)) }}
         listErrorMessage={fraseDaRecusa(c.listaQueryError, t("reports.naoCarregou", "Não foi possível carregar os relatórios. Confira a internet e tente de novo."))}
-        additionalMoreActions={[{ key: "duplicar", label: t("common.duplicar", "Duplicar"), simbolo: sfDaAcao("duplicar"), hidden: !marcado, onSelect: () => { if (marcado) duplicar(marcado.id); } }]}
+        additionalMoreActions={[...(montador.data?.pode?.publicar ? [{ key: "arquivados", label: t("automation.avisosArquivados", "Arquivados"), simbolo: "archivebox", onSelect: () => setArquivados(true) }] : []), { key: "duplicar", label: t("common.duplicar", "Duplicar"), simbolo: sfDaAcao("duplicar"), hidden: !marcado, onSelect: () => { if (marcado) duplicar(marcado.id); } }]}
         recordForm={null} showDelete={false} showDuplicate={false} onCreate={() => setMenu(true)} deleteDialog={{ title: "", descriptionOne: "", descriptionMany: () => "" }}
         contagemNomes={{ um: t("reports.relatorioMinusculo", "relatório"), varios: t("reports.relatoriosMinusculo", "relatórios") }} listBanner={alto}
         listSlot={(
@@ -107,6 +109,7 @@ export default function ListaDeRelatorios({ alto, empresaId, abrir, comecar, dup
         )}
       />
       <MenuSuspensoNaPagina aberto={naPagina} aoFechar={fechar} ancora={botaoNovo} rotulo={novo} itens={itens} aoEscolher={escolher} alinhar="start" testId="relatorio-menu-novo" />
+      {arquivados ? <JanelaDosArquivados chave={CHAVE_DOS_RELATORIOS} empresaId={empresaId} listar={listarArquivados} voltar={trazerDeVolta} frase={fraseDaRecusa} vazio={t("reports.nenhumArquivado", "Nenhum relatório arquivado.")} aoFechar={() => setArquivados(false)} /> : null}
     </>
   );
 }

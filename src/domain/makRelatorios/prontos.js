@@ -18,6 +18,13 @@ export const PRONTOS = Object.freeze([
     ],
   },
   {
+    id: 'combustivel-por-mes', get nome() { return t('reports.prontoCombustivelMes', 'Combustível mês a mês'); }, get descricao() { return t('reports.prontoCombustivelMesNota', 'O gasto de cada máquina no ano, com uma coluna para cada mês.'); },
+    alteracoes: () => [
+      ...dados('patrimonio.abastecimentos', { tipo: 'ano_ate_hoje' }), { op: 'agrupar', grupos: [{ campo: 'bem' }, { campo: 'data', por: 'mes' }] }, { op: 'definir_colunas', colunas: [soma('custo', t('reports.custo', 'Custo'))] },
+      { op: 'cruzar', grupo: 'data_mes' }, maior('total_custo'),
+    ],
+  },
+  {
     id: 'contas-da-semana', get nome() { return t('reports.prontoContas', 'Contas a pagar da semana'); }, get descricao() { return t('reports.prontoContasNota', 'O que vence nos próximos 7 dias, com o total.'); },
     alteracoes: () => [
       ...dados('financeiro.titulos', { tipo: 'proximos_dias', dias: 7 }), { op: 'definir_condicao', condicao: { e: [{ campo: 'direcao', op: 'igual', valor: 'PAGAR' }, { campo: 'situacao', op: 'em', valor: ['ABERTO', 'PARCIAL'] }] } },
@@ -29,6 +36,34 @@ export const PRONTOS = Object.freeze([
     alteracoes: () => [
       ...dados('financeiro.baixas', { tipo: 'mes_anterior' }, 'periodo_anterior'), { op: 'definir_condicao', condicao: { campo: 'direcao', op: 'igual', valor: 'PAGAR' } }, { op: 'agrupar', grupos: [{ campo: 'parceiro' }] },
       { op: 'definir_colunas', colunas: [soma('valor', t('reports.valor', 'Valor')), { id: 'parte', percentual: 'total_valor' }, { id: 'antes', anterior: 'total_valor' }, { id: 'mudou', variacao: 'total_valor' }] }, maior('total_valor'), desenho('barras', ['total_valor']),
+    ],
+  },
+  {
+    id: 'gastos-por-natureza', get nome() { return t('reports.prontoNatureza', 'Gastos por natureza'); }, get descricao() { return t('reports.prontoNaturezaNota', 'Para onde foi o dinheiro no mês passado, pago ou não.'); },
+    alteracoes: () => [
+      ...dados('financeiro.por_natureza', { tipo: 'mes_anterior' }, 'periodo_anterior'), { op: 'definir_condicao', condicao: { campo: 'direcao', op: 'igual', valor: 'GASTO' } }, { op: 'agrupar', grupos: [{ campo: 'natureza' }] },
+      { op: 'definir_colunas', colunas: [soma('valor', t('reports.valor', 'Valor')), { id: 'parte', percentual: 'total_valor' }, { id: 'antes', anterior: 'total_valor' }, { id: 'mudou', variacao: 'total_valor' }] }, maior('total_valor'), desenho('barras', ['total_valor']),
+    ],
+  },
+  {
+    id: 'centro-de-custo-por-mes', get nome() { return t('reports.prontoCentroDeCusto', 'Centro de custo mês a mês'); }, get descricao() { return t('reports.prontoCentroDeCustoNota', 'O gasto de cada centro de custo no ano, com uma coluna por mês.'); },
+    alteracoes: () => [
+      ...dados('financeiro.por_natureza', { tipo: 'ano_ate_hoje' }), { op: 'definir_condicao', condicao: { campo: 'direcao', op: 'igual', valor: 'GASTO' } }, { op: 'agrupar', grupos: [{ campo: 'centro_custo' }, { campo: 'emissao', por: 'mes' }] },
+      { op: 'definir_colunas', colunas: [soma('valor', t('reports.valor', 'Valor'))] }, { op: 'cruzar', grupo: 'emissao_mes' }, maior('total_valor'),
+    ],
+  },
+  {
+    id: 'insumos-por-pasto', get nome() { return t('reports.prontoInsumos', 'Insumos por pasto'); }, get descricao() { return t('reports.prontoInsumosNota', 'O que as atividades gastaram de cada produto no ano, com subtotal por pasto.'); },
+    alteracoes: () => [
+      ...dados('atividades.produtos', { tipo: 'ano_ate_hoje' }), { op: 'agrupar', grupos: [{ campo: 'pasto' }, { campo: 'produto' }, { campo: 'unidade' }] },
+      { op: 'definir_colunas', colunas: [soma('quantidade', t('reports.quantidade', 'Quantidade')), soma('custo', t('reports.custo', 'Custo'))] }, { op: 'mostrar', subtotais: true }, maior('total_custo'),
+    ],
+  },
+  {
+    id: 'pecas-por-maquina', get nome() { return t('reports.prontoPecas', 'Peças por máquina'); }, get descricao() { return t('reports.prontoPecasNota', 'O que cada máquina gastou de peças no ano, com subtotal.'); },
+    alteracoes: () => [
+      ...dados('patrimonio.pecas', { tipo: 'ano_ate_hoje' }), { op: 'agrupar', grupos: [{ campo: 'bem' }, { campo: 'produto' }] },
+      { op: 'definir_colunas', colunas: [soma('custo', t('reports.custo', 'Custo'))] }, { op: 'mostrar', subtotais: true }, maior('total_custo'),
     ],
   },
   {
@@ -50,6 +85,16 @@ export const PRONTOS = Object.freeze([
     alteracoes: () => [
       ...dados('rebanho.acontecimentos', { tipo: 'ano_ate_hoje' }), { op: 'definir_condicao', condicao: { campo: 'tipo', op: 'igual', valor: 'MORTE' } }, { op: 'agrupar', grupos: [{ campo: 'causa' }, { campo: 'categoria_oficial' }] },
       { op: 'definir_colunas', colunas: [soma('cabecas', t('reports.cabecas', 'Cabeças')), { id: 'parte', percentual: 'total_cabecas' }] }, { op: 'mostrar', subtotais: true }, maior('total_cabecas'), { op: 'escolher_indicadores', ids: ['rebanho.mortes', 'rebanho.mortalidade'] },
+    ],
+  },
+  {
+    id: 'compras-de-animais', get nome() { return t('reports.prontoCompras', 'Compras de animais'); }, get descricao() { return t('reports.prontoComprasNota', 'O ano até hoje, por fornecedor: cabeças, custo e quanto saiu cada uma.'); },
+    alteracoes: () => [
+      ...dados('rebanho.entradas', { tipo: 'ano_ate_hoje' }), { op: 'definir_condicao', condicao: { campo: 'motivo', op: 'igual', valor: 'Compra' } }, { op: 'agrupar', grupos: [{ campo: 'fornecedor' }] },
+      { op: 'definir_colunas', colunas: [
+        soma('cabecas', t('reports.cabecas', 'Cabeças')), soma('custo', t('reports.custo', 'Custo')),
+        { id: 'por_cabeca', nome: t('reports.custoPorCabeca', 'Custo por cabeça'), conta: 'media_ponderada', campo: 'custo_por_cabeca', peso: 'cabecas' },
+      ] }, maior('total_custo'),
     ],
   },
   {

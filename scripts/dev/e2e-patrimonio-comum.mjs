@@ -42,7 +42,8 @@ export class Divergencia extends Error {}
 export const dec = (v) => (v == null ? null : String(v.toFixed ? v.toFixed(4) : v));
 
 /**
- * @param {{ nome: string, out: string, apiPort: number, webPort: number }} cfg
+ * @param {{ nome: string, out: string, apiPort: number, webPort: number, servidor?: string, ambiente?: Record<string, string>, ambienteDaTela?: Record<string, string>, contexto?: Record<string, any> }} cfg
+ *   `servidor`: outro arquivo que sobe o backend (a IA falsa do Studio); `ambiente`/`ambienteDaTela`: variáveis a mais de cada um; `contexto`: opções a mais do navegador (a posição do aparelho)
  */
 export const criarEnsaio = (cfg) => {
   const DATABASE_URL = exigirBancoLocal();
@@ -125,8 +126,9 @@ export const criarEnsaio = (cfg) => {
   };
   const subirServicos = async () => {
     const env = envLimpo();
-    subir('backend', process.execPath, ['backend/src/server.js'], {
+    subir('backend', process.execPath, [cfg.servidor ?? 'backend/src/server.js'], {
       ...env,
+      ...cfg.ambiente,
       NODE_ENV: 'development',
       PORT: String(cfg.apiPort),
       HOST: '127.0.0.1',
@@ -134,7 +136,7 @@ export const criarEnsaio = (cfg) => {
       AUTH_SECRET: process.env.E2E_AUTH_SECRET || 'ci-only-ephemeral-signing-key',
       FRONTEND_ORIGINS: `${WEB},http://localhost:${cfg.webPort}`,
     });
-    subir('vite', process.execPath, [path.join(RAIZ, 'node_modules/vite/bin/vite.js'), '--port', String(cfg.webPort), '--strictPort', '--host', '127.0.0.1'], { ...env, VITE_MAIKE_API_URL: API });
+    subir('vite', process.execPath, [path.join(RAIZ, 'node_modules/vite/bin/vite.js'), '--port', String(cfg.webPort), '--strictPort', '--host', '127.0.0.1'], { ...env, ...cfg.ambienteDaTela, VITE_MAIKE_API_URL: API });
     await esperarHttp(`${API}/health`, 'backend');
     await esperarHttp(`${WEB}/`, 'vite');
   };
@@ -196,6 +198,7 @@ export const criarEnsaio = (cfg) => {
       hasTouch: movel,
       locale: 'pt-BR',
       timezoneId: 'America/Sao_Paulo',
+      ...cfg.contexto,
     });
     await ctx.addInitScript(
       ({ t, e, c }) => {

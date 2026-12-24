@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { abrirRelatorio, fraseDaRecusa, guardarParaMim, lerMontador, publicarRelatorio } from "@/services/makRelatoriosService";
-import { acertarGrafico, comDataEscrita, fonteDo } from "@/domain/makRelatorios/editor";
+import { acertarGrafico, acertarLados, comDataEscrita, fonteDo, levarDestaques } from "@/domain/makRelatorios/editor";
 import { frase } from "@/domain/makStudio/documento";
 import { useRascunho } from "@/components/makStudio/useRascunho";
 import { CHAVE_DOS_RELATORIOS, CHAVES_DOS_MONTADORES } from "@/domain/makStudio/chaves";
@@ -38,7 +39,7 @@ export function useMesaDoRelatorio({ chave, novo, empresaId, aoGuardar }) {
   const existe = montador.data?.existe ?? null;
   const oQueExiste = useRef(existe);
   oQueExiste.current = existe;
-  const problemas = useMemo(() => (doc && existe ? conferirRelatorio(doc, { existe }).problemas.map((p) => ({ ...p, mensagem: frase(p.mensagem) })) : []), [doc, existe]);
+  const problemas = useMemo(() => (doc && existe ? conferirRelatorio(doc, { existe, daTela: true }).problemas.map((p) => ({ ...p, mensagem: frase(p.mensagem) })) : []), [doc, existe]);
   const pendente = Boolean(doc) && (chave ? Boolean(base) && !rascunho.semMudanca : true);
 
   /** Muda o rascunho da tela pela lista fechada de alterações. @param {any[]} alteracoes */
@@ -46,8 +47,13 @@ export function useMesaDoRelatorio({ chave, novo, empresaId, aoGuardar }) {
     if (!alteracoes.length || travado.current) return;
     const r = /** @type {any} */ (aplicarNoRelatorio(atual.current, alteracoes));
     if (!r.ok) return;
-    const acerto = acertarGrafico(r.definicao, oQueExiste.current);
-    por(comDataEscrita(acerto.length ? /** @type {any} */ (aplicarNoRelatorio(r.definicao, acerto)).definicao : r.definicao, oQueExiste.current));
+    const lados = acertarLados(atual.current, r.definicao, oQueExiste.current);
+    const nova = lados.length ? /** @type {any} */ (aplicarNoRelatorio(r.definicao, lados)).definicao : r.definicao;
+    if (lados.length) toast.info(t("reports.ladosSeparados", "Agora há dois lados, como a pagar e a receber. Eles não se somam, e ficaram separados."));
+    const { alteracoes: cores, saiu } = levarDestaques(atual.current, nova, oQueExiste.current);
+    if (saiu.length) toast.info(t("reports.coresSairam", "O número mudou, e as cores saíram: {{nomes}}.", { nomes: saiu.join(", ") }));
+    const acerto = [...cores, ...acertarGrafico(nova, oQueExiste.current)];
+    por(comDataEscrita(acerto.length ? /** @type {any} */ (aplicarNoRelatorio(nova, acerto)).definicao : nova, oQueExiste.current));
   }, [atual, por]);
 
   /** @param {"guardar"|"publicar"} oque @param {(criou: (chave: string) => void) => Promise<string>} fazer @returns {Promise<{ ok: boolean, mensagem?: string }>} */

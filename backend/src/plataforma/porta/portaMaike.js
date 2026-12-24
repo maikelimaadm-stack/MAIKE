@@ -16,17 +16,17 @@ import { montarCatalogoDeDados } from '../catalogoDados/catalogoDados.js';
 import { montarIndicadores } from '../indicadores/contratoIndicador.js';
 import { indicadoresDosRelatorios } from '../indicadores/indicadorDaPessoa.js';
 import { ErroPlataforma, resolverPeriodo } from '../../../../compartilhado/plataforma/index.js';
-import { diaDaEmpresa, horaDaEmpresa, lerAcesso, lerPessoa, nomesDasPessoas, nomesDosQueNaoVeem, pessoasAtivas } from './acesso.js';
-import { agendador, rodaNoDia } from './agendador.js';
+import { diaDaEmpresa, horaDaEmpresa, lerAcesso, lerPessoa, nomesDasPessoas, osQueNaoVeem, pessoasAtivas } from './acesso.js';
+import { agendador, rodaNoDia, resumoDaChave } from './agendador.js';
 import { regrasDaFazenda } from './regrasDaFazenda.js';
 import { criarAvisosNoBanco } from './avisos.js';
 import { existePara } from './existePara.js';
 import { criarFormatador, regionalDaFazenda, formatadorDaFazenda } from './formatador.js';
-import { relatoriosComIndicador, relatoriosNoBanco } from './relatorios.js';
+import { paineisNoBanco, relatoriosComIndicador, relatoriosNoBanco } from './relatorios.js';
 import { fazerZip } from './fazerZip.js';
 import { studioLigadoPara } from './studioLigado.js';
 import { ORIGEM_FATOS, oQueVe, origemDoIndicador, veOrigem } from './visibilidade.js';
-import { confirmarProposta, listarPropostas, recusarProposta } from './propostas.js';
+import { confirmarProposta, listarPropostas, paginaDePropostas, recusarProposta } from './propostas.js';
 import { FONTES_CADASTROS } from './fontes/cadastros.js';
 import { FONTES_CAMPO } from './fontes/campo.js';
 import { FONTES_ESTOQUE } from './fontes/estoque.js';
@@ -158,6 +158,10 @@ export const portaMaike = Object.freeze({
   regional: async (f, moeda) => { const r = await regionalDaFazenda(f); return { ...r, formatar: criarFormatador({ ...r, moeda }) }; },
   /** Os relatórios publicados e os que a pessoa guardou. */
   relatorios: relatoriosNoBanco,
+  /** Os painéis montados pela pessoa, publicados e guardados. */
+  paineis: paineisNoBanco,
+  /** Resumo curto de um texto. */
+  resumo: resumoDaChave,
   /** Junta e comprime as partes de um arquivo. */
   fazerZip,
   periodo: resolverPeriodo,
@@ -166,14 +170,15 @@ export const portaMaike = Object.freeze({
   regras: regrasDaFazenda,
   avisos: criarAvisosNoBanco({ oQueExiste }),
   propostas: Object.freeze({
+    pagina: (/** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {Parameters<typeof paginaDePropostas>[3]} */ o = {}) => paginaDePropostas(pessoa, oQueVe(oQueExiste(pessoa), pessoa), empresaId, o),
     listar: (/** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {{ situacao?: string, limite?: number, modulo_id?: string, registro_id?: string }} */ o = {}) => listarPropostas(pessoa, oQueVe(oQueExiste(pessoa), pessoa), empresaId, o),
-    confirmar: (/** @type {any} */ contexto, /** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {string} */ id, /** @type {import('./executorDeOperacoes.js').EscreverRota} */ escreverRota) => confirmarProposta(contexto, pessoa, oQueVe(oQueExiste(pessoa), pessoa), empresaId, id, escreverRota),
+    confirmar: (/** @type {any} */ contexto, /** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {string} */ id, /** @type {import('./executorDeOperacoes.js').EscreverRota} */ escreverRota, /** @type {Parameters<typeof confirmarProposta>[6]} */ o = {}) => confirmarProposta(contexto, pessoa, oQueVe(oQueExiste(pessoa), pessoa), empresaId, id, escreverRota, o),
     recusar: (/** @type {any} */ contexto, /** @type {any} */ pessoa, /** @type {string} */ empresaId, /** @type {string} */ id) => recusarProposta(contexto, pessoa, oQueVe(oQueExiste(pessoa), pessoa), empresaId, id),
   }),
   ORIGEM_FATOS,
   origemDoIndicador,
-  /** Das pessoas escolhidas, o nome das que não veem estes dados (e por isso não receberiam). @param {any} pessoa @param {string} empresaId @param {string[]} ids @param {{ fonte: string, campos: string[] }} origem @returns {Promise<string[]>} */
-  quemNaoVe: (pessoa, empresaId, ids, origem) => nomesDosQueNaoVeem(pessoa.clienteId, ids, (/** @type {any} */ p) => veOrigem(oQueVe(oQueExiste(p), p), origem), (contexto) => pessoaComModulos(contexto, empresaId)),
+  /** Das pessoas escolhidas, as que não veem estes dados (e por isso não receberiam). @param {any} pessoa @param {string} empresaId @param {string[]} ids @param {{ fonte: string, campos: string[] }} origem @returns {Promise<Array<{ id: string, nome: string }>>} */
+  quemNaoVe: (pessoa, empresaId, ids, origem) => osQueNaoVeem(pessoa.clienteId, ids, (/** @type {any} */ p) => veOrigem(oQueVe(oQueExiste(p), p), origem), (contexto) => pessoaComModulos(contexto, empresaId)),
   /** O erro como a pessoa pode ler: o que é nosso sai como está; o do banco ou do código, não. @param {unknown} erro */
   explicar: (erro) => (erro instanceof ErroPlataforma || erro instanceof AppError ? erro.message : 'não rodou por um erro do sistema; ela tenta de novo sozinha'),
   /**

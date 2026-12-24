@@ -15,8 +15,9 @@ import { CASAS_DA_MEDIA, agrupado, camposDasColunas, citados, colunasDoRelatorio
 /** @typedef {import('./definicao.js').ColunaPronta} ColunaPronta @typedef {import('./definicao.js').OQueExiste} OQueExiste */
 /**
  * `unidades`: a unidade ou a moeda do valor, quando ela muda de linha para linha. `motivos`: por que está vazio. `vazios`: quantos
- * registros ficaram fora da conta por não terem valor.
- * @typedef {{ tipo: 'linha'|'subtotal'|'total', valores: Record<string, any>, motivos: Record<string, string>, unidades: Record<string, string>, vazios: Record<string, number> }} LinhaPronta
+ * registros ficaram fora da conta por não terem valor. `registro`: na lista, o que a tela abre pela linha, quando quem leu o trouxe.
+ * @typedef {{ id: string, tipo?: string, numero?: string|null, titulo?: string|null }} Registro `numero` e `titulo`: por onde a tela dele o acha
+ * @typedef {{ tipo: 'linha'|'subtotal'|'total', valores: Record<string, any>, motivos: Record<string, string>, unidades: Record<string, string>, vazios: Record<string, number>, registro?: Registro }} LinhaPronta
  */
 /** `cortadas`: as que ficaram fora do limite (o total é de todas). @typedef {{ colunas: ColunaPronta[], linhas: LinhaPronta[], total: LinhaPronta|null, cortadas: number }} RelatorioPronto */
 /** @typedef {Array<Record<string, any>>} Linhas */
@@ -31,10 +32,16 @@ const emOrdem = (a, b, coluna, sinal) => {
   return sinal * (texto || (a < b ? -1 : Number(a > b)));
 };
 const LETRAS = Object.freeze(/** @type {Record<string, number>} */ ({ mes: 7, ano: 4 }));
-/** O valor do grupo numa linha: a data por mês vira AAAA-MM; por ano, AAAA. Texto vazio é o mesmo que sem valor. @param {{ campo: string, por?: string }} g @param {Record<string, any>} l */
-const valorDoGrupo = (g, l) => { const v = l[g.campo] ?? null; return v === '' ? null : v !== null && g.por && LETRAS[g.por] ? String(v).slice(0, LETRAS[g.por]) : v; };
+/** O valor do grupo numa linha: a data por mês vira AAAA-MM; por ano, AAAA. Texto vazio é o mesmo que sem valor, e o número com casas vale
+ * como a linha o mostra: 2,501 e 2,502 numa coluna de duas casas são a mesma linha. @param {{ campo: string, por?: string }} g @param {Record<string, any>} l @param {ColunaPronta} [coluna] a do grupo */
+export const valorDoGrupo = (g, l, coluna) => {
+  const v = l[g.campo] ?? null;
+  if (v === '' || v === null) return null;
+  if (coluna?.tipo === 'decimal') return escreverDecimal(lerDecimal(v), coluna.casas ?? 4);
+  return g.por && LETRAS[g.por] ? String(v).slice(0, LETRAS[g.por]) : v;
+};
 /** "Sal" e "SAL" são o mesmo grupo, como já são o mesmo na contagem de diferentes e no filtro. @param {any} v */
-const semCaixa = (v) => (typeof v === 'string' ? v.toLocaleLowerCase('pt-BR') : v);
+export const semCaixa = (v) => (typeof v === 'string' ? v.toLocaleLowerCase('pt-BR') : v);
 /** @template T @param {T[]} itens @param {(x: T) => string} chave @returns {Map<string, T[]>} */
 const separar = (itens, chave) => {
   const r = new Map();
@@ -108,7 +115,7 @@ const montarPlano = (doc, { linhas, anteriores = null }, { existe, hoje }) => {
   if (!agrupado(doc)) {
     const contas = doc.colunas.map((/** @type {any} */ c) => ({ id: c.id, campo: c.campo, unidade_de: daColuna.get(c.id)?.unidade_de, calcular: c.formula ? compilarFormula(c.formula, { campos: daFonte }, { hoje, casas: null }) : null }));
     const prontas = linhas.map((l) => {
-      const p = nova('linha');
+      const p = /** @type {LinhaPronta} */ ({ ...nova('linha'), ...(l._abre ? { registro: l._abre } : {}) });
       for (const c of contas) {
         const r = c.calcular ? c.calcular(l) : { valor: l[c.campo] ?? null };
         guardar(p, c.id, { ...r, moeda: /** @type {any} */ (r).moeda ?? (c.unidade_de ? l[c.unidade_de] : null) });
@@ -136,7 +143,7 @@ const montarPlano = (doc, { linhas, anteriores = null }, { existe, hoje }) => {
   /** @param {LinhaPronta['tipo']} tipo @param {Record<string, any>} chaves @param {Linhas} de @param {Linhas|null|undefined} doAntes @returns {Par} */
   const par = (tipo, chaves, de, doAntes) => ({ l: nova(tipo, { ...chaves }), de, antes: anteriores ? { l: nova(tipo, { ...chaves }), de: doAntes ?? [] } : null });
   const grupos = /** @type {string[]} */ (doc.grupos.map(idDoGrupo));
-  const chaveCom = (/** @type {any[]} */ quais) => (/** @type {Record<string, any>} */ l) => JSON.stringify(quais.map((g) => semCaixa(valorDoGrupo(g, l))));
+  const chaveCom = (/** @type {any[]} */ quais) => (/** @type {Record<string, any>} */ l) => JSON.stringify(quais.map((g) => semCaixa(valorDoGrupo(g, l, daColuna.get(idDoGrupo(g))))));
   /** Os pares de um agrupamento, com o nome do grupo como apareceu primeiro. @param {any[]} quais @param {LinhaPronta['tipo']} tipo @returns {Map<string, Par>} */
   const emPares = (quais, tipo) => {
     const chave = chaveCom(quais);
@@ -146,7 +153,7 @@ const montarPlano = (doc, { linhas, anteriores = null }, { existe, hoje }) => {
     return new Map([...new Set([...agora.keys(), ...antes.keys()])].map((k) => {
       const de = agora.get(k) ?? [];
       const modelo = de[0] ?? antes.get(k)?.[0] ?? {};
-      return [k, par(tipo, Object.fromEntries(quais.map((g) => [idDoGrupo(g), valorDoGrupo(g, modelo)])), de, antes.get(k))];
+      return [k, par(tipo, Object.fromEntries(quais.map((g) => [idDoGrupo(g), valorDoGrupo(g, modelo, daColuna.get(idDoGrupo(g)))])), de, antes.get(k))];
     }));
   };
   const pares = [...emPares(doc.grupos, 'linha').values()];
@@ -178,6 +185,9 @@ const montarPlano = (doc, { linhas, anteriores = null }, { existe, hoje }) => {
         const r = calcular({ ...l.valores, ...Object.fromEntries(usa.filter((id) => dinheiro.has(id)).map((id) => [comMoeda(id), l.unidades[id] ?? null])) });
         // "Falta um valor" não explica nada quando o que falta é uma coluna que já tem o seu motivo.
         const outro = r.motivo === 'VALOR_AUSENTE' ? usa.map((id) => l.motivos[id]).find((m) => m && m !== 'VALOR_AUSENTE') : null;
+        // Nem "se estiver vazio, use zero" vale aqui: a coluna não está vazia, ela junta real com dólar, ou litro com quilo.
+        const mistura = usa.map((id) => l.motivos[id]).find((m) => m === 'MOEDAS_MISTURADAS' || m === 'UNIDADES_MISTURADAS');
+        if (mistura) { guardar(l, c.id, { valor: null, motivo: mistura }); return; }
         const daLinha = pronta.unidade_de ? usa.filter((id) => daColuna.get(id)?.unidade_de === pronta.unidade_de).map((id) => l.unidades[id]).find(Boolean) : null;
         guardar(l, c.id, { ...r, ...(outro ? { motivo: outro } : {}), moeda: r.moeda ?? daLinha });
       }));

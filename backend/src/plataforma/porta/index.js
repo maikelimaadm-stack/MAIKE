@@ -2,6 +2,7 @@
 import { registrarRotas } from '../rotas.js';
 import { registrarRotasDaCentral } from '../rotasDaCentral.js';
 import { registrarRotasDoImportador } from '../rotasDoImportador.js';
+import { registrarRotasDosPaineis } from '../rotasDosPaineis.js';
 import { registrarRotasDosRelatorios } from '../rotasDosRelatorios.js';
 import { rodarRegras } from '../automacoes/rodar.js';
 import { criarCentralDeAvisos } from '../avisos/centralDeAvisos.js';
@@ -16,6 +17,7 @@ export const registrarPlataformaRoutes = async (app) => {
   await registrarRotasDaCentral(app, portaMaike);
   await registrarRotasDoImportador(app, portaMaike);
   await registrarRotasDosRelatorios(app, portaMaike);
+  await registrarRotasDosPaineis(app, portaMaike);
 };
 /**
  * Os avisos sem ler de uma pessoa, com a prioridade, e se ela está no horário de silêncio (D-PROD-758: um canal de fora
@@ -35,5 +37,5 @@ export const rodarRegrasDaPlataforma = async (o) => (studioLigado() ? rodarRegra
  */
 export const listarAvisos = async (contexto, filtro) => {
   const { itens } = await central.listar(contexto, filtro?.empresa_id, { limite: Number(filtro?.limite) || 50 });
-  return { items: itens.map((a) => ({ id: a.id, modulo: a.modulo, titulo: a.titulo, texto: a.texto, automacao_id: a.automacao_id, createdAt: a.criado_em })) };
+  return { items: itens.map((a) => ({ id: a.id, modulo: a.modulo, titulo: a.titulo, texto: a.texto, automacao_id: a.automacao_id, createdAt: a.criado_em, ...(a.registro_tipo === 'Relatorio' && a.registro_id ? { no_studio: { tipo: 'relatorio', id: a.registro_id } } : {}) })) };
 };

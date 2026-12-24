@@ -2,9 +2,10 @@
  * MAK IA — usar pela conversa o que foi criado no MAK Studio (D-PROD-781): ver os lançamentos de um módulo criado, fazer uma
  * conta sobre qualquer lista de dados e preparar um lançamento.
  *
- * Três ferramentas, nenhuma grava:
+ * Quatro ferramentas, nenhuma grava:
  *  - `consultar_controle`: os módulos que ESTA pessoa usa, os campos e os lançamentos, pelas rotas reais;
- *  - `calcular_dados`: um relatório montado na hora, sem guardar;
+ *  - `calcular_dados`: um relatório montado na hora, sem guardar, ou um indicador que já existe;
+ *  - `lancamentos_prontos`: o que uma automação ou um controle deixou esperando a confirmação, e o que já se decidiu (D-PROD-835);
  *  - `preparar_registro`: monta o comando do registro e mostra o cartão. A gravação é a de sempre: cartão, vale assinado, ensaio
  *    na rota real, Confirmar.
  *
@@ -16,9 +17,11 @@ import { AppError } from '../../../shared/errors/AppError.js';
 import { portaMaike } from '../../../plataforma/porta/portaMaike.js';
 import { gerarRelatorio } from '../../../plataforma/relatorios/gerar.js';
 import { ehNumerico } from '../../../../../compartilhado/plataforma/index.js';
-import { PERMISSAO_DA_ACAO, SITUACOES_DO_REGISTRO, acoesPossiveis, campoAutomatico, ehObjeto, etapaDoRegistro, etapasDe, iguais, passagensPossiveis, tipoDe, tituloDoRegistro, vazio } from '../../../../../compartilhado/makStudio/index.js';
+import { TIPOS_COMPARACAO } from '../../../../../compartilhado/plataforma/periodos.js';
+import { PERMISSAO_DA_ACAO, SITUACOES_DO_REGISTRO, acoesPossiveis, campoAutomatico, ehObjeto, etapaDoRegistro, etapasDe, iguais, passagensPossiveis, semAcento, tipoDe, tituloDoRegistro, vazio } from '../../../../../compartilhado/makStudio/index.js';
 import { validarEntrada } from '../assistenteFiltros.js';
 import { linhasDoConstrutor } from './contratoConstrutor.js';
+import { verIndicadores } from './indicadoresNaConversa.js';
 import { campoParaIA, camposVivos, criarLeitorDeCampos, listar, pessoal, porNome, semPessoal, valorEscrito } from './valorDito.js';
 
 /** @typedef {{ id: string, versao: number, acoes: string[], grupos?: any, documento: any, ambiente: 'real'|'teste' }} ModuloEmUso */
@@ -31,7 +34,7 @@ const LINHAS_DA_CONTA = 60;
 /** Folga sobre o teto da resposta de uma ferramenta: o que não cabe sai da lista, nunca cortado no meio. */
 const LETRAS = 12_000;
 
-export const NOMES_DOS_REGISTROS = Object.freeze(['consultar_controle', 'calcular_dados', 'preparar_registro']);
+export const NOMES_DOS_REGISTROS = Object.freeze(['consultar_controle', 'calcular_dados', 'lancamentos_prontos', 'preparar_registro']);
 
 export const DEFINICOES_DOS_REGISTROS = Object.freeze([
   {
@@ -49,10 +52,18 @@ export const DEFINICOES_DOS_REGISTROS = Object.freeze([
   },
   {
     name: 'calcular_dados',
-    description: 'Faz a conta agora sobre qualquer lista de dados do sistema ou de um controle criado, sem guardar nada: soma, média, quantos, por mês, por comprador, comparado com outro período. Recebe as mesmas alteracoes de um relatório (vocabulario_construcao com tipo relatorio, e dados com o id da lista; a de um controle criado é studio. seguido do id dele). Use para "quantos m³ saíram este mês", "quanto gastei por fornecedor". Quando ela quiser ver sempre, ofereça criar o relatório.',
+    description: 'Faz a conta agora sobre qualquer lista de dados do sistema ou de um controle criado, sem guardar nada: soma, média, quantos, por mês, por comprador, comparado com outro período. Recebe as mesmas alteracoes de um relatório (vocabulario_construcao com tipo relatorio, e dados com o id da lista; a de um controle criado é studio. seguido do id dele). Use para "quantos m³ saíram este mês", "quanto gastei por fornecedor". Quando ela quiser ver sempre, ofereça criar o relatório. Para um indicador que já existe ("como está a minha meta de diesel?"), mande só indicadores, pelo nome, no lugar das alteracoes; lista vazia traz os que ela criou.',
     input_schema: {
-      type: 'object', additionalProperties: false, required: ['alteracoes'],
-      properties: { alteracoes: { type: 'array', minItems: 1, maxItems: 40, items: { type: 'object', required: ['op'], properties: { op: { type: 'string' } } } }, limite: { type: 'integer', minimum: 1, maximum: LINHAS_DA_CONTA } },
+      type: 'object', additionalProperties: false,
+      properties: { indicadores: { type: 'array', maxItems: 10, items: ID }, periodo: { type: 'object', description: 'só com indicadores: { "tipo": "mes_anterior" }; sem ele, o do próprio indicador, que é onde a meta vale' }, comparar: { type: 'string', enum: [...TIPOS_COMPARACAO], description: 'só com indicadores' }, alteracoes: { type: 'array', minItems: 1, maxItems: 40, items: { type: 'object', required: ['op'], properties: { op: { type: 'string' } } } }, limite: { type: 'integer', minimum: 1, maximum: LINHAS_DA_CONTA } },
+    },
+  },
+  {
+    name: 'lancamentos_prontos',
+    description: 'Os lançamentos que uma automação ou um controle criado deixou prontos. Sem situacao, os que esperam alguém confirmar; lancados: os que já foram confirmados, com quem e quando; nao_lancados: os recusados, vencidos ou cuja situação acabou. Só leitura: confirmar, corrigir ou recusar é na tela.',
+    input_schema: {
+      type: 'object', additionalProperties: false,
+      properties: { situacao: { type: 'string', enum: ['esperando', 'lancados', 'nao_lancados'] }, busca: { type: 'string', maxLength: 100, description: 'só os que têm estas palavras no título ou no que levam' } },
     },
   },
   {
@@ -66,9 +77,14 @@ export const DEFINICOES_DOS_REGISTROS = Object.freeze([
 ]);
 
 /** Vai junto da instrução do Studio. */
-export const INSTRUCAO_REGISTROS = 'Controle criado no MAK Studio já em uso: para ver o que foi lançado, consultar_controle; para somar, contar ou agrupar, calcular_dados; para lançar ou mudar um lançamento, consultar_controle (para ver os campos) e preparar_registro. "Lança no controle de pragas…" é preparar_registro, não propor_construcao: propor muda o próprio controle. Só pergunte o que for obrigatório e ela não disse. Se o contexto da tela traz um registro studio_uso, é o controle aberto na frente dela, e "lança aqui", "quanto deu?" falam dele (studio_uso_teste: é a versão de teste; mande controle como teste: seguido do id). Foto e posição se põem na tela. Depois que ela confirmar, Ver os lançamentos, no próprio cartão, abre a lista.';
+export const INSTRUCAO_REGISTROS = 'Controle criado no MAK Studio já em uso: para ver o que foi lançado, consultar_controle; para somar, contar ou agrupar, ou ver como está um indicador ou a meta dele, calcular_dados; para lançar ou mudar um lançamento, consultar_controle (para ver os campos) e preparar_registro. "Lança no controle de pragas…" é preparar_registro, não propor_construcao: propor muda o próprio controle. Só pergunte o que for obrigatório e ela não disse. "Ficou algo para confirmar?", "o que a automação deixou pronto?" e "quem confirmou aquela saída?" são lancamentos_prontos: conte o que espera e diga onde se decide; não prepare outro lançamento igual. Relatório ou automação arquivado (studio.definicao.listar traz a situação) volta só pela tela: na parte Relatórios ou Automações, em Mais opções, Arquivados. Se o contexto da tela traz um registro studio_uso, é o controle aberto na frente dela, e "lança aqui", "quanto deu?" falam dele (studio_uso_teste: é a versão de teste; mande controle como teste: seguido do id). Foto e posição se põem na tela. Depois que ela confirmar, Ver os lançamentos, no próprio cartão, abre a lista.';
 
 const SITUACAO = Object.freeze(/** @type {Record<string, string>} */ ({ aberto: 'Aberto', aguardando_aprovacao: 'Esperando aprovação', recusado: 'Recusado', confirmado: 'Confirmado', cancelado: 'Cancelado' }));
+/** Como a rota chama cada lista de lançamentos prontos. */
+const PRONTOS = Object.freeze(/** @type {Record<string, string>} */ ({ esperando: 'PENDENTE', lancados: 'LANCADA', nao_lancados: 'NAO_LANCADA' }));
+const COMO_TERMINOU = Object.freeze(/** @type {Record<string, string>} */ ({ RECUSADA: 'recusado', VENCIDA: 'venceu sem ninguém decidir', ENCERRADA: 'a situação que pediu acabou' }));
+/** Páginas lidas quando se procura uma palavra. */
+const PAGINAS_DA_BUSCA = 5;
 const DEPOIS = Object.freeze(/** @type {Record<string, string>} */ ({ cancelar: 'Cancelado', excluir: 'Excluído', recusar: 'Recusado', aprovar: 'Confirmado' }));
 
 /**
@@ -90,7 +106,7 @@ export const criarExecutorDosRegistros = (contexto, empresaId, { chamarRota, lan
     return corpo;
   };
 
-  /** @type {Promise<{ hoje: string, moeda: string, locale: string, fuso: string }>|null} */
+  /** @type {Promise<{ hoje: string, moeda: string, locale: string, fuso: string, formatar: (campo: any, valor: any, linha: any) => string }>|null} */
   let fazendaLida = null;
   const daFazenda = () => (fazendaLida ??= portaMaike.pessoa(contexto).then((p) => portaMaike.emLeitura(p, empresaId, async (f) => ({ hoje: f.hoje, moeda: f.moeda, ...await portaMaike.regional(f, f.moeda) }))));
 
@@ -187,6 +203,8 @@ export const criarExecutorDosRegistros = (contexto, empresaId, { chamarRota, lan
     },
 
     calcular_dados: async (/** @type {any} */ e) => {
+      if (Boolean(e.indicadores) === Boolean(e.alteracoes)) throw erro('mande alteracoes, para fazer uma conta, ou indicadores, para ver um que já existe');
+      if (e.indicadores) return verIndicadores(e, { contexto, empresaId, ler, formatar: async () => (await daFazenda()).formatar });
       const { construtor: c } = relatorio;
       const ctx = await relatorio.ctxDe();
       // Nome não importa numa conta que não se guarda: sem ele, o relatório não abriria.
@@ -195,14 +213,15 @@ export const criarExecutorDosRegistros = (contexto, empresaId, { chamarRota, lan
       const feito = c.aplicar(vazia, alteracoes);
       const devolver = (/** @type {any[]} */ problemas) => ({ calculado: false, problemas: problemas.slice(0, 10), observacao: 'Corrija e mande a lista inteira de novo.' });
       if (feito.ok !== true) return devolver(feito.problemas);
-      const { problemas } = await c.conferir(feito.definicao, ctx);
+      // O nome repetido só impede quem guarda.
+      const problemas = (await c.conferir(feito.definicao, ctx)).problemas.filter((/** @type {any} */ p) => p.codigo !== 'nome_repetido');
       if (problemas.length) return devolver(problemas);
       const r = await gerarRelatorio({ porta: portaMaike, pessoa: await portaMaike.pessoaComModulos(contexto, empresaId), empresaId, documento: feito.definicao, com_regional: true });
-      const escrever = (/** @type {any} */ l) => Object.fromEntries(r.colunas.map((/** @type {any} */ k) => {
-        const v = l.valores[k.id] ?? null;
-        const u = l.unidades[k.id];
-        return [k.nome, v === null ? null : k.tipo === 'data' && v.length < 10 ? v.split('-').reverse().join('/') : r.regional.formatar({ ...k, unidade_de: u ? 'u' : undefined }, v, { u })];
-      }));
+      /** O mês e o ano de um grupo não são uma data inteira. @param {any} k @param {any} v @param {string} [u] */
+      const valorDe = (k, v, u) => (v === null ? null : k.tipo === 'data' && v.length < 10 ? v.split('-').reverse().join('/') : r.regional.formatar({ ...k, unidade_de: u ? 'u' : undefined }, v, { u }));
+      // Cruzado, a mesma medida vem uma vez para cada mês: sem o mês no nome, uma ficaria por cima da outra.
+      const nomeDa = (/** @type {any} */ k) => (!k.cruza ? k.nome : k.cruza.total ? `${k.nome}, ao todo` : `${k.nome}, ${valorDe(k.cruza.de, k.cruza.valor) ?? `sem ${k.cruza.de.nome.toLowerCase()}`}`);
+      const escrever = (/** @type {any} */ l) => Object.fromEntries(r.colunas.map((/** @type {any} */ k) => [nomeDa(k), valorDe(k, l.valores[k.id] ?? null, l.unidades[k.id])]).filter((/** @type {any[]} */ [, v], /** @type {number} */ i) => v !== null || !r.colunas[i].cruza));
       const linhas = r.linhas.filter((/** @type {any} */ l) => l.tipo === 'linha');
       const limite = e.limite ?? 30;
       const semTotal = r.total && r.colunas.some((/** @type {any} */ k) => ehNumerico(k.tipo) && r.total.motivos[k.id]);
@@ -210,6 +229,43 @@ export const criarExecutorDosRegistros = (contexto, empresaId, { chamarRota, lan
         calculado: true, dados: r.dados, registros_lidos: r.registros, ...(r.periodo ? { periodo: r.periodo } : {}), ...(r.total ? { total: escrever(r.total) } : {}), ...(semTotal ? { aviso_do_total: 'há coluna sem total porque junta unidades ou moedas diferentes' } : {}),
         ...(linhas.length > limite || r.cortadas ? { linhas_no_total: linhas.length + (r.cortadas ?? 0) } : {}), ...(r.escondidas ? { escondidas: `${r.escondidas} coluna(s) de fora: esta pessoa não pode ver` } : {}),
       }, 'linhas', linhas.slice(0, limite).map(escrever));
+    },
+
+    lancamentos_prontos: async (/** @type {any} */ e) => {
+      const qual = e.situacao ?? 'esperando';
+      const todos = [...(await lerModulos()).todos, ...(await lerModulos()).testes];
+      /** O campo que a IA não lê, neste módulo ou em algum de mesmo nome: na dúvida, fica de fora. @param {any} p */
+      const soNaTela = (p) => {
+        if (p.operacao !== 'studio.registro.criar') return () => false;
+        const daqui = todos.filter((m) => (p.corpo?.modulo_id ? m.id === p.corpo.modulo_id : m.documento.nome === p.operacao_nome));
+        const campos = daqui.flatMap((m) => m.documento.campos ?? []);
+        return (/** @type {string} */ rotulo) => { const c = campos.filter((x) => x.rotulo === rotulo); return !c.length || c.some((x) => pessoal(x) || x.campos?.some(pessoal)); };
+      };
+      const fazenda = await daFazenda();
+      const quando = (/** @type {string|null} */ v) => (v ? valorEscrito({ id: 'quando', tipo: 'data_hora' }, v, fazenda) : null);
+      const paraIA = (/** @type {any} */ p) => {
+        const fora = soNaTela(p);
+        const escondidas = p.linhas.filter((/** @type {any} */ l) => fora(l.rotulo));
+        const noTitulo = escondidas.some((/** @type {any} */ l) => l.valor && p.titulo.includes(l.valor));
+        return {
+          ...(noTitulo ? {} : { titulo: p.titulo }), lancamento: p.operacao_nome, leva: Object.fromEntries(p.linhas.filter((/** @type {any} */ l) => !fora(l.rotulo)).map((/** @type {any} */ l) => [l.rotulo, l.valor])),
+          ...(escondidas.length ? { so_na_tela: escondidas.map((/** @type {any} */ l) => l.rotulo) } : {}),
+          ...(qual === 'esperando' ? { ficou_pronto_em: quando(p.criado_em), vence_em: quando(p.vence_em), ...(p.resultado?.recusa ? { ultima_recusa: p.resultado.recusa } : {}) }
+            : { em: quando(p.decidida_em), ...(p.decidida_por_nome ? { por: p.decidida_por_nome } : {}), ...(qual === 'lancados' ? { ...(p.registro?.numero ? { numero: p.registro.numero } : {}), ...(p.desfeita ? { depois: 'foi desfeito' } : {}) } : { terminou: COMO_TERMINOU[p.situacao] ?? p.situacao }) }),
+        };
+      };
+      const palavras = semAcento(e.busca ?? '').split(/\s+/).filter(Boolean);
+      const serve = (/** @type {any} */ x) => { const texto = semAcento(JSON.stringify(x)); return palavras.every((p) => texto.includes(p)); };
+      const achados = [];
+      let depois;
+      for (let i = 0; i < (palavras.length ? PAGINAS_DA_BUSCA : 1); i++) {
+        const r = await ler('/plataforma/propostas', { situacao: PRONTOS[qual], depois });
+        achados.push(...r.propostas.map(paraIA).filter(serve));
+        depois = r.proximo;
+        if (!depois) break;
+      }
+      const onde = 'MAK Studio, Automações, menu Mais opções, Lançamentos prontos';
+      return queCabem({ quantidade: achados.length, ...(depois ? { ha_mais: true } : {}), ...(achados.length ? {} : { observacao: 'nenhum entre os que esta pessoa pode decidir, nesta fazenda' }), ...(qual === 'esperando' && achados.length ? { para_decidir: `${onde}: confirmar, corrigir quantidade, valor, data ou texto antes, ou recusar` } : { onde }) }, 'lancamentos', achados);
     },
 
     preparar_registro: async (/** @type {any} */ e) => {

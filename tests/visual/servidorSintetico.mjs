@@ -9,6 +9,7 @@ import { rotearEstoque } from '../smoke/fixtures/estoqueConsultaFake.js';
 import { itensDaLixeira, rotearLixeira } from '../smoke/fixtures/lixeiraFake.js';
 import { aplicarNaAutomacao, automacaoVazia } from '../../compartilhado/plataforma/automacoes/index.js';
 import { criarServidorDoImportador } from '../apoio/servidorDoImportador.js';
+import { aplicarNoPainel, painelVazio } from '../../compartilhado/plataforma/paineis/index.js';
 import { aplicarNoRelatorio, relatorioVazio } from '../../compartilhado/plataforma/relatorios/index.js';
 import { FONTE_DO_MODULO, LANCAR_CONFERENCIA } from '../apoio/moduloComoFonte.js';
 import { criarServidorDasAutomacoes } from '../apoio/servidorDasAutomacoes.js';
@@ -202,8 +203,12 @@ const semearAutomacoes = async () => {
       historico: { dias: 7, fatos: null, avisos: 2, cortado: false }, avisos: [],
     },
     propostas: [
-      { id: 'prop-1', titulo: 'Revisão de Trator TP-02', operacao_nome: 'Manutenção de máquina', vence_em: '2026-11-23T13:00:00.000Z', linhas: [{ rotulo: 'Máquina', valor: 'Trator TP-02' }, { rotulo: 'Data', valor: '16/11/2026' }, { rotulo: 'Descrição', valor: 'Revisão de Trator TP-02' }, { rotulo: 'Tipo', valor: 'PREVENTIVA' }] },
-      { id: 'prop-2', titulo: 'Revisão de Pá carregadeira', operacao_nome: 'Manutenção de máquina', vence_em: '2026-11-23T13:00:00.000Z', linhas: [{ rotulo: 'Máquina', valor: 'Pá carregadeira' }, { rotulo: 'Data', valor: '16/11/2026' }, { rotulo: 'Descrição', valor: 'Revisão de Pá carregadeira' }, { rotulo: 'Tipo', valor: 'PREVENTIVA' }] },
+      { id: 'prop-1', titulo: 'Revisão de Trator TP-02', operacao_nome: 'Manutenção de máquina', vence_em: '2026-11-23T13:00:00.000Z', linhas: [{ rotulo: 'Máquina', valor: 'Trator TP-02' }, { rotulo: 'Data', valor: '16/11/2026' }, { rotulo: 'Descrição', valor: 'Revisão de Trator TP-02' }, { rotulo: 'Tipo', valor: 'PREVENTIVA' }], corrigir: [{ id: 'data', nome: 'Data', especie: 'data', obrigatorio: true, valor: '2026-11-16' }, { id: 'horas_parada', nome: 'Horas parada', especie: 'numero', obrigatorio: true, casas: 4, valor: '3.5' }, { id: 'descricao', nome: 'Descrição', especie: 'texto', obrigatorio: false, valor: 'Revisão de Trator TP-02' }], linhas_fixas: [{ rotulo: 'Máquina', valor: 'Trator TP-02' }, { rotulo: 'Tipo', valor: 'PREVENTIVA' }] },
+      { id: 'prop-2', titulo: 'Revisão de Pá carregadeira', operacao_nome: 'Manutenção de máquina', vence_em: '2026-11-23T13:00:00.000Z', linhas: [{ rotulo: 'Máquina', valor: 'Pá carregadeira' }, { rotulo: 'Data', valor: '16/11/2026' }, { rotulo: 'Descrição', valor: 'Revisão de Pá carregadeira' }, { rotulo: 'Tipo', valor: 'PREVENTIVA' }], corrigir: [{ id: 'data', nome: 'Data', especie: 'data', obrigatorio: true, valor: '2026-11-16' }, { id: 'horas_parada', nome: 'Horas parada', especie: 'numero', obrigatorio: true, casas: 4, valor: '3.5' }, { id: 'descricao', nome: 'Descrição', especie: 'texto', obrigatorio: false, valor: 'Revisão de Pá carregadeira' }], linhas_fixas: [{ rotulo: 'Máquina', valor: 'Pá carregadeira' }, { rotulo: 'Tipo', valor: 'PREVENTIVA' }] },
+    ],
+    decididas: [
+      { id: 'dec-1', titulo: 'Revisão de Caminhão 01', operacao_nome: 'Manutenção de máquina', situacao: 'CONFIRMADA', decidida_por_nome: 'ANA', decidida_em: '2026-11-13T13:00:00.000Z', vence_em: '2026-11-20T13:00:00.000Z', registro: { tipo: 'studio.mod-1', id: 'reg-1', numero: 128 }, linhas: [{ rotulo: 'Máquina', valor: 'Caminhão 01' }, { rotulo: 'Data', valor: '13/11/2026' }, { rotulo: 'Tipo', valor: 'PREVENTIVA' }] },
+      { id: 'dec-2', titulo: 'Revisão de Trator TP-05', operacao_nome: 'Manutenção de máquina', situacao: 'CONFIRMADA', decidida_por_nome: 'DONO', decidida_em: '2026-11-09T13:00:00.000Z', vence_em: '2026-11-16T13:00:00.000Z', registro: null, linhas: [{ rotulo: 'Máquina', valor: 'Trator TP-05' }, { rotulo: 'Data', valor: '09/11/2026' }, { rotulo: 'Tipo', valor: 'PREVENTIVA' }] },
     ],
     avisos: [
       { id: 'av-1', modulo: 'estoque', categoria: 'estoque', prioridade: 'critica', titulo: 'Sal mineral acabando', texto: 'Sal mineral · Barracão: 90 kg → 910 kg', registro_tipo: 'Produto', registro_id: 'p-sal', criado_em: '2026-11-16T10:00:00.000Z' },
@@ -226,27 +231,44 @@ const semearAutomacoes = async () => {
 
 /** D-PROD-738: os relatórios da imagem aprovada. */
 const semearRelatorios = async () => {
-  const servidor = criarServidorDosRelatorios({ agora: AGORA });
+  const servidor = criarServidorDosRelatorios({ agora: AGORA, bens: Object.fromEntries(BENS.map((b) => [b.id, b.nome])) });
   const montar = (/** @type {string} */ nome, /** @type {string} */ fonte, /** @type {any} */ periodo, /** @type {string|null} */ comparar, /** @type {any[]} */ ...alteracoes) => /** @type {any} */ (aplicarNoRelatorio(relatorioVazio(nome), [{ op: 'escolher_dados', fonte }, { op: 'definir_periodo', periodo, comparar }, ...alteracoes])).definicao;
   const soma = (/** @type {string} */ campo, /** @type {string} */ nome) => ({ id: `total_${campo}`, nome, conta: 'soma', campo });
   const por = (/** @type {string} */ campo, /** @type {any[]} */ ...colunas) => [{ op: 'agrupar', grupos: [{ campo }] }, { op: 'definir_colunas', colunas }];
   const mes = { tipo: 'mes_ate_hoje' };
-  await servidor.semear(montar(
+  const combustivel = await servidor.semear(montar(
     'Combustível por máquina', 'patrimonio.abastecimentos', mes, 'periodo_anterior', { op: 'agrupar', grupos: [{ campo: 'bem' }, { campo: 'unidade' }] },
     { op: 'definir_colunas', colunas: [soma('quantidade', 'Quantidade'), soma('custo', 'Custo'), { id: 'parte', percentual: 'total_custo' }, { id: 'antes', anterior: 'total_custo' }, { id: 'mudou', variacao: 'total_custo' }] },
-    { op: 'ordenar', por: [{ coluna: 'total_custo', sentido: 'decresce' }] }, { op: 'definir_grafico', grafico: { tipo: 'colunas', colunas: ['total_custo'] } }, { op: 'escolher_indicadores', ids: ['patrimonio.custo_combustivel', 'patrimonio.litros_por_hora', 'patrimonio.km_por_litro'] },
+    { op: 'ordenar', por: [{ coluna: 'total_custo', sentido: 'decresce' }] }, { op: 'definir_grafico', grafico: { tipo: 'colunas', colunas: ['total_custo'] } }, { op: 'escolher_indicadores', ids: ['patrimonio.custo_combustivel', 'patrimonio.litros_por_hora', 'patrimonio.km_por_litro'], metas: { 'patrimonio.custo_combustivel': { valor: '22000', quando: 'ate' }, 'patrimonio.litros_por_hora': { valor: '10', quando: 'ate' } } },
   ), 'todos');
-  await servidor.semear(montar('Contas a pagar da semana', 'financeiro.titulos', { tipo: 'proximos_dias', dias: 7 }, null, { op: 'definir_colunas', colunas: [{ id: 'vencimento', campo: 'vencimento' }, { id: 'parceiro', campo: 'parceiro' }, { id: 'saldo', campo: 'saldo', total: 'soma' }] }), 'todos');
+  const gastos = await servidor.semear(montar(
+    'Gastos por natureza', 'financeiro.por_natureza', { tipo: 'mes_ate_hoje' }, 'periodo_anterior', { op: 'definir_condicao', condicao: { campo: 'direcao', op: 'igual', valor: 'GASTO' } }, { op: 'agrupar', grupos: [{ campo: 'natureza' }] },
+    { op: 'definir_colunas', colunas: [{ id: 'total_valor', nome: 'Valor', conta: 'soma', campo: 'valor' }, { id: 'parte', percentual: 'total_valor' }, { id: 'antes', anterior: 'total_valor' }, { id: 'mudou', variacao: 'total_valor' }] },
+    { op: 'ordenar', por: [{ coluna: 'total_valor', sentido: 'decresce' }] }, { op: 'definir_grafico', grafico: { tipo: 'barras', colunas: ['total_valor'] } },
+  ), 'todos');
+  const contas = await servidor.semear(montar('Contas a pagar da semana', 'financeiro.titulos', { tipo: 'proximos_dias', dias: 7 }, null, { op: 'definir_colunas', colunas: [{ id: 'vencimento', campo: 'vencimento' }, { id: 'parceiro', campo: 'parceiro' }, { id: 'saldo', campo: 'saldo', total: 'soma' }] }), 'todos');
   await servidor.semear(montar('Entradas de estoque por fornecedor', 'estoque.movimentos', { tipo: 'mes_anterior' }, 'mesmo_periodo_ano_anterior', ...por('fornecedor', soma('valor', 'Valor'))), 'todos');
   await servidor.semear(montar('Rebanho por pasto e categoria', 'rebanho.grupos', null, null, ...por('pasto', soma('cabecas', 'Cabeças'))));
   await servidor.semear(montar('Gasto com diesel no mês', 'patrimonio.abastecimentos', mes, null, ...por('bem', soma('custo', 'Custo')), { op: 'definir_indicador', indicador: { coluna: 'total_custo', meta: { valor: '25000', quando: 'ate' } } }), 'so_eu');
   await servidor.semear(montar('Tarefas por responsável', 'tarefas.lancamentos', null, null, ...por('responsavel', { id: 'quantos', conta: 'contagem' })), 'so_eu');
+  // D-PROD-857: um painel montado com eles.
+  const relatorio = (/** @type {string} */ chave) => ({ tipo: 'relatorio', [chave.startsWith('g:') ? 'salvo' : 'relatorio']: chave.slice(2) });
+  const partes = [
+    { tipo: 'indicador', indicador: 'rebanho.cabecas' }, { tipo: 'indicador', indicador: 'patrimonio.custo_combustivel' }, { tipo: 'indicador', indicador: 'financeiro.a_pagar' }, { tipo: 'indicador', indicador: 'estoque.valor' },
+    relatorio(gastos), relatorio(combustivel), { tipo: 'titulo', texto: 'O que vence' }, { ...relatorio(contas), mostra: 'tabela', largura: 'inteira' },
+  ];
+  await servidor.semear(/** @type {any} */ (aplicarNoPainel(painelVazio('Minha fazenda hoje'), [{ op: 'definir_periodo', periodo: mes }, ...partes.map((parte) => ({ op: 'incluir_parte', parte }))])).definicao, 'so_eu');
   return servidor;
 };
 
 /** D-PROD-739: as planilhas da imagem aprovada: uma esperando, uma gravada e uma cancelada. */
 const semearImportador = async () => {
-  const servidor = criarServidorDoImportador();
+  const servidor = criarServidorDoImportador({ comEstoque: true });
+  // D-PROD-859: dois dos parafusos não saem ao desfazer.
+  const PRESOS = /** @type {Record<string, string>} */ ({ 'Parafuso 3': 'tem movimentação de estoque', 'Parafuso 8': 'alguém mudou depois que entrou; confira e exclua na tela dele' });
+  const { desfazer } = servidor.rota;
+  servidor.rota.desfazer = async (linha) => { const preso = PRESOS[servidor.cadastro.find((p) => p.id === linha.id)?.nome_produto]; return preso ? { status: 409, mensagem: preso, cota: null } : desfazer(linha); };
+  servidor.modelos.push({ id: 'mod-1', destino: 'produtos', nome: 'Lista do fornecedor', criado_por: 'u1', updatedAt: new Date('2026-11-10T12:00:00Z'), documento: { colunas: [{ titulo: 'Descrição', campo: 'nome_produto' }, { titulo: 'UN', campo: 'unidade_medida' }, { titulo: 'Fabricante', campo: 'marca' }], padroes: { estoque_minimo: '10' } } });
   const TITULOS = 'Descrição;Und;Grupo;Fabricante;EAN;Mínimo;Preço';
   const bons = [['Sal mineral 80', 'KG', 'Nutrição', 'Boa Safra', '7891234567895', '300', '4,75'], ['Milho moído', 'KG', 'Nutrição', '', '', '1500,5', '1,20'], ['Diesel S10', 'L', 'Combustível', 'Rio Verde', '', '2000', '6,10'], ['Vermífugo oral', 'L', 'Veterinário', 'Campo Bom', '', '20', '89,90'], ['Arame liso', 'UN', 'Cercas', 'Forte', '', '15', '720,00']];
   const outros = Array.from({ length: 24 }, (_, i) => [`Parafuso ${i + 1}`, 'UN', 'Cercas', 'Forte', '', '10', '0,50']);
@@ -254,6 +276,8 @@ const semearImportador = async () => {
   const csv = (/** @type {string[][]} */ ...linhas) => [TITULOS, ...linhas.map((l) => l.join(';'))].join('\n');
   await servidor.semear('itens-antigos.csv', csv(...outros.slice(0, 9)), 'cancelada', '2026-11-12T14:30:00.000Z');
   await servidor.semear('ferragens.csv', csv(...outros.slice(0, 12), ['Sal branco', 'KG', 'Nutrição', '', '', '', '1']), 'gravada', '2026-11-14T13:05:00.000Z');
+  const SALDOS = ['Produto;Depósito;Quantidade;Unidade;Custo unitário', 'Sal mineral;Galpão central;1.200,5;KG;4,75', 'Sal mineral;Sala de sal;300;KG;4,75', 'Ureia;Galpão central;850;KG;3,1825', 'Diesel S10;Tanque;4.820,5;L;6,10', 'Arame farpado;Galpão central;0;UN;12,00', 'Vacina;Galpão central;5;UN;12,00', 'Ureia;Barracão;40;KG;3,20'];
+  await servidor.semear('saldos-dezembro.csv', SALDOS.join('\n'), 'enviada', '2026-11-15T10:20:00.000Z', 'estoque_inicial');
   await servidor.semear('produtos-2026.csv', csv(...bons, ...ruins, ...outros.slice(12)), 'enviada', '2026-11-16T12:40:00.000Z');
   return servidor;
 };
@@ -458,6 +482,9 @@ export const criarServidorSintetico = ({ comStudio = false } = {}) => {
     if (estoque) return estoque;
     const financeiro = await rotearLancamentos(lancamentos, /** @type {any} */ (req));
     if (financeiro && !(/** @type {any} */ (financeiro).rede)) return /** @type {any} */ (financeiro);
+    // As máquinas que o relatório e o painel deixam escolher.
+    const bem = comStudio === true && req.method === 'GET' ? /^\/bens-patrimoniais(?:\/([^/]+))?$/.exec(req.path) : null;
+    if (bem) return { status: 200, body: bem[1] ? BENS.find((b) => b.id === bem[1]) : { items: BENS, next_cursor: null, has_more: false, total: BENS.length, limit: 100 } };
     // O resto existe no servidor de verdade e aqui fica vazio; gravação nenhuma é aceita.
     if (req.method !== 'GET') return { status: 503, body: { code: 'SERVICE_UNAVAILABLE', message: 'servidor sintético: sem gravação', request_id: 'req_visual' } };
     return { status: 200, body: [] };

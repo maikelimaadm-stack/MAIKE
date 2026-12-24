@@ -14,7 +14,7 @@ import PainelDaAutomacao from "./PainelDaAutomacao";
 import { SeloDaAutomacao } from "./PecasDaAutomacao";
 import { CHAVE_DAS_AUTOMACOES } from "./useMesaDaAutomacao";
 import useChatDaTela from "@/hooks/useChatDaTela";
-import { acertarAcoes } from "@/domain/makAutomacoes/editor";
+import { acertarAcoes, acompanharTexto } from "@/domain/makAutomacoes/editor";
 import { situacaoDaAutomacao } from "@/domain/makAutomacoes/lista";
 import { ROTULO_DA_SITUACAO } from "@/domain/makAutomacoes/palavras";
 import { fraseDaRecusa, ligarAutomacao, listarAutomacoes } from "@/services/makAutomacoesService";
@@ -51,10 +51,11 @@ export default function DetalheDaAutomacao({ mesa, empresaId, aoVoltar, aoArquiv
   const ocupada = Boolean(mesa.ocupada);
   usePublishMobileShell({ editing: false, pendente: mesa.pendente && Boolean(mesa.gravada || mesa.doc.quando), migalha: nome, subtitle: ROTULO_DA_SITUACAO[situacao], onBack: aoVoltar });
 
-  /** Muda o rascunho; quando muda o que ela olha, os textos e a categoria acompanham. @param {any[]} alteracoes @param {boolean} [acertar] */
+  /** Muda o rascunho; quando muda o que ela olha, os textos e a categoria acompanham; quando muda a condição, só o texto que é sugestão. @param {any[]} alteracoes @param {boolean} [acertar] */
   const mudar = (alteracoes, acertar = false) => {
+    const antes = mesa.doc;
     const novo = mesa.mudar(alteracoes);
-    if (acertar) mesa.mudar(acertarAcoes(novo, mesa.existe));
+    mesa.mudar(acertar ? acertarAcoes(novo, mesa.existe, antes) : acompanharTexto(novo, mesa.existe, antes));
   };
   const oQueFalta = async (/** @type {string} */ titulo) => { setAba("montar"); await avisar(titulo, mesa.problemas[0].mensagem); };
   const simular = async () => {
@@ -139,7 +140,7 @@ export default function DetalheDaAutomacao({ mesa, empresaId, aoVoltar, aoArquiv
           {aba === "versoes" ? <AbaVersoesDaAutomacao mesa={mesa} empresaId={empresaId} aoArquivar={aoArquivar} /> : null}
         </div>
       </div>
-      {publicando ? <JanelaDePublicar mesa={mesa} empresaId={empresaId} ligada={!linha?.publicada || situacao === "ligada"} aoFechar={() => setPublicando(false)} aoPublicar={(l) => void publicar(l)} /> : null}
+      {publicando ? <JanelaDePublicar mesa={mesa} empresaId={empresaId} ligada={!linha?.publicada || situacao === "ligada"} jaPublicada={Boolean(linha?.publicada)} aoFechar={() => setPublicando(false)} aoPublicar={(l) => void publicar(l)} /> : null}
     </CadastroWorkspace>
   );
 }

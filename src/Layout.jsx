@@ -683,9 +683,9 @@ function LayoutShell({ children, currentPageName }) {
 
   // Voltar: registro → lista; módulo → todos os módulos; tela → telas do módulo dela.
   let mobileBack = null;
-  // A tela que já pergunta ao cancelar (o movimento do estoque) não pergunta duas vezes.
+  // A tela que já pergunta ao cancelar (o movimento do estoque, as do Studio) não pergunta duas vezes.
   const voltarDoRegistro = () => {
-    if (mobileRecord?.perguntaAoCancelar) mobileRecord.onBack?.();
+    if (mobileRecord?.perguntaAoCancelar || mobileRecord?.pendente) mobileRecord.onBack?.();
     else void sairDoRegistro(() => mobileRecord?.onBack?.());
   };
   if (mobileMenuOpen && mobileModuloId) {
@@ -759,8 +759,10 @@ function LayoutShell({ children, currentPageName }) {
   // No Mapa Geral não há para onde voltar: o app vai para o fundo.
   useVoltar(() => {
     // D-PROD-654: no tablet e no computador a casca é a de computador; o voltar do Android anda no histórico.
+    // As telas do Studio perguntam elas mesmas quando o endereço muda: aqui seria a segunda vez (D-PROD-851).
     if (cascaDeComputador && temAlteracao()) {
-      void sairDoRegistro(() => navigate(-1));
+      if (mobileRecord?.pendente) navigate(-1);
+      else void sairDoRegistro(() => navigate(-1));
       return true;
     }
     if (!mobileBack || cascaDeComputador) return false;
@@ -795,7 +797,7 @@ function LayoutShell({ children, currentPageName }) {
     // D-PROD-653: a tela de onde a pessoa veio vai junto (ajuda contextual e o "Relatar um problema").
     else if (escolha.tipo === "configuracoes") void sairDoRegistro(() => navigate(createPageUrl("Configuracoes") + (escolha.valor ? `?categoria=${escolha.valor}` : ""), { state: { telaDeOrigem: telaNoTopo?.title || null, moduloDeOrigem: telaNoTopo?.moduleTitle || telaNoTopo?.moduleId || null } }));
     else if (escolha.tipo === "sincronizacao") abrirDadosOffline();
-    else if (escolha.tipo === "sair") void handleLogout();
+    else if (escolha.tipo === "sair") void sairDoRegistro(() => void handleLogout());
     else if (escolha.tipo === "tema" && escolha.valor) tema.trocar(escolha.valor);
     else if (escolha.tipo === "empresa") {
       const escolhida = empresas.find((empresa) => String(empresa.id) === escolha.valor);
@@ -1188,7 +1190,7 @@ function LayoutShell({ children, currentPageName }) {
       null}
 
       {/* D-PROD-230 — Assistente só de leitura, em todas as telas logadas (a conversa sobrevive à navegação). */}
-      {assistenteLigado() && podeUsarChatMakIa ? (<AssistenteFlutuante empresaId={empresaSelecionada || null} tela={currentPageName || null} comNavInferior={mostrarNavInferior} navegar={navigate} />) : null}
+      {assistenteLigado() && podeUsarChatMakIa ? (<AssistenteFlutuante empresaId={empresaSelecionada || null} tela={currentPageName || null} comNavInferior={mostrarNavInferior} navegar={(url) => void sairDoRegistro(() => navigate(url))} noStudio={podeVerPagina(PAGINA_DO_STUDIO, "administracao")} />) : null}
 
       </div>);
 

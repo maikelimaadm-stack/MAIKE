@@ -8,10 +8,11 @@ import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 
 import { aplicarNaAutomacao, automacaoVazia, conferirAutomacao } from '../../compartilhado/plataforma/automacoes/index.js';
+import { lerSituacoes } from '../src/plataforma/automacoes/situacoes.js';
 import { codificarCursor } from '../src/centralEventos/centralEventos.js';
 import { esperaDepoisDaFalha, diaDaRodada, AVISOS_POR_DIA, FALHAS_ATE_PARAR } from '../src/plataforma/automacoes/rodar.js';
 import { emSilencio } from '../src/plataforma/avisos/centralDeAvisos.js';
-import { proximaVez } from '../src/plataforma/porta/agendador.js';
+import { devendo, proximaVez } from '../src/plataforma/porta/agendador.js';
 import { PROPONIVEIS } from '../src/plataforma/porta/propostas.js';
 import { portaMaike } from '../src/plataforma/porta/portaMaike.js';
 import { usarRegras } from '../src/plataforma/porta/regrasPublicadas.js';
@@ -126,6 +127,39 @@ describe('sem banco', () => {
     assert.equal(vez({ hora: 23, dias_do_mes: [31] }, '2027-06-30T12:00:00Z'), '2027-07-01T03:00:00.000Z', 'vale o dia da fazenda');
     assert.equal(diaDaRodada({ tipo: 'horario', ...varias }, { hoje: '2027-06-15', hora: 8 }), '2027-06-15');
   });
+  test('D-PROD-846: no dia em que o relógio pula a hora, vale a seguinte; no dia em que ele a repete, roda uma vez só', () => {
+    const vez = (hora, agora) => proximaVez({ tipo: 'horario', hora }, new Date(agora), 'America/New_York').toISOString();
+    assert.equal(vez(2, '2027-03-14T06:30:00Z'), '2027-03-14T07:00:00.000Z', 'das 2h não há; roda às 3h');
+    assert.equal(vez(2, '2027-03-14T07:00:00Z'), '2027-03-15T06:00:00.000Z');
+    assert.equal(vez(3, '2027-03-14T06:30:00Z'), '2027-03-14T07:00:00.000Z');
+    assert.equal(vez(1, '2027-11-07T04:30:00Z'), '2027-11-07T05:00:00.000Z');
+    assert.equal(vez(1, '2027-11-07T05:00:00Z'), '2027-11-08T06:00:00.000Z', 'a segunda 1h não conta');
+    assert.equal(vez(0, '2027-11-07T03:30:00Z'), '2027-11-07T04:00:00.000Z');
+  });
+  test('D-PROD-846: corrigida, sai na hora só a rodada que ela devia', () => {
+    const agora = new Date('2027-06-15T19:00:00Z'); // 15h em Cuiabá
+    const vez = (l, quando) => devendo({ ativo: true, falhas: 0, proxima_em: new Date('2027-06-16T11:00:00Z'), gatilho: 'agenda', agenda_hora: 7, ...l }, { tipo: 'horario', ...quando }, agora, 'America/Cuiaba').toISOString();
+    const [ja, as18, amanha] = [agora.toISOString(), '2027-06-15T22:00:00.000Z', '2027-06-16T11:00:00.000Z'];
+    assert.equal(vez({}, { hora: 7 }), amanha, 'já rodou hoje');
+    assert.equal(vez({ falhas: 2 }, { hora: 7 }), ja);
+    assert.equal(vez({ falhas: 2 }, { hora: 10 }), ja, 'a hora nova já passou hoje');
+    assert.equal(vez({ falhas: 2 }, { hora: 18 }), as18, 'trocou das 7h para as 18h: espera');
+    assert.equal(vez({ falhas: 2, agenda_hora: 18 }, { hora: 18 }), ja, 'devia a das 18h de ontem');
+    assert.equal(vez({ gatilho: 'evento', agenda_hora: null, proxima_em: new Date(0) }, { hora: 7 }), amanha, 'era por acontecimento: não devia hora nenhuma');
+    assert.equal(vez({ falhas: 2 }, { hora: 7, dias: [1] }), '2027-06-21T11:00:00.000Z');
+    // D-PROD-851: a semanal e a mensal que pararam por erro ainda devem a rodada em que falharam, seja quando for que se religue.
+    const na = (dia) => new Date(`2027-06-${dia}T11:00:05Z`);
+    assert.equal(vez({ falhas: 8, ativo: false, desde: na('14') }, { hora: 7, dias: [1] }), ja, 'falhou na segunda, religada na terça à tarde');
+    assert.equal(vez({ falhas: 8, ativo: false, desde: na('01') }, { hora: 7, dias_do_mes: [1] }), ja, 'a do dia 1, religada no dia 15');
+    assert.equal(vez({ falhas: 8, ativo: false, desde: na('14') }, { hora: 7, dias_do_mes: [10] }), '2027-07-10T11:00:00.000Z', 'mudou para o dia 10: espera o dia 10');
+    assert.equal(vez({ falhas: 8, ativo: false, desde: new Date('2027-03-01T11:00:05Z') }, { hora: 7, dias_do_mes: [1] }), ja, 'parada há meses: uma rodada só, a deste mês');
+    // Quem religa já encontra a hora da versão nova na linha: o que ela deve é o da versão que falhou.
+    const parada = { falhas: 8, ativo: false };
+    assert.equal(vez({ ...parada, desde: na('01'), antes: { tipo: 'fato' } }, { hora: 7, dias_do_mes: [1] }), '2027-07-01T11:00:00.000Z', 'era por acontecimento');
+    assert.equal(vez({ ...parada, desde: na('01'), antes: { tipo: 'horario', hora: 7, dias_do_mes: [1] } }, { hora: 7, dias_do_mes: [10] }), '2027-07-10T11:00:00.000Z', 'era do dia 1, passou para o dia 10');
+    assert.equal(vez({ ...parada, desde: na('01'), antes: { tipo: 'horario', hora: 7, dias_do_mes: [1] } }, { hora: 7, dias_do_mes: [1, 10] }), ja, 'o dia 1 continua');
+    assert.equal(vez({ ...parada, desde: na('14'), agenda_hora: 18, antes: { tipo: 'horario', hora: 7 } }, { hora: 18 }), as18, 'era das 7h, passou para as 18h');
+  });
   test('espera cresce até seis horas; silêncio que vira a noite', () => {
     assert.deepEqual([1, 2, 3, 7, 20].map(esperaDepoisDaFalha), [5, 10, 20, 320, 360]);
     const p = { silencio_de: 22, silencio_ate: 6 };
@@ -234,14 +268,19 @@ describe('rodada', () => {
     );
     const grande = await publicar(regra(25));
     const maior = await publicar(regra(9999));
+    const comRelatorio = await publicar({ ...regra(20), entao: regra(20).entao.map((a) => ({ ...a, relatorio: 'rel_1' })) });
     await s.abastecer({ quantidade: '10' });
     await s.abastecer({ quantidade: '30' });
     await envelhecer(grande.linha.id);
     await envelhecer(maior.linha.id);
+    await envelhecer(comRelatorio.linha.id);
     await rodar();
     const avisos = await avisosDe(grande.linha.id);
+    // D-PROD-850: o aviso que abre um relatório leva a ele, e não ao registro.
+    assert.deepEqual((await avisosDe(comRelatorio.linha.id)).map((a) => [a.registro_tipo, a.registro_id]), [['Relatorio', 'rel_1']]);
     assert.deepEqual(avisos.map((a) => a.texto), ['30 L']);
     assert.equal(avisos[0].registro_tipo, 'AbastecimentoBem');
+    assert.equal(avisos[0].dados.registro.numero, (await prisma().abastecimentoBem.findUnique({ where: { id: avisos[0].registro_id } })).numero, 'com o número por que a tela o acha (D-PROD-853)');
     assert.ok(avisos[0].registro_id);
     assert.equal((await avisosDe(maior.linha.id)).length, 0);
   });
@@ -346,11 +385,62 @@ describe('propostas', () => {
     const certa = [a, b].find((x) => x.status === 200);
     assert.equal(certa?.corpo.confirmada, true, JSON.stringify([a, b]));
     assert.equal(await prisma().manutencaoBem.count(), antes + 1);
+    // O que já se decidiu continua à vista: quem lançou, quando e o registro que saiu.
+    const historico = async (situacao, resto = '') => (await chamar('GET', `/plataforma/propostas?empresa_id=${s.e1.id}&situacao=${situacao}${resto}`, s.token)).corpo;
+    const gravada = await prisma().manutencaoBem.findFirst({ where: { cliente_id: s.c }, orderBy: { createdAt: 'desc' } });
+    const [feita] = (await historico('LANCADA')).propostas;
+    assert.deepEqual([feita.id, feita.decidida_por_nome, Boolean(feita.decidida_em), feita.registro?.tipo, feita.registro?.id], [propostas[0].id, s.usuario.nome, true, 'ManutencaoBem', gravada.id]);
+    assert.deepEqual([(await historico('NAO_LANCADA')).propostas, (await historico('PENDENTE')).propostas], [[], []]);
     assert.equal((await chamar('POST', url, s.token, { empresa_id: s.e1.id })).corpo.details.motivo, 'proposta_decidida');
     assert.ok((await avisosDe(r.linha.id))[0].resolvido_em, 'sem proposta pendente, o aviso fica resolvido');
     const trilha = await prisma().auditLog.findFirst({ where: { cliente_id: s.c, entidade: 'ManutencaoBem' }, orderBy: { createdAt: 'desc' } });
     assert.equal(trilha.origem, 'automacao');
     assert.equal(trilha.usuario_id, s.usuario.id, 'quem confirmou responde pelo lançamento');
+  });
+
+  test('corrigir antes de confirmar: grava o corrigido, conta o que mudou, e só o que se corrige (D-PROD-844)', async () => {
+    await publicar(PRODUTO_NOVO());
+    await rodar();
+    const lista = async () => (await chamar('GET', `/plataforma/propostas?empresa_id=${s.e1.id}`, s.token)).corpo.propostas;
+    const [p] = await lista();
+    assert.deepEqual(p.corrigir.map((c) => [c.id, c.especie, c.obrigatorio, c.maximo]).sort(), [['data', 'data', true, undefined], ['descricao', 'texto', true, 2000]], 'a máquina e o tipo não se corrigem aqui; o que cada um aceita vem da rota');
+    assert.deepEqual(p.linhas_fixas.map((l) => l.rotulo).sort(), ['Máquina', 'Tipo'], 'o resumo que fica ao lado dos campos');
+    const confirmar = (corrigir, visto) => chamar('POST', `/plataforma/propostas/${p.id}/confirmar`, s.token, { empresa_id: s.e1.id, corrigir, ...(visto ? { visto } : {}) });
+    const antes = await prisma().manutencaoBem.count();
+    for (const errada of [[{ id: 'bem_id', valor: 'outro' }], [{ id: 'data', valor: 'ontem' }], [{ id: 'data', valor: '' }], [{ id: 'descricao', valor: ' ' }], [{ id: 'descricao', valor: 'x'.repeat(2001) }], [{ id: 'operation_id', valor: 'x' }]]) {
+      const r = await confirmar(errada);
+      assert.deepEqual([r.status, r.corpo.confirmada, Boolean(r.corpo.motivo)], [200, false, true], JSON.stringify([errada, r.corpo]));
+    }
+    // A rota recusou o corrigido: nada gravado, e ela volta a ser a que a automação deixou.
+    assert.equal((await confirmar([{ id: 'data', valor: '2099-01-01' }])).corpo.confirmada, false);
+    const [depois] = await lista();
+    assert.deepEqual([depois.corpo.data, await prisma().manutencaoBem.count(), Object.keys(depois.resultado)], [p.corpo.data, antes, ['recusa']]);
+    // Quem ficou com a lista de antes aberta confere de novo, em vez de confirmar o que não leu.
+    assert.equal((await confirmar([], p.visto)).corpo.details.motivo, 'proposta_mudou');
+    assert.equal((await confirmar([{ id: 'descricao', valor: '  Trocar o filtro ' }, { id: 'data', valor: p.corpo.data }], depois.visto)).corpo.confirmada, true);
+    const gravada = await prisma().manutencaoBem.findFirst({ where: { cliente_id: s.c }, orderBy: { createdAt: 'desc' } });
+    assert.deepEqual([gravada.descricao.toLowerCase(), await prisma().manutencaoBem.count()], ['trocar o filtro', antes + 1]);
+    const trilha = await prisma().auditLog.findFirst({ where: { cliente_id: s.c, acao: 'automacao.proposta_confirmada' }, orderBy: { createdAt: 'desc' } });
+    assert.deepEqual(trilha.dados_novos.corrigido.map((x) => [x.campo, x.para]), [['descricao', 'Trocar o filtro']], 'a data igual não conta como correção');
+  });
+  test('uma presa não se corrige; quem retoma repete o corrigido, e a trilha e a volta sabem como era', async () => {
+    await publicar(PRODUTO_NOVO());
+    await rodar();
+    const { id, corpo } = await prisma().propostaAutomacao.findFirst();
+    const presa = (mudado, mudou) => prisma().propostaAutomacao.update({ where: { id }, data: { situacao: 'CONFIRMANDO', decidida_em: new Date(0), corpo: { ...corpo, ...mudado }, resultado: { correcao: { mudou, corpo } } } });
+    await presa({ data: '2099-01-01' }, [{ campo: 'data', de: corpo.data, para: '2099-01-01' }]);
+    const [p] = (await chamar('GET', `/plataforma/propostas?empresa_id=${s.e1.id}`, s.token)).corpo.propostas;
+    assert.deepEqual([p.id, p.corrigir, 'correcao' in p.resultado], [id, undefined, false]);
+    const confirmar = (corrigir) => chamar('POST', `/plataforma/propostas/${id}/confirmar`, s.token, { empresa_id: s.e1.id, ...(corrigir ? { corrigir } : {}) });
+    const r = await confirmar([{ id: 'descricao', valor: 'OUTRA' }]);
+    assert.deepEqual([r.status, r.corpo.details?.motivo], [409, 'confirmacao_incerta']);
+    // A rota recusou o que ficou preso: volta a ser o que a automação deixou.
+    assert.equal((await confirmar()).corpo.confirmada, false);
+    assert.deepEqual(await prisma().propostaAutomacao.findUnique({ where: { id }, select: { situacao: true, corpo: true } }), { situacao: 'PENDENTE', corpo });
+    await presa({ descricao: 'Corrigida' }, [{ campo: 'descricao', de: corpo.descricao, para: 'Corrigida' }]);
+    assert.equal((await confirmar()).corpo.confirmada, true);
+    const trilha = await prisma().auditLog.findFirst({ where: { cliente_id: s.c, acao: 'automacao.proposta_confirmada' }, orderBy: { createdAt: 'desc' } });
+    assert.deepEqual(trilha.dados_novos.corrigido, [{ campo: 'descricao', de: corpo.descricao, para: 'Corrigida' }]);
   });
 
   test('a rota recusou: nada gravado, continua pendente com o motivo; recusar encerra', async () => {
@@ -366,6 +456,62 @@ describe('propostas', () => {
     assert.equal((await prisma().propostaAutomacao.findUnique({ where: { id } })).situacao, 'PENDENTE');
     assert.equal((await chamar('POST', `/plataforma/propostas/${id}/recusar`, s.token, { empresa_id: s.e1.id })).status, 200);
     assert.equal((await chamar('POST', `/plataforma/propostas/${id}/recusar`, s.token, { empresa_id: s.e1.id })).status, 409);
+  });
+
+  test('a que ficou no meio se recusa se nada foi gravado; se foi, só o Confirmar termina (D-PROD-851)', async () => {
+    await publicar(PRODUTO_NOVO());
+    await rodar();
+    const { id, corpo } = await prisma().propostaAutomacao.findFirst();
+    const presa = () => prisma().propostaAutomacao.update({ where: { id }, data: { situacao: 'CONFIRMANDO', decidida_em: new Date(0) } });
+    const pedir = (como) => chamar('POST', `/plataforma/propostas/${id}/${como}`, s.token, { empresa_id: s.e1.id });
+    // A caminho agora mesmo: ninguém recusa por baixo de quem está confirmando.
+    await prisma().propostaAutomacao.update({ where: { id }, data: { situacao: 'CONFIRMANDO', decidida_em: new Date() } });
+    assert.equal((await pedir('recusar')).corpo.details.motivo, 'proposta_decidida');
+    await presa();
+    assert.equal((await pedir('recusar')).status, 200);
+    assert.equal((await prisma().propostaAutomacao.findUnique({ where: { id } })).situacao, 'RECUSADA');
+    // Agora com o lançamento já gravado, e a confirmação que não chegou a ser anotada.
+    await prisma().propostaAutomacao.update({ where: { id }, data: { situacao: 'PENDENTE', decidida_em: null } });
+    assert.equal((await pedir('confirmar')).corpo.confirmada, true);
+    const quantas = await prisma().manutencaoBem.count();
+    await presa();
+    assert.equal((await pedir('recusar')).corpo.details.motivo, 'ja_gravada');
+    assert.deepEqual([(await pedir('confirmar')).corpo.confirmada, await prisma().manutencaoBem.count()], [true, quantas], corpo.operation_id);
+  });
+
+  test('o que espera vem em páginas, o que vence antes primeiro (D-PROD-851)', async () => {
+    await publicar(PRODUTO_NOVO());
+    await rodar();
+    const p = await prisma().propostaAutomacao.findFirst();
+    const agora = Date.now();
+    await prisma().propostaAutomacao.createMany({ data: Array.from({ length: 59 }, (_, i) => ({ ...p, id: `esp-${String(i).padStart(2, '0')}`, chave: `esp-${i}`, origem: `esp-${i}`, vence_em: new Date(agora + (60 + Math.floor(i / 2)) * 60_000), createdAt: new Date(agora - i * 1000) })) });
+    const pagina = async (depois) => (await chamar('GET', `/plataforma/propostas?empresa_id=${s.e1.id}${depois ? `&depois=${encodeURIComponent(depois)}` : ''}`, s.token)).corpo;
+    const um = await pagina();
+    const dois = await pagina(um.proximo);
+    const todas = [...um.propostas, ...dois.propostas];
+    assert.deepEqual([um.propostas.length, dois.propostas.length, dois.proximo, new Set(todas.map((x) => x.id)).size], [50, 10, null, 60]);
+    assert.deepEqual([todas[0].id, todas.at(-1).id], ['esp-00', p.id]);
+  });
+
+  test('o que terminou sem lançar aparece junto, em páginas, e só para quem pode decidir', async () => {
+    await publicar(PRODUTO_NOVO());
+    await rodar();
+    const p = await prisma().propostaAutomacao.findFirst();
+    await prisma().propostaAutomacao.delete({ where: { id: p.id } });
+    const agora = Date.now();
+    const situacoes = ['RECUSADA', 'VENCIDA', 'ENCERRADA', 'CONFIRMADA'];
+    await prisma().propostaAutomacao.createMany({ data: Array.from({ length: 56 }, (_, i) => ({ ...p, id: `hist-${String(i).padStart(2, '0')}`, chave: `hist-${i}`, situacao: situacoes[i % 4], updatedAt: new Date(agora - Math.floor(i / 2) * 1000) })) });
+    const pagina = async (depois = '', token = s.token) => (await chamar('GET', `/plataforma/propostas?empresa_id=${s.e1.id}&situacao=NAO_LANCADA${depois}`, token));
+    await prisma().propostaAutomacao.createMany({ data: Array.from({ length: 12 }, (_, i) => ({ ...p, id: `velha-${i}`, chave: `velha-${i}`, situacao: 'VENCIDA', updatedAt: new Date(agora - 1e6) })) });
+    const [um, ...resto] = [(await pagina()).corpo];
+    assert.deepEqual([um.propostas.length, Boolean(um.proximo), resto.length], [50, true, 0]);
+    const dois = (await pagina(`&depois=${encodeURIComponent(um.proximo)}`)).corpo;
+    assert.deepEqual([dois.propostas.length, dois.proximo], [4, null]);
+    assert.equal(new Set([...um.propostas, ...dois.propostas].map((x) => x.id)).size, 54, 'nenhuma se repete nem falta, também com a mesma hora');
+    assert.deepEqual([um.propostas[0].id, dois.propostas.at(-1).id.startsWith('velha-')], ['hist-01', true], 'o que terminou por último vem primeiro, seja quando for que nasceu');
+    assert.equal((await pagina('&depois=nada')).status, 400);
+    const { ctx } = await pessoaCom([{ tela_id: 'sup-estoque', visualizar: true }]);
+    assert.deepEqual(await portaMaike.propostas.pagina(await portaMaike.pessoa(ctx), s.e1.id, { situacao: 'NAO_LANCADA' }), { propostas: [], proximo: null });
   });
 
   test('vencida não confirma; outra fazenda e quem não pode fazer a operação não a encontram', async () => {
@@ -719,6 +865,26 @@ describe('o que a revisão independente achou', () => {
     assert.deepEqual((await propostas()).map((p) => p.situacao), ['ENCERRADA', 'PENDENTE'], 'voltou: propõe de novo');
   });
 
+  test('corrigida, troca o que a versão anterior deixou pronto; até lá, quem confere sabe que é de antes (D-PROD-851)', async () => {
+    await saldoDoDiesel('5');
+    const r = await publicar(proporDoDiesel('Errado'));
+    await rodar();
+    const lista = async () => (await chamar('GET', `/plataforma/propostas?empresa_id=${s.e1.id}`, s.token)).corpo.propostas.map((p) => [p.titulo, p.de_antes]);
+    assert.deepEqual(await lista(), [['Errado', false]]);
+    publicadas.set(r.id, { ...publicadas.get(r.id), versao: 2, doc: proporDoDiesel('Certo') });
+    await portaMaike.agendador.sincronizar();
+    assert.deepEqual(await lista(), [['Errado', true]]);
+    await r.devida();
+    assert.equal((await rodar()).propostas, 1, (await r.ver()).ultimo_erro);
+    assert.deepEqual([await lista(), (await propostas()).map((p) => p.situacao)], [[['Certo', false]], ['ENCERRADA', 'PENDENTE']]);
+    // Deixou de propor: o que estava pronto também sai.
+    publicadas.set(r.id, { ...publicadas.get(r.id), versao: 3, doc: saldoAbaixo(10) });
+    await portaMaike.agendador.sincronizar();
+    await r.devida();
+    await rodar();
+    assert.deepEqual(await lista(), []);
+  });
+
   test('3: os fatos do tempo em que ela falhava saem depois da correção, também se já tinha parado', async () => {
     for (const parada of [false, true]) {
       const doc = grandes();
@@ -917,5 +1083,161 @@ describe('o que a revisão independente achou', () => {
     const para = (pessoas) => montar({ op: 'no_horario', hora: 7 }, ...SALDO_POR_PRODUTO, { op: 'definir_condicao', condicao: { campo: 'total', op: 'menor', valor: '1' } }, { op: 'avisar', aviso: { ...AVISO, titulo: 'x', texto: '{total}', para: { quem: 'pessoas', pessoas } } });
     assert.match((await simular(para([u.id, s.usuario.id]))).simulacao.avisos.join(), new RegExp(`^não receberia, por não ver estes dados: ${u.nome}$`));
     assert.deepEqual((await simular(para(['nao-existe']))).problemas.map((p) => p.codigo), ['pessoa']);
+  });
+
+  test('D-PROD-846: mais de mil lançamentos de uma vez saem por partes, sem derrubar a regra', async () => {
+    const r = await publicar(grandes());
+    await s.abastecer({ quantidade: '2' });
+    const [modelo] = await prisma().abastecimentoBem.findMany({ where: { cliente_id: s.c }, orderBy: { createdAt: 'desc' }, take: 1 });
+    const fato = await prisma().auditLog.findFirst({ where: { cliente_id: s.c, entidade: 'AbastecimentoBem', entidade_id: modelo.id } });
+    const ids = Array.from({ length: 1005 }, () => `mil-${randomUUID()}`);
+    const linha = { ...modelo, id: undefined, operation_id: undefined };
+    const trilha = { ...fato, id: undefined };
+    const limpo = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined));
+    try {
+      await prisma().abastecimentoBem.createMany({ data: ids.map((id, i) => ({ ...limpo(linha), id, numero: `MIL-${i}`, operation_id: recibo(), origem: 'EXTERNO', local_estoque_id: null, movimentacao_estoque_id: null })) });
+      await prisma().auditLog.createMany({ data: ids.map((id) => ({ ...limpo(trilha), entidade_id: id })) });
+      const pessoa = await portaMaike.pessoaComModulos({ requestId: recibo(), aparelhoId: null, auth: { clienteId: s.c, usuarioId: s.usuario.id, login: s.usuario.login } }, s.e1.id);
+      const ler = (extra) => portaMaike.emLeitura(pessoa, s.e1.id, (f) => lerSituacoes({ doc: grandes(), existe: portaMaike.existePara(pessoa), porta: portaMaike, pessoa, f, fatos: ids.map((entidade_id) => ({ entidade_id })), ...extra }));
+      await assert.rejects(ler({}), (e) => e.codigo === 'CONDICAO_LARGA');
+      assert.equal((await ler({ sem_limite: true })).situacoes.length, ids.length);
+      await envelhecer(r.linha.id);
+      let erros = 0;
+      for (let i = 0; i < 3; i += 1) { await r.devida(); erros += (await rodar()).erros; }
+      assert.equal(erros, 0, (await r.ver()).ultimo_erro);
+      assert.ok((await avisosDe(r.linha.id)).length > 0);
+    } finally { await prisma().abastecimentoBem.deleteMany({ where: { id: { in: ids } } }); }
+  });
+
+  test('D-PROD-846: a revisão confirmada reprograma o plano, e quem confere não lê código', async () => {
+    const plano = await prisma().planoManutencaoBem.create({ data: { cliente_id: s.c, empresa_id: s.e1.id, bem_id: s.trator.id, nome: 'Lubrificar', intervalo_dias: 30, ultima_data: new Date('2026-01-01T00:00:00Z'), usuario_id: s.usuario.id, usuario_nome: 'x' } });
+    try {
+      const r = await publicar(montar(
+        { op: 'no_horario', hora: 7 }, { op: 'olhar_dados', fonte: 'patrimonio.preventivas' }, { op: 'definir_condicao', condicao: { e: [{ campo: 'situacao', op: 'igual', valor: 'VENCIDO' }, { campo: 'plano', op: 'igual', valor: 'Lubrificar' }] } },
+        { op: 'propor', proposta: { titulo: 'Fazer {plano}', operacao: 'manutencao.confirmar', corpo: { bem_id: { campo: 'bem_id' }, plano_id: { campo: 'plano_id' }, leitura: { campo: 'leitura' }, tipo: 'PREVENTIVA', descricao: { texto: 'Preventiva: {plano}' }, data: { hoje: true } } } },
+      ));
+      assert.equal((await rodar()).propostas, 1, (await r.ver()).ultimo_erro);
+      const [p] = (await chamar('GET', `/plataforma/propostas?empresa_id=${s.e1.id}`, s.token)).corpo.propostas;
+      assert.ok(!JSON.stringify(p.linhas).includes(plano.id), JSON.stringify(p.linhas));
+      const c = await chamar('POST', `/plataforma/propostas/${p.id}/confirmar`, s.token, { empresa_id: s.e1.id });
+      assert.equal(c.corpo.confirmada, true, JSON.stringify(c.corpo));
+      const feita = await prisma().manutencaoBem.findFirst({ where: { plano_id: plano.id } });
+      const depois = await prisma().planoManutencaoBem.findUnique({ where: { id: plano.id } });
+      assert.equal(depois.ultima_data.toISOString(), feita.data.toISOString());
+      await r.devida();
+      assert.equal((await rodar()).propostas, 0, 'o plano andou: não propõe de novo');
+    } finally {
+      await prisma().manutencaoBem.updateMany({ where: { plano_id: plano.id }, data: { plano_id: null } });
+      await prisma().planoManutencaoBem.delete({ where: { id: plano.id } });
+    }
+  });
+
+  test('D-PROD-846: a mesma condição num mês novo é notícia nova; em "últimos dias", não', async () => {
+    const doc = (periodo) => montar(
+      { op: 'no_horario', hora: 7 }, { op: 'olhar_dados', fonte: 'patrimonio.abastecimentos', periodo }, { op: 'agrupar', campos: [], contas: [{ id: 'n', nome: 'Quantos', conta: 'contagem', campo: 'data' }] },
+      { op: 'definir_condicao', condicao: { campo: 'n', op: 'menor', valor: '99999' } }, { op: 'avisar', aviso: { ...AVISO, titulo: 'Mês', texto: '{n}' } },
+    );
+    const pessoa = await portaMaike.pessoaComModulos({ requestId: recibo(), aparelhoId: null, auth: { clienteId: s.c, usuarioId: s.usuario.id, login: s.usuario.login } }, s.e1.id);
+    const existe = portaMaike.existePara(pessoa);
+    const chaves = (periodo, dias) => portaMaike.emLeitura(pessoa, s.e1.id, async (f) => {
+      const r = [];
+      for (const hoje of dias) r.push((await lerSituacoes({ doc: doc(periodo), existe, porta: portaMaike, pessoa, f, hoje })).situacoes[0].chave);
+      return r;
+    });
+    const [a, b, c] = await chaves({ tipo: 'mes_anterior' }, ['2027-06-10', '2027-06-20', '2027-07-01']);
+    assert.equal(a, b, 'dentro do mês, avisa uma vez');
+    assert.notEqual(b, c);
+    const [d, e] = await chaves({ tipo: 'ultimos_dias', dias: 7 }, ['2027-06-10', '2027-06-11']);
+    assert.equal(d, e);
+  });
+
+  test('D-PROD-846: a rodada que falhou sai na hora depois de corrigida, e desligar apaga o erro antigo', async () => {
+    const boa = saldoAbaixo(10_000_000);
+    const r = await publicar({ ...boa, se: { campo: 'nao_ha', op: 'igual', valor: '1' } });
+    assert.equal((await rodar()).erros, 1);
+    publicadas.set(r.id, { ...publicadas.get(r.id), versao: 2, doc: boa });
+    await portaMaike.agendador.sincronizar();
+    assert.equal((await rodar()).avisos, 1, 'sem esperar amanhã');
+    // A que já rodou hoje espera a hora dela, também quando muda de versão.
+    publicadas.set(r.id, { ...publicadas.get(r.id), versao: 3 });
+    await portaMaike.agendador.sincronizar();
+    assert.ok((await r.ver()).proxima_em > new Date());
+    await prisma().automacao.update({ where: { id: r.linha.id }, data: { falhas: 3, ultimo_erro: 'x' } });
+    const desligada = await chamar('PATCH', `/plataforma/automacoes/${r.linha.id}`, s.token, { empresa_id: s.e1.id, operation_id: recibo(), ativo: false });
+    assert.equal(desligada.status, 200);
+    const l = await r.ver();
+    assert.deepEqual([l.ativo, l.falhas, l.ultimo_erro], [false, 0, null]);
+  });
+
+  test('D-PROD-846: aviso para quem saiu da conta vai para quem publicou e os administradores', async () => {
+    const { u: saiu } = await pessoaCom([linhaDe(TELAS.ESTOQUE)]);
+    const { u: fica } = await pessoaCom([linhaDe(TELAS.ESTOQUE)]);
+    const para = (pessoas) => saldoAbaixo(10_000_000, [{ op: 'avisar', aviso: { id: 'avisar_1', para: { quem: 'pessoas', pessoas } } }]);
+    const [um, dois] = [await publicar(para([saiu.id])), await publicar(para([saiu.id, fica.id]))];
+    await prisma().usuario.update({ where: { id: saiu.id }, data: { ativo: false } });
+    assert.equal((await rodar()).avisos, 2, (await um.ver()).ultimo_erro);
+    const [so] = await avisosDe(um.linha.id);
+    assert.ok(so.destinatarios.includes(s.usuario.id) && !so.destinatarios.includes(saiu.id), JSON.stringify(so.destinatarios));
+    assert.deepEqual((await avisosDe(dois.linha.id))[0].destinatarios, [fica.id]);
+  });
+
+  test('D-PROD-856: o que acabou continua na soma: não some, não resolve o aviso, e avisa quem zerou de uma vez', async () => {
+    const doDiesel = [{ op: 'definir_condicao', condicao: { e: [{ campo: 'total', op: 'menor', valor: '10' }, { campo: 'produto_id', op: 'igual', valor: s.diesel.id }] } }];
+    await saldoDoDiesel('5');
+    const r = await publicar(saldoAbaixo(10, doDiesel));
+    await rodar();
+    await saldoDoDiesel('0');
+    await r.devida();
+    await rodar();
+    assert.deepEqual((await avisosDe(r.linha.id)).map((a) => a.resolvido_em), [null], 'zerado ainda é baixo');
+    const novo = await publicar(saldoAbaixo(10, doDiesel));
+    await rodar();
+    assert.deepEqual((await avisosDe(novo.linha.id)).map((a) => a.texto), ['Diesel S10 (L): 0 L']);
+    await prisma().produto.update({ where: { id: s.diesel.id }, data: { ativo: false } });
+    await novo.devida();
+    await rodar();
+    assert.ok((await avisosDe(novo.linha.id))[0].resolvido_em, 'produto inativo não falta');
+    await prisma().produto.update({ where: { id: s.diesel.id }, data: { ativo: true } });
+  });
+
+  test('D-PROD-856: "este mês" também é outro mês; dentro dele, avisa uma vez', async () => {
+    const doc = montar(
+      { op: 'no_horario', hora: 7 }, { op: 'olhar_dados', fonte: 'patrimonio.abastecimentos', periodo: { tipo: 'mes_ate_hoje' } }, { op: 'agrupar', campos: [], contas: [{ id: 'n', nome: 'Quantos', conta: 'contagem', campo: 'data' }] },
+      { op: 'definir_condicao', condicao: { campo: 'n', op: 'menor', valor: '99999' } }, { op: 'avisar', aviso: { ...AVISO, titulo: 'Mês', texto: '{n}' } },
+    );
+    const pessoa = await portaMaike.pessoaComModulos({ requestId: recibo(), aparelhoId: null, auth: { clienteId: s.c, usuarioId: s.usuario.id, login: s.usuario.login } }, s.e1.id);
+    const existe = portaMaike.existePara(pessoa);
+    const [a, b, c] = await portaMaike.emLeitura(pessoa, s.e1.id, async (f) => {
+      const r = [];
+      for (const hoje of ['2027-06-10', '2027-06-20', '2027-07-01']) r.push((await lerSituacoes({ doc, existe, porta: portaMaike, pessoa, f, hoje })).situacoes[0].chave);
+      return r;
+    });
+    assert.deepEqual([a === b, b === c], [true, false]);
+  });
+
+  test('D-PROD-856: a proposta que venceu volta se a situação continua; a recusada, não', async () => {
+    await saldoDoDiesel('5');
+    const r = await publicar(proporDoDiesel());
+    await rodar();
+    await prisma().propostaAutomacao.updateMany({ data: { vence_em: new Date(Date.now() - 1000) } });
+    await r.devida();
+    await rodar();
+    assert.deepEqual((await propostas()).map((p) => p.situacao), ['VENCIDA', 'PENDENTE']);
+    await r.devida();
+    await rodar();
+    assert.equal((await propostas()).length, 2, 'uma em aberto por vez');
+    await prisma().propostaAutomacao.updateMany({ where: { situacao: 'PENDENTE' }, data: { situacao: 'RECUSADA' } });
+    await r.devida();
+    await rodar();
+    assert.deepEqual((await propostas()).map((p) => p.situacao), ['VENCIDA', 'RECUSADA']);
+  });
+
+  test('D-PROD-856: desligada, o que ela avisava deixa de contar como em aberto', async () => {
+    await saldoDoDiesel('5');
+    const r = await publicar(saldoAbaixo(10_000_000));
+    await rodar();
+    await chamar('PATCH', `/plataforma/automacoes/${r.linha.id}`, s.token, { empresa_id: s.e1.id, operation_id: recibo(), ativo: false });
+    const avisos = await avisosDe(r.linha.id);
+    assert.ok(avisos.length && avisos.every((a) => a.resolvido_em));
   });
 });

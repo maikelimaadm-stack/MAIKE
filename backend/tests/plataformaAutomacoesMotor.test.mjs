@@ -183,6 +183,8 @@ describe('contas', () => {
     assert.deepEqual(s.map((x) => [x.valores.produto, x.valores.total]), [['Sal', '99.9999']]);
     const doc = saldoBaixo();
     doc.olhar.agrupar.campos = ['produto'];
+    const [a, b] = [[l('SAL', '10'), l('Sal', '5')], [l('Sal', '5'), l('SAL', '10')]].map((x) => encontrar(saldoBaixo(), x, { existe, hoje: '2027-06-15' }));
+    assert.deepEqual([a.map((s) => s.valores.total), a[0].chave], [['15.0000'], b[0].chave], '"SAL" e "Sal" são um grupo só, em qualquer ordem (D-PROD-846)');
     assert.throws(() => encontrar(doc, [l('Oleo', '1', 'L'), l('Oleo', '1', 'KG')], { existe, hoje: '2027-06-15' }), (e) => e.codigo === 'UNIDADES_MISTURADAS');
   });
   test('sem grupo, a soma de nada é zero: também é uma situação', () => {

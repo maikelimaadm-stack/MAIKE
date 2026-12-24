@@ -12,9 +12,9 @@ import { API_FAKE, escolherOpcao, instalarBackendFake } from './fixtures/gestaoB
 import { criarServidorDosRelatorios } from '../apoio/servidorDosRelatorios.js';
 import { documentoPronto } from '@/domain/makRelatorios/prontos';
 import EXISTE from '../apoio/montadorDasAutomacoes.js';
-import { aplicarNoRelatorio, conferirRelatorio, relatorioVazio } from '../../compartilhado/plataforma/relatorios/index.js';
+import { aplicarNoRelatorio, conferirRelatorio, paraQuemAbre, relatorioVazio, resumirRelatorio } from '../../compartilhado/plataforma/relatorios/index.js';
 import { aplicarNaAutomacao, automacaoVazia, conferirAutomacao } from '../../compartilhado/plataforma/automacoes/index.js';
-import { agruparPor, escolherDados, mudarIndicador, opcoesDeIndicador, virarIndicador } from '@/domain/makRelatorios/editor';
+import { agruparPor, escolherDados, mudarIndicador, mudarMeta, opcoesDeIndicador, virarIndicador } from '@/domain/makRelatorios/editor';
 import { metaNaTela, parteDaMeta, relatorioDoIndicador, sentidoDaMeta } from '@/domain/makRelatorios/indicador';
 import { escolherOlhar } from '@/domain/makAutomacoes/editor';
 
@@ -56,12 +56,14 @@ const texto = (el) => el.textContent.replace(/\s/g, ' ').trim();
 const existe = /** @type {any} */ (EXISTE);
 const fazer = (doc, a) => { const r = /** @type {any} */ (aplicarNoRelatorio(doc, a)); if (!r.ok) throw new Error(JSON.stringify(r)); return r.definicao; };
 
+/** Contas a pagar e a receber só se somam com um lado escolhido. */
+const soAPagar = (d) => fazer(d, [{ op: 'definir_condicao', condicao: { campo: 'direcao', op: 'igual', valor: 'PAGAR' } }]);
 describe('do toque para o rascunho', () => {
   it('o relatório agrupado usa o primeiro total; a lista ganha a soma do primeiro número', () => {
     const agrupado = documentoPronto('combustivel');
     expect(virarIndicador(agrupado, existe)).toEqual([{ op: 'definir_indicador', indicador: { coluna: opcoesDeIndicador(agrupado, existe)[0].value } }]);
     const vazio = relatorioVazio('Contas');
-    const lista = fazer(vazio, escolherDados(vazio, existe, 'financeiro.titulos'));
+    const lista = soAPagar(fazer(vazio, escolherDados(vazio, existe, 'financeiro.titulos')));
     const com = fazer(lista, virarIndicador(lista, existe));
     expect(com.colunas.find((c) => c.id === com.indicador.coluna).total).toBe('soma');
     expect(conferirRelatorio(com, { existe }).problemas).toEqual([]);
@@ -75,9 +77,60 @@ describe('do toque para o rascunho', () => {
     expect(comMeta.indicador).toEqual({ coluna: d.indicador.coluna, meta: { valor: '5000', quando: 'ate' } });
     expect(fazer(comMeta, mudarIndicador(comMeta, { meta: null })).indicador).toEqual(d.indicador);
   });
+  it('a meta de um indicador que já vem pronto: entra, muda, sai, e vai embora com ele (D-PROD-854)', () => {
+    const d = documentoPronto('combustivel');
+    const [a, b] = d.indicadores;
+    let x = fazer(d, mudarMeta(d, a, { valor: '20000', quando: 'ate' }));
+    x = fazer(x, mudarMeta(x, b, { valor: '9', quando: 'a_partir' }));
+    expect(x.metas).toEqual({ [a]: { valor: '20000', quando: 'ate' }, [b]: { valor: '9', quando: 'a_partir' } });
+    expect(conferirRelatorio(x, { existe }).problemas).toEqual([]);
+    expect(resumirRelatorio(x, existe).find((l) => l.rotulo === 'No alto').valor).toContain('(meta: até 20.000)');
+    // Tirar o indicador leva a meta dele; trocar só a lista não mexe nas outras.
+    const semA = fazer(x, [{ op: 'escolher_indicadores', ids: [b] }]);
+    expect(semA.metas).toEqual({ [b]: { valor: '9', quando: 'a_partir' } });
+    expect('metas' in fazer(semA, mudarMeta(semA, b, null))).toBe(false);
+    expect('metas' in fazer(x, escolherDados(x, existe, 'financeiro.titulos'))).toBe(false);
+    // Uma meta nova não apaga a das outras, e quem não vê o indicador não lê a meta dele.
+    expect(fazer(semA, [{ op: 'escolher_indicadores', ids: [a, b], metas: { [a]: { valor: '1', quando: 'ate' } } }]).metas).toEqual({ [a]: { valor: '1', quando: 'ate' }, [b]: { valor: '9', quando: 'a_partir' } });
+    expect(resumirRelatorio(x, { ...existe, indicadores: {} }).find((l) => l.rotulo === 'No alto').valor).not.toContain('meta');
+    // Quem não vê o indicador abre o relatório sem ele e sem a meta dele.
+    const { [a]: _fora, ...indicadores } = existe.indicadores;
+    const { doc } = paraQuemAbre(x, { ...existe, indicadores });
+    expect([doc.indicadores.includes(a), doc.metas]).toEqual([false, { [b]: { valor: '9', quando: 'a_partir' } }]);
+    expect(conferirRelatorio(x, { existe }).ok && conferirRelatorio({ ...x, metas: { nada: { valor: '1', quando: 'ate' } } }, { existe }).guardavel).toBe(false);
+  });
+  it('o aplicativo instalado que ainda não conhece uma parte nova abre e guarda; o servidor continua recusando o que não conhece', () => {
+    const doc = { ...documentoPronto('combustivel'), parte_de_amanha: { a: 1 } };
+    expect(conferirRelatorio(doc, { existe }).guardavel).toBe(false);
+    expect(conferirRelatorio(doc, { existe, daTela: true }).ok).toBe(true);
+    const dentro = { ...documentoPronto('combustivel'), metas: { [doc.indicadores[0]]: { valor: '1', quando: 'ate', cor: 'x' } }, destaques: [{ coluna: 'total_custo', quando: 'a_partir', valor: '1', cor: 'verde', icone: 'x' }] };
+    dentro.grafico = { ...dentro.grafico, empilhar: true };
+    expect(conferirRelatorio(dentro, { existe }).problemas.map((p) => p.caminho.split(/[.[]/)[0]).sort()).toEqual(['destaques', 'grafico', 'metas']);
+    expect(conferirRelatorio(dentro, { existe, daTela: true }).problemas).toEqual([]);
+    const regra = { ...automacaoVazia('Regra'), parte_de_amanha: 1 };
+    const acusa = (o) => conferirAutomacao(regra, { existe, ...o }).problemas.some((p) => p.caminho === 'parte_de_amanha');
+    expect([acusa({}), acusa({ daTela: true })]).toEqual([true, false]);
+  });
+  it('a tela põe a meta no indicador do alto', async () => {
+    const d = documentoPronto('combustivel');
+    const mudar = vi.fn();
+    const { EtapaOrdem } = await import('@/components/makRelatorios/EtapasDoRelatorio');
+    const mesa = (doc) => /** @type {any} */ ({ doc, existe, campos: existe.fontes[doc.fonte].campos, mudar });
+    const { rerender } = render(<EtapaOrdem mesa={mesa(d)} />);
+    const [a] = d.indicadores;
+    await clicar(screen.getByTestId('relatorio-mais-meta'));
+    await clicar(await within(await screen.findByTestId('relatorio-mais-meta-itens')).findByText(existe.indicadores[a].nome));
+    expect(mudar).toHaveBeenLastCalledWith(mudarMeta(d, a, { valor: '0', quando: 'ate' }));
+    const com = fazer(d, mudarMeta(d, a, { valor: '20000', quando: 'ate' }));
+    rerender(<EtapaOrdem mesa={mesa(com)} />);
+    expect(screen.getByText(`Meta de ${existe.indicadores[a].nome}`)).toBeTruthy();
+    const campo = screen.getByTestId(`relatorio-meta-${a}`);
+    await act(async () => { fireEvent.change(campo.matches('input') ? campo : within(campo).getByRole('textbox'), { target: { value: '15.000' } }); });
+    expect(mudar).toHaveBeenLastCalledWith(mudarMeta(com, a, { valor: '15000', quando: 'ate' }));
+  });
   it('agrupar e desagrupar levam o indicador e a meta para a coluna que mede o mesmo', () => {
     const vazio = relatorioVazio('Gasto');
-    let d = fazer(vazio, escolherDados(vazio, existe, 'financeiro.titulos'));
+    let d = soAPagar(fazer(vazio, escolherDados(vazio, existe, 'financeiro.titulos')));
     d = fazer(d, virarIndicador(d, existe));
     d = fazer(d, mudarIndicador(d, { meta: { valor: '100', quando: 'ate' } }));
     const campo = d.colunas.find((c) => c.id === d.indicador.coluna).campo;
@@ -116,7 +169,7 @@ describe('na tela', () => {
     expect(screen.getByRole('switch', { name: 'Usar como indicador' })).toBeChecked();
     await escolherOpcao(screen.getByRole('combobox', { name: 'Meta' }), 'Não passar de');
     await act(async () => { fireEvent.change(screen.getByRole('textbox', { name: /Valor da meta/ }), { target: { value: '5.000' } }); });
-    expect(screen.getByTestId('relatorio-em-palavras')).toHaveTextContent(/com meta: até 5000/);
+    expect(screen.getByTestId('relatorio-em-palavras')).toHaveTextContent(/com meta: até 5\.000/);
     await clicar(screen.getByRole('button', { name: /[Ss]ó para mim/ }));
     await waitFor(() => expect(servidor.gravacoes.length).toBe(1));
     await clicar(screen.getByTestId('voltar-do-aparelho'));

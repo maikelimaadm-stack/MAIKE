@@ -13,6 +13,7 @@ import {
   textoProdutos,
 } from "@/lib/estoqueRelatorioRegras";
 import "@/styles/estoque-relatorio.css";
+import { imprimirFolha } from "@/lib/folhaImpressa";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 import { simboloDaEmpresa } from "@/lib/regional/formato";
 import { t, tn } from "@/lib/i18n";
@@ -163,17 +164,7 @@ export default function ImpressaoEstoqueAtual({ relatorio, onFim }) {
       onFim();
       return undefined;
     }
-    const fim = () => onFim();
-    // A classe (e não um seletor :has, que recalcula a página inteira) esconde o resto da tela no papel.
-    const alvos = [document.documentElement, document.body];
-    for (const el of alvos) el.classList.add("er-imprimindo");
-    window.addEventListener("afterprint", fim);
-    const t = window.setTimeout(() => window.print(), 80);
-    return () => {
-      window.clearTimeout(t);
-      window.removeEventListener("afterprint", fim);
-      for (const el of alvos) el.classList.remove("er-imprimindo");
-    };
+    return imprimirFolha(onFim);
   }, [onFim]);
   return createPortal(
     <div className="er-print-root" data-testid="estoque-impressao">

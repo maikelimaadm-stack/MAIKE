@@ -13,6 +13,12 @@ import { AUTOFIT_MAX_COL_WIDTH } from "@/lib/larguraColuna";
 describe("cadastroBase1ColumnPrefs — paridade CDE (355–356)", () => {
   const known = ["nome", "descricao"];
 
+  it("a largura em que ninguém mexeu volta igual, também a quebrada; a que a pessoa arrastou volta inteira", () => {
+    const padrao = { quantidade: 138.5, destino: 128 };
+    expect(normalizeColumnWidths(padrao, { quantidade: 138.5, destino: 128 }, ["quantidade", "destino"])).toEqual(padrao);
+    expect(normalizeColumnWidths(padrao, { quantidade: 140.6 }, ["quantidade", "destino"])).toEqual({ quantidade: 141, destino: 128 });
+  });
+
   it("largura mínima 48px (grade mg-grid)", () => {
     const defaults = { nome: 160, descricao: 200 };
     const out = normalizeColumnWidths(defaults, { nome: 30, descricao: 48 }, known);

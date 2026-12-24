@@ -18,6 +18,7 @@ export default function JanelaDeModelos({ empresaId, aoFechar }) {
   const modelos = useQuery({ queryKey: [CHAVE_DO_IMPORTADOR, "modelos", empresaId, "todos"], queryFn: () => listarModelos(empresaId), staleTime: 0 });
   const destinos = useQuery({ queryKey: [CHAVE_DO_IMPORTADOR, "destinos", empresaId], queryFn: () => lerDestinos(empresaId), staleTime: 5 * 60 * 1000 });
   const nomeDo = (/** @type {string} */ id) => destinos.data?.destinos.find((/** @type {any} */ d) => d.id === id)?.nome ?? "";
+  const nomeDoCampo = (/** @type {string} */ destino, /** @type {string} */ campo) => destinos.data?.destinos.find((/** @type {any} */ d) => d.id === destino)?.campos?.find((/** @type {any} */ c) => c.id === campo)?.nome ?? t("importer.campoForaDoAlcance", "campo que não está disponível");
   const tirar = async (/** @type {any} */ m) => {
     if (!(await confirmarExclusao(t("importer.excluirModeloNota", "O modelo \"{{nome}}\" sai da lista de todos. As planilhas que já entraram não mudam.", { nome: m.nome })))) return;
     setOcupada(true);
@@ -41,6 +42,13 @@ export default function JanelaDeModelos({ empresaId, aoFechar }) {
               <MenuDaLinha rotulo={t("importer.opcoesDoModelo", "Opções de {{nome}}", { nome: m.nome })} itens={[{ id: "excluir", titulo: t("common.excluir", "Excluir"), fazer: () => void tirar(m) }]} />
             </div>
             <small>{[nomeDo(m.destino), t("importer.nColunas", { one: "{{count}} coluna", other: "{{count}} colunas" }, { count: m.documento.colunas.length }), dataNaTela(new Date(m.atualizado_em))].filter(Boolean).join(" · ")}</small>
+            <details className="mk-imp__quais">
+              <summary>{t("importer.verColunas", "Ver as colunas")}</summary>
+              <ul>
+                {m.documento.colunas.map((/** @type {any} */ c) => <li key={c.campo}><span>{c.de ? t("importer.tituloRepetido", "{{titulo}} ({{vez}}ª)", { titulo: c.titulo, vez: c.vez }) : c.titulo}</span> → <b>{nomeDoCampo(m.destino, c.campo)}</b></li>)}
+                {Object.entries(m.documento.padroes ?? {}).map(([campo, v]) => <li key={`p-${campo}`}><span>{t("importer.igualEmTodas", "Igual em todas as linhas")}</span> → <b>{t("reports.nomeEValor", "{{nome}}: {{valor}}", { nome: nomeDoCampo(m.destino, campo), valor: String(v) })}</b></li>)}
+              </ul>
+            </details>
           </li>
         ))}
       </ul>

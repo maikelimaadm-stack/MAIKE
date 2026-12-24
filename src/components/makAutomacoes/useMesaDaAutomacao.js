@@ -37,7 +37,7 @@ export function useMesaDaAutomacao({ id, nova, empresaId, aoGuardar }) {
   const oQueExiste = useRef(existe);
   oQueExiste.current = existe;
   const campos = useMemo(() => (doc && existe ? camposDaRegra(doc, existe) : []), [doc, existe]);
-  const problemas = useMemo(() => (doc && existe ? conferirAutomacao(doc, { existe }).problemas.map((p) => ({ ...p, mensagem: frase(p.mensagem) })) : []), [doc, existe]);
+  const problemas = useMemo(() => (doc && existe ? conferirAutomacao(doc, { existe, daTela: true }).problemas.map((p) => ({ ...p, mensagem: frase(p.mensagem) })) : []), [doc, existe]);
   const pendente = Boolean(doc) && (id ? Boolean(base) && !rascunho.semMudanca : true);
 
   /** Muda o rascunho da tela pela lista fechada de alterações. @param {any[]} alteracoes @returns {any} o documento novo */

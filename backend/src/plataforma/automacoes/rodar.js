@@ -24,8 +24,16 @@ export const esperaDepoisDaFalha = (falhas) => Math.min(5 * 2 ** Math.max(0, fal
 const DIAS_DA_PROPOSTA = 7;
 const DIA_MS = 86_400_000;
 
-/** O dia que esta rodada atende: a regra das 23h que falhou e só conseguiu depois da meia-noite ainda é a de ontem. @param {any} quando @param {{ hoje: string, hora: number }} f */
-export const diaDaRodada = (quando, { hoje, hora }) => (quando.tipo === 'horario' && hora < quando.hora ? somarDias(hoje, -1) : hoje);
+/**
+ * O dia que esta rodada atende: a regra das 23h que falhou e só conseguiu depois da meia-noite ainda é a de ontem, e a do dia 31 que só
+ * saiu no dia 1 fecha o mês que acabou, e não o que começa. @param {any} quando @param {{ hoje: string, hora: number }} f @param {(quando: any, dia: string) => boolean} [roda]
+ */
+export const diaDaRodada = (quando, { hoje, hora }, roda = () => true) => {
+  if (quando.tipo !== 'horario') return hoje;
+  let dia = hora < quando.hora ? somarDias(hoje, -1) : hoje;
+  for (let n = 0; n < 31 && !roda(quando, dia); n += 1) dia = somarDias(dia, -1);
+  return dia;
+};
 
 /**
  * Regra de fato com situações demais para uma vez: fica só com os primeiros fatos que cabem; os outros são da próxima.
@@ -41,6 +49,25 @@ const queCabem = (fatos, leitura, limite) => {
   return { lote, situacoes };
 };
 
+/**
+ * A proposta que venceu sem ninguém ver não é uma resposta: se a situação continua, ela volta (D-PROD-856). A recusada é.
+ * @param {any} g @param {any} doc @param {any[]} achadas @param {Record<string, any>} antes @param {(acao: any, s: any) => string} origemDe
+ */
+const semAsQueVenceram = async (g, doc, achadas, antes, origemDe) => {
+  const pares = doc.entao.filter((/** @type {any} */ a) => a.tipo === 'propor').flatMap((/** @type {any} */ a) => achadas.filter((s) => antes[s.marca]?.[a.id]).map((s) => ({ acao: a.id, marca: s.marca, origem: origemDe(a, s) })));
+  const venceram = pares.length ? await g.venceram(pares.map((/** @type {any} */ p) => p.origem)) : new Set();
+  if (!venceram.size) return antes;
+  const novo = { ...antes };
+  for (const p of pares) if (venceram.has(p.origem)) { novo[p.marca] = Object.fromEntries(Object.entries(novo[p.marca]).filter(([acao]) => acao !== p.acao)); }
+  return novo;
+};
+
+/** Os acontecimentos que desfazem os da regra, no mesmo registro. @param {Record<string, any>} todos @param {string[]} daRegra */
+const queDesfazem = (todos, daRegra) => {
+  const registros = new Set(daRegra.map((f) => todos[f]?.registro));
+  return Object.keys(todos).filter((f) => todos[f].desfaz && registros.has(todos[f].registro) && !daRegra.includes(f));
+};
+
 /** @param {any} porta @param {any} regra @param {Date} agora */
 const rodarUma = (porta, regra, agora) => porta.agendador.comTrava(regra, agora, TEMPO_DA_REGRA_MS, async (/** @type {any} */ g) => {
   const inicio = Date.now();
@@ -50,21 +77,38 @@ const rodarUma = (porta, regra, agora) => porta.agendador.comTrava(regra, agora,
   const existe = porta.existePara(pessoa);
   exigirQueValha(doc, existe);
 
+  // Do fato, tudo é novo (o cursor não volta); dos dados, só o que cada ação ainda não atendeu.
+  const doFato = !doc.olhar || doc.olhar.so_do_fato === true;
+  // Quem saiu da conta não lê aviso. Se não sobra quem leia dos escolhidos, vai para quem publicou e para os administradores.
+  const escolhidas = doc.entao.flatMap((/** @type {any} */ a) => (a.tipo === 'avisar' && a.para.quem === 'pessoas' ? a.para.pessoas ?? [] : []));
+  const quemLe = escolhidas.length ? await g.quemLe(escolhidas) : null;
+  const origemDe = (/** @type {any} */ acao, /** @type {any} */ s) => g.resumo(`${acao.id}|${s.chave}`);
+  /** O que cada ação deixou pronto por causa destes registros. */
+  const origensDe = (/** @type {string[]} */ registros) => doc.entao.filter((/** @type {any} */ a) => a.tipo === 'propor').flatMap((/** @type {any} */ a) => registros.map((chave) => origemDe(a, { chave })));
   /** @type {any[]} */
   let fatos = [];
   let cursor = linha.cursor_eventos;
+  const conhece = Object.keys(linha.situacoes).length > 0;
   if (doc.quando.tipo === 'fato') {
-    ({ fatos, cursor } = await porta.agendador.fatosNovos(contexto, { empresaId: linha.empresa_id, depois: cursor, tipos: doc.quando.fatos }));
-    if (!fatos.length) { await g.andar({ cursor_eventos: cursor }); return { nada: true, avisos: 0, propostas: 0 }; }
+    // O cancelado também se lê, mesmo que a regra não fale dele: o que ela deixou por causa daquele registro não vale mais.
+    const desfazem = doc.olhar && doFato ? queDesfazem(existe.fatos, doc.quando.fatos) : [];
+    ({ fatos, cursor } = await porta.agendador.fatosNovos(contexto, { empresaId: linha.empresa_id, depois: cursor, tipos: [...doc.quando.fatos, ...desfazem] }));
+    const desfeitos = fatos.filter((x) => desfazem.includes(x.tipo)).map((x) => x.entidade_id);
+    if (desfeitos.length) {
+      fatos = fatos.filter((x) => !desfazem.includes(x.tipo));
+      await g.encerrarEstas(origensDe(desfeitos));
+      await g.resolverDe(desfeitos);
+    }
+    // Sem fato novo, ela só confere se o que já avisou ainda vale: o que voltou ao normal e cair de novo é outra notícia.
+    if (!fatos.length && (doFato || !conhece)) { await g.andar({ cursor_eventos: cursor }); return { nada: true, avisos: 0, propostas: 0 }; }
   }
   const { leitura, dia, formatar } = await porta.emLeitura(pessoa, linha.empresa_id, async (/** @type {any} */ f) => {
-    const hoje = diaDaRodada(doc.quando, f);
-    const r = await lerSituacoes({ doc, existe, porta, pessoa, f, fatos, hoje });
+    const hoje = diaDaRodada(doc.quando, f, porta.rodaNoDia);
+    // Do fato, quem corta é `queCabem`, por partes: mil lançamentos de uma vez não derrubam a regra.
+    const r = await lerSituacoes({ doc, existe, porta, pessoa, f, fatos, hoje, sem_limite: doFato });
     return { leitura: r, dia: hoje, formatar: await porta.formatador(f, r.moeda) };
   }, { tempo_ms: TEMPO_DA_REGRA_MS });
 
-  // Do fato, tudo é novo (o cursor não volta); dos dados, só o que cada ação ainda não atendeu.
-  const doFato = !doc.olhar || doc.olhar.so_do_fato === true;
   const propoe = doc.entao.some((/** @type {any} */ a) => a.tipo === 'propor');
   /** @type {any[]} */
   let achadas = leitura.situacoes;
@@ -76,41 +120,60 @@ const rodarUma = (porta, regra, agora) => porta.agendador.comTrava(regra, agora,
   }
   const marcar = (/** @type {any[]} */ lista) => lista.map((s) => ({ ...s, marca: g.resumo(s.chave) }));
   achadas = marcar(achadas);
-  const origemDe = (/** @type {any} */ acao, /** @type {any} */ s) => g.resumo(`${acao.id}|${s.chave}`);
   if (!doFato) {
+    // Versão nova, ou religada: o que ainda valer ela avisa de novo, e dois avisos do mesmo caso não ficam em aberto.
+    if (!conhece) await g.recomecar();
     await g.resolver(achadas.map((s) => s.marca));
-    if (propoe) await g.encerrar(doc.entao.filter((/** @type {any} */ a) => a.tipo === 'propor').flatMap((/** @type {any} */ a) => achadas.map((s) => origemDe(a, s))));
+    // Também quando ela já não propõe nada: o que a versão anterior deixou pronto não fica para trás.
+    await g.encerrar(doc.entao.filter((/** @type {any} */ a) => a.tipo === 'propor').flatMap((/** @type {any} */ a) => achadas.map((s) => origemDe(a, s))));
+    if (doc.quando.tipo === 'fato' && !fatos.length) {
+      await g.andar({ cursor_eventos: cursor, situacoes: Object.fromEntries(achadas.filter((s) => linha.situacoes[s.marca]).map((s) => [s.marca, linha.situacoes[s.marca]])) });
+      return { nada: true, avisos: 0, propostas: 0 };
+    }
+  } else if (propoe && doc.olhar) {
+    // Corrigido para o que não atende mais: o que estava pronto com o valor de antes não se confirma.
+    const valem = new Set(achadas.map((s) => s.registro_id));
+    await g.encerrarEstas(origensDe(fatos.filter((x) => !valem.has(x.entidade_id)).map((x) => x.entidade_id)));
   }
 
   // O que cada ação tem a fazer, antes de gravar qualquer coisa: o teto do dia decide o que sai agora.
   const campos = camposDaRegra(doc, existe);
-  const antes = doFato ? {} : linha.situacoes;
+  const antes = doFato ? {} : await semAsQueVenceram(g, doc, achadas, linha.situacoes, origemDe);
   const modulo = existe.fontes[doc.olhar?.fonte]?.modulo ?? existe.indicadores[doc.olhar?.indicador]?.modulo ?? 'automacoes';
   // Sem dados, não há o que esconder de ninguém: vale a origem dos fatos, sem nenhum citado.
   const fonte = origemDaRegra(doc, porta, pessoa);
+  /** Quem foi escolhido e já não vê estes dados não leria o aviso: ele segue para quem lê. @type {Map<string, Set<string>>} */
+  const semVer = new Map();
+  for (const a of doc.olhar ? doc.entao : []) {
+    if (a.tipo === 'avisar' && a.para.quem === 'pessoas' && oQueFalta(a, doc.repetir, achadas, antes, dia).length) semVer.set(a.id, new Set((await porta.quemNaoVe(pessoa, linha.empresa_id, a.para.pessoas ?? [], { fonte, campos: camposDaFonteUsados(doc, existe, a) })).map((/** @type {any} */ x) => x.id)));
+  }
   const planejar = (/** @type {any[]} */ quais) => doc.entao.flatMap((/** @type {any} */ acao) => {
     const faltam = oQueFalta(acao, doc.repetir, quais, antes, dia);
     if (!faltam.length) return [];
     const usados = camposDaFonteUsados(doc, existe, acao);
     if (acao.tipo === 'avisar') {
       const { quem, pessoas = [] } = acao.para;
-      const destinatarios = quem === 'eu' ? [linha.criado_por] : quem === 'pessoas' ? pessoas : [];
+      const destinatarios = quem === 'eu' ? [linha.criado_por] : quem === 'pessoas' ? quemLe(pessoas.filter((/** @type {string} */ id) => !semVer.get(acao.id)?.has(id))) : [];
       // Só os fatos: um aviso por módulo, para cada um chegar a quem vê aquele módulo.
       const grupos = doc.olhar ? [{ modulo, fonte, campos: usados, lista: faltam }] : faltam.map((s) => ({ modulo: s.modulo, fonte: porta.ORIGEM_FATOS, campos: s.tipos, lista: [s] }));
       return grupos.flatMap(({ lista, ...deOnde }) => montarAvisos(acao, lista, { campos, formatar }).map((a) => ({
         acao, propor: [], marcas: a.situacoes.map(g.resumo),
         aviso: {
           ...a, ...deOnde, destinatarios, situacoes: doFato ? [] : a.situacoes.map(g.resumo),
-          registro_tipo: a.registro_id ? existe.fontes[doc.olhar?.fonte]?.registro ?? null : null, chave: `${acao.id}|${agora.toISOString()}|${a.situacoes.join('|')}`,
+          ...(acao.relatorio ? { registro_tipo: 'Relatorio', registro_id: acao.relatorio }
+            // Pelo que a pessoa conhece: a parcela abre o lançamento, achado pelo número dele (D-PROD-853).
+            : a.abre ? { registro_tipo: a.abre.tipo, registro_id: a.abre.id, dados: { ...a.dados, registro: { numero: a.abre.numero ?? null, titulo: a.abre.titulo ?? null } } }
+              : { registro_tipo: a.registro_id ? existe.fontes[doc.olhar?.fonte]?.registro ?? null : null }), chave: `${acao.id}|${agora.toISOString()}|${a.situacoes.join('|')}`,
         },
       })));
     }
-    const lista = faltam.slice(0, SEPARADOS_POR_RODADA);
+    // O fato não volta: as linhas de um lançamento só saem todas agora. Entre vários fatos, quem corta é `queCabem`.
+    const lista = doFato ? faltam : faltam.slice(0, SEPARADOS_POR_RODADA);
     const sobra = faltam.length - lista.length;
     return [{
       acao, marcas: lista.map((s) => s.marca),
       propor: lista.map((s) => ({
-        operacao: acao.operacao, titulo: escrever(acao.titulo, s.valores, campos, formatar), corpo: preencherCorpo(acao.corpo, s, { campos, formatar, hoje: dia }), fonte, campos: usados, origem: origemDe(acao, s),
+        operacao: acao.operacao, titulo: escrever(acao.titulo, s.valores, campos, formatar), corpo: preencherCorpo(acao.corpo, s, { campos, formatar, hoje: dia }), fonte, campos: usados, origem: origemDe(acao, s), do_fato: doFato,
         vence_em: new Date(agora.getTime() + DIAS_DA_PROPOSTA * DIA_MS), chave: `${acao.id}|${agora.toISOString()}|${s.chave}`, pessoa,
       })),
       aviso: {

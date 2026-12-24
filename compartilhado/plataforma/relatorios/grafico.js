@@ -9,7 +9,7 @@
  */
 import { ZERO, comparar, escreverDecimal, lerDecimal, somar } from '../decimal.js';
 import { ehNumerico } from '../campos.js';
-import { somarDias } from '../periodos.js';
+import { semBuracos } from '../periodos.js';
 
 export const TIPOS_DE_GRAFICO = Object.freeze(['colunas', 'barras', 'linha', 'pizza']);
 /** `series`: quantas cores se distinguem; o que passa vira "Outros" ou fica de fora. `pontos`: quantos cabem no eixo, por tipo. */
@@ -83,11 +83,11 @@ const gruposDoGrafico = (prontas) => {
 /**
  * O que falta para o gráfico, sobre as colunas prontas do relatório.
  * @param {any} grafico @param {{ grupos: any[], colunas: any[] }} doc @param {readonly ColunaPronta[]} prontas
- * @param {{ barra: (c: string, onde: string, m: string) => void, falta: (c: string, onde: string, m: string) => void }} o
+ * @param {{ barra: (c: string, onde: string, m: string) => void, falta: (c: string, onde: string, m: string) => void, daTela?: boolean }} o
  */
-export const conferirGrafico = (grafico, doc, prontas, { barra, falta }) => {
+export const conferirGrafico = (grafico, doc, prontas, { barra, falta, daTela = false }) => {
   if (!grafico || typeof grafico !== 'object' || Array.isArray(grafico)) { barra('formato', 'grafico', 'o gráfico é { tipo, colunas }'); return; }
-  for (const k of Object.keys(grafico)) if (!['tipo', 'colunas'].includes(k)) barra('formato', `grafico.${k}`, `"${k}" não é aceito aqui`);
+  if (!daTela) for (const k of Object.keys(grafico)) if (!['tipo', 'colunas'].includes(k)) barra('formato', `grafico.${k}`, `"${k}" não é aceito aqui`);
   if (!TIPOS_DE_GRAFICO.includes(grafico.tipo)) barra('formato', 'grafico.tipo', `tipo: ${TIPOS_DE_GRAFICO.join(', ')}`);
   const ids = grafico.colunas;
   if (!Array.isArray(ids) || !ids.every((x) => typeof x === 'string') || new Set(ids).size !== ids.length || ids.length > LIMITES_DO_GRAFICO.series) { barra('formato', 'grafico.colunas', `de 1 a ${LIMITES_DO_GRAFICO.series} colunas, sem repetir`); return; }
@@ -103,19 +103,6 @@ export const conferirGrafico = (grafico, doc, prontas, { barra, falta }) => {
   else if (ids.length > 1 && gruposDoGrafico(prontas).length > 1) falta('grafico', 'grafico.colunas', 'com dois grupos, o gráfico mostra uma coluna: o segundo grupo já separa as cores');
   else if (new Set(dele.map(medidaDaColuna)).size > 1) falta('grafico', 'grafico.colunas', 'estas colunas têm medidas diferentes e não cabem no mesmo gráfico');
   if (grafico.tipo === 'pizza' && !seSomaNoGrafico(doc.colunas, ids[0])) falta('grafico', 'grafico.colunas', `"${dele[0]?.nome}" não se soma: não dá para partir em fatias`);
-};
-
-/** O passo seguinte de um eixo de datas. */
-const SEGUINTE = Object.freeze(/** @type {Record<string, (v: string) => string>} */ ({
-  dia: (v) => somarDias(v, 1),
-  mes: (v) => { const [a, m] = v.split('-').map(Number); return m === 12 ? `${String(a + 1).padStart(4, '0')}-01` : `${v.slice(0, 5)}${String(m + 1).padStart(2, '0')}`; },
-  ano: (v) => String(Number(v) + 1).padStart(4, '0'),
-}));
-/** Todos os dias, meses ou anos entre o primeiro e o último; `null` se passar do que cabe. @param {string[]} valores em ordem @param {string} por @param {number} cabem */
-const semBuracos = (valores, por, cabem) => {
-  const r = [];
-  for (let v = valores[0]; v <= valores[valores.length - 1]; v = SEGUINTE[por](v)) { if (r.length === cabem) return null; r.push(v); }
-  return r;
 };
 
 /**

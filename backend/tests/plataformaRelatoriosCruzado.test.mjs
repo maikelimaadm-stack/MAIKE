@@ -57,6 +57,16 @@ describe('a conta', () => {
     assert.deepEqual(r.linhas.map((x) => x.valores.bem), ['Pá', 'Trator']);
     assert.equal(r.linhas[1].valores['v::"proprio"'], '50.0');
   });
+  test('o mês em que nada aconteceu também é uma coluna; o que não cabe inteiro fica só com os que têm valor (D-PROD-844)', () => {
+    const datas = (por, dias) => montar({ ...DOC, grupos: [{ campo: 'bem' }, { campo: 'dia', por }], cruzar: por === 'dia' ? 'dia' : `dia_${por}` }, dias.map((d) => l(d, 'Pá', '1'))).colunas.filter((c) => c.cruza && !c.cruza.total).map((c) => c.cruza.valor);
+    assert.deepEqual(datas('mes', ['2026-11-05', '2027-02-01', null]), ['2026-11', '2026-12', '2027-01', '2027-02', null]);
+    assert.deepEqual(datas('ano', ['2024-01-01', '2027-01-01']), ['2024', '2025', '2026', '2027']);
+    assert.deepEqual(datas('dia', ['2027-02-27', '2027-03-02']), ['2027-02-27', '2027-02-28', '2027-03-01', '2027-03-02']);
+    assert.deepEqual(datas('dia', ['2026-01-01', '2027-01-01']), ['2026-01-01', '2027-01-01']);
+    assert.deepEqual([datas('mes', ['0026-07-01', '2026-06-01', '2026-07-01']), datas('ano', ['0202-01-01', '2025-01-01', '2026-01-01'])], [['0026-07', '2026-06', '2026-07'], ['0202', '2025', '2026']], 'um ano digitado errado não some com as colunas de verdade');
+    const r = montar(DOC, [l('2027-01-05', 'Pá', '1'), l('2027-03-05', 'Pá', '2')]);
+    assert.deepEqual(emTexto(r), [['Pá', '1.00', null, '2.00', '3.00'], [null, '1.00', null, '2.00', '3.00']]);
+  });
   test('colunas demais: diz quantas são e o que fazer', () => {
     const muitas = Array.from({ length: 70 }, (_, i) => l(`20${String(10 + i).padStart(2, '0')}-01-01`, 'T', '1'));
     assert.throws(() => montar(DOC, muitas), (e) => e.codigo === 'CRUZAMENTO_GRANDE' && /70 valores, e cabem 60/.test(e.message));

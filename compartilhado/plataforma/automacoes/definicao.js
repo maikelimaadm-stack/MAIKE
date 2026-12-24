@@ -9,7 +9,7 @@
  *            null                                     só o fato: um aviso com o resumo do que aconteceu; no horário, só a hora: o
  *                                                     lembrete, ou o lançamento de toda segunda
  *   se:      condição do motor comum, sobre os campos do que se olha; null = sempre
- *   entao:   { id, tipo: 'avisar', titulo, texto, categoria, prioridade, juntar, para }
+ *   entao:   { id, tipo: 'avisar', titulo, texto, categoria, prioridade, juntar, para, relatorio? }   `relatorio`: o publicado que o aviso abre
  *            { id, tipo: 'propor', titulo, operacao, corpo }   deixa pronto; só a confirmação de uma pessoa grava
  *   repetir: 'quando_comecar' (avisa quando a situação começa; se parar e voltar, avisa de novo) · 'todo_dia'
  *
@@ -35,10 +35,11 @@ export const CONTAS_DO_GRUPO = Object.freeze(['soma', 'media', 'minimo', 'maximo
 /** O servidor escolhe estes: a definição nunca os traz. */
 const DO_SERVIDOR = new Set(['empresa_id', 'cliente_id', 'operation_id', 'usuario_id', '__proto__', 'constructor', 'prototype']);
 const ID = /^[a-z][a-z0-9_]{0,39}$/;
+const DO_RELATORIO = /^[A-Za-z0-9_-]{1,64}$/;
 const MARCA = /\{([a-z][a-z0-9_]*)\}/g;
 
 /**
- * @typedef {{ id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, opcoes?: readonly string[], unidade_de?: string, cadastro?: string|null, interno?: boolean, calculado?: boolean, adiante?: boolean, opcoes_da_pessoa?: boolean, ligado?: boolean }} CampoVisto
+ * @typedef {{ id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, opcoes?: readonly string[], unidade_de?: string, pesa?: string, cadastro?: string|null, interno?: boolean, calculado?: boolean, adiante?: boolean, opcoes_da_pessoa?: boolean, ligado?: boolean, leitura?: boolean }} CampoVisto
  * @typedef {{ nome: string, modulo: string, natureza: string, data?: string|null, datas?: readonly string[], periodo_livre?: boolean, registro?: string|null, chave?: readonly string[]|null, campos: readonly CampoVisto[] }} FonteVista
  * @typedef {{ nome: string, modulo: string, registro: string, desfaz?: boolean, passo?: string, campo?: string, de?: string }} FatoVisto
  * @typedef {{ nome: string, modulo: string, tipo: string, casas?: number, grandeza?: any, com_periodo: boolean, recortes: readonly string[], proprio?: boolean, periodo_padrao?: any, meta?: { valor: string, quando: string } }} IndicadorVisto
@@ -129,17 +130,17 @@ export const camposDaFonteUsados = (doc, existe, acao) => {
 /**
  * Todos os problemas de uma vez. `impede: 'rascunho'` = o documento não tem a forma certa; `'publicacao'` = falta algo, ou
  * cita o que não existe ou a pessoa não vê.
- * @param {any} doc @param {{ existe: OQueExiste, publicado?: boolean }} contexto  `publicado`: a que já foi publicada segue rodando, mesmo com o "entre" trocado
+ * @param {any} doc @param {{ existe: OQueExiste, publicado?: boolean, daTela?: boolean }} contexto  `publicado`: a que já foi publicada segue rodando, mesmo com o "entre" trocado
  * @returns {{ ok: boolean, guardavel: boolean, problemas: Problema[] }}
  */
-export const conferirAutomacao = (doc, { existe, publicado = false }) => {
+export const conferirAutomacao = (doc, { existe, publicado = false, daTela = false }) => {
   const lim = LIMITES_AUTOMACAO;
   /** @type {Problema[]} */
   const problemas = [];
   const barra = (/** @type {string} */ codigo, /** @type {string} */ caminho, /** @type {string} */ mensagem) => { problemas.push({ codigo, caminho, mensagem, impede: 'rascunho' }); };
   const falta = (/** @type {string} */ codigo, /** @type {string} */ caminho, /** @type {string} */ mensagem) => { problemas.push({ codigo, caminho, mensagem, impede: 'publicacao' }); };
   const fim = () => ({ ok: !problemas.length, guardavel: !problemas.some((p) => p.impede === 'rascunho'), problemas });
-  const so = (/** @type {any} */ o, /** @type {string[]} */ chaves, /** @type {string} */ caminho) => { for (const k of Object.keys(o)) if (!chaves.includes(k)) barra('formato', caminho ? `${caminho}.${k}` : k, `"${k}" não é aceito aqui`); };
+  const so = (/** @type {any} */ o, /** @type {string[]} */ chaves, /** @type {string} */ caminho) => { if (!daTela) for (const k of Object.keys(o)) if (!chaves.includes(k)) barra('formato', caminho ? `${caminho}.${k}` : k, `"${k}" não é aceito aqui`); };
   const texto = (/** @type {any} */ v, /** @type {number} */ max, /** @type {string} */ caminho, /** @type {string} */ oque) => {
     if (v !== undefined && typeof v !== 'string') barra('formato', caminho, `${oque} deve ser texto`);
     else if (!v?.trim()) falta('falta', caminho, `falta ${oque}`);
@@ -241,7 +242,8 @@ export const conferirAutomacao = (doc, { existe, publicado = false }) => {
     if (ids.has(a.id)) barra('repetido', `${onde}.id`, `ação repetida: ${a.id}`);
     ids.add(a.id);
     if (a.tipo === 'avisar') {
-      so(a, ['id', 'tipo', 'titulo', 'texto', 'categoria', 'prioridade', 'juntar', 'para'], onde);
+      so(a, ['id', 'tipo', 'titulo', 'texto', 'categoria', 'prioridade', 'juntar', 'para', 'relatorio'], onde);
+      if (a.relatorio !== undefined && (typeof a.relatorio !== 'string' || !DO_RELATORIO.test(a.relatorio))) barra('formato', `${onde}.relatorio`, 'o relatório que o aviso abre é o código dele');
       texto(a.titulo, lim.titulo, `${onde}.titulo`, 'o título do aviso');
       if (olhar || a.texto) texto(a.texto, lim.texto, `${onde}.texto`, 'o texto do aviso');
       if (!CATEGORIAS.includes(a.categoria)) barra('formato', `${onde}.categoria`, `categoria: ${CATEGORIAS.join(', ')}`);

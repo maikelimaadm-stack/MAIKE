@@ -209,7 +209,9 @@ describe('financeiro', () => {
     ));
     assert.equal(avisos.length, 1);
     assert.match(avisos[0].texto, /20,00/);
-    assert.equal((await prisma().liquidacaoFinanceira.findUnique({ where: { id: avisos[0].registro_id } })).metodo, 'PIX');
+    // A baixa não tem tela: o aviso abre o lançamento dela, achado pelo número (D-PROD-853).
+    const lancamento = await prisma().operacaoFinanceira.findUnique({ where: { id: operacao.id } });
+    assert.deepEqual([avisos[0].registro_tipo, avisos[0].registro_id, avisos[0].dados.registro.numero], ['OperacaoFinanceira', operacao.id, lancamento.numero]);
     const { eventos } = await lerEventos(contexto(s.adm), { empresa_id: s.e1.id, atraso_segundos: 0, limite: 200 });
     assert.equal(eventos.filter((e) => e.tipo === 'financeiro.confirmado').length >= 1, true);
     assert.equal(eventos.filter((e) => e.tipo === 'financeiro.baixado').length, 2);

@@ -1,4 +1,5 @@
 import React, { useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
 import B1Field from "@/components/cadastro/base1/B1Field";
 import B1MultiSelecao from "@/components/cadastro/base1/B1MultiSelecao";
 import { useCelular } from "@/components/common/MobileSheet";
@@ -6,15 +7,33 @@ import { NumeroDaRegra } from "./CamposDaRegra";
 import LancamentoNoModulo from "./LancamentoNoModulo";
 import { Escolha, Etapa, Segmento } from "./PecasDaAutomacao";
 import TextoComCampos from "./TextoComCampos";
-import { acaoServe, avisoNovo, juntarAvisos, lancamentosPossiveis, propostaDesenhavel, propostaNova } from "@/domain/makAutomacoes/editor";
+import { acaoServe, avisoNovo, comTipo, juntarAvisos, lancamentosPossiveis, propostaDesenhavel, propostaNova } from "@/domain/makAutomacoes/editor";
 import { moduloDaOperacao } from "@/domain/makAutomacoes/lancamento";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { t } from "@/lib/i18n";
+import { listarRelatorios } from "@/services/makRelatoriosService";
+import { lerChave } from "@/domain/makRelatorios/lista";
+import { CHAVE_DOS_RELATORIOS } from "@/domain/makStudio/chaves";
 import { LIMITES_AUTOMACAO } from "../../../compartilhado/plataforma/automacoes/index.js";
 
 const Tirar = ICONE_DA_ACAO.fechar.web;
 const Mais = ICONE_DA_ACAO.novo.web;
 /** @typedef {import("./useMesaDaAutomacao").MesaDaAutomacao} MesaDaAutomacao */
+
+const SEM_RELATORIO = "#sem";
+/** O relatório que se abre pelo aviso: só o que vale para todos, senão quem recebe não abriria. @param {{ acao: any, mesa: MesaDaAutomacao, por: (parte: any) => void }} props */
+function RelatorioDoAviso({ acao, mesa, por }) {
+  const lista = useQuery({ queryKey: [CHAVE_DOS_RELATORIOS, "linhas", mesa.empresaId], queryFn: () => listarRelatorios(mesa.empresaId), staleTime: 60_000, retry: false });
+  const opcoes = (lista.data ?? []).filter((l) => l.situacao === "todos").map((l) => ({ value: lerChave(l.id).id, label: l.nome }));
+  const escolhido = acao.relatorio ?? "";
+  if (!opcoes.length && !escolhido) return null;
+  return (
+    <Escolha
+      label={t("automation.abrirNoAviso", "Abrir pelo aviso")} value={escolhido || SEM_RELATORIO} span={6} onChange={(v) => por({ relatorio: v === SEM_RELATORIO ? null : v })}
+      options={[{ value: SEM_RELATORIO, label: t("automation.oRegistro", "O registro, quando houver") }, ...opcoes, ...(escolhido && !opcoes.some((o) => o.value === escolhido) ? [{ value: escolhido, label: lista.isPending ? t("common.carregando", "Carregando…") : t("automation.relatorioForaDoAr", "Um relatório que não está publicado") }] : [])]}
+    />
+  );
+}
 
 /** O aviso: o que diz, para quem e quantos. @param {{ acao: any, mesa: MesaDaAutomacao, por: (parte: any) => void }} props */
 function Aviso({ acao, mesa, por }) {
@@ -42,6 +61,7 @@ function Aviso({ acao, mesa, por }) {
         label={t("automation.importancia", "Importância")} value={acao.prioridade ?? "normal"} span={6} onChange={(prioridade) => por({ prioridade })}
         options={[{ value: "normal", label: t("automation.normal", "Normal") }, { value: "alta", label: t("automation.alta", "Alta") }, { value: "critica", label: t("automation.critica", "Crítica") }]}
       />
+      <RelatorioDoAviso acao={acao} mesa={mesa} por={por} />
     </>
   );
 }
@@ -53,7 +73,7 @@ function Proposta({ acao, mesa, por }) {
     <>
       <TextoComCampos label={t("automation.tituloDoLancamento", "Título")} value={acao.titulo ?? ""} campos={mesa.campos} onChange={(titulo) => por({ titulo })} required maxLength={LIMITES_AUTOMACAO.titulo} testId="automacao-titulo" />
       <TextoComCampos label={t("automation.descricaoDaManutencao", "Descrição da manutenção")} value={acao.corpo.descricao.texto} campos={mesa.campos} onChange={(texto) => noCorpo({ descricao: { texto } })} required comprido maxLength={LIMITES_AUTOMACAO.texto} testId="automacao-descricao" />
-      <Escolha label={t("automation.tipoDaManutencao", "Tipo")} value={acao.corpo.tipo} span={6} onChange={(tipo) => noCorpo({ tipo })} options={[{ value: "PREVENTIVA", label: t("automation.preventiva", "Preventiva") }, { value: "CORRETIVA", label: t("automation.corretiva", "Corretiva") }]} />
+      <Escolha label={t("automation.tipoDaManutencao", "Tipo")} value={acao.corpo.tipo} span={6} onChange={(tipo) => por({ corpo: comTipo(acao.corpo, tipo, mesa.campos) })} options={[{ value: "PREVENTIVA", label: t("automation.preventiva", "Preventiva") }, { value: "CORRETIVA", label: t("automation.corretiva", "Corretiva") }]} />
       <NumeroDaRegra label={t("automation.dataDaqui", "Data: daqui a quantos dias")} valor={String(acao.corpo.data.dias ?? 0)} span={6} onChange={(v) => noCorpo({ data: { hoje: true, ...(Number(v) > 0 ? { dias: Math.min(Number(v), 365) } : {}) } })} />
     </>
   );

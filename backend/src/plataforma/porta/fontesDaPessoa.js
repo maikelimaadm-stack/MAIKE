@@ -26,7 +26,7 @@ const LISTA_DO_CADASTRO = Object.freeze(/** @type {Record<string, { fonte: strin
 const DE_MODULO = 'modulo:';
 
 /** O que uma coluna ligada herda da coluna de lá. @param {any} c */
-const daColuna = ({ tipo, casas, grandeza, unidade, opcoes, opcoes_da_pessoa, calculado }) => Object.fromEntries(Object.entries({ tipo, casas, grandeza, unidade, opcoes, opcoes_da_pessoa, calculado }).filter(([, v]) => v !== undefined));
+const daColuna = ({ tipo, casas, grandeza, unidade, opcoes, opcoes_da_pessoa, calculado, leitura }) => Object.fromEntries(Object.entries({ tipo, casas, grandeza, unidade, opcoes, opcoes_da_pessoa, calculado, leitura }).filter(([, v]) => v !== undefined));
 /**
  * As colunas de `outra` à disposição de quem tem o código dela no campo `por`. O nome já existe do lado de cá.
  * @param {string} por @param {string} nome @param {any} outra @param {(c: any) => boolean} [serve]

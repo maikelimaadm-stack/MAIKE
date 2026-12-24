@@ -113,6 +113,28 @@ describe('um módulo criado', () => {
     assert.ok(outra.importacao.avisos.some((a) => /já foi importado/.test(a)));
   });
 
+  test('desfazer tira os registros que ela criou, menos o que alguém já mexeu; sem poder excluir no módulo, não desfaz (D-PROD-859)', async () => {
+    const m = await paraTodos(A, { formato: 1, tipo: 'modulo', nome: 'Raio', titulo: ['c_lugar'], campos: [{ id: 'c_dia', tipo: 'data', rotulo: 'Dia', obrigatorio: true }, { id: 'c_lugar', tipo: 'texto_curto', rotulo: 'Lugar' }] });
+    const { id, importacao: i } = await ateSimular(A, doModulo(m), 'Dia;Lugar\n20/12/2026;Sede\n21/12/2026;Retiro\n22/12/2026;Curral');
+    const g = certo(await gravar(A, id, i));
+    assert.deepEqual(g.importacao.desfazer, { jeito: 'exclui', quantas: 3 });
+    const [um] = await registros(m);
+    await prisma().registroStudio.updateMany({ where: { id: um.id }, data: { versao: { increment: 1 } } });
+    const r = certo(await chamar(A.admin, 'POST', `${base}/${id}/desfazer`, { empresa_id: A.empresa.id, confirmo: true }));
+    assert.deepEqual([r.desfeitas, r.ficaram, r.terminou], [2, 1, true], JSON.stringify(await linhas(A, id)));
+    assert.deepEqual((await registros(m)).map((x) => x.excluido_em !== null), [false, true, true]);
+    // O registro citado por outro módulo não sai.
+    const lugares = await ateSimular(A, doModulo(m), 'Dia;Lugar\n23/12/2026;Aguada');
+    certo(await gravar(A, lugares.id, lugares.importacao));
+    const aguada = (await registros(m)).at(-1);
+    await prisma().registroStudio.update({ where: { id: um.id }, data: { valores: { ...um.valores, c_onde: [{ id: aguada.id, rotulo: 'Aguada' }] } } });
+    const preso = certo(await chamar(A.admin, 'POST', `${base}/${lugares.id}/desfazer`, { empresa_id: A.empresa.id, confirmo: true }));
+    assert.deepEqual([preso.desfeitas, preso.ficaram], [0, 1]);
+    // Repetir não procura de novo o que já saiu.
+    const outra = certo(await chamar(A.admin, 'POST', `${base}/${id}/desfazer`, { empresa_id: A.empresa.id, confirmo: true }));
+    assert.deepEqual([outra.desfeitas, outra.ficaram], [0, 1]);
+  });
+
   test('publicar de novo sem mexer nesses campos não derruba a conferência; tirar um deles manda conferir outra vez', async () => {
     const m = await paraTodos(A, { formato: 1, tipo: 'modulo', nome: 'Chuva', titulo: ['c_lugar'], campos: [{ id: 'c_dia', tipo: 'data', rotulo: 'Dia', obrigatorio: true }, { id: 'c_lugar', tipo: 'texto_curto', rotulo: 'Lugar' }, { id: 'c_mm', tipo: 'decimal', rotulo: 'Milímetros', obrigatorio: true }] });
     const texto = 'Dia;Lugar;Milímetros\n20/12/2026;Sede;12,5\n21/12/2026;Retiro;3\n22/12/2026;Sede;8';
@@ -257,15 +279,15 @@ describe('setores e depósitos', () => {
     const x = await ateSimular(A, 'setores', `Setor;UF;Hectares;Cabeças;Posse;Dono\n${setor};MT;1.250,5;300;arrendada;José\n${setor.toUpperCase()};MT;;;;\nOutro ${setor};;;;alugado;`);
     assert.deepEqual(resumo(await linhas(A, x.id)), [[2, 'PRONTA', null], [3, 'DUPLICADA', 'nome parecido com o da linha 2'], [4, 'ERRO', 'Tipo: não está no cadastro']]);
     assert.equal(certo(await gravar(A, x.id, x.importacao)).gravadas, 1);
-    const s = await prisma().setor.findFirst({ where: { cliente_id: A.c, nome: setor }, select: { tipo: true, estado: true, area_total: true, capacidade_animais: true, empresa_id: true, extras: true } });
+    const s = await prisma().setor.findFirst({ where: { cliente_id: A.c, nome: setor.toUpperCase() }, select: { tipo: true, estado: true, area_total: true, capacidade_animais: true, empresa_id: true, extras: true } });
     assert.deepEqual([s.tipo, s.estado, String(s.area_total), s.capacidade_animais, s.empresa_id, s.extras], ['Arrendado', 'MT', '1250.5', 300, A.empresa.id, { c_dono: 'José' }]);
 
     const y = await ateSimular(A, 'depositos', `Depósito;Capacidade;Quem tem a chave;Saldo\n${deposito};20 t;Ana;5`);
     assert.equal(y.sugestao.colunas[3].sugestao.motivo, 'o saldo entra pela entrada de estoque, não pelo cadastro');
     const g = certo(await gravar(A, y.id, y.importacao));
     assert.deepEqual([g.gravadas, g.recusadas], [1, 0]);
-    const d = await prisma().localEstoque.findFirst({ where: { cliente_id: A.c, nome: deposito }, select: { capacidade: true, extras: true } });
-    assert.deepEqual([d.capacidade, d.extras], ['20 t', { c_chave: 'Ana' }]);
+    const d = await prisma().localEstoque.findFirst({ where: { cliente_id: A.c, nome: deposito.toUpperCase() }, select: { capacidade: true, extras: true } });
+    assert.deepEqual([d.capacidade, d.extras], ['20 T', { c_chave: 'Ana' }]);
     const outra = await ateSimular(A, 'depositos', `Depósito\n${deposito}`);
     assert.equal((await linhas(A, outra.id))[0].situacao, 'DUPLICADA');
   });

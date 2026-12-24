@@ -48,7 +48,7 @@ export const valorNaTela = (c, v, unidade) => {
     }
     const nome = unidade || c.unidade || (c.unidade_de ? '' : unidadeCanonica(g));
     const numero = escrever(texto, { maximumFractionDigits: CASAS_NA_TELA, minimumFractionDigits: Math.min(CASAS_NA_TELA, casasNoValor(texto)) });
-    return nome && !['cab', 'dia'].includes(nome) ? `${numero} ${unidadeEscrita(nome)}` : numero;
+    return nome && !['cab', 'dia'].includes(nome) ? `${numero} ${nome === 'DIARIA' ? t('reports.diarias', 'diária(s)') : unidadeEscrita(nome)}` : numero;
   }
   if (c.tipo === 'data') return parteDaData(String(v));
   if (c.tipo === 'instante') return dataHoraNaTela(new Date(v), { dateStyle: 'short', timeStyle: 'short' });
@@ -66,12 +66,32 @@ export const colunasNaTela = (colunas) => {
   return colunas.some((c) => c.grupo && !aoLado(c)) ? colunas.filter((c) => !aoLado(c)) : [...colunas];
 };
 
+/** O título de uma coluna cruzada é o valor que a fez; com mais de um número, diz também qual. @param {ColunaPronta} c */
+const tituloDaColuna = (c) => {
+  if (!c.cruza) return c.nome;
+  const { de, valor, total, so } = c.cruza;
+  const v = total ? t('reports.total', 'Total') : valorNaTela(de, valor, undefined) || t('reports.semCampo', 'Sem {{nome}}', { nome: de.nome.toLowerCase() });
+  return so ? v : t('reports.nomeEValor', '{{nome}}: {{valor}}', { nome: v, valor: c.nome });
+};
+/** As colunas como se leem; `medida` guarda o nome da conta de cada uma. @param {readonly ColunaPronta[]} colunas @returns {any[]} */
+export const comTitulos = (colunas) => colunas.map((c) => (c.cruza ? { ...c, nome: tituloDaColuna(c), medida: c.nome } : c));
+/** As colunas do relatório sem cruzar, que são as do gráfico. @param {readonly any[]} colunas @returns {ColunaPronta[]} */
+export const colunasDoPlano = (colunas) => {
+  const cruzadas = colunas.filter((c) => c.cruza);
+  if (!cruzadas.length) return [...colunas];
+  const medidas = new Map(cruzadas.map((c) => [c.cruza.coluna, { ...c, id: c.cruza.coluna, nome: c.medida ?? c.nome, cruza: undefined }]));
+  return [...colunas.filter((c) => !c.cruza), cruzadas[0].cruza.de, ...medidas.values()];
+};
+
 const MISTURAS = Object.freeze(/** @type {Record<string, (o: { colunas: string }) => string>} */ ({
   UNIDADES_MISTURADAS: (o) => t('reports.notaUnidades', 'Unidades diferentes não se somam: {{colunas}}. Junte ou filtre por uma só.', o),
   MOEDAS_MISTURADAS: (o) => t('reports.notaMoedas', 'Moedas diferentes não se somam: {{colunas}}. Junte ou filtre por uma só.', o),
 }));
 /** O que a pessoa precisa saber para confiar nos números da tabela. @param {{ colunas: ColunaPronta[], linhas: LinhaPronta[], total: LinhaPronta|null }} r @returns {string[]} */
-export const notasDoRelatorio = ({ colunas, linhas, total }) => {
+export const notasDoRelatorio = ({ colunas: todasAsColunas, linhas, total }) => {
+  // Cruzado, a última coluna já junta as outras: dizer mês a mês seria repetir.
+  const comTotal = todasAsColunas.some((c) => c.cruza?.total);
+  const colunas = !comTotal ? todasAsColunas : todasAsColunas.filter((c) => !c.cruza || c.cruza.total).map((c) => ({ ...c, nome: /** @type {any} */ (c).medida ?? c.nome }));
   const todas = total ? [...linhas, total] : linhas;
   // O total conta cada registro uma vez. Sem ele, só se sabe que houve: as linhas chegam por página.
   const semValor = colunas.flatMap((c) => (total?.vazios?.[c.id] ? [`${c.nome} (${escrever(String(total.vazios[c.id]), {})})`] : linhas.some((l) => l.vazios?.[c.id]) ? [c.nome] : []));

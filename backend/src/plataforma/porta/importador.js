@@ -12,6 +12,7 @@ import { agoraDoServidor, diaNoFuso, normalizarFusoIana } from '../../modules/re
 import { temTabelasDoStudio } from './acessoStudio.js';
 import { diaDaEmpresa } from './acesso.js';
 import { agoraIso, destinosCriados, moduloDoDestino } from './destinos/criados.js';
+import { MUDOU_DEPOIS } from './destinos/comum.js';
 import { DESTINOS } from './destinos/index.js';
 import { campoDoRecibo, corpoDaResposta, executarPedido, montarPedido, urlComId } from './executorDeOperacoes.js';
 import { emOrdem } from './gravacao.js';
@@ -38,9 +39,11 @@ const pedidoDaLinha = (op, { corpo, recibo, empresaId }) => {
   return { url, pedido: { ...pedido, [campoDoRecibo(op)]: recibo, ...(op.recibo_no_registro ? { [op.recibo_no_registro]: recibo } : {}) } };
 };
 
-/** @typedef {{ corpo: any, recibo: string, empresaId: string, clienteId: string, alvo?: string|null }} Linha `alvo`: o cadastro que ela muda, quando não é novo */
+/** @typedef {{ corpo: any, recibo: string, empresaId: string, clienteId: string, alvo?: string|null, desde?: Date|null }} Linha `alvo`: o cadastro que ela muda, quando não é novo; `desde`: quando a pessoa o conferiu */
 /** O cadastro saiu entre a conferência e a gravação. */
 const SUMIU = Object.freeze({ lancado: false, status: 404, mensagem: 'o cadastro que esta linha mudaria não existe mais', code: null });
+/** Alguém mexeu no cadastro depois da conferência: o que a pessoa aprovou era sobre outro conteúdo. */
+const CORRIGIDO = Object.freeze({ lancado: false, status: 409, mensagem: 'alguém mudou este cadastro depois da conferência; importe esta linha de novo', code: null });
 const SEM_EDITAR = Object.freeze({ lancado: false, status: 403, mensagem: 'você não pode editar este cadastro', code: null });
 /** Cada formato de rota sem o que ela exige: na mudança, a versão e a fazenda entram na hora de gravar. @type {WeakMap<object, any>} */
 const semExigir = new WeakMap();
@@ -52,7 +55,7 @@ const semExigir = new WeakMap();
 const pedidoDe = async (d, linha) => {
   if (linha.alvo && !d.mudar) return null;
   if (!linha.alvo) { const op = portaDoImportador.operacao(d); return { op, ...pedidoDaLinha(op, linha) }; }
-  const pedido = await d.mudar.pedido(getPrismaClient(), linha, { alvo: linha.alvo, corpo: linha.corpo, recibo: linha.recibo });
+  const pedido = await d.mudar.pedido(getPrismaClient(), linha, { alvo: linha.alvo, corpo: linha.corpo, recibo: linha.recibo, desde: linha.desde ?? null });
   return { op: d.mudar.op, url: urlComId(d.mudar.op.rota.url, linha.alvo), pedido };
 };
 
@@ -68,7 +71,7 @@ export const portaDoImportador = Object.freeze({
    * @returns {Promise<import('../importador/contratoDestino.js').Destino[]>}
    */
   destinosDe: async (contexto, pessoa, empresaId, id = null) => {
-    const doSistema = [...portaDoImportador.destinos().values()].filter((d) => (!id || d.id === id) && pessoa.podeFazer(OPERACOES.get(d.operacao))).map((d) => (d.mudar && !pessoa.podeFazer(d.mudar.op) ? { ...d, mudar: undefined } : d));
+    const doSistema = [...portaDoImportador.destinos().values()].filter((d) => (!id || d.id === id) && pessoa.podeFazer(OPERACOES.get(d.operacao))).map((d) => ({ ...d, ...(d.mudar && !pessoa.podeFazer(d.mudar.op) ? { mudar: undefined } : {}), ...(d.desfazer && !pessoa.podeFazer(d.desfazer.op) ? { desfazer: undefined } : {}) }));
     const db = getPrismaClient();
     if (!studioLigadoPara(pessoa.usuarioId) || !(await temTabelasDoStudio(db))) return doSistema;
     return doSistema.length || !id || moduloDoDestino(id) ? destinosCriados(db, contexto, empresaId, { id, doSistema }) : [];
@@ -124,6 +127,9 @@ export const portaDoImportador = Object.freeze({
    */
   gravados: async ({ clienteId }, empresaId, d, recibos, db = getPrismaClient()) => (recibos.length ? d.gravados(db, { clienteId, empresaId }, recibos) : []),
 
+  /** O mesmo, com o id do registro, nos destinos em que ele não é o recibo. @param {{ clienteId: string }} pessoa @param {string} empresaId @param {import('../importador/contratoDestino.js').Destino} d @param {string[]} recibos @param {any} [db] @returns {Promise<Map<string, string>>} */
+  registros: async ({ clienteId }, empresaId, d, recibos, db = getPrismaClient()) => (recibos.length && d.registros ? d.registros(db, { clienteId, empresaId }, recibos) : new Map()),
+
   /**
    * A conferência de campos da própria rota (tamanhos, formatos e campos aceitos), sem chamá-la: serve para todas as linhas.
    * @param {import('fastify').FastifyRequest} request @param {any} op @param {string} empresaId
@@ -152,14 +158,14 @@ export const portaDoImportador = Object.freeze({
       const p = await pedidoDe(d, linha);
       if (!p) return { status: SEM_EDITAR.status, mensagem: SEM_EDITAR.mensagem, campo: null };
       const { op, url, pedido } = p;
-      if (!pedido) return { status: SUMIU.status, mensagem: SUMIU.mensagem, campo: null };
+      if (!pedido || typeof pedido === 'symbol') return { status: SUMIU.status, mensagem: SUMIU.mensagem, campo: null };
       if (!Object.keys(pedido).length) return { status: 200, mensagem: null, campo: null };
       const r = await emEnsaioDesfeito(() => escreverRota(op.rota.metodo, url, pedido), ENSAIO);
       if (r.statusCode >= 500) return null;
       const c = r.statusCode >= 400 ? corpoDaResposta(r) : null;
       // Campo criado: a recusa diz qual em `erros`, e não no campo do cadastro.
       const criado = c?.details?.erros?.[0]?.campo;
-      return { status: r.statusCode, mensagem: c ? String(c.message ?? 'o cadastro recusou esta linha').replace(/; nada foi gravado$/, '') : null, campo: criado ? d.campoDaRota?.(criado) ?? criado : c?.details?.field ?? null };
+      return { status: r.statusCode, mensagem: c ? String(c.message ?? 'o cadastro recusou esta linha').replace(/; nada foi gravado$/, '') : null, campo: criado ? d.campoDaRota?.(criado) ?? criado : c?.details?.field ? d.campoDoPedido?.[c.details.field] ?? c.details.field : null };
     } catch {
       return null;
     }
@@ -178,11 +184,30 @@ export const portaDoImportador = Object.freeze({
       if (!p) return { ...SEM_EDITAR, cota };
       const { op, url, pedido } = p;
       if (!pedido) return { ...SUMIU, cota };
+      if (pedido === MUDOU_DEPOIS) return { ...CORRIGIDO, cota };
       if (!Object.keys(pedido).length) return { lancado: true, igual: true, status: 200, registro: { id: linha.alvo }, cota };
       const r = await executarPedido(op, { url, corpo: pedido }, async (...p) => { const x = await escreverRota(...p); cota = x.cota ?? null; return x; });
       return { ...r, ...(linha.alvo && r.lancado ? { registro: { id: linha.alvo } } : {}), cota };
     } catch {
       return { lancado: false, status: 500, mensagem: 'o sistema não respondeu', code: null, cota };
+    }
+  },
+  /**
+   * Tira do cadastro o que uma linha criou. `ja`: já não estava lá; `fica`: por que não se mexe nele. Queda no meio volta como 500, e repetir resolve.
+   * @param {import('../importador/contratoDestino.js').Destino} d @param {{ id: string, recibo: string, empresaId: string, clienteId: string }} linha @param {import('./executorDeOperacoes.js').EscreverRota} escreverRota
+   * @returns {Promise<{ status: number, ja?: boolean, fica?: string, mensagem?: string, cota: import('./executorDeOperacoes.js').Cota|null }>}
+   */
+  desfazerLinha: async (d, linha, escreverRota) => {
+    try {
+      const p = await d.desfazer.pedido(linha, linha);
+      if (!p) return { status: 200, ja: true, cota: null };
+      if ('fica' in p) return { status: 409, fica: p.fica, cota: null };
+      const r = await escreverRota(d.desfazer.op.rota.metodo, p.url, /** @type {any} */ (p.corpo));
+      // Alguém passou a usar no meio do caminho: a chave do banco segura, e a rota responde como se fosse de outro cliente.
+      if (r.statusCode === 403 && corpoDaResposta(r)?.code === 'TENANT_SCOPE_VIOLATION') return { status: 409, fica: 'já foi usado em outro lugar', cota: r.cota ?? null };
+      return { status: r.statusCode, ...(r.statusCode === 404 ? { ja: true } : {}), ...(r.statusCode >= 400 ? { mensagem: String(corpoDaResposta(r)?.message ?? 'o cadastro não deixou excluir').replace(/; nada foi gravado$/, '') } : {}), cota: r.cota ?? null };
+    } catch {
+      return { status: 500, mensagem: 'o sistema não respondeu', cota: null };
     }
   },
   banco: importacoesNoBanco,

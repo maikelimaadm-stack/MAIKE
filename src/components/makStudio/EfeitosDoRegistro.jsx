@@ -16,14 +16,13 @@ const ESTADO = {
   get desfeito() { return t("studio.efeitoDesfeito", "foi lançada e depois excluída; não vale mais"); },
 };
 
-/** Na lista do módulo: quantos lançamentos os registros dele deixaram prontos. @param {{ moduloId: string, empresaId: string }} props */
-export function EsperandoDoModulo({ moduloId, empresaId }) {
-  const [ver, setVer] = useState(false);
+/** Na lista do módulo: quantos lançamentos os registros dele deixaram prontos. @param {{ moduloId: string, empresaId: string, ver: boolean, setVer: (sim: boolean) => void }} props `ver`: a janela aberta, também pelo menu */
+export function EsperandoDoModulo({ moduloId, empresaId, ver, setVer }) {
   const de = { modulo_id: moduloId };
-  const quantos = usePropostas(empresaId, de).data?.length ?? 0;
+  const prontas = usePropostas(empresaId, de);
   return (
     <>
-      {quantos ? <LancamentosEsperando quantos={quantos} aoVer={() => setVer(true)} /> : null}
+      {prontas.data?.length ? <LancamentosEsperando quantos={prontas.data.length} mais={prontas.hasNextPage} aoVer={() => setVer(true)} /> : null}
       {ver ? <JanelaDePropostas empresaId={empresaId} de={de} aoFechar={() => setVer(false)} /> : null}
     </>
   );

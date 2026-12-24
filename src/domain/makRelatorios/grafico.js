@@ -30,7 +30,7 @@ const MESES_CURTOS = 7;
 export const nomeDoPonto = (c, v) => {
   if (v === OUTROS) return t('reports.outros', 'Outros');
   if (c?.tipo === 'data' && typeof v === 'string' && v.length === MESES_CURTOS) return `${new Intl.DateTimeFormat(localeDaEmpresa(), { month: 'short', timeZone: 'UTC' }).format(new Date(`${v}-01T00:00:00Z`)).replace('.', '')}/${v.slice(2, 4)}`;
-  return (c && valorNaTela(c, v, undefined)) || t('reports.semNome', 'sem nome');
+  return (c && valorNaTela(c, v, undefined)) || t('reports.naoInformado', 'Não informado');
 };
 /** As séries com nome e cor. A cor é da posição, e "Outros" é sempre cinza. @param {GraficoPronto} g @param {readonly ColunaPronta[]} colunas */
 export const seriesNaTela = (g, colunas) => {

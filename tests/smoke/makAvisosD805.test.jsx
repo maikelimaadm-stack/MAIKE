@@ -9,6 +9,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { API_FAKE, escolherOpcao, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
 import { criarServidorDasAutomacoes } from '../apoio/servidorDasAutomacoes.js';
+import { encontrar, montarAvisos } from '../../compartilhado/plataforma/automacoes/index.js';
 import { destinoDoAviso, voltaEm } from '@/domain/makAutomacoes/avisos';
 import { registroPedido } from '@/lib/vinculos/vinculosBus';
 
@@ -175,9 +176,23 @@ describe('os avisos', () => {
 });
 
 describe('para onde leva', () => {
+  it('o registro inativo, que a tela dele não mostra, não vira botão; o ativo abre pelo número (D-PROD-853)', () => {
+    const doc = { olhar: { fonte: 'f' }, se: null };
+    const existe = /** @type {any} */ ({ fontes: { f: { nome: 'F', chave: [], campos: [{ id: 'nome', nome: 'Nome', tipo: 'texto' }] } }, fatos: {}, indicadores: {}, operacoes: {} });
+    const acao = { id: 'a', tipo: 'avisar', titulo: 'x', texto: '{nome}', categoria: 'geral', prioridade: 'normal', juntar: false };
+    const avisoDe = (/** @type {any} */ l) => montarAvisos(acao, encontrar(doc, [{ _id: 'r1', nome: 'TRATOR', ...l }], /** @type {any} */ ({ existe, hoje: '2026-12-24' })), { campos: existe.fontes.f.campos, formatar: (/** @type {any} */ v) => String(v) })[0];
+    expect(avisoDe({ _abre: null })).toMatchObject({ registro_id: null, abre: null });
+    expect(avisoDe({ _abre: { tipo: 'T', id: 'r1', numero: '7' } })).toMatchObject({ registro_id: 'r1', abre: { numero: '7' } });
+    expect(avisoDe({})).toMatchObject({ registro_id: 'r1', abre: null });
+  });
   it('sem registro, ou de tela que não existe, o aviso só informa', () => {
     expect(destinoDoAviso({ registro_tipo: null, registro_id: null }, 'emp-1')).toBeNull();
     expect(destinoDoAviso({ registro_tipo: 'PosicaoRebanho', registro_id: 'x' }, 'emp-1')).toBeNull();
+  });
+  it('o que abre um relatório leva a ele (D-PROD-850)', () => {
+    // A conta a vencer abre o lançamento dela, achado pelo número (D-PROD-853).
+    expect(destinoDoAviso({ registro_tipo: 'OperacaoFinanceira', registro_id: 'op1', dados: { registro: { numero: 'LF-7', titulo: null } } }, 'emp-1')).toMatchObject({ tipo: 'registro', destino: { tela: 'LancamentosFinanceiros', id: 'op1', busca: 'LF-7' } });
+    expect(destinoDoAviso({ registro_tipo: 'Relatorio', registro_id: 'r1' }, 'emp-1')).toEqual({ tipo: 'relatorio', url: 'MakStudio?parte=relatorios&relatorio=d%3Ar1' });
   });
   it('adiar volta de manhã, no dia certo, também na virada do mês', () => {
     const d = new Date(voltaEm(3, new Date(2026, 10, 29, 23, 50)));

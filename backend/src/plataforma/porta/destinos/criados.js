@@ -3,7 +3,7 @@
  * campos a mais dos cadastros do sistema. Montado a cada pedido, com a permissão de agora: nada fica guardado de uma pessoa
  * para outra.
  */
-import { campoDe, camposVivos, dataDoFato, tituloDoRegistro, vazio } from '../../../../../compartilhado/makStudio/index.js';
+import { camposVivos, dataDoFato, tituloDoRegistro, vazio } from '../../../../../compartilhado/makStudio/index.js';
 import { chaveDoTexto } from '../../../../../compartilhado/plataforma/importador/index.js';
 import { agoraDoServidor } from '../../../modules/rebanhoLedger/rebanhoLedgerTempo.js';
 import { lerAcesso } from '../acesso.js';
@@ -11,7 +11,8 @@ import { PREFIXO_DOS_EXTRAS, extensaoEmUso, extrasGuardados } from '../camposExt
 import { SITUACOES_DA_ACAO } from '../../../../../compartilhado/makStudio/tela.js';
 import { modulosDe } from '../leiturasStudio.js';
 import { CRIAR_REGISTRO, MUDAR_REGISTRO, TETO_DE_REGISTROS, colunasDe, jaTem, linhaDoStudio, listasDe, mudancaDoStudio, valorParaComparar, valoresLidos } from './camposDoStudio.js';
-import { osQueExistem, porChave } from './comum.js';
+import { MUDOU_DEPOIS, osQueExistem, porChave } from './comum.js';
+import { desfazerRegistro } from './desfazer.js';
 
 /** @typedef {import('../../importador/contratoDestino.js').Destino} Destino */
 const DO_MODULO = 'm_';
@@ -60,7 +61,7 @@ const mudarRegistro = ({ id, versao, documento: doc }, campos, { grupos, usuario
   const titulo = (doc.titulo ?? []).filter((/** @type {string} */ c) => campos.some((x) => x.id === c));
   const semOTitulo = (/** @type {Record<string, any>} */ valores) => Object.fromEntries(Object.entries(valores).filter(([c]) => !titulo.includes(c)));
   return {
-    op: MUDAR_REGISTRO, identifica: titulo,
+    op: MUDAR_REGISTRO, identifica: titulo, todas: titulo.length > 1,
     conferir: (/** @type {any} */ { valores }, /** @type {string} */ alvo, /** @type {any} */ contexto, /** @type {any} */ existentes) => {
       const atual = existentes.registro(alvo);
       if (!SITUACOES_DA_ACAO.alterar.includes(atual.situacao)) return { erros: [{ campo: null, codigo: 'NAO_MUDA_MAIS', mensagem: atual.situacao === 'confirmado' ? 'este registro já foi confirmado e não muda mais' : 'este registro espera aprovação e não pode mudar agora' }] };
@@ -68,12 +69,14 @@ const mudarRegistro = ({ id, versao, documento: doc }, campos, { grupos, usuario
       return jaTem(doc, novos, atual.valores ?? {}) ? {} : mudancaDoStudio(doc, novos, atual.valores ?? {}, { grupos, usuario, hoje: contexto.hoje, agora: contexto.agora, fuso: contexto.fuso });
     },
     montar: (/** @type {Record<string, any>} */ v, /** @type {any} */ { fuso }) => { const { valores, erros } = valoresLidos(doc, v, fuso); return { corpo: { modulo_id: id, versao_definicao: versao, valores }, erros }; },
-    pedido: async (/** @type {any} */ db, /** @type {any} */ { clienteId, empresaId }, /** @type {any} */ { alvo, corpo, recibo }) => {
-      const agora = await db.registroStudio.findFirst({ where: { cliente_id: clienteId, id: alvo, definicao_id: id, empresa_id: empresaId, ambiente: 'real', excluido_em: null }, select: { versao: true, valores: true } });
+    pedido: async (/** @type {any} */ db, /** @type {any} */ { clienteId, empresaId }, /** @type {any} */ { alvo, corpo, recibo, desde = null }) => {
+      const agora = await db.registroStudio.findFirst({ where: { cliente_id: clienteId, id: alvo, definicao_id: id, empresa_id: empresaId, ambiente: 'real', excluido_em: null }, select: { versao: true, valores: true, updatedAt: true } });
       if (!agora) return null;
       // Só o que muda vai no pedido: o resto o comando mantém. Já igual (a queda foi depois de gravar), não há o que mandar.
       const novos = semOTitulo(corpo.valores);
-      return !jaTem(doc, novos, agora.valores ?? {}) ? { operation_id: recibo, acao: 'alterar', ambiente: 'real', empresa_id: empresaId, modulo_id: id, versao_definicao: corpo.versao_definicao, registro_id: alvo, versao_registro: agora.versao, valores: novos } : {};
+      if (jaTem(doc, novos, agora.valores ?? {})) return {};
+      if (desde && agora.updatedAt > desde) return MUDOU_DEPOIS;
+      return { operation_id: recibo, acao: 'alterar', ambiente: 'real', empresa_id: empresaId, modulo_id: id, versao_definicao: corpo.versao_definicao, registro_id: alvo, versao_registro: agora.versao, valores: novos };
     },
   };
 };
@@ -87,9 +90,11 @@ const destinoDoModulo = (m, { acesso, pessoa, empresaId, modulos }) => {
   const { campos, fora, impede, escondidos } = colunasDe(doc, grupos);
   const daPlanilha = new Set(campos.map((c) => c.id));
   // O nome só repete numa lista (talhões, rampas); num controle por data, a mesma praga aparece todo dia.
-  const temNome = !dataDoFato(doc, null) && (doc.titulo ?? []).some((/** @type {string} */ id) => campoDe(doc, id)?.tipo !== 'numero_automatico');
+  const titulo = (doc.titulo ?? []).filter((/** @type {string} */ id) => daPlanilha.has(id));
+  const temNome = !dataDoFato(doc, null) && titulo.length > 0;
+  // O nome se compara pelo que cabe na planilha: o número que o sistema dá e o que ele calcula não vêm nela.
   const comparaveis = camposVivos(doc).filter((c) => daPlanilha.has(c.id));
-  const peloNome = (/** @type {any} */ { valores }) => { const nome = temNome ? chaveDoTexto(tituloDoRegistro({ ...doc, nome: '' }, valores)) : ''; return /** @type {any[]} */ (nome ? [{ chave: `nome~${nome}`, nome: 'mesmo nome', forca: 'parecida' }] : []); };
+  const peloNome = (/** @type {any} */ { valores }) => { const nome = temNome ? chaveDoTexto(tituloDoRegistro({ ...doc, nome: '', titulo }, valores)) : ''; return /** @type {any[]} */ (nome ? [{ chave: `nome~${nome}`, nome: 'mesmo nome', forca: 'parecida' }] : []); };
   const chaves = (/** @type {any} */ { valores }) => {
     const dados = chaveDosDados(comparaveis, valores, comparaveis.filter((c) => !vazio(c.padrao) && vazio(valores[c.id])).map((c) => c.id));
     return /** @type {any[]} */ ([...(dados ? [{ chave: dados, nome: 'mesmos dados', forca: 'parecida' }] : []), ...peloNome({ valores })]);
@@ -107,6 +112,7 @@ const destinoDoModulo = (m, { acesso, pessoa, empresaId, modulos }) => {
     gravados: (/** @type {any} */ db, /** @type {any} */ onde, /** @type {string[]} */ recibos) => osQueExistem(db.registroStudio, onde, recibos),
     chaves,
     ...(temNome && acesso.acoesDoModulo(m.id).includes('editar') ? { mudar: mudarRegistro(m, comparaveis, { grupos, usuario: acesso.usuario }) } : {}),
+    ...(acesso.acoesDoModulo(m.id).includes('excluir') ? { desfazer: desfazerRegistro(m, CRIAR_REGISTRO.rota) } : {}),
     montar: (/** @type {Record<string, any>} */ v, /** @type {any} */ contexto) => {
       const { valores, erros, avisos } = linhaDoStudio(doc, v, { grupos, hoje: contexto.hoje, agora: contexto.agora, fuso: contexto.fuso, usuario: acesso.usuario });
       return { corpo: { modulo_id: m.id, versao_definicao: m.versao, valores }, erros, avisos };
@@ -143,6 +149,7 @@ const comCamposCriados = (d, x, { pessoa, empresaId, modulos }) => {
     },
     ...(d.mudar ? { mudar: {
       ...d.mudar,
+      pedido: (/** @type {any} */ db, /** @type {any} */ onde, /** @type {any} */ l) => d.mudar.pedido(db, onde, { ...l, temExtras: (/** @type {any} */ guardados) => jaTem(doc, l.corpo.extras, guardados) }),
       montar: (/** @type {Record<string, any>} */ v, /** @type {any} */ contexto) => {
         const [criados, doSistema] = repartir(v);
         const r = d.mudar.montar(doSistema, contexto);

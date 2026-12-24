@@ -36,6 +36,8 @@ export const importadorDoStudio = Object.freeze({
   gravar: (empresaId, id, simulacao) => enviar(`${de(id)}/gravar`, 'gravarImportacao', { empresa_id: empresaId, simulacao, confirmo: true }),
   /** @param {string} empresaId @param {string} id */
   cancelar: (empresaId, id) => enviar(`${de(id)}/cancelar`, 'cancelarImportacao', { empresa_id: empresaId }),
+  /** Tira do cadastro um pedaço do que ela criou. @param {string} empresaId @param {string} id @param {number} depois a última linha já vista */
+  desfazer: (empresaId, id, depois) => enviar(`${de(id)}/desfazer`, 'desfazerImportacao', { empresa_id: empresaId, confirmo: true, depois }),
   /** @param {string} empresaId @param {string} id @param {{ situacao: string, depois: number, limite: number }} o @returns {Promise<{ linhas: any[], proxima: number|null }>} */
   linhas: (empresaId, id, o) => pedir(`${de(id)}/linhas${busca({ empresa_id: empresaId, ...o })}`, 'lerLinhasDaImportacao'),
   /** Sem `destino`, os de todos os cadastros que ela importa. @param {string} empresaId @param {string} [destino] @returns {Promise<{ modelos: any[] }>} */

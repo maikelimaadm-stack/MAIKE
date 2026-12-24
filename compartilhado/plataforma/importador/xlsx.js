@@ -52,11 +52,18 @@ export const dataDaPlanilha = (numero, de1904) => {
   let minutos = Math.round((serial - dias) * 1440);
   if (minutos === 1440) { dias += 1; minutos = 0; }
   const hora = `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
+  // Antes do dia 1, o número é só uma hora; no calendário de 1904, o zero redondo é o primeiro dia dele.
+  if (de1904 && dias === 0 && minutos) return hora;
   if (!de1904 && dias === 0) return hora;
   if (!de1904 && dias === 60) return { e: 'DATA' };
   const base = de1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, dias < 60 ? 31 : 30);
   const dia = new Date(base + dias * DIA_MS).toISOString().slice(0, 10);
   return { d: minutos ? `${dia}T${hora}` : dia };
+};
+/** Horas corridas, como "[h]:mm" mostra: 1,0625 dia é "25:30". @param {string} numero @returns {import('./celulas.js').Celula} */
+const horasCorridas = (numero) => {
+  const minutos = Math.round(Number(numero) * 1440);
+  return minutos >= 0 && Number.isSafeInteger(minutos) ? `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}` : { e: 'DATA' };
 };
 
 /** "AB12" → coluna 27 (de 0). @param {string|null} ref @returns {number|null} */
@@ -160,7 +167,7 @@ const lerAba = (xml, { textos, estilos, de1904, nome: aba, colunas, cabem, total
     else if (tipo === 'd') c = valor.trim() ? dataEscrita(valor.trim()) : null;
     else if (valor.trim()) {
       const n = numeroDaPlanilha(valor);
-      c = n === null ? { e: 'NUMERO' } : estilos[estilo]?.data ? dataDaPlanilha(n, de1904) : comMascara(n, estilos[estilo]);
+      c = n === null ? { e: 'NUMERO' } : estilos[estilo]?.duracao ? horasCorridas(n) : estilos[estilo]?.data ? dataDaPlanilha(n, de1904) : comMascara(n, estilos[estilo]);
     }
     // Fórmula de texto que resultou em "" (o `=SE(A5="";"";…)` puxado para baixo) é célula vazia, e não falta de resultado.
     if (c === null && formula && !valor && tipo !== 'str') c = { e: 'FORMULA' };
@@ -217,7 +224,7 @@ const espalharMescladas = (linhas, mesclas, { colunas, gastar }) => {
       if ((celulas[coluna] ?? null) !== null) continue;
       gastar(valor);
       while (celulas.length < coluna) celulas.push(null);
-      celulas[coluna] = valor;
+      celulas[coluna] = typeof valor === 'object' && 'n' in valor ? { ...valor, m: true } : valor;
     }
   }
   return true;
@@ -252,7 +259,7 @@ export const lerXlsx = (parte, { limites = LIMITES } = {}) => {
   const abas = [];
   const avisos = [];
   if (refs.some((x) => x.tipo === 'vbaProject')) avisos.push('o arquivo tem macros; elas foram ignoradas');
-  let cabem = limites.linhas;
+  let cabem = limites.lidas ?? limites.linhas;
   let letras = 0;
   const gastar = (/** @type {import('./celulas.js').Celula} */ c) => {
     letras += typeof c === 'string' ? c.length : c && 'n' in c ? c.n.length : 0;

@@ -90,6 +90,20 @@ describe('sair do registro em edição', () => {
     expect(aoVoltar).toHaveBeenCalledTimes(1);
   });
 
+  it('as telas do Studio, com algo por guardar: o menu pergunta; o ‹ é a própria tela que pergunta (D-PROD-851)', async () => {
+    await montar({ editing: false, pendente: true });
+    await irAoInicio();
+    expect(onde()).toBe('/marcas');
+    await responder('Continuar editando');
+    expect(onde()).toBe('/marcas');
+    await act(async () => { voltarUmPasso(); });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(aoVoltar).toHaveBeenCalledTimes(1);
+    await irAoInicio();
+    await responder('Descartar');
+    expect(onde()).toBe('/inicio');
+  });
+
   it('a tela que já pergunta ao cancelar não pergunta duas vezes', async () => {
     await montar({ perguntaAoCancelar: true });
     digitar();

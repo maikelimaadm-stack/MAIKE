@@ -17,7 +17,7 @@ import { ErroPlataforma, ehDia } from '../../../../compartilhado/plataforma/inde
 import { horasDo } from '../../../../compartilhado/plataforma/automacoes/index.js';
 import { REGRAS } from './regrasPublicadas.js';
 import { DO_STUDIO, fatosDoStudio } from './leiturasStudio.js';
-import { encerrarPropostas, montarProposta, vencerPropostas } from './propostas.js';
+import { encerrarEstas, encerrarPropostas, montarProposta, mesmoPedido, origensVencidas, resolverSituacoes, vencerPropostas } from './propostas.js';
 
 const PAGINAS = 5;
 /** A regra que ficou parada (com erro, ou esperando a correção) retoma os fatos do ponto em que estava, até este tanto. */
@@ -58,14 +58,47 @@ const cursorGuardado = (cursor, agora) => {
   const limite = new Date(agora.getTime() - DIAS_PARA_RETOMAR * 86_400_000);
   return c.t < limite ? codificarCursor({ t: limite.toISOString(), i: '~' }) : /** @type {string} */ (cursor);
 };
+/** A primeira falha desde a última vez em que rodou certo, e a versão que falhou. @param {any} db @param {{ cliente_id: string, id?: string, falhas?: number, ultima_em?: Date|null }} l @returns {Promise<{ createdAt: Date, versao: number|null }|null>} */
+const comecouAFalhar = async (db, l) => (!l.falhas || !l.id ? null : (await db.automacaoExecucao.findFirst({
+  where: { cliente_id: l.cliente_id, automacao_id: l.id, resultado: { in: ['FALHOU', 'PAROU'] }, ...(l.ultima_em ? { createdAt: { gt: l.ultima_em } } : {}) }, orderBy: { createdAt: 'asc' }, select: { createdAt: true, versao: true },
+})));
+/** Quando rodava a versão que deve: a que falhou ou, sem falha, a que estava valendo. A linha já pode ter a hora da versão nova. @param {any} db @param {any} l @param {number|null|undefined} versao */
+const comoRodava = async (db, l, versao) => { const n = versao ?? l.definicao_versao; return l.definicao_id && n ? (await REGRAS.documento(db, l.cliente_id, l.definicao_id, n))?.quando ?? null : null; };
 /**
  * Por onde uma regra nova, trocada ou religada começa: sem situações e do agora. A que estava rodando, ou parou por erro,
  * retoma os fatos de onde estava: o que aconteceu enquanto ela falhava não se perde.
- * @param {any} db @param {{ cliente_id: string, empresa_id: string, ativo?: boolean, falhas?: number, cursor_eventos?: string|null }} l @param {any} quando @param {Date} agora
+ * @param {any} db @param {{ id?: string, cliente_id: string, empresa_id: string, ativo?: boolean, falhas?: number, cursor_eventos?: string|null, proxima_em?: Date|null, ultima_em?: Date|null, gatilho?: string, agenda_hora?: number|null, definicao_id?: string|null, definicao_versao?: number|null }} l @param {any} quando @param {Date} agora
  */
-export const recomeco = async (db, l, quando, agora) => ({
-  situacoes: {}, falhas: 0, ultimo_erro: null, cursor_eventos: l.ativo || l.falhas ? cursorGuardado(l.cursor_eventos, agora) : cursorDeAgora(agora), proxima_em: proximaVez(quando, agora, await fusoDe(db, l.cliente_id, l.empresa_id)),
-});
+export const recomeco = async (db, l, quando, agora) => {
+  const falha = await comecouAFalhar(db, l);
+  return {
+    situacoes: {}, falhas: 0, ultimo_erro: null, cursor_eventos: l.ativo || l.falhas ? cursorGuardado(l.cursor_eventos, agora) : cursorDeAgora(agora), proxima_em: devendo({ ...l, desde: falha?.createdAt, antes: await comoRodava(db, l, falha?.versao) }, quando, agora, await fusoDe(db, l.cliente_id, l.empresa_id)),
+  };
+};
+const UM_DIA_MS = 86_400_000;
+/** Até quando se procura a rodada que falhou: a mensal parada há mais de um mês espera a próxima. */
+const DIAS_DEVENDO = 31;
+/**
+ * A rodada que já passou da hora e não saiu (a regra falhou, ou a passada ainda não chegou nela) sai agora com a versão nova, em vez de
+ * ficar para amanhã. Só se a hora da versão nova já passou hoje, ou se a hora é a mesma: quem trocou das 7h para as 18h espera as 18h, e
+ * a regra que era por acontecimento não devia hora nenhuma. A que parou por erro procura desde a primeira falha: a do dia 1, religada no dia 3,
+ * ainda deve a do mês.
+ * @param {{ ativo?: boolean, falhas?: number, proxima_em?: Date|null, gatilho?: string, agenda_hora?: number|null, desde?: Date|null, antes?: any }} l `desde`: quando ela começou a falhar; `antes`: quando rodava a versão que deve @param {any} quando @param {Date} agora @param {string} fuso
+ */
+export const devendo = (l, quando, agora, fuso) => {
+  const depois = proximaVez(quando, agora, fuso);
+  const ficou = Boolean(l.falhas) || Boolean(l.ativo && l.proxima_em && l.proxima_em <= agora);
+  const { antes } = l;
+  if (quando.tipo !== 'horario' || !ficou || (antes ? antes.tipo !== 'horario' : l.gatilho === 'evento')) return depois;
+  /** @type {Date|null} */
+  let ultima = null;
+  const desde = Math.max(Math.min(agora.getTime(), l.desde?.getTime() ?? Infinity) - UM_DIA_MS, agora.getTime() - DIAS_DEVENDO * UM_DIA_MS);
+  const dia = new Intl.DateTimeFormat('en-CA', { timeZone: fuso, year: 'numeric', month: '2-digit', day: '2-digit' });
+  // Só o dia em que as duas versões rodam: a do dia 1 que passou para o dia 10 não devia a do dia 10.
+  for (let t = proximaVez(quando, new Date(desde), fuso); t <= agora; t = proximaVez(quando, t, fuso)) if (!antes || rodaNoDia(antes, dia.format(t))) ultima = t;
+  if (!ultima) return depois;
+  return dia.format(ultima) === dia.format(agora) || (antes ? antes.hora : l.agenda_hora) === quando.hora ? agora : depois;
+};
 const agoraDoBanco = async (/** @type {any} */ db) => /** @type {any[]} */ (await db.$queryRaw`SELECT now() AS agora`)[0].agora;
 
 /**
@@ -122,7 +155,7 @@ export const agendador = Object.freeze({
     if (!so) await vencerPropostas();
     const publicadas = (await REGRAS.publicadas(prisma)).filter((r) => !so || (r.cliente_id === so.cliente_id && r.id === so.definicao_id));
     const agora = await agoraDoBanco(prisma);
-    const linhas = await prisma.automacao.findMany({ where: { acao: 'regra', ...(so ?? {}) }, select: { ...LINHA, ativo: true, cursor_eventos: true } });
+    const linhas = await prisma.automacao.findMany({ where: { acao: 'regra', ...(so ?? {}) }, select: { ...LINHA, ativo: true, cursor_eventos: true, proxima_em: true, ultima_em: true, gatilho: true, agenda_hora: true } });
     const porChave = new Map(linhas.map((l) => [`${l.cliente_id}|${l.definicao_id}|${l.empresa_id}`, l]));
     const vivas = new Set();
     for (const r of publicadas) {
@@ -142,14 +175,16 @@ export const agendador = Object.freeze({
           // Parada por erro: continua marcada até alguém religar, que é quando ela retoma os fatos de onde parou.
           ...(atual && !atual.ativo && atual.falhas ? { falhas: atual.falhas } : {}),
         };
-        await prisma.automacao.upsert({
-          where: { cliente_id_definicao_id_empresa_id: { cliente_id: r.cliente_id, definicao_id: r.id, empresa_id: empresaId } },
-          create: { cliente_id: r.cliente_id, empresa_id: empresaId, definicao_id: r.id, acao: 'regra', ativo: false, ...dados }, update: dados,
-        });
+        // Outro servidor pode ter trocado a versão, e já rodado, desde a leitura: escrever por cima esqueceria o que ela avisou.
+        if (atual) {
+          const { count } = await prisma.automacao.updateMany({ where: { cliente_id: r.cliente_id, id: atual.id, definicao_versao: atual.definicao_versao }, data: dados });
+          // Não olha mais uma lista: ninguém voltaria a conferir o que a versão de antes avisou.
+          if (count && (!doc.olhar || doc.olhar.so_do_fato)) await resolverSituacoes(prisma, [atual.id]);
+        } else await prisma.automacao.createMany({ skipDuplicates: true, data: [{ cliente_id: r.cliente_id, empresa_id: empresaId, definicao_id: r.id, acao: 'regra', ativo: false, ...dados }] });
       }
     }
     const paradas = linhas.filter((l) => l.ativo && !vivas.has(`${l.cliente_id}|${l.definicao_id}|${l.empresa_id}`)).map((l) => l.id);
-    if (paradas.length) await prisma.automacao.updateMany({ where: { id: { in: paradas } }, data: { ativo: false } });
+    if (paradas.length) await prisma.$transaction(async (tx) => { await tx.automacao.updateMany({ where: { id: { in: paradas } }, data: { ativo: false } }); await resolverSituacoes(tx, paradas); });
   },
 
   /** @param {Date} agora @param {number} limite */
@@ -183,6 +218,13 @@ export const agendador = Object.freeze({
     const chaveDe = (/** @type {string} */ c) => `regra:${resumoDaChave(`${linha.id}|${c}`)}`;
     return fn(Object.freeze({
       linha, doc, contexto, resumo: (/** @type {string} */ c) => resumoDaChave(c),
+      /** De uma lista de escolhidos, quem ainda está na conta. @param {string[]} todas @returns {Promise<(quais: string[]) => string[]>} */
+      quemLe: async (todas) => {
+        const usuarios = await tx.usuario.findMany({ where: { cliente_id: linha.cliente_id, ativo: true, OR: [{ id: { in: todas } }, { papel_tenant: PAPEL_ADMIN_TENANT }] }, select: { id: true, papel_tenant: true }, orderBy: { id: 'asc' } });
+        const presentes = new Set(usuarios.map((u) => u.id));
+        const responsaveis = [...new Set([linha.criado_por, ...usuarios.filter((u) => u.papel_tenant === PAPEL_ADMIN_TENANT).map((u) => u.id)])];
+        return (quais) => { const ficam = quais.filter((id) => presentes.has(id)); return ficam.length ? ficam : responsaveis; };
+      },
       avisar: async (/** @type {any} */ a) => (await tx.avisoInterno.createMany({
         skipDuplicates: true,
         data: [{
@@ -190,9 +232,13 @@ export const agendador = Object.freeze({
           campos: a.campos ?? [], destinatarios: a.destinatarios ?? [], dados: a.dados ?? Prisma.DbNull, situacoes: a.situacoes ?? [], registro_tipo: a.registro_tipo ?? null, registro_id: a.registro_id ?? null,
         }],
       })).count,
-      propor: async (/** @type {any} */ p) => (await tx.propostaAutomacao.createMany({
-        skipDuplicates: true, data: [{ ...base, versao: linha.definicao_versao, titulo: cortar(p.titulo, 160), vence_em: p.vence_em, chave: chaveDe(p.chave), origem: p.origem, fonte: p.fonte, campos: p.campos, ...await montarProposta(tx, p.operacao, p.corpo, linha.empresa_id, p.pessoa) }],
-      })).count,
+      propor: async (/** @type {any} */ p) => {
+        const nova = { titulo: cortar(p.titulo, 160), ...await montarProposta(tx, p.operacao, p.corpo, linha.empresa_id, p.pessoa) };
+        // O mesmo registro, corrigido: fica pronto o de agora. Se nada do pedido mudou, o que já espera continua.
+        const espera = p.do_fato ? await tx.propostaAutomacao.findFirst({ where: { cliente_id: linha.cliente_id, automacao_id: linha.id, origem: p.origem, situacao: 'PENDENTE' }, select: { titulo: true, operacao: true, corpo: true } }) : null;
+        if (espera && !mesmoPedido(espera, nova)) await encerrarEstas(tx, linha, [p.origem]);
+        return (await tx.propostaAutomacao.createMany({ skipDuplicates: true, data: [{ ...base, versao: linha.definicao_versao, vence_em: p.vence_em, chave: chaveDe(p.chave), origem: p.origem, fonte: p.fonte, campos: p.campos, ...nova }] })).count;
+      },
       avisosDesde: (/** @type {Date} */ desde) => tx.avisoInterno.count({ where: { ...base, createdAt: { gte: desde } } }),
       /** Aviso em aberto cujas situações acabaram todas: resolvido. @param {string[]} valendo */
       resolver: async (valendo) => {
@@ -200,8 +246,16 @@ export const agendador = Object.freeze({
           UPDATE "AvisoInterno" SET resolvido_em = ${agora}, "updatedAt" = ${agora}
            WHERE cliente_id = ${linha.cliente_id} AND automacao_id = ${linha.id} AND resolvido_em IS NULL AND cardinality(situacoes) > 0 AND NOT (situacoes && ${valendo}::text[])`);
       },
+      /** O que ela tinha avisado sobre os dados deixa de contar como em aberto. */
+      recomecar: () => resolverSituacoes(tx, [linha.id]),
+      /** O aviso que falava só destes registros. @param {string[]} registros */
+      resolverDe: async (registros) => { await tx.avisoInterno.updateMany({ where: { cliente_id: linha.cliente_id, automacao_id: linha.id, resolvido_em: null, registro_id: { in: registros } }, data: { resolvido_em: agora } }); },
+      /** Destas, as que tiveram a última proposta vencida. @param {string[]} origens @returns {Promise<Set<string>>} */
+      venceram: (origens) => origensVencidas(tx, linha, origens),
       /** Proposta que ninguém decidiu e cuja situação acabou: encerrada. @param {string[]} valendo */
       encerrar: (valendo) => encerrarPropostas(tx, linha, valendo),
+      /** @param {string[]} origens */
+      encerrarEstas: (origens) => encerrarEstas(tx, linha, origens),
       anotar: async (/** @type {any} */ e) => { await tx.automacaoExecucao.create({ data: { ...base, versao: linha.definicao_versao, ...e } }); },
       andar: async (/** @type {any} */ dados) => {
         await tx.automacao.update({ where: onde, data: { ...dados, ultima_em: agora, falhas: 0, ultimo_erro: null, proxima_em: proximaVez(doc.quando, agora, await fusoDe(tx, linha.cliente_id, linha.empresa_id)) } });

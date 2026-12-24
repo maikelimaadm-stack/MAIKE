@@ -1,2 +1,2 @@
 /** Superfície pública dos relatórios do MAK Studio. */
-export { relatoriosDoStudio } from './relatoriosNativePort.js';
+export { paineisDoStudio, relatoriosDoStudio } from './relatoriosNativePort.js';

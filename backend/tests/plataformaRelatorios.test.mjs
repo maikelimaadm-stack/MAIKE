@@ -112,6 +112,22 @@ describe('gerar', () => {
     assert.deepEqual(r.indicadores, daRota.indicadores);
   });
 
+  test('a meta do indicador do alto vale no período e no recorte do relatório, e some quando quem vê escolhe outro (D-PROD-854)', async () => {
+    const documento = { ...LOTES, indicadores: ['estoque.valor'], metas: { 'estoque.valor': { valor: '1', quando: 'ate' } } };
+    const [i] = (await ok(gerar(documento))).indicadores;
+    assert.deepEqual([i.meta.valor, i.meta.quando, i.meta.bateu, i.proprio], ['1', 'ate', !(Number(i.valor) > 1), undefined]);
+    assert.equal((await ok(gerar(documento, { ajustes: { recorte: { produto_id: s.diesel.id } } }))).indicadores[0].meta, undefined);
+    // O banco devolve as chaves noutra ordem, e o período é o mesmo.
+    const trintaDias = { ...documento, fonte: LISTA.fonte, colunas: LISTA.colunas, grupos: LISTA.grupos, ordenar: LISTA.ordenar, se: LISTA.se, indicadores: ['financeiro.a_pagar_no_periodo', 'estoque.valor'], periodo: { dias: 30, tipo: 'ultimos_dias' }, metas: { ...documento.metas, 'financeiro.a_pagar_no_periodo': { valor: '9', quando: 'ate' } } };
+    const metasCom = async (ajustes) => (await ok(gerar(trintaDias, { ajustes }))).indicadores.map((x) => Boolean(x.meta));
+    assert.deepEqual(await metasCom({}), [true, true]);
+    assert.deepEqual(await metasCom({ periodo: { tipo: 'ultimos_dias', dias: 30 } }), [true, true]);
+    assert.deepEqual(await metasCom({ periodo: { tipo: 'ultimos_dias', dias: 90 } }), [false, true], 'o que é só a situação de agora não muda com o período');
+    const chegar = { ...documento, metas: { 'estoque.valor': { valor: '1', quando: 'a_partir' } } };
+    assert.equal((await ok(gerar(chegar))).indicadores[0].meta.bateu, Number(i.valor) >= 1);
+    for (const metas of [[], { 'estoque.valor': { valor: '1,5', quando: 'ate' } }, { 'estoque.valor': { valor: '1', quando: 'ate', x: 1 } }, { 'estoque.itens_zerados': { valor: '1', quando: 'ate' } }]) await recusa(gerar({ ...documento, metas }), 400, 'relatorio_nao_abre');
+  });
+
   test('para a conversa: quantas linhas, as primeiras e o total, no idioma da fazenda', async () => {
     const documento = { ...LISTA, grupos: [{ campo: 'vencimento', por: 'mes' }], ordenar: [], colunas: [{ id: 'total', nome: 'Total', conta: 'soma', campo: 'valor' }] };
     const r = await ok(chamar('POST', '/plataforma/relatorios/simular', { empresa_id: s.e1.id, documento }));
@@ -149,6 +165,42 @@ describe('a permissão de quem abre', () => {
     assert.ok(meses.every((m) => csv.body.includes(m.split('-').reverse().join('/'))));
     assert.equal((await gerar({ ...documento, cruzar: 'parceiro_x' })).status, 400);
   });
+  test('os registros por trás de cada linha dão o número dela, e juntos são todos (D-PROD-852)', async () => {
+    const periodo = { tipo: 'intervalo', de: '2027-01-01', ate: '2027-12-31' };
+    const documento = { ...relatorioVazio('Contas'), fonte: 'financeiro.titulos', periodo, grupos: [{ campo: 'direcao' }, { campo: 'parceiro' }, { campo: 'vencimento', por: 'mes' }], colunas: [{ id: 'v', nome: 'Valor', conta: 'soma', campo: 'valor' }], subtotais: true, destaques: [{ coluna: 'v', quando: 'a_partir', valor: '1', cor: 'verde' }] };
+    const r = await ok(gerar(documento));
+    const daLinha = (l, ids) => Object.fromEntries(ids.map((id) => [id, l.valores[id] ?? null]));
+    let registros = 0;
+    for (const l of r.linhas) {
+      const d = await ok(gerar(documento, { dentro: daLinha(l, l.tipo === 'subtotal' ? ['direcao'] : ['direcao', 'parceiro', 'vencimento_mes']) }));
+      const nome = (de) => d.colunas.find((c) => c.campo === de)?.id;
+      assert.deepEqual([d.total.valores[nome('valor')], d.linhas.length, d.destaques, Boolean(nome('parceiro'))], [l.valores.v, d.registros, undefined, l.tipo === 'subtotal'], JSON.stringify(l.valores));
+      if (l.tipo === 'linha') registros += d.registros;
+    }
+    assert.ok(r.linhas.some((l) => l.tipo === 'subtotal'));
+    assert.equal(registros, r.registros);
+    const [um] = r.linhas.filter((l) => l.tipo === 'linha');
+    // Do cruzado, a célula: a linha e o mês.
+    const cruzado = { ...documento, subtotais: false, grupos: documento.grupos.slice(1), cruzar: 'vencimento_mes' };
+    assert.equal((await ok(gerar(cruzado, { dentro: { parceiro: um.valores.parceiro } }))).registros > 0, true);
+    const csv = await exportar({ documento, dentro: daLinha(um, ['direcao', 'parceiro', 'vencimento_mes']), formato: 'csv' });
+    assert.equal(csv.statusCode, 200, csv.body);
+    for (const dentro of [{ outro: 'x' }, { parceiro: { a: 1 } }]) assert.equal((await gerar(documento, { dentro })).status, 400);
+    assert.equal((await gerar(LISTA, { dentro: {} })).status, 400, 'lista já é o registro');
+  });
+  test('na lista, cada linha diz qual registro é, para a tela o abrir; no arquivo, não (D-PROD-853)', async () => {
+    const r = await ok(gerar(LISTA));
+    assert.equal(r.registro_tipo, 'OperacaoFinanceira', 'a parcela abre o lançamento dela');
+    const banco = await prisma().operacaoFinanceira.findMany({ where: { empresa_id: s.e1.id }, select: { id: true, numero: true } });
+    assert.ok(r.linhas.length && r.linhas.every((l) => banco.some((b) => b.id === l.registro.id && b.numero === l.registro.numero)));
+    const lotes = await ok(gerar({ ...LOTES, grupos: [], colunas: [{ id: 'p', campo: 'produto' }] }));
+    const entradas = await prisma().movimentacaoEstoque.findMany({ where: { empresa_id: s.e1.id }, select: { id: true } });
+    assert.equal(lotes.registro_tipo, 'MovimentacaoEstoque');
+    assert.ok(lotes.linhas.length && lotes.linhas.every((l) => !l.registro || entradas.some((e) => e.id === l.registro.id)));
+    assert.equal('registro_tipo' in (await ok(gerar(TITULOS))), false, 'agrupado não é de um registro só');
+    const csv = await exportar({ documento: LISTA, formato: 'csv' });
+    assert.ok(!csv.body.includes(r.linhas[0].registro.id));
+  });
   test('sem ver a tela de origem, nada; ver não basta para exportar', async () => {
     const soEstoque = await pessoaCom({ 'sup-estoque': ['visualizar'] });
     await recusa(gerar(TITULOS, {}, soEstoque.token), 403, 'relatorio_nao_abre');
@@ -179,6 +231,13 @@ describe('guardados e publicados', () => {
     assert.equal((await ok(abrir())).nome, 'Julho');
     const lista = await ok(chamar('GET', `/plataforma/relatorios?empresa_id=${s.e1.id}`));
     assert.deepEqual(lista.meus.map((m) => [m.id, m.abre, m.painel]), [[feito.id, true, null]]);
+    // D-PROD-858: e por que cadastros o painel pode ver só um, sem o que ele já separa.
+    const estoque = { ...relatorioVazio('Estoque'), fonte: 'estoque.camadas', colunas: [{ id: 'q', conta: 'soma', campo: 'quantidade' }], grupos: [{ campo: 'produto' }, { campo: 'unidade' }] };
+    const soDe = async (mais) => { const g = await ok(meus({ ...estoque, ...mais }), 201); const { meus: agora } = await ok(chamar('GET', `/plataforma/relatorios?empresa_id=${s.e1.id}`)); await chamar('DELETE', `/plataforma/relatorios/meus/${g.id}`); return agora.find((m) => m.id === g.id).so_de; };
+    const inteiro = await soDe({});
+    assert.ok(['produto_id', 'local_id'].every((c) => inteiro.aceita.includes(c)));
+    const fixo = await soDe({ recorte: { local_id: 'x1' } });
+    assert.deepEqual([fixo.recorte, fixo.aceita.includes('local_id'), fixo.aceita.includes('produto_id')], [{ local_id: 'x1' }, false, true]);
     // D-PROD-800: a lista já diz o que vai no painel, por que campo separa e se é uma linha do tempo.
     const noPainel = async (grupos) => {
       const d = { ...TITULOS, nome: 'Painel', painel: true, grupos, subtotais: false, ordenar: [], colunas: [{ id: 'quantos', conta: 'contagem' }] };
@@ -252,6 +311,13 @@ describe('para a tela montar (D-PROD-738)', () => {
     const [achado] = (await montados()).filter((m) => m.nome.startsWith('Ideia'));
     assert.deepEqual([achado.id, achado.nome, achado.situacao, achado.versao_real, achado.fonte, achado.periodo, achado.abre], [ideia.id, 'Ideia nova', 'rascunho', null, 'financeiro.titulos', JULHO, true]);
     assert.ok(!(await montados()).some((m) => m.id === velho.id));
+    // O arquivado não se perde: aparece na lista dele e volta como estava, sem publicar nada sozinho.
+    const arquivados = async (token = s.token, empresa = s.e1.id) => (await ok(chamar('GET', `/plataforma/relatorios/arquivados?empresa_id=${empresa}`, null, token))).arquivados;
+    const [guardado] = await arquivados();
+    assert.deepEqual([guardado.id, guardado.nome, guardado.painel, guardado.versao_teste], [velho.id, 'Ideia velha', false, null]);
+    assert.deepEqual([await arquivados(outro.token, outro.e1.id), await arquivados((await pessoaCom({ [FINANCEIRO]: ['visualizar'] })).token)], [[], []]);
+    await definir('PUT', `/studio/definicoes/${velho.id}/situacao`, { versao: guardado.versao, situacao: 'rascunho' });
+    assert.deepEqual([(await arquivados()).length, (await montados()).find((m) => m.id === velho.id)?.situacao], [0, 'rascunho']);
     const soVe = await pessoaCom({ [FINANCEIRO]: ['visualizar'] });
     assert.deepEqual([await montados(soVe.token), await montados(outro.token, outro.e1.id)], [[], []]);
     let d = await nasce('Só da outra fazenda');
@@ -342,7 +408,7 @@ describe('exportar', () => {
   });
 
   test('nome cadastrado como fórmula sai como texto', async () => {
-    await prisma().estoqueLoteNota.updateMany({ where: { cliente_id: s.c, produto_id: s.arla.id }, data: { produto_nome: '=HYPERLINK("http://x")' } });
+    await prisma().produto.update({ where: { id: s.arla.id }, data: { nome_produto: '=HYPERLINK("http://x")' } });
     const csv = await exportar({ documento: { ...LOTES, grupos: [], colunas: [{ id: 'p', campo: 'produto' }], se: { campo: 'produto_id', op: 'igual', valor: s.arla.id } }, formato: 'csv' });
     assert.match(csv.body, /\r\n"'=HYPERLINK\(""http:\/\/x""\)"\r\n/);
   });

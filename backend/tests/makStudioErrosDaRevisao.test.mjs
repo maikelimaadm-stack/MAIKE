@@ -60,6 +60,10 @@ test('saída excluída no Estoque: o registro diz "desfeito", e não "lançado"'
   // Cancelar encerra o lançamento de vez.
   certo(await agir(d, r, 'cancelar', { motivo: 'engano' }));
   assert.equal((await prisma().propostaAutomacao.findFirst({ where: { origem: r.id } })).situacao, 'ENCERRADA');
+  // No histórico ela foi lançada e desfeita, e não "acabou sem ninguém decidir" (D-PROD-843).
+  const historico = async (situacao) => certo(await chamar(A.admin, 'GET', `/plataforma/propostas?empresa_id=${A.empresa.id}&situacao=${situacao}`)).propostas;
+  const [feita] = await historico('LANCADA');
+  assert.deepEqual([feita.desfeita, Boolean(feita.decidida_por_nome), feita.registro, await historico('NAO_LANCADA')], [true, true, null, []]);
 });
 test('desligar a confirmação não prende o registro que esperava aprovação nem o confirmado', async () => {
   let d = await paraTodos(M([TEXTO], { fluxo: { confirmacao: true, aprovacao: { sempre: true } } }));

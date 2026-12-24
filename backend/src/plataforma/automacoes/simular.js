@@ -35,7 +35,7 @@ export const simularAutomacao = async ({ doc, porta, pessoa, contexto, empresaId
 
   const recentes = doc.quando.tipo === 'fato' ? await porta.agendador.fatosRecentes(contexto, { empresaId, tipos: doc.quando.fatos, dias: DIAS_DOS_FATOS }) : null;
   const usados = avisar && doc.olhar ? { fonte: origemDaRegra(doc, porta, pessoa), campos: camposDaFonteUsados(doc, existe, avisar) } : { fonte: porta.ORIGEM_FATOS, campos: doc.quando.fatos ?? [] };
-  const semVer = avisar?.para.quem === 'pessoas' ? await porta.quemNaoVe(pessoa, empresaId, avisar.para.pessoas, usados) : [];
+  const semVer = avisar?.para.quem === 'pessoas' ? (await porta.quemNaoVe(pessoa, empresaId, avisar.para.pessoas, usados)).map((/** @type {any} */ x) => x.nome) : [];
   return porta.emLeitura(pessoa, empresaId, async (/** @type {any} */ f) => {
     const formatar = await porta.formatador(f, f.moeda);
     const texto = (/** @type {any} */ s) => escrever(avisar?.texto || avisar?.titulo || doc.entao[0]?.titulo, s.valores, campos, formatar);

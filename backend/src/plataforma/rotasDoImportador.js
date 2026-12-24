@@ -11,11 +11,13 @@
  *  POST   /plataforma/importacoes/:id/simular            confere tudo e ensaia; não grava no cadastro
  *  POST   /plataforma/importacoes/:id/gravar             grava um pedaço; repetir até `terminou`
  *  POST   /plataforma/importacoes/:id/cancelar
+ *  POST   /plataforma/importacoes/:id/desfazer           tira do cadastro um pedaço do que ela criou; repetir até `terminou`
  *  GET    /plataforma/importacoes/:id/linhas             linha por linha, com o motivo; `FORA` junta o que não entra
  *  GET|POST /plataforma/importacoes/modelos              correspondências guardadas com nome
  *  DELETE /plataforma/importacoes/modelos/:id
  */
 import { FORMATOS_DE_DATA, FORMATOS_DE_NUMERO, LIMITES, SEPARADORES } from '../../../compartilhado/plataforma/importador/index.js';
+import { criarDesfazer } from './importador/desfazer.js';
 import { LINHAS_POR_CHAMADA, criarGravacao } from './importador/gravar.js';
 import { comRecusa, criarImportador } from './importador/importador.js';
 
@@ -39,6 +41,7 @@ export const registrarRotasDoImportador = async (app, porta) => {
   const comSessao = { onRequest: [app.autenticar] };
   const importador = criarImportador(porta);
   const gravar = criarGravacao(porta, importador);
+  const desfazer = criarDesfazer(porta, importador);
 
   /** Quem é, com a permissão relida do banco, e a fazenda conferida. @param {any} request @param {string} empresaPedida */
   const entrar = async (request, empresaPedida) => {
@@ -129,7 +132,14 @@ export const registrarRotasDoImportador = async (app, porta) => {
     const { pessoa, empresaId } = await entrar(request, /** @type {any} */ (request.body).empresa_id);
     return importador.cancelar(request.contexto, pessoa, empresaId, /** @type {any} */ (request.params).id);
   });
-  app.get('/plataforma/importacoes/:id/linhas', { ...comSessao, schema: { params: COM_ID, querystring: objeto({ empresa_id: ID, situacao: { type: 'string', enum: ['PRONTA', 'DUPLICADA', 'ERRO', 'PULADA', 'GRAVADA', 'RECUSADA', 'FORA'] }, depois: { type: 'integer', minimum: 0, maximum: 1_048_576 }, limite: { type: 'integer', minimum: 1, maximum: 200 } }, ['empresa_id']) } }, async (request) => {
+  app.post('/plataforma/importacoes/:id/desfazer', {
+    ...comSessao, schema: { params: COM_ID, body: objeto({ empresa_id: ID, confirmo: { type: 'boolean', const: true }, depois: { type: 'integer', minimum: 0, maximum: 1_048_576 }, limite: { type: 'integer', minimum: 1, maximum: LINHAS_POR_CHAMADA } }, ['empresa_id', 'confirmo']) },
+  }, async (request) => {
+    const { empresa_id: empresa, depois, limite } = /** @type {any} */ (request.body);
+    const { pessoa, empresaId } = await entrar(request, empresa);
+    return desfazer(request.contexto, pessoa, empresaId, /** @type {any} */ (request.params).id, { depois, limite, escreverRota: porta.escreverRotaDe(request) });
+  });
+  app.get('/plataforma/importacoes/:id/linhas', { ...comSessao, schema: { params: COM_ID, querystring: objeto({ empresa_id: ID, situacao: { type: 'string', enum: ['PRONTA', 'DUPLICADA', 'ERRO', 'PULADA', 'GRAVADA', 'RECUSADA', 'FORA', 'FICOU'] }, depois: { type: 'integer', minimum: 0, maximum: 1_048_576 }, limite: { type: 'integer', minimum: 1, maximum: 200 } }, ['empresa_id']) } }, async (request) => {
     const { empresa_id: empresa, ...o } = /** @type {any} */ (request.query);
     const { pessoa, empresaId } = await entrar(request, empresa);
     return importador.linhas(request.contexto, pessoa, empresaId, /** @type {any} */ (request.params).id, o);
