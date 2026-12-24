@@ -4,6 +4,7 @@ export { ALTERACOES_DO_RELATORIO, OPERACOES_DO_RELATORIO, aplicarNoRelatorio } f
 export { montarRelatorio, planoDoGrafico } from './montar.js';
 export { contaPorSi } from './cruzar.js';
 export { LIMITES_DO_GRAFICO, OUTROS, TIPOS_DE_GRAFICO, medidaDaColuna, montarGrafico, seSomaNoGrafico } from './grafico.js';
+export { CORES_DO_DESTAQUE, LIMITE_DE_DESTAQUES, QUANDO_DESTACA, corDoNumero } from './destaques.js';
 export { METAS, colunasDoIndicador, metaEscrita } from './indicador.js';
 export { tabelaDoRelatorio } from './tabela.js';
 export { escreverCsv, semFormula } from './csv.js';

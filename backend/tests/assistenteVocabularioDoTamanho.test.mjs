@@ -108,6 +108,14 @@ describe('pelo nome, no relatório e na automação', () => {
     assert.deepEqual([r[0].por[0].coluna, r[1].grafico.colunas, r[2].id, r[3].coluna.percentual, r[4].indicador.coluna, r[5].por[0].coluna], ['c1', ['c2'], 'c2', 'c1', 'c1', 'pasto']);
   });
 
+  test('o número com cor, dito como se fala (D-PROD-848)', () => {
+    const guardado = { tipo: 'relatorio', fonte: 'rebanho.a', colunas: [{ id: 'c1', nome: 'Total', conta: 'soma', campo: 'cabecas' }] };
+    const [a] = comOsCodigosDaPlataforma(guardado, normalizarRelatorio([{ op: 'destacar', destaques: [{ coluna: 'Total', quando: 'acima de', valor: 'R$ 5.000,00', cor: 'Vermelho' }, { coluna: 'c1', quando: 'menor que', valor: 100, cor: 'verde' }] }]), existe);
+    const [b] = normalizarRelatorio([{ op: 'destacar', destaques: ['5.000', '10 mil', '5.5', 5.5, '1.500', '1.125'].map((valor) => ({ coluna: 'c1', quando: 'a_partir', valor, cor: 'verde' })) }]);
+    assert.deepEqual(b.destaques.map((d) => d.valor), ['5000', '10000', '5.5', '5.5', '1500', '1.125']);
+    assert.deepEqual(a.destaques, [{ coluna: 'c1', quando: 'a_partir', valor: '5000.00', cor: 'vermelho' }, { coluna: 'c1', quando: 'abaixo', valor: '100', cor: 'verde' }]);
+  });
+
   test('conta do grupo sem id, citada pelo nome na condição e no aviso', () => {
     const [, g, c, a] = automacao({ op: 'olhar_dados', fonte: 'rebanho.a', periodo: 'mês passado' }, { op: 'agrupar', campos: 'Pasto', contas: { nome: 'Total', conta: 'soma', campo: 'Cabeças' } }, { op: 'definir_condicao', condicao: { campo: 'Total', op: 'maior', valor: 5 } }, { op: 'avisar', aviso: { titulo: '{Total} em {pasto}', juntar: true } });
     assert.deepEqual([g.campos, g.contas], [['pasto'], [{ nome: 'Total', conta: 'soma', campo: 'cabecas', id: 'c_total' }]]);

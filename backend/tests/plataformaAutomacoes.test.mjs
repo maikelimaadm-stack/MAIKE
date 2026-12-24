@@ -256,12 +256,16 @@ describe('rodada', () => {
     );
     const grande = await publicar(regra(25));
     const maior = await publicar(regra(9999));
+    const comRelatorio = await publicar({ ...regra(20), entao: regra(20).entao.map((a) => ({ ...a, relatorio: 'rel_1' })) });
     await s.abastecer({ quantidade: '10' });
     await s.abastecer({ quantidade: '30' });
     await envelhecer(grande.linha.id);
     await envelhecer(maior.linha.id);
+    await envelhecer(comRelatorio.linha.id);
     await rodar();
     const avisos = await avisosDe(grande.linha.id);
+    // D-PROD-850: o aviso que abre um relatório leva a ele, e não ao registro.
+    assert.deepEqual((await avisosDe(comRelatorio.linha.id)).map((a) => [a.registro_tipo, a.registro_id]), [['Relatorio', 'rel_1']]);
     assert.deepEqual(avisos.map((a) => a.texto), ['30 L']);
     assert.equal(avisos[0].registro_tipo, 'AbastecimentoBem');
     assert.ok(avisos[0].registro_id);

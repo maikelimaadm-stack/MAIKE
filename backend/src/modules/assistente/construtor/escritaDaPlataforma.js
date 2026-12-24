@@ -5,7 +5,7 @@
 import { ehObjeto, novoIdDe, semAcento } from '../../../../../compartilhado/makStudio/index.js';
 import { metaEscrita } from '../../../../../compartilhado/plataforma/relatorios/index.js';
 import { acertarCondicao, numerosComoTexto, peloMapa } from './escritaDoStudio.js';
-import { numeroDito } from './valorDito.js';
+import { limiteDito } from './valorDito.js';
 
 /** A caixa que cada alteração leva; a IA às vezes escreve o conteúdo solto ao lado do `op`. @param {any} a @param {Readonly<Record<string, string>>} caixas @param {readonly string[]} fora */
 const naCaixa = (a, caixas, fora = []) => {
@@ -88,8 +88,11 @@ const acertarIndicador = (v) => {
   const resto = Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'meta'));
   if (dita === null) return resto;
   const m = ehObjeto(dita) ? dita : { valor: dita };
-  return { ...resto, meta: { ...m, ...(m.valor === undefined ? {} : { valor: numeroDito(m.valor) }), ...(typeof m.quando === 'string' ? { quando: peloMapa(META, semAcento(m.quando)) } : {}) } };
+  return { ...resto, meta: { ...m, ...(m.valor === undefined ? {} : { valor: limiteDito(m.valor) }), ...(typeof m.quando === 'string' ? { quando: peloMapa(META, semAcento(m.quando)) } : {}) } };
 };
+const DESTACA = Object.freeze({ ...Object.fromEntries(Object.entries(META).filter(([, v]) => v === 'a_partir')), acima: 'a_partir', 'acima de': 'a_partir', 'maior que': 'a_partir', 'mais de': 'a_partir', 'abaixo de': 'abaixo', menor: 'abaixo', 'menor que': 'abaixo', 'menos de': 'abaixo', '<': 'abaixo' });
+/** O destaque como se fala: "acima de R$ 5.000,00", "Vermelho". @param {any} d */
+const acertarDestaque = (d) => (ehObjeto(d) ? { ...d, ...(d.valor === undefined ? {} : { valor: limiteDito(d.valor) }), ...(typeof d.quando === 'string' ? { quando: peloMapa(DESTACA, semAcento(d.quando)) } : {}), ...(typeof d.cor === 'string' ? { cor: semAcento(d.cor) } : {}) } : d);
 /** @param {any[]} alteracoes */
 export const normalizarRelatorio = (alteracoes) => {
   /** @type {any[]} */ const colunas = [];
@@ -121,6 +124,7 @@ export const normalizarRelatorio = (alteracoes) => {
     }
     if (a.op === 'definir_indicador' && a.indicador !== undefined) a.indicador = acertarIndicador(a.indicador);
     if (a.op === 'definir_grafico' && typeof a.grafico === 'string') a.grafico = { tipo: a.grafico, ...(colunas.length === 1 ? { colunas: [colunas[0].id] } : {}) };
+    if (a.op === 'destacar' && a.destaques !== undefined && a.destaques !== null) a.destaques = emLista(a.destaques)?.map((/** @type {any} */ d) => { const o = acertarDestaque(d); return ehObjeto(o) ? { ...o, coluna: daColuna(o.coluna) } : o; });
     if (a.op === 'definir_grafico' && ehObjeto(a.grafico)) a.grafico = { ...a.grafico, tipo: peloMapa(DESENHO, a.grafico.tipo), ...(a.grafico.colunas === undefined ? {} : { colunas: emLista(a.grafico.colunas)?.map(daColuna) }) };
     return a;
   });

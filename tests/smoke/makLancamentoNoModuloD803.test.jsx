@@ -2,8 +2,10 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import EXISTE from '../apoio/montadorDasAutomacoes.js';
 import { escolherOpcao } from './fixtures/gestaoBackendFake.js';
+import * as relatorios from '@/services/makRelatoriosService';
 import EtapaEntao from '@/components/makAutomacoes/EtapaEntao';
 import { acertarAcoes, escolherOlhar, lancamentosPossiveis, opcoesDoOlhar, propostaNova } from '@/domain/makAutomacoes/editor';
 import { aplicarNaAutomacao, automacaoVazia, camposDaRegra, conferirAutomacao } from '../../compartilhado/plataforma/automacoes/index.js';
@@ -28,7 +30,8 @@ const fazer = (doc, alteracoes) => { const r = /** @type {any} */ (aplicarNaAuto
 const olhando = (escolha) => { const d = fazer(automacaoVazia('Teste'), [{ op: 'no_horario', hora: 7 }]); const e = fazer(d, escolherOlhar(d, existe, escolha)); return fazer(e, acertarAcoes(e, existe)); };
 const propondo = (escolha) => { const d = olhando(escolha); return fazer(d, [{ op: 'remover_acao', id: d.entao[0].id }, { op: 'propor', proposta: propostaNova(d, existe, VISITA) }]); };
 const problemas = (doc) => conferirAutomacao(doc, { existe }).problemas.filter((p) => p.caminho.startsWith('entao')).map((p) => p.mensagem);
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+const montar = (/** @type {React.ReactElement} */ tela) => { vi.spyOn(relatorios, 'listarRelatorios').mockResolvedValue([]); return render(<QueryClientProvider client={new QueryClient()}>{tela}</QueryClientProvider>); };
 
 describe('o que os dados já respondem', () => {
   it('nasce ligado ao registro, ao mesmo responsável e ao mesmo número; falta só o que ninguém sabe', () => {
@@ -66,7 +69,7 @@ describe('a tela', () => {
 
   it('campo que saiu do módulo é dito e dá para tirar, sem mexer nos outros', async () => {
     const d = propondo('f:studio.p1');
-    render(<Tela inicio={{ ...d, entao: [{ ...d.entao[0], corpo: { ...d.entao[0].corpo, c_antigo: 'x' } }] }} />);
+    montar(<Tela inicio={{ ...d, entao: [{ ...d.entao[0], corpo: { ...d.entao[0].corpo, c_antigo: 'x' } }] }} />);
     const aviso = screen.getByTestId('automacao-campos-sairam');
     expect(aviso).toHaveTextContent('1 campo preenchido aqui saiu do módulo');
     await clicar(within(aviso).getByRole('button', { name: 'Tirar' }));
@@ -74,7 +77,7 @@ describe('a tela', () => {
     expect(screen.queryByTestId('automacao-campos-sairam')).toBeNull();
   });
   it('de aviso para registro pronto, campo a campo, até não faltar nada', async () => {
-    render(<Tela inicio={olhando('f:studio.p1')} />);
+    montar(<Tela inicio={olhando('f:studio.p1')} />);
     await clicar(screen.getByRole('radio', { name: 'Deixar pronto' }));
     expect(doc.entao[0].operacao).toBe(VISITA);
     await escolherOpcao(lista('Nota'), 'Escrever');
@@ -92,7 +95,7 @@ describe('a tela', () => {
     expect(problemas(doc)).toEqual([]);
   });
   it('de uma lista de máquinas, escolhe entre a manutenção e o módulo', async () => {
-    render(<Tela inicio={olhando('f:patrimonio.bens')} />);
+    montar(<Tela inicio={olhando('f:patrimonio.bens')} />);
     await clicar(screen.getByRole('radio', { name: 'Deixar pronto' }));
     expect(doc.entao[0].operacao).toBe('manutencao.confirmar');
     await escolherOpcao(lista('O que fica pronto'), 'Visitas');

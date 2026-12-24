@@ -13,7 +13,7 @@ import { ehObjeto } from '../../../../../compartilhado/makStudio/index.js';
 export const LEVA_NO_RELATORIO = Object.freeze({
   definir_dados: [['dados'], []], escolher_dados: [['fonte'], []], definir_periodo: [['periodo'], ['comparar']], recortar: [['recorte'], []], definir_condicao: [['condicao'], []],
   agrupar: [['grupos'], []], cruzar: [['grupo'], []], definir_colunas: [['colunas'], []], coluna: [['coluna'], ['antes_de']], remover_coluna: [['id'], []], ordenar: [['por'], []],
-  mostrar: [[], ['totais', 'subtotais', 'limite', 'painel']], definir_grafico: [['grafico'], []], escolher_indicadores: [['ids'], []], definir_indicador: [['indicador'], []],
+  mostrar: [[], ['totais', 'subtotais', 'limite', 'painel']], definir_grafico: [['grafico'], []], escolher_indicadores: [['ids'], []], definir_indicador: [['indicador'], []], destacar: [['destaques'], []],
 });
 /** @type {Leva} */
 export const LEVA_NA_AUTOMACAO = Object.freeze({

@@ -3,10 +3,11 @@
  * conferir, vocabulario, resumir, simular). Sem sessão nem banco: quem liga ao sistema entrega o que existe.
  */
 import { AGREGACOES, TIPOS_COMPARACAO, TIPOS_PERIODO, agregacoesDoTipo } from '../index.js';
-import { doMapa } from '../leitura.js';
+import { doMapa, nomeDoRecorte } from '../leitura.js';
 import { condicaoEmPalavras, criarComparar, dadosParaMontar, indicadoresParaMontar, lista, operadoresParaMontar, periodoEmPalavras } from '../palavras.js';
 import { ALTERACOES_DO_RELATORIO, OPERACOES_DO_RELATORIO, aplicarNoRelatorio } from './alteracoes.js';
 import { TIPOS_DE_GRAFICO } from './grafico.js';
+import { CORES_DO_DESTAQUE, QUANDO_DESTACA } from './destaques.js';
 import { METAS } from './indicador.js';
 import { DERIVADAS, LIMITES_RELATORIO, PARTES_DA_DATA, TIPO_RELATORIO, TOTAIS_DA_LISTA, colunasDoRelatorio, conferirRelatorio, relatorioVazio } from './definicao.js';
 
@@ -15,13 +16,16 @@ import { DERIVADAS, LIMITES_RELATORIO, PARTES_DA_DATA, TIPO_RELATORIO, TOTAIS_DA
 const GRAFICO = Object.freeze(/** @type {Record<string, string>} */ ({ colunas: 'colunas', barras: 'barras', linha: 'linha', pizza: 'pizza' }));
 const POR = Object.freeze(/** @type {Record<string, string>} */ ({ dia: 'por dia', mes: 'por mês', ano: 'por ano' }));
 
+/** O número como se escreve: 5.000,5. @param {string} v */
+const emPalavras = (v) => { const [inteiro, casas] = String(v).split('.'); return inteiro.replace(/\B(?=(\d{3})+$)/g, '.') + (casas ? `,${casas}` : ''); };
+
 /** As linhas que a pessoa lê, sem código técnico. @param {any} d @param {OQueExiste} nomes @returns {Array<{ rotulo: string, valor: string }>} */
 export const resumirRelatorio = (d, nomes) => {
   const fonte = doMapa(nomes.fontes, d.fonte);
   const colunas = colunasDoRelatorio(d, nomes);
   const nome = (/** @type {string} */ id) => colunas.find((c) => c.id === id)?.nome ?? id;
   const grupos = (d.grupos ?? []).map((/** @type {any} */ g) => [fonte?.campos.find((c) => c.id === g.campo)?.nome ?? g.campo, POR[g.por]].filter(Boolean).join(' '));
-  const recorte = Object.keys(d.recorte ?? {}).map((k) => fonte?.campos.find((c) => c.id === k)?.nome ?? k);
+  const recorte = Object.keys(d.recorte ?? {}).map((k) => nomeDoRecorte(k));
   return [
     { rotulo: 'Nome', valor: String(d.nome ?? '') },
     { rotulo: 'Dados', valor: [fonte?.nome ?? d.fonte ?? 'ainda não escolhidos', periodoEmPalavras(d.periodo, fonte)].filter(Boolean).join(', ') },
@@ -34,7 +38,8 @@ export const resumirRelatorio = (d, nomes) => {
     ...(d.ordenar?.length ? [{ rotulo: 'Ordem', valor: lista(d.ordenar.map((/** @type {any} */ o) => `${nome(o.coluna)}, ${o.sentido === 'decresce' ? 'do maior para o menor' : 'do menor para o maior'}`)) }] : []),
     ...(d.limite ? [{ rotulo: 'Mostra', valor: `só as ${d.limite} primeiras linhas; o total é de tudo` }] : []),
     ...(d.grafico ? [{ rotulo: 'Gráfico', valor: `${GRAFICO[d.grafico.tipo] ?? d.grafico.tipo}, de ${lista((d.grafico.colunas ?? []).map(nome))}` }] : []),
-    ...(d.indicador ? [{ rotulo: 'Indicador', valor: `o total de ${nome(d.indicador.coluna)}${d.indicador.meta ? `, com meta: ${d.indicador.meta.quando === 'ate' ? 'até' : 'a partir de'} ${d.indicador.meta.valor.replace('.', ',')}` : ''}` }] : []),
+    ...(d.indicador ? [{ rotulo: 'Indicador', valor: `o total de ${nome(d.indicador.coluna)}${d.indicador.meta ? `, com meta: ${d.indicador.meta.quando === 'ate' ? 'até' : 'a partir de'} ${emPalavras(d.indicador.meta.valor)}` : ''}` }] : []),
+    ...(d.destaques?.length ? [{ rotulo: 'Destaca', valor: lista(d.destaques.map((/** @type {any} */ x) => `${nome(x.coluna)} ${x.quando === 'abaixo' ? 'abaixo de' : 'a partir de'} ${emPalavras(x.valor)} em ${x.cor}`)) }] : []),
     ...(d.indicadores?.length ? [{ rotulo: 'No alto', valor: lista(d.indicadores.map((/** @type {string} */ id) => doMapa(nomes.indicadores, id)?.nome ?? id)) }] : []),
   ];
 };
@@ -46,7 +51,7 @@ export const vocabularioDoRelatorio = ({ existe }) => ({
   operadores: operadoresParaMontar(),
   contas: Object.fromEntries(['texto', 'inteiro', 'decimal', 'data'].map((t) => [t, agregacoesDoTipo(t)])),
   todas_as_contas: AGREGACOES, colunas_de_outra: DERIVADAS, totais_da_lista: TOTAIS_DA_LISTA,
-  periodos: TIPOS_PERIODO, comparacoes: TIPOS_COMPARACAO, partes_da_data: PARTES_DA_DATA, graficos: TIPOS_DE_GRAFICO, metas: METAS, limites: LIMITES_RELATORIO,
+  periodos: TIPOS_PERIODO, comparacoes: TIPOS_COMPARACAO, partes_da_data: PARTES_DA_DATA, graficos: TIPOS_DE_GRAFICO, metas: METAS, destaques: { quando: QUANDO_DESTACA, cores: CORES_DO_DESTAQUE }, limites: LIMITES_RELATORIO,
 });
 
 /** @param {{ nomes: () => OQueExiste, simular?: (doc: any, contexto: any) => any }} ligacao  `nomes`: tudo que existe, só para escrever o resumo */
@@ -57,7 +62,7 @@ export const criarConstrutorDoRelatorio = ({ nomes, simular }) => Object.freeze(
 });
 
 export const compararRelatorios = criarComparar({
-  fonte: 'os dados', periodo: 'o período', comparar: 'a comparação', recorte: 'o recorte', se: 'o filtro', grupos: 'os grupos', cruzar: 'o que vira coluna', colunas: 'as colunas', ordenar: 'a ordem', subtotais: 'os subtotais', totais: 'o total', limite: 'quantas linhas mostra', indicadores: 'os indicadores', indicador: 'o indicador que sai dele', grafico: 'o gráfico', painel: 'se aparece no painel',
+  fonte: 'os dados', periodo: 'o período', comparar: 'a comparação', recorte: 'o recorte', se: 'o filtro', grupos: 'os grupos', cruzar: 'o que vira coluna', colunas: 'as colunas', ordenar: 'a ordem', subtotais: 'os subtotais', totais: 'o total', limite: 'quantas linhas mostra', indicadores: 'os indicadores', indicador: 'o indicador que sai dele', grafico: 'o gráfico', destaques: 'os números com cor', painel: 'se aparece no painel',
 });
 
 /** O tipo para o ciclo comum das definições. */

@@ -12,6 +12,7 @@ const porAcao = (/** @type {any} */ d, /** @type {any} */ dados, /** @type {'avi
   const i = acoes.findIndex((/** @type {any} */ a) => a.id === dados.id);
   if (i >= 0 && acoes[i].tipo !== tipo) recusar(`a ação ${dados.id} é de outro tipo`);
   const nova = { ...(i < 0 ? { id: dados.id ?? novoId(acoes, tipo), tipo, ...padrao } : acoes[i]), ...copia(dados), tipo };
+  if (nova.relatorio === null) delete nova.relatorio;
   if (nova.id === null || nova.id === undefined) nova.id = novoId(acoes, tipo);
   d.entao = i < 0 ? [...acoes, nova] : acoes.map((/** @type {any} */ a, /** @type {number} */ n) => (n === i ? nova : a));
 };

@@ -8,9 +8,12 @@ import { idDoGrupo } from './definicao.js';
 /** Uma lista de objetos, ou a recusa: o resto da lista de alterações conta com isso. @param {any} v @param {string} oque */
 const listaDe = (v, oque) => { if (!Array.isArray(v) || !v.every(ehObjeto)) recusar(`${oque}: envie uma lista`); return v; };
 const colunasDe = (/** @type {any} */ d) => (Array.isArray(d.colunas) ? d.colunas : []);
+/** Sem nenhum, a chave sai do documento. @param {any} d @param {any[]} destaques */
+const porDestaques = (d, destaques) => { if (destaques.length) d.destaques = destaques; else delete d.destaques; };
 const semColuna = (/** @type {any} */ d, /** @type {string[]} */ ids) => {
   d.ordenar = (d.ordenar ?? []).filter((/** @type {any} */ o) => !ids.includes(o?.coluna));
   if (ids.includes(d.indicador?.coluna)) delete d.indicador;
+  if (Array.isArray(d.destaques)) porDestaques(d, d.destaques.filter((/** @type {any} */ x) => !ids.includes(x?.coluna)));
   if (!Array.isArray(d.grafico?.colunas)) return;
   const colunas = d.grafico.colunas.filter((/** @type {string} */ x) => !ids.includes(x));
   if (colunas.length) d.grafico = { ...d.grafico, colunas }; else delete d.grafico;
@@ -19,7 +22,7 @@ const semColuna = (/** @type {any} */ d, /** @type {string[]} */ ids) => {
 /** @type {Readonly<Record<string, (d: any, a: any) => void>>} */
 export const OPERACOES_DO_RELATORIO = Object.freeze({
   escolher_dados: (d, a) => {
-    if (d.fonte !== a.fonte) { delete d.grafico; delete d.indicador; delete d.cruzar; }
+    if (d.fonte !== a.fonte) { delete d.grafico; delete d.indicador; delete d.cruzar; delete d.destaques; }
     if (d.fonte !== a.fonte) Object.assign(d, { se: null, recorte: {}, grupos: [], colunas: [], ordenar: [], subtotais: false });
     // A data escolhida era da outra lista.
     if (d.fonte !== a.fonte && d.periodo?.campo) { const { campo: _sai, ...periodo } = d.periodo; d.periodo = periodo; }
@@ -66,6 +69,7 @@ export const OPERACOES_DO_RELATORIO = Object.freeze({
   mostrar: (d, a) => { for (const k of ['totais', 'subtotais', 'limite']) if (a[k] !== undefined) d[k] = a[k]; if (a.painel === true) d.painel = true; else if (a.painel !== undefined) delete d.painel; },
   definir_grafico: (d, a) => { if (a.grafico === null || a.grafico === undefined) delete d.grafico; else d.grafico = copia(a.grafico); },
   definir_indicador: (d, a) => { if (a.indicador === null || a.indicador === undefined) delete d.indicador; else d.indicador = copia(a.indicador); },
+  destacar: (d, a) => { porDestaques(d, copia(listaDe(a.destaques ?? [], 'destaques'))); },
   escolher_indicadores: (d, a) => { if (!Array.isArray(a.ids ?? [])) recusar('ids: envie uma lista'); d.indicadores = a.ids ?? []; },
 });
 
@@ -85,6 +89,7 @@ export const ALTERACOES_DO_RELATORIO = Object.freeze([
   { op: 'mostrar', descricao: 'Total no fim, subtotal do primeiro grupo e só as primeiras linhas (nulo = todas; o total continua sendo de tudo). `painel`: aparece no painel dessa lista de dados', exemplo: { totais: true, subtotais: false, limite: 20, painel: true } },
   { op: 'definir_grafico', descricao: 'Desenha o relatório agrupado: colunas, barras, linha (para datas) ou pizza (uma coluna que se soma). O primeiro grupo é o eixo; com dois, o segundo separa as cores de uma coluna só. Nulo tira', exemplo: { grafico: { tipo: 'colunas', colunas: ['total'] } } },
   { op: 'definir_indicador', descricao: 'O total de uma coluna vira um indicador da pessoa, com o filtro e o período deste relatório, para ver na lista de indicadores e usar em automação. `meta`: { valor, quando: ate (não passar) ou a_partir (chegar lá) }. Nulo tira', exemplo: { indicador: { coluna: 'total', meta: { valor: '5000', quando: 'ate' } } } },
+  { op: 'destacar', descricao: 'Dá cor ao número de uma coluna em cada linha: verde, amarelo ou vermelho, a_partir de um valor ou abaixo dele; com mais de uma faixa, vale a mais perto do número. A lista vai inteira, e vazia tira tudo', exemplo: { destaques: [{ coluna: 'total', quando: 'a_partir', valor: '5000', cor: 'amarelo' }, { coluna: 'total', quando: 'a_partir', valor: '10000', cor: 'vermelho' }] } },
   { op: 'escolher_indicadores', descricao: 'Até 6 indicadores oficiais no alto, no mesmo período', exemplo: { ids: ['estoque.valor'] } },
 ]);
 

@@ -33,7 +33,7 @@ export const resumirAutomacao = (d, nomes) => {
     ...(d.se ? [{ rotulo: 'Se', valor: condicaoEmPalavras(d.se, campos) }] : []),
     ...(d.entao ?? []).map((/** @type {any} */ a) => (a.tipo === 'propor'
       ? { rotulo: 'Deixa pronto', valor: `${a.titulo} (${doMapa(nomes.operacoes, a.operacao)?.nome ?? a.operacao}); só grava com a confirmação de uma pessoa` }
-      : { rotulo: 'Avisa', valor: [a.titulo, { quem_ve: 'para quem pode ver os dados', eu: 'só para quem criou', pessoas: `para ${a.para?.pessoas?.length ?? 0} pessoa(s)` }[/** @type {'eu'} */ (a.para?.quem)] ?? '', a.juntar ? 'num aviso só' : 'um por registro'].filter(Boolean).join(', ') })),
+      : { rotulo: 'Avisa', valor: [a.titulo, { quem_ve: 'para quem pode ver os dados', eu: 'só para quem criou', pessoas: `para ${a.para?.pessoas?.length ?? 0} pessoa(s)` }[/** @type {'eu'} */ (a.para?.quem)] ?? '', a.juntar ? 'num aviso só' : 'um por registro', a.relatorio ? 'abrindo um relatório' : ''].filter(Boolean).join(', ') })),
     ...(olhar && !olhar.so_do_fato ? [{ rotulo: 'Repete', valor: d.repetir === 'todo_dia' ? 'todo dia, enquanto durar' : 'uma vez; de novo só se parar e voltar' }] : []),
   ];
 };

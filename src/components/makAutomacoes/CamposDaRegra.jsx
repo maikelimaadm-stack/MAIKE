@@ -21,6 +21,7 @@ const SINAL = /^\s*[-−]/;
 export function NumeroDaRegra({ label, valor, casas = 0, span = 4, testId = undefined, comSinal = false, teclado = "decimal", onChange }) {
   const deFora = /^-?\d+(\.\d+)?$/.test(valor) ? paraTextoDeEdicao(valor, undefined, { casasMin: 0, casasMax: casas }) : valor;
   const [digitado, setDigitado] = React.useState(/** @type {string|null} */ (null));
+  const [aoEntrar, setAoEntrar] = React.useState("");
   const limites = { casas, inteiros: 12 };
   /** O leitor é o dos lançamentos, que não têm sinal. */
   const lido = (/** @type {string} */ v) => {
@@ -31,8 +32,9 @@ export function NumeroDaRegra({ label, valor, casas = 0, span = 4, testId = unde
   return (
     <CampoNumero
       label={label} span={span} testId={testId} locale={/** @type {any} */ (undefined)} limites={limites} value={digitado ?? deFora}
-      teclado={teclado} onChange={(v) => { setDigitado(v); onChange(lido(v)); }}
-      onSair={() => setDigitado(null)}
+      teclado={teclado} onChange={(v) => { if (digitado === null) setAoEntrar(valor); setDigitado(v); onChange(lido(v)); }}
+      // Onde o vazio não serve, ficou o último algarismo apagado: volta o número de antes.
+      onSair={() => { if (digitado !== null && lido(digitado) === "" && valor !== "" && aoEntrar !== valor) onChange(aoEntrar); setDigitado(null); }}
     />
   );
 }

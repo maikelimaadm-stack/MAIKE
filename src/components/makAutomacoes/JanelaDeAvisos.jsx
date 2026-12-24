@@ -108,7 +108,7 @@ export default function JanelaDeAvisos({ empresaId, aoVerPropostas, aoFechar }) 
               </div>
               <small>{detalhe(a)}</small>
               {a.texto ? <p>{a.texto}</p> : null}
-              {para ? <div className="mk-aut__decidir"><Botao rotulo={para.tipo === "propostas" ? t("automation.verLancamentos", "Ver lançamentos") : t("automation.abrirRegistro", "Abrir registro")} nome={`${t("automation.abrirRegistro", "Abrir registro")}: ${a.titulo}`} onClick={() => abrir(a, para)} /></div> : null}
+              {para ? <div className="mk-aut__decidir"><Botao rotulo={para.tipo === "propostas" ? t("automation.verLancamentos", "Ver lançamentos") : para.tipo === "relatorio" ? t("reports.abrirRelatorio", "Abrir o relatório") : t("automation.abrirRegistro", "Abrir registro")} nome={`${para.tipo === "relatorio" ? t("reports.abrirRelatorio", "Abrir o relatório") : t("automation.abrirRegistro", "Abrir registro")}: ${a.titulo}`} onClick={() => abrir(a, para)} /></div> : null}
             </li>
           );
         })}

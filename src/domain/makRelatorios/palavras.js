@@ -24,6 +24,10 @@ const GRAFICOS = Object.freeze(/** @type {Record<string, () => string>} */ ({
 /** @param {string} tipo */
 export const nomeDoGrafico = (tipo) => GRAFICOS[tipo]?.() ?? t('reports.semGrafico', 'Sem gráfico');
 
+const CORES = Object.freeze(/** @type {Record<string, () => string>} */ ({ verde: () => t('reports.verde', 'Verde'), amarelo: () => t('reports.amarelo', 'Amarelo'), vermelho: () => t('reports.vermelho', 'Vermelho') }));
+/** A cor de um número destacado. @param {string} cor */
+export const nomeDaCor = (cor) => CORES[cor]?.() ?? cor;
+
 /** @param {string|null|undefined} c */
 export const nomeDaComparacao = (c) => (c === 'periodo_anterior' ? t('reports.periodoAnterior', 'Período anterior') : c === 'mesmo_periodo_ano_anterior' ? t('reports.mesmoPeriodoDoAno', 'Mesmo período do ano anterior') : t('reports.naoComparar', 'Não comparar'));
 

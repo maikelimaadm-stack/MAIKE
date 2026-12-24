@@ -83,6 +83,7 @@ export const comOsCodigosDaPlataforma = (partida, alteracoes, existe) => {
   const fatos = doMapa(existe.fatos).map((f) => ({ ...f, nomes: [...f.nomes, String(f.nomes[0] ?? '').replace(/^(?:uma?|os?|as?)\s+/i, '')] }));
   const operacoes = doMapa(existe.operacoes);
   const indicadores = doMapa(existe.indicadores);
+  const relatorios = doMapa(existe.relatorios);
   // Quem monta na ordem que quer pode citar o campo antes de escolher a lista: vale a que o pedido escolhe, ou a de antes.
   const pedida = alteracoes.map((a) => (['escolher_dados', 'olhar_dados'].includes(a?.op) ? codigoDe(a.fonte, fontes) : undefined)).filter(Boolean).at(-1);
   // A automação que olha um indicador cita o que ele tem: o valor, a meta, o período anterior.
@@ -178,7 +179,7 @@ export const comOsCodigosDaPlataforma = (partida, alteracoes, existe) => {
       case 'quando_acontecer': return Array.isArray(a.fatos) ? { ...a, fatos: a.fatos.map((/** @type {any} */ f) => codigoDe(f, fatos)) } : a;
       case 'olhar_indicador': return { ...a, ...(a.indicador === undefined ? {} : { indicador: codigoDe(a.indicador, indicadores) }) };
       case 'escolher_indicadores': return Array.isArray(a.ids) ? { ...a, ids: a.ids.map((/** @type {any} */ i) => codigoDe(i, indicadores)) } : a;
-      case 'avisar': return ehObjeto(a.aviso) ? { ...a, aviso: { ...naAcao(a.aviso, 'avisar'), ...Object.fromEntries(['titulo', 'texto'].filter((k) => a.aviso[k] !== undefined).map((k) => [k, noTexto(a.aviso[k])])) } } : a;
+      case 'avisar': return ehObjeto(a.aviso) ? { ...a, aviso: { ...naAcao(a.aviso, 'avisar'), ...Object.fromEntries(['titulo', 'texto'].filter((k) => a.aviso[k] !== undefined).map((k) => [k, noTexto(a.aviso[k])])), ...(typeof a.aviso.relatorio === 'string' ? { relatorio: codigoDe(a.aviso.relatorio, relatorios) } : {}) } } : a;
       case 'propor': return { ...a, proposta: daProposta(naAcao(a.proposta, 'propor')) };
       // Quem agrupa compara o grupo; o relatório filtra antes de agrupar.
       case 'definir_condicao': return andar(a, agrupa ? doPedido : daLista);
@@ -188,6 +189,7 @@ export const comOsCodigosDaPlataforma = (partida, alteracoes, existe) => {
       case 'ordenar': return andar(a, doPedido);
       case 'cruzar': return { ...a, ...(a.grupo === undefined ? {} : { grupo: grupoDe(a.grupo) }) };
       case 'definir_indicador': return { ...a, ...(a.indicador === undefined ? {} : { indicador: andar(comODeAntes(a.indicador, partida?.indicador), doPedido) }) };
+      case 'destacar': return Array.isArray(a.destaques) ? { ...a, destaques: a.destaques.map((/** @type {any} */ x) => (ehObjeto(x) ? { ...x, coluna: doPedido(x.coluna) } : x)) } : a;
       case 'definir_grafico': return Array.isArray(a.grafico?.colunas) ? { ...a, grafico: { ...a.grafico, colunas: a.grafico.colunas.map(doPedido) } } : a;
       case 'remover_coluna': return { ...a, id: doPedido(a.id) };
       default: return a;

@@ -466,6 +466,26 @@ describe('o indicador que a pessoa cria, com meta (D-PROD-834)', () => {
     assert.match(JSON.stringify(volta.problemas), /ate ou a_partir/);
   });
 
+  test('o aviso que abre um relatório, pelo nome dele (D-PROD-850)', async () => {
+    const toda = (relatorio) => cartao('automacao', [{ op: 'definir_nome', nome: 'Gasto da semana' }, { op: 'no_horario', hora: 7, dias: ['segunda'] }, { op: 'avisar', aviso: { titulo: 'O gasto da semana', texto: 'Veja no relatório', juntar: true, relatorio } }]);
+    const motivo = async (/** @type {string} */ r) => JSON.stringify((await toda(r)).volta.problemas);
+    assert.match(await motivo('gasto do mês'), /não há o relatório.*monte o relatório antes/);
+    const { acao: relatorio } = await cartao('relatorio', GASTO);
+    await confirmar(relatorio.vale);
+    assert.match(await motivo('gasto do mês'), /só se abre por um aviso depois de publicado/);
+    await publicar((await definicoes())[0]);
+    assert.match(await motivo('outro'), /Há: Gasto do mês/);
+    const ia = antiga([usar('vocabulario_construcao', { tipo: 'automacao', procurar: 'gasto' }), final()]);
+    await perguntar('que relatório um aviso abre?');
+    assert.match(JSON.stringify(ia.voltou(0).relatorios_do_aviso), /Gasto do mês/);
+    const { volta, acao } = await toda('gasto do mês');
+    assert.ok(acao, JSON.stringify(volta));
+    assert.match(linhas(acao).Avisa, /abrindo o relatório "Gasto do mês"$/);
+    await confirmar(acao.vale);
+    const daRegra = (await definicoes()).find((d) => d.tipo === 'automacao');
+    assert.ok(daRegra);
+  });
+
   test('mudar só a meta guarda a coluna e o teto; tirar só a meta deixa o indicador', async () => {
     const { acao } = await cartao('relatorio', [...GASTO, { op: 'definir_indicador', indicador: { coluna: 'Total', meta: { valor: '5000', quando: 'ate' } } }]);
     await confirmar(acao.vale);
