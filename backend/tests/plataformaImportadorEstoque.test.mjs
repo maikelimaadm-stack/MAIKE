@@ -3,19 +3,11 @@ import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
-import { construirApp } from '../src/app.js';
-import { DESTINOS_PREPARADOS } from '../src/plataforma/importador/destinosPreparados.js';
-import { ABERTAS_POR_CADASTRO, DIAS_ABERTA, criarImportador } from '../src/plataforma/importador/importador.js';
-import { RESERVA_DA_COTA, SIMULACAO_VALE_MS, criarGravacao } from '../src/plataforma/importador/gravar.js';
-import { portaMaike } from '../src/plataforma/porta/portaMaike.js';
 import { montarTenant, prisma } from './gestaoP3Cenario.mjs';
 import { criarApp, encerrar, limparBanco } from './helpers.mjs';
-import { comPapelNaoDono } from './papelNaoDono.mjs';
-import { montarXlsx } from './planilhasDeTeste.mjs';
 
 let app;
 let s;
-let outro;
 const ligadoAntes = process.env.MAK_STUDIO_LIGADO_PARA;
 const base = '/plataforma/importacoes';
 
@@ -24,8 +16,6 @@ const chamar = async (method, url, payload, token = s.token) => {
   return { status: r.statusCode, corpo: r.body ? r.json() : null };
 };
 const ok = async (p, status = 200) => { const r = await p; assert.equal(r.status, status, JSON.stringify(r.corpo)); return r.corpo; };
-/** @param {Promise<any>} p @param {number} status @param {string} [motivo] */
-const recusado = async (p, status, motivo) => { const r = await p; assert.equal(r.status, status, JSON.stringify(r.corpo)); if (motivo) assert.equal(r.corpo.details?.motivo, motivo, JSON.stringify(r.corpo)); return r.corpo; };
 const corpoDoEnvio = (conteudo, { destino = 'produtos', nome = 'lista.csv', empresa = s.e1.id, ...extra } = {}) => ({ empresa_id: empresa, operation_id: `op-${randomUUID()}`, destino, nome, conteudo: Buffer.from(conteudo).toString('base64'), ...extra });
 const enviar = (conteudo, o = {}, token = s.token) => ok(chamar('POST', base, corpoDoEnvio(conteudo, o), token), 201);
 /** O que a tela faz: aceita a sugestão, com os acertos dados. */
@@ -45,8 +35,6 @@ const ateSimular = async (conteudo, o = {}, mapa = {}) => {
   const { importacao: i } = await ok(simular(importacao.id));
   return { id: importacao.id, digest: i.simulacao.digest, importacao: i, sugestao };
 };
-const produtosCom = (nome) => prisma().produto.findMany({ where: { cliente_id: s.c, nome_produto: nome } });
-const nomeNovo = (p) => `${p} ${randomUUID().slice(0, 8)}`.toUpperCase();
 const pessoaDeProdutos = (acoes = {}) => s.conta({ modulos_permitidos: ['suporte-mapa'], permissoes_telas: [{ tela_id: 'sup-produtos', visualizar: true, novo: true, salvar: true, ...acoes }] });
 
 before(async () => {
@@ -54,7 +42,6 @@ before(async () => {
   await app.ready();
   await limparBanco();
   s = await montarTenant(app);
-  outro = await montarTenant(app);
   // O cenário numera os cadastros à mão; longe da sequência, que aqui anda de verdade.
   await prisma().$executeRaw`UPDATE "Produto" SET numero_produto = 'T' || numero_produto`;
   await prisma().$executeRaw`UPDATE "Fornecedor" SET numero_cadastro = 'T' || numero_cadastro`;

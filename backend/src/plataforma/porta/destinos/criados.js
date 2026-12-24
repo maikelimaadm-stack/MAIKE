@@ -3,7 +3,7 @@
  * campos a mais dos cadastros do sistema. Montado a cada pedido, com a permissão de agora: nada fica guardado de uma pessoa
  * para outra.
  */
-import { campoDe, camposVivos, dataDoFato, tituloDoRegistro, vazio } from '../../../../../compartilhado/makStudio/index.js';
+import { camposVivos, dataDoFato, tituloDoRegistro, vazio } from '../../../../../compartilhado/makStudio/index.js';
 import { chaveDoTexto } from '../../../../../compartilhado/plataforma/importador/index.js';
 import { agoraDoServidor } from '../../../modules/rebanhoLedger/rebanhoLedgerTempo.js';
 import { lerAcesso } from '../acesso.js';

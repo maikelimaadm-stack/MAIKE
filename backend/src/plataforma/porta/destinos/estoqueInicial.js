@@ -102,7 +102,7 @@ export const DESTINO_ESTOQUE_INICIAL = Object.freeze({
   }),
   // Sem data na planilha vale o dia em que se confere, que pode ser ontem quando se grava.
   /** @param {any} corpo */
-  paraComparar: ({ data_entrada: _data, ...resto }) => resto,
+  paraComparar: (corpo) => ({ ...corpo, data_entrada: undefined }),
   /** @param {Record<string, any>} v @param {any} contexto */
   montar: ({ produto, deposito, quantidade, unidade = produto.unidade, custo_unitario: escrito, valor_total: total, lote_fabricante: lote, data_validade: validade, data }, contexto) => {
     if (ehZero(lerDecimal(quantidade))) return { corpo: {}, pular: 'a quantidade é zero: não há saldo para lançar' };

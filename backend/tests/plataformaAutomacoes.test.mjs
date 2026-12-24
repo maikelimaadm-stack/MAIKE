@@ -1019,9 +1019,9 @@ describe('o que a revisão independente achou', () => {
     const [modelo] = await prisma().abastecimentoBem.findMany({ where: { cliente_id: s.c }, orderBy: { createdAt: 'desc' }, take: 1 });
     const fato = await prisma().auditLog.findFirst({ where: { cliente_id: s.c, entidade: 'AbastecimentoBem', entidade_id: modelo.id } });
     const ids = Array.from({ length: 1005 }, () => `mil-${randomUUID()}`);
-    const { id: _a, operation_id: _o, ...linha } = modelo;
-    const { id: _f, ...trilha } = fato;
-    const limpo = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null));
+    const linha = { ...modelo, id: undefined, operation_id: undefined };
+    const trilha = { ...fato, id: undefined };
+    const limpo = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined));
     try {
       await prisma().abastecimentoBem.createMany({ data: ids.map((id, i) => ({ ...limpo(linha), id, numero: `MIL-${i}`, operation_id: recibo(), origem: 'EXTERNO', local_estoque_id: null, movimentacao_estoque_id: null })) });
       await prisma().auditLog.createMany({ data: ids.map((id) => ({ ...limpo(trilha), entidade_id: id })) });
