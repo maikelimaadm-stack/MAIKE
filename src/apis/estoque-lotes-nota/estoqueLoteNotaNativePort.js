@@ -14,23 +14,13 @@ import {
   offlineStorageDisponivel,
 } from '@/lib/offline/offlineEntityRuntime';
 import { registrarLeiturasOffline } from '@/lib/offline/leiturasOffline';
+import { IDS_POR_CONFERENCIA, ordemPorCriacao, registrarListaIncremental } from '@/lib/offline/sincronizacaoIncremental';
 
 const RESOURCE = 'EstoqueLoteNota';
 const CAMINHO = '/estoque-lotes-nota';
 export const ENTIDADE_OFFLINE = 'EstoqueLoteNota';
 
 const ctx = (operation) => ({ operation, resource: RESOURCE });
-
-const queryDeFiltro = (criterio) => {
-  if (!criterio || typeof criterio !== 'object') return '';
-  const params = new URLSearchParams();
-  for (const [chave, valor] of Object.entries(criterio)) {
-    if (valor === undefined || valor === null || valor === '') continue;
-    params.set(chave, String(valor));
-  }
-  const texto = params.toString();
-  return texto ? `?${texto}` : '';
-};
 
 const operacoesNativas = Object.freeze({
   list: (ordenacao) => {
@@ -49,7 +39,9 @@ const operacoesNativas = Object.freeze({
       );
       return item ? [item] : [];
     }
-    return nativeRequest(`${CAMINHO}${queryDeFiltro(criterio)}`, { autenticado: true }, ctx('filterEstoqueLoteNota'));
+    // D-PROD-874: o filtro sai da lista que o aparelho já sincroniza (só o que mudou), em vez de baixar outra.
+    const lotes = /** @type {any} */ (await nativeRequest(CAMINHO, { autenticado: true }, ctx('filterEstoqueLoteNota')));
+    return (Array.isArray(lotes) ? lotes : []).filter((lote) => chaves.every((k) => String(lote?.[k] ?? '') === String(criterio[k])));
   },
   update: (id, dados) =>
     nativeRequest(
@@ -73,3 +65,7 @@ export const estoqueLoteNotaPort = offlineStorageDisponivel()
 registrarLeiturasOffline([
   '/estoque-lotes-nota',
 ]);
+
+// D-PROD-874: `nativeRequest` pede só o que mudou e junta com a cópia do aparelho; quem usa a lista recebe todos os
+// lotes, na ordem de sempre. O lote nunca é apagado: a conferência dos ids é de tempos em tempos.
+registrarListaIncremental(CAMINHO, { mudancas: `${CAMINHO}/mudancas`, ordem: ordemPorCriacao, conferirSempreAte: IDS_POR_CONFERENCIA });

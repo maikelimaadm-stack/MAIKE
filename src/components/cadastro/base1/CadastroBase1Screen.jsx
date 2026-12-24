@@ -8,7 +8,7 @@ import { PillBtn } from "@/components/cadastro/base1/Base1Ui";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
-import { MemoriaDaGradeContext, OrdemDaListaContext } from "@/components/cadastro/base1/ordemDaListaBase1";
+import { ConjuntoInteiroContext, MemoriaDaGradeContext, OrdemDaListaContext } from "@/components/cadastro/base1/ordemDaListaBase1";
 import ImpressaoCadastroBase1, { textoFiltrosImpressaoCadastro } from "@/components/cadastro/base1/ImpressaoCadastroBase1";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 import { caixaDoSistemaNoIphone, confirmarNoIphone } from "@/lib/nativo/dialogoNativo";
@@ -134,6 +134,14 @@ export default function CadastroBase1Screen({
       geradoEm: new Date().toISOString(),
     });
   }, [c, workspaceTitle, recordCode]);
+  // Em páginas, a folha da lista sai com o conjunto inteiro (D-PROD-874); a do registro aberto, na hora.
+  const imprimirRef = useRef(handlePrintPadrao);
+  imprimirRef.current = handlePrintPadrao;
+  const { comTodas = null, showForm: registroAberto } = c;
+  const imprimirTodas = useCallback(() => {
+    if (comTodas && !registroAberto) comTodas(() => imprimirRef.current());
+    else imprimirRef.current();
+  }, [comTodas, registroAberto]);
 
   // D-PROD-568 (R16): no app do iPhone a exclusão confirma na caixa do sistema (botão vermelho), com o mesmo texto da
   // janela da página; na web e no Android fica a janela da página.
@@ -218,7 +226,7 @@ export default function CadastroBase1Screen({
                 title={c.detailTitle}
                 code={recordCode}
                 index={c.recordIndex}
-                total={c.recordNavRows.length}
+                total={c.recordTotal ?? c.recordNavRows.length}
                 onGo={
                   c.editingItem && typeof c.editingItem === "object" && "id" in c.editingItem && c.editingItem.id
                     ? c.goRecord
@@ -248,7 +256,7 @@ export default function CadastroBase1Screen({
           onVinculos={acaoVinculos}
           onDelete={showDelete ? c.handleDeleteSelected : undefined}
           onExportCsv={podeImprimirEExportar() ? onExportCsv ?? c.exportCsv : undefined}
-          onPrint={podeImprimirEExportar() ? onPrint ?? handlePrintPadrao : undefined}
+          onPrint={podeImprimirEExportar() ? onPrint ?? imprimirTodas : undefined}
           extraToolbar={extraToolbar}
           extraToolbarNoMenu={extraToolbarNoMenu}
           extraToolbarNoFlutuante={extraToolbarNoFlutuante}
@@ -276,7 +284,9 @@ export default function CadastroBase1Screen({
         >
           {!c.showForm ? (
             <MemoriaDaGradeContext.Provider value={memoriaDaGrade}>
-              <OrdemDaListaContext.Provider value={c.definirOrdemDaLista ?? null}>{listSlot}</OrdemDaListaContext.Provider>
+              <ConjuntoInteiroContext.Provider value={comTodas}>
+                <OrdemDaListaContext.Provider value={c.definirOrdemDaLista ?? null}>{listSlot}</OrdemDaListaContext.Provider>
+              </ConjuntoInteiroContext.Provider>
             </MemoriaDaGradeContext.Provider>
           ) : null}
         </CadastroListaChrome>

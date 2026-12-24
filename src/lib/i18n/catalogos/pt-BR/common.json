@@ -368,6 +368,7 @@
   "naoFoiPossivelCarregarAsEstacoesVerifique": "Não foi possível carregar as estações. Verifique sua conexão e tente novamente.",
   "naoFoiPossivelCarregarAsOpcoesDe": "Não foi possível carregar as opções de {{campos}}. Verifique sua conexão e tente novamente.",
   "naoFoiPossivelCarregarAsUnidadesVerifique": "Não foi possível carregar as unidades. Verifique sua conexão e tente novamente.",
+  "naoFoiPossivelCarregarOsRegistros": "Não foi possível carregar os registros. Verifique sua conexão e tente novamente.",
   "naoFoiPossivelConcluirAExclusao": "Não foi possível concluir a exclusão.",
   "naoFoiPossivelConcluirAOperacao": "Não foi possível concluir a operação.",
   "naoFoiPossivelConfirmarAGravacaoConexao": "Não foi possível confirmar a gravação (conexão ou servidor). Tente de novo: repetir não duplica nada.",

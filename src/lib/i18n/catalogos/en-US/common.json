@@ -368,6 +368,7 @@
   "naoFoiPossivelCarregarAsEstacoesVerifique": "Couldn't load the seasons. Check your connection and try again.",
   "naoFoiPossivelCarregarAsOpcoesDe": "Could not load the options for {{campos}}. Check your connection and try again.",
   "naoFoiPossivelCarregarAsUnidadesVerifique": "Couldn't load the units. Check your connection and try again.",
+  "naoFoiPossivelCarregarOsRegistros": "Couldn't load the records. Check your connection and try again.",
   "naoFoiPossivelConcluirAExclusao": "The deletion could not be completed.",
   "naoFoiPossivelConcluirAOperacao": "Couldn't complete the operation.",
   "naoFoiPossivelConfirmarAGravacaoConexao": "Couldn't confirm the save (connection or server). Try again: repeating doesn't duplicate anything.",

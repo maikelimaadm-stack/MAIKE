@@ -29,6 +29,8 @@ export {
   deleteModeloProcesso,
   // ATIVIDADES-C: processos na área
   listProcessosArea,
+  listPaginaProcessosArea,
+  renovarCopiaProcessosArea,
   createProcessosArea,
   updateProcessoArea,
   cancelarProcessoArea,

@@ -110,6 +110,7 @@ export default function TabelaProcessosArea({
       viewMode={props.viewMode}
       displayLimit={props.displayLimit}
       onListMetrics={props.onListMetrics}
+      quickFilterIds={props.quickFilterIds}
       cardFields={props.cardFields}
       cardsPerRow={props.cardsPerRow}
       matchesSearch={

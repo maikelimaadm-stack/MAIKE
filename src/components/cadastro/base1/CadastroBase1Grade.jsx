@@ -9,7 +9,7 @@ import CadastroColunaFiltro from "@/components/cadastro/base1/CadastroColunaFilt
 import FiltroPorCampo from "@/components/cadastro/base1/FiltroPorCampo";
 import FiltrosRapidos from "@/components/cadastro/base1/FiltrosRapidos";
 import { useCelular } from "@/components/common/MobileSheet";
-import { MemoriaDaGradeContext, OrdemDaListaContext } from "@/components/cadastro/base1/ordemDaListaBase1";
+import { ConjuntoInteiroContext, MemoriaDaGradeContext, OrdemDaListaContext } from "@/components/cadastro/base1/ordemDaListaBase1";
 import { EVENTO_FILTRAR_POR_CAMPO } from "@/components/cadastro/base1/filtroPorCampoBus";
 import { casaNoFiltroColuna, tipoFiltroDaColuna } from "@/components/cadastro/base1/cadastroColunaFiltroLogic";
 import { compararDatasDoRegistro, compararOpcao, compararTexto } from "@/components/cadastro/base1/compararTextoBase1";
@@ -201,6 +201,11 @@ export default function CadastroBase1Grade({
     document.addEventListener(EVENTO_FILTRAR_POR_CAMPO, abrir);
     return () => document.removeEventListener(EVENTO_FILTRAR_POR_CAMPO, abrir);
   }, [referenceHeaders]);
+  const comTodas = React.useContext(ConjuntoInteiroContext);
+  // As opções e a contagem do filtro de uma coluna são do conjunto inteiro (D-PROD-874).
+  useEffect(() => {
+    if (menuFiltroAberto) comTodas?.(() => {});
+  }, [menuFiltroAberto]);
   const prefsOnce = useRef(null);
   if (!prefsOnce.current) {
     prefsOnce.current = loadCadastroBase1ColumnPrefs(storageKey, dataCols);
@@ -580,7 +585,7 @@ export default function CadastroBase1Grade({
     });
   };
 
-  const onToggleAll = (on) => {
+  const marcarTodas = (on) => {
     const visibleIds = visibleRows.map((r) => idOf(r));
     setSelectedItems((prev) => {
       const n = new Set(prev.map(String));
@@ -592,6 +597,10 @@ export default function CadastroBase1Grade({
       return [...n];
     });
   };
+  const marcarTodasRef = useRef(marcarTodas);
+  marcarTodasRef.current = marcarTodas;
+  // Marcar todos vale para a lista inteira: em páginas, o que falta vem antes (D-PROD-874).
+  const onToggleAll = (on) => (on && comTodas ? comTodas(() => marcarTodasRef.current(true)) : marcarTodas(on));
 
   const handleSort = (k) =>
     setSortConfig((p) => ({

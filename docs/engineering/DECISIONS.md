@@ -18515,3 +18515,20 @@ O indicador que não segue o período do painel passa a dizer de quando é ("Sit
 - **Banco:** `20270204140000_manutencao_responsavel` (sha256 `eecc2a20…`), em `ManutencaoBem`: uma coluna que pode ficar vazia, a chave estrangeira para o usuário e o índice dela. É CONTRACT só porque a regra do repositório não deixa ligar tabela antiga a outra sem decisão própria; nenhuma linha muda. Ensaio e volta em `maike/modulo-unico/banco-studio-4/`.
 - **Alternativa recusada:** guardar só o nome escrito. Não dá para filtrar nem avisar a pessoa certa.
 - **R14/R15/R16:** a mesma tela no site, no Android e no iPhone, com os componentes que já existem.
+
+## D-PROD-874 — Lotes por nota e Planejamento em páginas
+
+**Data:** 2026-12-24 · **Tipo:** desempenho (servidor, web, Android e iPhone), sem migração, sem índice novo e sem mudança de tela · **Base:** D-PROD-55, 557, 867 e 868
+
+- **Contexto:** as duas listas vinham inteiras a cada abertura. Medido em banco de teste: 20 mil lotes davam 12 MB, acima do tamanho que o servidor pode responder (4,5 MB); 300 planejamentos levavam 7 segundos e 10 mil davam erro.
+- **Lotes por nota:** todas as telas precisam da lista completa (o lote automático é sempre o mais antigo, uma linha por lote), então ela continua completa no aparelho. Muda o caminho: a primeira vez vem em páginas de até mil, e depois só o que mudou, pela mesma sincronização dos cadastros (`GET /estoque-lotes-nota/mudancas` e a conferência). O filtro por produto e depósito sai da lista do aparelho.
+- **Planejamento:** a tela pede uma página por vez (`GET /processos-area/pagina`, 100 linhas). Busca, filtros, atrasados, ordem, contagem e totais são feitos no servidor sobre o conjunto inteiro. Exportar, imprimir, marcar todos, ordenar por coluna e ir ao último registro trazem antes o que falta; se a internet cair no meio, nada sai pela metade e a tela avisa.
+- **Uma regra só:** o que decide quem entra, em que ordem e quanto soma é o mesmo código no servidor e no aparelho (`paginaDeProcessos.js`, duas cópias iguais, com teste que compara). Sem internet, a tela monta as mesmas páginas da cópia do aparelho.
+- **Quem usa a lista inteira** (Mapa, Atividades, a consulta do pasto, a cópia sem internet) continua recebendo tudo, montado das páginas dentro do cliente de rede e guardado no mesmo lugar de antes. A tela de Planejamento renova essa cópia por trás, no máximo a cada 10 minutos ou logo que algo é gravado.
+- **A causa da demora:** o banco gastava o tempo planejando uma consulta com milhares de "ou". A leitura passou a ser em blocos de 40.
+- **Apps já instalados:** `GET /processos-area` e `GET /estoque-lotes-nota` seguem com a mesma resposta. App novo com servidor antigo cai na lista inteira.
+- **Limite conhecido:** ordenar por coluna em "Todas", numa fazenda com milhares de planejamentos, traz todas as páginas antes de ordenar.
+- **Alternativa recusada:** dar aos lotes uma página por tela. O lote automático, o saldo e o relatório escolheriam entre os lotes da página aberta.
+- **R14/R15/R16:** o mesmo caminho no site, no Android e no iPhone, sem build novo.
+- **Reversão:** reverter o commit; nada muda no banco.
+- **Prova:** `listasEmPaginas.test.mjs`, `listasEmPaginasD874.test.js`, `planejamentoEmPaginasD874.test.jsx`. Medidas em [`LISTAS-EM-PAGINAS-D874-REPORT.md`](./LISTAS-EM-PAGINAS-D874-REPORT.md).

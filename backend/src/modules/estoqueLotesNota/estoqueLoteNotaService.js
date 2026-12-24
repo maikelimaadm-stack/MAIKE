@@ -13,6 +13,7 @@
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { registrarEvento } from '../auditoria/auditService.js';
+import { consultarMudancas } from '../../shared/sincronizacao/mudancasIncrementais.js';
 import { exigirSomenteColunasGravaveis } from '../../shared/prisma/colunasGravaveis.js';
 import { atorDoTenant, ehAdminTenantAtivo, tenantAdminRequired } from '../../shared/auth/exigirAdminTenant.js';
 import { MENSAGEM_CONFLITO_SEM_CHAVE, TRANSACAO_CURTA, emTransacao } from '../../shared/prisma/transacaoConcorrente.js';
@@ -48,6 +49,17 @@ export const listar = async (contexto, filtros = {}) => {
   const auth = exigirAuthContext(contexto?.auth);
   const registros = await listarRegistros(auth.clienteId, filtros);
   return registros.map(comoPublico);
+};
+
+/**
+ * D-PROD-874: o que mudou desde a última vez (a lista de lotes só cresce, e a leitura inteira passava do tamanho máximo
+ * da resposta). O lote esgotado ou estornado continua na lista, com a situação dele: aqui nada é "excluído" a mais.
+ * @param {{auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {{desde?: string, cursor?: string, limite?: number}} query
+ */
+export const mudancas = async (contexto, query) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  return consultarMudancas({ clienteId: auth.clienteId, query, modelo: 'estoqueLoteNota', entidadeAuditoria: 'EstoqueLoteNota', publico: comoPublico });
 };
 
 /** @param {{auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id */

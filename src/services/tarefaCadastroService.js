@@ -29,6 +29,8 @@ import {
   updateModeloProcesso,
   deleteModeloProcesso,
   listProcessosArea,
+  listPaginaProcessosArea,
+  renovarCopiaProcessosArea,
   createProcessosArea,
   updateProcessoArea,
   cancelarProcessoArea,
@@ -181,6 +183,10 @@ export const excluirModelosProcesso = (ids, { modelosProcesso = [] } = {}) =>
 
 /** @param {string} empresaId */
 export const listarProcessosArea = (empresaId) => listProcessosArea(empresaId);
+/** D-PROD-874: a lista em páginas. A resposta traz `total`, `total_sem_busca` e, na primeira, o `resumo` da fazenda. */
+export const paginarProcessosArea = (pedido) => listPaginaProcessosArea(pedido);
+/** @param {string} empresaId */
+export const renovarCopiaDosProcessos = (empresaId) => renovarCopiaProcessosArea(empresaId);
 /** Aplica 1 modelo em N áreas: devolve os processos criados (1 por área). */
 export const criarProcessosArea = (dados) => createProcessosArea(dados);
 export const atualizarProcessoArea = ({ id, dados }) => updateProcessoArea(id, dados);

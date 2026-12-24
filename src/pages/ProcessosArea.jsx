@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FiltrosDaTelaContext } from "@/components/cadastro/base1/FiltrosRapidos";
+import { FiltrosDaTelaContext, filtrosRapidosAutomaticos } from "@/components/cadastro/base1/FiltrosRapidos";
 import {
   notifyError,
   notifyExclusoesEmpilhadas,
@@ -32,13 +32,13 @@ import {
   SITUACAO_ABERTO,
   SITUACAO_FILTRO_OPCOES,
   SITUACAO_FILTRO_PADRAO,
-  filtrarProcessos,
   opcoesDoFiltro,
-  algumTemCusto,
 } from "@/components/processos-area/opcoesProcessoArea";
 import {
   listarModelosProcesso,
   listarProcessosArea,
+  paginarProcessosArea,
+  renovarCopiaDosProcessos,
   listarAreasDaFazenda,
   listarAvulsos,
   criarProcessosArea,
@@ -54,14 +54,18 @@ import {
   reabrirEtapa,
   trocarProdutosPrevistos,
 } from "@/services/tarefaCadastroService";
-import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
+import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
+import { paginaDaCopiaDeProcessos } from "@/domain/atividades/paginaDaCopiaDeProcessos";
+import { ORDEM_DA_GRADE, ORDEM_DA_LISTA, compararNaLista } from "@/domain/atividades/paginaDeProcessos";
 import { useEmpresaRealSelecionadaId } from "@/hooks/useGestaoSessao";
 import { useAcoesDaTela } from "@/components/processos-area/useAcoesDaTela";
 import { t } from "@/lib/i18n";
 
 const QUERY_RAIZ = "processos-area";
-/** A lista inteira da fazenda serve à lista filtrada, aos filtros e às áreas com processo aberto: lida uma vez. */
+/** A lista inteira da fazenda só é lida para o "Custo por pasto" (D-PROD-874). */
 const FRESCOR_DA_LISTA_MS = 15000;
+/** @type {{ modelos: any[], setores: any[], areas_com_aberto: string[], custo?: boolean }} */
+const RESUMO_VAZIO = { modelos: [], setores: [], areas_com_aberto: [] };
 
 /** ATIVIDADES-D — o que cada ação da etapa diz quando dá certo e quando falha sem frase do servidor. */
 const TEXTOS_DA_ACAO = Object.freeze({
@@ -142,23 +146,23 @@ export default function ProcessosArea() {
     retry: false,
   });
 
-  const chaveTodos = useMemo(() => [QUERY_RAIZ, empresaId, "todos"], [empresaId]);
-  const lerTodos = useCallback(
-    () =>
-      queryClient.fetchQuery({
-        queryKey: chaveTodos,
-        queryFn: () => listarProcessosArea(/** @type {string} */ (empresaId)),
-        staleTime: FRESCOR_DA_LISTA_MS,
-      }),
-    [queryClient, chaveTodos, empresaId],
-  );
+  // D-PROD-874 — a lista vem em páginas. O que é da fazenda inteira (as opções dos filtros, as áreas que já têm processo
+  // aberto, se há custo a mostrar) chega junto da primeira página e fica enquanto a lista troca de filtro.
+  const chaveResumo = useMemo(() => [QUERY_RAIZ, empresaId, "resumo"], [empresaId]);
+  const { data: resumo = RESUMO_VAZIO } = useQuery({
+    queryKey: chaveResumo,
+    queryFn: () => /** @type {typeof RESUMO_VAZIO} */ (queryClient.getQueryData(chaveResumo) ?? RESUMO_VAZIO),
+    enabled: false,
+  });
+  const processosAbertos = useMemo(() => resumo.areas_com_aberto.map((id) => ({ area_id: id, situacao: SITUACAO_ABERTO })), [resumo]);
 
-  // Todos os processos da fazenda (as opções dos filtros e as áreas que já têm processo aberto).
-  const { data: todos = [] } = useQuery({
-    queryKey: chaveTodos,
+  // Todos os processos da fazenda, só com o "Custo por pasto" aberto.
+  const todosQuery = useQuery({
+    queryKey: [QUERY_RAIZ, empresaId, "todos"],
     queryFn: () => listarProcessosArea(/** @type {string} */ (empresaId)),
-    enabled: Boolean(empresaId),
+    enabled: Boolean(empresaId) && vendoCustoPorPasto,
     staleTime: FRESCOR_DA_LISTA_MS,
+    retry: false,
   });
 
   // O "Novo" escolhe entre os modelos de processo ativos e as áreas da fazenda.
@@ -180,21 +184,42 @@ export default function ProcessosArea() {
   }, [avulsosQuery.isError, avulsosQuery.data, areas]);
 
   // ATIVIDADES-F1 — as colunas de custo só para quem o servidor mandou o custo (permissão `ver_custo`).
-  const mostrarCusto = algumTemCusto(todos);
+  const mostrarCusto = Boolean(resumo.custo);
   const colunas = useMemo(() => colunasDosProcessos(mostrarCusto), [mostrarCusto]);
 
-  const fetchAll = useCallback(
-    async () =>
-      filtrarProcessos(await lerTodos(), { situacao, modelo: modeloFiltro, setor: setorFiltro, atraso: atrasoFiltro }),
-    [lerTodos, situacao, modeloFiltro, setorFiltro, atrasoFiltro],
+  const filtros = { situacao, modelo: modeloFiltro, setor: setorFiltro, atraso: atrasoFiltro };
+  const fetchPage = useCallback(
+    async (/** @type {{ limit: number, cursor: string|null, q?: string }} */ { limit, cursor, q }) => {
+      const pagina = await paginarProcessosArea({
+        empresaId: String(empresaId),
+        daLista: paginaDaCopiaDeProcessos,
+        situacao,
+        modelo: modeloFiltro,
+        setor: setorFiltro,
+        atraso: atrasoFiltro,
+        ordem: ORDEM_DA_GRADE,
+        limit,
+        cursor,
+        q,
+      });
+      if (pagina?.resumo) queryClient.setQueryData(chaveResumo, pagina.resumo);
+      return pagina;
+    },
+    [empresaId, situacao, modeloFiltro, setorFiltro, atrasoFiltro, queryClient, chaveResumo],
   );
 
-  const controller = useCadastroBase1FullListController({
+  const controller = useCadastroBase1Controller({
     storageKey: chaveDasColunas(mostrarCusto),
     columnIds: colunas.map((c) => c.id),
     listEnabled: Boolean(empresaId),
     queryKey: [QUERY_RAIZ, empresaId, "lista", situacao, modeloFiltro, setorFiltro, atrasoFiltro],
-    fetchAll,
+    fetchPage,
+    conjuntoInteiro: {
+      sugerir: async (q, quantas) =>
+        (await paginarProcessosArea({ empresaId: String(empresaId), daLista: paginaDaCopiaDeProcessos, ...filtros, ordem: ORDEM_DA_LISTA, limit: quantas, q })).items,
+      compararDados: compararNaLista,
+    },
+    searchPlaceholder: "",
     duplicateLabelField: "area_nome",
     exportFileName: "planejamentos.csv",
     exportColumns: colunas,
@@ -216,6 +241,18 @@ export default function ProcessosArea() {
     onSubmitRecord: (/** @type {object} */ data) => submitRef.current(data),
     onRequestDeleteMutation: (/** @type {string[]} */ ids) => deleteRef.current(ids),
   });
+
+  // As pílulas que a grade escolhe sozinha saem das linhas; com a lista pela metade, "Início" (poucos dias numa página,
+  // muitos na lista) segue a conta do servidor, para a pílula não aparecer e sumir ao rolar.
+  const { hasMore: faltaCarregar, primeiraPagina } = controller.lista;
+  const muitosInicios = Number(/** @type {any} */ (primeiraPagina)?.dias_de_inicio ?? 0) > 12;
+  const pilulas = useMemo(
+    () =>
+      faltaCarregar
+        ? filtrosRapidosAutomaticos(muitosInicios ? colunas.filter((c) => c.id !== "data_inicio") : colunas, controller.visibleRows, getProcessoAreaFieldValue)
+        : undefined,
+    [faltaCarregar, muitosInicios, colunas, controller.visibleRows],
+  );
 
   // ATIVIDADES-E1: os produtos ativos da fazenda, para os produtos previstos (no "Novo" e na janela "Produtos previstos" da etapa).
   const formularioNovoAberto = Boolean(controller.showForm) && !controller.editingItem?.id;
@@ -252,7 +289,10 @@ export default function ProcessosArea() {
   const daEmpresaAtual = (id) => Boolean(id) && id === empresaAtual.current;
   const avisarEmpresaAnterior = () =>
     notifyInfo(t("common.gravacaoConcluida", "Gravação concluída"), t("common.aGravacaoFeitaNaFazendaAnteriorFoi", "A gravação feita na fazenda anterior foi concluída."));
-  const invalidar = () => queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ] });
+  const invalidar = () => {
+    void queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ] });
+    if (empresaAtual.current) renovarCopiaDosProcessos(String(empresaAtual.current));
+  };
 
   /** Mostra o processo gravado no registro (só leitura). @param {any} processo */
   const abrirGravado = (processo) => {
@@ -327,7 +367,7 @@ export default function ProcessosArea() {
 
   const deleteMutation = useMutation({
     /** @param {{ ids: string[], empresaId: string }} vars */
-    mutationFn: ({ ids }) => excluirProcessosArea(ids, { processos: todos }),
+    mutationFn: ({ ids }) => excluirProcessosArea(ids, { processos: controller.lista.items }),
     onSuccess: ({ excluidos, bloqueados }, vars) => {
       invalidar();
       if (daEmpresaAtual(vars.empresaId)) {
@@ -366,8 +406,8 @@ export default function ProcessosArea() {
   });
 
   /**
-   * ATIVIDADES-D — o processo que o servidor devolveu troca o da lista (e o do registro aberto): a lista filtrada relê
-   * do cache, sem ir ao servidor.
+   * ATIVIDADES-D — o processo que o servidor devolveu troca o das páginas carregadas (e o do registro aberto) na hora; a
+   * lista é relida por trás, porque o lançamento pode tirar o processo do filtro.
    * @param {any} atualizado
    */
   const substituirProcesso = (atualizado) => {
@@ -375,12 +415,20 @@ export default function ProcessosArea() {
       invalidar();
       return;
     }
-    queryClient.setQueryData(chaveTodos, (/** @type {any[]|undefined} */ antes) =>
-      Array.isArray(antes)
-        ? antes.map((p) => (String(p?.id) === String(atualizado.id) ? atualizado : p))
+    queryClient.setQueriesData({ queryKey: [QUERY_RAIZ, empresaId, "lista"] }, (/** @type {any} */ antes) =>
+      Array.isArray(antes?.pages)
+        ? {
+            ...antes,
+            pages: antes.pages.map((/** @type {any} */ pagina) => ({
+              ...pagina,
+              items: (pagina?.items ?? []).map((/** @type {any} */ p) => (String(p?.id) === String(atualizado.id) ? atualizado : p)),
+            })),
+          }
         : antes,
     );
-    queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ, empresaId, "lista"] });
+    void queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ, empresaId, "lista"] });
+    void queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ, empresaId, "todos"] });
+    renovarCopiaDosProcessos(String(empresaId));
     if (controller.showForm && String(controller.editingItem?.id) === String(atualizado.id)) {
       controller.setEditingItem(atualizado);
     }
@@ -542,6 +590,16 @@ export default function ProcessosArea() {
     [controller.listaQueryError],
   );
 
+  // Sem a lista inteira não há soma por pasto a mostrar.
+  useEffect(() => {
+    if (!vendoCustoPorPasto || !todosQuery.isError) return;
+    setVendoCustoPorPasto(false);
+    notifyWarning(
+      t("common.atencao", "Atenção"),
+      getApiErrorMessage(todosQuery.error, t("activities.naoFoiPossivelCarregarOsPlanejamentosVerifique", "Não foi possível carregar os planejamentos. Verifique sua conexão e tente novamente.")),
+    );
+  }, [vendoCustoPorPasto, todosQuery.isError, todosQuery.error]);
+
   const aviso = empresaId ? null : (
     <AvisoGestao testId="processos-area-sem-fazenda">
       {t("activities.selecioneUmaFazendaNoTopoDaTela2", "Selecione uma fazenda no topo da tela para ver e criar planejamentos.")}
@@ -564,7 +622,7 @@ export default function ProcessosArea() {
       id: "modelo",
       rotulo: t("activities.modelo", "Modelo"),
       nome: t("activities.filtrarPorModelo", "Filtrar por modelo"),
-      opcoes: opcoesDoFiltro(todos, "modelo_processo_id", "modelo_processo_nome", t("activities.todosOsModelos", "Todos os modelos")),
+      opcoes: opcoesDoFiltro(resumo.modelos, "id", "nome", t("activities.todosOsModelos", "Todos os modelos")),
       valor: modeloFiltro,
       padrao: FILTRO_TODOS,
       onChange: setModeloFiltro,
@@ -574,7 +632,7 @@ export default function ProcessosArea() {
       id: "setor",
       rotulo: t("activities.setor", "Setor"),
       nome: t("activities.filtrarPorSetor", "Filtrar por setor"),
-      opcoes: opcoesDoFiltro(todos, "setor_id", "setor_nome", t("activities.todosOsSetores", "Todos os setores")),
+      opcoes: opcoesDoFiltro(resumo.setores, "id", "nome", t("activities.todosOsSetores", "Todos os setores")),
       valor: setorFiltro,
       padrao: FILTRO_TODOS,
       onChange: setSetorFiltro,
@@ -697,7 +755,7 @@ export default function ProcessosArea() {
             initialData={controller.editingItem}
             modelos={modelos}
             areas={areas}
-            processos={todos}
+            processos={processosAbertos}
             isEditing={controller.isEditing}
             onSubmit={controller.handleSubmit}
             onCancel={controller.cancelForm}
@@ -716,6 +774,7 @@ export default function ProcessosArea() {
             onEdit={controller.handleEdit}
             onDelete={controller.handleRequestDelete}
             isLoading={controller.isLoading}
+            quickFilterIds={pilulas}
             showConfigColunas={controller.showConfigColunas}
             setShowConfigColunas={controller.setShowConfigColunas}
             searchQuery=""
@@ -731,7 +790,7 @@ export default function ProcessosArea() {
         }
       />
       {vendoCustoPorPasto ? (
-        <DialogoCustoPorPasto aberto processos={todos} avulsos={avulsosComArea} onFechar={() => setVendoCustoPorPasto(false)} />
+        <DialogoCustoPorPasto aberto processos={todosQuery.data ?? []} avulsos={todosQuery.data ? avulsosComArea : undefined} onFechar={() => setVendoCustoPorPasto(false)} />
       ) : null}
       {cancelando ? (
         <DialogoCancelarProcesso

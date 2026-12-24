@@ -50,6 +50,8 @@ vi.mock("@/services/tarefaCadastroService", () => ({
   listarModelosProcesso: vi.fn(async () => []),
   // ATIVIDADES-C: processos na área.
   listarProcessosArea: vi.fn(async () => []),
+  paginarProcessosArea: async (pedido) => (await import("./helpers/paginasDosProcessos.js")).paginarComALista(async () => [])(pedido),
+  renovarCopiaDosProcessos: vi.fn(),
   listarAreasDaFazenda: vi.fn(async () => []),
 }));
 

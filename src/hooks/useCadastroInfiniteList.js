@@ -53,11 +53,14 @@ export function useCadastroInfiniteList({
   const limit = normalizarLimiteCliente(pageSize, { maximo: LIMITE_MAXIMO });
   const key = useMemo(() => [...queryKey, limit], [queryKey, limit]);
 
+  /** Trazendo o resto da lista (D-PROD-874): páginas grandes, menos idas ao servidor. */
+  const trazendoTudo = useRef(false);
+
   const query = useInfiniteQuery({
     queryKey: key,
     enabled,
     initialPageParam: /** @type {string|null} */ (null),
-    queryFn: ({ pageParam }) => fetchPage({ limit, cursor: pageParam }),
+    queryFn: ({ pageParam }) => fetchPage({ limit: trazendoTudo.current && pageParam ? LIMITE_MAXIMO : limit, cursor: pageParam }),
     getNextPageParam: (last) => (last.has_more ? last.next_cursor : undefined),
   });
 
@@ -166,6 +169,15 @@ export function useCadastroInfiniteList({
     void query.fetchNextPage();
   }, [hasMore, query]);
 
+  /** Uma página grande de cada vez, até acabar; quem chama espera por `hasMore`. */
+  const carregarTodas = useCallback(() => {
+    if (!hasMore || query.isFetchingNextPage) return;
+    trazendoTudo.current = true;
+    void query.fetchNextPage().finally(() => {
+      trazendoTudo.current = false;
+    });
+  }, [hasMore, query]);
+
   return {
     items,
     total,
@@ -181,6 +193,7 @@ export function useCadastroInfiniteList({
     serverHasMore,
     janelaCheia,
     loadMore,
+    carregarTodas,
     refetch: query.refetch,
     queryKey: key,
     /** Primeira página como veio do serviço (campos extras da tela, ex.: totais do servidor). */
