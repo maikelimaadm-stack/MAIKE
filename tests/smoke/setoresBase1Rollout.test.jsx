@@ -118,4 +118,11 @@ describe("CadastroSetores — rollout MotorBase1", () => {
     });
     expect(screen.queryByPlaceholderText("Buscar setores…")).toBeNull();
   });
+
+  it("não oferece Excluir: setor se tira de uso com Inativo", async () => {
+    await renderPagina();
+    await waitFor(() => expect(screen.getByTestId("grade-setores")).toBeTruthy());
+    expect(screen.getAllByRole("button", { name: "Novo", hidden: true }).length).toBeGreaterThan(0);
+    expect(screen.queryAllByRole("button", { name: /^Excluir/, hidden: true })).toEqual([]);
+  });
 });

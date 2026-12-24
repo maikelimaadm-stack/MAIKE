@@ -68,7 +68,8 @@ const PaginaLegal = ({ atual, titulo, autenticado, children }) => {
       data-testid="pagina-legal-rolagem"
       className="fixed inset-0 overflow-y-auto bg-[#FAFCFE] text-slate-800"
     >
-      <header className="border-b border-slate-200/80 bg-white">
+      {/* No aparelho com câmera ou relógio por cima da tela, a marca começa abaixo deles. */}
+      <header className="border-b border-slate-200/80 bg-white" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <Link to="/" aria-label={`${NOME_PRODUTO} — início`} className="shrink-0">
             <img

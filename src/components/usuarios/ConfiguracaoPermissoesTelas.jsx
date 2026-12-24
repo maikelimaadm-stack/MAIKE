@@ -153,7 +153,7 @@ export default function ConfiguracaoPermissoesTelas({ formData, onChange, module
   const modulesAtivos = modules.filter((module) => modulosPermitidos.includes(module.id));
   const paginasMobile = modulesAtivos.flatMap((module) =>
     module.pages.filter((page) => {
-      if (page.soVisualizar) return false; // D-PROD-595: permissão sem tela não vira botão do menu
+      if (page.soVisualizar || page.acoes) return false; // D-PROD-595: permissão sem tela não vira botão do menu
       const permission = getPagePermission({ permissoes_telas: permissoesTelas }, page.id);
       return permission?.visualizar === true;
     })
@@ -208,7 +208,7 @@ export default function ConfiguracaoPermissoesTelas({ formData, onChange, module
         <section key={module.id} className="mk-fm__secao" aria-label={module.title}>
           <div className="mk-fm__titulo flex items-center justify-between gap-2">
             <div>{module.title}</div>
-            <Badge variant="outline">{tn("settings.telas", "{{nPages}} TELAS", { nPages: module.pages.length })}</Badge>
+            <Badge variant="outline">{tn("settings.telasDoModulo", { one: "{{nPages}} TELA", other: "{{nPages}} TELAS" }, { count: module.pages.length, nPages: module.pages.length })}</Badge>
           </div>
 
           {module.pages.map((page) => {
@@ -231,7 +231,7 @@ export default function ConfiguracaoPermissoesTelas({ formData, onChange, module
                 {!page.soVisualizar && (
                 <div className={`${BLOCO} ${bloqueada ? "opacity-50" : ""}`}>
                   <div className="flex flex-wrap gap-2">
-                    {ACTION_KEYS.filter((action) => action !== "visualizar").map((action) => (
+                    {ACTION_KEYS.filter((action) => action !== "visualizar" && (page.acoes?.includes(action) ?? true)).map((action) => (
                       <label key={action} className={PILULA}>
                         <Checkbox
                           checked={permission[action]}

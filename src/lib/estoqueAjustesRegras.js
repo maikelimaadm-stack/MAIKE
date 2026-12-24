@@ -23,7 +23,9 @@ export const FALTA = 'FALTA';
 export const SEM_DIFERENCA = 'SEM_DIFERENCA';
 export const ROTULO_TIPO_AJUSTE = Object.freeze(/** @type {Record<string, string>} */ ({ get [SOBRA]() { return t("inventory.sobra", "Sobra"); }, get [FALTA]() { return t("inventory.falta", "Falta"); }, get [SEM_DIFERENCA]() { return t("inventory.semDiferenca", "Sem diferença"); } }));
 
-/** @typedef {{ produto_id: string, local_estoque_id: string, unidade_estoque: string, saldo: string, custo_medio: string|null }} SaldoDoDeposito */
+/** O lote consultado no depósito: `existe` quando já teve entrada (o custo e a validade da sobra vêm dele).
+ * @typedef {{ lote_fabricante: string, existe: boolean, custo_unitario: string|null, data_validade: string|null }} LoteDaSobra */
+/** @typedef {{ produto_id: string, local_estoque_id: string, unidade_estoque: string, saldo: string, custo_medio: string|null, controla_lote?: boolean, controla_validade?: boolean, lote?: LoteDaSobra|null }} SaldoDoDeposito */
 
 let sequenciaDeLinha = 0;
 /** Uma linha vazia do ajuste (a `chave` é só da tela, para o React). */
@@ -34,6 +36,8 @@ export const linhaVaziaAjuste = () => ({
   unidade: '',
   contado: '',
   custo: '',
+  lote: '',
+  validade: '',
 });
 
 export const formularioVazioAjuste = () => ({
@@ -77,8 +81,21 @@ export const diferencaDaLinha = (linha, saldo) => {
   }
 };
 
-/** A linha precisa do custo unitário? Só a SOBRA num depósito sem saldo (custo médio nulo). @param {any} linha @param {SaldoDoDeposito|null|undefined} saldo */
-export const precisaCusto = (linha, saldo) => Boolean(saldo && saldo.custo_medio === null && diferencaDaLinha(linha, saldo)?.tipo === SOBRA);
+/** D-PROD-820: a sobra de produto que controla lote diz em qual lote ela entra. @param {any} linha @param {SaldoDoDeposito|null|undefined} saldo */
+export const precisaLote = (linha, saldo) => Boolean(saldo?.controla_lote && diferencaDaLinha(linha, saldo)?.tipo === SOBRA);
+/** O número do lote digitado, como o servidor o guarda. @param {any} linha */
+export const loteDigitado = (linha) => String(linha?.lote ?? '').trim();
+/** O que o depósito sabe do lote digitado; `null` enquanto ele não foi consultado. @param {any} linha @param {SaldoDoDeposito|null|undefined} saldo */
+export const loteNoDeposito = (linha, saldo) => (loteDigitado(linha) && saldo?.lote?.lote_fabricante === loteDigitado(linha) ? saldo.lote : null);
+/** A validade tem de ser digitada? Só quando o produto a controla e o lote não a traz da entrada anterior. @param {any} linha @param {SaldoDoDeposito|null|undefined} saldo */
+export const precisaValidade = (linha, saldo) => precisaLote(linha, saldo) && Boolean(saldo?.controla_validade) && !loteNoDeposito(linha, saldo)?.data_validade;
+
+/**
+ * A linha precisa do custo unitário? Só a SOBRA sem custo de onde tirar: depósito sem saldo (custo médio nulo) ou, no
+ * produto com lote, lote que ainda não entrou no depósito. @param {any} linha @param {SaldoDoDeposito|null|undefined} saldo
+ */
+export const precisaCusto = (linha, saldo) =>
+  precisaLote(linha, saldo) ? loteNoDeposito(linha, saldo)?.existe === false : Boolean(saldo && saldo.custo_medio === null && diferencaDaLinha(linha, saldo)?.tipo === SOBRA);
 
 /** "+ 10 kg" / "− 10 kg" / "0 kg". @param {string} diferenca canônico com sinal @param {string} unidade */
 export const formatarDiferenca = (diferenca, unidade) => {
@@ -111,8 +128,14 @@ export const validarFormularioAjuste = (form, saldos = []) => {
     if (l.produto?.id && l.deposito?.id && !saldos[i]) erros[`${p}deposito`] = t("inventory.oSaldoDesteDepositoAindaNaoFoi", "O saldo deste depósito ainda não foi lido. Espere ou tente de novo.");
     if (precisaCusto(l, saldos[i])) {
       const custo = lerDecimal(l.custo);
-      if (!custo.ok) erros[`${p}custo`] = custo.motivo === 'vazio' ? t("inventory.esteDepositoNaoTemSaldoInformeO2", "Este depósito não tem saldo: informe o custo da sobra.") : t("inventory.valorInvalidoAte4CasasDecimais", "Valor inválido (até 4 casas decimais).");
+      if (!custo.ok) erros[`${p}custo`] = custo.motivo === 'vazio' ? precisaLote(l, saldos[i]) ? t("inventory.oLoteENovoInformeOCustoDaSobra", "Este lote ainda não entrou neste depósito: informe o custo da sobra.") : t("inventory.esteDepositoNaoTemSaldoInformeO2", "Este depósito não tem saldo: informe o custo da sobra.") : t("inventory.valorInvalidoAte4CasasDecimais", "Valor inválido (até 4 casas decimais).");
       else if (/^0(\.0*)?$/.test(custo.valor)) erros[`${p}custo`] = t("inventory.oCustoDaSobraDeveSerMaior", "O custo da sobra deve ser maior que zero.");
+    }
+    if (precisaLote(l, saldos[i])) {
+      if (!loteDigitado(l)) erros[`${p}lote`] = t("inventory.esteProdutoControlaLoteInformeOLote", "Este produto controla lote: informe o lote.");
+      // Sem a resposta do depósito não se sabe se o custo vem do lote ou se tem de ser digitado.
+      else if (!loteNoDeposito(l, saldos[i])) erros[`${p}lote`] = t("inventory.oLoteAindaNaoFoiLido", "O lote ainda não foi conferido neste depósito. Espere ou tente de novo.");
+      else if (precisaValidade(l, saldos[i]) && !l.validade) erros[`${p}validade`] = t("inventory.esteProdutoControlaValidadeInformeAValidade", "Este produto controla validade: informe a validade.");
     }
     if (l.produto?.id && l.deposito?.id) {
       const chave = `${l.produto.id}|${l.deposito.id}`;
@@ -124,8 +147,8 @@ export const validarFormularioAjuste = (form, saldos = []) => {
 };
 
 /**
- * Corpo do POST: sem data (é hoje na fazenda), contado como TEXTO canônico, e o custo SÓ na sobra de um depósito sem
- * saldo. @param {string} empresaId @param {any} form @param {string} operationId @param {Array<SaldoDoDeposito|null|undefined>} saldos
+ * Corpo do POST: sem data (é hoje na fazenda), contado como TEXTO canônico, o custo SÓ na sobra de um depósito sem
+ * saldo (ou de um lote novo) e o lote SÓ na sobra de produto com lote. @param {string} empresaId @param {any} form @param {string} operationId @param {Array<SaldoDoDeposito|null|undefined>} saldos
  */
 export const montarCorpoAjuste = (empresaId, form, operationId, saldos = []) => ({
   empresa_id: empresaId,
@@ -139,6 +162,7 @@ export const montarCorpoAjuste = (empresaId, form, operationId, saldos = []) => 
     unidade: l.unidade,
     quantidade_contada: /** @type {any} */ (lerDecimal(l.contado)).valor,
     custo_unitario: precisaCusto(l, saldos[i]) ? /** @type {any} */ (lerDecimal(l.custo)).valor : null,
+    ...(precisaLote(l, saldos[i]) ? { lote_fabricante: loteDigitado(l), ...(precisaValidade(l, saldos[i]) ? { data_validade: l.validade } : {}) } : {}),
   })),
 });
 
@@ -160,6 +184,8 @@ const INVALIDO = /** @type {Record<string, string>} */ ({
   get produto_inexistente() { return t("inventory.oProdutoNaoExisteNestaFazenda", "O produto não existe nesta fazenda."); },
   get produto_inativo() { return t("inventory.oProdutoEstaInativo", "O produto está inativo."); },
   get local_inexistente() { return t("inventory.oDepositoNaoExiste", "O depósito não existe."); },
+  get lote_obrigatorio() { return t("inventory.esteProdutoControlaLoteInformeOLote", "Este produto controla lote: informe o lote."); },
+  get validade_obrigatoria() { return t("inventory.esteProdutoControlaValidadeInformeAValidade", "Este produto controla validade: informe a validade."); },
   get centro_custo_inexistente() { return t("inventory.oCentroDeCustoNaoExisteNesta", "O centro de custo não existe nesta fazenda."); },
   get centro_custo_inativo() { return t("inventory.oCentroDeCustoEstaInativo", "O centro de custo está inativo."); },
   get centro_resultado_inexistente() { return t("inventory.oCentroDeResultadoNaoExisteNesta", "O centro de resultado não existe nesta fazenda."); },
@@ -186,6 +212,8 @@ export const mensagemErroAjuste = (erro, padrao, itens = []) => {
   const { code, field, reason, details } = lerErroGestao(erro);
   const linha = linhaDoErro(details, itens);
   const naLinha = linha ? (linha.produto && linha.deposito ? ` ${t("inventory.linhaProdutoEmDeposito", "(linha {{numero}}: {{produto}} em {{deposito}})", { numero: linha.numero, produto: linha.produto, deposito: linha.deposito })}` : ` ${t("inventory.linhaEntreParenteses", "(linha {{numero}})", { numero: linha.numero })}`) : '';
+  // D-PROD-820: outra entrada criou o lote entre a conferência e o envio: o custo passa a vir dele.
+  if (reason === 'custo_do_lote_existente') return t("inventory.oLoteEntrouNoDepositoEnquantoVoceContava", "Este lote entrou no depósito enquanto você contava{{naLinha}}: a sobra usa o custo dele. Confira e envie de novo. Nada foi gravado.", { naLinha });
   switch (code) {
     case 'AJUSTE_ESTOQUE_NOT_FOUND':
       return t("inventory.ajusteNaoEncontradoNestaFazendaALista", "Ajuste não encontrado nesta fazenda. A lista será atualizada.");

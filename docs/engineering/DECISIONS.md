@@ -17829,6 +17829,23 @@ A D-PROD-846 ensinou as telas a não somar lados contrários e a fechar o plano 
 - **O que havia:** o Financeiro guarda o valor unitário com 6 casas e refazia o total. Uma nota de 100.000 kg a R$ 77.777,77 virava conta de R$ 77.777,80, e as parcelas da nota eram recusadas.
 - **Decisão:** a linha leva também o total (`valor_total`, opcional) quando ele não sai do unitário. O servidor usa esse total na conta, nos títulos e no custo do estoque, se a diferença couber no arredondamento da 6ª casa. Fora disso recusa (`total_do_item_nao_confere`): a linha diria um preço e cobraria outro.
 - **Sem mudança no banco:** a coluna do total da linha já existia. App antigo não manda o campo e continua como antes. Documento já gravado não muda.
+
+## D-PROD-820 — Contagem do estoque: a sobra de produto com lote diz em qual lote entra
+
+- **Data:** 2026-12-23. **Origem:** revisão do sistema pedida pelo proprietário (item A-02).
+- **O que havia:** o servidor exige o lote na sobra de produto que controla lote (D-PROD-282), e a tela não tinha onde informar. A contagem que dava a mais nesses produtos nunca gravava.
+- **Decisão:** com sobra de produto com lote, a linha ganha o campo **Lote**. A tela consulta o depósito (`GET /estoque/ajustes/saldo` com `lote_fabricante`): lote que já entrou traz o custo e a validade; lote novo pede os dois. Enquanto a consulta não responde, a tela não envia. A falta continua saindo do lote que vence primeiro, e a tela diz isso.
+- **Nome dos campos do detalhe:** no computador, os campos abaixo da linha (lote, validade e custo da sobra) mostram o nome. Ele ficava escondido, como nas colunas que já têm cabeçalho.
+- **Uma regra só:** a consulta e a gravação leem a mesma entrada do lote (`entradaDoLote`). Se outra entrada criar o lote no meio da contagem, o servidor recusa o custo digitado e a mensagem diz para conferir e enviar de novo.
+- **App antigo:** nada muda no que ele envia; as respostas só ganharam campos.
+- **Reversão:** reverter o commit.
+
+## D-PROD-821 — Tarefas liberadas para uma pessoa comum, Setores sem o Excluir que só dava erro, e topo das páginas legais no celular
+
+- **Data:** 2026-12-23. **Origem:** revisão do sistema (itens E-03, G-25 e G-28).
+- **Permissões:** a ficha ganha o módulo **Tarefas**, com ver, novo, editar e excluir. São as ações que o servidor já conferia; nada vem ligado, nem para quem já tem permissão.
+- **Setores:** o botão Excluir sai, porque o servidor nunca deixou excluir setor e o botão só dava erro. Para tirar de uso há Inativo.
+- **Páginas legais:** no celular, o topo respeita a área do relógio e da câmera.
 - **Reversão:** reverter o commit.
 
 ## D-PROD-806 — A planilha também muda o que já existe

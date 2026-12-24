@@ -1,15 +1,15 @@
 import React from "react";
 import { Plus } from "lucide-react";
 import B1Field from "@/components/cadastro/base1/B1Field";
-import { CartaoForm } from "@/components/gestao/GestaoFormParts";
+import { CampoTexto, CartaoForm } from "@/components/gestao/GestaoFormParts";
 import CampoEscolhaCurta from "@/components/estoque/CampoEscolhaCurta";
-import { CampoNumero, ValorCalculado } from "@/components/financeiroGestao/CamposLancamento";
+import { CampoDia, CampoNumero, ValorCalculado } from "@/components/financeiroGestao/CamposLancamento";
 import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginadoGestao";
 import { useCelular } from "@/components/common/MobileSheet";
 import TabelaProdutosMovimento from "@/components/estoque/TabelaProdutosMovimento";
 import { formatarCustoUnitario, formatarDia, formatarQtd } from "@/lib/estoqueConsultaRegras";
 import { LIMITES_ENTRADA, LOCALE_ENTRADA, comProduto, custoPorUnidadeDeEstoque, equivalenciaDaLinha, unidadeEstoqueDe, unidadesDoProduto } from "@/lib/estoqueEntradasRegras";
-import { FALTA, MAX_ITENS_AJUSTE, ROTULO_TIPO_AJUSTE, SEM_DIFERENCA, SOBRA, diferencaDaLinha, formatarDiferenca, linhaVaziaAjuste, precisaCusto } from "@/lib/estoqueAjustesRegras";
+import { FALTA, MAX_ITENS_AJUSTE, ROTULO_TIPO_AJUSTE, SEM_DIFERENCA, SOBRA, diferencaDaLinha, formatarDiferenca, linhaVaziaAjuste, loteDigitado, loteNoDeposito, precisaCusto, precisaLote, precisaValidade } from "@/lib/estoqueAjustesRegras";
 import { textoProdutoSemDeposito, listarCentrosDaEntrada, listarDepositosDaSaida, listarProdutosDaEntrada } from "@/services/estoqueEntradasService";
 import { depositoValeParaProduto } from "@/lib/depositosDoProduto";
 import { B1BotaoDeApoio, B1TextoDeApoio } from "@/components/cadastro/base1/B1Linha";
@@ -69,7 +69,7 @@ function celulaDeAjuste({ linha, indice, empresaId, erros, saldo, onMudar }, col
           onChange={(o) => {
             // O ajuste mexe num saldo que já existe: trocar o produto tira o depósito sem registro dele.
             const produto = opcaoProduto(o);
-            const nova = comProduto(linha, produto);
+            const nova = { ...comProduto(linha, produto), ...(produto?.id === linha.produto?.id ? {} : { lote: "", validade: "" }) };
             onMudar({ ...nova, deposito: depositoValeParaProduto(linha.deposito?.id, produto) ? linha.deposito : null });
           }}
           detalheDaOpcao={(o) => (o?.codigo ? String(o.codigo) : null)}
@@ -153,6 +153,61 @@ function celulaDeAjuste({ linha, indice, empresaId, erros, saldo, onMudar }, col
 }
 
 /**
+ * D-PROD-820 — a sobra de produto que controla lote: o lote em que ela entra. Lote que já entrou no depósito traz o
+ * custo e a validade dele; lote novo pede os dois.
+ * @param {{ linha: any, indice: number, erros: Record<string, string>,
+ *   saldo: { data?: any, isLoading?: boolean, isError?: boolean } | undefined, onMudar: (l: any) => void }} p
+ */
+function loteDaSobra({ linha, indice, erros, saldo, onMudar }) {
+  const { info, unidadeEstoque, pedeCusto } = contaDaLinha(linha, saldo);
+  const lote = loteNoDeposito(linha, info);
+  const e = (/** @type {string} */ campo) => erros[`itens.${indice}.${campo}`] || undefined;
+  const porUnidade = custoPorUnidadeDeEstoque(unidadeEstoque);
+  const texto = !loteDigitado(linha)
+    ? t("inventory.digaEmQualLoteASobraEntra", "Diga em qual lote a sobra entra. Se o lote já entrou neste depósito, o custo e a validade vêm dele.")
+    : !lote
+      ? t("inventory.conferindoOLote", "Conferindo o lote…")
+      : !lote.existe
+        ? t("inventory.esteLoteAindaNaoEntrouNesteDeposito", "Este lote ainda não entrou neste depósito.")
+        : lote.data_validade
+          ? t("inventory.aSobraEntraPeloCustoDoLoteComValidade", "A sobra entra pelo custo deste lote ({{custo}} por {{unidadeEstoque}}), com validade {{validade}}.", { custo: formatarCustoUnitario(lote.custo_unitario), unidadeEstoque: porUnidade, validade: formatarDia(lote.data_validade) })
+          : t("inventory.aSobraEntraPeloCustoDoLote", "A sobra entra pelo custo deste lote ({{custo}} por {{unidadeEstoque}}).", { custo: formatarCustoUnitario(lote.custo_unitario), unidadeEstoque: porUnidade });
+  return (
+    <>
+      <CampoTexto label={t("inventory.lote", "Lote")} value={linha.lote} onChange={(v) => onMudar({ ...linha, lote: v })} maxLength={64} span={4} error={e("lote")} required keepCase />
+      {lote && precisaValidade(linha, info) ? (
+        <CampoDia
+          label={t("inventory.dataDeValidade", "Data de validade")}
+          value={linha.validade}
+          onChange={(v) => onMudar({ ...linha, validade: v })}
+          error={e("validade")}
+          required
+          span={4}
+          testId={`ajuste-linha-${indice}-validade`}
+        />
+      ) : null}
+      {pedeCusto ? (
+        <CampoNumero
+          label={t("inventory.custoDaSobraPor", "Custo da sobra ({{valor}} por {{unidadeEstoque}})", { valor: simboloDaEmpresa(), unidadeEstoque: porUnidade })}
+          value={linha.custo}
+          onChange={(v) => onMudar({ ...linha, custo: v })}
+          locale={LOCALE_ENTRADA}
+          limites={LIMITES_ENTRADA}
+          casasMin={2}
+          required
+          error={e("custo")}
+          span={4}
+          testId={`ajuste-linha-${indice}-custo`}
+        />
+      ) : null}
+      <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid={`ajuste-linha-${indice}-aviso-lote`}>
+        {texto}
+      </B1TextoDeApoio>
+    </>
+  );
+}
+
+/**
  * O detalhe da linha do AJUSTE: o custo unitário só aparece (e é obrigatório) na sobra de um depósito sem saldo, que
  * não tem custo médio; senão, a nota do custo médio usado. Nada a dizer, sem detalhe.
  * @param {{ linha: any, indice: number, erros: Record<string, string>,
@@ -160,6 +215,7 @@ function celulaDeAjuste({ linha, indice, empresaId, erros, saldo, onMudar }, col
  */
 function detalheDoAjuste({ linha, indice, erros, saldo, onMudar }) {
   const { info, unidadeEstoque, dif, pedeCusto } = contaDaLinha(linha, saldo);
+  if (precisaLote(linha, info)) return loteDaSobra({ linha, indice, erros, saldo, onMudar });
   if (pedeCusto) {
     return (
       <>
@@ -179,6 +235,14 @@ function detalheDoAjuste({ linha, indice, erros, saldo, onMudar }) {
           {t("inventory.esteDepositoNaoTemSaldoDesteProduto", "Este depósito não tem saldo deste produto, então não há custo médio: informe o custo da sobra.")}
         </B1TextoDeApoio>
       </>
+    );
+  }
+  // A falta de produto com lote sai dos lotes, pelo custo de cada um: o custo médio do depósito não vale para ela.
+  if (info?.controla_lote && dif?.tipo === FALTA) {
+    return (
+      <B1TextoDeApoio classeNoComputador="col-span-12 text-[12px] text-[var(--ds-texto-2)]" data-testid={`ajuste-linha-${indice}-falta-lote`}>
+        {t("inventory.aFaltaSaiDosLotesQueVencemPrimeiro", "A falta sai dos lotes que vencem primeiro, pelo custo de cada lote.")}
+      </B1TextoDeApoio>
     );
   }
   if (info?.custo_medio && dif && dif.tipo !== SEM_DIFERENCA) {

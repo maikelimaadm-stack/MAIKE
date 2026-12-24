@@ -223,6 +223,43 @@ test('saída do estoque que gera a conta a receber', async ({ page }) => {
   await expect(page).toHaveScreenshot('estoque-saida-conta.png');
 });
 
+// D-PROD-820: a sobra de um produto com lote diz em qual lote entra; lote novo pede a validade e o custo.
+test('contagem do estoque com sobra de produto com lote', async ({ page }) => {
+  await telaAlta(page);
+  await page.goto('/estoque');
+  await esperarTela(page, page.getByTestId('estoque-aba-movimentos'));
+  await page.getByTestId('estoque-aba-movimentos').click();
+  await abrirNovo(page, /Novo movimento/);
+  const ajuste = page.getByRole('radio', { name: 'Ajuste' });
+  if (await ajuste.count()) await ajuste.click();
+  else {
+    await page.getByRole('combobox', { name: 'Tipo de movimento' }).click();
+    await page.getByRole('menuitemradio', { name: 'Ajuste' }).click();
+  }
+  await escolher(page, 'ajuste-linha-0-produto', /Vacina/);
+  await escolher(page, 'ajuste-linha-0-deposito', /Galpão/);
+  await page.getByTestId('ajuste-linha-0-contado').fill('45');
+  await page.getByTestId('ajuste-linha-0').or(page.getByTestId('ajuste-tabela')).getByLabel(/^Lote/).first().fill('VA-2026');
+  await expect(page.getByTestId('ajuste-linha-0-custo')).toBeVisible();
+  await page.getByTestId('ajuste-linha-0-custo').fill('9,50');
+  await page.getByTestId('ajuste-linha-0-custo').blur();
+  await semRolagemLateral(page);
+  await voltarAoComeco(page);
+  await expect(page).toHaveScreenshot('estoque-contagem-sobra-lote.png');
+});
+
+// D-PROD-820: as tarefas podem ser liberadas para uma pessoa comum.
+test('permissões de uma pessoa com as tarefas liberadas', async ({ page }) => {
+  await telaAlta(page);
+  await page.goto('/permissoes');
+  await esperarTela(page, page.getByText('JOÃO DO CAMPO').filter({ visible: true }).first());
+  await abrirRegistro(page, 'JOÃO DO CAMPO');
+  await expect(page.getByText('Gestão de tarefas').filter({ visible: true }).first()).toBeVisible();
+  await semRolagemLateral(page);
+  await voltarAoComeco(page);
+  await expect(page).toHaveScreenshot('permissoes-tarefas.png');
+});
+
 test('compra confirmada ligada à entrada do estoque', async ({ page }) => {
   await page.goto('/lancamentosfinanceiros');
   await esperarTela(page, page.getByText('COOPERATIVA MISTA'));

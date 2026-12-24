@@ -27,7 +27,7 @@ import { registrarEvento } from '../auditoria/auditService.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 import { CASAS_CUSTO, CASAS_QUANTIDADE, ZERO, arredondar, dec, paraBanco } from '../financeiro/decimalFinanceiro.js';
 import {
-  aplicarFaltaDeAjuste, aplicarSobraDeAjuste, controleDeLote, estornarFaltaDeAjuste, estornarSobraDeAjuste, exigirLocaisEstoque, numerarMovimentos,
+  aplicarFaltaDeAjuste, aplicarSobraDeAjuste, controleDeLote, estornarFaltaDeAjuste, estornarSobraDeAjuste, exigirLocaisEstoque, normalizarLoteDaEntrada, numerarMovimentos,
   numeroMovimentoProvisorio, pocoDoDeposito, travarProdutosEstoque,
 } from '../estoqueFisico/estoqueFisicoMotor.js';
 import { aplicarExclusaoComRecalculo, camadasPeloRecalculo, planejarExclusaoComRecalculo } from '../estoqueRecalculo/estoqueExclusaoRecalculo.js';
@@ -153,6 +153,18 @@ export const detalhar = async (contexto, id, query = {}) => {
 };
 
 /**
+ * A entrada mais recente do MESMO lote no depósito (D-PROD-282): dá o custo e a validade da sobra. Camada Estornada
+ * (entrada excluída) não conta. A consulta do saldo (D-PROD-820) e a gravação usam a mesma leitura.
+ */
+const entradaDoLote = (tx, cli, empresaId, produtoId, localId, lote) =>
+  tx.estoqueLoteNota.findFirst({
+    where: { cliente_id: cli, empresa_id: empresaId, produto_id: produtoId, local_estoque_id: localId, lote_fabricante: lote, status: { not: 'Estornado' } },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    select: { custo_unitario: true, data_validade: true },
+  });
+const diaDaValidade = (camada) => (camada?.data_validade ? camada.data_validade.toISOString().slice(0, 10) : null);
+
+/**
  * Saldo e custo médio do produto no depósito (para a tela mostrar e calcular a diferença). Leitura sem trava:
  * a diferença que vale é a recalculada ao gravar.
  * @param {any} contexto @param {Record<string, any>} query
@@ -162,14 +174,20 @@ export const saldoDoDeposito = async (contexto, query = {}) => {
   const cli = auth.clienteId;
   return emTransacao(LEITURA, async (tx) => {
     const empresaId = await exigirEmpresaDoTenant(tx, cli, query.empresa_id);
-    const produto = await tx.produto.findFirst({ where: { cliente_id: cli, empresa_id: empresaId, id: query.produto_id }, select: { id: true, unidade_principal_estoque: true } });
+    const produto = await tx.produto.findFirst({ where: { cliente_id: cli, empresa_id: empresaId, id: query.produto_id }, select: { id: true, unidade_principal_estoque: true, controla_lote: true, controla_validade: true } });
     if (!produto) throw invalido422('produto_id', 'produto_inexistente', 'produto não encontrado nesta fazenda');
     const local = await tx.localEstoque.findFirst({ where: { cliente_id: cli, id: query.local_estoque_id }, select: { id: true } });
     if (!local) throw invalido422('local_estoque_id', 'local_inexistente', 'depósito não encontrado');
     const poco = await pocoDoDeposito(tx, cli, empresaId, produto.id, local.id);
+    const controle = await controleDeLote(tx, cli, produto);
+    // D-PROD-820: com o lote informado, diz se ele já entrou neste depósito (o custo e a validade da sobra vêm dele).
+    const numeroDoLote = controle.lote ? normalizarLoteDaEntrada(query.lote_fabricante, null).fabricante : null;
+    const camada = numeroDoLote ? await entradaDoLote(tx, cli, empresaId, produto.id, local.id, numeroDoLote) : null;
     return {
       produto_id: produto.id, local_estoque_id: local.id, unidade_estoque: unidadeEstoqueEfetiva(produto),
       saldo: d4(poco.quantidade), custo_medio: poco.custoMedio === null ? null : c4(poco.custoMedio),
+      controla_lote: controle.lote, controla_validade: controle.validade,
+      lote: numeroDoLote ? { lote_fabricante: numeroDoLote, existe: Boolean(camada), custo_unitario: camada ? c4(camada.custo_unitario) : null, data_validade: diaDaValidade(camada) } : null,
     };
   });
 };
@@ -237,13 +255,8 @@ export const criar = async (contexto, corpo) => {
               // (herdando a validade quando não vier); sem camada desse lote, o custo é obrigatório (custo informado).
               tipo = SOBRA;
               if (!it.lote_fabricante) throw invalido422('lote_fabricante', 'lote_obrigatorio', 'este produto controla lote: informe o lote da sobra', { indice });
-              const mesmo = await tx.estoqueLoteNota.findFirst({
-                // Revisão: camada Estornada (entrada excluída) não dá custo; o lote "existe no depósito" só pelas vigentes.
-                where: { cliente_id: cli, empresa_id: empresaId, produto_id: p.id, local_estoque_id: item.local_estoque_id, lote_fabricante: it.lote_fabricante, status: { not: 'Estornado' } },
-                orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-                select: { custo_unitario: true, data_validade: true },
-              });
-              const validade = it.data_validade ?? (mesmo?.data_validade ? mesmo.data_validade.toISOString().slice(0, 10) : null);
+              const mesmo = await entradaDoLote(tx, cli, empresaId, p.id, item.local_estoque_id, it.lote_fabricante);
+              const validade = it.data_validade ?? diaDaValidade(mesmo);
               if (controle.validade && !validade) throw invalido422('data_validade', 'validade_obrigatoria', 'este produto controla validade: informe a validade do lote', { indice });
               if (mesmo) {
                 // Escolha do proprietário (revisão D-PROD-282): o custo é o do mesmo lote; informar outro é recusado.
