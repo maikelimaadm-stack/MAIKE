@@ -56,6 +56,7 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
     const comPeriodo = existe.indicadores[id]?.com_periodo !== false;
     return { id, nome: existe.indicadores[id]?.nome ?? id, situacao: valor === null ? 'SEM_VALOR' : 'OK', valor, casas, unidade, moeda, periodo: comPeriodo ? PERIODO : null, comparacao: comparar && comPeriodo ? { periodo: ANTERIOR, valor: antes, variacao_percentual: variacao } : null, avisos: [], ...doIndicador[id] };
   };
+  const metaNoAlto = (/** @type {any} */ meta, /** @type {any} */ valor) => (meta && valor ? { meta: { ...meta, percentual: String(Math.round((Number(valor) / Number(meta.valor)) * 1000) / 10), bateu: meta.quando === 'ate' ? Number(valor) <= Number(meta.valor) : Number(valor) >= Number(meta.valor) } } : {});
   /** O que vale para todos, por definição. @type {Map<string, any>} */ const valendo = new Map();
   const publicar = async (/** @type {string} */ id, /** @type {any} */ c) => { if (c.para === 'todos') valendo.set(id, structuredClone((await defs.abrir(EU, id)).definicao.rascunho)); return defs.publicar(EU, { ...c, id }); };
   const gerar = (/** @type {any} */ { id = null, salvo = null, documento = salvo ? meus.get(salvo)?.documento : valendo.get(id), ajustes = {}, dentro, pagina = 1, por_pagina = 100 }) => {
@@ -77,7 +78,7 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
     return {
       ...desenho, ...(doc.destaques?.length ? { destaques: doc.destaques } : {}),
       ...(agrupado(doc) ? {} : { registro_tipo: existe.fontes[doc.fonte].registro ?? null }), id: null, versao: null, nome: doc.nome, descricao: doc.descricao, dados: existe.fontes[doc.fonte].nome, registros: linhas.length, escondidas, hoje: agora.slice(0, 10), moeda: 'BRL', periodo: doc.periodo ? (noAno ? O_ANO : PERIODO) : null, comparacao: doc.comparar ? ANTERIOR : null,
-      indicadores: doc.indicadores.map((/** @type {string} */ id) => indicador(id, doc.comparar)), ...pronto, linhas: pronto.linhas.slice((pagina - 1) * por_pagina, pagina * por_pagina), pagina, por_pagina, linhas_no_total: pronto.linhas.length, paginas: Math.max(1, Math.ceil(pronto.linhas.length / por_pagina)),
+      indicadores: doc.indicadores.map((/** @type {string} */ id) => ({ ...indicador(id, doc.comparar), ...metaNoAlto(doc.metas?.[id], VALORES[id]?.[0]) })), ...pronto, linhas: pronto.linhas.slice((pagina - 1) * por_pagina, pagina * por_pagina), pagina, por_pagina, linhas_no_total: pronto.linhas.length, paginas: Math.max(1, Math.ceil(pronto.linhas.length / por_pagina)),
     };
   };
   const listar = async () => {

@@ -226,7 +226,7 @@ const semearRelatorios = async () => {
   await servidor.semear(montar(
     'Combustível por máquina', 'patrimonio.abastecimentos', mes, 'periodo_anterior', { op: 'agrupar', grupos: [{ campo: 'bem' }, { campo: 'unidade' }] },
     { op: 'definir_colunas', colunas: [soma('quantidade', 'Quantidade'), soma('custo', 'Custo'), { id: 'parte', percentual: 'total_custo' }, { id: 'antes', anterior: 'total_custo' }, { id: 'mudou', variacao: 'total_custo' }] },
-    { op: 'ordenar', por: [{ coluna: 'total_custo', sentido: 'decresce' }] }, { op: 'definir_grafico', grafico: { tipo: 'colunas', colunas: ['total_custo'] } }, { op: 'escolher_indicadores', ids: ['patrimonio.custo_combustivel', 'patrimonio.litros_por_hora', 'patrimonio.km_por_litro'] },
+    { op: 'ordenar', por: [{ coluna: 'total_custo', sentido: 'decresce' }] }, { op: 'definir_grafico', grafico: { tipo: 'colunas', colunas: ['total_custo'] } }, { op: 'escolher_indicadores', ids: ['patrimonio.custo_combustivel', 'patrimonio.litros_por_hora', 'patrimonio.km_por_litro'], metas: { 'patrimonio.custo_combustivel': { valor: '22000', quando: 'ate' }, 'patrimonio.litros_por_hora': { valor: '10', quando: 'ate' } } },
   ), 'todos');
   await servidor.semear(montar('Contas a pagar da semana', 'financeiro.titulos', { tipo: 'proximos_dias', dias: 7 }, null, { op: 'definir_colunas', colunas: [{ id: 'vencimento', campo: 'vencimento' }, { id: 'parceiro', campo: 'parceiro' }, { id: 'saldo', campo: 'saldo', total: 'soma' }] }), 'todos');
   await servidor.semear(montar('Entradas de estoque por fornecedor', 'estoque.movimentos', { tipo: 'mes_anterior' }, 'mesmo_periodo_ano_anterior', ...por('fornecedor', soma('valor', 'Valor'))), 'todos');

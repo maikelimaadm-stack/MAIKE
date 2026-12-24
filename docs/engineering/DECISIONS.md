@@ -18157,3 +18157,16 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 - **Modelos de planilha:** a janela mostra que coluna vira que campo e o que é igual em todas as linhas.
 - **O servidor** manda, só nas listas e só para a tela, o registro de cada linha (`registro`: código, número ou nome) e o que ele é (`registro_tipo`). No arquivo baixado, não.
 - **Reversão:** reverter o commit; nada muda no banco.
+
+## D-PROD-854 — Meta nos indicadores que já vêm prontos
+
+**Contexto:** só o indicador criado pela pessoa tinha meta. O gasto de combustível, que já vem pronto, não.
+
+**Decisão:**
+
+- **A meta mora no relatório que mostra o indicador** (`metas`, por indicador), sem tabela nova: "não passar de" ou "chegar a". O alto do relatório diz a meta, quanto dela já foi, e ganha cor só onde o sentido é certo.
+- **Vale no período e no recorte do relatório.** Quem escolhe outro período ou uma máquina só, ao ver, fica sem a meta, que era de outra conta.
+- **Sair do alto leva a meta junto,** e quem não vê o indicador também não vê a meta dele.
+- **O aplicativo instalado pode ser mais antigo que o servidor:** a parte que ele ainda não conhece não impede de ver nem de guardar (`daTela`). Quem confere de verdade é o servidor, que continua recusando o que não existe.
+
+**Consequência:** a mesma conta pode ter metas diferentes em relatórios diferentes (a do mês e a do ano), cada uma no seu período.
