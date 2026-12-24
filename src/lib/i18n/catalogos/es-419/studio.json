@@ -751,11 +751,14 @@
   "prontoParaPublicar": "Ya puede registrar en prueba. Cuando esté a su gusto, toque Publicar.",
   "publicado": "Publicado",
   "publicar": "Publicar",
+  "publicarAssim": "Publicar así",
   "publicarCamposNota": "Pasan a aparecer en la ficha y en la tabla de {{nome}}.",
   "publicarCamposPergunta": "¿Publicar los campos de {{nome}}?",
   "publicarNota": "La versión probada pasa a valer para todas las personas que tienen acceso.",
   "publicarPergunta": "¿Publicar {{nome}}?",
   "publicarSemCamposNota": "Los campos creados salen de la ficha y de la tabla de {{nome}}. Lo que ya se completó sigue guardado.",
+  "publicarSemNota": "Todavía es solo simulado y queda desactivado en este módulo. El resto pasa a valer para todas las personas que tienen acceso a él.",
+  "publicarSemPergunta": "¿Publicar sin {{nomes}}?",
   "quadroDaAssinatura": "{{rotulo}}: cuadro para firmar con el dedo, el lápiz o el mouse. Suprimir lo limpia.",
   "qualquerUma": "Cualquiera de ellas",
   "quandoEnviar": "Cuándo enviar",
@@ -1033,8 +1036,5 @@
   "voltarLevaAoInicio": "Volver lleva al inicio de la aplicación.",
   "voltarNota": "El borrador de ahora se cambia por el de la versión {{numero}}. Lo publicado no cambia hasta que publique de nuevo.",
   "voltarPara": "¿Volver a la versión {{numero}}?",
-  "voltarParaEsta": "Volver a esta",
-  "publicarAssim": "Publicar así",
-  "publicarSemNota": "Todavía es solo simulado y queda desactivado en este módulo. El resto pasa a valer para todas las personas que tienen acceso a él.",
-  "publicarSemPergunta": "¿Publicar sin {{nomes}}?"
+  "voltarParaEsta": "Volver a esta"
 }
