@@ -41,6 +41,8 @@ vi.mock("@/services/estoqueConsultaService", async (orig) => ({
 vi.mock("@/services/tarefaCadastroService", async (orig) => ({
   ...(await orig()),
   listarProcessosArea: vi.fn(async () => mocks.processos),
+  paginarProcessosArea: async (pedido) => (await import("./helpers/paginasDosProcessos.js")).paginarComALista(async () => mocks.processos)(pedido),
+  renovarCopiaDosProcessos: vi.fn(),
   listarAvulsos: vi.fn(async () => {
     if (mocks.falharAvulsos) throw new Error("sem internet");
     return mocks.avulsos;

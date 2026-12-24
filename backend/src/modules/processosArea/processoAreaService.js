@@ -24,6 +24,10 @@ import { agoraDoServidor, diaNoFuso, normalizarFusoIana } from '../rebanhoLedger
 import { resolverUnidade, unidadeEstoqueEfetiva } from '../produtos/produtoUnidadesConversao.js';
 import {
   listarProcessosArea,
+  listarLinhasDosProcessos,
+  listarEtapasParaOAtraso,
+  lerProcessosArea,
+  PROCESSOS_POR_BLOCO,
   buscarProcessoArea,
   buscarModeloParaAplicar,
   buscarAreasParaAplicar,
@@ -39,6 +43,8 @@ import {
 } from './processoAreaRepository.js';
 import { camposNovosPublicos, operadorPublico } from './operadorLancamento.js';
 import { andamentoDoProcesso } from './datasPrevistas.js';
+import { FILTRO_SO_ATRASADOS, casaNaBusca, casaNoAtraso, casaNosFiltros, comecoDaPagina, diasDeInicio, lugarDoProcesso, naOrdemPedida, resumoDosProcessos } from './paginaDeProcessos.js';
+import { ID_DE_CURSOR } from '../../shared/pagination/keysetCursor.js';
 import { ZERO_F, arredF, divF, fracaoDe, somaF, somarF, vezesF } from '../../shared/fracaoExata.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 import { vinculosQuePrendem } from '../vinculos/vinculosRegra.js';
@@ -467,6 +473,98 @@ export const listar = async (contexto, filtros = {}) => {
   const empresaIds = [...new Set(registros.map((r) => r.empresa_id))];
   const fusos = new Map((empresaIds.length ? await buscarFusosDasEmpresas(auth.clienteId, empresaIds) : []).map((e) => [e.id, hojeNoFuso(e.fuso_horario)]));
   return registros.map((registro) => comoProcessoAreaPublico(registro, fusos.get(registro.empresa_id) ?? null));
+};
+
+/** D-PROD-874: planejamentos por página. */
+export const LIMITE_DA_PAGINA = 100;
+export const LIMITE_DA_PAGINA_MAXIMO = 500;
+/** A resposta para antes disto (a Vercel recusa acima de 4,5 MB): a página sai com menos linhas e o cursor continua. */
+export const BYTES_DA_PAGINA = 3_000_000;
+
+/** O cursor é opaco para o app. @param {import('./paginaDeProcessos.js').CursorDeProcesso} lugar */
+const codificarLugar = (lugar) => Buffer.from(JSON.stringify(lugar), 'utf8').toString('base64url');
+
+/** @param {string|undefined} cursor @returns {import('./paginaDeProcessos.js').CursorDeProcesso|null} */
+const lerLugar = (cursor) => {
+  if (cursor === undefined) return null;
+  try {
+    const { i, a, d } = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+    if (typeof i === 'string' && ID_DE_CURSOR.test(i) && typeof a === 'string' && typeof d === 'string') return { i, a, d };
+  } catch {
+    // cai na recusa abaixo
+  }
+  throw new AppError('REQUEST_VALIDATION_FAILED', 'cursor inválido', { details: { field: 'cursor', reason: 'formato' } });
+};
+
+/**
+ * D-PROD-874 — a lista de planejamentos de uma fazenda em páginas. A busca, os filtros, a ordem e os totais são do
+ * conjunto inteiro (lido em linhas curtas); completos, só os da página. `ordem: 'area'` é a da grade; `'lista'`, a da
+ * lista inteira (`GET /processos-area`), para quem precisa de todos.
+ *
+ * `total` é o que passa nos filtros e na busca; `total_sem_busca`, o que passa só nos filtros. A primeira página traz
+ * o `resumo` da fazenda inteira: as opções dos filtros e as áreas com planejamento aberto. O `custo` do resumo só diz que
+ * há custo a mostrar, e sai com os outros valores para quem não tem "ver custos".
+ * @param {{auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
+ * @param {{ empresa_id: string, situacao?: string, modelo?: string, setor?: string, atraso?: string, q?: string, ordem?: string, limit?: number, cursor?: string }} filtros
+ * @param {{ bytes?: number }} [opcoes]
+ */
+export const listarPagina = async (contexto, filtros, { bytes = BYTES_DA_PAGINA } = {}) => {
+  const auth = exigirAuthContext(contexto?.auth);
+  const lugar = lerLugar(filtros.cursor);
+  const limite = Math.min(filtros.limit ?? LIMITE_DA_PAGINA, LIMITE_DA_PAGINA_MAXIMO);
+  const [linhas, fusos] = await Promise.all([
+    listarLinhasDosProcessos(auth.clienteId, filtros.empresa_id),
+    buscarFusosDasEmpresas(auth.clienteId, [filtros.empresa_id]),
+  ]);
+  const hoje = hojeNoFuso(fusos[0]?.fuso_horario);
+  const curtas = linhas.map((l) => ({ ...l, data_inicio: comoDataPura(l.data_inicio), atraso_dias: 0 }));
+
+  let filtradas = curtas.filter((p) => casaNosFiltros(p, filtros));
+  if (filtros.atraso === FILTRO_SO_ATRASADOS) {
+    // Só o aberto atrasa: as etapas dos outros nem são lidas.
+    const abertas = filtradas.filter((p) => p.situacao === 'ABERTO');
+    const etapas = await listarEtapasParaOAtraso(auth.clienteId, abertas.map((p) => p.id));
+    for (const p of abertas) {
+      const dele = (etapas.get(p.id) ?? []).map((e) => ({ ...e, data_conclusao: comoDataPura(e.data_conclusao) }));
+      p.atraso_dias = andamentoDoProcesso(p.data_inicio, dele, hoje, p.situacao).atraso_dias;
+    }
+    filtradas = filtradas.filter((p) => casaNoAtraso(p, filtros.atraso));
+  }
+  const buscadas = filtradas.filter((p) => casaNaBusca(p, filtros.q));
+  const ordenadas = naOrdemPedida(buscadas, filtros.ordem);
+  const comeco = comecoDaPagina(ordenadas, lugar, filtros.ordem);
+  const daPagina = ordenadas.slice(comeco, comeco + limite);
+
+  /** @type {ReturnType<typeof comoProcessoAreaPublico>[]} */
+  const itens = [];
+  let lidas = 0;
+  let tamanho = 0;
+  for (let i = 0; i < daPagina.length && tamanho < bytes; i += PROCESSOS_POR_BLOCO) {
+    const bloco = daPagina.slice(i, i + PROCESSOS_POR_BLOCO);
+    const publicos = new Map((await lerProcessosArea(auth.clienteId, bloco.map((p) => p.id))).map((r) => [r.id, comoProcessoAreaPublico(r, hoje)]));
+    for (const { id } of bloco) {
+      const publico = publicos.get(id);
+      const pesa = publico ? Buffer.byteLength(JSON.stringify(publico)) : 0;
+      if (itens.length && tamanho + pesa > bytes) {
+        tamanho = bytes;
+        break;
+      }
+      lidas += 1;
+      if (!publico) continue; // excluído entre as duas leituras
+      itens.push(publico);
+      tamanho += pesa;
+    }
+  }
+  const temMais = comeco + lidas < ordenadas.length;
+  return {
+    items: itens,
+    next_cursor: temMais ? codificarLugar(lugarDoProcesso(ordenadas[comeco + lidas - 1])) : null,
+    has_more: temMais,
+    total: ordenadas.length,
+    total_sem_busca: filtradas.length,
+    limit: limite,
+    ...(lugar ? {} : { dias_de_inicio: diasDeInicio(ordenadas), resumo: { ...resumoDosProcessos(curtas), custo: curtas.length > 0 } }),
+  };
 };
 
 /**

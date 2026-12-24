@@ -2,7 +2,8 @@
  * Rotas de EstoqueLoteNota (P5.4).
  */
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
-import { listar, buscarPorId, criar, atualizar, excluir } from './estoqueLoteNotaService.js';
+import { schemaMudancas, schemaConferencia, conferirExistentes } from '../../shared/sincronizacao/mudancasIncrementais.js';
+import { listar, mudancas, buscarPorId, criar, atualizar, excluir } from './estoqueLoteNotaService.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 
 const ID_SCHEMA = {
@@ -41,6 +42,17 @@ export const registrarEstoqueLoteNotaRoutes = async (app) => {
     exigirAuthContext(request.contexto.auth);
     const query = /** @type {Record<string, string>} */ (request.query ?? {});
     return listar(request.contexto, query);
+  });
+
+  // D-PROD-874: só o que mudou desde a última sincronização, em páginas (mesma permissão da listagem).
+  app.get('/estoque-lotes-nota/mudancas', { onRequest: [app.autenticar], schema: schemaMudancas() }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return mudancas(request.contexto, /** @type {any} */ (request.query ?? {}));
+  });
+  // Dos ids que o aparelho guardou, quais não existem mais (D-PROD-557).
+  app.post('/estoque-lotes-nota/mudancas/conferir', { onRequest: [app.autenticar], schema: schemaConferencia() }, async (request) => {
+    const auth = exigirAuthContext(request.contexto.auth);
+    return conferirExistentes({ clienteId: auth.clienteId, modelo: 'estoqueLoteNota', ids: /** @type {any} */ (request.body ?? {}).ids });
   });
 
   app.get('/estoque-lotes-nota/:id', { onRequest: [app.autenticar], schema: ID_SCHEMA }, async (request) => {

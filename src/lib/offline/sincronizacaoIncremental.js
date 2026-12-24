@@ -61,13 +61,16 @@ export const ordemPorDiaDaLeitura = (/** @type {any} */ a, /** @type {any} */ b)
  * Caminhos com sincronização incremental: a lista (sem filtros) → a rota de mudanças e a
  * ordem da listagem do servidor. Cada PORTA registra o seu (o caminho do recurso vive só na
  * porta do módulo — gates `lote-native` e afins), como `registrarLeiturasOffline`.
- * @type {Map<string, {mudancas: string, ordem: (a: any, b: any) => number}>}
+ * `conferirSempreAte` (D-PROD-874): a partir de quantos registros a conferência dos ids passa a ser só de tempos em
+ * tempos; para a lista que o sistema nunca apaga (lotes do estoque), conferir milhares de ids a cada leitura é à toa.
+ * @typedef {{mudancas: string, ordem: (a: any, b: any) => number, conferirSempreAte?: number}} DefinicaoIncremental
+ * @type {Map<string, DefinicaoIncremental>}
  */
 const CAMINHOS_INCREMENTAIS = new Map();
 
 /**
  * @param {string} caminho a lista, exatamente como a porta a pede (sem query)
- * @param {{mudancas: string, ordem: (a: any, b: any) => number}} definicao
+ * @param {DefinicaoIncremental} definicao
  */
 export const registrarListaIncremental = (caminho, definicao) => {
   CAMINHOS_INCREMENTAIS.set(caminho, Object.freeze({ ...definicao }));
@@ -100,7 +103,7 @@ const respostaValida = (r) =>
   Array.isArray(r.excluidos) &&
   (r.proximo === null || typeof r.proximo === 'string');
 
-/** @param {string} caminho */
+/** @param {string} caminho @returns {DefinicaoIncremental|null} */
 export const incrementalDe = (caminho) => {
   const lista = CAMINHOS_INCREMENTAIS.get(caminho);
   if (lista) return lista;
@@ -175,7 +178,7 @@ export const lerIncremental = async ({ caminho, guardada, pedir, conferir, agora
  * a conferência tenta de novo na próxima vez.
  *
  * @param {{
- *   inc: {mudancas: string, ordem: (a: any, b: any) => number},
+ *   inc: DefinicaoIncremental,
  *   resultado: {corpo: any[], marca: string},
  *   guardada?: {corpo: unknown, conferido_em?: number|null},
  *   conferir?: (caminho: string, ids: string[]) => Promise<any>,
@@ -187,7 +190,7 @@ const conferirGuardados = async ({ inc, resultado, guardada, conferir, agora }) 
   const anterior = Number.isFinite(Number(guardada?.conferido_em)) ? Number(guardada?.conferido_em) : null;
   if (typeof conferir !== 'function') return { ...resultado, conferido_em: anterior };
   const lista = resultado.corpo;
-  if (lista.length > CONFERIR_SEMPRE_ATE && anterior !== null && agora() - anterior < INTERVALO_CONFERENCIA_LISTA_GRANDE_MS) {
+  if (lista.length > (inc.conferirSempreAte ?? CONFERIR_SEMPRE_ATE) && anterior !== null && agora() - anterior < INTERVALO_CONFERENCIA_LISTA_GRANDE_MS) {
     return { ...resultado, conferido_em: anterior };
   }
   const tinha = new Set();

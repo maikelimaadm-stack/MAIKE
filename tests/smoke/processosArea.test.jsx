@@ -22,6 +22,8 @@ vi.mock("@/lib/maikeNotify", () => ({
 const servicos = vi.hoisted(() => ({
   listarModelosProcesso: vi.fn(),
   listarProcessosArea: vi.fn(),
+  paginarProcessosArea: async (pedido) => (await import("./helpers/paginasDosProcessos.js")).paginarComALista(servicos.listarProcessosArea)(pedido),
+  renovarCopiaDosProcessos: vi.fn(),
   listarAreasDaFazenda: vi.fn(),
   criarProcessosArea: vi.fn(),
   atualizarProcessoArea: vi.fn(),

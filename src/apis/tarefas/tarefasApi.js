@@ -199,6 +199,16 @@ export const listProcessosArea = async (empresaId) => {
   return comoLista(await runProviderCall(() => processoAreaPort.list(empresaId), contexto));
 };
 
+/** D-PROD-874: uma página, com os filtros e a busca feitos no conjunto inteiro. @param {Parameters<typeof processoAreaPort.paginar>[0]} pedido */
+export const listPaginaProcessosArea = async (pedido) => {
+  const contexto = ctx('listPaginaProcessosArea');
+  assertArgument(isId(pedido?.empresaId), 'empresaId', contexto);
+  return runProviderCall(() => processoAreaPort.paginar(pedido), contexto);
+};
+
+/** D-PROD-874: a lista inteira guardada no aparelho é relida por trás, depois de uma gravação. @param {string} empresaId */
+export const renovarCopiaProcessosArea = (empresaId) => processoAreaPort.renovarCopia(empresaId, { gravou: true });
+
 /** Aplica o modelo nas áreas: o servidor devolve a lista dos processos criados (1 por área). */
 export const createProcessosArea = async (dados) => {
   const contexto = ctx('createProcessosArea');

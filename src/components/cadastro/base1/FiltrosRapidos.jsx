@@ -14,6 +14,7 @@ import { listaDoSistemaDisponivel } from "@/lib/nativo/abasNativasIos";
 import { periodoDoAtalho } from "@/lib/periodoDosAtalhos";
 import { B1DatePicker } from "./MgDatePicker";
 import { diaEMesNaTela, juntarData, numeroNaTela } from "@/lib/regional/formato";
+import { ConjuntoInteiroContext } from "./ordemDaListaBase1";
 import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
@@ -875,7 +876,7 @@ export default function FiltrosRapidos({
   }, [chave]);
 
   const porId = useMemo(() => new Map(columns.map((c) => [c.id, c])), [columns]);
-  const automaticos = useMemo(
+  const calculados = useMemo(
     () => {
       if (defaultIds) return defaultIds;
       const ids = filtrosRapidosAutomaticos(columns, rows, getFieldValue);
@@ -884,6 +885,16 @@ export default function FiltrosRapidos({
     },
     [defaultIds, columns, rows, getFieldValue, celular, porId],
   );
+  // Em páginas (D-PROD-874) as linhas podem chegar com a janela de um filtro aberta: as pílulas não mudam embaixo dela.
+  const automaticosRef = useRef(calculados);
+  if (!aberto && !folha) automaticosRef.current = calculados;
+  const automaticos = automaticosRef.current;
+  // As opções e a contagem de um filtro de coluna são do conjunto inteiro: abrir um deles traz o que falta da lista.
+  const comTodas = useContext(ConjuntoInteiroContext);
+  const olhandoAsLinhas = Boolean((aberto && porId.has(aberto)) || (folha && folha !== "ordem" && !(typeof folha === "object" && "tela" in folha)));
+  useEffect(() => {
+    if (olhandoAsLinhas) comTodas?.(() => {});
+  }, [olhandoAsLinhas]);
   const cobertas = useMemo(() => new Set(daTela.map((f) => f.coluna).filter(Boolean)), [daTela]);
   // A coluna coberta por um filtro da tela não ganha pílula própria, nem salva de antes (D-PROD-237: sem duas pílulas
   // "Tipo de atividade").
@@ -908,6 +919,7 @@ export default function FiltrosRapidos({
     /** @type {null | { titulo: string, opcoes: Array<{ id: string, rotulo: string }>, marcados: string[], aoEscolher: (id: string) => void, acao?: string, aoAcao?: () => void, naPagina: () => void }} */ (null),
   );
 
+  const abrirOFiltroRef = useRef((/** @type {string} */ _id) => {});
   if (!slot) return null;
 
   const ordemAtual =
@@ -1216,7 +1228,7 @@ export default function FiltrosRapidos({
     );
   };
   /** @param {string} id */
-  const tocarNaColuna = (id) => {
+  const abrirOFiltroDaColuna = (id) => {
     const folhaDoFiltro = () => abrirFolha({ fr: id }, false);
     const { tipo, ehCor, col, f } = infoDoFiltro(id);
     const unicos = [...new Set(valoresDaColuna(id))];
@@ -1241,6 +1253,10 @@ export default function FiltrosRapidos({
       folhaDoFiltro,
     );
   };
+
+  abrirOFiltroRef.current = abrirOFiltroDaColuna;
+  /** @param {string} id */
+  const tocarNaColuna = (id) => (comTodas ? comTodas(() => abrirOFiltroRef.current(id)) : abrirOFiltroDaColuna(id));
 
   // D-PROD-495: a folha de um filtro aberta pela faixa fecha de volta na lista; aberta pelo menu "Filtros", volta a ele.
   /** @param {'ordem' | 'mais' | { fr: string } | { tela: string }} alvo @param {boolean} peloMenu */

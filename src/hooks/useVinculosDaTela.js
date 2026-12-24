@@ -66,6 +66,11 @@ export const useRegistroPedido = (c, tipos, vinculos = undefined) => {
     }
     // A busca é aplicada no próximo desenho: só desiste depois que a lista dela chegou.
     if (buscado.current === pedido && String(c.chrome?.appliedSearch ?? "") !== pedido.busca) return;
+    // Em páginas (D-PROD-874), o registro pode estar numa que ainda não veio.
+    if (c.comTodas && c.lista?.hasMore && !c.listaErro) {
+      c.lista.carregarTodas();
+      return;
+    }
     registroAtendido(pedido);
     if (!c.listaErro) notifyInfo(t("common.vincRegistroNaoEstaNaLista", "Este registro não está na lista."), t("common.vincVejaOsFiltros", "Ele pode estar escondido pelos filtros da tela."));
   });

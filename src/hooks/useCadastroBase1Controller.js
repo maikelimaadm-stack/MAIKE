@@ -3,6 +3,8 @@ import { todasCasam } from "@/components/cadastro/base1/ordemDaListaBase1";
 import { useCadastroListaChromeState } from "@/hooks/useCadastroListaChromeState";
 import { useFecharNaTrocaDeEmpresa } from "@/hooks/useFecharNaTrocaDeEmpresa";
 import { useOrdemDaLista } from "@/hooks/useOrdemDaLista";
+import { useCarregarOResto } from "@/hooks/useCarregarOResto";
+import { useSugestoesDaBusca } from "@/hooks/useSugestoesDaBusca";
 import { useCadastroListaPagination } from "@/hooks/useCadastroListaPagination";
 import { useCadastroCardsPrefs } from "@/hooks/useCadastroCardsPrefs";
 import { useCadastroInfiniteList } from "@/hooks/useCadastroInfiniteList";
@@ -65,6 +67,8 @@ const avisarJanelaCheia = () =>
  * @property {import("@/components/cadastro/base1/ordemDaListaBase1").DefinirOrdemDaLista} [definirOrdemDaLista] a grade informa as linhas que mostra, na ordem da tela
  * @property {(item: object) => boolean} matchesSearch
  * @property {Array<{ id: string, label: string, secondary?: string }>} searchSuggestions
+ * @property {(fazer: () => void) => void} [comTodas] (D-PROD-874) faz depois de trazer o que falta da lista
+ * @property {number} [recordTotal] (D-PROD-874) quantos registros ‹ › percorre, contando os que ainda não vieram
  * @property {(item: object|null) => void} [setEditingItem]
  * @property {(v: boolean) => void} [setIsEditing]
  */
@@ -109,7 +113,13 @@ const avisarJanelaCheia = () =>
  *   onRequestDeleteMutation: (ids: string[]) => void,
  *   offlineEntity?: string|null,
  *   offlineEmpresaId?: string|null,
+ *   conjuntoInteiro?: { sugerir: (q: string, quantas: number) => Promise<T[]>, compararDados?: (a: T, b: T) => number },
  * }} config
+ *   `conjuntoInteiro` (opt-in, D-PROD-874): a tela que recebia a lista inteira e passou a receber em páginas. Tudo continua
+ *   valendo para o conjunto: exportar, imprimir, marcar todos, ordenar e filtrar pela coluna trazem o que falta; ‹ › conta
+ *   todos; as sugestões vêm do servidor (`sugerir`); a lista carrega mais ao rolar também no computador e não tem teto de
+ *   linhas. A primeira página traz `total_sem_busca`, para o rodapé dizer "5 de 12". `compararDados`: a ordem do arquivo
+ *   exportado e das sugestões, que é a dos dados, não a da tela.
  */
 export function useCadastroBase1Controller(config) {
   const [showForm, setShowForm] = useState(false);
@@ -148,6 +158,7 @@ export function useCadastroBase1Controller(config) {
     return (/** @type {T} */ item) => config.getSearchHaystack(item).toLowerCase().includes(termo);
   }, [qBusca, config.getSearchHaystack]);
 
+  const conjunto = config.conjuntoInteiro ?? null;
   const lista = useCadastroInfiniteList({
     queryKey: [...config.queryKey, qBusca],
     enabled: config.listEnabled !== false,
@@ -156,7 +167,9 @@ export function useCadastroBase1Controller(config) {
     offlineEntity: config.offlineEntity ?? null,
     offlineEmpresaId: config.offlineEmpresaId ?? null,
     offlineFilterItem,
+    ...(conjunto ? { maxJanela: Infinity } : {}),
   });
+  const { comTodas, comLinhas } = useCarregarOResto({ lista });
 
   const visibleRows = useMemo(() => {
     if (!searchPickId) return lista.items;
@@ -218,23 +231,30 @@ export function useCadastroBase1Controller(config) {
   });
 
   // Filtro e ordem valem para a lista inteira, não só para a página carregada: com um deles ligado, traz o resto.
-  const { hasMore: faltaCarregar, isFetching: lendo, isError: leituraFalhou, loadMore } = lista;
+  const { hasMore: faltaCarregar, isFetching: lendo, isError: leituraFalhou } = lista;
+  const trazerMais = conjunto ? lista.carregarTodas : lista.loadMore;
+  // A sugestão escolhida pode estar numa página que ainda não veio.
+  const faltaAEscolhida = Boolean(conjunto && searchPickId) && visibleRows.length === 0;
   useEffect(() => {
-    if (gradeMexida && faltaCarregar && !lendo && !leituraFalhou) loadMore();
-  }, [gradeMexida, faltaCarregar, lendo, leituraFalhou, loadMore]);
+    if ((gradeMexida || faltaAEscolhida) && faltaCarregar && !lendo && !leituraFalhou) trazerMais();
+  }, [gradeMexida, faltaAEscolhida, faltaCarregar, lendo, leituraFalhou, trazerMais]);
   const passouDoLimite = gradeMexida && lista.serverHasMore && lista.janelaCheia;
   useEffect(() => {
     if (passouDoLimite) avisarJanelaCheia();
   }, [passouDoLimite]);
 
-  const searchSuggestions = useMemo(() => {
-    const q = chrome.searchInput.trim().toLowerCase();
-    if (!q) return [];
-    return lista.items
-      .filter((row) => config.getSearchHaystack(row).toLowerCase().includes(q))
-      .slice(0, 8)
-      .map((row) => config.mapSearchSuggestion(row));
-  }, [lista.items, chrome.searchInput, config]);
+  const casaNaSugestao = useCallback((/** @type {T} */ row, /** @type {string} */ q) => config.getSearchHaystack(row).toLowerCase().includes(q), [config.getSearchHaystack]);
+  const sugeridas = useSugestoesDaBusca({
+    ativo: Boolean(conjunto) && config.listEnabled !== false,
+    texto: chrome.searchInput,
+    linhas: lista.items,
+    completa: !qBusca && !lista.hasMore,
+    queryKey: config.queryKey,
+    buscar: conjunto?.sugerir,
+    casa: casaNaSugestao,
+    comparar: conjunto?.compararDados,
+  });
+  const searchSuggestions = useMemo(() => sugeridas.map((row) => config.mapSearchSuggestion(row)), [sugeridas, config]);
 
   // D-PROD-701: sem sugestão escolhida a função é sempre a mesma. `config` nasce a cada desenho da tela, e uma função
   // nova a cada vez fazia a grade filtrar e ordenar tudo de novo.
@@ -272,14 +292,14 @@ export function useCadastroBase1Controller(config) {
       chrome.applySearch(item.label || chrome.searchInput);
       chrome.onSelectionChange([id]);
       if (showForm && !isEditing) {
-        const row = config.findRowById(visibleRows, id);
+        const row = config.findRowById(visibleRows, id) ?? (conjunto ? config.findRowById(sugeridas, id) : undefined);
         if (row) {
           setEditingItem(row);
           setIsEditing(false);
         }
       }
     },
-    [chrome, showForm, isEditing, visibleRows, config],
+    [chrome, showForm, isEditing, visibleRows, config, conjunto, sugeridas],
   );
 
   const handleClearFilters = useCallback(() => {
@@ -353,21 +373,29 @@ export function useCadastroBase1Controller(config) {
     chrome.setViewMode("record");
   }, [visibleRows, chrome.selectedIds, editingItem, showForm, chrome, config]);
 
+  const exportarAsLinhas = () => {
+    // Sem filtro na grade o arquivo sai na ordem dos dados; em páginas, os dados chegam na ordem da tela.
+    const linhas = conjunto?.compararDados ? [...visibleRows].sort(conjunto.compararDados) : visibleRows;
+    exportCadastroCsv(config.exportFileName, config.exportColumns, paraExportar(linhas), config.getExportFieldValue);
+  };
+  const exportarRef = useRef(exportarAsLinhas);
+  exportarRef.current = exportarAsLinhas;
   const exportCsv = useCallback(() => {
+    if (conjunto) {
+      comTodas(() => exportarRef.current());
+      return;
+    }
     if (lista.serverHasMore || lista.janelaCheia) {
       notifyWarning(
         t("common.atencao", "Atenção"),
         t("common.exportaSoAJanelaCarregadaRefineA", "Exporta só a janela carregada. Refine a busca para reduzir o conjunto antes de exportar tudo."),
       );
     }
-    exportCadastroCsv(
-      config.exportFileName,
-      config.exportColumns,
-      paraExportar(visibleRows),
-      config.getExportFieldValue,
-    );
-  }, [lista.serverHasMore, lista.janelaCheia, config, visibleRows, paraExportar]);
+    exportarRef.current();
+  }, [lista.serverHasMore, lista.janelaCheia, conjunto, comTodas]);
 
+  /** Com o conjunto inteiro, o "de 12" do rodapé é o que os filtros deixam, antes da busca. */
+  const totalDosFiltros = conjunto ? Number(/** @type {any} */ (lista.primeiraPagina)?.total_sem_busca ?? 0) : 0;
   const chromeFooter = {
     pageSize,
     onPageSizeChange: setPageSize,
@@ -382,7 +410,8 @@ export function useCadastroBase1Controller(config) {
     },
     listados: visibleRows.length,
     filtrados: filtradasNaGrade ?? (searchPickId ? visibleRows.length : lista.total),
-    totais: lista.total,
+    totais: totalDosFiltros || lista.total,
+    carregarAoRolarNoComputador: Boolean(conjunto),
   };
 
   const handleRequestDelete = useCallback((id) => {
@@ -419,12 +448,20 @@ export function useCadastroBase1Controller(config) {
       )
     : 0;
 
+  // Em páginas, ‹ › anda pelo conjunto inteiro: o registro que ainda não veio é buscado ao chegar nele.
+  const recordTotal = conjunto && lista.hasMore && filtradasNaGrade === null && !searchPickId ? Math.max(lista.total, recordNavRows.length) : recordNavRows.length;
+  const irPara = (/** @type {number} */ index) => {
+    const row = recordNavRows[index];
+    if (row) handleEdit(row);
+  };
+  const irParaRef = useRef(irPara);
+  irParaRef.current = irPara;
   const goRecord = useCallback(
     (index) => {
-      const row = recordNavRows[index];
-      if (row) handleEdit(row);
+      if (conjunto && index >= recordNavRows.length) comLinhas(index + 1, () => irParaRef.current(index));
+      else irParaRef.current(index);
     },
-    [recordNavRows, handleEdit],
+    [recordNavRows, conjunto, comLinhas],
   );
 
   /** Helpers expostos para callbacks de mutação no adapter */
@@ -458,6 +495,7 @@ export function useCadastroBase1Controller(config) {
     chrome,
     cardsPrefs,
     lista,
+    ...(conjunto ? { comTodas, recordTotal, allItems: lista.items } : {}),
     visibleRows,
     isLoading: lista.isLoading,
     listaErro: lista.isError,

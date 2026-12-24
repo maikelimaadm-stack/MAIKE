@@ -109,6 +109,7 @@ const SIMBOLO_DA_SELECAO = Object.freeze({ editar: sfDaAcao("editar"), duplicar:
  * @param {boolean} [props.hasMore]
  * @param {boolean} [props.loadingMore]
  * @param {() => void} [props.onLoadMore]
+ * @param {boolean} [props.carregarAoRolarNoComputador] (D-PROD-874) também no computador a lista carrega mais perto do fim
  * @param {string} [props.attachDisabledReason]
  * @param {() => void} [props.onAttach]
  * @param {boolean} [props.recordMode] modo registro (sem faixa de filtros / grade — corpo embutido)
@@ -179,6 +180,7 @@ export default function CadastroListaChrome({
   hasMore = false,
   loadingMore = false,
   onLoadMore,
+  carregarAoRolarNoComputador = false,
   attachDisabledReason = "Anexos disponíveis quando o cadastro tiver auditoria nativa.",
   onAttach,
   recordMode = false,
@@ -240,7 +242,7 @@ export default function CadastroListaChrome({
   // Celular: sem "Carregar mais" — carrega 200 por vez ao chegar perto do fim. O tamanho de 200 vem do hook de
   // paginação (`pageSize` já é o efetivo); o chrome não grava a preferência no celular.
   const carregarAoRolar = (event) => {
-    if (!celular || !hasMore || loadingMore || !onLoadMore) return;
+    if (!(celular || (carregarAoRolarNoComputador && !recordMode)) || !hasMore || loadingMore || !onLoadMore) return;
     const el = /** @type {HTMLElement} */ (event.target);
     if (el.scrollHeight - el.scrollTop - el.clientHeight < 160) onLoadMore();
   };

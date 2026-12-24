@@ -31,6 +31,7 @@ import { ApiError, API_ERROR_CODES } from './ApiError.js';
 import { getNativeToken, tokenLembrado } from '@/lib/auth/nativeTokenStorage';
 import { getOfflineTenant } from '@/lib/offline/offlineTenant';
 import { guardarResposta, lerResposta, lerRespostaDaMesmaLista } from '@/lib/offline/respostasOffline';
+import { listaEmPaginasDe, montarDasPaginas } from '@/lib/offline/listaEmPaginas';
 import { FORMATO_INCREMENTAL, incrementalDe, lerIncremental } from '@/lib/offline/sincronizacaoIncremental';
 import { registrarCopiaServida } from '@/lib/offline/copiasDoAparelho';
 import { registrarHoraDaResposta } from '@/lib/offline/horaDasRespostas';
@@ -612,6 +613,16 @@ const daCopia = (guardada, tenant, caminho) => {
 };
 
 /**
+ * D-PROD-874: a cópia guardada de uma leitura, sem ir à rede, ou `undefined`.
+ * @param {string} caminho @returns {Promise<unknown>}
+ */
+export const copiaDoAparelho = async (caminho) => {
+  const tenant = getOfflineTenant();
+  const guardada = tenant ? await lerResposta(tenant, caminho) : undefined;
+  return tenant && guardada ? daCopia(guardada, tenant, caminho) : undefined;
+};
+
+/**
  * Requisição ao backend nativo (contrato acima).
  *
  * D-PROD-294 — leitura autenticada (`GET`) funciona sem internet: a resposta
@@ -621,14 +632,15 @@ const daCopia = (guardada, tenant, caminho) => {
  * como sempre (indisponibilidade).
  *
  * @param {string} caminho
- * @param {{method?: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE', body?: object|null, autenticado?: boolean, tokenDeEtapa?: string, timeoutMs?: number, signal?: AbortSignal, somenteRede?: boolean, arquivo?: boolean}} opcoes
+ * @param {{method?: 'GET'|'POST'|'PUT'|'PATCH'|'DELETE', body?: object|null, autenticado?: boolean, tokenDeEtapa?: string, timeoutMs?: number, signal?: AbortSignal, somenteRede?: boolean, semCopia?: boolean, arquivo?: boolean}} opcoes
  * @param {{operation: string, resource: string, details?: object}} contexto
  * @returns {Promise<unknown>}
  */
 export const nativeRequest = async (caminho, opcoes, contexto) => {
   // `/auth/*` nunca: a sessão é decidida pelo servidor (ou pela regra própria
   // de abertura sem internet, em `nativeSessionApi`), nunca por resposta velha.
-  const leitura = (opcoes.method ?? 'GET') === 'GET' && opcoes.autenticado === true && !caminho.startsWith('/auth/');
+  // `semCopia` (D-PROD-874): a página de uma lista que já está inteira no aparelho; quem pede usa `copiaDoAparelho`.
+  const leitura = (opcoes.method ?? 'GET') === 'GET' && opcoes.autenticado === true && opcoes.semCopia !== true && !caminho.startsWith('/auth/');
   const tenant = leitura ? getOfflineTenant() : null;
   if (!tenant) return requisitarNaRede(caminho, opcoes, contexto);
 
@@ -649,27 +661,39 @@ export const nativeRequest = async (caminho, opcoes, contexto) => {
     : opcoes;
   try {
     // D-PROD-309: listas grandes — só o que mudou desde a última vez (ver `sincronizacaoIncremental`).
-    if (incrementalDe(caminho)) {
+    // D-PROD-874: ou montada página por página, quando o servidor a entrega assim (ver `listaEmPaginas`).
+    const emPaginas = incrementalDe(caminho) ? null : listaEmPaginasDe(caminho);
+    if (emPaginas || incrementalDe(caminho)) {
       const contaTrocou = () => getOfflineTenant() !== tenant;
       // O trabalho é compartilhado entre telas: sem o `signal` de quem pediu primeiro (se ele
       // desistir, as outras continuam) e com o timeout normal por página.
       const { signal: _sinalDeQuemPediu, ...opcoesCompartilhadas } = opcoes;
       const sincronia = naVezDaLista(`${tenant}\u0000${caminho}`, async (marcarIdaARede) => {
         // Lida AQUI (não antes): a sincronização anterior pode ter acabado de gravar a marca.
-        const comMarca = await lerResposta(tenant, caminho);
+        // Em páginas não há marca a ler; o `await` fica: `naVezDaLista` conta com o trabalho começar depois dele.
+        const comMarca = await (emPaginas ? undefined : lerResposta(tenant, caminho));
         // D-PROD-318: a hora da 1ª página (esta sincronização pode ter esperado a anterior na fila).
         /** @type {number|null} */
         let saiuEm = null;
+        const pedir = (/** @type {string} */ c) => {
+          // Saiu da conta (ou entrou outra) no meio das páginas: para; nada é misturado.
+          if (contaTrocou()) throw new Error('incremental: a conta trocou durante a sincronização');
+          marcarIdaARede();
+          saiuEm ??= Date.now();
+          return requisitarNaRede(c, opcoesCompartilhadas, contexto);
+        };
+        if (emPaginas) {
+          const linhas = await montarDasPaginas({ caminho, definicao: emPaginas, pedir });
+          if (contaTrocou()) throw new Error('incremental: a conta trocou durante a sincronização');
+          const pedidoEm = saiuEm ?? Date.now();
+          await guardarResposta(tenant, caminho, linhas, { pedido_em: pedidoEm }).catch(() => {});
+          registrarHoraDaResposta(tenant, caminho, pedidoEm);
+          return linhas;
+        }
         const { corpo, marca, conferido_em: conferidoEm } = await lerIncremental({
           caminho,
           guardada: comMarca,
-          pedir: (c) => {
-            // Saiu da conta (ou entrou outra) no meio das páginas: para; nada é misturado.
-            if (contaTrocou()) throw new Error('incremental: a conta trocou durante a sincronização');
-            marcarIdaARede();
-            saiuEm ??= Date.now();
-            return requisitarNaRede(c, opcoesCompartilhadas, contexto);
-          },
+          pedir,
           // D-PROD-557: confere os ids guardados e tira os que o servidor não tem mais.
           conferir: (c, ids) => {
             if (contaTrocou()) throw new Error('incremental: a conta trocou durante a sincronização');

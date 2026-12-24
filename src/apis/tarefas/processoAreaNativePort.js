@@ -5,8 +5,11 @@
  * nas escritas o servidor tira a fazenda da área, nunca do corpo.
  */
 
-import { nativeRequest } from '../_core/nativeHttpClient.js';
+import { copiaDoAparelho, nativeRequest } from '../_core/nativeHttpClient.js';
 import { registrarLeiturasOffline } from '@/lib/offline/leiturasOffline';
+import { registrarListaEmPaginas } from '@/lib/offline/listaEmPaginas';
+import { renovarCopiaPorTras } from '@/lib/offline/renovarCopia';
+import { API_ERROR_CODES } from '../_core/ApiError.js';
 import { registrarTipoDeEnvio } from '@/lib/offline/sincronizacao/motorDeSincronizacao';
 import { gravarOuGuardar } from '@/lib/offline/sincronizacao/registrosDoAparelho';
 import { TIPO_ATIVIDADE } from '@/lib/offline/sincronizacao/tiposDeEnvio';
@@ -344,14 +347,84 @@ registrarLeiturasOffline([
   ...['maquinas', 'implementos', 'funcionarios', 'centros-custo'].map((lista) => `${CAMINHO}/opcoes/${lista}?empresa_id={empresa}&limit=100`),
 ]);
 
+/** @param {string} empresaId */
+const daFazenda = (empresaId) => `${CAMINHO}?${new URLSearchParams({ empresa_id: String(empresaId) }).toString()}`;
+
+/** @param {Record<string, unknown>} filtros vazio não vai */
+const caminhoDaPagina = (filtros) => {
+  const busca = new URLSearchParams();
+  for (const [chave, valor] of Object.entries(filtros)) if (temTexto(valor)) busca.set(chave, String(valor));
+  return `${CAMINHO}/pagina?${busca.toString()}`;
+};
+
+// D-PROD-874: quem precisa de todos (mapa, Atividades, pasto, custo por pasto) recebe a lista inteira, montada das
+// páginas e guardada no aparelho no mesmo caminho de sempre.
+const LINHAS_POR_PAGINA_DA_LISTA_INTEIRA = 500;
+registrarListaEmPaginas(/^\/processos-area\?empresa_id=[^&]+$/, {
+  pagina: (caminho, cursor) =>
+    caminhoDaPagina({ empresa_id: new URLSearchParams(caminho.split('?')[1]).get('empresa_id'), ordem: 'lista', limit: LINHAS_POR_PAGINA_DA_LISTA_INTEIRA, cursor }),
+});
+
+/** Com a lista inteira no aparelho, a tela não espera a rede mais do que as outras leituras (D-PROD-294). */
+const ESPERA_COM_COPIA_MS = 6000;
+const semInternetAgora = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+
+/**
+ * D-PROD-874 — uma página dos planejamentos da fazenda, com os filtros, a busca e a ordem feitos no servidor para o
+ * conjunto inteiro. Sem internet (ou sem resposta a tempo), a mesma página sai da lista que está no aparelho. Servidor
+ * ainda sem a rota: a lista inteira, como antes. Quem corta a página da lista (`daLista`) vem da tela, que já o tem
+ * carregado: assim ele fica fora do que se baixa ao abrir o app.
+ * @param {{ empresaId: string, daLista: typeof import('@/domain/atividades/paginaDaCopiaDeProcessos').paginaDaCopiaDeProcessos } & import('@/domain/atividades/paginaDaCopiaDeProcessos').PedidoDePagina} pedido
+ */
+const paginar = async ({ empresaId, daLista, ...pedido }) => {
+  const contexto = ctx('listPaginaProcessosArea');
+  const daCopia = async () => {
+    const copia = await copiaDoAparelho(daFazenda(empresaId));
+    return Array.isArray(copia) ? daLista(copia, pedido) : null;
+  };
+  if (semInternetAgora()) {
+    const pagina = await daCopia();
+    if (pagina) return pagina;
+  }
+  const daRede = nativeRequest(caminhoDaPagina({ empresa_id: empresaId, ...pedido }), { autenticado: true, semCopia: true }, contexto);
+  /** @type {ReturnType<typeof setTimeout>|undefined} */
+  let relogio;
+  const demorou = new Promise((resolve) => {
+    relogio = setTimeout(() => resolve(null), ESPERA_COM_COPIA_MS);
+  });
+  try {
+    const resposta = /** @type {any} */ (await Promise.race([daRede, demorou.then(daCopia).then((pagina) => pagina ?? daRede)]));
+    if (!Array.isArray(resposta?.items)) throw new Error('planejamentos: página fora do contrato');
+    if (!pedido.cursor) renovarCopia(empresaId);
+    return resposta;
+  } catch (erro) {
+    const codigo = /** @type {any} */ (erro)?.code;
+    if (codigo === API_ERROR_CODES.PROVIDER_UNAVAILABLE) {
+      const pagina = await daCopia();
+      if (pagina) return pagina;
+      throw erro;
+    }
+    // O servidor de antes, sem a rota: a lista inteira. A recusa de verdade (sem acesso, sessão) se repete nela.
+    const todos = await nativeRequest(daFazenda(empresaId), { autenticado: true }, contexto);
+    return daLista(/** @type {any[]} */ (todos), pedido);
+  } finally {
+    clearTimeout(relogio);
+    daRede.catch(() => undefined);
+  }
+};
+
+/** A lista inteira do aparelho, que serve sem internet, é renovada por trás. @param {string} empresaId @param {{ gravou?: boolean }} [opcoes] */
+const renovarCopia = (empresaId, opcoes) => {
+  const caminho = daFazenda(empresaId);
+  renovarCopiaPorTras(caminho, () => nativeRequest(caminho, { autenticado: true }, ctx('renovarCopiaProcessosArea')), opcoes);
+};
+
 export const processoAreaPort = Object.freeze({
   /** @param {string} empresaId */
-  list: (empresaId) =>
-    nativeRequest(
-      `${CAMINHO}?${new URLSearchParams({ empresa_id: String(empresaId) }).toString()}`,
-      { autenticado: true },
-      ctx('listProcessosArea')
-    ),
+  list: (empresaId) => nativeRequest(daFazenda(empresaId), { autenticado: true }, ctx('listProcessosArea')),
+
+  paginar,
+  renovarCopia,
 
   /** @param {Record<string, any>} dados */
   create: (dados) =>

@@ -368,6 +368,7 @@
   "naoFoiPossivelCarregarAsEstacoesVerifique": "No se pudieron cargar las estaciones. Verifique su conexión e intente de nuevo.",
   "naoFoiPossivelCarregarAsOpcoesDe": "No se pudieron cargar las opciones de {{campos}}. Verifica tu conexión e inténtalo de nuevo.",
   "naoFoiPossivelCarregarAsUnidadesVerifique": "No se pudieron cargar las unidades. Verifique su conexión e intente de nuevo.",
+  "naoFoiPossivelCarregarOsRegistros": "No se pudieron cargar los registros. Verifique su conexión e intente de nuevo.",
   "naoFoiPossivelConcluirAExclusao": "No se pudo completar la eliminación.",
   "naoFoiPossivelConcluirAOperacao": "No se pudo completar la operación.",
   "naoFoiPossivelConfirmarAGravacaoConexao": "No se pudo confirmar el guardado (conexión o servidor). Intente de nuevo: repetir no duplica nada.",

@@ -15,7 +15,8 @@ import { opcoesProdutos, opcoesLocais } from '../estoqueEntradas/entradaEstoqueS
 import { LIMITE_OPCOES_MAXIMO, LIMITE_OPCOES_PADRAO } from '../patrimonio/patrimonioComum.js';
 import { LOTES_ESCOLHIDOS } from '../estoqueFisico/loteEscolhaSchema.js';
 import { leituraDaMaquina, opcoesCentrosCusto, opcoesFuncionarios, opcoesImplementos, opcoesMaquinas } from './apontamentoRecursos.js';
-import { listar, criar, atualizar, cancelar, excluir, trocarProdutosPrevistos, PRODUTOS_PREVISTOS_POR_ETAPA_MAX } from './processoAreaService.js';
+import { listar, listarPagina, criar, atualizar, cancelar, excluir, trocarProdutosPrevistos, LIMITE_DA_PAGINA_MAXIMO, PRODUTOS_PREVISTOS_POR_ETAPA_MAX } from './processoAreaService.js';
+import { FILTRO_SO_ATRASADOS, FILTRO_TODOS, ORDEM_DA_GRADE, ORDEM_DA_LISTA, SITUACAO_TODAS } from './paginaDeProcessos.js';
 import { lancar, editarApontamento, excluirApontamento, reabrirEtapa, pularEtapa, desfazerPulo } from './apontamentoAtividadeService.js';
 import { registrarMaquinasServicoRoutes } from './maquinasServicoRoutes.js';
 import { registrarDiarioMaquinaRoutes } from './diarioMaquinaRoutes.js';
@@ -41,6 +42,26 @@ const LISTAR_SCHEMA = {
     type: 'object',
     additionalProperties: false,
     properties: { empresa_id: { type: 'string', minLength: 1, maxLength: 64 } },
+  },
+};
+
+/** D-PROD-874: a mesma lista em páginas; os filtros valem para a fazenda inteira. */
+const PAGINA_SCHEMA = {
+  querystring: {
+    type: 'object',
+    required: ['empresa_id'],
+    additionalProperties: false,
+    properties: {
+      empresa_id: ID_TEXTO,
+      situacao: { type: 'string', enum: ['ABERTO', 'CONCLUIDO', 'CANCELADO', SITUACAO_TODAS] },
+      modelo: ID_TEXTO,
+      setor: ID_TEXTO,
+      atraso: { type: 'string', enum: [FILTRO_TODOS, FILTRO_SO_ATRASADOS] },
+      q: { type: 'string', maxLength: 200 },
+      ordem: { type: 'string', enum: [ORDEM_DA_GRADE, ORDEM_DA_LISTA] },
+      limit: { type: 'integer', minimum: 1, maximum: LIMITE_DA_PAGINA_MAXIMO },
+      cursor: { type: 'string', minLength: 1, maxLength: 2000 },
+    },
   },
 };
 
@@ -518,6 +539,11 @@ export const registrarProcessoAreaRoutes = async (app) => {
   app.get('/processos-area', { onRequest: [app.autenticar], schema: LISTAR_SCHEMA }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     return listar(request.contexto, comoObjeto(request.query));
+  });
+  // D-PROD-874: a mesma leitura, em páginas (`GET /processos-area` fica igual, para os apps já instalados).
+  app.get('/processos-area/pagina', { onRequest: [app.autenticar], schema: PAGINA_SCHEMA }, async (request) => {
+    exigirAuthContext(request.contexto.auth);
+    return listarPagina(request.contexto, comoObjeto(request.query));
   });
 
   app.post('/processos-area', { onRequest: [app.autenticar], preValidation: [recusarDoseNumero], preHandler: [guarda.criar], schema: CRIAR_SCHEMA }, async (request, reply) => {

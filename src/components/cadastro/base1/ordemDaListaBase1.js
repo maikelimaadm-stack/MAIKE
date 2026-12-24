@@ -22,6 +22,12 @@ export const OrdemDaListaContext = React.createContext(/** @type {DefinirOrdemDa
 export const MemoriaDaGradeContext = React.createContext(/** @type {React.MutableRefObject<Record<string, any>> | null} */ (null));
 
 /**
+ * D-PROD-874: a lista em páginas que vale pelo conjunto inteiro. "Selecionar todos" da grade traz antes o que falta.
+ * @type {React.Context<((fazer: () => void) => void) | null>}
+ */
+export const ConjuntoInteiroContext = React.createContext(/** @type {((fazer: () => void) => void) | null} */ (null));
+
+/**
  * Linhas na ordem que a grade mostra. Usa as linhas frescas (a lista pode ter sido recarregada).
  * Sem filtro na grade, o que não estava nela vai para o fim. Com filtro (`filtrada`), só entra o que ela mostra e, no
  * fim, o registro aberto que o filtro não pega (acabou de ser criado, por exemplo). Sem ordem conhecida, devolve

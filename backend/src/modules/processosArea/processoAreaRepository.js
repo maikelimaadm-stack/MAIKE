@@ -142,16 +142,86 @@ const comOperadores = async (db, clienteId, processos) => {
   return processos;
 };
 
+/** A ordem da lista inteira, de sempre. */
+const ORDEM_DA_LISTA = Object.freeze([{ data_inicio: /** @type {const} */ ('desc') }, { area_nome: /** @type {const} */ ('asc') }, { id: /** @type {const} */ ('asc') }]);
+
+/**
+ * D-PROD-874: quantos planejamentos completos por vez. A leitura aninhada vira, no banco, uma condição por lançamento
+ * ("(cliente, id) OU (cliente, id)…"): com 3 mil lançamentos numa consulta só, o PostgreSQL gastava segundos só para
+ * montar o plano, e com 80 mil desistia ("stack depth limit exceeded"). Em blocos, o custo é o da quantidade lida.
+ */
+export const PROCESSOS_POR_BLOCO = 40;
+
+/**
+ * Os planejamentos completos, na ordem dos ids. O que foi excluído no meio do caminho não vem.
+ * @param {string} clienteId @param {string[]} ids
+ */
+export const lerProcessosArea = async (clienteId, ids) => {
+  const prisma = getPrismaClient();
+  /** @type {any[]} */
+  const lidos = [];
+  for (let i = 0; i < ids.length; i += PROCESSOS_POR_BLOCO) {
+    const bloco = ids.slice(i, i + PROCESSOS_POR_BLOCO);
+    const registros = await prisma.processoArea.findMany({ where: { cliente_id: clienteId, id: { in: bloco } }, select: SELECAO });
+    await comOperadores(prisma, clienteId, registros);
+    const porId = new Map(registros.map((r) => [r.id, r]));
+    for (const id of bloco) {
+      const registro = porId.get(id);
+      if (registro) lidos.push(comSituacaoDaEtapa(registro));
+    }
+  }
+  return lidos;
+};
+
 /** @param {string} clienteId @param {{empresa_id?: string}} [filtros] */
 export const listarProcessosArea = async (clienteId, filtros = {}) => {
-  const prisma = getPrismaClient();
-  const registros = await prisma.processoArea.findMany({
+  const ids = await getPrismaClient().processoArea.findMany({
     where: { cliente_id: clienteId, ...(filtros.empresa_id ? { empresa_id: filtros.empresa_id } : {}) },
-    orderBy: [{ data_inicio: 'desc' }, { area_nome: 'asc' }, { id: 'asc' }],
-    select: SELECAO,
+    orderBy: [...ORDEM_DA_LISTA],
+    select: { id: true },
   });
-  await comOperadores(prisma, clienteId, registros);
-  return registros.map(comSituacaoDaEtapa);
+  return lerProcessosArea(clienteId, ids.map((r) => r.id));
+};
+
+/**
+ * D-PROD-874: todos os planejamentos da fazenda, só com o que a busca, os filtros e a ordem usam (uma linha curta, sem
+ * etapas nem lançamentos), na ordem da lista. O setor é o da área agora, como na lista completa.
+ * @param {string} clienteId @param {string} empresaId
+ */
+export const listarLinhasDosProcessos = async (clienteId, empresaId) => {
+  const prisma = getPrismaClient();
+  const linhas = await prisma.processoArea.findMany({
+    where: { cliente_id: clienteId, empresa_id: empresaId },
+    orderBy: [...ORDEM_DA_LISTA],
+    select: { id: true, area_id: true, area_nome: true, modelo_processo_id: true, modelo_processo_nome: true, observacao: true, situacao: true, data_inicio: true },
+  });
+  const areas = await prisma.areaPastagem.findMany({
+    where: { cliente_id: clienteId, id: { in: [...new Set(linhas.map((l) => l.area_id))] } },
+    select: { id: true, setor_id: true, setor_nome: true },
+  });
+  const setorDa = new Map(areas.map((a) => [a.id, a]));
+  return linhas.map((l) => ({ ...l, setor_id: setorDa.get(l.area_id)?.setor_id ?? null, setor_nome: setorDa.get(l.area_id)?.setor_nome ?? null }));
+};
+
+/**
+ * As etapas destes planejamentos, só com o que o atraso usa, por planejamento.
+ * @param {string} clienteId @param {string[]} processoIds
+ */
+export const listarEtapasParaOAtraso = async (clienteId, processoIds) => {
+  /** @type {Map<string, Array<{ dias_apos_anterior: number, situacao: string, data_conclusao: Date|null }>>} */
+  const porProcesso = new Map();
+  if (!processoIds.length) return porProcesso;
+  const etapas = await getPrismaClient().processoAreaEtapa.findMany({
+    where: { cliente_id: clienteId, processo_area_id: { in: processoIds } },
+    orderBy: { ordem: 'asc' },
+    select: { processo_area_id: true, dias_apos_anterior: true, situacao: true, data_conclusao: true },
+  });
+  for (const { processo_area_id: id, ...etapa } of etapas) {
+    const lista = porProcesso.get(id) ?? [];
+    lista.push({ ...etapa, situacao: etapa.situacao ?? 'PENDENTE' });
+    porProcesso.set(id, lista);
+  }
+  return porProcesso;
 };
 
 /**
