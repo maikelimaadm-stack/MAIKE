@@ -5,6 +5,7 @@
  * A pessoa vê "Custo · Parte do total"; o documento guarda duas colunas, porque a parte sai da soma. A tela cuida disso, e da
  * coluna da unidade: litro não se soma com quilo, então o agrupamento por unidade entra e sai sozinho.
  */
+import { O_QUE_SEPARA } from '@/domain/makRelatorios/palavras';
 import { agregacoesDoTipo, ehNumerico } from '../../../compartilhado/plataforma/index.js';
 import { comData } from '@/domain/makStudio/documento';
 import { datasDoPeriodo, limitaData } from '../../../compartilhado/plataforma/leitura.js';
@@ -167,8 +168,6 @@ const camposDeSaldo = Object.freeze(['numero', 'peso_medio', 'medidor', 'medidor
 /** A conta com que um campo entra num relatório agrupado. @param {CampoVisto} c */
 const contaInicial = (c) => (campoSeSoma(c) ? 'soma' : ehNumerico(c.tipo) ? 'media' : 'contagem_distinta');
 
-/** Listas do sistema em que as linhas têm sinais contrários: o que se paga e o que se recebe, o que entra e o que sai. O campo que diz qual é. */
-export const O_QUE_SEPARA = Object.freeze(/** @type {Record<string, string>} */ ({ 'financeiro.titulos': 'direcao', 'financeiro.baixas': 'direcao', 'estoque.movimentos': 'tipo', 'rebanho.movimentos': 'tipo', 'rebanho.acontecimentos': 'tipo' }));
 /** O campo por onde separar antes de somar; nulo quando não precisa, ou quando o filtro já deixa um lado só. @param {any} doc @param {OQueExiste} existe @returns {string|null} */
 export const faltaSeparar = (doc, existe) => {
   const campo = Object.hasOwn(O_QUE_SEPARA, doc?.fonte ?? '') ? O_QUE_SEPARA[doc.fonte] : null;

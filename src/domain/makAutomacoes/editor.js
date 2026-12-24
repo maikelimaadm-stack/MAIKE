@@ -11,7 +11,7 @@ import { comData } from '@/domain/makStudio/documento';
 import { camposDoMotor, dataDoPeriodo, datasDoPeriodo, limitaData } from '../../../compartilhado/plataforma/leitura.js';
 import { agregacoesDoTipo, ehNumerico, validarCondicao } from '../../../compartilhado/plataforma/index.js';
 import { citados } from '../../../compartilhado/plataforma/relatorios/definicao.js';
-import { nomeDaConta } from '@/domain/makRelatorios/palavras';
+import { O_QUE_SEPARA, nomeDaConta } from '@/domain/makRelatorios/palavras';
 import { hojeNoFuso } from '@/lib/diaCivil';
 import { CONTAS_DO_GRUPO, LIMITES_AUTOMACAO, aplicarNaAutomacao, automacaoVazia, camposDaRegra, conferirAutomacao, marcasDoTexto } from '../../../compartilhado/plataforma/automacoes/index.js';
 import { condicaoEmPalavras } from '../../../compartilhado/plataforma/palavras.js';
@@ -124,12 +124,13 @@ export const juntarPor = (doc, existe, agrupar) => {
   const ficam = linhas.filter((l) => [...citados(l.regra)].every((c) => ha.has(c)));
   return [{ op: 'agrupar', ...(todos ?? { campos: null }) }, ...(ficam.length !== linhas.length ? [{ op: 'definir_condicao', condicao: escreverCondicoes({ modo, linhas: ficam }) }] : [])];
 };
-/** Um começo que já diz alguma coisa: quantos e a soma do primeiro número, por quem é. @param {any} doc @param {OQueExiste} existe @returns {any[]} */
+/** Um começo que já diz alguma coisa: quantos e a soma do primeiro número, por quem é. A pagar e a receber, ou entrada e saída, não se somam: o lado entra junto. @param {any} doc @param {OQueExiste} existe @returns {any[]} */
 export const comecarAJuntar = (doc, existe) => {
   const quem = camposParaJuntar(doc, existe).find((c) => ['texto', 'opcao'].includes(c.tipo));
-  const numero = camposDaConta(doc, existe, 'soma').find((c) => ehNumerico(c.tipo) && c.id !== 'numero' && !c.ligado);
+  const numero = camposDaConta(doc, existe, 'soma').find((c) => ehNumerico(c.tipo) && c.id !== 'numero' && !c.ligado && !c.leitura);
+  const separa = numero ? camposParaJuntar(doc, existe).find((c) => c.id === O_QUE_SEPARA[doc.olhar?.fonte ?? '']) : undefined;
   const quantos = contaNova(doc, existe, 'contagem');
-  return juntarPor(doc, existe, { campos: quem ? [quem.id] : [], contas: [quantos, ...(numero ? [contaNova(doc, existe, 'soma', numero.id, [quantos])] : [])] });
+  return juntarPor(doc, existe, { campos: [...new Set([quem?.id, separa?.id].filter(Boolean))], contas: [quantos, ...(numero ? [contaNova(doc, existe, 'soma', numero.id, [quantos])] : [])] });
 };
 /** A lista que só se lê somada: um registro dela sozinho não quer dizer nada. @param {any} doc @param {OQueExiste} existe */
 export const soSeLeSomada = (doc, existe) => { const f = doMapa(existe.fontes, doc?.olhar?.fonte); return Boolean(f) && !f.registro && !f.chave?.length; };

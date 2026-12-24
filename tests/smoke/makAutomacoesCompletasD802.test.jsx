@@ -77,6 +77,16 @@ describe('juntar e somar', () => {
     const meu = { ...novo, entao: [{ ...feito.entao[0], texto: 'Subiu' }] };
     expect(acompanharTexto(meu, com, feito)).toEqual([]);
   });
+  it('ao juntar, a pagar e a receber ficam separados, e horímetro não se soma (D-PROD-846)', () => {
+    for (const [fonte, lado] of [['financeiro.titulos', 'direcao'], ['estoque.movimentos', 'tipo']]) {
+      const d = olhando(fonte);
+      const [{ campos }] = comecarAJuntar(d, existe);
+      expect([fonte, campos.includes(lado)]).toEqual([fonte, true]);
+    }
+    const fonte = existe.fontes['patrimonio.abastecimentos'];
+    const comLeitura = { ...existe, fontes: { ...existe.fontes, 'patrimonio.abastecimentos': { ...fonte, campos: fonte.campos.map((c) => (c.id === 'quantidade' ? { ...c, leitura: true } : c)) } } };
+    expect(comecarAJuntar(olhando('patrimonio.abastecimentos'), comLeitura)[0].contas.map((c) => c.campo)).not.toContain('quantidade');
+  });
   it('a revisão que fica pronta leva o plano e a leitura, e trocar o tipo tira o plano (D-PROD-846)', () => {
     const pronta = PRONTAS.find((x) => x.id === 'revisao-vencida').alteracoes().at(-1).proposta;
     const nova = propostaNova(olhando('patrimonio.preventivas'), existe);
