@@ -97,13 +97,18 @@ export const conferirCorrespondencia = (pedida, { destino, colunas, contexto }) 
 };
 
 const DE_TOTAL = new Set(['total', 'totais', 'total geral', 'totais gerais', 'subtotal', 'sub total', 'soma', 'somatorio', 'somatoria', 'total general', 'grand total']);
-const DE_RODAPE = /^(?:emitid|gerad|impress[oa]|fonte\b|p[aá]g(?:ina|\.)|relat[oó]rio|observa[cç][aã]o:|obs\.?:|\*|total de (?:registros|linhas|itens))/i;
-/** "Total" na frente e só números no resto: a conta do fim da planilha, e não um cadastro. @param {LinhaLida['celulas']} celulas */
-const ehTotal = (celulas) => {
+const DE_RODAPE = /^(?:(?:emitid[oa]|gerad[oa]|impress[oa]|exportad[oa]) (?:em|por|pel[oa]|[aà]s)\b|fonte ?:|p[aá]g(?:ina|\.) ?\d|relat[oó]rio (?:de|do|da|gerado|emitido)\b|observa[cç][aã]o ?:|obs\.? ?:|\*|total de (?:registros|linhas|itens)\b)/i;
+const DE_NUMERO = new Set(['inteiro', 'decimal', 'dinheiro']);
+/**
+ * "Total" na frente e só números no resto: a conta do fim da planilha, e não um cadastro. Número em coluna que não se soma
+ * (telefone, documento, código) é de alguém que se chama Total. @param {LinhaLida['celulas']} celulas @param {ReadonlySet<number>} sem_soma
+ */
+const ehTotal = (celulas, sem_soma) => {
+  if (celulas.some((c, i) => !semValor(c) && sem_soma.has(i) && !(typeof c === 'string' && DE_TOTAL.has(chaveDoTexto(c))))) return false;
   const [primeira, ...resto] = celulas.filter((c) => !semValor(c));
   return typeof primeira === 'string' && primeira.length <= 40 && DE_TOTAL.has(chaveDoTexto(primeira)) && resto.length > 0 && resto.every((c) => (typeof c === 'string' ? pistaDoNumero(c) !== null : Boolean(c && ('n' in c || 'e' in c))));
 };
-/** Uma célula só, depois da última linha com dados. @param {LinhaLida['celulas']} celulas */
+/** Uma célula só, depois da última linha com dados. Numa planilha de uma coluna, toda linha é assim, e não se sabe. @param {LinhaLida['celulas']} celulas */
 const ehRodape = (celulas) => { const cheias = celulas.filter((c) => !semValor(c)); return cheias.length === 1 && typeof cheias[0] === 'string' && (DE_RODAPE.test(cheias[0]) || DE_TOTAL.has(chaveDoTexto(cortar(cheias[0], 40)))); };
 
 /**
@@ -121,6 +126,7 @@ export const conferirLinhas = ({ linhas, cabecalho, mapa, destino, contexto, exi
   const usados = destino.campos.filter((c) => colunaDe.has(c.id) || Object.hasOwn(mapa.padroes ?? {}, c.id));
   const titulos = linhas.find((l) => l.numero === cabecalho)?.celulas.map(chaveDoTexto).join('|');
   const ultimaCheia = linhas.reduce((n, l) => (l.celulas.filter((c) => !semValor(c)).length > 1 ? Math.max(n, l.numero) : n), cabecalho);
+  const semSoma = new Set(usados.flatMap((c) => { const m = colunaDe.get(c.id); return m && !DE_NUMERO.has(c.tipo) ? [m.coluna] : []; }));
   /** @type {Map<string, JaExiste[]>} */
   const noArquivo = new Map();
   /** @type {Map<string, { campo: string, valor: string, linhas: number }>} */
@@ -134,7 +140,7 @@ export const conferirLinhas = ({ linhas, cabecalho, mapa, destino, contexto, exi
     saida.push(r);
     if (l.celulas.map((c) => (typeof c === 'string' ? chaveDoTexto(c) : '')).join('|') === titulos) { r.situacao = 'PULADA'; r.motivos.push({ codigo: 'CABECALHO_REPETIDO', mensagem: 'é o cabeçalho de novo' }); continue; }
     if (mapa.colunas.every((m) => semValor(l.celulas[m.coluna]))) { r.situacao = 'PULADA'; r.motivos.push({ codigo: 'LINHA_VAZIA', mensagem: 'nenhuma das colunas escolhidas está preenchida' }); continue; }
-    if (ehTotal(l.celulas) || l.numero > ultimaCheia && ehRodape(l.celulas)) { r.situacao = 'PULADA'; r.motivos.push({ codigo: 'LINHA_DE_TOTAL', mensagem: 'parece o total ou o rodapé da planilha' }); continue; }
+    if (ehTotal(l.celulas, semSoma) || ultimaCheia > cabecalho && l.numero > ultimaCheia && ehRodape(l.celulas)) { r.situacao = 'PULADA'; r.motivos.push({ codigo: 'LINHA_DE_TOTAL', mensagem: 'parece o total ou o rodapé da planilha' }); continue; }
     /** @type {Record<string, any>} */
     const valores = {};
     /** @type {Set<string>} */

@@ -554,7 +554,11 @@ describe('a planilha como a pessoa a vê (D-PROD-845)', () => {
     const fora = converter(numero, l[0], null, {});
     assert.equal(fora.valor, '0.075');
     assert.match(fora.aviso, /é uma porcentagem, e entra como 0,075/);
-    assert.equal(converter(numero, '7,5%', null, {}).erro.codigo, 'NUMERO_INVALIDO');
+    // A mesma planilha guardada em CSV entra igual, com o mesmo aviso: a planilha das linhas com erro volta.
+    assert.deepEqual([converter(numero, '7.5%', null, {}).valor, converter(numero, '-7,5%', null, {}).valor], ['0.075', '-0.075']);
+    assert.match(converter(numero, textoDaCelula(l[0]), null, {}).aviso, /entra como 0,075/);
+    // A sobra de uma conta tem casas demais para o decimal, e não pode impedir de abrir a planilha.
+    assert.deepEqual(['0.00000000000000011102230246251565', '1', '-0.5', '0.1', '12.3456'].map((n) => textoDaCelula({ n, p: true })), ['0.000000000000011102230246251565%', '100%', '-50%', '10%', '1234.56%']);
   });
   test('horas corridas passam de 24; a hora com o dia junto é a hora; o calendário de 1904 também tem hora', () => {
     const [, l] = celulas(ler(montarXlsx([{ nome: 'A', linhas: [['a', 'b', 'c'], [{ v: '1.0625', s: 1 }, { v: '1.5', s: 3 }, { v: '46361.354166666664', s: 2 }]] }], HORAS), 'a.xlsx'));
@@ -594,6 +598,11 @@ describe('a planilha como a pessoa a vê (D-PROD-845)', () => {
     const r = conferir('Nome;Un;Mín\nSal;KG;10\nTotal;KG;5\nTOTAL GERAL;;15\nEmitido em 05/12/2026 por Ana;;', ['nome_produto', 'unidade_medida', 'estoque_minimo']);
     assert.deepEqual(r.linhas.map((l) => [l.numero, l.situacao, l.motivos[0]?.codigo ?? null]), [[2, 'PRONTA', null], [3, 'PRONTA', null], [4, 'PULADA', 'LINHA_DE_TOTAL'], [5, 'PULADA', 'LINHA_DE_TOTAL']]);
     assert.deepEqual(avisosDasLinhas(r.linhas, {}), ['as linhas 4, 5 parecem total ou rodapé da planilha e não entram']);
+    // Numa planilha de uma coluna, toda linha é uma célula só; e "Gerador" não é "gerado em".
+    assert.deepEqual(conferir('Nome\nTrator\nGerador\nImpressora\nFonte da Mata', ['nome_produto']).linhas.map((l) => l.motivos.some((m) => m.codigo === 'LINHA_DE_TOTAL')), [false, false, false, false]);
+    assert.ok(!conferir('Nome;Un\nSal;KG\nGerador;', ['nome_produto', 'unidade_medida']).linhas[1].motivos.some((m) => m.codigo === 'LINHA_DE_TOTAL'));
+    // O fornecedor que se chama Total tem telefone, e telefone não se soma.
+    assert.equal(conferir('Nome;Telefone\nAgro;65999990000\nTotal;11999990001', ['nome', 'telefone'], destino('parceiros')).linhas[1].motivos.some((m) => m.codigo === 'LINHA_DE_TOTAL'), false);
     // No meio da tabela, uma célula só ainda é uma linha da pessoa.
     assert.equal(conferir('Nome;Un\nFonte;\nSal;KG', ['nome_produto', 'unidade_medida']).linhas[0].situacao, 'ERRO');
   });
@@ -602,6 +611,8 @@ describe('a planilha como a pessoa a vê (D-PROD-845)', () => {
     const c = { listas: { v: listaDeNomes(['Lavar', 'Sal e ureia', 'Corte/dobra', 'Vacina, aftosa', 'Pintar'].map((n, i) => ({ valor: i, nomes: [n] }))) } };
     const v = (/** @type {string} */ t) => { const r = converter(o, t, null, c); return r.erro?.codigo ?? r.valor; };
     assert.deepEqual(['Sal e ureia', 'LAVAR E SAL E UREIA', 'Corte/dobra, Pintar', 'Vacina, aftosa; Lavar', 'Lavar/Pintar', 'Lavar, ', 'Lavar e Polir'].map(v), [[1], [0, 1], [2, 4], [3, 0], [0, 4], [0], 'NAO_CADASTRADO']);
+    const gente = { listas: { v: listaDeNomes(['Maria', 'José', 'Maria José'].map((n, i) => ({ valor: i, nomes: [n] }))) } };
+    assert.deepEqual(['Maria, José', 'Maria José', 'maria  jose, Maria'].map((t) => converter(o, t, null, gente).valor), [[0, 1], [2], [2, 0]]);
   });
   test('o que só se acha pelo número do registro entra com aviso; o nome igual ao número ganha', () => {
     const o = { id: 'v', nome: 'Talhão', tipo: 'opcao' };

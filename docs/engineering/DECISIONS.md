@@ -17997,11 +17997,11 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 
 - **O valor é o que a pessoa vê na célula.** 15% entra como 15, e não 0,15; hora acima de 24 entra como hora corrida; planilha no calendário de 1904 lê a data certa; célula mesclada vale para todas as linhas que ela cobre.
 - **"-", "n.a." e "#N/D" são vazio**, e não um texto. Ponto de milhar só vale com o número escrito como milhar: "0.500" continua sendo meio.
-- **Linha de total e de rodapé não vira cadastro:** fica de fora e aparece dita, com o número da linha.
+- **Linha de total e de rodapé não vira cadastro:** fica de fora e aparece dita, com o número da linha. Fornecedor chamado "Total", com telefone, e "Gerador" numa lista de uma coluna são cadastro.
 - **O que já existe é achado pelo número com aviso.** Quando o nome não bate e o número bate, a pessoa vê com quem a linha foi ligada antes de confirmar.
-- **O que mudou depois da conferência não é sobrescrito.** Entre conferir e confirmar, um registro alterado por outra pessoa faz a linha ser recusada, com o motivo.
+- **O que mudou depois da conferência não é sobrescrito.** Se alguém corrigiu, entre conferir e confirmar, um campo que a planilha também traz, a linha é recusada, com o motivo. Vale pela trilha de quem editou: uma entrada de estoque do produto, ou outro campo mudado na tela, não recusa nada.
 - **Estado por extenso** ("Mato Grosso") é aceito; ano com dois algarismos sempre avisa.
-- **Lista numa célula** aceita vírgula, ponto e vírgula, barra e "e".
+- **Lista numa célula** aceita vírgula, ponto e vírgula, barra e "e". Só junta os pedaços quando o cadastro está escrito assim: "Maria, José" são dois, mesmo havendo uma Maria José.
 - **A planilha dos erros** guarda "007" como texto; o modelo guardado não leva data de quando foi feito.
 - **Reversão:** reverter o commit. Nada gravado muda de forma.
 
@@ -18013,8 +18013,8 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 - **A revisão pronta fecha o ciclo.** O lançamento que a automação deixa pronto leva o plano e a leitura. Confirmado, o plano é reprogramado e a mesma revisão não volta amanhã. Trocar o tipo para corretiva tira o plano, porque só a preventiva cumpre um.
 - **"Sal" e "SAL" são um grupo só** também nas automações, como já era nos relatórios.
 - **Conta que usa uma coluna misturada fica vazia, com o motivo,** também quando a conta diz "se estiver vazio, use zero". A coluna não está vazia: ela junta real com dólar, ou litro com quilo.
-- **Período que se fecha é notícia nova.** Com "mês passado", "ano passado" ou "ontem", a mesma condição no período seguinte avisa de novo. Nos períodos que andam um dia por vez ("últimos 7 dias") continua avisando uma vez enquanto durar. Uma regra com período fechado que já avisou avisa mais uma vez no dia em que esta versão entra.
-- **Corrigir uma automação que falhou roda na hora,** em vez de esperar a hora de amanhã. A que já rodou hoje espera a vez dela.
+- **Período que se fecha é notícia nova.** Com "mês passado", "ano passado" ou "ontem", a mesma condição no período seguinte avisa de novo. Nos períodos que andam um dia por vez ("últimos 7 dias") continua avisando uma vez enquanto durar. Uma regra com período fechado que já avisou, ou já deixou um lançamento pronto, faz isso mais uma vez quando esta versão entra; o lançamento continua dependendo de alguém confirmar.
+- **Corrigir uma automação que falhou roda na hora,** em vez de esperar a hora de amanhã. A que já rodou hoje, a que mudou para uma hora que ainda vem e a que era por acontecimento esperam a vez delas.
 - **Desligar à mão apaga o erro antigo.** Antes, a tela mostrava falha numa automação desligada, e religar podia trazer fatos do tempo em que estava desligada.
 - **Muitos lançamentos de uma vez não derrubam a regra de acontecimento:** saem por partes. O limite de mil continua valendo para condição sobre os dados.
 - **Aviso só para quem saiu da conta** vai para quem publicou e para os administradores, em vez de para ninguém.

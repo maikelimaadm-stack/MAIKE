@@ -262,9 +262,13 @@ describe('o que a pessoa corrigiu depois da conferência não se perde (D-PROD-8
   test('no cadastro do sistema e no módulo criado, a linha é recusada com o motivo, e as outras entram', async () => {
     const [a, b] = [nome('ARADO'), nome('BOMBA')];
     const p = await produto({ nome_produto: a, observacoes: 'antes' });
-    await produto({ nome_produto: b });
+    const outro = await produto({ nome_produto: b, observacoes: 'antes' });
     const r = await conferir('produtos', ['Produto;Observações', `${a};da planilha`, `${b};da planilha`]);
-    await prisma().produto.update({ where: { id: p.id }, data: { observacoes: 'corrigido na tela' } });
+    const naTela = await chamar(A.admin, 'PATCH', `/produtos/${p.id}`, { empresa_id: A.empresa.id, observacoes: 'corrigido na tela' });
+    assert.equal(naTela.status, 200, JSON.stringify(naTela.corpo));
+    // Um lançamento de estoque, ou outro campo mudado na tela, não é correção do que a planilha traz.
+    await prisma().produto.update({ where: { id: outro.id }, data: { estoque_atual: '5' } });
+    assert.equal((await chamar(A.admin, 'PATCH', `/produtos/${outro.id}`, { empresa_id: A.empresa.id, estoque_minimo: '3' })).status, 200);
     const g = await gravar(r);
     assert.deepEqual([g.gravadas, g.recusadas], [1, 1], JSON.stringify(g));
     assert.match(g.importacao.relatorio.motivos[0].codigo, /CADASTRO_RECUSOU/);

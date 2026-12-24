@@ -6,7 +6,6 @@
  * uma célula mesclada, que vale em mais de uma linha) | `{ d }` data ("AAAA-MM-DD", com "THH:MM" se tiver hora)
  * | `{ b }` sim/não | `{ e }` célula que não dá para ler (o código está em `ERROS_DE_CELULA`).
  */
-import { CEM, escreverDecimal, lerDecimal, multiplicar } from '../decimal.js';
 
 /** @typedef {null|string|{ n: string, t?: string, s?: string, p?: boolean, m?: boolean }|{ d: string }|{ b: boolean }|{ e: string }} Celula */
 
@@ -34,8 +33,14 @@ const SEM_VALOR = /^(?:[-\u2010-\u2015\u2212]+|n\/[ad]|n\.[ad]\.)$/i;
 export const semValor = (c) => c === null || c === undefined || (typeof c === 'string' && c.length <= 20 && SEM_VALOR.test(c));
 /** O erro que a planilha escreve na célula, em português, inglês e espanhol: num CSV ele chega como texto. */
 const ERRO_ESCRITO = /^#(?:n\/[dah]|refer[eê]ncia!|ref!|valor!|value!|div\/0!|div\/o!|nome\?|name\?|nombre\?|n[uú]m!|nulo!|null!|¡nulo!|despejar!|spill!|c[aá]lc!|erro!?|error!)$/i;
-/** @param {string} n @returns {string} "0.075" → "7.5" */
-const vezesCem = (n) => escreverDecimal(multiplicar(lerDecimal(n), CEM));
+/** Duas casas para a direita, no texto: a sobra de conta que a planilha guarda (0.000…011) tem casas demais para o decimal. @param {string} n @returns {string} "0.075" → "7.5" */
+const vezesCem = (n) => {
+  const [, sinal, inteiro, casas = ''] = /^(-?)(\d+)(?:\.(\d+))?$/.exec(n) ?? [];
+  if (inteiro === undefined) return n;
+  const c = casas.padEnd(2, '0');
+  const resto = c.slice(2).replace(/0+$/, '');
+  return `${sinal}${`${inteiro}${c.slice(0, 2)}`.replace(/^0+(?=\d)/, '')}${resto ? `.${resto}` : ''}`;
+};
 
 /** Corta sem partir um emoji ao meio. @param {string} t @param {number} letras */
 export const cortar = (t, letras) => (t.length <= letras ? t : [...t.slice(0, letras * 2)].slice(0, letras).join(''));

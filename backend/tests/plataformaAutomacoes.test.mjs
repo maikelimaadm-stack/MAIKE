@@ -12,7 +12,7 @@ import { lerSituacoes } from '../src/plataforma/automacoes/situacoes.js';
 import { codificarCursor } from '../src/centralEventos/centralEventos.js';
 import { esperaDepoisDaFalha, diaDaRodada, AVISOS_POR_DIA, FALHAS_ATE_PARAR } from '../src/plataforma/automacoes/rodar.js';
 import { emSilencio } from '../src/plataforma/avisos/centralDeAvisos.js';
-import { proximaVez } from '../src/plataforma/porta/agendador.js';
+import { devendo, proximaVez } from '../src/plataforma/porta/agendador.js';
 import { PROPONIVEIS } from '../src/plataforma/porta/propostas.js';
 import { portaMaike } from '../src/plataforma/porta/portaMaike.js';
 import { usarRegras } from '../src/plataforma/porta/regrasPublicadas.js';
@@ -135,6 +135,18 @@ describe('sem banco', () => {
     assert.equal(vez(1, '2027-11-07T04:30:00Z'), '2027-11-07T05:00:00.000Z');
     assert.equal(vez(1, '2027-11-07T05:00:00Z'), '2027-11-08T06:00:00.000Z', 'a segunda 1h não conta');
     assert.equal(vez(0, '2027-11-07T03:30:00Z'), '2027-11-07T04:00:00.000Z');
+  });
+  test('D-PROD-846: corrigida, sai na hora só a rodada que ela devia', () => {
+    const agora = new Date('2027-06-15T19:00:00Z'); // 15h em Cuiabá
+    const vez = (l, quando) => devendo({ ativo: true, falhas: 0, proxima_em: new Date('2027-06-16T11:00:00Z'), gatilho: 'agenda', agenda_hora: 7, ...l }, { tipo: 'horario', ...quando }, agora, 'America/Cuiaba').toISOString();
+    const [ja, as18, amanha] = [agora.toISOString(), '2027-06-15T22:00:00.000Z', '2027-06-16T11:00:00.000Z'];
+    assert.equal(vez({}, { hora: 7 }), amanha, 'já rodou hoje');
+    assert.equal(vez({ falhas: 2 }, { hora: 7 }), ja);
+    assert.equal(vez({ falhas: 2 }, { hora: 10 }), ja, 'a hora nova já passou hoje');
+    assert.equal(vez({ falhas: 2 }, { hora: 18 }), as18, 'trocou das 7h para as 18h: espera');
+    assert.equal(vez({ falhas: 2, agenda_hora: 18 }, { hora: 18 }), ja, 'devia a das 18h de ontem');
+    assert.equal(vez({ gatilho: 'evento', agenda_hora: null, proxima_em: new Date(0) }, { hora: 7 }), amanha, 'era por acontecimento: não devia hora nenhuma');
+    assert.equal(vez({ falhas: 2 }, { hora: 7, dias: [1] }), '2027-06-21T11:00:00.000Z');
   });
   test('espera cresce até seis horas; silêncio que vira a noite', () => {
     assert.deepEqual([1, 2, 3, 7, 20].map(esperaDepoisDaFalha), [5, 10, 20, 320, 360]);

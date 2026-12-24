@@ -189,6 +189,7 @@ const lerNumeroDoCampo = (campo, c, formato, contexto) => {
   /** @type {string[]} */
   const avisos = [];
   let porcento = false;
+  let escritoEmCem = false;
   const moeda = contexto.moeda ?? '';
   const outraMoeda = () => erro('MOEDA_DIFERENTE', `o valor não está na moeda da fazenda (${moeda})`);
   if (c && typeof c === 'object' && 'n' in c) {
@@ -201,7 +202,8 @@ const lerNumeroDoCampo = (campo, c, formato, contexto) => {
   else if (typeof c === 'string') {
     const { corpo, simbolo, negativo } = partesDoNumero(c);
     if (!corpo) return erro('NUMERO_INVALIDO', 'não é um número');
-    if (simbolo === '%' && campo.porcento) { /* "7,5%" num campo de porcentagem é 7,5. */ } else if (simbolo) {
+    // "7,5%" num campo de porcentagem é 7,5; nos outros é 0,075, como na célula com formato de porcentagem.
+    if (simbolo === '%') escritoEmCem = !campo.porcento; else if (simbolo) {
       if (campo.tipo !== 'dinheiro') return erro('NUMERO_INVALIDO', 'há um texto junto do número');
       if (!ehDaMoeda(simbolo, moeda)) return outraMoeda();
     }
@@ -210,6 +212,10 @@ const lerNumeroDoCampo = (campo, c, formato, contexto) => {
     canonico = numeroNoFormato(corpo, formato ?? (pista === 'ponto' ? 'ponto' : 'virgula'));
     if (canonico === null) return erro('NUMERO_INVALIDO', 'o número não está no formato escolhido para a coluna');
     if (negativo) canonico = `-${canonico}`;
+    if (escritoEmCem) {
+      try { canonico = escreverDecimal(multiplicar(lerDecimal(canonico), UM_CENTESIMO)); } catch { return erro('NUMERO_INVALIDO', 'o número é grande demais'); }
+      avisos.push(`está escrito como porcentagem, e entra como ${canonico.replace('.', ',')}`);
+    }
   }
   if (canonico === null) return erro('NUMERO_INVALIDO', 'não é um número');
   let valor;
@@ -236,12 +242,14 @@ const lerDocumento = (campo, texto, contexto) => {
   return erro('DOCUMENTO_INVALIDO', `não é um ${nomes} completo`);
 };
 
+const UM_CENTESIMO = lerDecimal('0.01');
 const SEPARADOR = /([,;/|+\n]| e )/i;
 /** Quantos pedaços se tenta juntar num nome só: "Lavar, secar e guardar" são três. */
 const PEDACOS_DO_NOME = 6;
 /**
  * Os nomes escritos numa célula só. O nome do cadastro pode ter vírgula, barra ou "e" ("Sal e ureia"): em cada ponto vale o pedaço
- * mais comprido que está na lista, e só o que não está se separa. @param {string} texto @param {ListaDeNomes|undefined} lista @returns {string[]}
+ * mais comprido que está na lista escrito assim, com a vírgula ou o "e", e só o que não está se separa: "Maria, José" são dois,
+ * mesmo havendo uma Maria José. @param {string} texto @param {ListaDeNomes|undefined} lista @returns {string[]}
  */
 const partesDaLista = (texto, lista) => {
   // Os espaços repetidos viram um só antes: com muitos seguidos, a expressão tentaria todos.
@@ -251,7 +259,7 @@ const partesDaLista = (texto, lista) => {
   for (let i = 0; i < pedacos.length; i += 2) {
     if (!pedacos[i].trim()) continue;
     let ate = Math.min(pedacos.length - 1, i + 2 * (PEDACOS_DO_NOME - 1));
-    while (ate > i && (!pedacos[ate].trim() || lista?.achar(pedacos.slice(i, ate + 1).join('').trim()) === undefined)) ate -= 2;
+    while (ate > i && (!pedacos[ate].trim() || !lista?.escrito_assim?.(pedacos.slice(i, ate + 1).join('')))) ate -= 2;
     partes.push(pedacos.slice(i, ate + 1).join('').trim());
     i = ate;
   }
@@ -367,7 +375,9 @@ export const converter = (campo, c, formato, contexto) => {
 // ── Listas: o nome escrito na planilha → o cadastro ──
 
 export const REPETIDO = Symbol('repetido');
-/** `pelo_numero`: o texto só foi achado pelo número, e a pessoa precisa saber. @typedef {{ achar: (texto: string) => any, opcoes: string[], pelo_numero?: (texto: string) => boolean }} ListaDeNomes */
+/** `pelo_numero`: o texto só foi achado pelo número, e a pessoa precisa saber. @typedef {{ achar: (texto: string) => any, opcoes: string[], pelo_numero?: (texto: string) => boolean, escrito_assim?: (texto: string) => boolean }} ListaDeNomes `escrito_assim`: há um nome igual a menos de acento e caixa, com a mesma pontuação */
+/** @param {string} t */
+const comPontuacao = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').replace(/ ?([,;/|+]) ?/g, '$1').trim();
 /**
  * Acha pelo nome, sem ligar para acento, caixa e pontuação. O nome exato ganha do parecido; dois cadastros com o mesmo
  * nome não se escolhem sozinhos. O número do registro (`numero`) só vale quando nenhum nome é igual ao que está escrito.
@@ -379,10 +389,12 @@ export const listaDeNomes = (itens) => {
   const por = (/** @type {Map<string, any>} */ m, /** @type {string} */ k, /** @type {any} */ v) => { if (k) m.set(k, m.has(k) && m.get(k) !== v ? REPETIDO : v); };
   for (const { valor, nomes } of itens) for (const n of nomes) if (n) { por(exatos, n.trim().toUpperCase(), valor); por(soltos, chaveDoTexto(n), valor); }
   for (const { valor, numero } of itens) if (numero !== undefined && numero !== null) numeros.set(String(numero), valor);
+  const escritos = new Set(itens.flatMap((i) => i.nomes.flatMap((n) => (n ? [comPontuacao(n)] : []))));
   const peloNome = (/** @type {string} */ texto) => { const e = exatos.get(texto.trim().toUpperCase()); return e !== undefined && e !== REPETIDO ? e : soltos.get(chaveDoTexto(texto)) ?? e; };
   return {
     achar: (texto) => peloNome(texto) ?? numeros.get(texto.trim()),
     pelo_numero: (texto) => numeros.has(texto.trim()) && peloNome(texto) === undefined,
+    escrito_assim: (texto) => escritos.has(comPontuacao(texto)),
     opcoes: itens.map((i) => i.nomes.find(Boolean) ?? '').filter(Boolean),
   };
 };
