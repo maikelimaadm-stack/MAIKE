@@ -1,0 +1,1125 @@
+
+> maike-mapa-manejo@0.0.0 test:visual
+> playwright test mak camposExtras modulo --update-snapshots=all --reporter=line
+
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/node_modules/@capacitor/core/dist/index.js is dynamically imported by /__w/MAIKE/MAIKE/src/lib/app/atualizacaoAutomatica.js but also statically imported by /__w/MAIKE/MAIKE/node_modules/@capacitor-community/sqlite/dist/esm/index.js, /__w/MAIKE/MAIKE/node_modules/@capacitor-community/sqlite/dist/esm/web.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/app/dist/esm/index.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/app/dist/esm/web.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/browser/dist/esm/index.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/browser/dist/esm/web.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/dialog/dist/esm/index.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/dialog/dist/esm/web.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/filesystem/dist/esm/index.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/filesystem/dist/esm/web.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/geolocation/dist/esm/index.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/geolocation/dist/esm/web.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/google-maps/dist/esm/implementation.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/google-maps/dist/esm/map.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/google-maps/dist/esm/web.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/haptics/dist/esm/index.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/haptics/dist/esm/web.js, /__w/MAIKE/MAIKE/node_modules/@capgo/capacitor-updater/dist/esm/index.js, /__w/MAIKE/MAIKE/node_modules/@capgo/capacitor-updater/dist/esm/web.js, /__w/MAIKE/MAIKE/src/hooks/useVozDoAssistente.js, /__w/MAIKE/MAIKE/src/lib/app/avisoDeEnvio.js, /__w/MAIKE/MAIKE/src/lib/app/avisoDeTarefas.js, /__w/MAIKE/MAIKE/src/lib/armazenamento/plataforma.js, /__w/MAIKE/MAIKE/src/lib/mapaNativo/camadaNativa.js, /__w/MAIKE/MAIKE/src/lib/mapaNativo/mapaGoogleNativo.js, /__w/MAIKE/MAIKE/src/lib/mapaNativo/religarMapaIos.js, /__w/MAIKE/MAIKE/src/lib/nativo/abasNativasIos.js, /__w/MAIKE/MAIKE/src/lib/nativo/plataforma.js, dynamic import will not move module into another chunk.
+[WebServer] 
+
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/lib/query-client.js is dynamically imported by /__w/MAIKE/MAIKE/src/services/sincronizacaoCompletaService.js but also statically imported by /__w/MAIKE/MAIKE/src/App.jsx, /__w/MAIKE/MAIKE/src/hooks/useEmpresaDaFolhaImpressa.js, /__w/MAIKE/MAIKE/src/lib/AuthContext.jsx, /__w/MAIKE/MAIKE/src/lib/offline/sincronizacao/gatilhosDeSincronizacao.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/lib/auth/nativeTokenStorage.js is dynamically imported by /__w/MAIKE/MAIKE/src/components/mapa/invalidarCachesMapa.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/_core/nativeHttpClient.js, /__w/MAIKE/MAIKE/src/apis/session/nativeSessionApi.js, /__w/MAIKE/MAIKE/src/apis/session/sessionApi.js, /__w/MAIKE/MAIKE/src/lib/AuthContext.jsx, /__w/MAIKE/MAIKE/src/lib/app/errosDoApp.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/lib/offline/offlineTenant.js is dynamically imported by /__w/MAIKE/MAIKE/src/components/mapa/invalidarCachesMapa.js, /__w/MAIKE/MAIKE/src/components/mapa/invalidarCachesMapa.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/_core/nativeHttpClient.js, /__w/MAIKE/MAIKE/src/apis/mak-studio/makStudioNativePort.js, /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js, /__w/MAIKE/MAIKE/src/apis/session/nativeSessionApi.js, /__w/MAIKE/MAIKE/src/components/lotes/hojeDaFazenda.js, /__w/MAIKE/MAIKE/src/hooks/useEmpresaAtiva.js, /__w/MAIKE/MAIKE/src/hooks/useFilaDeEnvio.js, /__w/MAIKE/MAIKE/src/lib/offline/offlineEntityRuntime.js, /__w/MAIKE/MAIKE/src/pages/Configuracoes.jsx, /__w/MAIKE/MAIKE/src/services/dadosOfflineService.js, /__w/MAIKE/MAIKE/src/services/estoqueAguardandoEnvioService.js, /__w/MAIKE/MAIKE/src/services/fotosDeTarefaAguardandoService.js, /__w/MAIKE/MAIKE/src/services/mapaCacheService.js, /__w/MAIKE/MAIKE/src/services/sessionService.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/empresa/empresaNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/empresa/empresaApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/permissoes/permissaoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/permissoes/permissoesApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/usuarios/usuarioNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/usuarios/usuariosApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/areas/areaPastagemNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/areas/areasApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/areas/areaImportacaoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/areas/areasApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/mapaGeografia/mapaGeografiaNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/mapaGeografia/mapaGeografiaApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/pontos-suplementacao/pontoSuplementacaoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/pontos-suplementacao/pontosSuplementacaoApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/referencias/referenciasNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/referencias/referenciasApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/setores/setorNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/setores/setoresApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/bebedouros/bebedouroNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/bebedouros/bebedourosApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/bebedouros-historico/bebedouroHistoricoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/bebedouros-historico/bebedourosHistoricoApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/bebedouros-sanidade/bebedouroSanidadeNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/bebedouros-sanidade/bebedourosSanidadeApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/lotes/loteNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/lotes/lotesApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/movimentacoes-mapa/movimentacaoMapaNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/movimentacoes-mapa/movimentacoesMapaApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/movimentacoes-pecuaria/movimentacaoPecuariaNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/movimentacoes-pecuaria/movimentacoesPecuariaApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/suplementacao-eventos/suplementacaoEventoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/suplementacao-eventos/suplementacaoEventosApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/suplementacao-lotes/suplementacaoLoteNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/suplementacao-lotes/suplementacaoLotesApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/fornecedores/fornecedorNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/fornecedores/fornecedoresApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/categorias-manejo/categoriaManejoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/categorias-manejo/categoriasManejoApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/movimentacoes-estoque/movimentacaoEstoqueNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/movimentacoes-estoque/movimentacoesEstoqueApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/estoque-lotes-nota/estoqueLoteNotaNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/estoque-lotes-nota/estoqueLotesNotaApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/locais-estoque/localEstoqueNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/locais-estoque/locaisEstoqueApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/produtos/produtoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/produtos/produtosApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/tarefas/grupoAtividadeNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/tarefas/tarefasApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/tarefas/tipoTarefaNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/tarefas/tarefasApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/tarefas/tipoAtividadeNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/tarefas/tarefasApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/tarefas/modeloProcessoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/tarefas/tarefasApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/tarefas/processoAreaNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/tarefas/tarefasApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/tarefas/lancamentoTarefaNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/tarefas/tarefaAcoesNativePort.js, /__w/MAIKE/MAIKE/src/apis/tarefas/tarefasApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/tarefas/historicoLancamentoTarefaNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/tarefas/tarefasApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/tarefas/tarefaAcoesNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/tarefas/tarefasApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/tarefas/maquinasServicoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/tarefas/index.js, /__w/MAIKE/MAIKE/src/apis/tarefas/manutencaoBemNativePort.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/tarefas/manutencaoBemNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/tarefas/index.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/leituras-cocho/leituraCochoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/leituras-cocho/leiturasCochoApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/medicoes-forragem/medicaoForragemNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/medicoes-forragem/medicoesForragemApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/estacoes/estacaoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/estacoes/estacoesApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/aplicacoes-medicamento/aplicacaoMedicamentoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/aplicacoes-medicamento/aplicacoesMedicamentoApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/eventos-sanitarios/eventoSanitarioNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/eventos-sanitarios/eventosSanitariosApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/manejos-tecnico-rebanho/manejoTecnicoRebanhoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/manejos-tecnico-rebanho/manejosTecnicoRebanhoApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/services/mapaCacheService.js is dynamically imported by /__w/MAIKE/MAIKE/src/components/mapa/invalidarCachesMapa.js, /__w/MAIKE/MAIKE/src/pages/Configuracoes.jsx, /__w/MAIKE/MAIKE/src/services/suplementacaoEstoqueService.js but also statically imported by /__w/MAIKE/MAIKE/src/components/lotes/ExcluirMovimentacao.jsx, /__w/MAIKE/MAIKE/src/components/lotes/HistoricoMovimentacoes.jsx, /__w/MAIKE/MAIKE/src/components/lotes/usePaginasDoHistorico.js, /__w/MAIKE/MAIKE/src/components/mapa/DetalhesDepositoSuplementacao.jsx, /__w/MAIKE/MAIKE/src/components/mapa/DetalhesLote.jsx, /__w/MAIKE/MAIKE/src/components/mapa/DetalhesPontoSuplementacao.jsx, /__w/MAIKE/MAIKE/src/components/mapa/DetalhesTarefaMapa.jsx, /__w/MAIKE/MAIKE/src/components/mapa/FormularioTransferenciaDeposito.jsx, /__w/MAIKE/MAIKE/src/components/mapa/HistoricoTarefaPanel.jsx, /__w/MAIKE/MAIKE/src/components/mapa/deposito/CancelarTransferenciaDeposito.jsx, /__w/MAIKE/MAIKE/src/components/mapa/detalhes-lote/AcoesCochoPasto.jsx, /__w/MAIKE/MAIKE/src/components/mapa/importacaoAreas/ImportarAreasDialog.jsx, /__w/MAIKE/MAIKE/src/components/mapa/lerChaveDoMapa.js, /__w/MAIKE/MAIKE/src/components/pastagem/FormularioMedicaoForragem.jsx, /__w/MAIKE/MAIKE/src/components/pastagem/PainelForragemArea.jsx, /__w/MAIKE/MAIKE/src/components/suplementacao/AcoesDoLancamentoAguardando.jsx, /__w/MAIKE/MAIKE/src/components/suplementacao/CancelarLancamentoCocho.jsx, /__w/MAIKE/MAIKE/src/components/suplementacao/FormularioLancamentoSuplementacao.jsx, /__w/MAIKE/MAIKE/src/components/suplementacao/FormularioLeituraCocho.jsx, /__w/MAIKE/MAIKE/src/components/suplementacao/HistoricoDepositoSuplementacao.jsx, /__w/MAIKE/MAIKE/src/components/suplementacao/HistoricoSuplementacaoLote.jsx, /__w/MAIKE/MAIKE/src/components/suplementacao/HistoricoSuplementacaoPonto.jsx, /__w/MAIKE/MAIKE/src/hooks/useForragemDaFazenda.js, /__w/MAIKE/MAIKE/src/lib/invalidarEstoque.js, /__w/MAIKE/MAIKE/src/pages/MapaGeral.jsx, /__w/MAIKE/MAIKE/src/services/bebedouroRebanhoService.js, /__w/MAIKE/MAIKE/src/services/dadosOfflineService.js, /__w/MAIKE/MAIKE/src/services/loteCadastroService.js, /__w/MAIKE/MAIKE/src/services/sessionService.js, /__w/MAIKE/MAIKE/src/services/suplementacaoCancelamentoService.js, /__w/MAIKE/MAIKE/src/services/suplementacaoService.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/lib/nativo/abasNativasIos.js is dynamically imported by /__w/MAIKE/MAIKE/src/lib/nativo/dialogoNativo.js but also statically imported by /__w/MAIKE/MAIKE/src/Layout.jsx, /__w/MAIKE/MAIKE/src/components/cadastro/base1/B1Escolha.jsx, /__w/MAIKE/MAIKE/src/components/cadastro/base1/B1LinhaFoto.jsx, /__w/MAIKE/MAIKE/src/components/cadastro/base1/FiltrosRapidos.jsx, /__w/MAIKE/MAIKE/src/components/makStudio/CamposEmUso.jsx, /__w/MAIKE/MAIKE/src/lib/nativo/comportamentoNativoIos.js, /__w/MAIKE/MAIKE/src/lib/nativo/listaDoSistema.js, /__w/MAIKE/MAIKE/src/lib/nativo/menuDoSistema.js, /__w/MAIKE/MAIKE/src/lib/nativo/useAbasNativasIos.js, /__w/MAIKE/MAIKE/src/lib/nativo/useTopoNativoIos.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/offline/index.js is dynamically imported by /__w/MAIKE/MAIKE/src/lib/offline/sincronizacao/gatilhosDeSincronizacao.js but also statically imported by /__w/MAIKE/MAIKE/src/services/dadosOfflineService.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/lib/offline/sincronizacao/gatilhosDeSincronizacao.js is dynamically imported by /__w/MAIKE/MAIKE/src/services/historicoAguardandoEnvioService.js but also statically imported by /__w/MAIKE/MAIKE/src/lib/app/atualizarSiteAgora.js, /__w/MAIKE/MAIKE/src/services/dadosOfflineService.js, /__w/MAIKE/MAIKE/src/services/fotosDeTarefaAguardandoService.js, /__w/MAIKE/MAIKE/src/services/sincronizacaoCompletaService.js, /__w/MAIKE/MAIKE/src/services/sincronizacaoService.js, /__w/MAIKE/MAIKE/src/services/tarefasGuardadasNoAparelhoService.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/services/sincronizacaoService.js is dynamically imported by /__w/MAIKE/MAIKE/src/services/sincronizacaoCompletaService.js but also statically imported by /__w/MAIKE/MAIKE/src/components/lotes/ExcluirMovimentacao.jsx, /__w/MAIKE/MAIKE/src/components/lotes/MovimentacoesNoAparelho.jsx, /__w/MAIKE/MAIKE/src/components/mapa/ComentariosTarefa.jsx, /__w/MAIKE/MAIKE/src/components/mapa/DetalhesDepositoSuplementacao.jsx, /__w/MAIKE/MAIKE/src/components/mapa/DetalhesTarefaMapa.jsx, /__w/MAIKE/MAIKE/src/components/mapa/deposito/TransferenciasAguardandoDeposito.jsx, /__w/MAIKE/MAIKE/src/components/offline/DadosOffline.jsx, /__w/MAIKE/MAIKE/src/components/offline/FilaDeEnvio.jsx, /__w/MAIKE/MAIKE/src/hooks/useFilaDeEnvio.js, /__w/MAIKE/MAIKE/src/lib/app/avisoDeEnvio.js, /__w/MAIKE/MAIKE/src/services/exclusaoDeTarefaService.js, /__w/MAIKE/MAIKE/src/services/sairComPendencias.js, /__w/MAIKE/MAIKE/src/services/usoDoStudioService.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/lib/app/avisoDeEnvio.js is dynamically imported by /__w/MAIKE/MAIKE/src/lib/AuthContext.jsx but also statically imported by /__w/MAIKE/MAIKE/src/components/offline/DadosOffline.jsx, /__w/MAIKE/MAIKE/src/lib/app/avisoDeTarefas.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/lib/app/avisoDeTarefas.js is dynamically imported by /__w/MAIKE/MAIKE/src/lib/AuthContext.jsx but also statically imported by /__w/MAIKE/MAIKE/src/components/offline/DadosOffline.jsx, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/assistente/assistenteNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/assistente/index.js, dynamic import will not move module into another chunk.
+[WebServer] 
+
+[WebServer] 
+[WebServer] (!) Some chunks are larger than 500 kB after minification. Consider:
+[WebServer] - Using dynamic import() to code-split the application
+[WebServer] - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+[WebServer] - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+
+
+Running 240 tests using 2 workers
+
+[1/240] [celular-claro] › tests/visual/botaoMakIa.spec.mjs:37:1 › mak ia no mapa
+[2/240] [celular-claro] › tests/visual/botaoMakIa.spec.mjs:23:1 › mak ia na lista
+[3/240] [celular-claro] › tests/visual/camposExtras.spec.mjs:7:1 › campos em produtos: criar no studio
+[4/240] [celular-claro] › tests/visual/camposExtras.spec.mjs:16:1 › campos em produtos: a tabela
+[celular-claro] › tests/visual/camposExtras.spec.mjs:7:1 › campos em produtos: criar no studio
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/campos-produtos-studio.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/campos-produtos-studio.png is re-generated, writing actual.
+
+[5/240] [celular-claro] › tests/visual/camposExtras.spec.mjs:25:1 › campos em produtos: a ficha
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/campos-produtos-novo.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/campos-produtos-novo.png is re-generated, writing actual.
+
+[6/240] [celular-claro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em maquinas: a tabela
+[7/240] [celular-claro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em maquinas: a ficha
+[8/240] [celular-claro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em parceiros: a tabela
+[9/240] [celular-claro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em parceiros: a ficha
+[10/240] [celular-claro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em setores: a tabela
+[11/240] [celular-claro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em setores: a ficha
+[12/240] [celular-claro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em depositos: a tabela
+[13/240] [celular-claro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em depositos: a ficha
+[14/240] [celular-claro] › tests/visual/camposExtrasCadastros.spec.mjs:38:1 › campos em máquinas: no studio
+[celular-claro] › tests/visual/camposExtrasCadastros.spec.mjs:38:1 › campos em máquinas: no studio
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/campos-maquinas-studio.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/campos-maquinas-studio.png is re-generated, writing actual.
+
+[15/240] [celular-claro] › tests/visual/makAutomacoes.spec.mjs:20:1 › automações: a primeira tela e o que ela faz
+[16/240] [celular-claro] › tests/visual/makAutomacoes.spec.mjs:33:1 › automações: a lista
+[celular-claro] › tests/visual/makAutomacoes.spec.mjs:20:1 › automações: a primeira tela e o que ela faz
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-automacoes-inicio.png, writing actual.
+
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-automacoes-resumo.png, writing actual.
+
+[17/240] [celular-claro] › tests/visual/makAutomacoes.spec.mjs:40:1 › automações: uma aberta e simulada
+[celular-claro] › tests/visual/makAutomacoes.spec.mjs:33:1 › automações: a lista
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-automacoes-lista.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-automacoes-lista.png is re-generated, writing actual.
+
+[18/240] [celular-claro] › tests/visual/makAutomacoes.spec.mjs:57:1 › automações: atualizar a que está em uso
+[celular-claro] › tests/visual/makAutomacoes.spec.mjs:57:1 › automações: atualizar a que está em uso
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-automacoes-publicar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-automacoes-publicar.png is re-generated, writing actual.
+
+[19/240] [celular-claro] › tests/visual/makAutomacoes.spec.mjs:67:1 › automações: lançamentos prontos
+[celular-claro] › tests/visual/makAutomacoes.spec.mjs:40:1 › automações: uma aberta e simulada
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-automacoes-aberta.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-automacoes-aberta.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-automacoes-simulada.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-automacoes-simulada.png is re-generated, writing actual.
+
+[20/240] [celular-claro] › tests/visual/makAutomacoes.spec.mjs:83:1 › automações: deixar pronto um registro em outro módulo
+[21/240] [celular-claro] › tests/visual/makAutomacoes.spec.mjs:94:1 › automações: os avisos e o que me avisa
+[celular-claro] › tests/visual/makAutomacoes.spec.mjs:83:1 › automações: deixar pronto um registro em outro módulo
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-automacoes-registro-pronto.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-automacoes-registro-pronto.png is re-generated, writing actual.
+
+[22/240] [celular-claro] › tests/visual/makImportador.spec.mjs:22:1 › importar: a lista
+[23/240] [celular-claro] › tests/visual/makImportador.spec.mjs:28:1 › importar: os modelos de planilha
+[24/240] [celular-claro] › tests/visual/makImportador.spec.mjs:39:1 › importar: a janela de enviar
+[25/240] [celular-claro] › tests/visual/makImportador.spec.mjs:49:1 › importar: as colunas
+[celular-claro] › tests/visual/makImportador.spec.mjs:39:1 › importar: a janela de enviar
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-importar-nova.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-importar-nova.png is re-generated, writing actual.
+
+[26/240] [celular-claro] › tests/visual/makImportador.spec.mjs:54:1 › importar: conferir e gravar
+[27/240] [celular-claro] › tests/visual/makImportador.spec.mjs:68:1 › importar: desfazer
+[28/240] [celular-claro] › tests/visual/makImportador.spec.mjs:82:1 › importar: o estoque inicial conferido
+[29/240] [celular-claro] › tests/visual/makRelatorios.spec.mjs:18:1 › relatórios: a lista
+[30/240] [celular-claro] › tests/visual/makRelatorios.spec.mjs:25:1 › relatórios: um aberto
+[celular-claro] › tests/visual/makRelatorios.spec.mjs:18:1 › relatórios: a lista
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-lista.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-lista.png is re-generated, writing actual.
+
+[31/240] [celular-claro] › tests/visual/makRelatorios.spec.mjs:38:1 › relatórios: gastos por natureza
+[celular-claro] › tests/visual/makRelatorios.spec.mjs:25:1 › relatórios: um aberto
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-aberto.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-aberto.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-ponto.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-ponto.png is re-generated, writing actual.
+
+[32/240] [celular-claro] › tests/visual/makRelatorios.spec.mjs:49:1 › relatórios: montar
+[celular-claro] › tests/visual/makRelatorios.spec.mjs:38:1 › relatórios: gastos por natureza
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-natureza.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-natureza.png is re-generated, writing actual.
+
+[33/240] [celular-claro] › tests/visual/makRelatorios.spec.mjs:61:1 › relatórios: escolher o gráfico
+[celular-claro] › tests/visual/makRelatorios.spec.mjs:49:1 › relatórios: montar
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-previa.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-previa.png is re-generated, writing actual.
+
+[34/240] [celular-claro] › tests/visual/makRelatorios.spec.mjs:70:1 › relatórios: a conta própria
+[celular-claro] › tests/visual/makRelatorios.spec.mjs:61:1 › relatórios: escolher o gráfico
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-grafico.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-grafico.png is re-generated, writing actual.
+
+[35/240] [celular-claro] › tests/visual/makRelatorios.spec.mjs:81:1 › relatórios: o painel montado pela pessoa
+[36/240] [celular-claro] › tests/visual/makRelatorios.spec.mjs:93:1 › relatórios: o painel só de uma máquina
+[celular-claro] › tests/visual/makRelatorios.spec.mjs:70:1 › relatórios: a conta própria
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-conta.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-conta.png is re-generated, writing actual.
+
+[37/240] [celular-claro] › tests/visual/makRelatorios.spec.mjs:107:1 › relatórios: o painel no papel
+[38/240] [celular-claro] › tests/visual/makRelatorios.spec.mjs:123:1 › relatórios: montar o painel
+[39/240] [celular-claro] › tests/visual/makRelatorios.spec.mjs:139:1 › relatórios: o painel de um módulo criado
+[40/240] [celular-claro] › tests/visual/makRelatorios.spec.mjs:150:1 › relatórios: os indicadores
+[41/240] [celular-claro] › tests/visual/makRelatorios.spec.mjs:163:1 › relatórios: o indicador que a pessoa criou, com meta
+[42/240] [celular-claro] › tests/visual/makRelatorios.spec.mjs:180:1 › relatórios: cruzado, uma coluna para cada mês
+[celular-claro] › tests/visual/makRelatorios.spec.mjs:180:1 › relatórios: cruzado, uma coluna para cada mês
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-inicio.png, writing actual.
+
+[celular-claro] › tests/visual/makRelatorios.spec.mjs:163:1 › relatórios: o indicador que a pessoa criou, com meta
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-indicador-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-indicador-montar.png is re-generated, writing actual.
+
+[43/240] [celular-claro] › tests/visual/makRelatorios.spec.mjs:207:1 › relatórios: o número com cor
+[celular-claro] › tests/visual/makRelatorios.spec.mjs:180:1 › relatórios: cruzado, uma coluna para cada mês
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-cruzado-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-cruzado-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-cruzado.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-cruzado.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-registros.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-registros.png is re-generated, writing actual.
+
+[44/240] [celular-claro] › tests/visual/makStudio.spec.mjs:9:1 › mak studio: a primeira tela
+[celular-claro] › tests/visual/makStudio.spec.mjs:9:1 › mak studio: a primeira tela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-studio-inicio.png, writing actual.
+
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-studio-meus.png, writing actual.
+
+[45/240] [celular-claro] › tests/visual/makStudio.spec.mjs:19:1 › mak studio: a tabela
+[celular-claro] › tests/visual/makStudio.spec.mjs:19:1 › mak studio: a tabela
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-studio-lista.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-studio-lista.png is re-generated, writing actual.
+
+[46/240] [celular-claro] › tests/visual/makStudio.spec.mjs:26:1 › mak studio: um módulo aberto
+[celular-claro] › tests/visual/makRelatorios.spec.mjs:207:1 › relatórios: o número com cor
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-destacado.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-relatorios-destacado.png is re-generated, writing actual.
+
+[47/240] [celular-claro] › tests/visual/makStudioUso.spec.mjs:7:1 › módulo criado: a lista
+[celular-claro] › tests/visual/makStudio.spec.mjs:26:1 › mak studio: um módulo aberto
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-studio-montar.png, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-studio-previa.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/mak-studio-previa.png is re-generated, writing actual.
+
+[48/240] [celular-claro] › tests/visual/makStudioUso.spec.mjs:18:1 › módulo criado: um lançamento novo
+[49/240] [celular-escuro] › tests/visual/botaoMakIa.spec.mjs:23:1 › mak ia na lista
+[50/240] [celular-escuro] › tests/visual/botaoMakIa.spec.mjs:37:1 › mak ia no mapa
+[51/240] [celular-escuro] › tests/visual/camposExtras.spec.mjs:7:1 › campos em produtos: criar no studio
+[52/240] [celular-escuro] › tests/visual/camposExtras.spec.mjs:16:1 › campos em produtos: a tabela
+[celular-escuro] › tests/visual/camposExtras.spec.mjs:7:1 › campos em produtos: criar no studio
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/campos-produtos-studio.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/campos-produtos-studio.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/campos-produtos-novo.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/campos-produtos-novo.png is re-generated, writing actual.
+
+[53/240] [celular-escuro] › tests/visual/camposExtras.spec.mjs:25:1 › campos em produtos: a ficha
+[54/240] [celular-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em maquinas: a tabela
+[55/240] [celular-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em maquinas: a ficha
+[56/240] [celular-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em parceiros: a tabela
+[57/240] [celular-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em parceiros: a ficha
+[58/240] [celular-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em setores: a tabela
+[59/240] [celular-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em setores: a ficha
+[60/240] [celular-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em depositos: a tabela
+[61/240] [celular-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em depositos: a ficha
+[62/240] [celular-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:38:1 › campos em máquinas: no studio
+[celular-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:38:1 › campos em máquinas: no studio
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/campos-maquinas-studio.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/campos-maquinas-studio.png is re-generated, writing actual.
+
+[63/240] [celular-escuro] › tests/visual/makAutomacoes.spec.mjs:20:1 › automações: a primeira tela e o que ela faz
+[64/240] [celular-escuro] › tests/visual/makAutomacoes.spec.mjs:33:1 › automações: a lista
+[celular-escuro] › tests/visual/makAutomacoes.spec.mjs:20:1 › automações: a primeira tela e o que ela faz
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-automacoes-inicio.png, writing actual.
+
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-automacoes-resumo.png, writing actual.
+
+[65/240] [celular-escuro] › tests/visual/makAutomacoes.spec.mjs:40:1 › automações: uma aberta e simulada
+[celular-escuro] › tests/visual/makAutomacoes.spec.mjs:33:1 › automações: a lista
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-automacoes-lista.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-automacoes-lista.png is re-generated, writing actual.
+
+[66/240] [celular-escuro] › tests/visual/makAutomacoes.spec.mjs:57:1 › automações: atualizar a que está em uso
+[celular-escuro] › tests/visual/makAutomacoes.spec.mjs:57:1 › automações: atualizar a que está em uso
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-automacoes-publicar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-automacoes-publicar.png is re-generated, writing actual.
+
+[67/240] [celular-escuro] › tests/visual/makAutomacoes.spec.mjs:67:1 › automações: lançamentos prontos
+[celular-escuro] › tests/visual/makAutomacoes.spec.mjs:40:1 › automações: uma aberta e simulada
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-automacoes-aberta.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-automacoes-aberta.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-automacoes-simulada.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-automacoes-simulada.png is re-generated, writing actual.
+
+[68/240] [celular-escuro] › tests/visual/makAutomacoes.spec.mjs:83:1 › automações: deixar pronto um registro em outro módulo
+[69/240] [celular-escuro] › tests/visual/makAutomacoes.spec.mjs:94:1 › automações: os avisos e o que me avisa
+[celular-escuro] › tests/visual/makAutomacoes.spec.mjs:83:1 › automações: deixar pronto um registro em outro módulo
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-automacoes-registro-pronto.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-automacoes-registro-pronto.png is re-generated, writing actual.
+
+[70/240] [celular-escuro] › tests/visual/makImportador.spec.mjs:22:1 › importar: a lista
+[71/240] [celular-escuro] › tests/visual/makImportador.spec.mjs:28:1 › importar: os modelos de planilha
+[72/240] [celular-escuro] › tests/visual/makImportador.spec.mjs:39:1 › importar: a janela de enviar
+[73/240] [celular-escuro] › tests/visual/makImportador.spec.mjs:49:1 › importar: as colunas
+[celular-escuro] › tests/visual/makImportador.spec.mjs:39:1 › importar: a janela de enviar
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-importar-nova.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-importar-nova.png is re-generated, writing actual.
+
+[74/240] [celular-escuro] › tests/visual/makImportador.spec.mjs:54:1 › importar: conferir e gravar
+[75/240] [celular-escuro] › tests/visual/makImportador.spec.mjs:68:1 › importar: desfazer
+[76/240] [celular-escuro] › tests/visual/makImportador.spec.mjs:82:1 › importar: o estoque inicial conferido
+[77/240] [celular-escuro] › tests/visual/makRelatorios.spec.mjs:18:1 › relatórios: a lista
+[78/240] [celular-escuro] › tests/visual/makRelatorios.spec.mjs:25:1 › relatórios: um aberto
+[celular-escuro] › tests/visual/makRelatorios.spec.mjs:18:1 › relatórios: a lista
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-lista.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-lista.png is re-generated, writing actual.
+
+[79/240] [celular-escuro] › tests/visual/makRelatorios.spec.mjs:38:1 › relatórios: gastos por natureza
+[celular-escuro] › tests/visual/makRelatorios.spec.mjs:25:1 › relatórios: um aberto
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-aberto.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-aberto.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-ponto.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-ponto.png is re-generated, writing actual.
+
+[80/240] [celular-escuro] › tests/visual/makRelatorios.spec.mjs:49:1 › relatórios: montar
+[celular-escuro] › tests/visual/makRelatorios.spec.mjs:38:1 › relatórios: gastos por natureza
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-natureza.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-natureza.png is re-generated, writing actual.
+
+[81/240] [celular-escuro] › tests/visual/makRelatorios.spec.mjs:61:1 › relatórios: escolher o gráfico
+[celular-escuro] › tests/visual/makRelatorios.spec.mjs:49:1 › relatórios: montar
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-previa.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-previa.png is re-generated, writing actual.
+
+[82/240] [celular-escuro] › tests/visual/makRelatorios.spec.mjs:70:1 › relatórios: a conta própria
+[celular-escuro] › tests/visual/makRelatorios.spec.mjs:61:1 › relatórios: escolher o gráfico
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-grafico.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-grafico.png is re-generated, writing actual.
+
+[83/240] [celular-escuro] › tests/visual/makRelatorios.spec.mjs:81:1 › relatórios: o painel montado pela pessoa
+[84/240] [celular-escuro] › tests/visual/makRelatorios.spec.mjs:93:1 › relatórios: o painel só de uma máquina
+[celular-escuro] › tests/visual/makRelatorios.spec.mjs:70:1 › relatórios: a conta própria
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-conta.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-conta.png is re-generated, writing actual.
+
+[85/240] [celular-escuro] › tests/visual/makRelatorios.spec.mjs:107:1 › relatórios: o painel no papel
+[86/240] [celular-escuro] › tests/visual/makRelatorios.spec.mjs:123:1 › relatórios: montar o painel
+[87/240] [celular-escuro] › tests/visual/makRelatorios.spec.mjs:139:1 › relatórios: o painel de um módulo criado
+[88/240] [celular-escuro] › tests/visual/makRelatorios.spec.mjs:150:1 › relatórios: os indicadores
+[89/240] [celular-escuro] › tests/visual/makRelatorios.spec.mjs:163:1 › relatórios: o indicador que a pessoa criou, com meta
+[90/240] [celular-escuro] › tests/visual/makRelatorios.spec.mjs:180:1 › relatórios: cruzado, uma coluna para cada mês
+[celular-escuro] › tests/visual/makRelatorios.spec.mjs:180:1 › relatórios: cruzado, uma coluna para cada mês
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-inicio.png, writing actual.
+
+[celular-escuro] › tests/visual/makRelatorios.spec.mjs:163:1 › relatórios: o indicador que a pessoa criou, com meta
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-indicador-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-indicador-montar.png is re-generated, writing actual.
+
+[91/240] [celular-escuro] › tests/visual/makRelatorios.spec.mjs:207:1 › relatórios: o número com cor
+[celular-escuro] › tests/visual/makRelatorios.spec.mjs:180:1 › relatórios: cruzado, uma coluna para cada mês
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-cruzado-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-cruzado-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-cruzado.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-cruzado.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-registros.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-registros.png is re-generated, writing actual.
+
+[92/240] [celular-escuro] › tests/visual/makStudio.spec.mjs:9:1 › mak studio: a primeira tela
+[celular-escuro] › tests/visual/makStudio.spec.mjs:9:1 › mak studio: a primeira tela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-studio-inicio.png, writing actual.
+
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-studio-meus.png, writing actual.
+
+[93/240] [celular-escuro] › tests/visual/makStudio.spec.mjs:19:1 › mak studio: a tabela
+[celular-escuro] › tests/visual/makStudio.spec.mjs:19:1 › mak studio: a tabela
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-studio-lista.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-studio-lista.png is re-generated, writing actual.
+
+[94/240] [celular-escuro] › tests/visual/makStudio.spec.mjs:26:1 › mak studio: um módulo aberto
+[celular-escuro] › tests/visual/makRelatorios.spec.mjs:207:1 › relatórios: o número com cor
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-destacado.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-relatorios-destacado.png is re-generated, writing actual.
+
+[95/240] [celular-escuro] › tests/visual/makStudioUso.spec.mjs:7:1 › módulo criado: a lista
+[celular-escuro] › tests/visual/makStudio.spec.mjs:26:1 › mak studio: um módulo aberto
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-studio-montar.png, writing actual.
+
+[96/240] [celular-escuro] › tests/visual/makStudioUso.spec.mjs:18:1 › módulo criado: um lançamento novo
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-studio-previa.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/mak-studio-previa.png is re-generated, writing actual.
+
+[97/240] [tablet-claro] › tests/visual/botaoMakIa.spec.mjs:23:1 › mak ia na lista
+[98/240] [tablet-claro] › tests/visual/botaoMakIa.spec.mjs:37:1 › mak ia no mapa
+[99/240] [tablet-claro] › tests/visual/camposExtras.spec.mjs:7:1 › campos em produtos: criar no studio
+[100/240] [tablet-claro] › tests/visual/camposExtras.spec.mjs:16:1 › campos em produtos: a tabela
+[tablet-claro] › tests/visual/camposExtras.spec.mjs:7:1 › campos em produtos: criar no studio
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/campos-produtos-studio.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/campos-produtos-studio.png is re-generated, writing actual.
+
+[101/240] [tablet-claro] › tests/visual/camposExtras.spec.mjs:25:1 › campos em produtos: a ficha
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/campos-produtos-novo.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/campos-produtos-novo.png is re-generated, writing actual.
+
+[102/240] [tablet-claro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em maquinas: a tabela
+[103/240] [tablet-claro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em maquinas: a ficha
+[104/240] [tablet-claro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em parceiros: a tabela
+[105/240] [tablet-claro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em parceiros: a ficha
+[106/240] [tablet-claro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em setores: a tabela
+[107/240] [tablet-claro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em setores: a ficha
+[108/240] [tablet-claro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em depositos: a tabela
+[109/240] [tablet-claro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em depositos: a ficha
+[110/240] [tablet-claro] › tests/visual/camposExtrasCadastros.spec.mjs:38:1 › campos em máquinas: no studio
+[111/240] [tablet-claro] › tests/visual/makAutomacoes.spec.mjs:20:1 › automações: a primeira tela e o que ela faz
+[tablet-claro] › tests/visual/camposExtrasCadastros.spec.mjs:38:1 › campos em máquinas: no studio
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/campos-maquinas-studio.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/campos-maquinas-studio.png is re-generated, writing actual.
+
+[112/240] [tablet-claro] › tests/visual/makAutomacoes.spec.mjs:33:1 › automações: a lista
+[tablet-claro] › tests/visual/makAutomacoes.spec.mjs:20:1 › automações: a primeira tela e o que ela faz
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-automacoes-inicio.png, writing actual.
+
+[113/240] [tablet-claro] › tests/visual/makAutomacoes.spec.mjs:40:1 › automações: uma aberta e simulada
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-automacoes-resumo.png, writing actual.
+
+[114/240] [tablet-claro] › tests/visual/makAutomacoes.spec.mjs:57:1 › automações: atualizar a que está em uso
+[tablet-claro] › tests/visual/makAutomacoes.spec.mjs:40:1 › automações: uma aberta e simulada
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-automacoes-aberta.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-automacoes-aberta.png is re-generated, writing actual.
+
+[tablet-claro] › tests/visual/makAutomacoes.spec.mjs:57:1 › automações: atualizar a que está em uso
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-automacoes-publicar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-automacoes-publicar.png is re-generated, writing actual.
+
+[115/240] [tablet-claro] › tests/visual/makAutomacoes.spec.mjs:67:1 › automações: lançamentos prontos
+[tablet-claro] › tests/visual/makAutomacoes.spec.mjs:40:1 › automações: uma aberta e simulada
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-automacoes-simulada.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-automacoes-simulada.png is re-generated, writing actual.
+
+[116/240] [tablet-claro] › tests/visual/makAutomacoes.spec.mjs:83:1 › automações: deixar pronto um registro em outro módulo
+[tablet-claro] › tests/visual/makAutomacoes.spec.mjs:83:1 › automações: deixar pronto um registro em outro módulo
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-automacoes-registro-pronto.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-automacoes-registro-pronto.png is re-generated, writing actual.
+
+[117/240] [tablet-claro] › tests/visual/makAutomacoes.spec.mjs:94:1 › automações: os avisos e o que me avisa
+[118/240] [tablet-claro] › tests/visual/makImportador.spec.mjs:22:1 › importar: a lista
+[tablet-claro] › tests/visual/makAutomacoes.spec.mjs:94:1 › automações: os avisos e o que me avisa
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-automacoes-avisos.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-automacoes-avisos.png is re-generated, writing actual.
+
+[119/240] [tablet-claro] › tests/visual/makImportador.spec.mjs:28:1 › importar: os modelos de planilha
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-automacoes-preferencias.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-automacoes-preferencias.png is re-generated, writing actual.
+
+[120/240] [tablet-claro] › tests/visual/makImportador.spec.mjs:39:1 › importar: a janela de enviar
+[121/240] [tablet-claro] › tests/visual/makImportador.spec.mjs:49:1 › importar: as colunas
+[122/240] [tablet-claro] › tests/visual/makImportador.spec.mjs:54:1 › importar: conferir e gravar
+[123/240] [tablet-claro] › tests/visual/makImportador.spec.mjs:68:1 › importar: desfazer
+[124/240] [tablet-claro] › tests/visual/makImportador.spec.mjs:82:1 › importar: o estoque inicial conferido
+[125/240] [tablet-claro] › tests/visual/makRelatorios.spec.mjs:18:1 › relatórios: a lista
+[126/240] [tablet-claro] › tests/visual/makRelatorios.spec.mjs:25:1 › relatórios: um aberto
+[127/240] [tablet-claro] › tests/visual/makRelatorios.spec.mjs:38:1 › relatórios: gastos por natureza
+[tablet-claro] › tests/visual/makRelatorios.spec.mjs:25:1 › relatórios: um aberto
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-aberto.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-aberto.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-ponto.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-ponto.png is re-generated, writing actual.
+
+[128/240] [tablet-claro] › tests/visual/makRelatorios.spec.mjs:49:1 › relatórios: montar
+[tablet-claro] › tests/visual/makRelatorios.spec.mjs:38:1 › relatórios: gastos por natureza
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-natureza.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-natureza.png is re-generated, writing actual.
+
+[129/240] [tablet-claro] › tests/visual/makRelatorios.spec.mjs:61:1 › relatórios: escolher o gráfico
+[tablet-claro] › tests/visual/makRelatorios.spec.mjs:49:1 › relatórios: montar
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-montar.png is re-generated, writing actual.
+
+[tablet-claro] › tests/visual/makRelatorios.spec.mjs:61:1 › relatórios: escolher o gráfico
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-grafico.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-grafico.png is re-generated, writing actual.
+
+[tablet-claro] › tests/visual/makRelatorios.spec.mjs:49:1 › relatórios: montar
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-previa.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-previa.png is re-generated, writing actual.
+
+[130/240] [tablet-claro] › tests/visual/makRelatorios.spec.mjs:70:1 › relatórios: a conta própria
+[131/240] [tablet-claro] › tests/visual/makRelatorios.spec.mjs:81:1 › relatórios: o painel montado pela pessoa
+[132/240] [tablet-claro] › tests/visual/makRelatorios.spec.mjs:93:1 › relatórios: o painel só de uma máquina
+[tablet-claro] › tests/visual/makRelatorios.spec.mjs:70:1 › relatórios: a conta própria
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-conta.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-conta.png is re-generated, writing actual.
+
+[133/240] [tablet-claro] › tests/visual/makRelatorios.spec.mjs:107:1 › relatórios: o painel no papel
+[134/240] [tablet-claro] › tests/visual/makRelatorios.spec.mjs:123:1 › relatórios: montar o painel
+[tablet-claro] › tests/visual/makRelatorios.spec.mjs:93:1 › relatórios: o painel só de uma máquina
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-painel-so-de.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-painel-so-de.png is re-generated, writing actual.
+
+[135/240] [tablet-claro] › tests/visual/makRelatorios.spec.mjs:139:1 › relatórios: o painel de um módulo criado
+[136/240] [tablet-claro] › tests/visual/makRelatorios.spec.mjs:150:1 › relatórios: os indicadores
+[137/240] [tablet-claro] › tests/visual/makRelatorios.spec.mjs:163:1 › relatórios: o indicador que a pessoa criou, com meta
+[138/240] [tablet-claro] › tests/visual/makRelatorios.spec.mjs:180:1 › relatórios: cruzado, uma coluna para cada mês
+[tablet-claro] › tests/visual/makRelatorios.spec.mjs:180:1 › relatórios: cruzado, uma coluna para cada mês
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-inicio.png, writing actual.
+
+[tablet-claro] › tests/visual/makRelatorios.spec.mjs:163:1 › relatórios: o indicador que a pessoa criou, com meta
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-indicador-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-indicador-montar.png is re-generated, writing actual.
+
+[139/240] [tablet-claro] › tests/visual/makRelatorios.spec.mjs:207:1 › relatórios: o número com cor
+[tablet-claro] › tests/visual/makRelatorios.spec.mjs:180:1 › relatórios: cruzado, uma coluna para cada mês
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-cruzado-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-cruzado-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-cruzado.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-cruzado.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-registros.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-registros.png is re-generated, writing actual.
+
+[140/240] [tablet-claro] › tests/visual/makStudio.spec.mjs:9:1 › mak studio: a primeira tela
+[tablet-claro] › tests/visual/makStudio.spec.mjs:9:1 › mak studio: a primeira tela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-studio-inicio.png, writing actual.
+
+[tablet-claro] › tests/visual/makRelatorios.spec.mjs:207:1 › relatórios: o número com cor
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-destacar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-destacar.png is re-generated, writing actual.
+
+[tablet-claro] › tests/visual/makStudio.spec.mjs:9:1 › mak studio: a primeira tela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-studio-meus.png, writing actual.
+
+[141/240] [tablet-claro] › tests/visual/makStudio.spec.mjs:19:1 › mak studio: a tabela
+[tablet-claro] › tests/visual/makRelatorios.spec.mjs:207:1 › relatórios: o número com cor
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-destacado.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-relatorios-destacado.png is re-generated, writing actual.
+
+[142/240] [tablet-claro] › tests/visual/makStudio.spec.mjs:26:1 › mak studio: um módulo aberto
+[tablet-claro] › tests/visual/makStudio.spec.mjs:19:1 › mak studio: a tabela
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-studio-lista.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-studio-lista.png is re-generated, writing actual.
+
+[143/240] [tablet-claro] › tests/visual/makStudioUso.spec.mjs:7:1 › módulo criado: a lista
+[tablet-claro] › tests/visual/makStudio.spec.mjs:26:1 › mak studio: um módulo aberto
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-studio-montar.png, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-studio-previa.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/mak-studio-previa.png is re-generated, writing actual.
+
+[144/240] [tablet-claro] › tests/visual/makStudioUso.spec.mjs:18:1 › módulo criado: um lançamento novo
+[145/240] [computador-claro] › tests/visual/botaoMakIa.spec.mjs:23:1 › mak ia na lista
+[146/240] [computador-claro] › tests/visual/botaoMakIa.spec.mjs:37:1 › mak ia no mapa
+[147/240] [computador-claro] › tests/visual/camposExtras.spec.mjs:7:1 › campos em produtos: criar no studio
+[148/240] [computador-claro] › tests/visual/camposExtras.spec.mjs:16:1 › campos em produtos: a tabela
+[computador-claro] › tests/visual/camposExtras.spec.mjs:7:1 › campos em produtos: criar no studio
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-produtos-studio.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-produtos-studio.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-produtos-novo.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-produtos-novo.png is re-generated, writing actual.
+
+[149/240] [computador-claro] › tests/visual/camposExtras.spec.mjs:25:1 › campos em produtos: a ficha
+[150/240] [computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em maquinas: a tabela
+[151/240] [computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em maquinas: a ficha
+[152/240] [computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em parceiros: a tabela
+[153/240] [computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em parceiros: a ficha
+[computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em maquinas: a ficha
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-maquinas-ficha.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-maquinas-ficha.png is re-generated, writing actual.
+
+[154/240] [computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em setores: a tabela
+[155/240] [computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em setores: a ficha
+[computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em parceiros: a ficha
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-parceiros-ficha.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-parceiros-ficha.png is re-generated, writing actual.
+
+[156/240] [computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em depositos: a tabela
+[157/240] [computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em depositos: a ficha
+[158/240] [computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:38:1 › campos em máquinas: no studio
+[159/240] [computador-claro] › tests/visual/makAutomacoes.spec.mjs:20:1 › automações: a primeira tela e o que ela faz
+[computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:38:1 › campos em máquinas: no studio
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-maquinas-studio.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-maquinas-studio.png is re-generated, writing actual.
+
+[160/240] [computador-claro] › tests/visual/makAutomacoes.spec.mjs:33:1 › automações: a lista
+[computador-claro] › tests/visual/makAutomacoes.spec.mjs:20:1 › automações: a primeira tela e o que ela faz
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-automacoes-inicio.png, writing actual.
+
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-automacoes-resumo.png, writing actual.
+
+[161/240] [computador-claro] › tests/visual/makAutomacoes.spec.mjs:40:1 › automações: uma aberta e simulada
+[computador-claro] › tests/visual/makAutomacoes.spec.mjs:33:1 › automações: a lista
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-automacoes-lista.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-automacoes-lista.png is re-generated, writing actual.
+
+[162/240] [computador-claro] › tests/visual/makAutomacoes.spec.mjs:57:1 › automações: atualizar a que está em uso
+[computador-claro] › tests/visual/makAutomacoes.spec.mjs:40:1 › automações: uma aberta e simulada
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-automacoes-aberta.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-automacoes-aberta.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-automacoes-simulada.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-automacoes-simulada.png is re-generated, writing actual.
+
+[computador-claro] › tests/visual/makAutomacoes.spec.mjs:57:1 › automações: atualizar a que está em uso
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-automacoes-publicar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-automacoes-publicar.png is re-generated, writing actual.
+
+[163/240] [computador-claro] › tests/visual/makAutomacoes.spec.mjs:67:1 › automações: lançamentos prontos
+[164/240] [computador-claro] › tests/visual/makAutomacoes.spec.mjs:83:1 › automações: deixar pronto um registro em outro módulo
+[computador-claro] › tests/visual/makAutomacoes.spec.mjs:83:1 › automações: deixar pronto um registro em outro módulo
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-automacoes-registro-pronto.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-automacoes-registro-pronto.png is re-generated, writing actual.
+
+[165/240] [computador-claro] › tests/visual/makAutomacoes.spec.mjs:94:1 › automações: os avisos e o que me avisa
+[166/240] [computador-claro] › tests/visual/makImportador.spec.mjs:22:1 › importar: a lista
+[computador-claro] › tests/visual/makAutomacoes.spec.mjs:94:1 › automações: os avisos e o que me avisa
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-automacoes-avisos.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-automacoes-avisos.png is re-generated, writing actual.
+
+[167/240] [computador-claro] › tests/visual/makImportador.spec.mjs:28:1 › importar: os modelos de planilha
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-automacoes-preferencias.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-automacoes-preferencias.png is re-generated, writing actual.
+
+[168/240] [computador-claro] › tests/visual/makImportador.spec.mjs:39:1 › importar: a janela de enviar
+[169/240] [computador-claro] › tests/visual/makImportador.spec.mjs:49:1 › importar: as colunas
+[170/240] [computador-claro] › tests/visual/makImportador.spec.mjs:54:1 › importar: conferir e gravar
+[171/240] [computador-claro] › tests/visual/makImportador.spec.mjs:68:1 › importar: desfazer
+[172/240] [computador-claro] › tests/visual/makImportador.spec.mjs:82:1 › importar: o estoque inicial conferido
+[computador-claro] › tests/visual/makImportador.spec.mjs:68:1 › importar: desfazer
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-importar-desfeita.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-importar-desfeita.png is re-generated, writing actual.
+
+[173/240] [computador-claro] › tests/visual/makRelatorios.spec.mjs:18:1 › relatórios: a lista
+[computador-claro] › tests/visual/makRelatorios.spec.mjs:18:1 › relatórios: a lista
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-lista.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-lista.png is re-generated, writing actual.
+
+[174/240] [computador-claro] › tests/visual/makRelatorios.spec.mjs:25:1 › relatórios: um aberto
+[175/240] [computador-claro] › tests/visual/makRelatorios.spec.mjs:38:1 › relatórios: gastos por natureza
+[computador-claro] › tests/visual/makRelatorios.spec.mjs:25:1 › relatórios: um aberto
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-aberto.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-aberto.png is re-generated, writing actual.
+
+[computador-claro] › tests/visual/makRelatorios.spec.mjs:38:1 › relatórios: gastos por natureza
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-natureza.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-natureza.png is re-generated, writing actual.
+
+[176/240] [computador-claro] › tests/visual/makRelatorios.spec.mjs:49:1 › relatórios: montar
+[computador-claro] › tests/visual/makRelatorios.spec.mjs:25:1 › relatórios: um aberto
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-ponto.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-ponto.png is re-generated, writing actual.
+
+[177/240] [computador-claro] › tests/visual/makRelatorios.spec.mjs:61:1 › relatórios: escolher o gráfico
+[computador-claro] › tests/visual/makRelatorios.spec.mjs:49:1 › relatórios: montar
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-previa.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-previa.png is re-generated, writing actual.
+
+[178/240] [computador-claro] › tests/visual/makRelatorios.spec.mjs:70:1 › relatórios: a conta própria
+[computador-claro] › tests/visual/makRelatorios.spec.mjs:61:1 › relatórios: escolher o gráfico
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-grafico.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-grafico.png is re-generated, writing actual.
+
+[179/240] [computador-claro] › tests/visual/makRelatorios.spec.mjs:81:1 › relatórios: o painel montado pela pessoa
+[computador-claro] › tests/visual/makRelatorios.spec.mjs:81:1 › relatórios: o painel montado pela pessoa
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-painel-ver.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-painel-ver.png is re-generated, writing actual.
+
+[180/240] [computador-claro] › tests/visual/makRelatorios.spec.mjs:93:1 › relatórios: o painel só de uma máquina
+[computador-claro] › tests/visual/makRelatorios.spec.mjs:70:1 › relatórios: a conta própria
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-conta.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-conta.png is re-generated, writing actual.
+
+[181/240] [computador-claro] › tests/visual/makRelatorios.spec.mjs:107:1 › relatórios: o painel no papel
+[computador-claro] › tests/visual/makRelatorios.spec.mjs:93:1 › relatórios: o painel só de uma máquina
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-painel-so-de.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-painel-so-de.png is re-generated, writing actual.
+
+[182/240] [computador-claro] › tests/visual/makRelatorios.spec.mjs:123:1 › relatórios: montar o painel
+[183/240] [computador-claro] › tests/visual/makRelatorios.spec.mjs:139:1 › relatórios: o painel de um módulo criado
+[computador-claro] › tests/visual/makRelatorios.spec.mjs:123:1 › relatórios: montar o painel
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-painel-incluir.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-painel-incluir.png is re-generated, writing actual.
+
+[184/240] [computador-claro] › tests/visual/makRelatorios.spec.mjs:150:1 › relatórios: os indicadores
+[185/240] [computador-claro] › tests/visual/makRelatorios.spec.mjs:163:1 › relatórios: o indicador que a pessoa criou, com meta
+[186/240] [computador-claro] › tests/visual/makRelatorios.spec.mjs:180:1 › relatórios: cruzado, uma coluna para cada mês
+[computador-claro] › tests/visual/makRelatorios.spec.mjs:163:1 › relatórios: o indicador que a pessoa criou, com meta
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-indicador-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-indicador-montar.png is re-generated, writing actual.
+
+[computador-claro] › tests/visual/makRelatorios.spec.mjs:180:1 › relatórios: cruzado, uma coluna para cada mês
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-inicio.png, writing actual.
+
+[187/240] [computador-claro] › tests/visual/makRelatorios.spec.mjs:207:1 › relatórios: o número com cor
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-cruzado-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-cruzado-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-cruzado.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-cruzado.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-registros.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-registros.png is re-generated, writing actual.
+
+[188/240] [computador-claro] › tests/visual/makStudio.spec.mjs:9:1 › mak studio: a primeira tela
+[computador-claro] › tests/visual/makStudio.spec.mjs:9:1 › mak studio: a primeira tela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-studio-inicio.png, writing actual.
+
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-studio-meus.png, writing actual.
+
+[189/240] [computador-claro] › tests/visual/makStudio.spec.mjs:19:1 › mak studio: a tabela
+[computador-claro] › tests/visual/makRelatorios.spec.mjs:207:1 › relatórios: o número com cor
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-destacar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-destacar.png is re-generated, writing actual.
+
+[computador-claro] › tests/visual/makStudio.spec.mjs:19:1 › mak studio: a tabela
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-studio-lista.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-studio-lista.png is re-generated, writing actual.
+
+[190/240] [computador-claro] › tests/visual/makStudio.spec.mjs:26:1 › mak studio: um módulo aberto
+[computador-claro] › tests/visual/makRelatorios.spec.mjs:207:1 › relatórios: o número com cor
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-destacado.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-relatorios-destacado.png is re-generated, writing actual.
+
+[191/240] [computador-claro] › tests/visual/makStudioUso.spec.mjs:7:1 › módulo criado: a lista
+[computador-claro] › tests/visual/makStudio.spec.mjs:26:1 › mak studio: um módulo aberto
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-studio-montar.png, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-studio-previa.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/mak-studio-previa.png is re-generated, writing actual.
+
+[192/240] [computador-claro] › tests/visual/makStudioUso.spec.mjs:18:1 › módulo criado: um lançamento novo
+[193/240] [computador-escuro] › tests/visual/botaoMakIa.spec.mjs:23:1 › mak ia na lista
+[194/240] [computador-escuro] › tests/visual/botaoMakIa.spec.mjs:37:1 › mak ia no mapa
+[195/240] [computador-escuro] › tests/visual/camposExtras.spec.mjs:7:1 › campos em produtos: criar no studio
+[196/240] [computador-escuro] › tests/visual/camposExtras.spec.mjs:16:1 › campos em produtos: a tabela
+[computador-escuro] › tests/visual/camposExtras.spec.mjs:7:1 › campos em produtos: criar no studio
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-produtos-studio.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-produtos-studio.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-produtos-novo.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-produtos-novo.png is re-generated, writing actual.
+
+[197/240] [computador-escuro] › tests/visual/camposExtras.spec.mjs:25:1 › campos em produtos: a ficha
+[198/240] [computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em maquinas: a tabela
+[199/240] [computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em maquinas: a ficha
+[200/240] [computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em parceiros: a tabela
+[201/240] [computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em parceiros: a ficha
+[202/240] [computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em setores: a tabela
+[203/240] [computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em setores: a ficha
+[computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em parceiros: a ficha
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-parceiros-ficha.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-parceiros-ficha.png is re-generated, writing actual.
+
+[204/240] [computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:15:3 › campos em depositos: a tabela
+[205/240] [computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:23:3 › campos em depositos: a ficha
+[206/240] [computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:38:1 › campos em máquinas: no studio
+[computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:38:1 › campos em máquinas: no studio
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-maquinas-studio.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-maquinas-studio.png is re-generated, writing actual.
+
+[207/240] [computador-escuro] › tests/visual/makAutomacoes.spec.mjs:20:1 › automações: a primeira tela e o que ela faz
+[208/240] [computador-escuro] › tests/visual/makAutomacoes.spec.mjs:33:1 › automações: a lista
+[computador-escuro] › tests/visual/makAutomacoes.spec.mjs:20:1 › automações: a primeira tela e o que ela faz
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-automacoes-inicio.png, writing actual.
+
+[computador-escuro] › tests/visual/makAutomacoes.spec.mjs:33:1 › automações: a lista
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-automacoes-lista.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-automacoes-lista.png is re-generated, writing actual.
+
+[computador-escuro] › tests/visual/makAutomacoes.spec.mjs:20:1 › automações: a primeira tela e o que ela faz
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-automacoes-resumo.png, writing actual.
+
+[209/240] [computador-escuro] › tests/visual/makAutomacoes.spec.mjs:40:1 › automações: uma aberta e simulada
+[210/240] [computador-escuro] › tests/visual/makAutomacoes.spec.mjs:57:1 › automações: atualizar a que está em uso
+[computador-escuro] › tests/visual/makAutomacoes.spec.mjs:40:1 › automações: uma aberta e simulada
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-automacoes-aberta.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-automacoes-aberta.png is re-generated, writing actual.
+
+[computador-escuro] › tests/visual/makAutomacoes.spec.mjs:57:1 › automações: atualizar a que está em uso
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-automacoes-publicar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-automacoes-publicar.png is re-generated, writing actual.
+
+[211/240] [computador-escuro] › tests/visual/makAutomacoes.spec.mjs:67:1 › automações: lançamentos prontos
+[computador-escuro] › tests/visual/makAutomacoes.spec.mjs:40:1 › automações: uma aberta e simulada
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-automacoes-simulada.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-automacoes-simulada.png is re-generated, writing actual.
+
+[212/240] [computador-escuro] › tests/visual/makAutomacoes.spec.mjs:83:1 › automações: deixar pronto um registro em outro módulo
+[computador-escuro] › tests/visual/makAutomacoes.spec.mjs:83:1 › automações: deixar pronto um registro em outro módulo
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-automacoes-registro-pronto.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-automacoes-registro-pronto.png is re-generated, writing actual.
+
+[213/240] [computador-escuro] › tests/visual/makAutomacoes.spec.mjs:94:1 › automações: os avisos e o que me avisa
+[214/240] [computador-escuro] › tests/visual/makImportador.spec.mjs:22:1 › importar: a lista
+[computador-escuro] › tests/visual/makAutomacoes.spec.mjs:94:1 › automações: os avisos e o que me avisa
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-automacoes-avisos.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-automacoes-avisos.png is re-generated, writing actual.
+
+[215/240] [computador-escuro] › tests/visual/makImportador.spec.mjs:28:1 › importar: os modelos de planilha
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-automacoes-preferencias.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-automacoes-preferencias.png is re-generated, writing actual.
+
+[216/240] [computador-escuro] › tests/visual/makImportador.spec.mjs:39:1 › importar: a janela de enviar
+[217/240] [computador-escuro] › tests/visual/makImportador.spec.mjs:49:1 › importar: as colunas
+[218/240] [computador-escuro] › tests/visual/makImportador.spec.mjs:54:1 › importar: conferir e gravar
+[219/240] [computador-escuro] › tests/visual/makImportador.spec.mjs:68:1 › importar: desfazer
+[220/240] [computador-escuro] › tests/visual/makImportador.spec.mjs:82:1 › importar: o estoque inicial conferido
+[221/240] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:18:1 › relatórios: a lista
+[computador-escuro] › tests/visual/makRelatorios.spec.mjs:18:1 › relatórios: a lista
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-lista.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-lista.png is re-generated, writing actual.
+
+[222/240] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:25:1 › relatórios: um aberto
+[223/240] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:38:1 › relatórios: gastos por natureza
+[computador-escuro] › tests/visual/makRelatorios.spec.mjs:25:1 › relatórios: um aberto
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-aberto.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-aberto.png is re-generated, writing actual.
+
+[computador-escuro] › tests/visual/makRelatorios.spec.mjs:38:1 › relatórios: gastos por natureza
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-natureza.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-natureza.png is re-generated, writing actual.
+
+[224/240] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:49:1 › relatórios: montar
+[computador-escuro] › tests/visual/makRelatorios.spec.mjs:25:1 › relatórios: um aberto
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-ponto.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-ponto.png is re-generated, writing actual.
+
+[225/240] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:61:1 › relatórios: escolher o gráfico
+[computador-escuro] › tests/visual/makRelatorios.spec.mjs:49:1 › relatórios: montar
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-montar.png is re-generated, writing actual.
+
+[computador-escuro] › tests/visual/makRelatorios.spec.mjs:61:1 › relatórios: escolher o gráfico
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-grafico.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-grafico.png is re-generated, writing actual.
+
+[226/240] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:70:1 › relatórios: a conta própria
+[computador-escuro] › tests/visual/makRelatorios.spec.mjs:49:1 › relatórios: montar
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-previa.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-previa.png is re-generated, writing actual.
+
+[227/240] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:81:1 › relatórios: o painel montado pela pessoa
+[computador-escuro] › tests/visual/makRelatorios.spec.mjs:81:1 › relatórios: o painel montado pela pessoa
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-painel-ver.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-painel-ver.png is re-generated, writing actual.
+
+[228/240] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:93:1 › relatórios: o painel só de uma máquina
+[computador-escuro] › tests/visual/makRelatorios.spec.mjs:70:1 › relatórios: a conta própria
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-conta.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-conta.png is re-generated, writing actual.
+
+[229/240] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:107:1 › relatórios: o painel no papel
+[230/240] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:123:1 › relatórios: montar o painel
+[231/240] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:139:1 › relatórios: o painel de um módulo criado
+[232/240] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:150:1 › relatórios: os indicadores
+[233/240] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:163:1 › relatórios: o indicador que a pessoa criou, com meta
+[234/240] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:180:1 › relatórios: cruzado, uma coluna para cada mês
+[computador-escuro] › tests/visual/makRelatorios.spec.mjs:180:1 › relatórios: cruzado, uma coluna para cada mês
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-inicio.png, writing actual.
+
+[computador-escuro] › tests/visual/makRelatorios.spec.mjs:163:1 › relatórios: o indicador que a pessoa criou, com meta
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-indicador-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-indicador-montar.png is re-generated, writing actual.
+
+[235/240] [computador-escuro] › tests/visual/makRelatorios.spec.mjs:207:1 › relatórios: o número com cor
+[computador-escuro] › tests/visual/makRelatorios.spec.mjs:180:1 › relatórios: cruzado, uma coluna para cada mês
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-cruzado-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-cruzado-montar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-cruzado.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-cruzado.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-registros.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-registros.png is re-generated, writing actual.
+
+[236/240] [computador-escuro] › tests/visual/makStudio.spec.mjs:9:1 › mak studio: a primeira tela
+[computador-escuro] › tests/visual/makStudio.spec.mjs:9:1 › mak studio: a primeira tela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-studio-inicio.png, writing actual.
+
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-studio-meus.png, writing actual.
+
+[237/240] [computador-escuro] › tests/visual/makStudio.spec.mjs:19:1 › mak studio: a tabela
+[computador-escuro] › tests/visual/makRelatorios.spec.mjs:207:1 › relatórios: o número com cor
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-destacar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-destacar.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-destacado.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-relatorios-destacado.png is re-generated, writing actual.
+
+[238/240] [computador-escuro] › tests/visual/makStudio.spec.mjs:26:1 › mak studio: um módulo aberto
+[computador-escuro] › tests/visual/makStudio.spec.mjs:19:1 › mak studio: a tabela
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-studio-lista.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-studio-lista.png is re-generated, writing actual.
+
+[239/240] [computador-escuro] › tests/visual/makStudioUso.spec.mjs:7:1 › módulo criado: a lista
+[computador-escuro] › tests/visual/makStudio.spec.mjs:26:1 › mak studio: um módulo aberto
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-studio-montar.png, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-studio-previa.png is re-generated, writing actual.
+
+/__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/mak-studio-previa.png is re-generated, writing actual.
+
+[240/240] [computador-escuro] › tests/visual/makStudioUso.spec.mjs:18:1 › módulo criado: um lançamento novo
+  8 skipped
+  232 passed (5.5m)
