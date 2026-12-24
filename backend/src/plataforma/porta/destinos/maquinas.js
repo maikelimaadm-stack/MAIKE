@@ -89,7 +89,9 @@ export const DESTINO_MAQUINAS = Object.freeze({
         ...(medidor || leitura !== undefined || quando ? ['o medidor não muda pela planilha; a leitura entra pelo diário ou pelo abastecimento'] : []),
         ...(compra !== undefined || valor !== undefined ? ['a compra não muda pela planilha; mude na ficha da máquina'] : []),
       ];
-      return { corpo, erros: comARegraDoCadastro(() => escalaresDoCorpo(corpo)).erros, avisos };
+      // Como o cadastro guarda ("ABC1D23", e não "abc-1d23"): é assim que se sabe o que já está igual.
+      const { valor: escalares, erros } = comARegraDoCadastro(() => escalaresDoCorpo(corpo));
+      return { corpo: { ...corpo, ...escalares }, erros, avisos };
     },
   }),
   /** @param {Record<string, any>} v @param {{ hoje: string }} contexto @param {ReadonlySet<string>} [dePadrao] os que vieram de "igual para todas as linhas" */

@@ -1,4 +1,7 @@
-/** Fontes do Financeiro. Permissão: ver os Lançamentos financeiros. Sem banco, conciliação, DRE nem plano de contas. */
+/**
+ * Fontes do Financeiro. Permissão: ver os Lançamentos financeiros. Sem banco, conciliação, DRE nem plano de contas.
+ * Parceiro, produto e depósito vão pelo nome de hoje (D-PROD-861): mudar o nome não divide o total em dois.
+ */
 import { lerRateios } from '../rateiosFinanceiros.js';
 
 const VER = /** @type {Array<[string, string]>} */ ([['LANCAMENTOS_FINANCEIROS', 'visualizar']]);
@@ -15,7 +18,7 @@ export const FONTES_FINANCEIRO = [
       { id: 'direcao', nome: 'Pagar ou receber', tipo: 'opcao', opcoes: DIRECOES, caminho: 'direcao' },
       { id: 'situacao', nome: 'Situação', tipo: 'opcao', opcoes: ['ABERTO', 'PARCIAL', 'QUITADO'], caminho: 'status' },
       { id: 'lancamento', nome: 'Número do lançamento', tipo: 'texto', caminho: 'operacao.numero' },
-      { id: 'parceiro', nome: 'Parceiro', tipo: 'texto', caminho: 'operacao.parceiro_nome' },
+      { id: 'parceiro', nome: 'Parceiro', tipo: 'texto', caminho: 'operacao.parceiro.nome' },
       { id: 'parceiro_id', nome: 'Parceiro (código interno)', tipo: 'texto', interno: true, alvo: 'parceiro', caminho: 'parceiro_id' },
       { id: 'descricao', nome: 'Descrição', tipo: 'texto', caminho: 'operacao.descricao' },
       { id: 'documento', nome: 'Documento', tipo: 'texto', caminho: 'operacao.documento_referencia' },
@@ -39,7 +42,7 @@ export const FONTES_FINANCEIRO = [
       { id: 'data', nome: 'Data', tipo: 'data', caminho: 'data' },
       { id: 'direcao', nome: 'Pagamento ou recebimento', tipo: 'opcao', opcoes: DIRECOES, caminho: 'titulo.direcao' },
       { id: 'forma', nome: 'Forma', tipo: 'texto', caminho: 'metodo' },
-      { id: 'parceiro', nome: 'Parceiro', tipo: 'texto', caminho: 'titulo.operacao.parceiro_nome' },
+      { id: 'parceiro', nome: 'Parceiro', tipo: 'texto', caminho: 'titulo.operacao.parceiro.nome' },
       { id: 'parceiro_id', nome: 'Parceiro (código interno)', tipo: 'texto', interno: true, alvo: 'parceiro', caminho: 'titulo.parceiro_id' },
       { id: 'lancamento', nome: 'Número do lançamento', tipo: 'texto', caminho: 'titulo.operacao.numero' },
       { id: 'moeda', nome: 'Moeda', tipo: 'texto', caminho: 'titulo.moeda' },
@@ -55,11 +58,11 @@ export const FONTES_FINANCEIRO = [
       { id: 'emissao', nome: 'Emissão', tipo: 'data', caminho: 'operacao.data_emissao' },
       { id: 'direcao', nome: 'Compra ou venda', tipo: 'opcao', opcoes: ['COMPRA', 'VENDA'], converte: { valores: { PAGAR: 'COMPRA', RECEBER: 'VENDA' }, outros: 'VENDA' }, caminho: 'operacao.direcao' },
       { id: 'produto_id', nome: 'Produto (código interno)', tipo: 'texto', cadastro: 'produto', caminho: 'produto_id' },
-      { id: 'item', nome: 'Produto ou serviço', tipo: 'texto', caminho: 'produto_nome', senao: 'descricao' },
-      { id: 'parceiro', nome: 'Parceiro', tipo: 'texto', caminho: 'operacao.parceiro_nome' },
+      { id: 'item', nome: 'Produto ou serviço', tipo: 'texto', caminho: 'produto.nome_produto', senao: 'descricao' },
+      { id: 'parceiro', nome: 'Parceiro', tipo: 'texto', caminho: 'operacao.parceiro.nome' },
       { id: 'lancamento', nome: 'Número do lançamento', tipo: 'texto', caminho: 'operacao.numero' },
       { id: 'documento', nome: 'Documento', tipo: 'texto', caminho: 'operacao.documento_referencia' },
-      { id: 'local', nome: 'Depósito', tipo: 'texto', caminho: 'local_estoque_nome' },
+      { id: 'local', nome: 'Depósito', tipo: 'texto', caminho: 'localEstoque.nome' },
       { id: 'quantidade', nome: 'Quantidade', tipo: 'decimal', casas: 4, unidade_de: 'unidade', caminho: 'quantidade' },
       { id: 'unidade', nome: 'Unidade', tipo: 'texto', caminho: 'unidade' },
       { id: 'moeda', nome: 'Moeda', tipo: 'texto', caminho: 'operacao.moeda' },

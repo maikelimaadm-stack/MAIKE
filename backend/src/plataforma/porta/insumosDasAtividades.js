@@ -5,9 +5,9 @@
  */
 const DA_ATIVIDADE = {
   select: {
-    id: true, data: true, tipo_atividade_nome: true, area_nome: true, centro_custo_nome: true,
+    id: true, data: true, avulsoTipo: { select: { nome: true } }, area_nome: true, centro_custo_nome: true,
     avulsoArea: { select: { nome: true } }, avulsoCentroCusto: { select: { nome: true } },
-    etapa: { select: { tipo_atividade_nome: true, processo: { select: { area: { select: { nome: true } } } } } },
+    etapa: { select: { tipoAtividade: { select: { nome: true } }, processo: { select: { area: { select: { nome: true } } } } } },
   },
 };
 const DO_ESTOQUE = {
@@ -20,7 +20,7 @@ const noPeriodo = (p) => ({ data: { ...(p.de ? { gte: new Date(`${p.de}T00:00:00
 /** @param {any} linha @param {any} servico a atividade @param {Date} data @param {string|null} maquina */
 const emLinha = (linha, servico, data, maquina) => ({
   _id: linha.id, _registro: servico.id, data: data.toISOString().slice(0, 10),
-  atividade: servico.tipo_atividade_nome ?? servico.etapa?.tipo_atividade_nome ?? null,
+  atividade: servico.avulsoTipo?.nome ?? servico.etapa?.tipoAtividade.nome ?? null,
   pasto: servico.avulsoArea?.nome ?? servico.etapa?.processo.area.nome ?? servico.area_nome ?? null,
   centro_custo: servico.avulsoCentroCusto?.nome ?? servico.centro_custo_nome ?? null, maquina,
   produto_id: linha.produto_id, produto: linha.produto.nome_produto, categoria: linha.produto.categoria, local: linha.local.nome,

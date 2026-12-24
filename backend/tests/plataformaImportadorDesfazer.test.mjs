@@ -165,9 +165,12 @@ describe('desfazer uma importação (D-PROD-859)', () => {
     const p = await ok(desfazer(id));
     assert.deepEqual([p.desfeitas, p.ficaram], [1, 2], JSON.stringify(await linhas(id)));
 
-    // De novo com o setor que ficou inativo: a linha diz que ele existe, e que está inativo.
-    const { id: outra } = await ateSimular(`Nome\nVAZIO ${q}`, { destino: 'setores' });
-    assert.match((await linhas(outra))[0].motivos[0].mensagem, /, inativo\)/);
+    // O setor que o desfazer inativou não atrapalha: a planilha corrigida entra de novo. O que alguém inativou é repetição, e a linha diz.
+    await prisma().setor.update({ where: { id: setores.linhas[0].registro_id }, data: { ativo: false } });
+    const { id: outra } = await ateSimular(`Nome\nVAZIO ${q}\nCOM PASTO ${q}`, { destino: 'setores' });
+    const [volta, parada] = await linhas(outra);
+    assert.deepEqual([volta.situacao, volta.motivos, parada.situacao], ['PRONTA', [], 'DUPLICADA']);
+    assert.match(parada.motivos[0].mensagem, /, inativo\)/);
   });
 
   test('enquanto outra planilha grava no mesmo cadastro, espera; o mesmo arquivo de novo diz que foi desfeito', async () => {

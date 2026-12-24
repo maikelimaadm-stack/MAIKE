@@ -30,7 +30,7 @@ export default function JanelaDoIndicador({ indicador, empresaId, comparar, abri
   return (
     <B1Janela aberto onFechar={aoFechar} titulo={indicador.nome} testId="indicador-janela" rodape={relatorio ? <Botao rotulo={t("reports.abrirRelatorio", "Abrir o relatório")} onClick={() => abrirRelatorio(relatorio)} testId="indicador-relatorio" /> : undefined}>
       {recortes.length ? <Campos><SoDeUm sempre aceitos={recortes} recorte={recorte} empresaId={empresaId} onChange={setRecorte} testId="indicador" /></Campos> : null}
-      {falhou ? <Nota>{fraseDaRecusa(so.error, semInternet())}</Nota> : (
+      {falhou ? <><Nota>{fraseDaRecusa(so.error, semInternet())}</Nota><Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void so.refetch()} /></> : (
         <Resumo linhas={[
           { rotulo: t("reports.valor", "Valor"), valor: espera ? t("reports.fazendoAsContas", "Fazendo as contas…") : valorDoIndicador(i, "valor") || t("reports.semValor", "Sem dados") },
           { rotulo: t("automation.periodo", "Período"), valor: periodoDoIndicador(i) },

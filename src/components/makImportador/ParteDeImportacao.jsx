@@ -19,7 +19,7 @@ const querSair = () => confirmar({ titulo: t("importer.sairPergunta", "Sair dest
 /** @param {{ id: string, empresaId: string, aoVoltar: (o?: { descartar?: boolean }) => void, pendente: React.MutableRefObject<boolean> }} props */
 function Aberta({ id, empresaId, aoVoltar, pendente }) {
   const mesa = useMesaDaImportacao({ id, empresaId });
-  pendente.current = mesa.ocupada === "gravar" || (mesa.mexeu && mesa.situacao === "espera");
+  pendente.current = mesa.ocupada === "gravar" || mesa.ocupada === "desfazer" || (mesa.mexeu && mesa.situacao === "espera");
   const erro = mesa.erro ? { mensagemDaFila: fraseDaRecusa(mesa.erro, t("automation.naoAbriu", "Não foi possível abrir. Confira a internet e tente de novo.")) } : null;
   if (mesa.carregando || !mesa.importacao) return <AutomacaoFechada erro={erro} aoVoltar={aoVoltar} tentar={mesa.tentarDeNovo} />;
   return <DetalheDaImportacao mesa={mesa} empresaId={empresaId} aoVoltar={aoVoltar} />;

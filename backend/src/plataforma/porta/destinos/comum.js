@@ -29,6 +29,17 @@ export const porChave = (linhas, chaves, rotulo) => {
   return m;
 };
 
+/**
+ * Sem os que uma planilha criou e o desfazer deixou inativos, porque a tela deles não exclui: a planilha certa entra de novo, como se a
+ * errada não tivesse existido. @param {any} db @param {string} clienteId @param {readonly any[]} linhas @returns {Promise<any[]>}
+ */
+export const semOsDesfeitos = async (db, clienteId, linhas) => {
+  const inativos = linhas.filter((l) => l.ativo === false).map((l) => l.id);
+  const sairam = inativos.length ? await db.importacaoLinha.findMany({ where: { cliente_id: clienteId, registro_id: { in: inativos }, avisos: { array_contains: [{ codigo: 'DESFEITA' }] } }, select: { registro_id: true } }) : [];
+  const fora = new Set(sairam.map((/** @type {any} */ x) => x.registro_id));
+  return linhas.filter((l) => !fora.has(l.id));
+};
+
 /** O nome para achar parecidos. @param {unknown} nome @param {import('../../../../../compartilhado/plataforma/importador/conferir.js').Sinais} [distingue] @returns {import('../../../../../compartilhado/plataforma/importador/conferir.js').ChaveDaLinha[]} */
 export const nomeParecido = (nome, distingue = null) => (chaveDoTexto(nome) ? [{ chave: `nome~${chaveDoTexto(nome)}`, nome: 'nome parecido com o', forca: 'parecida', distingue }] : []);
 /** @param {string} o_que @param {string} nome @param {unknown} valor @returns {import('../../../../../compartilhado/plataforma/importador/conferir.js').ChaveDaLinha[]} */
@@ -55,6 +66,14 @@ const corrigido = async (db, clienteId, tabela, id, campos, desde) => {
     return campos.some((c) => mudou?.includes(c) || (Object.hasOwn(depois ?? {}, c) && JSON.stringify(antes?.[c] ?? null) !== JSON.stringify(depois[c] ?? null)));
   });
 };
+/** Os textos que a tela do cadastro escreve em maiúsculas. O servidor guarda como vem, então a planilha faz o mesmo que ela. @template {Record<string, any>} T @param {T} corpo @param {readonly string[]} campos @returns {T} */
+export const comoNaTela = (corpo, campos) => ({ ...corpo, ...Object.fromEntries(campos.filter((c) => typeof corpo[c] === 'string').map((c) => [c, corpo[c].trim().toUpperCase()])) });
+/** O valor que iria no pedido é o que o cadastro já guarda? O dia vai como texto, e o número, como número ou texto. @param {any} novo @param {any} guardado */
+const jaGuarda = (novo, guardado) => {
+  if (guardado instanceof Date) return guardado.toISOString().slice(0, 10) === novo;
+  if (typeof guardado?.toFixed === 'function' && novo !== null) return Number(guardado) === Number(novo);
+  return JSON.stringify(novo ?? null) === JSON.stringify(guardado ?? null);
+};
 /** Os estados do Brasil por extenso: o cadastro guarda a sigla. */
 export const ESTADOS = Object.freeze(Object.fromEntries(Object.entries({
   AC: 'Acre', AL: 'Alagoas', AP: 'Amapá', AM: 'Amazonas', BA: 'Bahia', CE: 'Ceará', DF: 'Distrito Federal', ES: 'Espírito Santo', GO: 'Goiás', MA: 'Maranhão', MT: 'Mato Grosso', MS: 'Mato Grosso do Sul',
@@ -65,20 +84,23 @@ export const ESTADOS = Object.freeze(Object.fromEntries(Object.entries({
 /**
  * Como a planilha muda um cadastro que já existe (D-PROD-806): só com o que ela traz, pela rota de editar da tela, com a sessão de
  * quem confirmou. `identifica`: as colunas que dizem qual é; o nome igual a menos da grafia não troca o que está no cadastro.
- * @param {{ url: string, telas: string[], tabela: string, nome: string, identifica: string[], montar: (v: Record<string, any>, contexto: any) => any, junta?: { le: string, com: (corpo: Record<string, any>, agora: any) => Record<string, any> }, comEmpresa?: boolean, empresaNoPedido?: boolean, comVersao?: boolean }} o `junta`: o que se soma ao que já está, em vez de trocar
+ * @param {{ url: string, telas: string[], tabela: string, nome: string, identifica: string[], montar: (v: Record<string, any>, contexto: any) => any, junta?: (corpo: Record<string, any>, agora: any) => Record<string, any>, comEmpresa?: boolean, empresaNoPedido?: boolean, comVersao?: boolean }} o `junta`: o que se soma ao que já está, em vez de trocar
  */
 export const mudarPelaTela = ({ url, telas, tabela, nome, identifica, montar, junta = undefined, comEmpresa = true, empresaNoPedido = comEmpresa, comVersao = false }) => Object.freeze({
   identifica, montar,
   op: Object.freeze({ id: `${tabela}.mudar`, rota: { metodo: 'PATCH', url: `${url}/:id` }, permissao: { exige: telas.flatMap((t) => [[t, 'editar'], [t, 'salvar']]) } }),
-  /** @param {any} db @param {Onde} onde @param {{ alvo: string, corpo: Record<string, any>, desde?: Date|null }} linha @returns {Promise<Record<string, any>|symbol|null>} `null`: não existe mais; sem nada a mudar, vazio */
-  pedido: async (db, { clienteId, empresaId }, { alvo, corpo, desde = null }) => {
+  /** @param {any} db @param {Onde} onde @param {{ alvo: string, corpo: Record<string, any>, desde?: Date|null, temExtras?: (guardados: Record<string, any>) => boolean }} linha `temExtras`: os campos criados já são estes? @returns {Promise<Record<string, any>|symbol|null>} `null`: não existe mais; sem nada a mudar, vazio */
+  pedido: async (db, { clienteId, empresaId }, { alvo, corpo, desde = null, temExtras = () => false }) => {
     const onde = { cliente_id: clienteId, id: alvo, ...(comEmpresa ? { empresa_id: empresaId } : {}) };
-    const agora = await db[tabela].findFirst({ where: onde, select: { [nome]: true, updatedAt: true, ...(comVersao ? { versao: true } : {}), ...(junta ? { [junta.le]: true } : {}) } });
+    const agora = await db[tabela].findFirst({ where: onde, ...(corpo.extras ? { omit: { extras: false } } : {}) });
     if (!agora) return null;
-    // O servidor pode ter caído depois de gravar esta linha: se o cadastro já tem tudo o que ela traz, quem mudou foi ela.
-    if (desde && agora.updatedAt > desde && await corrigido(db, clienteId, tabela, alvo, Object.keys(corpo), desde)) { const inteiro = await db[tabela].findFirst({ where: onde }); if (!Object.entries(corpo).every(([k, v]) => k in inteiro && String(inteiro[k]) === String(v))) return MUDOU_DEPOIS; }
-    const { [nome]: dito, ...resto } = junta ? junta.com(corpo, agora) : corpo;
-    const muda = { ...resto, ...(dito === undefined || chaveDoTexto(dito) === chaveDoTexto(agora[nome]) ? {} : { [nome]: dito }) };
-    return Object.keys(muda).length ? { ...muda, ...(empresaNoPedido ? { empresa_id: empresaId } : {}), ...(comVersao ? { versao: agora.versao } : {}) } : {};
+    const { [nome]: dito, extras, extras_versao: versaoDosExtras, ...resto } = junta ? junta(corpo, agora) : corpo;
+    const nomeNovo = dito === undefined || chaveDoTexto(dito) === chaveDoTexto(agora[nome]) ? {} : { [nome]: dito };
+    // O que já está igual não vai: gravar de novo mudaria a data, e a trilha diria que alguém mexeu no cadastro.
+    const muda = { ...Object.fromEntries(Object.entries(resto).filter(([k, v]) => !(k in agora && jaGuarda(v, agora[k])))), ...nomeNovo, ...(extras && !temExtras(agora.extras ?? {}) ? { extras, extras_versao: versaoDosExtras } : {}) };
+    if (!Object.keys(muda).length) return {};
+    // Se quem mexeu depois da conferência foi esta mesma linha (o servidor caiu antes de marcar), o cadastro já tem tudo e parou acima.
+    if (desde && agora.updatedAt > desde && await corrigido(db, clienteId, tabela, alvo, Object.keys(muda), desde)) return MUDOU_DEPOIS;
+    return { ...muda, ...(empresaNoPedido ? { empresa_id: empresaId } : {}), ...(comVersao ? { versao: agora.versao } : {}) };
   },
 });

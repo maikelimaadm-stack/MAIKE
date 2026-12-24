@@ -365,6 +365,7 @@
   "quandoCancelarAbastecimento": "When a fueling is canceled",
   "quandoCancelarLancamento": "When a financial entry is canceled",
   "quandoConfirmarLancamento": "When a financial entry is confirmed",
+  "quandoCorrigirAbastecimento": "When a fueling is corrected",
   "quandoEntrar": "When stock comes in",
   "quandoEntrarAnimais": "When animals arrive at the farm",
   "quandoExcluirAjuste": "When an adjustment is deleted",

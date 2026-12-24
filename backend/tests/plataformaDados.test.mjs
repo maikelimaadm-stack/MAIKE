@@ -179,9 +179,10 @@ describe('leitura das fontes', () => {
   test('passa de uma página sem repetir nem perder, e acima do teto recusa em vez de somar pela metade', async () => {
     const p = prisma();
     const marca = randomUUID().slice(0, 6);
+    const produto = await p.produto.create({ data: { cliente_id: s.c, empresa_id: s.e2.id, numero_produto: marca, nome_produto: `P ${marca}`, unidade_principal_estoque: 'L' } });
     await p.estoqueLoteNota.createMany({
       data: Array.from({ length: 4100 }, () => ({
-        cliente_id: s.c, empresa_id: s.e2.id, produto_id: s.diesel2.id, produto_nome: `P ${marca}`, local_estoque_id: s.local.id, local_estoque_nome: 'L', custo_unitario: '0.1', quantidade_entrada: '1.0001', quantidade_disponivel: '1.0001', status: 'Disponivel',
+        cliente_id: s.c, empresa_id: s.e2.id, produto_id: produto.id, produto_nome: `P ${marca}`, local_estoque_id: s.local.id, local_estoque_nome: 'L', custo_unitario: '0.1', quantidade_entrada: '1.0001', quantidade_disponivel: '1.0001', status: 'Disponivel',
       })),
     });
     const f = fonte('estoque.camadas');
@@ -194,6 +195,7 @@ describe('leitura das fontes', () => {
     const r = await naFazenda((x) => calcularIndicadores({ ...x, ...portaMaike.oQueExiste(), permite: () => true, casasDaMoeda: () => 2, ids: ['estoque.valor'], limite: 4000 }), s, s.e2.id);
     assert.deepEqual([r.indicadores[0].situacao, r.indicadores[0].valor, r.indicadores[0].motivo], ['SEM_VALOR', null, 'CONSULTA_GRANDE_DEMAIS']);
     await p.estoqueLoteNota.deleteMany({ where: { cliente_id: s.c, produto_nome: `P ${marca}` } });
+    await p.produto.delete({ where: { id: produto.id } });
   });
 
   test('produto em saco tem o saldo em quilo; quilo com litro não se somam', async () => {

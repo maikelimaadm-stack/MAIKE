@@ -17,7 +17,7 @@ import { ErroPlataforma, ehDia } from '../../../../compartilhado/plataforma/inde
 import { horasDo } from '../../../../compartilhado/plataforma/automacoes/index.js';
 import { REGRAS } from './regrasPublicadas.js';
 import { DO_STUDIO, fatosDoStudio } from './leiturasStudio.js';
-import { encerrarPropostas, montarProposta, origensVencidas, resolverSituacoes, vencerPropostas } from './propostas.js';
+import { encerrarEstas, encerrarPropostas, montarProposta, mesmoPedido, origensVencidas, resolverSituacoes, vencerPropostas } from './propostas.js';
 
 const PAGINAS = 5;
 /** A regra que ficou parada (com erro, ou esperando a correção) retoma os fatos do ponto em que estava, até este tanto. */
@@ -175,10 +175,12 @@ export const agendador = Object.freeze({
           // Parada por erro: continua marcada até alguém religar, que é quando ela retoma os fatos de onde parou.
           ...(atual && !atual.ativo && atual.falhas ? { falhas: atual.falhas } : {}),
         };
-        await prisma.automacao.upsert({
-          where: { cliente_id_definicao_id_empresa_id: { cliente_id: r.cliente_id, definicao_id: r.id, empresa_id: empresaId } },
-          create: { cliente_id: r.cliente_id, empresa_id: empresaId, definicao_id: r.id, acao: 'regra', ativo: false, ...dados }, update: dados,
-        });
+        // Outro servidor pode ter trocado a versão, e já rodado, desde a leitura: escrever por cima esqueceria o que ela avisou.
+        if (atual) {
+          const { count } = await prisma.automacao.updateMany({ where: { cliente_id: r.cliente_id, id: atual.id, definicao_versao: atual.definicao_versao }, data: dados });
+          // Não olha mais uma lista: ninguém voltaria a conferir o que a versão de antes avisou.
+          if (count && (!doc.olhar || doc.olhar.so_do_fato)) await resolverSituacoes(prisma, [atual.id]);
+        } else await prisma.automacao.createMany({ skipDuplicates: true, data: [{ cliente_id: r.cliente_id, empresa_id: empresaId, definicao_id: r.id, acao: 'regra', ativo: false, ...dados }] });
       }
     }
     const paradas = linhas.filter((l) => l.ativo && !vivas.has(`${l.cliente_id}|${l.definicao_id}|${l.empresa_id}`)).map((l) => l.id);
@@ -230,9 +232,13 @@ export const agendador = Object.freeze({
           campos: a.campos ?? [], destinatarios: a.destinatarios ?? [], dados: a.dados ?? Prisma.DbNull, situacoes: a.situacoes ?? [], registro_tipo: a.registro_tipo ?? null, registro_id: a.registro_id ?? null,
         }],
       })).count,
-      propor: async (/** @type {any} */ p) => (await tx.propostaAutomacao.createMany({
-        skipDuplicates: true, data: [{ ...base, versao: linha.definicao_versao, titulo: cortar(p.titulo, 160), vence_em: p.vence_em, chave: chaveDe(p.chave), origem: p.origem, fonte: p.fonte, campos: p.campos, ...await montarProposta(tx, p.operacao, p.corpo, linha.empresa_id, p.pessoa) }],
-      })).count,
+      propor: async (/** @type {any} */ p) => {
+        const nova = { titulo: cortar(p.titulo, 160), ...await montarProposta(tx, p.operacao, p.corpo, linha.empresa_id, p.pessoa) };
+        // O mesmo registro, corrigido: fica pronto o de agora. Se nada do pedido mudou, o que já espera continua.
+        const espera = p.do_fato ? await tx.propostaAutomacao.findFirst({ where: { cliente_id: linha.cliente_id, automacao_id: linha.id, origem: p.origem, situacao: 'PENDENTE' }, select: { titulo: true, operacao: true, corpo: true } }) : null;
+        if (espera && !mesmoPedido(espera, nova)) await encerrarEstas(tx, linha, [p.origem]);
+        return (await tx.propostaAutomacao.createMany({ skipDuplicates: true, data: [{ ...base, versao: linha.definicao_versao, vence_em: p.vence_em, chave: chaveDe(p.chave), origem: p.origem, fonte: p.fonte, campos: p.campos, ...nova }] })).count;
+      },
       avisosDesde: (/** @type {Date} */ desde) => tx.avisoInterno.count({ where: { ...base, createdAt: { gte: desde } } }),
       /** Aviso em aberto cujas situações acabaram todas: resolvido. @param {string[]} valendo */
       resolver: async (valendo) => {
@@ -240,10 +246,16 @@ export const agendador = Object.freeze({
           UPDATE "AvisoInterno" SET resolvido_em = ${agora}, "updatedAt" = ${agora}
            WHERE cliente_id = ${linha.cliente_id} AND automacao_id = ${linha.id} AND resolvido_em IS NULL AND cardinality(situacoes) > 0 AND NOT (situacoes && ${valendo}::text[])`);
       },
+      /** O que ela tinha avisado sobre os dados deixa de contar como em aberto. */
+      recomecar: () => resolverSituacoes(tx, [linha.id]),
+      /** O aviso que falava só destes registros. @param {string[]} registros */
+      resolverDe: async (registros) => { await tx.avisoInterno.updateMany({ where: { cliente_id: linha.cliente_id, automacao_id: linha.id, resolvido_em: null, registro_id: { in: registros } }, data: { resolvido_em: agora } }); },
       /** Destas, as que tiveram a última proposta vencida. @param {string[]} origens @returns {Promise<Set<string>>} */
       venceram: (origens) => origensVencidas(tx, linha, origens),
       /** Proposta que ninguém decidiu e cuja situação acabou: encerrada. @param {string[]} valendo */
       encerrar: (valendo) => encerrarPropostas(tx, linha, valendo),
+      /** @param {string[]} origens */
+      encerrarEstas: (origens) => encerrarEstas(tx, linha, origens),
       anotar: async (/** @type {any} */ e) => { await tx.automacaoExecucao.create({ data: { ...base, versao: linha.definicao_versao, ...e } }); },
       andar: async (/** @type {any} */ dados) => {
         await tx.automacao.update({ where: onde, data: { ...dados, ultima_em: agora, falhas: 0, ultimo_erro: null, proxima_em: proximaVez(doc.quando, agora, await fusoDe(tx, linha.cliente_id, linha.empresa_id)) } });

@@ -43,6 +43,7 @@
   "desfazerInativa": "Lo que creó ({{quantos}}) queda inactivo, porque este registro no se elimina. En una próxima planilla, cuenta como ya registrado.",
   "desfazerModulo": "Lo que creó ({{quantos}}) sale de {{nome}}.",
   "desfazerNaoVolta": "Lo que ya existía y la planilla cambió no vuelve: su historial dice cómo era.",
+  "desfazerParou": "Se detuvo a la mitad. Toca Deshacer para quitar lo que falta.",
   "desfazerPergunta": "¿Deshacer esta importación?",
   "desfeita": "Deshecha",
   "desfez": "Importación deshecha",

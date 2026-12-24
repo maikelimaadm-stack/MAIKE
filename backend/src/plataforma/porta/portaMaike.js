@@ -16,7 +16,7 @@ import { montarCatalogoDeDados } from '../catalogoDados/catalogoDados.js';
 import { montarIndicadores } from '../indicadores/contratoIndicador.js';
 import { indicadoresDosRelatorios } from '../indicadores/indicadorDaPessoa.js';
 import { ErroPlataforma, resolverPeriodo } from '../../../../compartilhado/plataforma/index.js';
-import { diaDaEmpresa, horaDaEmpresa, lerAcesso, lerPessoa, nomesDasPessoas, nomesDosQueNaoVeem, pessoasAtivas } from './acesso.js';
+import { diaDaEmpresa, horaDaEmpresa, lerAcesso, lerPessoa, nomesDasPessoas, osQueNaoVeem, pessoasAtivas } from './acesso.js';
 import { agendador, rodaNoDia, resumoDaChave } from './agendador.js';
 import { regrasDaFazenda } from './regrasDaFazenda.js';
 import { criarAvisosNoBanco } from './avisos.js';
@@ -177,8 +177,8 @@ export const portaMaike = Object.freeze({
   }),
   ORIGEM_FATOS,
   origemDoIndicador,
-  /** Das pessoas escolhidas, o nome das que não veem estes dados (e por isso não receberiam). @param {any} pessoa @param {string} empresaId @param {string[]} ids @param {{ fonte: string, campos: string[] }} origem @returns {Promise<string[]>} */
-  quemNaoVe: (pessoa, empresaId, ids, origem) => nomesDosQueNaoVeem(pessoa.clienteId, ids, (/** @type {any} */ p) => veOrigem(oQueVe(oQueExiste(p), p), origem), (contexto) => pessoaComModulos(contexto, empresaId)),
+  /** Das pessoas escolhidas, as que não veem estes dados (e por isso não receberiam). @param {any} pessoa @param {string} empresaId @param {string[]} ids @param {{ fonte: string, campos: string[] }} origem @returns {Promise<Array<{ id: string, nome: string }>>} */
+  quemNaoVe: (pessoa, empresaId, ids, origem) => osQueNaoVeem(pessoa.clienteId, ids, (/** @type {any} */ p) => veOrigem(oQueVe(oQueExiste(p), p), origem), (contexto) => pessoaComModulos(contexto, empresaId)),
   /** O erro como a pessoa pode ler: o que é nosso sai como está; o do banco ou do código, não. @param {unknown} erro */
   explicar: (erro) => (erro instanceof ErroPlataforma || erro instanceof AppError ? erro.message : 'não rodou por um erro do sistema; ela tenta de novo sozinha'),
   /**

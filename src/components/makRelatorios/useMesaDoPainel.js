@@ -63,7 +63,7 @@ export function useMesaDoPainel({ chave, novo, empresaId, aoGuardar }) {
   };
   return {
     chave, doc, gravado: base, pendente, ocupada, gravando, mudar, mudouPorFora: rascunho.mudouPorFora, descartar: rascunho.descartar, manter: rascunho.manter,
-    relatorios: relatorios.data ?? [], indicadores: indicadores.data ?? [], pode: paineis.data?.pode ?? { ver: false, montar: false, publicar: false }, problemasDe,
+    relatorios: relatorios.data ?? [], indicadores: indicadores.data ?? [], listas: { relatorios, indicadores }, pode: paineis.data?.pode ?? { ver: false, montar: false, publicar: false }, problemasDe,
     carregando: Boolean(chave) && (aberto.isPending || !doc), erro: aberto.data ? null : aberto.error, tentarDeNovo: () => void aberto.refetch(),
     guardar: () => gravar("guardar", () => comOperacao("meu", (p) => guardarParaMim({ ...p, empresaId, chave }))),
     publicar: () => gravar("publicar", (aoCriar) => comOperacao("todos", (p) => publicarPainel({ ...p, empresaId, aberto: base, pendente, aoCriar }))),

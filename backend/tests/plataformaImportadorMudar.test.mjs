@@ -93,7 +93,7 @@ describe('produtos', () => {
     assert.deepEqual(resumo(r.linhas).map((l) => l[1]), ['PRONTA', 'PRONTA'], JSON.stringify(r.linhas));
     await gravar(r);
     const depois = await prisma().produto.findUnique({ where: { id: p.id } });
-    assert.deepEqual([depois.categoria, depois.observacoes], ['Nutrição', 'mudou']);
+    assert.deepEqual([depois.categoria, depois.observacoes], ['Nutrição', 'MUDOU']);
     assert.equal((await prisma().produto.findFirst({ where: { cliente_id: A.c, nome_produto: novo } })).categoria, 'Geral');
     const c = await ligar(await enviar('produtos', ['Categoria', 'Nutrição']), { padroes: { nome_produto: sal } });
     assert.deepEqual([c.ok, c.problemas[0].codigo], [false, 'CAMPO_OBRIGATORIO']);
@@ -196,7 +196,7 @@ describe('os outros cadastros', () => {
     assert.deepEqual([a, b].map((r) => [r.linhas[0].situacao, r.importacao.simulacao.ensaio.recusadas]), [['PRONTA', 0], ['PRONTA', 0]], JSON.stringify([a.linhas, b.linhas]));
     await gravar(a); await gravar(b);
     const [s, d] = [await prisma().setor.findUnique({ where: { id: setor.id } }), await prisma().localEstoque.findUnique({ where: { id: deposito.id } })];
-    assert.deepEqual([s.nome, s.tipo, s.cidade, d.capacidade, d.descricao], [st, 'Arrendado', 'Sorriso', '20 t', 'fica']);
+    assert.deepEqual([s.nome, s.tipo, s.cidade, d.capacidade, d.descricao], [st, 'Arrendado', 'SORRISO', '20 T', 'fica']);
   });
 });
 

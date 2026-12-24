@@ -17,8 +17,10 @@ export default function PassoGravar({ mesa, empresaId }) {
   const parteVista = vistas?.total ? Math.round((vistas.feitas / vistas.total) * 100) : 0;
   const fora = repetidas + erros + recusadas;
   const jaDesfez = desfeitas + ficaram > 0;
+  /** Pausada, ou a pessoa saiu: há linhas por onde o desfazer nem passou. */
+  const parouDeDesfazer = jaDesfez && !ocupada && (importacao.desfazer?.quantas ?? 0) > ficaram;
   const nota = ocupada === "desfazer" && !esperando ? t("importer.fiqueNaTelaDesfazer", "Deixe esta tela aberta até terminar. Se sair, é só pedir para desfazer de novo.")
-    : jaDesfez && !esperando ? "" : situacao === "cancelada" && !esperando ? (gravadas ? t("importer.canceladaComGravadas", "O que já tinha entrado continua no cadastro. O resto foi descartado.") : t("importer.canceladaSemGravar", "Nada foi gravado no cadastro."))
+    : parouDeDesfazer ? t("importer.desfazerParou", "Parou no meio. Toque em Desfazer para tirar o que falta.") : jaDesfez && !esperando ? "" : situacao === "cancelada" && !esperando ? (gravadas ? t("importer.canceladaComGravadas", "O que já tinha entrado continua no cadastro. O resto foi descartado.") : t("importer.canceladaSemGravar", "Nada foi gravado no cadastro."))
     : esperando ? t("importer.esperando", "Continua sozinho em {{segundos}} segundos, para não travar as outras telas.", { segundos: esperando })
       : ocupada === "gravar" ? t("importer.fiqueNaTela", "Deixe esta tela aberta até terminar. Se sair, dá para continuar depois de onde parou.")
         : situacao === "faltou" ? t("importer.continuarNota", "Parou no meio. Continuar segue de onde parou, sem repetir o que já entrou.")

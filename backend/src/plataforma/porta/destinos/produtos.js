@@ -1,7 +1,7 @@
 /** Importar produtos: a operação é a do cadastro de produto, com as regras dela. */
 import { listaDeNomes } from '../../../../../compartilhado/plataforma/importador/index.js';
 import { CARENCIA_MAXIMA_DIAS, UNIDADES_ESTOQUE, UNIDADE_ESTOQUE_MAX } from '../../../modules/produtos/produtoService.js';
-import { TETO_DE_CADASTROS, mesmo, mudarPelaTela, nomeParecido, osQueExistem, porChave } from './comum.js';
+import { TETO_DE_CADASTROS, comoNaTela, mesmo, mudarPelaTela, nomeParecido, osQueExistem, porChave } from './comum.js';
 import { desfazerPelaTela } from './desfazer.js';
 
 /** As opções da tela do produto (a rota aceita qualquer texto; a importação só estas, para não criar outra grafia). */
@@ -11,8 +11,8 @@ export const COMO_SE_ESCREVE = Object.freeze({ KG: ['quilo', 'quilos', 'quilogra
 /** @param {any} p */
 const chaves = (p) => [...mesmo('nome', 'mesmo nome', p.nome_produto?.trim().toUpperCase()), ...mesmo('barras', 'mesmo código de barras', p.codigo_barras?.trim()), ...nomeParecido(p.nome_produto)];
 
-/** Os números como o cadastro os recebe. @param {Record<string, any>} v */
-const corpoDoProduto = ({ estoque_minimo: minimo, carencia_dias: carencia, ...resto }) => ({ ...resto, ...(minimo === undefined ? {} : { estoque_minimo: Number(minimo) }), ...(carencia === undefined ? {} : { carencia_dias: Number(carencia) }) });
+/** Os textos e os números como o cadastro os recebe da tela. @param {Record<string, any>} v */
+const corpoDoProduto = ({ estoque_minimo: minimo, carencia_dias: carencia, ...resto }) => ({ ...comoNaTela(resto, ['descricao', 'observacoes']), ...(minimo === undefined ? {} : { estoque_minimo: Number(minimo) }), ...(carencia === undefined ? {} : { carencia_dias: Number(carencia) }) });
 
 export const DESTINO_PRODUTOS = Object.freeze({
   id: 'produtos',

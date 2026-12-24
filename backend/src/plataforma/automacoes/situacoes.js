@@ -71,8 +71,11 @@ export const lerSituacoes = async ({ doc, existe, porta, pessoa, f, fatos = [], 
   const tipoDoPeriodo = olhar?.periodo?.tipo;
   const muda = [...FECHADOS, ...CORRENDO].includes(tipoDoPeriodo) ? porta.periodo(olhar.periodo, hoje) : null;
   const doPeriodo = !muda ? '' : FECHADOS.includes(tipoDoPeriodo) ? `@${muda.de}|${muda.ate}` : `@${muda.de}`;
+  const fonte = catalogo.get(olhar?.fonte);
+  /** O código de quem o grupo mostra pelo nome: trocar o nome do produto não faz dele outro caso. @type {Record<string, string>} */
+  const codigos = Object.fromEntries((olhar?.agrupar?.campos ?? []).filter((/** @type {string} */ c) => fonte?.campos.some((/** @type {any} */ x) => x.id === `${c}_id`)).map((/** @type {string} */ c) => [c, `${c}_id`]));
   const achar = (/** @type {any[]} */ linhas) => {
-    const situacoes = encontrar(doc, linhas, { existe, hoje }).map((s) => (s.registro_id === null || s.registro_id === 'indicador' ? { ...s, chave: `${s.chave}${doPeriodo}` } : s));
+    const situacoes = encontrar(doc, linhas, { existe, hoje, codigos }).map((s) => (s.registro_id === null || s.registro_id === 'indicador' ? { ...s, chave: `${s.chave}${doPeriodo}` } : s));
     if (!sem_limite && situacoes.length > LIMITE_DE_SITUACOES) throw new ErroPlataforma('CONDICAO_LARGA', `${situacoes.length} registros ao mesmo tempo; aperte a condição (até ${LIMITE_DE_SITUACOES})`);
     return situacoes;
   };
@@ -95,12 +98,11 @@ export const lerSituacoes = async ({ doc, existe, porta, pessoa, f, fatos = [], 
       i.moeda ?? f.moeda,
     );
   }
-  const fonte = catalogo.get(olhar.fonte);
   const registros = olhar.so_do_fato ? [...new Set(fatos.map((x) => x.entidade_id))] : null;
   if (registros && !registros.length) return tudo([]);
   const pedido = {
     tx: f.tx, clienteId: pessoa.clienteId, empresaId: f.empresaId, hoje, registros, com_id: Boolean(fonte.modelo || registros), com_destino: Boolean(fonte.abre || (fonte.por_registro && fonte.registro)),
-    campos: [...camposDaFonteUsados(doc, existe), ...(fonte.chave ?? [])], periodo: olhar.periodo ? { ...porta.periodo(olhar.periodo, hoje), ...(olhar.periodo.campo ? { campo: olhar.periodo.campo } : {}) } : null, recorte: olhar.recorte ?? {},
+    campos: [...camposDaFonteUsados(doc, existe), ...(fonte.chave ?? []), ...Object.values(codigos)], periodo: olhar.periodo ? { ...porta.periodo(olhar.periodo, hoje), ...(olhar.periodo.campo ? { campo: olhar.periodo.campo } : {}) } : null, recorte: olhar.recorte ?? {},
     condicao: olhar.agrupar ? null : doc.se ?? null,
   };
   const linhas = await lerFonte(fonte, pedido);

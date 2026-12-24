@@ -1,11 +1,11 @@
-import React, { useState } from "react";
+import React, { useContext, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import "@/styles/mak-studio.css";
 import "@/styles/mak-automacoes.css";
 import "@/styles/mak-relatorios.css";
 import { Botao, Nota } from "@/components/makStudio/PecasDoStudio";
 import GraficoDoRelatorio from "./GraficoDoRelatorio";
-import FolhaDoPainel from "./FolhaDoPainel";
+import FolhaDoPainel, { NoPapel } from "./FolhaDoPainel";
 import JanelaDosRegistros from "./JanelaDosRegistros";
 import { PilulaDePeriodo, Variacao } from "./PecasDoRelatorio";
 import PilulaSoDe, { useNomesDoRecorte } from "./PilulaSoDe";
@@ -26,9 +26,12 @@ const LINHAS = 5;
 export const emFila = criarFila(4);
 /** @param {string} empresaId @param {any} pedido @param {number} [linhas] */
 const useResultado = (empresaId, pedido, linhas = LINHAS) => useQuery({
-  queryKey: [CHAVE_DOS_RELATORIOS, "painel", empresaId, JSON.stringify(pedido), linhas], enabled: Boolean(pedido), retry: false, staleTime: 60_000, refetchOnWindowFocus: false, placeholderData: keepPreviousData,
+  queryKey: [CHAVE_DOS_RELATORIOS, "painel", empresaId, JSON.stringify(pedido), linhas], enabled: Boolean(pedido), retry: false, retryOnMount: !useContext(NoPapel), staleTime: 60_000, refetchOnWindowFocus: false, placeholderData: keepPreviousData,
   queryFn: () => emFila(() => gerarRelatorio(empresaId, pedido, { por_pagina: linhas })),
 });
+
+/** Atualizar que falha não pode deixar os números de antes passarem por novos. @param {{ erro: unknown, tentar: () => unknown }} props */
+export const NumerosDeAntes = ({ erro, tentar }) => (erro ? <div role="alert"><Nota>{t("reports.numerosDeAntes", "Não deu para atualizar: estes números são os de antes. {{motivo}}", { motivo: fraseDaRecusa(erro, semInternet()) })}</Nota><Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void tentar()} /></div> : null);
 
 /** Os números do período, com quanto mudaram. @param {{ empresaId: string, pedido: any }} props */
 function Numeros({ empresaId, pedido }) {
@@ -37,6 +40,7 @@ function Numeros({ empresaId, pedido }) {
   const [linha] = r?.linhas ?? [];
   const contas = pedido.documento.colunas.filter((/** @type {any} */ c) => c.variacao === undefined);
   return (
+    <>
     <ul className="mk-rel__indicadores" data-testid="painel-numeros" aria-busy={!r || antigo}>
       {contas.map((/** @type {any} */ c) => {
         const coluna = r?.colunas.find((/** @type {any} */ x) => x.id === c.id);
@@ -48,6 +52,8 @@ function Numeros({ empresaId, pedido }) {
         );
       })}
     </ul>
+    <NumerosDeAntes erro={error} tentar={refetch} />
+    </>
   );
 }
 /**
@@ -66,11 +72,12 @@ export function CartaoDoRelatorio({ empresaId, titulo, pedido, acao = null, soTa
       {r?.grafico ? null : (
         <div className="mk-graf">
           <h4>{titulo}</h4>
-          {error ? <><Nota>{fraseDaRecusa(error, semInternet())}</Nota><Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void refetch()} /></>
+          {error && !r ? <><Nota>{fraseDaRecusa(error, semInternet())}</Nota><Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void refetch()} /></>
             : !r ? <Nota>{t("reports.fazendoAsContas", "Fazendo as contas…")}</Nota>
               : r.linhas.length ? <TabelaDaPrevia resultado={r} /> : <Nota>{soTabela ? t("reports.nadaNestePeriodo", "Nada neste período.") : t("reports.graficoVazio", "Nada para desenhar neste período.")}</Nota>}
         </div>
       )}
+      {r ? <NumerosDeAntes erro={error} tentar={refetch} /> : null}
       {linha ? <JanelaDosRegistros empresaId={empresaId} pedido={pedido} marca={r?.marca} linha={linha} pendente={false} baixar={null} saindo={false} aoFechar={() => setLinha(null)} /> : null}
     </section>
   );
