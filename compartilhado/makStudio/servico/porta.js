@@ -31,7 +31,7 @@
  * @typedef {{ definicao_id: string, ambiente: string, empresa_id: string }} Escopo
  * @typedef {Escopo & { nenhum: boolean, mexido_desde: string|null, pendentes: string[], criado_por: string|null, maximo: number }} Recorte  o que o aparelho guarda: o mexido desde a data, mais o pendente de qualquer data, até `maximo`
  * @typedef {{ id: string, rotulo: string, ativo?: boolean, dados: Record<string, any>, listas?: Record<string, string[]> }} ItemDeCadastro
- * @typedef {{ chave: string, registro_id: string, integracao_id: string, tipo: string, modo: 'simulado'|'proposta', estado: 'simulado'|'proposto'|'lancado'|'recusado'|'vencido'|'desfeito'|'desligado', rascunho?: boolean, pedido: any, criado_em: string }} LinhaDoEfeito  `rascunho`: lançado, e ainda falta alguém confirmar no destino
+ * @typedef {{ chave: string, registro_id: string, integracao_id: string, tipo: string, modo: 'simulado'|'proposta', estado: 'simulado'|'proposto'|'lancado'|'recusado'|'vencido'|'desfeito'|'desligado', rascunho?: boolean, destino?: { id: string, numero: string|null }, pedido: any, criado_em: string }} LinhaDoEfeito  `rascunho`: lançado, e ainda falta alguém confirmar no destino; `destino`: qual lançamento é, lá
  * @typedef {{ id: string, empresa_id: string, registro_id: string, autor_id: string, texto: string, marcados: string[], criado_em: string, apagado_em: string|null }} LinhaDoComentario
  * @typedef {{ id: string, definicao_id: string, empresa_id: string, ambiente: string, dono_id: string, de_todos: boolean, nome: string, dados: any, versao: number }} LinhaDaVisao
  *

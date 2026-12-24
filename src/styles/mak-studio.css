@@ -137,6 +137,8 @@
 .mk-uso__teste { flex-wrap: wrap; margin-bottom: 8px; }
 .mk-uso__teste > span { flex: 1 1 180px; }
 .mk-studio__tirar-item { align-self: end; justify-self: start; }
+/* Já lançado: é só informação, sem a cor de aviso. */
+.mk-uso__nota.is-feito { border-color: var(--ds-borda); background: transparent; color: var(--ds-texto-2); }
 .mk-uso__nota.is-erro { border-color: var(--ds-erro-borda); background: var(--ds-erro-fundo); color: var(--ds-erro); }
 .mk-uso__faixa { margin-bottom: 8px; border-color: var(--ds-info-borda); background: var(--ds-info-fundo); color: var(--ds-info); }
 .b1-sum__extra { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-left: auto; color: var(--ds-texto-2); }

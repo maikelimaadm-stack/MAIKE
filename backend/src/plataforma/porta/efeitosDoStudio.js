@@ -8,7 +8,7 @@ import { casasDaMoedaDaEmpresa } from '../../shared/casasDaMoeda.js';
 import { MOTIVOS_SAIDA_PADRAO, garantirMotivosSaidaPadrao } from '../../modules/estoqueSaidas/motivoSaidaEstoqueService.js';
 import { CASAS_QUANTIDADE, arredondar } from '../../modules/financeiro/decimalFinanceiro.js';
 import { SELECT_CONVERSOES, unidadeEstoqueEfetiva } from '../../modules/produtos/produtoUnidadesConversao.js';
-import { operacaoDoDestino, seguraPorDesligado, tipoDaProposta } from './destinosDoStudio.js';
+import { chaveDaProposta, operacaoDoDestino, seguraPorDesligado, tipoDaProposta } from './destinosDoStudio.js';
 import { buscarExecutavel, montarPedido } from './executorDeOperacoes.js';
 import { portaMaike } from './portaMaike.js';
 import { efeitoLigado } from './studioLigado.js';
@@ -55,9 +55,10 @@ const seguir = async (/** @type {any} */ tx, /** @type {string} */ clienteId, /*
   }
   return r && vale(r) ? r : null;
 };
+const noDestino = (/** @type {{ id: string, numero?: any }} */ r) => ({ id: r.id, numero: r.numero === undefined || r.numero === null ? null : String(r.numero) });
 
 /** @typedef {{ tx: any, clienteId: string, empresaId: string, pedido: any, unidades: Record<string, string>, hoje: string, nota: string }} ParaTraduzir */
-/** @typedef {{ frase: string, rascunho?: boolean }} NoDestino o que vale lá, em palavras; `rascunho`: ainda falta alguém confirmar lá também */
+/** @typedef {{ frase: string, id: string, numero: string|null, rascunho?: boolean }} NoDestino o que vale lá, em palavras, com o código e o número de agora; `rascunho`: ainda falta alguém confirmar lá também */
 
 /** @param {'RECEBER'|'PAGAR'} direcao */
 const noFinanceiro = (direcao) => ({
@@ -78,14 +79,14 @@ const noFinanceiro = (direcao) => ({
   emVigor: async (tx, clienteId, id) => {
     const op = await seguir(
       tx, clienteId, id, ['OperacaoFinanceira', 'OperacaoFinanceiraRascunho'],
-      (qual) => tx.operacaoFinanceira.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: qual } }, select: { numero: true, status: true, excluido_em: true } }),
+      (qual) => tx.operacaoFinanceira.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: qual } }, select: { id: true, numero: true, status: true, excluido_em: true } }),
       (r) => !r.excluido_em && ['RASCUNHO', 'CONFIRMADO'].includes(r.status),
       // Retificado no Financeiro: quem vale é o documento novo.
       async (qual) => (await tx.operacaoFinanceiraEvento.findFirst({ where: { cliente_id: clienteId, operacao_id: qual, operacao_nova_id: { not: null } }, select: { operacao_nova_id: true }, orderBy: { createdAt: 'desc' } }))?.operacao_nova_id ?? null,
     );
     if (!op) return null;
     const rascunho = op.status === 'RASCUNHO';
-    return { rascunho, frase: `a ${direcao === 'RECEBER' ? 'receita' : 'despesa'} ${op.numero} deste registro já está no Financeiro${rascunho ? ', como rascunho; descarte o rascunho' : '; exclua ou cancele o lançamento'} lá e depois cancele aqui` };
+    return { ...noDestino(op), rascunho, frase: `a ${direcao === 'RECEBER' ? 'receita' : 'despesa'} ${op.numero} deste registro já está no Financeiro${rascunho ? ', como rascunho; descarte o rascunho' : '; exclua ou cancele o lançamento'} lá e depois cancele aqui` };
   },
 });
 
@@ -106,9 +107,9 @@ const DESTINOS = Object.freeze({
     emVigor: async (tx, clienteId, id) => {
       const m = await seguir(
         tx, clienteId, id, ['ManutencaoBem'],
-        (qual) => tx.manutencaoBem.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: qual } }, select: { excluido_em: true, data: true, bem: { select: { nome: true } } } }), (r) => !r.excluido_em,
+        (qual) => tx.manutencaoBem.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: qual } }, select: { id: true, excluido_em: true, data: true, bem: { select: { nome: true } } } }), (r) => !r.excluido_em,
       );
-      return m ? { frase: `a manutenção de ${m.bem.nome} em ${m.data.toISOString().slice(0, 10).split('-').reverse().join('/')}, deste registro, já está lançada; exclua a manutenção lá e depois cancele aqui` } : null;
+      return m ? { ...noDestino(m), frase: `a manutenção de ${m.bem.nome} em ${m.data.toISOString().slice(0, 10).split('-').reverse().join('/')}, deste registro, já está lançada; exclua a manutenção lá e depois cancele aqui` } : null;
     },
   },
   'estoque.saida': {
@@ -138,8 +139,8 @@ const DESTINOS = Object.freeze({
     },
     /** @param {any} tx @param {string} clienteId @param {string} id @returns {Promise<NoDestino|null>} */
     emVigor: async (tx, clienteId, id) => {
-      const s = await seguir(tx, clienteId, id, ['SaidaEstoque'], (qual) => tx.saidaEstoque.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: qual } }, select: { numero: true, status: true } }), (r) => r.status === 'CONFIRMADA');
-      return s ? { frase: `a saída ${s.numero} deste registro já está no Estoque; exclua a saída lá e depois cancele aqui` } : null;
+      const s = await seguir(tx, clienteId, id, ['SaidaEstoque'], (qual) => tx.saidaEstoque.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id: qual } }, select: { id: true, numero: true, status: true } }), (r) => r.status === 'CONFIRMADA');
+      return s ? { ...noDestino(s), frase: `a saída ${s.numero} deste registro já está no Estoque; exclua a saída lá e depois cancele aqui` } : null;
     },
   },
 });
@@ -147,7 +148,6 @@ const destinoDe = (/** @type {string} */ tipo) => /** @type {Record<string, any>
 /** Ligado de verdade: há tradutor para o destino, e a chave o cita. @param {string} tipo */
 export const efeitoDeVerdade = (tipo) => Boolean(destinoDe(tipo)) && efeitoLigado(tipo);
 
-const chaveDaProposta = (/** @type {string} */ chave) => `studio:${chave}`;
 const ESTADO = Object.freeze(/** @type {Record<string, string>} */ ({ PENDENTE: 'proposto', CONFIRMANDO: 'proposto', CONFIRMADA: 'lancado', RECUSADA: 'recusado', VENCIDA: 'vencido', ENCERRADA: 'desfeito' }));
 
 /**
@@ -155,11 +155,28 @@ const ESTADO = Object.freeze(/** @type {Record<string, string>} */ ({ PENDENTE: 
  */
 export const efeitosNoMaike = ({ tx, acesso }, armazem) => {
   const cliente_id = acesso.clienteId;
+  /**
+   * O lançamento marcado, com a situação de agora: quem o exclui, retifica ou restaura faz isso no destino, e a marca acompanha aqui.
+   * O código guardado leva direto a ele. @param {any} x
+   */
+  const conferirNoDestino = async ({ destino, ...x }) => {
+    const la = await destinoDe(x.tipo)?.emVigor(tx, cliente_id, destino.id) ?? null;
+    const agora = { estado: la ? 'feito' : 'desfeito', destino_id: la?.id ?? destino.id, destino_numero: la ? la.numero : destino.numero };
+    if (agora.estado !== x.estado || agora.destino_id !== destino.id || agora.destino_numero !== destino.numero) await tx.registroStudioEfeito.updateMany({ where: { cliente_id, chave: x.chave, modo: 'real' }, data: agora });
+    return { ...x, modo: 'proposta', estado: la ? 'lancado' : 'desfeito', ...(la?.rascunho ? { rascunho: true } : {}), destino: { id: agora.destino_id, numero: agora.destino_numero } };
+  };
   return {
-    /** O simulado tem tabela própria, que só aceita simulado; o de verdade É a proposta: um lugar só diz se foi lançado. @param {string} id */
+    /**
+     * O simulado e o que já entrou no destino moram na tabela do Studio; o que ainda espera, ou entrou antes de ela guardar isso
+     * (D-PROD-869), é a proposta. Para fora, o que é de verdade continua dizendo `proposta`: é o que o aplicativo já instalado lê.
+     * @param {string} id
+     */
     efeitosDoRegistro: async (id) => {
+      const guardados = await armazem.efeitosDoRegistro(id);
+      const [simulados, reais] = [true, false].map((s) => guardados.filter((/** @type {any} */ x) => (x.modo === 'simulado') === s));
       const propostas = await tx.propostaAutomacao.findMany({ where: { cliente_id, origem: id, automacao_id: null, chave: { startsWith: chaveDaProposta(`${id}:`) } }, orderBy: [{ createdAt: 'asc' }, { chave: 'asc' }] });
-      return [...await armazem.efeitosDoRegistro(id), ...await Promise.all(propostas.map(async (/** @type {any} */ p) => {
+      const marcados = new Set(reais.map((/** @type {any} */ x) => x.chave));
+      return [...simulados, ...await Promise.all(reais.map(conferirNoDestino)), ...await Promise.all(propostas.filter((/** @type {any} */ p) => !marcados.has(p.chave.slice(chaveDaProposta('').length))).map(async (/** @type {any} */ p) => {
         const chave = p.chave.slice(chaveDaProposta('').length);
         const tipo = tipoDaProposta(p);
         // Já lançado, quem diz se ainda vale é o destino: pode ter sido excluído lá, ou voltado da lixeira. Só se lê de um registro por vez.
@@ -192,14 +209,15 @@ export const efeitosNoMaike = ({ tx, acesso }, armazem) => {
       const { count } = await tx.propostaAutomacao.updateMany({ where: { cliente_id, chave: chaveDaProposta(e.chave), situacao: 'PENDENTE' }, data: { situacao: 'ENCERRADA' } });
       if (count) return { impede: null };
       const p = await tx.propostaAutomacao.findUnique({ where: { cliente_id_chave: { cliente_id, chave: chaveDaProposta(e.chave) } } });
-      if (p?.situacao === 'CONFIRMANDO') {
+      const real = await tx.registroStudioEfeito.findUnique({ where: { cliente_id_chave: { cliente_id, chave: e.chave } }, select: { destino_id: true } });
+      if (p?.situacao === 'CONFIRMANDO' && !real?.destino_id) {
         const presa = p.decidida_em && p.decidida_em.getTime() < Date.now() - PRESA_MS;
         return { impede: presa ? 'a confirmação do lançamento deste registro ficou pela metade; abra os lançamentos prontos e confirme de novo (não grava duas vezes)' : 'o lançamento deste registro está sendo gravado agora; espere um instante e tente de novo' };
       }
-      const id = p?.situacao === 'CONFIRMADA' ? p.resultado?.registro?.id : null;
+      const id = real?.destino_id ?? (p?.situacao === 'CONFIRMADA' ? p.resultado?.registro?.id : null);
       const impede = id ? (await destinoDe(e.tipo)?.emVigor(tx, cliente_id, id))?.frase ?? null : null;
       // Já desfeito no destino: a proposta também se encerra, com o que foi lançado guardado nela.
-      if (id && !impede) await tx.propostaAutomacao.update({ where: { cliente_id_id: { cliente_id, id: p.id } }, data: { situacao: 'ENCERRADA' } });
+      if (id && !impede && p) await tx.propostaAutomacao.update({ where: { cliente_id_id: { cliente_id, id: p.id } }, data: { situacao: 'ENCERRADA' } });
       return { impede };
     },
   };

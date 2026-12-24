@@ -457,6 +457,9 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // D-PROD-818: CONTRACT que só ALARGA (entrada em MIGRATIONS_CONTRACT_APROVADAS; aplicar só pela liberação do proprietário) — PDF e
   // planilha num campo do MAK Studio: "mime" de 32 para 100 letras e o CHECK do arquivo recriado com os três tipos novos.
   '20270204120000_studio_documentos': 'd53854560054c561d42f097cbf753e8e4dfc4d21932a1fa2d13e5aa7dc248063',
+  // D-PROD-869: CONTRACT que só ACRESCENTA (entrada em MIGRATIONS_CONTRACT_APROVADAS; aplicar só pela liberação do proprietário) — o que um
+  // registro do MAK Studio lançou em outro módulo: duas colunas anuláveis e o CHECK do modo recriado aceitando também o de verdade.
+  '20270204130000_studio_efeito_real': 'f481e64b2a918d9ee8e6c77b176d261d30ca7f95457ed763abd5796932948e63',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
@@ -607,7 +610,8 @@ export const DO_RLS_APROVADOS = Object.freeze([
  * D-PROD-731 (formato de sempre, aditivo: as 14 colunas, os 3 CHECKs, o UNIQUE e o índice parcial das automações com
  * condição em 2 tabelas antigas; no resto, as 6 tabelas novas).
  * D-PROD-818 (formato de sempre, só alarga: o tipo do arquivo e o CHECK dele nos registros do MAK Studio; sem resto).
- * São trinta e quatro.
+ * D-PROD-869 (formato de sempre, só acrescenta: duas colunas e o CHECK do efeito nos registros do MAK Studio; sem resto).
+ * São trinta e cinco.
  */
 export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
   '20261110300000_patrimonio_simplifica': Object.freeze({
@@ -1496,6 +1500,22 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
       'ALTER TABLE "RegistroStudioArquivo" ALTER COLUMN "mime" SET DATA TYPE VARCHAR(100)',
       'ALTER TABLE "RegistroStudioArquivo" DROP CONSTRAINT "RegistroStudioArquivo_foto_check"',
       'ALTER TABLE "RegistroStudioArquivo" ADD CONSTRAINT "RegistroStudioArquivo_foto_check" CHECK (("mime" IN (\'image/jpeg\', \'image/png\', \'image/webp\') AND "tamanho" BETWEEN 1 AND 716800) OR ("mime" IN (\'application/pdf\', \'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\', \'text/csv\') AND "tamanho" BETWEEN 1 AND 2621440))',
+    ]),
+  }),
+  // D-PROD-869: o efeito de verdade marcado no MAK Studio. Só ACRESCENTA: nenhuma linha muda de valor (toda linha de hoje cumpre o CHECK
+  // novo), nenhuma coluna ou tabela sai ou muda de nome, nenhum DML. Só é CONTRACT porque a allowlist EXPAND recusa CHECK trocado em
+  // tabela antiga. Depois da guarda (hash pinado; confere que a tabela existe, que as colunas novas ainda não existem e que o CHECK é o
+  // anterior, e trava a tabela em ACCESS EXCLUSIVE), EXATAMENTE as 4 instruções abaixo, nesta ordem (texto pinado).
+  '20270204130000_studio_efeito_real': Object.freeze({
+    decisao: 'D-PROD-869',
+    guarda_sha256: 'b5dea898e15406ad006423427c2f69f0921033870f53af79a6b2273c2b59422c',
+    drop: Object.freeze([]),
+    literais_guarda: Object.freeze(['RegistroStudioEfeito']),
+    alter_antigas: Object.freeze([
+      'ALTER TABLE "RegistroStudioEfeito" ADD COLUMN "destino_id" VARCHAR(64)',
+      'ALTER TABLE "RegistroStudioEfeito" ADD COLUMN "destino_numero" VARCHAR(40)',
+      'ALTER TABLE "RegistroStudioEfeito" DROP CONSTRAINT "RegistroStudioEfeito_estado_check"',
+      'ALTER TABLE "RegistroStudioEfeito" ADD CONSTRAINT "RegistroStudioEfeito_estado_check" CHECK (("modo" = \'simulado\' AND "estado" IN (\'simulado\', \'desfeito\') AND "destino_id" IS NULL) OR ("modo" = \'real\' AND "estado" IN (\'feito\', \'desfeito\') AND "destino_id" IS NOT NULL))',
     ]),
   }),
 });

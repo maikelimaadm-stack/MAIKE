@@ -5478,8 +5478,9 @@ model RegistroStudioIndice {
   @@index([cliente_id, registro_id])
 }
 
-// RegistroStudioEfeito — D-PROD-741. O pedido que uma integração do módulo faria (receita, saída de estoque…). Hoje é só
-// SIMULADO: guarda-se o pedido, nenhum lançamento é criado, e cancelar o registro desfaz o pedido. `chave` impede repetir.
+// RegistroStudioEfeito — D-PROD-741. O pedido que uma integração do módulo faria (receita, saída de estoque…). No modo
+// "simulado" guarda-se o pedido e nenhum lançamento é criado. No modo "real" (D-PROD-869), o que entrou no destino depois de uma
+// pessoa confirmar: o código e o número de lá, e se ainda vale ("feito") ou foi desfeito. `chave` impede repetir.
 model RegistroStudioEfeito {
   id            String   @id @default(cuid())
   cliente_id    String   @db.VarChar(64)
@@ -5494,6 +5495,8 @@ model RegistroStudioEfeito {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
+  destino_id    String?  @db.VarChar(64)
+  destino_numero String? @db.VarChar(40)
   cliente  Cliente        @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   registro RegistroStudio @relation(fields: [cliente_id, registro_id], references: [cliente_id, id], onDelete: Cascade)
 

@@ -137,6 +137,21 @@ describe('usar', () => {
     expect(await screen.findByTestId('uso-efeito')).toHaveTextContent('foi lançada e depois excluída; não vale mais');
     expect(screen.queryByTestId('uso-conferir-efeito')).toBeNull();
   });
+  it('D-PROD-869: o registro mostra o número do que entrou no Estoque, e sem número diz só a situação', async () => {
+    preparar(['estoque.saida']);
+    const id = await semear(LIGADO, 'todos');
+    await lancar(id);
+    Object.assign(servidor.propostas[0], { estado: 'lancado', destino: { id: 's1', numero: '57' } });
+    await abrir('ModuloCriado', `/modulocriado?m=${id}`);
+    await abrirLinha();
+    expect(await screen.findByTestId('uso-efeito')).toHaveTextContent('Saída no Estoque nº 57: lançada');
+    expect(screen.getByTestId('uso-efeito')).toHaveClass('is-feito');
+    cleanup();
+    servidor.propostas[0].destino.numero = null;
+    await abrir('ModuloCriado', `/modulocriado?m=${id}`);
+    await abrirLinha();
+    expect(await screen.findByTestId('uso-efeito')).not.toHaveTextContent('nº 57');
+  });
   it('com a saída já lançada, cancelar o registro é recusado e a tela diz o que fazer antes', async () => {
     preparar(['estoque.saida']);
     const id = await semear(LIGADO, 'todos');

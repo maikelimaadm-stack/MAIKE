@@ -147,6 +147,15 @@ export const rodarPrevia = async (op, { id, corpo, aceitos }, escreverRota) => {
 /** @param {any} op @returns {any} */
 export const operacaoDePrevia = (op) => (op.previa ? CATALOGO.operacoes.find((o) => o.id === op.previa) ?? null : null);
 
+/** O que a rota gravou, pelo corpo da resposta. @param {any} corpo @returns {{ id: string|null, numero: any }|null} */
+export const registroDaResposta = (corpo) => {
+  const registro = corpo && typeof corpo === 'object'
+    // O que tem código próprio é o registro: o abastecimento traz junto o movimento do estoque, que é outro.
+    ? (typeof corpo.id === 'string' ? corpo : corpo.item ?? corpo.entrada ?? corpo.saida ?? corpo.ajuste ?? corpo.abastecimento ?? corpo.operacao ?? corpo.liquidacao ?? corpo.movimentacao ?? corpo.definicao ?? corpo.registro ?? corpo)
+    : null;
+  return registro && typeof registro === 'object' ? { id: registro.id ?? null, numero: registro.numero ?? null } : null;
+};
+
 /**
  * Executa um pedido que uma pessoa confirmou. Repetir com o mesmo recibo não grava duas vezes (a rota devolve o que já
  * gravou). Recusa da rota volta com o motivo; queda no meio do caminho lança (quem chama marca como incerto).
@@ -158,15 +167,11 @@ export const executarPedido = async (op, { url, corpo: pedido, complemento = '' 
   if (r.statusCode >= 400) {
     return { lancado: false, status: r.statusCode, mensagem: `${corpo?.message ?? 'o sistema recusou o lançamento; nada foi gravado'}${complemento}`, code: corpo?.code ?? null, ...(Number.isInteger(corpo?.details?.indice) ? { indice: corpo.details.indice } : {}) };
   }
-  const registro = corpo && typeof corpo === 'object'
-    // O que tem código próprio é o registro: o abastecimento traz junto o movimento do estoque, que é outro.
-    ? (typeof corpo.id === 'string' ? corpo : corpo.item ?? corpo.entrada ?? corpo.saida ?? corpo.ajuste ?? corpo.abastecimento ?? corpo.operacao ?? corpo.liquidacao ?? corpo.movimentacao ?? corpo.definicao ?? corpo.registro ?? corpo)
-    : null;
   return {
     lancado: true,
     status: r.statusCode,
     operacao: op.id,
     operation_id: /** @type {string} */ (pedido[campoDoRecibo(op)]),
-    registro: registro && typeof registro === 'object' ? { id: registro.id ?? null, numero: registro.numero ?? null } : null,
+    registro: registroDaResposta(corpo),
   };
 };

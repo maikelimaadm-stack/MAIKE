@@ -192,9 +192,9 @@ export const criarArmazemDosRegistros = (tx, cliente_id, { sql, juntar, novoId }
     },
 
     efeitosDoRegistro: async (/** @type {string} */ registro_id) => (await tx.registroStudioEfeito.findMany({ where: { cliente_id, registro_id }, orderBy: [{ criado_em: 'asc' }, { chave: 'asc' }] }))
-      .map((/** @type {any} */ x) => ({ chave: x.chave, registro_id: x.registro_id, integracao_id: x.integracao_id, tipo: x.tipo, modo: x.modo, estado: x.estado, pedido: x.pedido, criado_em: iso(x.criado_em) })),
+      .map((/** @type {any} */ x) => ({ chave: x.chave, registro_id: x.registro_id, integracao_id: x.integracao_id, tipo: x.tipo, modo: x.modo, estado: x.estado, pedido: x.pedido, criado_em: iso(x.criado_em), ...(x.destino_id ? { destino: { id: x.destino_id, numero: x.destino_numero } } : {}) })),
     criarEfeito: async (/** @type {any} */ x) => { await tx.registroStudioEfeito.createMany({ data: [{ ...x, id: novoId(), cliente_id, criado_em: new Date(x.criado_em) }], skipDuplicates: true }); },
-    desfazerEfeito: async (/** @type {string} */ chave) => { await tx.registroStudioEfeito.updateMany({ where: { cliente_id, chave }, data: { estado: 'desfeito' } }); },
+    desfazerEfeito: async (/** @type {string} */ chave) => { await tx.registroStudioEfeito.updateMany({ where: { cliente_id, chave, modo: 'simulado' }, data: { estado: 'desfeito' } }); },
 
     /** O que a trilha do sistema guarda deste registro, do mais novo para o mais antigo. */
     trilhaDoRegistro: async (/** @type {string} */ id, /** @type {{ entidade: string, cursor: string|null, limite: number }} */ { entidade, cursor, limite }) => {

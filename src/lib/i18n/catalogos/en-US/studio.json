@@ -266,6 +266,7 @@
   "e": "and",
   "eMais": "and {{quantos}} more",
   "eMaisQuantos": "and {{quantidade}} more",
+  "efeitoComNumero": "{{nome}} no. {{numero}}",
   "efeitoDesfeito": "was posted and later deleted; no longer valid",
   "efeitoLancado": "posted",
   "efeitoNota": "Choose which module field each piece of information comes from. When a record is confirmed, the issue is left ready, and nothing changes until someone reviews and confirms it.",

@@ -44,8 +44,8 @@ export default function EfeitosDoRegistro({ modulo, quem, registro }) {
   return (
     <>
       {visiveis.map((e) => (
-        <p key={e.chave} className="mk-uso__nota" role="note" data-testid="uso-efeito">
-          <span>{`${nomeDoEfeito(e.tipo)}: ${ESTADO[e.rascunho ? "rascunho" : e.estado]}.`}</span>
+        <p key={e.chave} className={`mk-uso__nota${e.estado === "lancado" && !e.rascunho ? " is-feito" : ""}`} role="note" data-testid="uso-efeito">
+          <span>{`${e.destino?.numero ? t("studio.efeitoComNumero", "{{nome}} nº {{numero}}", { nome: nomeDoEfeito(e.tipo), numero: e.destino.numero }) : nomeDoEfeito(e.tipo)}: ${ESTADO[e.rascunho ? "rascunho" : e.estado]}.`}</span>
           {e.estado === "proposto" ? <Botao rotulo={t("studio.conferir", "Conferir")} onClick={() => setConferir(true)} testId="uso-conferir-efeito" /> : null}
         </p>
       ))}

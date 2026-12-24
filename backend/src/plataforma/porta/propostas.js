@@ -12,13 +12,14 @@ import { formatoDaRota } from '../../modules/assistente/assistenteEnsaio.js';
 import { pedidosEmLinhas } from '../../modules/assistente/assistenteLancamentos.js';
 import { registrarEvento } from '../../modules/auditoria/auditService.js';
 import { AppError } from '../../shared/errors/AppError.js';
+import { gravandoJunto } from '../../shared/idempotency/operacaoIdempotenteService.js';
 import { ORIGENS, comOrigem } from '../../shared/request/origemDaRequisicao.js';
 import { moduloDaOperacao } from '../../../../compartilhado/plataforma/automacoes/index.js';
 import { ErroPlataforma } from '../../../../compartilhado/plataforma/index.js';
 import { escreverCursor, lerCursor } from './avisos.js';
 import { corrigirPedido, oQueSeCorrige, semOsCorrigidos } from './corrigirPedido.js';
-import { seguraPorDesligado, semOsDesligados } from './destinosDoStudio.js';
-import { EXECUTAVEIS, campoDoRecibo, executarPedido, montarPedido, pedidoConfere } from './executorDeOperacoes.js';
+import { marcarNoRegistro, seguraPorDesligado, semOsDesligados } from './destinosDoStudio.js';
+import { EXECUTAVEIS, campoDoRecibo, executarPedido, montarPedido, pedidoConfere, registroDaResposta } from './executorDeOperacoes.js';
 import { CRIAR_REGISTRO, modulosParaLancar, montarRegistro, podeDecidirRegistro, registroEmLinhas } from './lancarNoModulo.js';
 import { origemVisivel, veOrigem } from './visibilidade.js';
 
@@ -220,7 +221,9 @@ export const confirmarProposta = async (contexto, pessoa, visivel, empresaId, id
     data: { situacao: 'CONFIRMANDO', decidida_por: pessoa.usuarioId, decidida_em: agora, ...(correcao ? { corpo, resultado: { correcao } } : {}) },
   });
   if (!count) throw jaDecidida();
-  const r = /** @type {any} */ (await comOrigem(ORIGENS.AUTOMACAO, () => executarPedido(op, { url: p.url, corpo }, escreverRota)));
+  // O registro do Studio fica marcado na transação em que a rota grava: queda no meio do caminho não deixa um sem o outro.
+  const naRota = () => gravandoJunto(corpo[campoDoRecibo(op)], (tx, resposta) => marcarNoRegistro(tx, p, registroDaResposta(resposta)), () => executarPedido(op, { url: p.url, corpo }, escreverRota));
+  const r = /** @type {any} */ (await comOrigem(ORIGENS.AUTOMACAO, naRota));
   // Fica presa, para refazer com o mesmo recibo, quando não dá para saber se gravou: 5xx, recibo em disputa, ou quem retomou
   // uma presa foi barrado antes de a rota olhar o recibo. Nos outros 4xx, nada foi gravado.
   const incerta = !r.lancado && (r.status >= 500 || String(r.code ?? '').startsWith('IDEMPOTENCY') || (p.situacao === 'CONFIRMANDO' && [401, 403].includes(r.status)));
@@ -233,6 +236,8 @@ export const confirmarProposta = async (contexto, pessoa, visivel, empresaId, id
       data: r.lancado ? { situacao: 'CONFIRMADA', resultado: { registro: r.registro ?? null, tipo: tipoGravado(p) } } : { situacao: 'PENDENTE', decidida_por: null, decidida_em: null, resultado: { recusa: motivo }, ...(correcao ? { corpo: correcao.corpo } : {}) },
     });
     if (!r.lancado) return;
+    // A confirmação que tinha ficado pela metade antes de o banco guardar isto: a rota só repetiu a resposta.
+    await marcarNoRegistro(tx, p, r.registro);
     await registrarEvento(contexto, { acao: 'automacao.proposta_confirmada', entidade: 'PropostaAutomacao', entidadeId: p.id, dadosNovos: { operacao: p.operacao, registro: r.registro ?? null, ...(correcao ? { corrigido: correcao.mudou } : {}) } }, tx);
     await resolverAvisos(tx, p.cliente_id, [p.automacao_id].filter(Boolean));
   });

@@ -78,7 +78,7 @@ export const operacoesDoStudio = Object.freeze({
   },
   /** @param {any} comando */
   executar: (comando) => pedir('/studio/registros', { method: 'POST', body: comando }, 'executarStudio'),
-  /** O que o registro fez em outros módulos, agora. @param {OndeNoModulo & { registro_id: string }} o @returns {Promise<Array<{ chave: string, tipo: string, modo: string, estado: string, rascunho?: boolean }>>} */
+  /** O que o registro fez em outros módulos, agora. @param {OndeNoModulo & { registro_id: string }} o @returns {Promise<Array<{ chave: string, tipo: string, modo: string, estado: string, rascunho?: boolean, destino?: { id: string, numero: string|null } }>>} */
   efeitos: async ({ registro_id, ...o }) => (await pedir(`/studio/registros/${encodeURIComponent(registro_id)}?${consulta(o)}`, { somenteRede: true }, 'efeitosDoRegistroStudio')).efeitos,
   /** O que aconteceu com o registro, uma página por vez. @param {OndeNoModulo & { registro_id: string, cursor?: string|null }} o @returns {Promise<{ passos: import('../../../compartilhado/makStudio/servico/registros.js').Passo[], proximo: string|null }>} */
   historico: ({ registro_id, ...o }) => pedir(`/studio/registros/${encodeURIComponent(registro_id)}/historico?${consulta(o)}`, { somenteRede: true }, 'historicoDoRegistroStudio'),
