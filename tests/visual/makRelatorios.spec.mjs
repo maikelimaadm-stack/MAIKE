@@ -95,7 +95,7 @@ test('relatórios: o painel só de uma máquina', async ({ page }) => {
   await esperarTela(page, page.getByRole('region', { name: 'Gastos por natureza' }).getByRole('list'));
   await page.getByTestId('relatorio-ver-so-de').click();
   await page.getByTestId('ver-bem_id').click();
-  await page.getByText('TRATOR TP-02').last().click();
+  await page.locator('[data-radix-popper-content-wrapper]').getByText('TRATOR TP-02').first().click();
   await page.getByRole('button', { name: 'Pronto' }).click();
   await esperarTela(page, page.getByRole('region', { name: 'Gastos por natureza · toda a fazenda' }).getByRole('list'));
   await page.mouse.move(2, 2);
