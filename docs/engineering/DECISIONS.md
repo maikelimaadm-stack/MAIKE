@@ -18085,5 +18085,6 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 - **Só os que valem para todos** entram na escolha: um relatório guardado só para a pessoa não abriria para os outros.
 - **A permissão é a do relatório.** O aviso leva o código, e nunca os números; quem não pode ver o relatório não o abre.
 - **Despublicado depois:** o aviso já enviado continua na lista, e a tela de montar diz que o relatório não está publicado.
-- **Sem migração:** usa `registro_tipo` e `registro_id`, que o aviso já tem. Na conversa, o MAK IA ainda não escolhe o relatório pelo nome.
+- **Sem migração:** usa `registro_tipo` e `registro_id`, que o aviso já tem.
+- **Na conversa,** o MAK IA escolhe o relatório pelo nome, entre os publicados, e o cartão diz qual é; se ainda é rascunho, ele diz que falta publicar.
 - **Reversão:** reverter o commit; antes, tirar o relatório das automações que o usam.
