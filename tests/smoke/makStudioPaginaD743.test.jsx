@@ -33,6 +33,8 @@ beforeEach(async () => {
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 const clicar = (el) => act(async () => { fireEvent.click(el); });
+/** O botão aparece antes de o módulo abrir, e desligado não ouve o toque. */
+const clicarQuandoLigar = async (testId) => { await waitFor(() => expect(screen.getByTestId(testId)).toBeEnabled()); await clicar(screen.getByTestId(testId)); };
 const Endereco = () => { const ir = useNavigate(); return <><output data-testid="endereco">{useLocation().search}</output><button type="button" data-testid="voltar-do-aparelho" onClick={() => ir(-1)} /></>; };
 const abrirTela = async (endereco = '/makstudio', emVolta = (/** @type {any} */ tela) => tela) => {
   const { default: MakStudio } = await import('@/pages/MakStudio');
@@ -363,7 +365,7 @@ describe('sem perder o que estava sendo feito', () => {
     const versao = (await servidor.defs.abrir(servidor.EU, id)).definicao.versao;
     await servidor.defs.mudarSituacao(servidor.EU, { operation_id: 'desativa-1', id, versao, situacao: 'desativado' });
     await abrirTela(`/makstudio?definicao=${id}`);
-    await clicar(await screen.findByTestId('studio-testar'));
+    await clicarQuandoLigar('studio-testar');
     await screen.findAllByText(/está desativado/);
     expect((await servidor.defs.abrir(servidor.EU, id)).definicao.situacao).toBe('desativado');
     expect(gravacoes()).toEqual([]);
