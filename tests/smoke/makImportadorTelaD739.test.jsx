@@ -836,6 +836,16 @@ describe('desfazer (D-PROD-859)', () => {
     await waitFor(() => expect(texto(screen.getByTestId('importacao-linhas'))).toMatch(/Sal mineral 80.*Em uso/));
   });
 
+  it('no celular, Desfazer e Guardar como modelo ficam num menu, para caberem na linha', async () => {
+    vi.stubGlobal('matchMedia', (q) => ({ matches: /max-width/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, dispatchEvent: () => false }));
+    await abrirSemeada('gravada');
+    await clicar(await screen.findByTestId('importacao-mais-opcoes'));
+    expect(screen.queryByTestId('importacao-desfazer')).toBeNull();
+    await clicar(await screen.findByText('Desfazer'));
+    await noDialogo('Desfazer');
+    expect(await screen.findByText('3 desfeitas.')).toBeInTheDocument();
+  });
+
   it('quem não pode excluir não vê o botão', async () => {
     servidor.semDesfazer();
     await abrirSemeada('gravada');

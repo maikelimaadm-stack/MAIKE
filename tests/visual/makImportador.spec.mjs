@@ -59,7 +59,7 @@ test('importar: conferir e gravar', async ({ page }) => {
   await foto(page, 'mak-importar-conferir.png');
   await page.getByTestId('importacao-gravar').click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Gravar' }).click();
-  await esperarTela(page, page.getByTestId('importacao-guardar-modelo'));
+  await esperarTela(page, page.getByTestId('importacao-guardar-modelo').or(page.getByTestId('importacao-mais-opcoes')));
   await page.locator('.mg-toast__close').first().click();
   await page.mouse.move(2, 2);
   await foto(page, 'mak-importar-gravada.png');
@@ -69,7 +69,7 @@ test('importar: desfazer', async ({ page }) => {
   await page.goto('/makstudio?parte=importar');
   await esperarTela(page, page.getByText('ferragens.csv'));
   await page.getByText('ferragens.csv').filter({ visible: true }).first().dblclick();
-  await page.getByTestId('importacao-desfazer').click();
+  if (test.info().project.name.startsWith('celular')) { await page.getByTestId('importacao-mais-opcoes').click(); await page.getByText('Desfazer').last().click(); } else await page.getByTestId('importacao-desfazer').click();
   await esperarTela(page, page.getByRole('alertdialog').getByRole('button', { name: 'Desfazer' }));
   await foto(page, 'mak-importar-desfazer.png');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Desfazer' }).click();
