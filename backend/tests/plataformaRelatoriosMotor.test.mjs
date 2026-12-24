@@ -177,6 +177,8 @@ describe('a conta', () => {
     const [a, b, c] = r.linhas;
     assert.deepEqual([a.valores.s, a.unidades.s, b.unidades.s, c.valores.s, c.motivos], ['1.0000', 'BRL', 'USD', null, { s: 'MOEDAS_MISTURADAS', p: 'MOEDAS_MISTURADAS', ac: 'MOEDAS_MISTURADAS', v: 'MOEDAS_MISTURADAS', f: 'MOEDAS_MISTURADAS' }]);
     assert.deepEqual([a.motivos, r.total.valores.s, r.total.motivos.s], [{ p: 'MOEDAS_MISTURADAS', ac: 'MOEDAS_MISTURADAS', v: 'MOEDAS_MISTURADAS' }, null, 'MOEDAS_MISTURADAS']);
+    const zero = montar(doc({ grupos: [{ campo: 'parceiro' }], colunas: [{ id: 's', conta: 'soma', campo: 'valor' }, { id: 'f', nome: 'Ou zero', formula: { op: 'se_vazio', args: [{ campo: 's' }, { valor: '0' }] } }] }), [t('C', '1'), t('C', '1', { moeda: 'USD' })]);
+    assert.deepEqual([zero.linhas[0].valores.f, zero.linhas[0].motivos.f], [null, 'MOEDAS_MISTURADAS'], '"se estiver vazio, use zero" não esconde a mistura (D-PROD-846)');
     const s = (produto, quantidade, unidade) => ({ dia: '2027-06-01', produto, quantidade, unidade, custo: '0', moeda: 'BRL', area: null });
     const e = montar(doc({ fonte: 'saidas', grupos: [{ campo: 'produto' }, { campo: 'unidade' }], colunas: [{ id: 'q', conta: 'soma', campo: 'quantidade' }, { id: 'ac', acumulado: 'q' }] }), [s('Sal', '1', 'KG'), s('Sal', '2', 'KG'), s('Diesel', '5', 'L')]);
     assert.deepEqual([col(e, 'q'), e.linhas[1].unidades.q, col(e, 'ac'), e.total.valores.q, e.total.motivos.q], [['5.0000', '3.0000'], 'KG', [null, null], null, 'UNIDADES_MISTURADAS']);

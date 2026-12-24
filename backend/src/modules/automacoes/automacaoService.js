@@ -65,14 +65,17 @@ const horaLocal = (instante, fuso) =>
 const diaLocal = (instante, fuso) => new Intl.DateTimeFormat('en-CA', { timeZone: fuso, year: 'numeric', month: '2-digit', day: '2-digit' }).format(instante);
 
 /**
- * O próximo instante (hora cheia) depois de `agora` em que o relógio do fuso marca `hora`. Pura.
+ * O próximo instante (hora cheia) depois de `agora` em que o relógio do fuso marca `hora`. No dia em que o relógio pula essa hora,
+ * vale a seguinte; no dia em que ele a repete, só a primeira. Pura.
  * @param {Date} agora @param {number} hora @param {string} fuso
  */
 export const proximaHora = (agora, hora, fuso) => {
   const base = new Date(Math.floor(agora.getTime() / 3_600_000) * 3_600_000);
   for (let h = 1; h <= 50; h += 1) {
     const c = new Date(base.getTime() + h * 3_600_000);
-    if (horaLocal(c, fuso) === hora) return c;
+    const [antes, esta] = [horaLocal(new Date(c.getTime() - 3_600_000), fuso), horaLocal(c, fuso)];
+    const pulou = esta === (antes + 2) % 24 && hora === (antes + 1) % 24;
+    if (pulou || (esta === hora && antes !== hora)) return c;
   }
   throw new Error(`sem próxima hora ${hora} no fuso ${fuso}`);
 };

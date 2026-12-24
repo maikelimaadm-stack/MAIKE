@@ -50,6 +50,11 @@ const rodarUma = (porta, regra, agora) => porta.agendador.comTrava(regra, agora,
   const existe = porta.existePara(pessoa);
   exigirQueValha(doc, existe);
 
+  // Do fato, tudo é novo (o cursor não volta); dos dados, só o que cada ação ainda não atendeu.
+  const doFato = !doc.olhar || doc.olhar.so_do_fato === true;
+  // Quem saiu da conta não lê aviso. Se não sobra ninguém dos escolhidos, vai para quem publicou e para os administradores.
+  const escolhidas = doc.entao.flatMap((/** @type {any} */ a) => (a.tipo === 'avisar' && a.para.quem === 'pessoas' ? a.para.pessoas ?? [] : []));
+  const quemLe = escolhidas.length ? await g.quemLe(escolhidas) : null;
   /** @type {any[]} */
   let fatos = [];
   let cursor = linha.cursor_eventos;
@@ -59,12 +64,11 @@ const rodarUma = (porta, regra, agora) => porta.agendador.comTrava(regra, agora,
   }
   const { leitura, dia, formatar } = await porta.emLeitura(pessoa, linha.empresa_id, async (/** @type {any} */ f) => {
     const hoje = diaDaRodada(doc.quando, f);
-    const r = await lerSituacoes({ doc, existe, porta, pessoa, f, fatos, hoje });
+    // Do fato, quem corta é `queCabem`, por partes: mil lançamentos de uma vez não derrubam a regra.
+    const r = await lerSituacoes({ doc, existe, porta, pessoa, f, fatos, hoje, sem_limite: doFato });
     return { leitura: r, dia: hoje, formatar: await porta.formatador(f, r.moeda) };
   }, { tempo_ms: TEMPO_DA_REGRA_MS });
 
-  // Do fato, tudo é novo (o cursor não volta); dos dados, só o que cada ação ainda não atendeu.
-  const doFato = !doc.olhar || doc.olhar.so_do_fato === true;
   const propoe = doc.entao.some((/** @type {any} */ a) => a.tipo === 'propor');
   /** @type {any[]} */
   let achadas = leitura.situacoes;
@@ -94,7 +98,7 @@ const rodarUma = (porta, regra, agora) => porta.agendador.comTrava(regra, agora,
     const usados = camposDaFonteUsados(doc, existe, acao);
     if (acao.tipo === 'avisar') {
       const { quem, pessoas = [] } = acao.para;
-      const destinatarios = quem === 'eu' ? [linha.criado_por] : quem === 'pessoas' ? pessoas : [];
+      const destinatarios = quem === 'eu' ? [linha.criado_por] : quem === 'pessoas' ? quemLe(pessoas) : [];
       // Só os fatos: um aviso por módulo, para cada um chegar a quem vê aquele módulo.
       const grupos = doc.olhar ? [{ modulo, fonte, campos: usados, lista: faltam }] : faltam.map((s) => ({ modulo: s.modulo, fonte: porta.ORIGEM_FATOS, campos: s.tipos, lista: [s] }));
       return grupos.flatMap(({ lista, ...deOnde }) => montarAvisos(acao, lista, { campos, formatar }).map((a) => ({

@@ -5,6 +5,7 @@
  * A pessoa vê "Custo · Parte do total"; o documento guarda duas colunas, porque a parte sai da soma. A tela cuida disso, e da
  * coluna da unidade: litro não se soma com quilo, então o agrupamento por unidade entra e sai sozinho.
  */
+import { O_QUE_SEPARA } from '@/domain/makRelatorios/palavras';
 import { agregacoesDoTipo, ehNumerico } from '../../../compartilhado/plataforma/index.js';
 import { comData } from '@/domain/makStudio/documento';
 import { datasDoPeriodo, limitaData } from '../../../compartilhado/plataforma/leitura.js';
@@ -58,7 +59,7 @@ export const escolherDados = (doc, existe, fonte) => {
   const [numeros, textos] = [campos.filter((c) => ehNumerico(c.tipo)), campos.filter((c) => !ehNumerico(c.tipo))];
   const vistos = [...textos.slice(0, TEXTOS_NO_COMECO), ...numerosDoComeco(numeros)];
   const usados = new Set();
-  const colunas = vistos.map((c) => colunaDaLista(c, usados));
+  const colunas = vistos.map((c) => colunaDaLista(c, usados, !faltaSeparar({ fonte }, existe)));
   const doDia = colunas.find((c) => c.campo === f.data);
   const como = { ...doc, fonte, grupos: [], colunas, ordenar: [], indicador: undefined };
   return [
@@ -80,10 +81,10 @@ export const opcoesDeIndicador = (doc, existe) => colunasDoIndicador(doc, existe
 export const virarIndicador = (doc, existe) => {
   const [pronta] = opcoesDeIndicador(doc, existe);
   if (pronta) return [{ op: 'definir_indicador', indicador: { coluna: pronta.value } }];
-  const tipoDe = (/** @type {any} */ c) => fonteDo(doc, existe)?.campos.find((x) => x.id === c.campo)?.tipo ?? '';
+  const seSoma = (/** @type {any} */ c) => { const de = achar(doc, existe, c.campo); return Boolean(de && campoSeSoma(de)); };
   const daLista = doc.colunas.filter((/** @type {any} */ c) => c.campo && !c.conta);
   const com = (/** @type {any} */ c, /** @type {string} */ total) => (c && opcoesDeIndicador({ ...doc, colunas: doc.colunas.map((/** @type {any} */ x) => (x === c ? { ...c, total } : x)) }, existe).length ? [{ op: 'coluna', coluna: { ...c, total } }, { op: 'definir_indicador', indicador: { coluna: c.id } }] : null);
-  return com(daLista.find((/** @type {any} */ c) => ehNumerico(tipoDe(c))), 'soma') ?? com(daLista[0], 'contagem') ?? [];
+  return com(faltaSeparar(doc, existe) ? null : daLista.find(seSoma), 'soma') ?? com(daLista[0], 'contagem') ?? [];
 };
 /**
  * Agrupar troca as colunas por contas, e o indicador ia embora com a dele. Aqui ele passa para a coluna que mede o mesmo, com a
@@ -167,10 +168,18 @@ const camposDeSaldo = Object.freeze(['numero', 'peso_medio', 'medidor', 'medidor
 /** A conta com que um campo entra num relatório agrupado. @param {CampoVisto} c */
 const contaInicial = (c) => (campoSeSoma(c) ? 'soma' : ehNumerico(c.tipo) ? 'media' : 'contagem_distinta');
 
+/** O campo por onde separar antes de somar; nulo quando não precisa, ou quando o filtro já deixa um lado só. @param {any} doc @param {OQueExiste} existe @returns {string|null} */
+export const faltaSeparar = (doc, existe) => {
+  const campo = Object.hasOwn(O_QUE_SEPARA, doc?.fonte ?? '') ? O_QUE_SEPARA[doc.fonte] : null;
+  if (!campo || !achar(doc, existe, campo)) return null;
+  const regras = Array.isArray(doc.se?.e) ? doc.se.e : [doc.se];
+  const umLado = regras.some((/** @type {any} */ r) => r?.campo === campo && (r.op === 'igual' || (r.op === 'em' && r.valor?.length === 1)));
+  return umLado || (doc.grupos ?? []).some((/** @type {any} */ g) => g.campo === campo) ? null : campo;
+};
 /** As colunas da lista em que a soma no fim diz alguma coisa. @param {any} doc @param {OQueExiste} existe @returns {any[]} */
-const colunasQueSomam = (doc, existe) => doc.colunas.filter((/** @type {any} */ c) => { const de = achar(doc, existe, c.campo); return Boolean(de && campoSeSoma(de)); });
-/** Numa lista, o que se soma já vem com a soma no fim. @param {CampoVisto} c @param {Set<string>} usados */
-const colunaDaLista = (c, usados) => ({ id: idLivre(c.id, usados), campo: c.id, ...(campoSeSoma(c) ? { total: 'soma' } : {}) });
+const colunasQueSomam = (doc, existe) => (faltaSeparar(doc, existe) ? [] : doc.colunas).filter((/** @type {any} */ c) => { const de = achar(doc, existe, c.campo); return Boolean(de && campoSeSoma(de)); });
+/** Numa lista, o que se soma já vem com a soma no fim. @param {CampoVisto} c @param {Set<string>} usados @param {boolean} soma falso: há linhas de sinais contrários */
+const colunaDaLista = (c, usados, soma) => ({ id: idLivre(c.id, usados), campo: c.id, ...(soma && campoSeSoma(c) ? { total: 'soma' } : {}) });
 
 /** O que dá o mesmo somando antes ou depois: só soma e subtração de campos, e cada um vezes ou dividido por um número. @param {any} no @returns {boolean} */
 const seSomaPorPartes = (no) => {
@@ -255,10 +264,13 @@ const trocarGrupos = (doc, existe, grupos) => {
   if (!grupos.length) {
     const campos = [...new Set([...gruposVistos(doc, existe).map((g) => g.campo), ...doc.colunas.map((/** @type {any} */ c) => c.campo).filter(Boolean)])].filter((c) => achar(doc, existe, c));
     const usados = new Set();
-    const lista = campos.map((campo) => colunaDaLista(/** @type {any} */ (achar(doc, existe, campo)), usados));
+    const lista = campos.map((campo) => colunaDaLista(/** @type {any} */ (achar(doc, existe, campo)), usados, !faltaSeparar({ ...doc, grupos: [] }, existe)));
     return [{ op: 'agrupar', grupos: [] }, { op: 'definir_periodo', periodo: doc.periodo, comparar: null }, { op: 'definir_colunas', colunas: [...lista, ...contasRefeitas(doc.colunas, lista, false)] }, { op: 'ordenar', por: [] }];
   }
   let { colunas } = doc;
+  // A pagar e a receber somados no mesmo grupo não querem dizer nada: o lado entra junto, e a pessoa tira se quiser.
+  const separa = era || grupos.length >= LIMITES_RELATORIO.grupos ? null : faltaSeparar({ ...doc, grupos }, existe);
+  if (separa && doc.colunas.some((/** @type {any} */ c) => { const de = achar(doc, existe, c.campo); return de && campoSeSoma(de); })) grupos = [...grupos, { campo: separa }];
   if (!era) {
     const usados = new Set(grupos.map(idDoGrupo));
     colunas = doc.colunas.flatMap((/** @type {any} */ c) => { const de = achar(doc, existe, c.campo); return de && ehNumerico(de.tipo) ? [{ id: idLivre(`total_${de.id}`, usados), ...nomeDa(contaInicial(de), de), conta: contaInicial(de), campo: de.id }] : []; });
@@ -271,7 +283,7 @@ const trocarGrupos = (doc, existe, grupos) => {
   const porData = todos.some((g) => achar(doc, existe, g.campo)?.tipo === 'data');
   const [primeira] = colunas;
   return [
-    { op: 'agrupar', grupos: todos }, ...semSubtotalPreso(doc, existe, todos, colunas),
+    { op: 'agrupar', grupos: todos }, ...semSubtotalPreso(doc, existe, todos, colunas), ...(separa && todos.some((g) => g.campo === separa) ? [{ op: 'mostrar', totais: false }] : []),
     ...(porData && doc.comparar ? mudarPeriodo({ ...doc, colunas }, doc.periodo, null) : []),
     ...(era ? [] : [{ op: 'definir_colunas', colunas }, { op: 'ordenar', por: porData ? [{ coluna: idDoGrupo(todos[0]), sentido: 'cresce' }] : [{ coluna: primeira.id, sentido: 'decresce' }] }]),
     ...(era && doc.ordenar.some((/** @type {any} */ o) => !idsUsados(todos, colunas).has(o.coluna)) ? [{ op: 'ordenar', por: doc.ordenar.filter((/** @type {any} */ o) => idsUsados(todos, colunas).has(o.coluna)) }] : []),

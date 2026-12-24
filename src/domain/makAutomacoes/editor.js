@@ -11,7 +11,7 @@ import { comData } from '@/domain/makStudio/documento';
 import { camposDoMotor, dataDoPeriodo, datasDoPeriodo, limitaData } from '../../../compartilhado/plataforma/leitura.js';
 import { agregacoesDoTipo, ehNumerico, validarCondicao } from '../../../compartilhado/plataforma/index.js';
 import { citados } from '../../../compartilhado/plataforma/relatorios/definicao.js';
-import { nomeDaConta } from '@/domain/makRelatorios/palavras';
+import { O_QUE_SEPARA, nomeDaConta } from '@/domain/makRelatorios/palavras';
 import { hojeNoFuso } from '@/lib/diaCivil';
 import { CONTAS_DO_GRUPO, LIMITES_AUTOMACAO, aplicarNaAutomacao, automacaoVazia, camposDaRegra, conferirAutomacao, marcasDoTexto } from '../../../compartilhado/plataforma/automacoes/index.js';
 import { condicaoEmPalavras } from '../../../compartilhado/plataforma/palavras.js';
@@ -124,12 +124,13 @@ export const juntarPor = (doc, existe, agrupar) => {
   const ficam = linhas.filter((l) => [...citados(l.regra)].every((c) => ha.has(c)));
   return [{ op: 'agrupar', ...(todos ?? { campos: null }) }, ...(ficam.length !== linhas.length ? [{ op: 'definir_condicao', condicao: escreverCondicoes({ modo, linhas: ficam }) }] : [])];
 };
-/** Um começo que já diz alguma coisa: quantos e a soma do primeiro número, por quem é. @param {any} doc @param {OQueExiste} existe @returns {any[]} */
+/** Um começo que já diz alguma coisa: quantos e a soma do primeiro número, por quem é. A pagar e a receber, ou entrada e saída, não se somam: o lado entra junto. @param {any} doc @param {OQueExiste} existe @returns {any[]} */
 export const comecarAJuntar = (doc, existe) => {
   const quem = camposParaJuntar(doc, existe).find((c) => ['texto', 'opcao'].includes(c.tipo));
-  const numero = camposDaConta(doc, existe, 'soma').find((c) => ehNumerico(c.tipo) && c.id !== 'numero' && !c.ligado);
+  const numero = camposDaConta(doc, existe, 'soma').find((c) => ehNumerico(c.tipo) && c.id !== 'numero' && !c.ligado && !c.leitura);
+  const separa = numero ? camposParaJuntar(doc, existe).find((c) => c.id === O_QUE_SEPARA[doc.olhar?.fonte ?? '']) : undefined;
   const quantos = contaNova(doc, existe, 'contagem');
-  return juntarPor(doc, existe, { campos: quem ? [quem.id] : [], contas: [quantos, ...(numero ? [contaNova(doc, existe, 'soma', numero.id, [quantos])] : [])] });
+  return juntarPor(doc, existe, { campos: [...new Set([quem?.id, separa?.id].filter(Boolean))], contas: [quantos, ...(numero ? [contaNova(doc, existe, 'soma', numero.id, [quantos])] : [])] });
 };
 /** A lista que só se lê somada: um registro dela sozinho não quer dizer nada. @param {any} doc @param {OQueExiste} existe */
 export const soSeLeSomada = (doc, existe) => { const f = doMapa(existe.fontes, doc?.olhar?.fonte); return Boolean(f) && !f.registro && !f.chave?.length; };
@@ -339,12 +340,17 @@ export const propostaNova = (doc, existe, qual = lancamentosPossiveis(doc, exist
   if (moduloDaOperacao(qual)) return registroNovo(existe, qual, campos, doc.olhar?.fonte ?? null);
   const [maquina, nome] = [campoDaMaquina(doc, existe), campos.find((c) => c.id === 'bem') ?? campos.find((c) => c.id === 'nome')];
   const texto = nome ? t('automation.manutencaoDe', 'Manutenção de {{maquina}}', { maquina: `{${nome.id}}` }) : t('automation.manutencao', 'Manutenção');
-  return { titulo: texto, operacao: OPERACAO_DA_TELA, corpo: { bem_id: { campo: maquina?.id }, tipo: 'PREVENTIVA', descricao: { texto }, data: { hoje: true } } };
+  return { titulo: texto, operacao: OPERACAO_DA_TELA, corpo: { bem_id: { campo: maquina?.id }, tipo: 'PREVENTIVA', ...doPlano(campos), descricao: { texto }, data: { hoje: true } } };
 };
+/** O que faz a manutenção cumprir o plano: sem ele, a preventiva feita continuaria vencida. @param {readonly CampoVisto[]} campos @returns {Record<string, any>} */
+export const doPlano = (campos) => (campos.some((c) => c.id === 'plano_id') ? { plano_id: { campo: 'plano_id' }, ...(campos.some((c) => c.id === 'leitura') ? { leitura: { campo: 'leitura' } } : {}) } : {});
+const DO_PLANO = Object.freeze(['plano_id', 'leitura']);
+/** Só a preventiva cumpre um plano: trocar o tipo leva o plano junto, e voltar o traz. @param {any} corpo @param {string} tipo @param {readonly CampoVisto[]} campos */
+export const comTipo = ({ plano_id: _plano, ...corpo }, tipo, campos) => ({ ...corpo, tipo, ...(tipo === 'PREVENTIVA' ? doPlano(campos) : {}) });
 /** A tela sabe editar este lançamento? @param {any} a */
 export const propostaDesenhavel = (a) => {
   const c = a?.corpo ?? {};
-  return a?.operacao === OPERACAO_DA_TELA && Object.keys(c).every((k) => ['bem_id', 'tipo', 'descricao', 'data'].includes(k)) && typeof c.bem_id?.campo === 'string' && typeof c.descricao?.texto === 'string' && c.data?.hoje === true;
+  return a?.operacao === OPERACAO_DA_TELA && Object.keys(c).every((k) => ['bem_id', 'tipo', 'descricao', 'data', ...DO_PLANO].includes(k)) && DO_PLANO.every((k) => c[k] === undefined || c[k]?.campo === k) && typeof c.bem_id?.campo === 'string' && typeof c.descricao?.texto === 'string' && c.data?.hoje === true;
 };
 
 // ── O texto com os nomes dos campos: a pessoa lê e escreve {Parceiro}; guarda-se {parceiro}. ──

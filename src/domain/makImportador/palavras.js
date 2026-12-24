@@ -29,12 +29,13 @@ const CONTADOS = Object.freeze({
   maquinas: (count) => t('importer.nMaquinas', { one: '{{count}} máquina', other: '{{count}} máquinas' }, { count }),
   setores: (count) => t('importer.nSetores', { one: '{{count}} setor', other: '{{count}} setores' }, { count }),
   depositos: (count) => t('importer.nDepositos', { one: '{{count}} depósito', other: '{{count}} depósitos' }, { count }),
+  estoque_inicial: (count) => t('importer.nSaldos', { one: '{{count}} saldo', other: '{{count}} saldos' }, { count }),
 });
 /** @param {string} destino @param {number} count */
 export const contado = (destino, count) => CONTADOS[destino]?.(count) ?? t('importer.nRegistros', { one: '{{count}} registro', other: '{{count}} registros' }, { count });
 
 /** @type {Readonly<Record<string, string>>} */
-const TELA_DO_CADASTRO = Object.freeze({ produtos: 'Produtos', parceiros: 'Parceiros', maquinas: 'BensPatrimoniais', setores: 'CadastroSetores', depositos: 'LocaisEstoque' });
+const TELA_DO_CADASTRO = Object.freeze({ produtos: 'Produtos', parceiros: 'Parceiros', maquinas: 'BensPatrimoniais', setores: 'CadastroSetores', depositos: 'LocaisEstoque', estoque_inicial: 'Estoque' });
 const DE_MODULO = 'm_';
 /** O módulo criado como cadastro que recebe planilha. @param {string} id */
 export const destinoDoModulo = (id) => `${DE_MODULO}${id}`;
@@ -61,11 +62,12 @@ export const motivoDaLinha = (l) => frase(l.motivos.map((/** @type {any} */ m) =
   return escrito ? `${m.mensagem} ("${escrito.length > LETRAS_DO_ESCRITO ? `${escrito.slice(0, LETRAS_DO_ESCRITO)}…` : escrito}")` : m.mensagem;
 }).join('; '));
 
-/** O que falta para conferir, uma frase por coisa. @param {{ semColuna: string[], comoLer: string[], emBranco: string[], nenhumaColuna: boolean, quemE?: string[] }} falta @returns {string[]} */
-export const faltaEmPalavras = ({ semColuna, comoLer, emBranco, nenhumaColuna, quemE = [] }) => [
+/** O que falta para conferir, uma frase por coisa. @param {{ semColuna: string[], comoLer: string[], emBranco: string[], nenhumaColuna: boolean, quemE?: string[], quemETodas?: string[] }} falta @returns {string[]} */
+export const faltaEmPalavras = ({ semColuna, comoLer, emBranco, nenhumaColuna, quemE = [], quemETodas = [] }) => [
+  ...quemETodas.map((campos) => t('importer.faltaQuemE', 'Para achar quem já existe, ligue a coluna de {{campos}}.', { campos })),
   ...(quemE.length ? [t('importer.faltaQuemE', 'Para achar quem já existe, ligue a coluna de {{campos}}.', { campos: quemE.join(t('importer.ou', ' ou ')) })] : []),
   ...semColuna.map((campo) => t('importer.faltaCampo', '{{campo}}: escolha a coluna ou ponha um valor igual para todas as linhas.', { campo })),
-  ...(nenhumaColuna && !semColuna.length && !quemE.length ? [t('importer.faltaColuna', 'Ligue pelo menos uma coluna da planilha.')] : []),
+  ...(nenhumaColuna && !semColuna.length && !quemE.length && !quemETodas.length ? [t('importer.faltaColuna', 'Ligue pelo menos uma coluna da planilha.')] : []),
   ...comoLer.map((coluna) => t('importer.faltaComoLer', '{{coluna}}: escolha como ler.', { coluna })),
   ...emBranco.map((campo) => t('importer.faltaValor', '{{campo}}: ponha o valor ou tire o campo.', { campo })),
 ];

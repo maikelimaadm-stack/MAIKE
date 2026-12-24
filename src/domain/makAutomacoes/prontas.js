@@ -36,7 +36,7 @@ export const PRONTAS = Object.freeze([
       const texto = t('automation.revisaoDe', 'Revisão de {{maquina}}', { maquina: '{bem}' });
       return [
         { op: 'no_horario', hora: 7 }, { op: 'olhar_dados', fonte: 'patrimonio.preventivas' }, { op: 'definir_condicao', condicao: { campo: 'situacao', op: 'igual', valor: 'VENCIDO' } },
-        { op: 'propor', proposta: { titulo: texto, operacao: 'manutencao.confirmar', corpo: { bem_id: { campo: 'bem_id' }, tipo: 'PREVENTIVA', descricao: { texto }, data: { hoje: true } } } },
+        { op: 'propor', proposta: { titulo: texto, operacao: 'manutencao.confirmar', corpo: { bem_id: { campo: 'bem_id' }, tipo: 'PREVENTIVA', plano_id: { campo: 'plano_id' }, leitura: { campo: 'leitura' }, descricao: { texto }, data: { hoje: true } } } },
       ];
     },
   },

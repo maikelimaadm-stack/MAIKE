@@ -8,8 +8,9 @@ import { escolherOpcao } from './fixtures/gestaoBackendFake.js';
 import EtapaEntao from '@/components/makAutomacoes/EtapaEntao';
 import EtapaQuando from '@/components/makAutomacoes/EtapaQuando';
 import EtapaSe from '@/components/makAutomacoes/EtapaSe';
-import { acertarAcoes, acompanharTexto, avisoNovo, camposDaConta, comecarAJuntar, contaNova, contasDaTela, escolherOlhar, juntarPor, opcoesDoOlhar, textoSugerido, trocarConta, trocarGatilho } from '@/domain/makAutomacoes/editor';
+import { acertarAcoes, acompanharTexto, avisoNovo, camposDaConta, comTipo, comecarAJuntar, contaNova, contasDaTela, escolherOlhar, juntarPor, opcoesDoOlhar, propostaDesenhavel, propostaNova, textoSugerido, trocarConta, trocarGatilho } from '@/domain/makAutomacoes/editor';
 import { quandoEmPalavras } from '@/domain/makAutomacoes/palavras';
+import { PRONTAS } from '@/domain/makAutomacoes/prontas';
 import { aplicarNaAutomacao, automacaoVazia, camposDaRegra, conferirAutomacao } from '../../compartilhado/plataforma/automacoes/index.js';
 
 const existe = /** @type {any} */ (EXISTE);
@@ -75,6 +76,28 @@ describe('juntar e somar', () => {
     expect(acompanharTexto(novo, com, feito)).toEqual([{ op: 'avisar', aviso: { id: feito.entao[0].id, texto: 'Agora: {valor}. Antes: {anterior} ({variacao}%)' } }]);
     const meu = { ...novo, entao: [{ ...feito.entao[0], texto: 'Subiu' }] };
     expect(acompanharTexto(meu, com, feito)).toEqual([]);
+  });
+  it('ao juntar, a pagar e a receber ficam separados, e horímetro não se soma (D-PROD-846)', () => {
+    for (const [fonte, lado] of [['financeiro.titulos', 'direcao'], ['estoque.movimentos', 'tipo']]) {
+      const d = olhando(fonte);
+      const [{ campos }] = comecarAJuntar(d, existe);
+      expect([fonte, campos.includes(lado)]).toEqual([fonte, true]);
+    }
+    const fonte = existe.fontes['patrimonio.abastecimentos'];
+    const comLeitura = { ...existe, fontes: { ...existe.fontes, 'patrimonio.abastecimentos': { ...fonte, campos: fonte.campos.map((c) => (c.id === 'quantidade' ? { ...c, leitura: true } : c)) } } };
+    expect(comecarAJuntar(olhando('patrimonio.abastecimentos'), comLeitura)[0].contas.map((c) => c.campo)).not.toContain('quantidade');
+  });
+  it('a revisão que fica pronta leva o plano e a leitura, e trocar o tipo tira o plano (D-PROD-846)', () => {
+    const pronta = PRONTAS.find((x) => x.id === 'revisao-vencida').alteracoes().at(-1).proposta;
+    const nova = propostaNova(olhando('patrimonio.preventivas'), existe);
+    for (const p of [pronta, nova]) {
+      expect([p.corpo.plano_id, p.corpo.leitura, propostaDesenhavel(p)]).toEqual([{ campo: 'plano_id' }, { campo: 'leitura' }, true]);
+    }
+    const campos = camposDaRegra(olhando('patrimonio.preventivas'), existe);
+    const corretiva = comTipo(nova.corpo, 'CORRETIVA', campos);
+    expect(['plano_id' in corretiva, corretiva.leitura]).toEqual([false, { campo: 'leitura' }]);
+    expect(comTipo(corretiva, 'PREVENTIVA', campos).plano_id).toEqual({ campo: 'plano_id' });
+    expect('plano_id' in propostaNova(olhando('patrimonio.bens'), existe).corpo).toBe(false);
   });
   it('trocar a conta por outra que também dá número mantém a condição; virar dia, não', () => {
     const d = olhando('patrimonio.abastecimentos');

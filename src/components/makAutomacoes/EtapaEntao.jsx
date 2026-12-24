@@ -6,7 +6,7 @@ import { NumeroDaRegra } from "./CamposDaRegra";
 import LancamentoNoModulo from "./LancamentoNoModulo";
 import { Escolha, Etapa, Segmento } from "./PecasDaAutomacao";
 import TextoComCampos from "./TextoComCampos";
-import { acaoServe, avisoNovo, juntarAvisos, lancamentosPossiveis, propostaDesenhavel, propostaNova } from "@/domain/makAutomacoes/editor";
+import { acaoServe, avisoNovo, comTipo, juntarAvisos, lancamentosPossiveis, propostaDesenhavel, propostaNova } from "@/domain/makAutomacoes/editor";
 import { moduloDaOperacao } from "@/domain/makAutomacoes/lancamento";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { t } from "@/lib/i18n";
@@ -53,7 +53,7 @@ function Proposta({ acao, mesa, por }) {
     <>
       <TextoComCampos label={t("automation.tituloDoLancamento", "Título")} value={acao.titulo ?? ""} campos={mesa.campos} onChange={(titulo) => por({ titulo })} required maxLength={LIMITES_AUTOMACAO.titulo} testId="automacao-titulo" />
       <TextoComCampos label={t("automation.descricaoDaManutencao", "Descrição da manutenção")} value={acao.corpo.descricao.texto} campos={mesa.campos} onChange={(texto) => noCorpo({ descricao: { texto } })} required comprido maxLength={LIMITES_AUTOMACAO.texto} testId="automacao-descricao" />
-      <Escolha label={t("automation.tipoDaManutencao", "Tipo")} value={acao.corpo.tipo} span={6} onChange={(tipo) => noCorpo({ tipo })} options={[{ value: "PREVENTIVA", label: t("automation.preventiva", "Preventiva") }, { value: "CORRETIVA", label: t("automation.corretiva", "Corretiva") }]} />
+      <Escolha label={t("automation.tipoDaManutencao", "Tipo")} value={acao.corpo.tipo} span={6} onChange={(tipo) => por({ corpo: comTipo(acao.corpo, tipo, mesa.campos) })} options={[{ value: "PREVENTIVA", label: t("automation.preventiva", "Preventiva") }, { value: "CORRETIVA", label: t("automation.corretiva", "Corretiva") }]} />
       <NumeroDaRegra label={t("automation.dataDaqui", "Data: daqui a quantos dias")} valor={String(acao.corpo.data.dias ?? 0)} span={6} onChange={(v) => noCorpo({ data: { hoje: true, ...(Number(v) > 0 ? { dias: Math.min(Number(v), 365) } : {}) } })} />
     </>
   );

@@ -56,12 +56,14 @@ const texto = (el) => el.textContent.replace(/\s/g, ' ').trim();
 const existe = /** @type {any} */ (EXISTE);
 const fazer = (doc, a) => { const r = /** @type {any} */ (aplicarNoRelatorio(doc, a)); if (!r.ok) throw new Error(JSON.stringify(r)); return r.definicao; };
 
+/** Contas a pagar e a receber só se somam com um lado escolhido. */
+const soAPagar = (d) => fazer(d, [{ op: 'definir_condicao', condicao: { campo: 'direcao', op: 'igual', valor: 'PAGAR' } }]);
 describe('do toque para o rascunho', () => {
   it('o relatório agrupado usa o primeiro total; a lista ganha a soma do primeiro número', () => {
     const agrupado = documentoPronto('combustivel');
     expect(virarIndicador(agrupado, existe)).toEqual([{ op: 'definir_indicador', indicador: { coluna: opcoesDeIndicador(agrupado, existe)[0].value } }]);
     const vazio = relatorioVazio('Contas');
-    const lista = fazer(vazio, escolherDados(vazio, existe, 'financeiro.titulos'));
+    const lista = soAPagar(fazer(vazio, escolherDados(vazio, existe, 'financeiro.titulos')));
     const com = fazer(lista, virarIndicador(lista, existe));
     expect(com.colunas.find((c) => c.id === com.indicador.coluna).total).toBe('soma');
     expect(conferirRelatorio(com, { existe }).problemas).toEqual([]);
@@ -77,7 +79,7 @@ describe('do toque para o rascunho', () => {
   });
   it('agrupar e desagrupar levam o indicador e a meta para a coluna que mede o mesmo', () => {
     const vazio = relatorioVazio('Gasto');
-    let d = fazer(vazio, escolherDados(vazio, existe, 'financeiro.titulos'));
+    let d = soAPagar(fazer(vazio, escolherDados(vazio, existe, 'financeiro.titulos')));
     d = fazer(d, virarIndicador(d, existe));
     d = fazer(d, mudarIndicador(d, { meta: { valor: '100', quando: 'ate' } }));
     const campo = d.colunas.find((c) => c.id === d.indicador.coluna).campo;

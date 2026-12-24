@@ -68,7 +68,7 @@ export const criarGravacao = (porta, importador) => {
       const todas = await base.banco.linhas(i, { situacoes: ['PRONTA'], limite: LIMITES.linhas });
       if ((await importador.reconferir(contexto, pessoa, empresaId, i, d, todas)).size) throw recusa('CADASTRO_MUDOU', 'uma lista usada por esta planilha (como categoria, unidade ou tipo) mudou depois da conferência; confira de novo', null, conflito);
     }
-    const r = await base.banco.pegarVez(contexto, i, simulacao);
+    const r = await base.banco.pegarVez(contexto, i, simulacao, d.do_cliente === true);
     if (!r.vez) { const [motivo, texto] = PORQUES[/** @type {keyof typeof PORQUES} */ (r.motivo)]; throw recusa(motivo, texto, null, conflito); }
 
     const feitas = { gravadas: 0, recusadas: 0, repetidas: 0 };
@@ -80,37 +80,52 @@ export const criarGravacao = (porta, importador) => {
     try {
       // O cadastro pode ter mudado desde a simulação: outra planilha, outra pessoa. O que esta importação gravou não conta.
       const existentes = await base.existentes(pessoa, empresaId, d, await base.banco.recibos(r.vez));
-      const lote = await base.banco.linhas(r.vez, { situacoes: ['PRONTA'], limite });
+      // As que entram juntas vão inteiras, ou ficam inteiras para a próxima chamada.
+      /** @type {any[][]} */
+      let entregas;
+      if (d.junta) {
+        const grupos = new Map();
+        for (const l of await base.banco.linhas(r.vez, { situacoes: ['PRONTA'], limite: LIMITES.linhas })) { const k = d.junta.chave(l.corpo); if (grupos.has(k)) grupos.get(k).push(l); else grupos.set(k, [l]); }
+        let quantas = 0;
+        entregas = [...grupos.values()].filter((g) => { const cabe = quantas === 0 || quantas + g.length <= limite; quantas += g.length; return cabe; });
+      } else entregas = (await base.banco.linhas(r.vez, { situacoes: ['PRONTA'], limite })).map((/** @type {any} */ l) => [l]);
+      const lote = entregas.flat();
       const mudaram = await importador.reconferir(contexto, pessoa, empresaId, r.vez, d, lote);
-      for (const l of lote) {
+      for (const juntas of entregas) {
         if (agora() > ate) break;
-        const mudou = mudaram.get(l.id);
+        const [l] = juntas;
+        const marcar = (/** @type {Record<string, any>} */ dados) => base.banco.marcarLinhas(r.vez, juntas.map((x) => x.id), dados);
+        const corpo = d.junta ? d.junta.corpo(juntas.map((x) => x.corpo)) : l.corpo;
+        const mudou = juntas.map((x) => mudaram.get(x.id)).find(Boolean);
         if (mudou) {
           const [m] = mudou;
-          await base.banco.marcarLinha(r.vez, l.id, { situacao: 'RECUSADA', motivos: [{ codigo: 'CADASTRO_MUDOU', mensagem: `o cadastro mudou depois da conferência${m ? ` (${m.mensagem})` : ''}; importe esta linha de novo`, campo: m?.campo ?? null, coluna: m?.coluna ?? null }] });
-          feitas.recusadas += 1;
+          await marcar({ situacao: 'RECUSADA', motivos: [{ codigo: 'CADASTRO_MUDOU', mensagem: `o cadastro mudou depois da conferência${m ? ` (${m.mensagem})` : ''}; importe esta linha de novo`, campo: m?.campo ?? null, coluna: m?.coluna ?? null }] });
+          feitas.recusadas += juntas.length;
           continue;
         }
         if (l.alvo) {
           // A linha muda um cadastro: ele ainda é o mesmo que a pessoa viu na conferência?
           const alvo = alvoDaLinha(d.chaves(l.corpo), existentes);
           if (!alvo || alvo === 'varios' || alvo.id !== l.alvo) {
-            await base.banco.marcarLinha(r.vez, l.id, { situacao: 'RECUSADA', motivos: [{ codigo: 'CADASTRO_MUDOU', mensagem: 'o cadastro que esta linha mudaria não é mais o mesmo; importe esta linha de novo', campo: null, coluna: null }] });
-            feitas.recusadas += 1;
+            await marcar({ situacao: 'RECUSADA', motivos: [{ codigo: 'CADASTRO_MUDOU', mensagem: 'o cadastro que esta linha mudaria não é mais o mesmo; importe esta linha de novo', campo: null, coluna: null }] });
+            feitas.recusadas += juntas.length;
             continue;
           }
         }
-        const achadas = l.alvo ? [] : repeticoes(d.chaves(l.corpo), new Map(), existentes).filter((a) => a.forca === 'igual' || !r.vez.correspondencia.gravar_parecidas);
-        if (achadas.length) {
-          await base.banco.marcarLinha(r.vez, l.id, { situacao: 'DUPLICADA', motivos: achadas.map(semForca) });
-          feitas.repetidas += 1;
+        const achadas = l.alvo ? [] : repeticoes(juntas.flatMap((x) => d.chaves(x.corpo)), new Map(), existentes).filter((a) => a.forca === 'igual' || !r.vez.correspondencia.gravar_parecidas);
+        // Com recibo próprio no cadastro, o servidor pode ter caído antes de marcar: repetir devolve a mesma entrada.
+        const eNossa = achadas.length && d.junta ? (await base.gravados(pessoa, empresaId, d, [l.recibo])).length > 0 : false;
+        if (achadas.length && !eNossa) {
+          await marcar({ situacao: 'DUPLICADA', motivos: achadas.map(semForca).filter((m, n, todos) => todos.findIndex((x) => x.mensagem === m.mensagem) === n) });
+          feitas.repetidas += juntas.length;
           continue;
         }
-        const resposta = await base.gravarLinha(d, { corpo: l.corpo, recibo: l.recibo, empresaId, clienteId: pessoa.clienteId, alvo: l.alvo }, escreverRota);
+        // Quem corrigiu o cadastro depois da conferência sabe mais do que a planilha. Numa nova tentativa, a mudança pode ter sido a nossa.
+        const resposta = await base.gravarLinha(d, { corpo, recibo: l.recibo, empresaId, clienteId: pessoa.clienteId, alvo: l.alvo, desde: l.tentativas ? null : r.vez.simulada_em }, escreverRota);
         const s = oQueFazer(resposta, l);
         const { cota } = resposta;
-        if (s.dados) await base.banco.marcarLinha(r.vez, l.id, s.dados);
-        if (s.conta) feitas[s.conta] += 1;
+        if (s.dados) await marcar(s.dados);
+        if (s.conta) feitas[s.conta] += juntas.length;
         if (cota && cota.restam < cota.de * RESERVA_DA_COTA) s.parar ??= 'limite';
         if (s.parar) { parou = s.parar; esperar = s.parar === 'limite' ? cota?.renova_s || ESPERA_DO_LIMITE_S : null; break; }
       }

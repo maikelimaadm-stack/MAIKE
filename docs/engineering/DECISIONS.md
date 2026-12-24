@@ -17988,3 +17988,55 @@ Sem migração.
 - **Mês parado aparece.** No cruzado por dia, mês ou ano, o que ficou sem registro entre o primeiro e o último também vira coluna. Quando não cabem todos em 60 colunas, ficam só os que têm valor.
 - **Na tela:** "Corrigir" em cada lançamento pronto; e, nos relatórios, "Depois por", a segunda ordem, que o servidor já aceitava.
 - **Reversão:** reverter o commit. Nenhum dado muda de forma.
+
+## D-PROD-845 — Importar planilha lê o que a planilha mostra
+
+**Data:** 2026-12-24 · **Tipo:** servidor e nomes da tela, sem migração · **Base:** D-PROD-739, 758 e 800
+
+Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entrava calado, ou uma recusa que não dizia o motivo.
+
+- **O valor é o que a pessoa vê na célula.** 15% entra como 15, e não 0,15; hora acima de 24 entra como hora corrida; planilha no calendário de 1904 lê a data certa; célula mesclada vale para todas as linhas que ela cobre.
+- **"-", "n.a." e "#N/D" são vazio**, e não um texto. Ponto de milhar só vale com o número escrito como milhar: "0.500" continua sendo meio.
+- **Linha de total e de rodapé não vira cadastro:** fica de fora e aparece dita, com o número da linha. Fornecedor chamado "Total", com telefone, e "Gerador" numa lista de uma coluna são cadastro.
+- **O que já existe é achado pelo número com aviso.** Quando o nome não bate e o número bate, a pessoa vê com quem a linha foi ligada antes de confirmar.
+- **O que mudou depois da conferência não é sobrescrito.** Se alguém corrigiu, entre conferir e confirmar, um campo que a planilha também traz, a linha é recusada, com o motivo. Vale pela trilha de quem editou: uma entrada de estoque do produto, ou outro campo mudado na tela, não recusa nada. Nos campos criados, qualquer um corrigido na tela faz conferir de novo.
+- **Estado por extenso** ("Mato Grosso") é aceito; ano com dois algarismos sempre avisa.
+- **Lista numa célula** aceita vírgula, ponto e vírgula, barra e "e". Só junta os pedaços quando o cadastro está escrito assim: "Maria, José" são dois, mesmo havendo uma Maria José.
+- **A planilha dos erros** guarda "007" como texto; o modelo guardado não leva data de quando foi feito.
+- **Reversão:** reverter o commit. Nada gravado muda de forma.
+
+## D-PROD-846 — Automações e relatórios: o que se soma, o que se repete e o que não se perde
+
+**Data:** 2026-12-24 · **Tipo:** servidor e tela, sem migração · **Base:** D-PROD-731, 738, 800, 802 e 840
+
+- **A pagar com a receber, entrada com saída, não se somam sozinhos.** Ao escolher estas listas, a coluna entra sem total. Ao agrupar, o lado entra junto nos grupos e o total geral fica desligado. Quem escolhe um lado só no filtro, ou tira o lado do grupo, manda. O painel do módulo e o indicador próprio seguem a mesma regra.
+- **A revisão pronta fecha o ciclo.** O lançamento que a automação deixa pronto leva o plano e a leitura. Confirmado, o plano é reprogramado e a mesma revisão não volta amanhã. Trocar o tipo para corretiva tira o plano, porque só a preventiva cumpre um.
+- **"Sal" e "SAL" são um grupo só** também nas automações, como já era nos relatórios.
+- **Conta que usa uma coluna misturada fica vazia, com o motivo,** também quando a conta diz "se estiver vazio, use zero". A coluna não está vazia: ela junta real com dólar, ou litro com quilo.
+- **Período que se fecha é notícia nova.** Com "mês passado", "ano passado" ou "ontem", a mesma condição no período seguinte avisa de novo. Nos períodos que andam um dia por vez ("últimos 7 dias") continua avisando uma vez enquanto durar. Uma regra com período fechado que já avisou, ou já deixou um lançamento pronto, faz isso mais uma vez quando esta versão entra; o lançamento continua dependendo de alguém confirmar.
+- **Corrigir uma automação que falhou roda na hora,** em vez de esperar a hora de amanhã. A que já rodou hoje, a que mudou para uma hora que ainda vem e a que era por acontecimento esperam a vez delas.
+- **Desligar à mão apaga o erro antigo.** Antes, a tela mostrava falha numa automação desligada, e religar podia trazer fatos do tempo em que estava desligada.
+- **Muitos lançamentos de uma vez não derrubam a regra de acontecimento:** saem por partes. O limite de mil continua valendo para condição sobre os dados.
+- **Aviso só para quem saiu da conta** vai para quem publicou e para os administradores, em vez de para ninguém.
+- **Horário de verão:** no dia em que o relógio pula a hora marcada, roda na hora seguinte; no dia em que ele a repete, roda uma vez só. No Brasil não muda nada hoje; vale para as fazendas de fora.
+- **Fica como está:** um total pode diferir em um centavo da soma das linhas arredondadas. O total é a soma exata, arredondada uma vez, e é o mesmo número que sai do relatório agrupado e do indicador.
+- **R14/R15/R16:** a mesma regra no site, no Android e no iPhone; nenhum componente novo.
+- **Reversão:** reverter o commit. Nenhum dado muda de forma.
+
+## D-PROD-847 — Estoque inicial pela planilha
+
+**Data:** 2026-12-24 · **Tipo:** servidor e nomes da tela, sem migração · **Base:** D-PROD-257, 733 e 845
+
+- **O que é:** quem começa a usar o sistema traz numa planilha o que há em cada depósito: produto, depósito, quantidade e custo; se quiser, unidade, lote, validade e data. Aparece em Importar planilha para quem pode lançar entrada de estoque.
+- **Nenhuma regra nova de estoque:** cada produto vira uma entrada de verdade com o motivo "Saldo de implantação", pela rota de sempre, com a sessão de quem confirmou. Vale o que ela já exige: uma por produto, e só para produto que nunca se moveu. Quem já tem estoque lançado aparece como "já existe", com o que fazer.
+- **Depósito é de todas as fazendas do cliente**, então só uma fazenda grava depósitos por planilha de cada vez; a outra ouve que há uma gravando, e ao repetir vê o que já entrou.
+- **A linha com quantidade zero é dita na conferência**, com o número dela, em vez de sumir da conta.
+- **As linhas do mesmo produto entram juntas, ou nenhuma entra.** É uma entrada por produto; se um depósito entrasse e o outro não, o segundo não caberia mais. Uma linha com erro, ou repetida, segura as outras do mesmo produto, dizendo qual é; a célula vazia embaixo de um produto conta como dele. Linha que não diz de qual produto é gera um aviso antes de gravar.
+- **O produto e o depósito são achados pelo nome** (o produto, também pelo código de barras), e nunca pelo número do cadastro: "Item 1, 2, 3" é a ordem da planilha, e o saldo iria para outro produto.
+- **Custo:** o unitário escrito, ou o total dividido pela quantidade, com até oito casas. Zero é aceito só quando está escrito, e avisa que entra sem custo. Sem nenhum dos dois, a linha é erro: custo faltando não vira zero calado.
+- **Quantidade zero** não é erro: a linha fica de fora, com o motivo.
+- **Lote e validade** são cobrados de quem controla lote, e ignorados, com aviso, de quem não controla.
+- **Sem repetir:** o recibo da entrada é o da primeira linha do produto, e as linhas são marcadas todas de uma vez. Se o servidor cair no meio, repetir ou cancelar reconhece a entrada que já existe e conta as linhas dela.
+- **No importador:** o contrato ganha `junta`, para destinos em que várias linhas são um documento só. Contagem de estoque, contas e atividades continuam só preparadas.
+- **R14/R15/R16:** nenhum componente novo; a mesma tela no site, no Android e no iPhone.
+- **Reversão:** reverter o commit. As entradas lançadas ficam, como qualquer entrada, e se excluem pela tela de Estoque.

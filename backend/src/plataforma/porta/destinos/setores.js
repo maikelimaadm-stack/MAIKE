@@ -1,6 +1,6 @@
 /** Importar setores (retiro, sede, fazenda arrendada): a operação é a do cadastro de setor. */
 import { listaDeNomes } from '../../../../../compartilhado/plataforma/importador/index.js';
-import { TETO_DE_CADASTROS, mudarPelaTela, nomeParecido, osQueExistem, porChave } from './comum.js';
+import { ESTADOS, TETO_DE_CADASTROS, mudarPelaTela, nomeParecido, osQueExistem, porChave } from './comum.js';
 
 const PROPRIO = 'Próprio';
 /** @param {any} s */
@@ -24,7 +24,7 @@ export const DESTINO_SETORES = Object.freeze({
     { id: 'capacidade_animais', nome: 'Capacidade (animais)', tipo: 'inteiro', minimo: '0', maximo: '2147483647', sinonimos: ['Capacidade', 'Capacidade de animais', 'Lotação', 'Cabeças'] },
     { id: 'endereco', nome: 'Endereço', tipo: 'texto', maximo_de_letras: 255, sinonimos: ['Localização', 'Address', 'Dirección'] },
     { id: 'cidade', nome: 'Cidade', tipo: 'texto', maximo_de_letras: 255, sinonimos: ['Município', 'City', 'Ciudad'] },
-    { id: 'estado', nome: 'Estado', tipo: 'texto', maximo_de_letras: 8, sinonimos: ['UF', 'State'] },
+    { id: 'estado', nome: 'Estado', tipo: 'texto', maximo_de_letras: 8, traduz: ESTADOS, sinonimos: ['UF', 'State'] },
     { id: 'observacoes', nome: 'Observações', tipo: 'texto', maximo_de_letras: 2000, sinonimos: ['Observação', 'Obs', 'Notas', 'Notes'] },
     { id: 'ativo', nome: 'Ativo', tipo: 'booleano', sinonimos: ['Situação', 'Status'] },
   ],

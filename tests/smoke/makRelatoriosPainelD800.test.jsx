@@ -33,12 +33,12 @@ describe('o painel pronto', () => {
     const p = /** @type {any} */ (painelPronto(ID_DO_MODULO, existe));
     expect(p.graficos.map((g) => [g.titulo, g.documento.grafico.tipo])).toEqual([['Valor total por mês', 'colunas'], ['Valor total por espécie', 'pizza'], ['Valor total por responsável', 'barras'], ['Valor total por motorista', 'barras']]);
   });
-  it('a pagar e a receber nunca se somam: o alto só conta, e todo gráfico separa os dois', () => {
-    for (const fonte of ['financeiro.titulos', 'financeiro.baixas']) {
+  it('a pagar e a receber, ou o que entra e o que sai, nunca se somam: o alto só conta, e todo gráfico separa os dois', () => {
+    for (const [fonte, lado] of [['financeiro.titulos', 'direcao'], ['financeiro.baixas', 'direcao'], ['estoque.movimentos', 'tipo'], ['rebanho.movimentos', 'tipo']]) {
       const p = /** @type {any} */ (painelPronto(fonte, existe));
       expect(p.numeros.colunas.filter((c) => c.conta).map((c) => c.conta)).toEqual(['contagem']);
       expect(p.graficos.length).toBeGreaterThan(0);
-      for (const g of p.graficos) expect([g.titulo, g.documento.grupos.some((x) => x.campo === 'direcao')]).toEqual([g.titulo, true]);
+      for (const g of p.graficos) expect([g.titulo, g.documento.grupos.some((x) => x.campo === lado)]).toEqual([g.titulo, true]);
     }
   });
   it('módulo sem data obrigatória conta pela criação do registro; sem número, conta quantos', () => {

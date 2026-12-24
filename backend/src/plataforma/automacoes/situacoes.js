@@ -11,6 +11,9 @@ import { calcularIndicadores } from '../indicadores/calcularIndicadores.js';
 /** Situações ao mesmo tempo numa regra: acima disso, a condição está larga demais para servir de aviso. */
 export const LIMITE_DE_SITUACOES = 1000;
 
+/** Períodos que se fecham e dão lugar a outro. A mesma condição num mês novo é notícia nova; nos que andam um dia por vez, não. */
+const FECHADOS = Object.freeze(['ontem', 'mes_anterior', 'ano_anterior']);
+
 /** @typedef {{ id: string, tipo: string, entidade_id: string, ocorrido_em: string }} Fato */
 
 /** A regra ainda vale para quem a criou? Sem permissão, ou citando o que não existe mais, não roda. @param {any} doc @param {any} existe */
@@ -47,8 +50,10 @@ const porModulo = (fatos, existe) => {
 export const lerSituacoes = async ({ doc, existe, porta, pessoa, f, fatos = [], hoje = f.hoje, sem_limite = false }) => {
   const { olhar } = doc;
   const { catalogo, indicadores } = porta.oQueExiste(pessoa);
+  const fechado = FECHADOS.includes(olhar?.periodo?.tipo) ? porta.periodo(olhar.periodo, hoje) : null;
+  const doPeriodo = fechado ? `@${fechado.de}|${fechado.ate}` : '';
   const achar = (/** @type {any[]} */ linhas) => {
-    const situacoes = encontrar(doc, linhas, { existe, hoje });
+    const situacoes = encontrar(doc, linhas, { existe, hoje }).map((s) => (s.registro_id === null || s.registro_id === 'indicador' ? { ...s, chave: `${s.chave}${doPeriodo}` } : s));
     if (!sem_limite && situacoes.length > LIMITE_DE_SITUACOES) throw new ErroPlataforma('CONDICAO_LARGA', `${situacoes.length} registros ao mesmo tempo; aperte a condição (até ${LIMITE_DE_SITUACOES})`);
     return situacoes;
   };

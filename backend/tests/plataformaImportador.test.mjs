@@ -284,6 +284,26 @@ describe('gravar nunca duplica', () => {
     assert.ok(recibos.length === 3 && recibos.every((l) => l.registro_id === l.recibo));
   });
 
+  test('depósito é de todas as fazendas: enquanto uma grava, a outra espera, e o mesmo nome não entra duas vezes (D-PROD-847)', async () => {
+    const nome = nomeNovo('GALPAO');
+    // O cenário cria os depósitos direto no banco, sem a contagem dos números: o primeiro da tela bateria com eles.
+    for (const { id } of await prisma().localEstoque.findMany({ where: { cliente_id: s.c }, select: { id: true } })) await prisma().localEstoque.update({ where: { id }, data: { numero_local: randomUUID().slice(0, 12) } });
+    const preparar = async (/** @type {string} */ empresa) => {
+      const { importacao: { id }, sugestao } = await enviar(`Depósito\n${nome}`, { destino: 'depositos', empresa });
+      await ok(corresponder(id, aceitar(sugestao), { empresa }));
+      return { id, empresa, digest: (await ok(simular(id, { empresa }))).importacao.simulacao.digest };
+    };
+    const a = await preparar(s.e1.id);
+    const b = await preparar(s.e2.id);
+    await prisma().importacao.update({ where: { id: a.id }, data: { gravando_ate: new Date(Date.now() + 60_000) } });
+    await recusado(gravar(b.id, b.digest, b), 409, 'outra_gravando');
+    await prisma().importacao.update({ where: { id: a.id }, data: { gravando_ate: null } });
+    assert.equal((await ok(gravar(a.id, a.digest, a))).gravadas, 1);
+    const g = await ok(gravar(b.id, b.digest, b));
+    assert.deepEqual([g.gravadas, g.repetidas], [0, 1]);
+    assert.equal(await prisma().localEstoque.count({ where: { cliente_id: s.c, nome } }), 1);
+  });
+
   test('duas chamadas ao mesmo tempo, e duas planilhas iguais ao mesmo tempo', async () => {
     const { texto, contar } = varios(6);
     const a = await ateSimular(texto);

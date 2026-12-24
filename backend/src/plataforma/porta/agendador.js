@@ -61,11 +61,29 @@ const cursorGuardado = (cursor, agora) => {
 /**
  * Por onde uma regra nova, trocada ou religada começa: sem situações e do agora. A que estava rodando, ou parou por erro,
  * retoma os fatos de onde estava: o que aconteceu enquanto ela falhava não se perde.
- * @param {any} db @param {{ cliente_id: string, empresa_id: string, ativo?: boolean, falhas?: number, cursor_eventos?: string|null }} l @param {any} quando @param {Date} agora
+ * @param {any} db @param {{ cliente_id: string, empresa_id: string, ativo?: boolean, falhas?: number, cursor_eventos?: string|null, proxima_em?: Date|null, gatilho?: string, agenda_hora?: number|null }} l @param {any} quando @param {Date} agora
  */
 export const recomeco = async (db, l, quando, agora) => ({
-  situacoes: {}, falhas: 0, ultimo_erro: null, cursor_eventos: l.ativo || l.falhas ? cursorGuardado(l.cursor_eventos, agora) : cursorDeAgora(agora), proxima_em: proximaVez(quando, agora, await fusoDe(db, l.cliente_id, l.empresa_id)),
+  situacoes: {}, falhas: 0, ultimo_erro: null, cursor_eventos: l.ativo || l.falhas ? cursorGuardado(l.cursor_eventos, agora) : cursorDeAgora(agora), proxima_em: devendo(l, quando, agora, await fusoDe(db, l.cliente_id, l.empresa_id)),
 });
+const UM_DIA_MS = 86_400_000;
+/**
+ * A rodada que já passou da hora e não saiu (a regra falhou, ou a passada ainda não chegou nela) sai agora com a versão nova, em vez de
+ * ficar para amanhã. Só se a hora da versão nova já passou hoje, ou se a hora é a mesma: quem trocou das 7h para as 18h espera as 18h, e
+ * a regra que era por acontecimento não devia hora nenhuma.
+ * @param {{ ativo?: boolean, falhas?: number, proxima_em?: Date|null, gatilho?: string, agenda_hora?: number|null }} l @param {any} quando @param {Date} agora @param {string} fuso
+ */
+export const devendo = (l, quando, agora, fuso) => {
+  const depois = proximaVez(quando, agora, fuso);
+  const ficou = Boolean(l.falhas) || Boolean(l.ativo && l.proxima_em && l.proxima_em <= agora);
+  if (quando.tipo !== 'horario' || !ficou || l.gatilho === 'evento') return depois;
+  /** @type {Date|null} */
+  let ultima = null;
+  for (let t = proximaVez(quando, new Date(agora.getTime() - UM_DIA_MS), fuso); t <= agora; t = proximaVez(quando, t, fuso)) ultima = t;
+  if (!ultima) return depois;
+  const dia = new Intl.DateTimeFormat('en-CA', { timeZone: fuso });
+  return dia.format(ultima) === dia.format(agora) || l.agenda_hora === quando.hora ? agora : depois;
+};
 const agoraDoBanco = async (/** @type {any} */ db) => /** @type {any[]} */ (await db.$queryRaw`SELECT now() AS agora`)[0].agora;
 
 /**
@@ -122,7 +140,7 @@ export const agendador = Object.freeze({
     if (!so) await vencerPropostas();
     const publicadas = (await REGRAS.publicadas(prisma)).filter((r) => !so || (r.cliente_id === so.cliente_id && r.id === so.definicao_id));
     const agora = await agoraDoBanco(prisma);
-    const linhas = await prisma.automacao.findMany({ where: { acao: 'regra', ...(so ?? {}) }, select: { ...LINHA, ativo: true, cursor_eventos: true } });
+    const linhas = await prisma.automacao.findMany({ where: { acao: 'regra', ...(so ?? {}) }, select: { ...LINHA, ativo: true, cursor_eventos: true, proxima_em: true, gatilho: true, agenda_hora: true } });
     const porChave = new Map(linhas.map((l) => [`${l.cliente_id}|${l.definicao_id}|${l.empresa_id}`, l]));
     const vivas = new Set();
     for (const r of publicadas) {
@@ -183,6 +201,13 @@ export const agendador = Object.freeze({
     const chaveDe = (/** @type {string} */ c) => `regra:${resumoDaChave(`${linha.id}|${c}`)}`;
     return fn(Object.freeze({
       linha, doc, contexto, resumo: (/** @type {string} */ c) => resumoDaChave(c),
+      /** De uma lista de escolhidos, quem ainda está na conta. @param {string[]} todas @returns {Promise<(quais: string[]) => string[]>} */
+      quemLe: async (todas) => {
+        const usuarios = await tx.usuario.findMany({ where: { cliente_id: linha.cliente_id, ativo: true, OR: [{ id: { in: todas } }, { papel_tenant: PAPEL_ADMIN_TENANT }] }, select: { id: true, papel_tenant: true }, orderBy: { id: 'asc' } });
+        const presentes = new Set(usuarios.map((u) => u.id));
+        const responsaveis = [...new Set([linha.criado_por, ...usuarios.filter((u) => u.papel_tenant === PAPEL_ADMIN_TENANT).map((u) => u.id)])];
+        return (quais) => { const ficam = quais.filter((id) => presentes.has(id)); return ficam.length ? ficam : responsaveis; };
+      },
       avisar: async (/** @type {any} */ a) => (await tx.avisoInterno.createMany({
         skipDuplicates: true,
         data: [{

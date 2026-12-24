@@ -109,6 +109,8 @@
   "nProdutos_other": "{{count}} products",
   "nRegistros_one": "{{count}} item",
   "nRegistros_other": "{{count}} items",
+  "nSaldos_one": "{{count}} balance",
+  "nSaldos_other": "{{count}} balances",
   "nSetores_one": "{{count}} sector",
   "nSetores_other": "{{count}} sectors",
   "nadaDeFora": "No row is left out",
