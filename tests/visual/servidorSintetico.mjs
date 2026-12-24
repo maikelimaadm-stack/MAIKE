@@ -219,7 +219,7 @@ const semearAutomacoes = async () => {
 
 /** D-PROD-738: os relatórios da imagem aprovada. */
 const semearRelatorios = async () => {
-  const servidor = criarServidorDosRelatorios({ agora: AGORA });
+  const servidor = criarServidorDosRelatorios({ agora: AGORA, bens: Object.fromEntries(BENS.map((b) => [b.id, b.nome])) });
   const montar = (/** @type {string} */ nome, /** @type {string} */ fonte, /** @type {any} */ periodo, /** @type {string|null} */ comparar, /** @type {any[]} */ ...alteracoes) => /** @type {any} */ (aplicarNoRelatorio(relatorioVazio(nome), [{ op: 'escolher_dados', fonte }, { op: 'definir_periodo', periodo, comparar }, ...alteracoes])).definicao;
   const soma = (/** @type {string} */ campo, /** @type {string} */ nome) => ({ id: `total_${campo}`, nome, conta: 'soma', campo });
   const por = (/** @type {string} */ campo, /** @type {any[]} */ ...colunas) => [{ op: 'agrupar', grupos: [{ campo }] }, { op: 'definir_colunas', colunas }];
@@ -466,6 +466,9 @@ export const criarServidorSintetico = ({ comStudio = false } = {}) => {
     if (estoque) return estoque;
     const financeiro = await rotearLancamentos(lancamentos, /** @type {any} */ (req));
     if (financeiro && !(/** @type {any} */ (financeiro).rede)) return /** @type {any} */ (financeiro);
+    // As máquinas que o relatório e o painel deixam escolher.
+    const bem = comStudio === true && req.method === 'GET' ? /^\/bens-patrimoniais(?:\/([^/]+))?$/.exec(req.path) : null;
+    if (bem) return { status: 200, body: bem[1] ? BENS.find((b) => b.id === bem[1]) : { items: BENS, next_cursor: null, has_more: false, total: BENS.length, limit: 100 } };
     // O resto existe no servidor de verdade e aqui fica vazio; gravação nenhuma é aceita.
     if (req.method !== 'GET') return { status: 503, body: { code: 'SERVICE_UNAVAILABLE', message: 'servidor sintético: sem gravação', request_id: 'req_visual' } };
     return { status: 200, body: [] };

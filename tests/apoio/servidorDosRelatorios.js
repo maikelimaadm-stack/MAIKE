@@ -41,8 +41,8 @@ const VALORES = /** @type {Record<string, any[]>} */ ({
   'rebanho.cabecas': ['1284', null, null, null, 'cab', 0], 'estoque.valor': ['386910', null, null, 'BRL', null, 2],
 });
 
-/** `linhas` e `doIndicador`: o que muda nos dados inventados, por lista e por indicador. @param {{ agora?: string, pode?: any, linhas?: Record<string, any[]>, doIndicador?: Record<string, any>, exportavel?: (id: string) => boolean, descricoes?: Record<string, string> }} [o] */
-export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z', pode = { ver: true, montar: true, publicar: true }, linhas: outras = {}, doIndicador = {}, exportavel = () => true } = {}) => {
+/** `linhas` e `doIndicador`: o que muda nos dados inventados, por lista e por indicador. @param {{ agora?: string, pode?: any, linhas?: Record<string, any[]>, doIndicador?: Record<string, any>, exportavel?: (id: string) => boolean, bens?: Record<string, string>, descricoes?: Record<string, string> }} [o] */
+export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z', pode = { ver: true, montar: true, publicar: true }, linhas: outras = {}, doIndicador = {}, exportavel = () => true, bens = {} } = {}) => {
   const armazem = criarArmazemEmMemoria();
   const existe = /** @type {any} */ ({ ...EXISTE, fontes: { ...EXISTE.fontes, ...FONTE_DO_MODULO } });
   let n = 0;
@@ -74,9 +74,12 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
     const doc = dentro ? documentoDoDetalhe(aberto, existe, dentro) : aberto;
     const de = LINHAS[doc.fonte];
     const noAno = doc.periodo?.tipo === 'ano_ate_hoje';
-    const lidas = outras[doc.fonte] ?? (noAno && doc.fonte === 'patrimonio.abastecimentos' ? doAno() : de?.agora()) ?? [];
+    const bem = bens[ajustes.recorte?.bem_id ?? doc.recorte?.bem_id];
+    const todas = bem && doc.fonte === 'patrimonio.bens' ? [{ nome: bem }] : outras[doc.fonte] ?? (noAno && doc.fonte === 'patrimonio.abastecimentos' ? doAno() : de?.agora()) ?? [];
+    const soDela = (/** @type {any[]} */ l) => (bem ? l.filter((x) => x.bem === undefined || x.bem === bem) : l);
+    const lidas = soDela(todas);
     const linhas = dentro ? linhasDaLinha(aberto, dentro, lidas, existe) : lidas;
-    const montado = montarRelatorio(doc, { linhas, anteriores: doc.comparar ? de?.antes?.() ?? [] : null }, { existe, hoje: agora.slice(0, 10) });
+    const montado = montarRelatorio(doc, { linhas, anteriores: doc.comparar ? soDela(de?.antes?.() ?? []) : null }, { existe, hoje: agora.slice(0, 10) });
     const pronto = dentro ? semColunasVazias(montado) : montado;
     const plano = planoDoGrafico(doc, { linhas, anteriores: null }, { existe, hoje: agora.slice(0, 10) }, pronto);
     const desenho = doc.grafico ? { grafico: montarGrafico(doc, plano) } : {};
