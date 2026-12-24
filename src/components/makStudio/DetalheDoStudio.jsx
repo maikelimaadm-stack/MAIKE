@@ -58,6 +58,9 @@ export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMud
   usePublishMobileShell({ editing: false, pendente: mesa.pendente, migalha: nome, subtitle: ROTULO_DA_SITUACAO[situacao], onBack: aoVoltar });
   // O aplicativo de vários módulos é aberto sozinho: quem vai para teste e se publica é ele.
   const doModulo = (mesa.conjunto?.pecas.find((p) => p.chave === "modulo") ?? mesa.conjunto?.pecas[0])?.definicao;
+  /** Já está em uso como se vê aqui; ou está em uso, com mudança que ainda não chegou a quem usa. */
+  const usado = Boolean(modulo && doModulo && doModulo.versao_real !== null);
+  const emUso = Boolean(usado && !mesa.pendente && mesa.conjunto && !faltaTestar(mesa.conjunto) && doModulo?.versao_teste === doModulo?.versao_real && !["desativado", "arquivado"].includes(situacao));
   // O módulo é uma tela só, o formulário; o resto abre por "Mais ajustes" e volta para ela.
   const abas = modulo ? [{ id: "montar", rotulo: "" }, ...ABAS] : ABAS.filter((a) => !["campos", "lista", "regras"].includes(a.id));
   // Descartou o módulo que estava nascendo: a parte dele que estava aberta deixa de existir.
@@ -95,7 +98,7 @@ export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMud
         const impediu = await mesa.mudar("modulo", efeitos.map((x) => ({ op: "definir_integracao", item: { ...x, ativa: false } })));
         const emTeste = impediu ? { ok: false, mensagem: impediu } : await mesa.publicar("teste");
         if (!emTeste.ok) { await avisar(t("studio.naoPubliquei", "Não foi publicado"), emTeste.mensagem ?? ""); return; }
-      } else {
+      } else if (usado || !modulo) {
         const ok = await confirmar({
           titulo: t("studio.publicarPergunta", "Publicar {{nome}}?", { nome }), textoConfirmar: t("studio.publicar", "Publicar"),
           descricao: `${t("studio.publicarNota", "A versão testada passa a valer para todas as pessoas que têm acesso a ele.")} ${quemUsaOModulo()}`,
@@ -111,6 +114,11 @@ export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMud
       return;
     }
     if (para === "teste" && !modulo && aplicativo && r.mudou && !r.saiu && temInicioProprio(aplicativo)) navegar(`${createPageUrl(urlDoAplicativo(String(mesa.conjunto?.linha.id)))}&teste=1`);
+    if (para === "todos" && modulo && r.modulo) {
+      notifySuccess(t("studio.estaEmUso", "{{nome}} está em uso", { nome }), t("studio.ficaNoMenu", "Fica no menu, em Módulos criados."));
+      if (!r.saiu) lancar(r.modulo, "real");
+      return;
+    }
     if (r.numero == null && r.mudou) notifySuccess(para === "todos" ? t("studio.aplicativoPublicado", "Aplicativo publicado para todos") : t("studio.aplicativoEmTeste", "Aplicativo em teste"));
     else if (r.numero == null) notifySuccess(t("studio.nadaMudouDesde", "Nada mudou desde a última versão"));
     else notifySuccess(para === "todos" ? t("studio.versaoPublicada", "Versão {{numero}} publicada para todos", { numero: r.numero }) : t("studio.versaoEmTeste", "Versão {{numero}} em teste", { numero: r.numero }), para === "todos" ? t("studio.apareceNoMenu", "Ele aparece em Módulos criados, no menu.") : t("studio.abrirEmVersoes", "Para usar, abra Versões e toque em Usar em teste."));
@@ -126,13 +134,13 @@ export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMud
             <button type="button" className="tb-btn tb-btn-gray" onClick={() => publicar("teste")} disabled={mesa.guardando || !(modulo ?? aplicativo)} data-testid="studio-testar">
               <Testar className="h-4 w-4" aria-hidden /> {t("studio.experimentar", "Experimentar")}
             </button>
-            <button type="button" className="tb-btn tb-btn-green" onClick={() => publicar("todos")} disabled={mesa.guardando || !(modulo ?? aplicativo)} data-testid="studio-publicar">
-              <Usar className="h-4 w-4" aria-hidden /> {t("studio.usarAgora", "Usar agora")}
+            <button type="button" className="tb-btn tb-btn-green" onClick={() => (emUso ? lancar(String(doModulo?.id), "real") : publicar("todos"))} disabled={mesa.guardando || !(modulo ?? aplicativo)} data-testid="studio-publicar">
+              <Usar className="h-4 w-4" aria-hidden /> {emUso ? t("studio.abrirELancar", "Abrir e lançar") : usado ? t("studio.atualizar", "Atualizar") : t("studio.usarAgora", "Usar agora")}
             </button>
           </div>
         </div>
         <OQueFalta de={pendencias} comFaixa={Boolean(modulo && camposVivos(modulo).length) && situacao !== "arquivado"} />
-        {aba === "montar" ? <p className="mk-montar__dica">{t("studio.toqueParaMudar", "Toque num campo para mudar. Quando estiver do seu jeito, toque em Usar agora.")}</p> : modulo ? (
+        {aba === "montar" ? <p className="mk-montar__dica">{emUso ? t("studio.emUsoToque", "Está em uso. Toque num campo para mudar.") : usado ? t("studio.mudouToque", "Para a mudança valer para quem usa, toque em Atualizar.") : t("studio.toqueParaMudar", "Toque num campo para mudar. Quando estiver do seu jeito, toque em Usar agora.")}</p> : modulo ? (
           <div className="mk-studio__cab-acoes"><Botao rotulo={t("studio.voltarAoFormulario", "Voltar ao formulário")} onClick={() => setAba("montar")} /></div>
         ) : null}
         <div className="mk-studio__corpo" id="studio-corpo">

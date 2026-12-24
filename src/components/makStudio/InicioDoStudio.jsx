@@ -24,7 +24,7 @@ const O_QUE_ANOTA = {
   "compra-de-insumo": () => t("studio.anotaCompra", "Produtos, lote, validade e total do pedido"),
   "visita-tecnica": () => t("studio.anotaVisita", "O que foi visto, a recomendação e o prazo"),
 };
-const iconeDo = (/** @type {any} */ m) => /** @type {any} */ (ICONE_DO_MODULO)[m.pecas[0].documento.icone]?.web ?? ICONE_DO_MODULO["modulos-criados"].web;
+const iconeDo = (/** @type {any} */ m) => /** @type {any} */ (ICONE_DO_MODULO)[MODELOS_DO_MAIKE.find((x) => x.id === m.id)?.pecas[0].documento.icone ?? ""]?.web ?? ICONE_DO_MODULO["modulos-criados"].web;
 
 /** Quanto o módulo já é usado, ou o que falta para usar. @param {LinhaDoStudio} l */
 const comoEsta = (l) => {

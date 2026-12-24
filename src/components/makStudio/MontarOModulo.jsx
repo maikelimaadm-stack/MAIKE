@@ -1,20 +1,30 @@
 import React, { useState } from "react";
 import JanelaDoCampo from "./JanelaDoCampo";
 import { partesDoFormulario } from "./AbaCampos";
-import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
+import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { descricaoDoTipo } from "@/domain/makStudio/textosDoStudio";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { camposVivos } from "../../../compartilhado/makStudio/definicao.js";
 
-const [Novo, Editar, Abrir] = [ICONE_DA_ACAO.novo.web, ICONE_DA_ACAO.editar.web, ICONE_DA_ACAO.seguinte.web];
+const [Novo, Editar, Abrir] = [ICONE_DA_ACAO.novo.web, ICONE_DA_ACAO.editar.web, ICONE_DO_CONTROLE.seguinte.web];
 
+/** O tipo do campo, dito pelo que a pessoa faz nele. @type {Record<string, () => string>} */
+const O_QUE_FAZ = {
+  texto_curto: () => t("studio.fazEscrever", "Escrever"), texto_longo: () => t("studio.fazEscrever", "Escrever"), observacoes: () => t("studio.fazEscrever", "Escrever"),
+  data: () => t("studio.fazDia", "Escolher o dia"), data_hora: () => t("studio.fazDiaEHora", "Escolher o dia e a hora"), sim_nao: () => t("studio.fazSimNao", "Sim ou não"),
+  lista: () => t("studio.fazOpcao", "Escolher uma opção"), foto: () => t("studio.fazFoto", "Tirar ou escolher fotos"), lista_multipla: () => t("studio.fazOpcoes", "Escolher uma ou mais opções"), situacao: () => t("studio.fazOpcao", "Escolher uma opção"), marcacao: () => t("studio.fazMarcar", "Marcar"),
+  codigo_lido: () => t("studio.fazLerCodigo", "Ler o código com a câmera"), gps: () => t("studio.fazLugar", "Marcar o lugar"), ponto_geografico: () => t("studio.fazLugar", "Marcar o lugar"), anexo: () => t("studio.fazArquivo", "Pôr um arquivo"),
+  assinatura: () => t("studio.fazAssinar", "Assinar na tela"),
+  ...Object.fromEntries(["inteiro", "decimal", "monetario", "quantidade", "horimetro", "quilometragem", "percentual", "peso", "volume", "area", "distancia"].map((x) => [x, () => t("studio.fazNumero", "Digitar o número")])),
+};
 /** Como a pessoa preenche o campo: "Escolher em Máquinas", "Data"… @param {any} c @param {any} modulos */
 const comoPreenche = (c, modulos) => {
   if (c.formula || c.total) return t("studio.contaSozinho", "Calcula sozinho");
   if (c.tipo === "numero_automatico") return t("studio.preencheSozinho", "Preenche sozinho");
   if (Array.isArray(c.campos)) return camposVivos(c).map((/** @type {any} */ f) => f.rotulo).join(", ");
-  return descricaoDoTipo(c, modulos);
+  if (c.tipo === "vinculo") return t("studio.fazCadastro", "Escolher em {{cadastro}}", { cadastro: descricaoDoTipo(c, modulos).toLocaleLowerCase() });
+  return O_QUE_FAZ[c.tipo]?.() ?? descricaoDoTipo(c, modulos);
 };
 
 /**
