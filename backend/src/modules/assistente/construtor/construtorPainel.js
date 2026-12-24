@@ -42,7 +42,7 @@ const comNomes = (/** @type {Array<{ id: string, nome: string }>} */ lista) => l
 /** @param {any} parte @param {any} c @param {boolean} nova */
 const comOCodigo = (parte, c, nova) => {
   if (!ehObjeto(parte)) return parte;
-  const p = { ...parte, ...(parte.relatorio === undefined ? {} : { relatorio: codigoDe(parte.relatorio, comNomes(c.relatorios)) }), ...(parte.indicador === undefined ? {} : { indicador: codigoDe(parte.indicador, comNomes(c.indicadores)) }) };
+  /** @type {Record<string, any>} */ const p = { ...parte, ...(parte.relatorio === undefined ? {} : { relatorio: codigoDe(parte.relatorio, comNomes(c.relatorios)) }), ...(parte.indicador === undefined ? {} : { indicador: codigoDe(parte.indicador, comNomes(c.indicadores)) }) };
   // Relatório sem gráfico entra como tabela, como na tela: "gráfico" mostraria um quadro vazio.
   const semGrafico = p.tipo === 'relatorio' && c.relatorios.some((/** @type {any} */ r) => r.id === p.relatorio && !r.grafico);
   return nova && semGrafico && p.mostra === undefined ? { ...p, mostra: 'tabela', largura: p.largura ?? 'inteira' } : p;
