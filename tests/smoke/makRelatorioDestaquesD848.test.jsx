@@ -75,7 +75,7 @@ describe('a cor de um número', () => {
 describe('o documento', () => {
   it('passa como está, diz em palavras e recusa o que não é destaque', () => {
     expect(problemas(DOC)).toEqual([]);
-    expect(resumirRelatorio(DOC, existe).find((l) => l.rotulo === 'Destaca')?.valor).toBe('Custo a partir de 1000 em amarelo, Custo a partir de 5000 em vermelho e Custo abaixo de 100 em verde');
+    expect(resumirRelatorio(DOC, existe).find((l) => l.rotulo === 'Destaca')?.valor).toBe('Custo a partir de 1.000 em amarelo, Custo a partir de 5.000 em vermelho e Custo abaixo de 100 em verde');
     const com = (d) => ({ ...DOC, destaques: [{ ...FAIXAS[0], ...d }] });
     for (const d of [{ cor: 'azul' }, { quando: 'igual' }, { valor: 10 }, { valor: '1.000,5' }, { outro: 1 }]) expect(problemas(com(d))).toEqual([['formato', 'rascunho']]);
     expect(problemas(com({ coluna: 'nao_ha' }))).toEqual([['campo_desconhecido', 'publicacao']]);

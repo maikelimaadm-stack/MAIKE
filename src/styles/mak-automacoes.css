@@ -5,6 +5,7 @@
 .mk-aut__titulo > small { color: var(--ds-texto-2); font-size: 13px; font-weight: 400; }
 .mk-aut__numero { display: grid; width: 22px; height: 22px; flex: none; place-items: center; border-radius: 999px; background: var(--ds-acento); color: var(--ds-acento-sobre); font-size: 12px; font-weight: 700; }
 .mk-aut__campos { --b1-colunas: 1; }
+.mk-rel__destaques > .mk-aut__campos { margin-top: 12px; }
 .mk-aut__grade { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
 
 .mk-aut__dias { display: flex; grid-column: span 9; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }

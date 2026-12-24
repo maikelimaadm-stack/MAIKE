@@ -118,7 +118,7 @@ describe('na tela', () => {
     expect(screen.getByRole('switch', { name: 'Usar como indicador' })).toBeChecked();
     await escolherOpcao(screen.getByRole('combobox', { name: 'Meta' }), 'Não passar de');
     await act(async () => { fireEvent.change(screen.getByRole('textbox', { name: /Valor da meta/ }), { target: { value: '5.000' } }); });
-    expect(screen.getByTestId('relatorio-em-palavras')).toHaveTextContent(/com meta: até 5000/);
+    expect(screen.getByTestId('relatorio-em-palavras')).toHaveTextContent(/com meta: até 5\.000/);
     await clicar(screen.getByRole('button', { name: /[Ss]ó para mim/ }));
     await waitFor(() => expect(servidor.gravacoes.length).toBe(1));
     await clicar(screen.getByTestId('voltar-do-aparelho'));

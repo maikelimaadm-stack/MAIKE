@@ -136,12 +136,13 @@ test('relatórios: o número com cor', async ({ page }) => {
   await janela.getByTestId('relatorio-destacar').click();
   await valor.nth(1).fill('2.000');
   await janela.getByRole('combobox', { name: 'Cor' }).nth(1).click();
-  await page.getByRole('option', { name: 'Amarelo' }).filter({ visible: true }).first().click();
+  // No celular, a escolha é o menu do aparelho.
+  await page.getByRole(test.info().project.name.startsWith('celular') ? 'menuitemradio' : 'option', { name: 'Amarelo' }).filter({ visible: true }).first().click();
   await semRolagemLateral(page);
   await esperarMovimento(page);
   await expect(page).toHaveScreenshot('mak-relatorios-destacar.png');
   await janela.getByRole('button', { name: 'Pronto' }).click();
-  await page.getByRole('tab', { name: 'Ver' }).click();
+  await page.getByRole('tab', { name: 'Ver', exact: true }).click();
   await esperarTela(page, page.getByTestId('relatorio-tabela').getByText('PÁ CARREGADEIRA'));
   await page.getByTestId('relatorio-tabela').scrollIntoViewIfNeeded();
   await page.mouse.move(2, 2);

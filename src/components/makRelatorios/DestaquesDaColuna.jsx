@@ -24,7 +24,7 @@ export default function DestaquesDaColuna({ mesa, id }) {
   const gravar = (/** @type {any[]} */ destaques) => mudar([{ op: "destacar", destaques }]);
   const trocar = (/** @type {any} */ d, /** @type {any} */ parte) => gravar(todos.map((x) => (x === d ? { ...d, ...parte } : x)));
   return (
-    <div data-testid="relatorio-destaques">
+    <div className="mk-rel__destaques" data-testid="relatorio-destaques">
       {meus.map((d, i) => (
         <Campos key={i}>
           <Escolha label={t("reports.destacar", "Destacar")} value={d.quando} span={4} onChange={(quando) => trocar(d, { quando })} options={[{ value: "a_partir", label: t("reports.aPartirDe", "A partir de") }, { value: "abaixo", label: t("reports.abaixoDe", "Abaixo de") }]} />

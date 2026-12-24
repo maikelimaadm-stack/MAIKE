@@ -16,6 +16,9 @@ import { DERIVADAS, LIMITES_RELATORIO, PARTES_DA_DATA, TIPO_RELATORIO, TOTAIS_DA
 const GRAFICO = Object.freeze(/** @type {Record<string, string>} */ ({ colunas: 'colunas', barras: 'barras', linha: 'linha', pizza: 'pizza' }));
 const POR = Object.freeze(/** @type {Record<string, string>} */ ({ dia: 'por dia', mes: 'por mês', ano: 'por ano' }));
 
+/** O número como se escreve: 5.000,5. @param {string} v */
+const emPalavras = (v) => { const [inteiro, casas] = String(v).split('.'); return inteiro.replace(/\B(?=(\d{3})+$)/g, '.') + (casas ? `,${casas}` : ''); };
+
 /** As linhas que a pessoa lê, sem código técnico. @param {any} d @param {OQueExiste} nomes @returns {Array<{ rotulo: string, valor: string }>} */
 export const resumirRelatorio = (d, nomes) => {
   const fonte = doMapa(nomes.fontes, d.fonte);
@@ -35,8 +38,8 @@ export const resumirRelatorio = (d, nomes) => {
     ...(d.ordenar?.length ? [{ rotulo: 'Ordem', valor: lista(d.ordenar.map((/** @type {any} */ o) => `${nome(o.coluna)}, ${o.sentido === 'decresce' ? 'do maior para o menor' : 'do menor para o maior'}`)) }] : []),
     ...(d.limite ? [{ rotulo: 'Mostra', valor: `só as ${d.limite} primeiras linhas; o total é de tudo` }] : []),
     ...(d.grafico ? [{ rotulo: 'Gráfico', valor: `${GRAFICO[d.grafico.tipo] ?? d.grafico.tipo}, de ${lista((d.grafico.colunas ?? []).map(nome))}` }] : []),
-    ...(d.indicador ? [{ rotulo: 'Indicador', valor: `o total de ${nome(d.indicador.coluna)}${d.indicador.meta ? `, com meta: ${d.indicador.meta.quando === 'ate' ? 'até' : 'a partir de'} ${d.indicador.meta.valor.replace('.', ',')}` : ''}` }] : []),
-    ...(d.destaques?.length ? [{ rotulo: 'Destaca', valor: lista(d.destaques.map((/** @type {any} */ x) => `${nome(x.coluna)} ${x.quando === 'abaixo' ? 'abaixo de' : 'a partir de'} ${x.valor.replace('.', ',')} em ${x.cor}`)) }] : []),
+    ...(d.indicador ? [{ rotulo: 'Indicador', valor: `o total de ${nome(d.indicador.coluna)}${d.indicador.meta ? `, com meta: ${d.indicador.meta.quando === 'ate' ? 'até' : 'a partir de'} ${emPalavras(d.indicador.meta.valor)}` : ''}` }] : []),
+    ...(d.destaques?.length ? [{ rotulo: 'Destaca', valor: lista(d.destaques.map((/** @type {any} */ x) => `${nome(x.coluna)} ${x.quando === 'abaixo' ? 'abaixo de' : 'a partir de'} ${emPalavras(x.valor)} em ${x.cor}`)) }] : []),
     ...(d.indicadores?.length ? [{ rotulo: 'No alto', valor: lista(d.indicadores.map((/** @type {string} */ id) => doMapa(nomes.indicadores, id)?.nome ?? id)) }] : []),
   ];
 };
