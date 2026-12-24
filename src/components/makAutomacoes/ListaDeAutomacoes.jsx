@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
 import { MenuSuspensoNaPagina, useMenuSuspenso } from "@/components/common/MenuSuspenso";
+import JanelaDosArquivados from "@/components/makStudio/JanelaDosArquivados";
 import JanelaDeAvisos, { AvisosEsperando, useAvisosNovos } from "./JanelaDeAvisos";
 import JanelaDePropostas, { LancamentosEsperando, usePropostas } from "./JanelaDePropostas";
 import TabelaDeAutomacoes, { AUTOMACOES_COLUNAS, valorDaAutomacao } from "./TabelaDeAutomacoes";
@@ -9,7 +10,7 @@ import { CHAVE_DAS_AUTOMACOES } from "./useMesaDaAutomacao";
 import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useHoraDaFazenda } from "@/hooks/useFusoDaFazenda";
 import useChatDaTela from "@/hooks/useChatDaTela";
-import { fraseDaRecusa, ligarAutomacao, listarAutomacoes } from "@/services/makAutomacoesService";
+import { fraseDaRecusa, ligarAutomacao, listarArquivadas, listarAutomacoes, trazerDeVolta } from "@/services/makAutomacoesService";
 import { ICONE_DA_ACAO, sfDaAcao } from "@/lib/icones/iconesDoSistema";
 import { notifySuccess, notifyWarning } from "@/lib/maikeNotify";
 import { t } from "@/lib/i18n";
@@ -27,6 +28,7 @@ export default function ListaDeAutomacoes({ barra, empresaId, abrir, comecar, du
   const [menu, setMenu] = useState(false);
   const [propostas, setPropostas] = useState(false);
   const [avisos, setAvisos] = useState(false);
+  const [arquivadas, setArquivadas] = useState(false);
   const prontas = usePropostas(empresaId).data?.length ?? 0;
   const novos = useAvisosNovos(empresaId).data;
   const hora = useHoraDaFazenda(empresaId);
@@ -82,7 +84,7 @@ export default function ListaDeAutomacoes({ barra, empresaId, abrir, comecar, du
         showDelete={false}
         showDuplicate={false}
         onCreate={() => setMenu(true)}
-        additionalMoreActions={[{ key: "avisos", label: t("automation.avisos", "Avisos"), simbolo: sfDaAcao("camposDaLista"), onSelect: () => setAvisos(true) }, { key: "duplicar", label: t("common.duplicar", "Duplicar"), simbolo: sfDaAcao("duplicar"), hidden: !marcada, onSelect: () => { if (marcada) duplicar(marcada.id); } }, { key: "ligar", label: marcada?.situacao === "ligada" ? t("automation.desligar", "Desligar") : t("automation.ligar", "Ligar"), simbolo: "power", hidden: !marcada?.publicada, onSelect: () => { if (marcada) void trocar(marcada); } }]}
+        additionalMoreActions={[{ key: "avisos", label: t("automation.avisos", "Avisos"), simbolo: sfDaAcao("camposDaLista"), onSelect: () => setAvisos(true) }, { key: "prontos", label: t("automation.lancamentosProntos", "Lançamentos prontos"), simbolo: sfDaAcao("historico"), onSelect: () => setPropostas(true) }, { key: "arquivados", label: t("automation.avisosArquivados", "Arquivados"), simbolo: "archivebox", onSelect: () => setArquivadas(true) }, { key: "duplicar", label: t("common.duplicar", "Duplicar"), simbolo: sfDaAcao("duplicar"), hidden: !marcada, onSelect: () => { if (marcada) duplicar(marcada.id); } }, { key: "ligar", label: marcada?.situacao === "ligada" ? t("automation.desligar", "Desligar") : t("automation.ligar", "Ligar"), simbolo: "power", hidden: !marcada?.publicada, onSelect: () => { if (marcada) void trocar(marcada); } }]}
         deleteDialog={{ title: "", descriptionOne: "", descriptionMany: () => "" }}
         contagemNomes={{ um: t("automation.automacao", "automação"), varios: t("automation.automacoesMinusculo", "automações") }}
         listBanner={(
@@ -114,6 +116,7 @@ export default function ListaDeAutomacoes({ barra, empresaId, abrir, comecar, du
       />
       <MenuSuspensoNaPagina aberto={naPagina} aoFechar={fechar} ancora={botaoNovo} rotulo={nova} itens={itens} aoEscolher={escolher} alinhar="start" testId="automacao-menu-novo" />
       {avisos ? <JanelaDeAvisos empresaId={empresaId} aoVerPropostas={() => setPropostas(true)} aoFechar={() => setAvisos(false)} /> : null}
+      {arquivadas ? <JanelaDosArquivados chave={CHAVE_DAS_AUTOMACOES} empresaId={empresaId} listar={listarArquivadas} voltar={trazerDeVolta} frase={fraseDaRecusa} vazio={t("automation.nenhumaArquivada", "Nenhuma automação arquivada.")} aoFechar={() => setArquivadas(false)} /> : null}
       {propostas ? <JanelaDePropostas empresaId={empresaId} aoFechar={() => setPropostas(false)} /> : null}
     </>
   );

@@ -239,11 +239,36 @@ export const categoriaDoAviso = (doc, existe) => {
   const modulo = doMapa(existe.fontes, doc.olhar?.fonte)?.modulo ?? doMapa(existe.indicadores, doc.olhar?.indicador)?.modulo ?? doMapa(existe.fatos, doc.quando?.fatos?.[0])?.modulo;
   return CATEGORIA_DO_MODULO[String(modulo)] ?? 'alerta';
 };
-/** Um texto que já serve: quem é, quanto e quando. @param {readonly CampoVisto[]} campos */
-export const textoSugerido = (campos) => {
-  const vistos = camposParaEscolher(campos);
+/**
+ * O número que interessa quando se junta: o que a condição compara, senão a soma. Quantos registros há só vale quando é a única conta:
+ * em "diesel abaixo de 200 litros", o aviso é do saldo, e não de quantos lotes. @param {any} doc @returns {string|undefined}
+ */
+const contaDoTexto = (doc) => {
+  const contas = doc?.olhar?.agrupar?.contas ?? [];
+  const daCondicao = doc?.se ? citados(doc.se) : new Set();
+  const de = (/** @type {(c: any) => boolean} */ serve) => contas.find(serve)?.id;
+  return de((c) => c.conta !== 'contagem' && daCondicao.has(c.id)) ?? de((c) => c.conta === 'soma') ?? de((c) => !c.conta.startsWith('contagem')) ?? contas[0]?.id;
+};
+/** Onde "quem é, quanto e quando" não diz o que interessa. */
+const TEXTO_DA_LISTA = Object.freeze(/** @type {Record<string, string>} */ ({ 'patrimonio.preventivas': '{bem} · {plano}: {situacao}' }));
+/** O indicador sozinho não diz se subiu: o aviso leva o de antes, ou a meta quando é com ela que se compara. @param {any} doc @param {readonly CampoVisto[]} campos */
+const textoDoIndicador = (doc, campos) => {
+  const usa = doc.se ? citados(doc.se) : new Set();
+  const tem = (/** @type {string} */ id) => campos.some((c) => c.id === id);
+  if (tem('meta') && usa.has('meta')) return t('automation.avisoDaMeta', 'Agora: {{agora}}. Meta: {{meta}}', { agora: '{valor}', meta: '{meta}' });
+  return tem('anterior') ? t('automation.avisoDoIndicador', 'Agora: {{agora}}. Antes: {{antes}}', { agora: '{valor}', antes: `{anterior}${usa.has('variacao') ? ' ({variacao}%)' : ''}` }) : '{valor}';
+};
+/** Um texto que já serve: quem é, quanto e quando. @param {any} doc @param {OQueExiste} existe */
+export const textoSugerido = (doc, existe) => {
+  const campos = camposDaRegra(doc, existe);
+  if (doc?.olhar?.indicador) return textoDoIndicador(doc, campos);
+  const pronto = doc?.olhar?.agrupar ? undefined : doMapa(TEXTO_DA_LISTA, doc?.olhar?.fonte);
+  if (pronto && marcasDoTexto(pronto).every((m) => campos.some((c) => c.id === m))) return pronto;
+  const conta = contaDoTexto(doc);
+  // O código do registro ("plano_id") é do sistema, mesmo quando a lista não o marca.
+  const vistos = camposParaEscolher(campos).filter((c) => !c.id.endsWith('_id'));
   if (vistos.some((c) => c.id === 'fatos')) return '{fatos}';
-  const [quem, quanto, quando] = [vistos.find((c) => c.tipo === 'texto'), vistos.find((c) => ['saldo', 'quantidade', 'valor'].includes(c.id)) ?? vistos.find((c) => c.tipo === 'decimal' || c.tipo === 'inteiro'), vistos.find((c) => c.tipo === 'data')];
+  const [quem, quanto, quando] = [vistos.find((c) => c.tipo === 'texto'), vistos.find((c) => c.id === conta) ?? vistos.find((c) => ['saldo', 'quantidade', 'valor'].includes(c.id)) ?? vistos.find((c) => c.tipo === 'decimal' || c.tipo === 'inteiro'), vistos.find((c) => c.tipo === 'data')];
   const resto = [quanto, quando].filter((c) => c && c !== quem).map((c) => `{${c?.id}}`).join(', ');
   return [quem ? `{${quem.id}}` : '', resto].filter(Boolean).join(': ');
 };
@@ -256,19 +281,26 @@ export const acaoServe = (doc, existe, acao) => { const so = { ...doc, entao: [a
 /**
  * Depois de trocar o que ela olha: nasce o aviso, ou o que já existe ganha um texto que serve; o lançamento que não dá mais
  * para preencher vira aviso.
- * @param {any} doc @param {OQueExiste} existe @returns {any[]}
+ * @param {any} doc @param {OQueExiste} existe @param {any} [antes] como estava: o texto que ninguém mudou desde a sugestão acompanha @returns {any[]}
  */
-export const acertarAcoes = (doc, existe) => {
+export const acertarAcoes = (doc, existe, antes = null) => {
   const campos = camposDaRegra(doc, existe);
   if (!campos.length) return [];
+  const [sugerido, deAntes] = [textoSugerido(doc, existe), antes?.olhar ? textoSugerido(antes, existe) : null];
   if (!doc.entao?.length) return [{ op: 'avisar', aviso: avisoNovo(doc, existe) }];
   return doc.entao.flatMap((/** @type {any} */ a) => {
-    if (a.tipo === 'avisar') return !a.texto || citaOQueNaoTem(a, campos) ? [{ op: 'avisar', aviso: { id: a.id, titulo: citaOQueNaoTem({ titulo: a.titulo }, campos) ? doc.nome : a.titulo, texto: textoSugerido(campos), categoria: categoriaDoAviso(doc, existe) } }] : [];
+    if (a.tipo === 'avisar') return !a.texto || citaOQueNaoTem(a, campos) || (a.texto === deAntes && deAntes !== sugerido) ? [{ op: 'avisar', aviso: { id: a.id, titulo: citaOQueNaoTem({ titulo: a.titulo }, campos) ? doc.nome : a.titulo, texto: sugerido, categoria: categoriaDoAviso(doc, existe) } }] : [];
     const modulo = moduloDaOperacao(a.operacao) ? doMapa(existe.operacoes, a.operacao) : null;
     if (modulo?.campos) { const certo = semOQueSumiu(a, modulo, campos, doc.olhar?.fonte ?? null); return certo ? [{ op: 'propor', proposta: { id: a.id, ...certo } }] : []; }
     // O que veio da conversa pode ter a máquina fixa: só sai o que não dá mais para preencher.
     return daParaManutencao(doc, existe) || !temProblema(doc, existe, a) ? [] : [{ op: 'remover_acao', id: a.id }, { op: 'avisar', aviso: avisoNovo(doc, existe) }];
   });
+};
+/** A condição mudou: o texto que ainda é a sugestão de antes acompanha; o que a pessoa escreveu fica. @param {any} doc @param {OQueExiste} existe @param {any} antes @returns {any[]} */
+export const acompanharTexto = (doc, existe, antes) => {
+  if (!antes?.olhar || !doc?.olhar) return [];
+  const [sugerido, deAntes] = [textoSugerido(doc, existe), textoSugerido(antes, existe)];
+  return sugerido === deAntes ? [] : (doc.entao ?? []).filter((/** @type {any} */ a) => a.tipo === 'avisar' && a.texto === deAntes).map((/** @type {any} */ a) => ({ op: 'avisar', aviso: { id: a.id, texto: sugerido } }));
 };
 /** A que começa do zero já funciona: todo dia, um lembrete. */
 export const automacaoEmBranco = () => {
@@ -277,7 +309,7 @@ export const automacaoEmBranco = () => {
   return /** @type {any} */ (aplicarNaAutomacao(doc, acertarAcoes(doc, nada))).definicao;
 };
 /** @param {any} doc @param {OQueExiste} existe */
-export const avisoNovo = (doc, existe) => ({ titulo: String(doc.nome ?? ''), texto: textoSugerido(camposDaRegra(doc, existe)), categoria: categoriaDoAviso(doc, existe), prioridade: 'normal', juntar: true, para: { quem: 'quem_ve' } });
+export const avisoNovo = (doc, existe) => ({ titulo: String(doc.nome ?? ''), texto: textoSugerido(doc, existe), categoria: categoriaDoAviso(doc, existe), prioridade: 'normal', juntar: true, para: { quem: 'quem_ve' } });
 /**
  * Um aviso só não cita campo no título: o título é da lista, não de um caso. @param {any} doc @param {any} acao @param {boolean} umSo
  */

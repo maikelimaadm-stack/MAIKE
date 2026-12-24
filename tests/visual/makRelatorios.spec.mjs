@@ -100,3 +100,24 @@ test('relatórios: o indicador que a pessoa criou, com meta', async ({ page }) =
   await esperarMovimento(page);
   await expect(page).toHaveScreenshot('mak-relatorios-indicador-montar.png');
 });
+
+test('relatórios: cruzado, uma coluna para cada mês', async ({ page }) => {
+  await page.goto('/makstudio?parte=relatorios');
+  await esperarTela(page, page.getByText('Combustível por máquina'));
+  await page.locator('.mg-act-novo, .mk-dial__fab').filter({ visible: true }).first().click();
+  // No celular, o botão abre a roda, e "Novo" é um item dela.
+  if (test.info().project.name.startsWith('celular')) await page.locator('.mk-dial.is-open .mk-dial__item', { hasText: 'Novo' }).click();
+  await page.getByText('Usar um pronto').filter({ visible: true }).first().click();
+  await page.getByText('Combustível mês a mês').click();
+  await esperarTela(page, page.getByTestId('relatorio-previa').getByText('PÁ CARREGADEIRA'));
+  await page.mouse.move(2, 2);
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-relatorios-cruzado-montar.png');
+  await page.getByRole('tab', { name: 'Ver' }).click();
+  await esperarTela(page, page.getByTestId('relatorio-tabela').getByText('PÁ CARREGADEIRA'));
+  await page.mouse.move(2, 2);
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-relatorios-cruzado.png');
+});

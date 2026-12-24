@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { Nota } from "@/components/makStudio/PecasDoStudio";
 import { altura, encurtar, marcaNaTela, marcasDoEixo, nomeDoPonto, porQueNaoDesenha, seriesNaTela } from "@/domain/makRelatorios/grafico";
-import { porcento, valorNaTela } from "@/domain/makRelatorios/valores";
+import { colunasDoPlano, porcento, valorNaTela } from "@/domain/makRelatorios/valores";
 import { numeroNaTela } from "@/lib/regional/formato";
 import { t } from "@/lib/i18n";
 import { OUTROS } from "../../../compartilhado/plataforma/relatorios/grafico.js";
@@ -153,7 +153,7 @@ function Fatias({ g, nomes, serie, rotulo }) {
           antes = ate;
           const grande = ate - de > 0.5 ? 1 : 0;
           // Uma fatia só é o anel inteiro: o arco que volta ao começo não desenha nada.
-          if (ate - de > 0.9999) return <circle key={i} cx={CENTRO} cy={CENTRO} r={(RAIO + FURO) / 2} fill="none" stroke={cor(itens[i].cor)} strokeWidth={RAIO - FURO} />;
+          if (ate - de > 0.9999) return <circle key={i} className="mk-graf__anel" cx={CENTRO} cy={CENTRO} r={(RAIO + FURO) / 2} fill="none" stroke={cor(itens[i].cor)} strokeWidth={RAIO - FURO} />;
           return <path key={i} className="mk-graf__fatia" d={`M${ponto(de, RAIO)}A${RAIO},${RAIO} 0 ${grande} 1 ${ponto(ate, RAIO)}L${ponto(ate, FURO)}A${FURO},${FURO} 0 ${grande} 0 ${ponto(de, FURO)}z`} fill={cor(itens[i].cor)}><title>{`${itens[i].titulo}: ${itens[i].valor}`}</title></path>;
         })}
       </svg>
@@ -166,7 +166,8 @@ function Fatias({ g, nomes, serie, rotulo }) {
  * O gráfico de um relatório, com os números que o servidor já calculou. A tabela embaixo tem os mesmos valores.
  * @param {{ grafico: GraficoPronto, colunas: ColunaPronta[], titulo?: string }} props
  */
-export default function GraficoDoRelatorio({ grafico: g, colunas, titulo = "" }) {
+export default function GraficoDoRelatorio({ grafico: g, colunas: mostradas, titulo = "" }) {
+  const colunas = colunasDoPlano(mostradas);
   if (g.motivo) return <div className="mk-graf" data-testid="relatorio-grafico">{titulo ? <h4>{titulo}</h4> : null}<Nota>{porQueNaoDesenha(g.motivo)}</Nota></div>;
   const eixo = colunas.find((c) => c.id === g.eixo);
   const nomes = g.pontos.map((p) => nomeDoPonto(eixo, p.valor));

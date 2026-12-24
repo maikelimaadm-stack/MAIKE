@@ -7,7 +7,7 @@ import { CATALOGO_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/maik
 import { TIPOS_DO_STUDIO, criarCicloDeDefinicoes } from '../../compartilhado/makStudio/definicoes.js';
 import { RecusaDoStudio, criarArmazemEmMemoria, criarServicoDeDefinicoes } from '../../compartilhado/makStudio/servico/index.js';
 import { ErroPlataforma } from '../../compartilhado/plataforma/index.js';
-import { TIPO_DE_DEFINICAO_RELATORIO, conferirRelatorio, montarGrafico, montarRelatorio, paraQuemAbre } from '../../compartilhado/plataforma/relatorios/index.js';
+import { TIPO_DE_DEFINICAO_RELATORIO, conferirRelatorio, montarGrafico, montarRelatorio, planoDoGrafico, paraQuemAbre } from '../../compartilhado/plataforma/relatorios/index.js';
 import { FONTE_DO_MODULO, ID_DO_MODULO, linhasDoModulo } from './moduloComoFonte.js';
 import EXISTE from './montadorDasAutomacoes.js';
 
@@ -19,7 +19,11 @@ const MAQUINAS = [['TRATOR TP-02', '1240', '7564', '6750'], ['CAMINHÃO 01', '98
 const abastecimentos = (/** @type {number} */ custo) => MAQUINAS.map((m, i) => ({ data: `2026-11-${String(i + 2).padStart(2, '0')}`, bem: m[0], tipo_bem: 'MAQUINA', combustivel: 'DIESEL S10', quantidade: m[1], unidade: 'L', custo: m[custo] }));
 const titulos = () => [['CASA AGROPECUÁRIA', '12400.5'], ['POSTO SANTA RITA', '7850'], ['ENERGIA RURAL', '2310.4'], ['OFICINA CENTRAL', '1980']].map(([parceiro, saldo], i) => ({ vencimento: `2026-11-${17 + i}`, parceiro, descricao: `PARCELA ${i + 1}`, direcao: 'PAGAR', situacao: 'ABERTO', saldo, valor: saldo }));
 const LINHAS = /** @type {Record<string, { agora: () => any[], antes?: () => any[] }>} */ ({ 'patrimonio.abastecimentos': { agora: () => abastecimentos(2), antes: () => abastecimentos(3) }, 'financeiro.titulos': { agora: titulos }, [ID_DO_MODULO]: { agora: linhasDoModulo } });
+/** O ano: cada máquina em seis meses, e um mês em que a caminhonete ficou parada. */
+const MESES = ['06', '07', '08', '09', '10', '11'];
+const doAno = () => MAQUINAS.flatMap((m, i) => MESES.flatMap((mes, n) => (i === 4 && mes === '08' ? [] : [{ ...abastecimentos(2)[i], data: `2026-${mes}-10`, custo: String(Number(m[2]) - (5 - n) * 137 + i * n * 11) }])));
 const PERIODO = { de: '2026-11-01', ate: '2026-11-16' };
+const O_ANO = { de: '2026-01-01', ate: '2026-11-16' };
 const ANTERIOR = { de: '2026-10-01', ate: '2026-10-16' };
 /** [id, valor, antes, variação, moeda, unidade, casas]. */
 const VALORES = /** @type {Record<string, any[]>} */ ({
@@ -62,12 +66,14 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
     const r = conferirRelatorio(doc, { existe });
     if (!r.ok) recusar(r.problemas[0].mensagem);
     const de = LINHAS[doc.fonte];
-    const linhas = outras[doc.fonte] ?? de?.agora() ?? [];
+    const noAno = doc.periodo?.tipo === 'ano_ate_hoje';
+    const linhas = outras[doc.fonte] ?? (noAno && doc.fonte === 'patrimonio.abastecimentos' ? doAno() : de?.agora()) ?? [];
     const pronto = montarRelatorio(doc, { linhas, anteriores: doc.comparar ? de?.antes?.() ?? [] : null }, { existe, hoje: agora.slice(0, 10) });
-    const desenho = doc.grafico ? { grafico: montarGrafico(doc, pronto) } : {};
+    const plano = planoDoGrafico(doc, { linhas, anteriores: null }, { existe, hoje: agora.slice(0, 10) }, pronto);
+    const desenho = doc.grafico ? { grafico: montarGrafico(doc, plano) } : {};
     return {
       ...desenho,
-      id: null, versao: null, nome: doc.nome, descricao: doc.descricao, dados: existe.fontes[doc.fonte].nome, registros: linhas.length, escondidas, hoje: agora.slice(0, 10), moeda: 'BRL', periodo: doc.periodo ? PERIODO : null, comparacao: doc.comparar ? ANTERIOR : null,
+      id: null, versao: null, nome: doc.nome, descricao: doc.descricao, dados: existe.fontes[doc.fonte].nome, registros: linhas.length, escondidas, hoje: agora.slice(0, 10), moeda: 'BRL', periodo: doc.periodo ? (noAno ? O_ANO : PERIODO) : null, comparacao: doc.comparar ? ANTERIOR : null,
       indicadores: doc.indicadores.map((/** @type {string} */ id) => indicador(id, doc.comparar)), ...pronto, linhas: pronto.linhas.slice((pagina - 1) * por_pagina, pagina * por_pagina), pagina, por_pagina, linhas_no_total: pronto.linhas.length, paginas: Math.max(1, Math.ceil(pronto.linhas.length / por_pagina)),
     };
   };
@@ -101,6 +107,7 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
   /** @type {Array<[string, RegExp, (id: string, corpo: any, q: URLSearchParams) => Promise<any>]>} */
   const rotas = [
     ['GET', /^\/plataforma\/relatorios$/, listar],
+    ['GET', /^\/plataforma\/relatorios\/arquivados$/, async () => ({ arquivados: await Promise.all((await defs.listar(EU)).filter((/** @type {any} */ d) => d.situacao === 'arquivado').map(async (/** @type {any} */ d) => ({ id: d.id, nome: d.nome, painel: (await defs.abrir(EU, d.id)).definicao.rascunho.painel === true, versao: d.versao, versao_teste: d.versao_teste, alterado_em: agora }))) })],
     ['GET', /^\/plataforma\/relatorios\/montador$/, async () => ({ existe: { fontes: existe.fontes, indicadores: existe.indicadores }, pode })],
     ['POST', /^\/plataforma\/relatorios\/gerar$/, async (_id, c) => gerar(c)],
     ['GET', /^\/plataforma\/relatorios\/meus\/([^/]+)$/, async (id) => meus.get(id)],

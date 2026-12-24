@@ -38,7 +38,7 @@ const ID = /^[a-z][a-z0-9_]{0,39}$/;
 const MARCA = /\{([a-z][a-z0-9_]*)\}/g;
 
 /**
- * @typedef {{ id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, opcoes?: readonly string[], unidade_de?: string, cadastro?: string|null, interno?: boolean, calculado?: boolean, adiante?: boolean, opcoes_da_pessoa?: boolean, ligado?: boolean }} CampoVisto
+ * @typedef {{ id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, opcoes?: readonly string[], unidade_de?: string, cadastro?: string|null, interno?: boolean, calculado?: boolean, adiante?: boolean, opcoes_da_pessoa?: boolean, ligado?: boolean, leitura?: boolean }} CampoVisto
  * @typedef {{ nome: string, modulo: string, natureza: string, data?: string|null, datas?: readonly string[], periodo_livre?: boolean, registro?: string|null, chave?: readonly string[]|null, campos: readonly CampoVisto[] }} FonteVista
  * @typedef {{ nome: string, modulo: string, registro: string, desfaz?: boolean, passo?: string, campo?: string, de?: string }} FatoVisto
  * @typedef {{ nome: string, modulo: string, tipo: string, casas?: number, grandeza?: any, com_periodo: boolean, recortes: readonly string[], proprio?: boolean, periodo_padrao?: any, meta?: { valor: string, quando: string } }} IndicadorVisto

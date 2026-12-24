@@ -1,7 +1,7 @@
 /** D-PROD-738 — montar um relatório pelos toques da tela: cada escolha deixa um documento que o servidor aceita. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import EXISTE from '../apoio/montadorDasAutomacoes.js';
-import { agruparPor, camposDeColuna, comDataEscrita, contasDa, contasQueSaem, daParaComparar, escolherDados, gruposVistos, incluirColuna, indicadoresQueCabem, mostrarTotal, moverColuna, mudarPeriodo, opcoesDeOrdem, periodoDo, periodoDoTipo, QUANTOS, tirarColuna, totalDo, trocarConta, verColuna } from '@/domain/makRelatorios/editor';
+import { agruparPor, campoSeSoma, camposDeColuna, comDataEscrita, contasDa, contasQueSaem, daParaComparar, escolherDados, gruposVistos, incluirColuna, indicadoresQueCabem, mostrarTotal, moverColuna, mudarPeriodo, opcoesDeOrdem, periodoDo, periodoDoTipo, QUANTOS, tirarColuna, totalDo, trocarConta, verColuna } from '@/domain/makRelatorios/editor';
 import { comData, mesmoDocumento } from '@/domain/makStudio/documento';
 import { PRONTOS, documentoPronto, prontosQueServem } from '@/domain/makRelatorios/prontos';
 import { linhasDosRelatorios } from '@/domain/makRelatorios/lista';
@@ -292,4 +292,9 @@ describe('o arquivo de uma lista', () => {
 it('o arquivo, o aviso e a tela dão o mesmo nome à opção gravada em código (D-PROD-777)', () => {
   const codigos = new Set([...OPCOES_COM_NOME, 'NAO_MAPEADA', 'KG', ...Object.values(existe.fontes).flatMap((f) => f.campos.flatMap((c) => c.opcoes ?? []))]);
   for (const c of codigos) expect([c, nomeNoServidor(c)]).toEqual([c, nomeDaOpcao(c)]);
+});
+
+it('leitura de medidor não se soma, nem a de um módulo criado', () => {
+  const campo = (o) => /** @type {any} */ ({ id: 'c_horas', nome: 'Horímetro', tipo: 'decimal', ...o });
+  expect([campo({}), campo({ leitura: true }), campo({ ligado: true }), campo({ id: 'leitura' })].map(campoSeSoma)).toEqual([true, false, false, false]);
 });

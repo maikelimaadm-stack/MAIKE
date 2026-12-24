@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { toast } from "sonner";
 import { DragDropContext, Draggable, Droppable } from "@hello-pangea/dnd";
 import B1ChaveRow from "@/components/cadastro/base1/B1ChaveRow";
 import B1Janela from "@/components/cadastro/base1/B1Janela";
@@ -15,7 +16,7 @@ import { Campos, Escolha, Etapa } from "@/components/makAutomacoes/PecasDaAutoma
 import JanelaDaConta from "./JanelaDaConta";
 import { COMPARACOES, DatasDoPeriodo, Marca, opcoesDePeriodo } from "./PecasDoRelatorio";
 import SoDeUm, { separaPor } from "./SoDeUm";
-import { QUANTOS, REGISTRO, agruparPor, camposDeColuna, camposDeGrupo, colunasDoGrafico, contasDa, contasQueSaem, daParaComparar, desenharColunas, escolherDados, fonteDo, grupoNovo, gruposVistos, incluirColuna, indicadoresQueCabem, mostrarTotal, moverColuna, mudarIndicador, mudarPeriodo, opcoesDeDados, opcoesDeIndicador, opcoesDeOrdem, periodoDo, periodoDoTipo, renomearColuna, tirarColuna, totalDo, trocarConta, trocarGrafico, umaCorPorColuna, verColuna, virarIndicador } from "@/domain/makRelatorios/editor";
+import { QUANTOS, REGISTRO, agruparPor, cabeOutraColuna, camposDeColuna, camposDeGrupo, camposParaCruzar, colunasDoGrafico, contasDa, contasQueSaem, cruzarPor, daParaComparar, desenharColunas, escolherDados, fonteDo, grupoCruzado, grupoNovo, gruposVistos, incluirColuna, indicadoresQueCabem, mostrarTotal, moverColuna, mudarIndicador, mudarPeriodo, opcoesDeDados, opcoesDeIndicador, opcoesDeOrdem, periodoDo, periodoDoTipo, porQueNaoCruza, renomearColuna, tirarColuna, totalDo, trocarConta, trocarGrafico, umaCorPorColuna, verColuna, virarIndicador } from "@/domain/makRelatorios/editor";
 import { CONTA_PROPRIA, lerConta, operacoesPossiveis, partesPossiveis } from "@/domain/makRelatorios/conta";
 import { comData } from "@/domain/makStudio/documento";
 import { nomeDaComparacao, nomeDaConta, nomeDoGrafico, periodoNaTela } from "@/domain/makRelatorios/palavras";
@@ -129,8 +130,18 @@ export function EtapaMostrar({ mesa }) {
     if (saem.length && !(await confirmar({ titulo: t("reports.juntarPergunta", "Mudar as linhas?"), descricao: t("reports.juntarNota", "Saem as contas que não dá para refazer: {{nomes}}.", { nomes: saem.join(", ") }), textoConfirmar: t("reports.mudarLinhas", "Mudar") }))) return;
     mudar(alteracoes);
   };
-  const porParte = (/** @type {number} */ i, /** @type {string} */ por) => porGrupos(grupos.map((g, n) => (n === i ? { campo: g.campo, por } : g)));
-  const paraIncluir = doc.colunas.length < LIMITES_RELATORIO.colunas ? [...camposDeColuna(doc, existe), ...(doc.grupos.length ? [{ value: QUANTOS, label: t("reports.quantosRegistros", "Quantos registros") }] : []), ...(operacoesPossiveis(partesPossiveis(doc, existe, null)).length ? [{ value: CONTA_PROPRIA, label: t("reports.contaPropriaMais", "Conta própria…") }] : [])] : [];
+  const porParte = (/** @type {any} */ g, /** @type {string} */ por) => porGrupos(grupos.map((x) => (x === g ? { campo: g.campo, por } : x)));
+  // Um dos grupos pode virar colunas (D-PROD-841): ele sai das linhas e aparece à parte.
+  const cruzado = grupoCruzado(doc);
+  const deLinha = grupos.filter((g) => g !== cruzado);
+  const paraCruzar = camposParaCruzar(doc, existe);
+  const cruzar = (/** @type {string} */ campo) => {
+    const motivo = campo && !cruzado ? porQueNaoCruza(doc) : null;
+    if (motivo) toast.info(motivo === "colunas" ? t("reports.cruzarTresNumeros", "Com uma coluna para cada, cabem até 3 números. Tire algum antes.") : t("reports.cruzarSemAcumulado", "O acumulado depende da ordem das linhas e não separa em colunas. Troque a conta dele antes."));
+    else mudar(cruzarPor(doc, existe, campo));
+  };
+  const umaColuna = t("reports.umaColunaPara", "Uma coluna para cada");
+  const paraIncluir = cabeOutraColuna(doc) ? [...camposDeColuna(doc, existe), ...(doc.grupos.length ? [{ value: QUANTOS, label: t("reports.quantosRegistros", "Quantos registros") }] : []), ...(operacoesPossiveis(partesPossiveis(doc, existe, null)).length ? [{ value: CONTA_PROPRIA, label: t("reports.contaPropriaMais", "Conta própria…") }] : [])] : [];
   const incluir = (/** @type {string} */ v) => { if (v === CONTA_PROPRIA) setConta({ id: null }); else mudar(incluirColuna(doc, existe, v)); };
   const tirar = async (/** @type {string} */ id) => {
     const { alteracoes, juntas } = tirarColuna(doc, existe, id);
@@ -155,12 +166,14 @@ export function EtapaMostrar({ mesa }) {
       <>
         <Etapa numero={2} titulo={titulo} testId="relatorio-mostrar">
           {grupos.length ? null : <Escolha label={umaLinha} value={REGISTRO} onChange={(v) => porGrupos([grupoNovo(doc, existe, v)])} span={12} options={[{ value: REGISTRO, label: t("reports.registro", "Registro") }, ...paraJuntar]} />}
-          {grupos.map((g, i) => (
+          {deLinha.map((g, i) => (
             <React.Fragment key={g.campo}>
-              <Escolha label={i ? t("reports.eParaCada", "E para cada") : umaLinha} value={g.campo} span={12} onChange={(v) => porGrupos(v === REGISTRO ? grupos.filter((_, n) => n !== i) : grupos.map((x, n) => (n === i ? grupoNovo(doc, existe, v) : x)))} options={[{ value: REGISTRO, label: grupos.length > 1 ? t("automation.tirar", "Tirar") : t("reports.registro", "Registro") }, { value: g.campo, label: nomeDoCampo(g.campo) }, ...paraJuntar]} />
-              {ehData(g.campo) ? <Escolha label={t("reports.juntarDatas", "Juntar as datas")} value={g.por ?? "dia"} span={12} onChange={(v) => porParte(i, v)} options={PARTES.map((p) => ({ value: p, label: nomeDaParte(p) }))} /> : null}
+              <Escolha label={i ? t("reports.eParaCada", "E para cada") : umaLinha} value={g.campo} span={12} onChange={(v) => porGrupos(v === REGISTRO ? grupos.filter((x) => x !== g) : grupos.map((x) => (x === g ? grupoNovo(doc, existe, v) : x)))} options={[{ value: REGISTRO, label: grupos.length > 1 ? t("automation.tirar", "Tirar") : t("reports.registro", "Registro") }, { value: g.campo, label: nomeDoCampo(g.campo) }, ...paraJuntar]} />
+              {ehData(g.campo) ? <Escolha label={t("reports.juntarDatas", "Juntar as datas")} value={g.por ?? "dia"} span={12} onChange={(v) => porParte(g, v)} options={PARTES.map((p) => ({ value: p, label: nomeDaParte(p) }))} /> : null}
             </React.Fragment>
           ))}
+          {cruzado || paraCruzar.length ? <Escolha label={umaColuna} value={cruzado?.campo ?? NENHUM} span={12} onChange={(v) => cruzar(v === NENHUM ? "" : v)} options={[{ value: NENHUM, label: cruzado ? t("automation.tirar", "Tirar") : t("reports.semCruzar", "Não separar") }, ...paraCruzar]} /> : null}
+          {cruzado && ehData(cruzado.campo) ? <Escolha label={t("reports.juntarDatas", "Juntar as datas")} value={cruzado.por ?? "dia"} span={12} onChange={(v) => porParte(cruzado, v)} options={PARTES.map((p) => ({ value: p, label: nomeDaParte(p) }))} /> : null}
           {doc.colunas.map((/** @type {any} */ c) => { const v = verColuna(doc, existe, c); return <B1Linha key={c.id} rotulo={v.campo} valor={v.conta ? nomeDaConta(v.conta) : " "} seta="abrir" aoTocar={() => setAberta(c.id)} testId="relatorio-coluna" />; })}
         </Etapa>
         <div className="mk-aut__depois mk-rel__incluir">
@@ -171,18 +184,21 @@ export function EtapaMostrar({ mesa }) {
       </>
     );
   }
+  const marca = (/** @type {any} */ g) => (
+    <Marca key={g.campo} nome={nomeDoCampo(g.campo)} tirar={() => porGrupos(grupos.filter((x) => x !== g))}>
+      {ehData(g.campo) ? <MenuSuspenso rotulo={t("reports.juntarDatas", "Juntar as datas")} alinhar="start" icone={<>{nomeDaParte(g.por ?? "dia")} <Seta size={12} aria-hidden /></>} menu={{ itens: PARTES.map((p) => ({ id: p, titulo: nomeDaParte(p), marcado: (g.por ?? "dia") === p })), aoEscolher: (p) => porParte(g, p) }} /> : null}
+    </Marca>
+  );
   return (
     <section className="mk-studio__cartao" data-testid="relatorio-mostrar">
       <div className="mk-studio__cab"><h3 className="mk-aut__titulo"><span className="mk-aut__numero" aria-hidden>2</span><span>{titulo}</span><small>{nota}</small></h3></div>
       <div className="mk-rel__grupos">
         <span>{umaLinha}</span>
-        {grupos.length ? grupos.map((g, i) => (
-          <Marca key={g.campo} nome={nomeDoCampo(g.campo)} tirar={() => porGrupos(grupos.filter((_, n) => n !== i))}>
-            {ehData(g.campo) ? <MenuSuspenso rotulo={t("reports.juntarDatas", "Juntar as datas")} alinhar="start" icone={<>{nomeDaParte(g.por ?? "dia")} <Seta size={12} aria-hidden /></>} menu={{ itens: PARTES.map((p) => ({ id: p, titulo: nomeDaParte(p), marcado: (g.por ?? "dia") === p })), aoEscolher: (p) => porParte(i, p) }} /> : null}
-          </Marca>
-        )) : <b>{t("reports.registroMinusculo", "registro")}</b>}
+        {deLinha.length ? deLinha.map(marca) : <b>{t("reports.registroMinusculo", "registro")}</b>}
         {paraJuntar.length ? <Incluir rotulo={grupos.length ? juntarMais : t("reports.juntarPor", "Juntar por")} opcoes={paraJuntar} aoEscolher={(v) => porGrupos([...grupos, grupoNovo(doc, existe, v)])} testId="relatorio-mais-grupo" /> : null}
+        {!cruzado && paraCruzar.length ? <Incluir rotulo={umaColuna} opcoes={paraCruzar} aoEscolher={cruzar} testId="relatorio-cruzar" /> : null}
       </div>
+      {cruzado ? <div className="mk-rel__grupos" data-testid="relatorio-cruzado"><span>{umaColuna}</span>{marca(cruzado)}</div> : null}
       <DragDropContext dragHandleUsageInstructions={t("settings.pressioneEspacoParaLevantarAColuna", "Pressione Espaço para levantar a coluna, use as setas para mover e Espaço para soltar. Escape cancela o arraste.")} onDragEnd={({ source, destination }) => { if (destination && destination.index !== source.index) mudar(moverColuna(doc, doc.colunas[source.index].id, destination.index)); }}>
         <Droppable droppableId="relatorio-colunas">
           {(solta) => (
@@ -266,15 +282,23 @@ function DoIndicador({ mesa }) {
 export function EtapaOrdem({ mesa }) {
   const celular = useCelular();
   const { doc, existe, mudar } = mesa;
-  const [ordem, ...resto] = doc.ordenar;
+  const [ordem, segunda, ...resto] = doc.ordenar;
   const opcoes = opcoesDeOrdem(doc, existe);
   const cabem = indicadoresQueCabem(doc, existe);
   const total = totalDo(doc, existe);
-  const tipoDaOrdem = colunasDoRelatorio(doc, existe).find((c) => c.id === ordem?.coluna);
-  const sentidos = !tipoDaOrdem || tipoDaOrdem.porcento || ehNumerico(tipoDaOrdem.tipo) ? [t("reports.maiorPrimeiro", "Maior primeiro"), t("reports.menorPrimeiro", "Menor primeiro")]
-    : ["data", "instante"].includes(tipoDaOrdem.tipo) ? [t("reports.maisNovoPrimeiro", "Mais novo primeiro"), t("reports.maisAntigoPrimeiro", "Mais antigo primeiro")] : [t("reports.deZaA", "De Z a A"), t("reports.deAaZ", "De A a Z")];
+  /** Como se diz o sentido nesta coluna. @param {string} id */
+  const sentidosDe = (id) => {
+    const c = colunasDoRelatorio(doc, existe).find((x) => x.id === id);
+    return !c || c.porcento || ehNumerico(c.tipo) ? [t("reports.maiorPrimeiro", "Maior primeiro"), t("reports.menorPrimeiro", "Menor primeiro")]
+      : ["data", "instante"].includes(c.tipo) ? [t("reports.maisNovoPrimeiro", "Mais novo primeiro"), t("reports.maisAntigoPrimeiro", "Mais antigo primeiro")] : [t("reports.deZaA", "De Z a A"), t("reports.deAaZ", "De A a Z")];
+  };
   /** Texto começa de A a Z; número e data, do maior ou mais novo. */
   const sentidoInicial = (/** @type {string} */ id) => { const c = colunasDoRelatorio(doc, existe).find((x) => x.id === id); return c && !c.porcento && !ehNumerico(c.tipo) && !["data", "instante"].includes(c.tipo) ? "cresce" : "decresce"; };
+  /** Põe esta ordem no lugar `i`; sem ela, as de baixo também saem. @param {number} i @param {{ coluna: string, sentido: string }|null} nova */
+  const ordenar = (i, nova) => {
+    const antes = [ordem, segunda, ...resto].filter(Boolean);
+    mudar([{ op: "ordenar", por: i ? [ordem, ...(nova ? [nova, ...resto.filter((/** @type {any} */ o) => o.coluna !== nova.coluna)] : [])] : nova ? [nova, ...antes.slice(1).filter((o) => o.coluna !== nova.coluna)] : [] }]);
+  };
   const nomeDoIndicador = (/** @type {string} */ id) => existe.indicadores[id]?.nome ?? id;
   if (!doc.fonte) return null;
   const indicador = t("reports.indicador", "Indicador");
@@ -287,10 +311,18 @@ export function EtapaOrdem({ mesa }) {
   ) : null;
   return (
     <Etapa numero={3} titulo={t("reports.ordemTotalEGrafico", "Ordem, total e gráfico")} testId="relatorio-ordem" depois={alto}>
-      <Escolha label={t("reports.ordenarPor", "Ordenar por")} value={ordem?.coluna ?? NENHUM} onChange={(coluna) => mudar([{ op: "ordenar", por: coluna !== NENHUM ? [{ coluna, sentido: sentidoInicial(coluna) }, ...resto.filter((/** @type {any} */ o) => o.coluna !== coluna)] : [] }])} span={4} options={[{ value: NENHUM, label: t("reports.semOrdem", "Como vier") }, ...opcoes]} />
-      {ordem ? <Escolha label={t("reports.sentido", "Sentido")} value={ordem.sentido} onChange={(sentido) => mudar([{ op: "ordenar", por: [{ ...ordem, sentido }, ...resto] }])} span={4} options={[{ value: "decresce", label: sentidos[0] }, { value: "cresce", label: sentidos[1] }]} /> : null}
+      {[ordem, ...(ordem && opcoes.length > 1 ? [segunda] : [])].map((o, i) => (
+        <React.Fragment key={i}>
+          <Escolha
+            label={i ? t("reports.depoisPor", "Depois por") : t("reports.ordenarPor", "Ordenar por")} value={o?.coluna ?? NENHUM} span={o ? 7 : 12}
+            onChange={(coluna) => ordenar(i, coluna === NENHUM ? null : { coluna, sentido: sentidoInicial(coluna) })}
+            options={[{ value: NENHUM, label: i ? t("reports.semSegunda", "Mais nada") : t("reports.semOrdem", "Como vier") }, ...opcoes.filter((x) => !i || x.value !== ordem.coluna)]}
+          />
+          {o ? <Escolha label={t("reports.sentido", "Sentido")} value={o.sentido} span={5} onChange={(sentido) => ordenar(i, { ...o, sentido })} options={sentidosDe(o.coluna).map((label, n) => ({ value: n ? "cresce" : "decresce", label }))} /> : null}
+        </React.Fragment>
+      ))}
       {total.cabe ? <B1ChaveRow label={t("reports.totalNoFim", "Total no fim")} checked={total.ligado} span={celular ? 12 : 4} onChange={(/** @type {boolean} */ totais) => mudar(mostrarTotal(doc, existe, totais))} /> : null}
-      {doc.subtotais === true || gruposVistos(doc, existe).length > 1 ? <B1ChaveRow label={t("reports.subtotais", "Subtotal de cada {{nome}}", { nome: String(mesa.campos.find((c) => c.id === doc.grupos[0]?.campo)?.nome ?? "").toLowerCase() })} checked={doc.subtotais === true} span={celular ? 12 : 6} onChange={(/** @type {boolean} */ subtotais) => mudar([{ op: "mostrar", subtotais }])} /> : null}
+      {doc.subtotais === true || (!doc.cruzar && gruposVistos(doc, existe).length > 1) ? <B1ChaveRow label={t("reports.subtotais", "Subtotal de cada {{nome}}", { nome: String(mesa.campos.find((c) => c.id === doc.grupos[0]?.campo)?.nome ?? "").toLowerCase() })} checked={doc.subtotais === true} span={celular ? 12 : 6} onChange={(/** @type {boolean} */ subtotais) => mudar([{ op: "mostrar", subtotais }])} /> : null}
       <Escolha label={t("reports.quantasLinhas", "Quantas linhas")} value={String(doc.limite ?? NENHUM)} onChange={(v) => mudar([{ op: "mostrar", limite: v === NENHUM ? null : Number(v) }])} span={4} options={[{ value: NENHUM, label: t("reports.todasAsLinhas", "Todas") }, ...[...new Set([...PRIMEIRAS, ...(doc.limite ? [doc.limite] : [])])].sort((a, b) => a - b).map((n) => ({ value: String(n), label: t("reports.asPrimeiras", { one: "Só a primeira", other: "As {{count}} primeiras" }, { count: n }) }))]} />
       <DoGrafico mesa={mesa} />
       <B1ChaveRow label={t("reports.noPainelDe", "Mostrar no painel de {{nome}}", { nome: existe.fontes[doc.fonte]?.nome ?? "" })} checked={doc.painel === true} span={12} onChange={(/** @type {boolean} */ painel) => mudar([{ op: "mostrar", painel }])} />

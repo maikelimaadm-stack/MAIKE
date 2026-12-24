@@ -16,8 +16,8 @@ const SITUACAO_HTTP = { invalido: [400, 'REQUEST_VALIDATION_FAILED'], proibido: 
 const EU = /** @type {any} */ ({ clienteId: 'cli-1', usuario: { id: 'u1', rotulo: 'Dono' }, construtor: ['visualizar', 'configurar', 'publicar'], podeNaEmpresa: () => true, acoesDoModulo: () => [], gruposDoModulo: () => null });
 const NADA = { agora: { total: 0, exemplos: [], aviso: null }, historico: null, avisos: [] };
 
-/** @param {{ agora?: string, simulacao?: any, propostas?: any[], avisos?: any[] }} [o] `simulacao`: o que Simular responde a um documento que confere */
-export const criarServidorDasAutomacoes = ({ agora = '2026-11-16T13:00:00.000Z', simulacao = NADA, propostas = [], avisos = [] } = {}) => {
+/** @param {{ agora?: string, simulacao?: any, propostas?: any[], decididas?: any[], avisos?: any[] }} [o] `simulacao`: o que Simular responde a um documento que confere */
+export const criarServidorDasAutomacoes = ({ agora = '2026-11-16T13:00:00.000Z', simulacao = NADA, propostas = [], decididas = [], avisos = [] } = {}) => {
   const armazem = criarArmazemEmMemoria();
   const existe = { ...EXISTE, fontes: { ...EXISTE.fontes, ...FONTE_DO_MODULO }, operacoes: { ...EXISTE.operacoes, ...OPERACAO_NO_MODULO }, pessoas: PESSOAS.map((p) => p.id) };
   let n = 0;
@@ -31,6 +31,7 @@ export const criarServidorDasAutomacoes = ({ agora = '2026-11-16T13:00:00.000Z',
   /** @type {any[]} */ const rodadas = [];
   /** @type {string[]} */ const gravacoes = [];
   const pendentes = [...propostas];
+  /** O que a pessoa corrigiu em cada confirmação. @type {any[]} */ const correcoes = [];
   const doLado = (/** @type {any} */ doc) => ({ quando: doc.quando, faz: [...new Set((doc.entao ?? []).map((/** @type {any} */ a) => a.tipo))], resumo: resumirAutomacao(doc, existe) });
 
   const listar = async () => {
@@ -50,7 +51,17 @@ export const criarServidorDasAutomacoes = ({ agora = '2026-11-16T13:00:00.000Z',
     andamento.set(c.definicao_id, { ...andamento.get(c.definicao_id), ativo: c.ativo, falhas: 0, ultimo_erro: null, proxima_em: c.ativo ? agora : null });
     return { id: `andamento-${c.definicao_id}`, ativo: c.ativo };
   };
+  const historico = [...decididas];
   const decidir = (/** @type {string} */ id) => { const i = pendentes.findIndex((p) => p.id === id); return i < 0 ? null : pendentes.splice(i, 1)[0]; };
+  const PROPOSTAS_POR_PAGINA = 50;
+  const listarPropostas = async (/** @type {URLSearchParams} */ q) => {
+    const situacao = q.get('situacao') ?? 'PENDENTE';
+    if (situacao === 'PENDENTE') return { propostas: pendentes, proximo: null };
+    const achadas = historico.filter((p) => (situacao === 'LANCADA') === (p.situacao === 'CONFIRMADA' || Boolean(p.desfeita)));
+    const de = Number(q.get('depois') ?? 0);
+    return { propostas: achadas.slice(de, de + PROPOSTAS_POR_PAGINA), proximo: achadas.length > de + PROPOSTAS_POR_PAGINA ? String(de + PROPOSTAS_POR_PAGINA) : null };
+  };
+  const arquivadas = async () => ({ arquivadas: (await defs.listar(EU)).filter((/** @type {any} */ d) => d.situacao === 'arquivado').map((/** @type {any} */ d) => ({ id: d.id, nome: d.nome, versao: d.versao, versao_teste: d.versao_teste, alterado_em: agora })) });
 
   // A central de avisos: a situação de cada um para a pessoa e o que ela escolheu; a consulta de verdade está em `plataformaAutomacoes.test.mjs`.
   let preferencias = { desligadas: /** @type {string[]} */ ([]), silencio_de: null, silencio_ate: null };
@@ -60,7 +71,7 @@ export const criarServidorDasAutomacoes = ({ agora = '2026-11-16T13:00:00.000Z',
   const listarAvisos = async (/** @type {URLSearchParams} */ q) => {
     const limite = Number(q.get('limite') ?? 50);
     const de = Number(q.get('depois') ?? 0);
-    const achados = caixa.filter(VISTAS[q.get('mostrar') ?? 'todos']);
+    const achados = caixa.filter(VISTAS[q.get('mostrar') ?? 'todos']).filter((/** @type {any} */ a) => !q.get('categoria') || a.categoria === q.get('categoria'));
     const novos = caixa.filter(VISTAS.novos);
     return { itens: achados.slice(de, de + limite).map((a) => ({ ...a, novo: estaNovo(a) })), proximo: achados.length > de + limite ? String(de + limite) : null, novos: novos.length, criticos: novos.filter((a) => a.prioridade === 'critica').length, em_silencio: false };
   };
@@ -74,12 +85,13 @@ export const criarServidorDasAutomacoes = ({ agora = '2026-11-16T13:00:00.000Z',
   /** @type {Array<[string, RegExp, (id: string, corpo: any, query: URLSearchParams) => Promise<any>]>} */
   const rotas = [
     ['GET', /^\/plataforma\/automacoes$/, listar],
+    ['GET', /^\/plataforma\/automacoes\/arquivadas$/, arquivadas],
     ['GET', /^\/plataforma\/automacoes\/montador$/, async () => ({ existe, pessoas: PESSOAS })],
     ['POST', /^\/plataforma\/automacoes\/simular$/, async (_id, c) => { const { ok, problemas } = conferirAutomacao(c.documento, { existe }); return { ok, problemas, simulacao: ok ? simulacao : null }; }],
     ['POST', /^\/plataforma\/automacoes\/ligar$/, (_id, c) => ligar(c)],
     ['GET', /^\/plataforma\/automacoes\/([^/]+)\/historico$/, async (id) => ({ rodadas: rodadas.filter((r) => r.automacao === id) })],
-    ['GET', /^\/plataforma\/propostas$/, async () => ({ propostas: pendentes })],
-    ['POST', /^\/plataforma\/propostas\/([^/]+)\/confirmar$/, async (id) => { const p = pendentes.find((x) => x.id === id); return p?.recusa ? { confirmada: false, motivo: p.recusa } : { confirmada: Boolean(decidir(id)) }; }],
+    ['GET', /^\/plataforma\/propostas$/, (_id, _c, q) => listarPropostas(q)],
+    ['POST', /^\/plataforma\/propostas\/([^/]+)\/confirmar$/, async (id, c) => { correcoes.push(c.corrigir ?? []); const p = pendentes.find((x) => x.id === id); return p?.recusa ? { confirmada: false, motivo: p.recusa } : { confirmada: Boolean(decidir(id)) }; }],
     ['POST', /^\/plataforma\/propostas\/([^/]+)\/recusar$/, async (id) => ({ recusada: Boolean(decidir(id)) })],
     ['GET', /^\/plataforma\/avisos$/, (_id, _c, q) => listarAvisos(q)],
     ['POST', /^\/plataforma\/avisos\/marcar$/, (_id, c) => marcarAvisos(c)],
@@ -119,5 +131,5 @@ export const criarServidorDasAutomacoes = ({ agora = '2026-11-16T13:00:00.000Z',
     rodadas.push(...feitas.map((r, i) => ({ id: `${id}-r${i}`, automacao: `andamento-${id}`, versao: 1, resultado: 'AGIU', fatos: 0, encontradas: 0, avisos: 0, propostas: 0, duracao_ms: 40, erro: null, ...r })));
     return String(id);
   };
-  return { responder, semear, gravacoes, defs, EU, existe };
+  return { responder, semear, gravacoes, correcoes, pendentes, defs, EU, existe };
 };

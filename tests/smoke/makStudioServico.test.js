@@ -101,6 +101,18 @@ describe('definições', () => {
     await defs.mudarSituacao(dono, { id: d.id, versao: d.versao, situacao: 'desativado' });
     expect(await defs.disponiveis(dono, { empresa_id: 'e1', ambiente: 'teste' })).toEqual([]);
   });
+  it('o arquivado volta: em rascunho se nunca teve versão, fora do ar se já teve; ninguém volta a rascunho sem estar arquivado', async () => {
+    const mudar = async (d, situacao) => (await defs.mudarSituacao(dono, { id: d.id, versao: d.versao, situacao })).definicao;
+    let novo = (await defs.criar(dono, { documento: saidaDeMadeira() })).definicao;
+    await expect(mudar(novo, 'rascunho')).rejects.toMatchObject({ codigo: 'situacao_invalida' });
+    novo = await mudar(novo, 'arquivado');
+    await expect(mudar(novo, 'desativado')).rejects.toMatchObject({ codigo: 'situacao_invalida' });
+    expect((await mudar(novo, 'rascunho')).situacao).toBe('rascunho');
+    let usado = await mudar(await publicar(saidaDeMadeira()), 'arquivado');
+    await expect(mudar(usado, 'rascunho')).rejects.toMatchObject({ codigo: 'situacao_invalida' });
+    usado = await mudar(usado, 'desativado');
+    expect(await defs.disponiveis(dono, { empresa_id: 'e1', ambiente: 'teste' })).toEqual([]);
+  });
 });
 
 describe('registros', () => {
