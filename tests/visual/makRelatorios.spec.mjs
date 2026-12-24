@@ -21,16 +21,6 @@ test('relatórios: a lista', async ({ page }) => {
   await expect(page).toHaveScreenshot('mak-relatorios-lista.png');
 });
 
-test('relatórios: os registros de uma linha', async ({ page }) => {
-  await abrir(page);
-  await page.getByRole('button', { name: 'Ver os registros de TRATOR TP-02' }).filter({ visible: true }).first().click();
-  await esperarTela(page, page.getByTestId('relatorio-janela-registros').getByText(/registros? form/));
-  await page.mouse.move(2, 2);
-  await semRolagemLateral(page);
-  await esperarMovimento(page);
-  await expect(page).toHaveScreenshot('mak-relatorios-registros.png');
-});
-
 test('relatórios: um aberto', async ({ page }) => {
   await abrir(page);
   await semRolagemLateral(page);
@@ -130,6 +120,12 @@ test('relatórios: cruzado, uma coluna para cada mês', async ({ page }) => {
   await semRolagemLateral(page);
   await esperarMovimento(page);
   await expect(page).toHaveScreenshot('mak-relatorios-cruzado.png');
+  await page.getByRole('button', { name: 'Ver os registros de TRATOR TP-02' }).filter({ visible: true }).first().click();
+  await esperarTela(page, page.getByTestId('relatorio-janela-registros').getByText(/registros? form/));
+  await page.mouse.move(2, 2);
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-relatorios-registros.png');
 });
 
 test('relatórios: o número com cor', async ({ page }) => {

@@ -60,7 +60,6 @@
 .mk-rel__toque:active { background: color-mix(in srgb, var(--ds-texto) 6%, transparent); }
 .mk-rel__abre { max-width: 100%; overflow: hidden; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; text-overflow: ellipsis; text-transform: inherit; cursor: pointer; }
 .mk-rel__abre:hover { text-decoration: underline; text-underline-offset: 3px; }
-@media (min-width: 768px) { .mk-rel__janela-registros { width: min(920px, 94vw); max-width: none; } }
 .mk-rel__linhas > li > b { overflow-wrap: anywhere; color: var(--ds-texto); font-size: 15px; font-weight: 600; }
 .mk-rel__linhas > li > span { color: var(--ds-texto-2); }
 .mk-rel__linhas > li > .mk-rel__meses { display: flex; flex-wrap: wrap; gap: 2px 14px; }

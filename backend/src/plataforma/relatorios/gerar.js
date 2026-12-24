@@ -4,7 +4,7 @@
  */
 import { periodoDeComparacao, periodoDeComparacaoAteHoje } from '../../../../compartilhado/plataforma/index.js';
 import { dataDoPeriodo } from '../../../../compartilhado/plataforma/leitura.js';
-import { camposUsados, conferirRelatorio, documentoDoDetalhe, linhasDaLinha, montarGrafico, montarRelatorio, paraQuemAbre, planoDoGrafico } from '../../../../compartilhado/plataforma/relatorios/index.js';
+import { camposUsados, conferirRelatorio, documentoDoDetalhe, linhasDaLinha, montarGrafico, montarRelatorio, paraQuemAbre, planoDoGrafico, semColunasVazias } from '../../../../compartilhado/plataforma/relatorios/index.js';
 import { podeExportar } from '../catalogoDados/catalogoDados.js';
 import { lerFonte } from '../catalogoDados/leitorFonte.js';
 import { calcularIndicadores, indicadorExportavel } from '../indicadores/calcularIndicadores.js';
@@ -84,7 +84,8 @@ export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajus
   const { linhas: lidas, anteriores, ...resto } = lido;
   const linhas = dentro ? linhasDaLinha(deOnde, dentro, lidas) : lidas;
   if (trabalhoDe(doc, linhas.length + (anteriores?.length ?? 0)) > TRABALHO_MAXIMO) throw porta.recusa('RELATORIO_PESADO', `são ${linhas.length} registros para ${doc.colunas.length} colunas; use um período menor, um filtro ou menos colunas`, 'periodo');
-  const pronto = montarRelatorio(doc, { linhas, anteriores }, { existe, hoje: lido.hoje });
+  const montado = montarRelatorio(doc, { linhas, anteriores }, { existe, hoje: lido.hoje });
+  const pronto = dentro ? semColunasVazias(montado) : montado;
   return {
     nome: doc.nome, descricao: doc.descricao ?? '', dados: fonte.nome, registros: linhas.length, escondidas, ...resto, ...pronto,
     ...(doc.destaques?.length ? { destaques: doc.destaques } : {}),

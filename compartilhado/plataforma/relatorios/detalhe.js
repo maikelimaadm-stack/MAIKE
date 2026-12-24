@@ -26,7 +26,7 @@ export const linhasDaLinha = (doc, dentro, linhas) => {
   return linhas.filter((l) => JSON.stringify(grupos.map((g) => semCaixa(valorDoGrupo(g, l)))) === chave);
 };
 /**
- * O documento da lista: a data, o que o relatório soma (com o mesmo total) e os textos que dizem qual registro é. O que é igual em todas, porque
+ * O documento da lista: a data, o que o relatório soma (com o mesmo total, e à vista sem rolar) e os textos que dizem qual registro é. O que é igual em todas, porque
  * a linha já diz, não se repete. @param {any} doc já conferido para quem abre @param {OQueExiste} existe @param {Record<string, any>} dentro @returns {any}
  */
 export const documentoDoDetalhe = (doc, existe, dentro) => {
@@ -40,10 +40,17 @@ export const documentoDoDetalhe = (doc, existe, dentro) => {
   for (const c of doc.colunas) if (c.campo && !somados.has(c.campo)) somados.set(c.campo, c);
   const textos = fonte.campos.filter((/** @type {any} */ c) => c !== data && !ehNumerico(c.tipo) && c.tipo !== 'booleano' && !somados.has(c.id));
   const numeros = [...[...somados.keys()].map(campo), ...fonte.campos.filter((/** @type {any} */ c) => ehNumerico(c.tipo) && !somados.has(c.id))];
-  const vistos = [...new Set([data, ...textos.filter(serve).slice(0, TEXTOS), ...numeros])].filter(serve).slice(0, COLUNAS_DO_DETALHE);
+  const somadosAntes = numeros.slice(0, somados.size);
+  const vistos = [...new Set([data, ...somadosAntes, ...textos.filter(serve).slice(0, TEXTOS), ...numeros])].filter(serve).slice(0, COLUNAS_DO_DETALHE);
   const colunas = vistos.map((c) => { const { conta } = somados.get(c.id) ?? {}; return { id: c.id, campo: c.id, ...(TOTAIS_DA_LISTA.includes(conta) && ehNumerico(c.tipo) ? { total: conta } : {}) }; });
   return {
     ...doc, grupos: [], colunas, comparar: null, indicadores: [], subtotais: false, totais: true, limite: null, ordenar: data && serve(data) ? [{ coluna: data.id, sentido: 'decresce' }] : [],
     cruzar: undefined, grafico: undefined, indicador: undefined, destaques: undefined, painel: undefined,
   };
+};
+
+/** A coluna que ninguém preencheu em registro nenhum desta linha só toma lugar. @template {{ colunas: any[], linhas: any[] }} T @param {T} pronto @returns {T} */
+export const semColunasVazias = (pronto) => {
+  const cheias = pronto.colunas.filter((c) => pronto.linhas.some((l) => (l.valores[c.id] ?? '') !== ''));
+  return { ...pronto, colunas: cheias.length ? cheias : pronto.colunas };
 };

@@ -18131,7 +18131,7 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 
 - **A linha se abre**, e o subtotal também: pelo nome, com dois cliques no computador ou com um toque no celular. O total de tudo não, porque ali é o relatório inteiro.
 - **São as mesmas linhas da conta**, separadas pela mesma chave que as juntou, no mesmo período e com o mesmo "Só de um". Por isso o total da janela é o número da linha.
-- **O que aparece:** a data, o que o relatório soma e os textos que dizem qual registro é, em até 9 colunas. O que a linha já diz não se repete.
+- **O que aparece:** a data, o que o relatório soma e os textos que dizem qual registro é, em até 9 colunas. O que a linha já diz não se repete. A coluna que nenhum desses registros preencheu não aparece.
 - **A permissão é a do relatório.** Quem não vê uma coluna não a vê na janela, e baixar pede a mesma permissão de exportar.
 - **No cruzado,** a linha se abre inteira, com todos os meses.
 - **Sem migração**, e nada novo guardado. No servidor, `gerar` e `exportar` aceitam `dentro`, com o valor de cada grupo da linha.

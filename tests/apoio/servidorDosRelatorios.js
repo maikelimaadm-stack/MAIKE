@@ -7,7 +7,7 @@ import { CATALOGO_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/maik
 import { TIPOS_DO_STUDIO, criarCicloDeDefinicoes } from '../../compartilhado/makStudio/definicoes.js';
 import { RecusaDoStudio, criarArmazemEmMemoria, criarServicoDeDefinicoes } from '../../compartilhado/makStudio/servico/index.js';
 import { ErroPlataforma } from '../../compartilhado/plataforma/index.js';
-import { TIPO_DE_DEFINICAO_RELATORIO, conferirRelatorio, documentoDoDetalhe, linhasDaLinha, montarGrafico, montarRelatorio, planoDoGrafico, paraQuemAbre } from '../../compartilhado/plataforma/relatorios/index.js';
+import { TIPO_DE_DEFINICAO_RELATORIO, conferirRelatorio, documentoDoDetalhe, linhasDaLinha, montarGrafico, montarRelatorio, planoDoGrafico, paraQuemAbre, semColunasVazias } from '../../compartilhado/plataforma/relatorios/index.js';
 import { FONTE_DO_MODULO, ID_DO_MODULO, linhasDoModulo } from './moduloComoFonte.js';
 import EXISTE from './montadorDasAutomacoes.js';
 
@@ -70,7 +70,8 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
     const noAno = doc.periodo?.tipo === 'ano_ate_hoje';
     const lidas = outras[doc.fonte] ?? (noAno && doc.fonte === 'patrimonio.abastecimentos' ? doAno() : de?.agora()) ?? [];
     const linhas = dentro ? linhasDaLinha(aberto, dentro, lidas) : lidas;
-    const pronto = montarRelatorio(doc, { linhas, anteriores: doc.comparar ? de?.antes?.() ?? [] : null }, { existe, hoje: agora.slice(0, 10) });
+    const montado = montarRelatorio(doc, { linhas, anteriores: doc.comparar ? de?.antes?.() ?? [] : null }, { existe, hoje: agora.slice(0, 10) });
+    const pronto = dentro ? semColunasVazias(montado) : montado;
     const plano = planoDoGrafico(doc, { linhas, anteriores: null }, { existe, hoje: agora.slice(0, 10) }, pronto);
     const desenho = doc.grafico ? { grafico: montarGrafico(doc, plano) } : {};
     return {

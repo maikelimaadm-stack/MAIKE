@@ -20,7 +20,7 @@ export default function JanelaDosRegistros({ empresaId, pedido, linha, baixar, s
   const r = consulta.data?.pages[0] ?? null;
   const linhas = consulta.data?.pages.flatMap((/** @type {any} */ p) => p.linhas) ?? [];
   return (
-    <B1Janela aberto onFechar={aoFechar} titulo={linha.nome || t("reports.naoInformado", "Não informado")} testId="relatorio-janela-registros" className="mk-rel__janela-registros" rodape={<>{baixar ? <button type="button" className="tb-btn tb-btn-gray" onClick={baixar} disabled={!r || saindo}>{saindo ? t("reports.baixando", "Baixando…") : t("reports.baixar", "Baixar")}</button> : null}<button type="button" className="tb-btn tb-btn-green" onClick={aoFechar}>{t("common.fechar", "Fechar")}</button></>}>
+    <B1Janela aberto onFechar={aoFechar} titulo={linha.nome || t("reports.naoInformado", "Não informado")} testId="relatorio-janela-registros" rodape={<>{baixar ? <button type="button" className="tb-btn tb-btn-gray" onClick={baixar} disabled={!r || saindo}>{saindo ? t("reports.baixando", "Baixando…") : t("reports.baixar", "Baixar")}</button> : null}<button type="button" className="tb-btn tb-btn-green" onClick={aoFechar}>{t("common.fechar", "Fechar")}</button></>}>
       {consulta.error && !r ? (
         <div role="alert"><Nota>{fraseDaRecusa(consulta.error, semInternet())}</Nota><Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void consulta.refetch()} /></div>
       ) : !r ? <Nota>{t("common.carregando", "Carregando…")}</Nota> : (
