@@ -8,7 +8,7 @@ import { Nota } from "@/components/makStudio/PecasDoStudio";
 import { Campos } from "@/components/makAutomacoes/PecasDaAutomacao";
 import { PERIODOS_DA_TELA, nomeDoPeriodo } from "@/domain/makAutomacoes/palavras";
 import { periodoDoTipo } from "@/domain/makRelatorios/editor";
-import { valorDoIndicador } from "@/domain/makRelatorios/indicador";
+import { sentidoDaMeta, valorDoIndicador } from "@/domain/makRelatorios/indicador";
 import { ROTULO_DA_SITUACAO, nomeDaComparacao, periodoNaTela } from "@/domain/makRelatorios/palavras";
 import { avisosDoIndicador, indicadorNaTela, notasDoRelatorio, porcento, sentidoDaVariacao } from "@/domain/makRelatorios/valores";
 import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
@@ -98,15 +98,17 @@ export function Variacao({ id, variacao }) {
   const sentido = sentidoDaVariacao(id, variacao);
   return <span className={sentido ? `mk-rel__var is-${sentido}` : "mk-rel__var"}>{porcento(String(variacao), true)}</span>;
 }
-/** Os indicadores do alto do relatório. @param {{ indicadores: any[] }} props */
+/** Os indicadores do alto do relatório, e os de um painel. @param {{ indicadores: any[] }} props `acao` de cada um: o menu dele, para quem monta o painel; `quando`: de que período ele é, se não é o do painel */
 export const CartoesDeIndicadores = ({ indicadores }) => (indicadores.length ? (
   <ul className="mk-rel__indicadores" data-testid="relatorio-indicadores">
     {indicadores.map((i) => (
-      <li key={i.id}>
+      <li key={i.id} className={i.acao ? "mk-pnl__comacao" : undefined}>
+        {i.acao ? <div className="mk-pnl__ajustar">{i.acao}</div> : null}
         <span>{i.nome}</span>
         <div><b>{indicadorNaTela(i) || t("reports.semValor", "Sem dados")}</b><Variacao id={i.id} variacao={i.comparacao?.variacao_percentual} /></div>
+        {i.quando ? <small>{i.quando}</small> : null}
         {(i.comparacao?.valor ?? null) !== null ? <small>{t("reports.antesValor", "Antes: {{valor}}", { valor: indicadorNaTela(i, i.comparacao.valor) })}</small> : null}
-        {i.meta ? <small>{t("reports.metaValor", "Meta: {{valor}}", { valor: valorDoIndicador(i, "meta") })}</small> : null}
+        {i.meta ? <small className={sentidoDaMeta(i) ? `mk-rel__var is-${sentidoDaMeta(i)}` : undefined}>{t("reports.metaValor", "Meta: {{valor}}", { valor: valorDoIndicador(i, "meta") })}</small> : null}
         {avisosDoIndicador(i).map((a) => <small key={a} className="mk-studio__nota">{a}</small>)}
       </li>
     ))}

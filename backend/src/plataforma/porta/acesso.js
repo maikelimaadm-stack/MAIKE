@@ -6,6 +6,7 @@
  */
 import { AppError } from '../../shared/errors/AppError.js';
 import { construirAuthContext, exigirAuthContext } from '../../shared/auth/authContext.js';
+import { ehAdminTenantAtivo } from '../../shared/auth/exigirAdminTenant.js';
 import { TELAS, acaoNaoPermitida, acessoTotal, carregarAutorizacao, telaPermite } from '../../shared/auth/autorizacaoTela.js';
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { CATALOGO, operacaoPermitida } from '../../catalogoSistema/catalogoSistema.js';
@@ -39,15 +40,16 @@ export const pessoasAtivas = async (clienteId) => (await getPrismaClient().usuar
 /** Quem ainda usa a conta, com o nome, para escolher quem recebe. @param {string} clienteId */
 export const nomesDasPessoas = (clienteId) => getPrismaClient().usuario.findMany({ where: { cliente_id: clienteId, ativo: true }, select: { id: true, nome: true }, orderBy: [{ nome: 'asc' }, { id: 'asc' }] });
 
-/** `ler`: como reler cada uma. @param {string} clienteId @param {string[]} ids @param {(pessoa: any) => boolean} ve @param {(contexto: any) => Promise<any>} [ler] @returns {Promise<string[]>} */
-export const nomesDosQueNaoVeem = async (clienteId, ids, ve, ler = lerPessoa) => {
+/** `ler`: como reler cada uma. @param {string} clienteId @param {string[]} ids @param {(pessoa: any) => boolean} ve @param {(contexto: any) => Promise<any>} [ler] @returns {Promise<Array<{ id: string, nome: string }>>} */
+export const osQueNaoVeem = async (clienteId, ids, ve, ler = lerPessoa) => {
   const usuarios = await getPrismaClient().usuario.findMany({ where: { cliente_id: clienteId, id: { in: ids } }, select: { id: true, nome: true, login: true }, orderBy: { nome: 'asc' } });
-  const nomes = [];
+  /** @type {Array<{ id: string, nome: string }>} */
+  const quais = [];
   for (const u of usuarios) {
     const pessoa = await ler({ auth: construirAuthContext({ cliente_id: clienteId, usuario_id: u.id, login: u.login }) });
-    if (!pessoa.ativo || !ve(pessoa)) nomes.push(u.nome);
+    if (!pessoa.ativo || !ve(pessoa)) quais.push({ id: u.id, nome: u.nome });
   }
-  return nomes;
+  return quais;
 };
 
 /** Só o que uma leitura precisa: o cliente, a pessoa e `permite([tela, ação])`. @param {any} contexto @param {any} [tx] */
@@ -112,6 +114,21 @@ export const lerAcesso = async (contexto, tx) => {
     /** @param {string} empresaId @param {string|Date} [instante] */
     hoje: (empresaId, instante) => diaDaEmpresa(daEmpresa(empresaId), instante),
     fuso: (/** @type {string} */ empresaId) => normalizarFusoIana(daEmpresa(empresaId).fuso_horario) || null,
+  });
+};
+/**
+ * O acesso de cada pessoa que ainda usa a conta, em duas consultas: a mesma regra de `carregarAutorizacao`, sem reler uma por uma.
+ * As fazendas e o dia são os do cliente, iguais para todas. @param {any} tx @param {AcessoDaPorta} acesso @returns {Promise<AcessoDaPorta[]>}
+ */
+export const acessosDaConta = async (tx, acesso) => {
+  const onde = { cliente_id: acesso.clienteId };
+  const usuarios = await tx.usuario.findMany({ where: { ...onde, ativo: true, excluido_em: null }, select: { id: true, nome: true, login: true, ativo: true, papel_tenant: true }, orderBy: [{ nome: 'asc' }, { id: 'asc' }] });
+  const linhas = await tx.permissao.findMany({ where: onde, orderBy: { id: 'asc' } });
+  const semCaixa = (/** @type {unknown} */ v) => String(v ?? '').trim().toLowerCase();
+  return usuarios.map((/** @type {any} */ u) => {
+    const adminReal = ehAdminTenantAtivo(u);
+    const registro = adminReal ? null : linhas.find((/** @type {any} */ l) => l.user_email === u.login) ?? linhas.find((/** @type {any} */ l) => String(l.user_email).toLowerCase() === semCaixa(u.login)) ?? null;
+    return Object.freeze({ ...acesso, ...montar(acesso.clienteId, u.id, { usuarioId: u.id, ativo: true, adminReal, registro }), usuario: Object.freeze({ id: u.id, rotulo: u.nome }) });
   });
 };
 /** @typedef {Awaited<ReturnType<typeof lerPessoa>>} PessoaDaPorta @typedef {Awaited<ReturnType<typeof lerAcesso>>} AcessoDaPorta */

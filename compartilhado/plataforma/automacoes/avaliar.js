@@ -5,7 +5,7 @@
 import { ErroPlataforma, compilarCondicao, compilarFormula, somarDias } from '../index.js';
 import { camposDaRegra, camposDoMotor, doMapa, formulaDaConta, marcasDoTexto } from './definicao.js';
 
-/** @typedef {{ chave: string, valores: Record<string, any>, registro_id: string|null }} Situacao */
+/** @typedef {{ chave: string, valores: Record<string, any>, registro_id: string|null, abre?: { tipo: string, id: string, numero?: string|null, titulo?: string|null }|null }} Situacao `abre`: o que a tela abre por ela */
 /** @typedef {import('./definicao.js').CampoVisto} CampoVisto @typedef {import('./definicao.js').OQueExiste} OQueExiste */
 /** @typedef {(campo: CampoVisto, valor: any, linha: Record<string, any>) => string} Formatar  escreve um valor para a pessoa ler */
 
@@ -21,10 +21,10 @@ const MISTURADAS = new Set(['UNIDADES_MISTURADAS', 'MOEDAS_MISTURADAS']);
 
 /**
  * As situações em que a condição vale.
- * @param {any} doc  definição conferida @param {Array<Record<string, any>>} linhas  `_id` = a linha; `_registro` = o registro dela, quando ele tem várias @param {{ existe: OQueExiste, hoje: string }} o
+ * @param {any} doc  definição conferida @param {Array<Record<string, any>>} linhas  `_id` = a linha; `_registro` = o registro dela, quando ele tem várias @param {{ existe: OQueExiste, hoje: string, codigos?: Record<string, string> }} o  `codigos`: do campo com o nome de alguém, o que tem o código dele
  * @returns {Situacao[]}
  */
-export const encontrar = (doc, linhas, { existe, hoje }) => {
+export const encontrar = (doc, linhas, { existe, hoje, codigos = {} }) => {
   const campos = camposDaRegra(doc, existe);
   const serve = doc.se ? compilarCondicao(doc.se, { campos: camposDoMotor(campos) }, { hoje }) : () => true;
   const { olhar } = doc;
@@ -48,12 +48,16 @@ export const encontrar = (doc, linhas, { existe, hoje }) => {
         if (MISTURADAS.has(r.motivo)) throw new ErroPlataforma(r.motivo, 'um grupo junta unidades ou moedas diferentes: agrupe também pela unidade');
         valores[c.id] = r.valor;
       }
-      return serve(valores) ? [{ chave, valores, registro_id: null }] : [];
+      if (!serve(valores)) return [];
+      const nomes = JSON.parse(chave);
+      // Dois com o mesmo nome são um grupo só: vale o código do primeiro.
+      const quem = olhar.agrupar.campos.map((/** @type {string} */ c, /** @type {number} */ i) => (codigos[c] && doGrupo.map((l) => l[codigos[c]]).filter(Boolean).sort()[0]) || nomes[i]);
+      return [{ chave: JSON.stringify(quem), valores, registro_id: null }];
     });
   }
   const daChave = olhar?.fonte ? doMapa(existe.fontes, olhar.fonte)?.chave : null;
   return linhas.filter((l) => serve(l)).map((l) => ({
-    chave: l._id ?? JSON.stringify((daChave ?? []).map((c) => l[c] ?? null)), registro_id: l._registro ?? l._id ?? null,
+    chave: l._id ?? JSON.stringify((daChave ?? []).map((c) => l[c] ?? null)), registro_id: l._registro ?? l._id ?? null, ...(l._abre === undefined ? {} : { abre: l._abre }),
     valores: Object.fromEntries(campos.map((c) => [c.id, l[c.id] ?? null])),
   }));
 };
@@ -101,7 +105,9 @@ export const montarAvisos = (acao, situacoes, { campos, formatar }) => {
     return {
       titulo: junto ? acao.titulo.replace(/\{[a-z0-9_]+\}/g, '…') : escrever(acao.titulo, lista[0].valores, campos, formatar),
       texto: [...linhas, ...(sobra > 0 ? [`e mais ${sobra}`] : [])].join('\n'),
-      categoria: acao.categoria, prioridade: acao.prioridade, situacoes: lista.map((s) => s.chave), registro_id: lista.length === 1 ? lista[0].registro_id : null,
+      categoria: acao.categoria, prioridade: acao.prioridade, situacoes: lista.map((s) => s.chave), 
+      // `abre` nulo: o registro existe, mas a tela dele não o mostra (inativo).
+      registro_id: lista.length === 1 && lista[0].abre !== null ? lista[0].registro_id : null, abre: (lista.length === 1 && lista[0].abre) || null,
       dados: { titulo: acao.titulo, texto: acao.texto ?? '', campos: descricao, linhas: vistas.map(crus), total: lista.length },
     };
   };

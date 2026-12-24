@@ -5,8 +5,9 @@
  * `MAK_STUDIO_LIGADO_PARA`: ids das pessoas que podem usar, separados por vírgula, ou `*` para todas. Vazia (o normal),
  * o Studio não existe para ninguém, nem aparece no catálogo do assistente.
  */
-import { TIPOS_DO_STUDIO, criarCicloDeDefinicoes } from '../../../../compartilhado/makStudio/index.js';
+import { TIPOS_DO_STUDIO, cortar, criarCicloDeDefinicoes } from '../../../../compartilhado/makStudio/index.js';
 import { TIPO_DE_DEFINICAO_AUTOMACAO } from '../../../../compartilhado/plataforma/automacoes/index.js';
+import { TIPO_DE_DEFINICAO_PAINEL } from '../../../../compartilhado/plataforma/paineis/index.js';
 import { TIPO_DE_DEFINICAO_RELATORIO } from '../../../../compartilhado/plataforma/relatorios/index.js';
 import { CATALOGO_DO_MAIKE } from '../../../../compartilhado/makStudio/hospedeiro/maike.js';
 import { guardaQueSoLe } from '../../modules/assistente/assistenteEnsaio.js';
@@ -15,18 +16,31 @@ import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { catalogoVisivel } from '../catalogoDados/catalogoDados.js';
 import { criarArmazemDoBanco } from '../studio/armazem.js';
 import { registrarRotasDoStudio } from '../studio/rotas.js';
-import { acessoDoStudio, temTabelasDoStudio } from './acessoStudio.js';
+import { acessosDaConta } from './acesso.js';
+import { acessoDoStudio, temTabela, temTabelasDoStudio } from './acessoStudio.js';
 import { efeitoDeVerdade, efeitosNoMaike } from './efeitosDoStudio.js';
 import { fontesDoStudio } from './leiturasStudio.js';
 import { listarCadastro } from './listaCadastros.js';
 import { PECAS, novoId } from './pecasStudio.js';
 import { portaMaike } from './portaMaike.js';
+import { relatoriosEmUso } from './relatorios.js';
 import { studioLigadoPara } from './studioLigado.js';
 
 /** @param {any} tx */
 const exigirTabela = async (tx) => {
   if (!(await temTabelasDoStudio(tx))) throw portaMaike.recusa('STUDIO_SEM_BANCO', 'o MAK Studio ainda não está liberado neste servidor (falta aplicar a atualização do banco)', null, { especie: 'conflito' });
 };
+
+/** O aviso a quem foi marcado num comentário: vai para a central que o sino do chat já lê, e só chega a quem vê o módulo. @param {import('./gravacao.js').Gravacao} g */
+const avisosNoMaike = ({ tx, acesso }) => ({
+  /** @param {{ comentario_id: string, pessoas: string[], titulo: string, texto: string, registro: any }} o */
+  avisarMarcados: async ({ comentario_id, pessoas, titulo, texto, registro }) => {
+    await tx.avisoInterno.createMany({ skipDuplicates: true, data: [{
+      cliente_id: acesso.clienteId, empresa_id: registro.empresa_id, modulo: 'studio', titulo: cortar(titulo, 160), texto: cortar(texto, 2000), chave: `studio.comentario:${comentario_id}`,
+      fonte: `studio.${registro.definicao_id}`, destinatarios: pessoas, registro_tipo: 'RegistroStudio', registro_id: registro.id,
+    }] });
+  },
+});
 
 export const portaDoStudio = Object.freeze({
   recusa: portaMaike.recusa,
@@ -43,7 +57,7 @@ export const portaDoStudio = Object.freeze({
   /** @type {import('../../../../compartilhado/makStudio/servico/porta.js').PortaDoSistema} */
   sistema: Object.freeze({
     catalogo: CATALOGO_DO_MAIKE,
-    ciclo: criarCicloDeDefinicoes([...TIPOS_DO_STUDIO, TIPO_DE_DEFINICAO_AUTOMACAO, TIPO_DE_DEFINICAO_RELATORIO]),
+    ciclo: criarCicloDeDefinicoes([...TIPOS_DO_STUDIO, TIPO_DE_DEFINICAO_AUTOMACAO, TIPO_DE_DEFINICAO_RELATORIO, TIPO_DE_DEFINICAO_PAINEL]),
     agora: () => new Date().toISOString(),
     novoId,
     efeitoLigado: efeitoDeVerdade,
@@ -53,9 +67,9 @@ export const portaDoStudio = Object.freeze({
       // O que uma automação ou um relatório pode citar é o que ESTA pessoa vê e faz: quem publica não passa da própria permissão.
       /** @type {Promise<any>|null} */
       let existe = null;
-      const contextoDaPessoa = async () => ({ existe: await (existe ??= portaMaike.comModulos(g.acesso, contexto, null, g.tx).then(portaMaike.existeParaPublicar)) });
-      const armazem = criarArmazemDoBanco({ ...g, listarCadastro: listar }, PECAS);
-      return fazer({ ...armazem, ...efeitosNoMaike(g, armazem), contexto: contextoDaPessoa }, acessoDoStudio(g.acesso));
+      const contextoDaPessoa = async () => ({ existe: await (existe ??= Promise.all([portaMaike.comModulos(g.acesso, contexto, null, g.tx).then(portaMaike.existeParaPublicar), relatoriosEmUso(g.tx, g.acesso.clienteId)]).then(([e, relatorios]) => ({ ...e, relatorios }))) });
+      const armazem = criarArmazemDoBanco({ ...g, listarCadastro: listar, temTabela: (/** @type {any} */ qual) => temTabela(g.tx, qual), acessosDaConta: async () => (await acessosDaConta(g.tx, g.acesso)).filter((x) => studioLigadoPara(x.usuario.id)).map(acessoDoStudio) }, PECAS);
+      return fazer({ ...armazem, ...efeitosNoMaike(g, armazem), ...avisosNoMaike(g), contexto: contextoDaPessoa }, acessoDoStudio(g.acesso));
     }),
   }),
 });

@@ -6,7 +6,7 @@ import { ehNumerico } from '../../../compartilhado/plataforma/index.js';
 import { LIMITES_RELATORIO, agrupado, colunasDoRelatorio, conferirRelatorio, idDoGrupo } from '../../../compartilhado/plataforma/relatorios/definicao.js';
 import { aplicarNoRelatorio } from '../../../compartilhado/plataforma/relatorios/alteracoes.js';
 import { t } from '@/lib/i18n';
-import { camposDo, paraVer } from './editor';
+import { camposDo, faltaSeparar, paraVer } from './editor';
 import { campoSeSoma } from './somas';
 
 /** @typedef {import('./editor').OQueExiste} OQueExiste */
@@ -92,11 +92,11 @@ export const montarConta = (doc, existe, id, conta, padrao) => {
   const formula = { op: conta.op, args: [conta.a, conta.b] };
   // O total que servia à conta de antes não serve a outra: quantidade vezes preço se soma, um dividido pelo outro não.
   const mesma = antes && JSON.stringify(antes.formula) === JSON.stringify(formula);
-  const total = agrupado(doc) ? undefined : mesma ? antes.total : temTotal(conta, partesPossiveis(doc, existe, id)) ? 'soma' : undefined;
+  const total = agrupado(doc) ? undefined : mesma ? antes.total : !faltaSeparar(doc, existe) && temTotal(conta, partesPossiveis(doc, existe, id)) ? 'soma' : undefined;
   const coluna = { id: novo, nome: conta.nome.trim() || padrao, formula, ...(conta.casas === null ? {} : { casas: conta.casas }), ...(total ? { total } : {}) };
   const alteracoes = [{ op: 'coluna', coluna }];
   const r = /** @type {any} */ (aplicarNoRelatorio(doc, alteracoes));
   if (!r.ok) return { alteracoes: [], problema: r.problemas?.[0]?.mensagem ?? '' };
   const onde = `colunas[${r.definicao.colunas.findIndex((/** @type {any} */ c) => c.id === novo)}]`;
-  return { alteracoes, problema: conferirRelatorio(r.definicao, { existe }).problemas.find((p) => p.caminho === onde || p.caminho?.startsWith(`${onde}.`))?.mensagem ?? '' };
+  return { alteracoes, problema: conferirRelatorio(r.definicao, { existe, daTela: true }).problemas.find((p) => p.caminho === onde || p.caminho?.startsWith(`${onde}.`))?.mensagem ?? '' };
 };

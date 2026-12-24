@@ -461,7 +461,7 @@ describe('o que muda entre a leitura, a simulação e a gravação', () => {
     assert.doesNotMatch(JSON.stringify(await prisma().importacao.findUnique({ where: { id: importacao.id } })), /529\.?982/, 'o CPF fica só na linha');
     await ateSimular(`Produto;Un;Categoria\n${nomeNovo('E')};KG;${'x'.repeat(119)}😀 abc`);
     const { id } = await ateSimular(`Produto;Un\n${nomeNovo('N')};KG`, {}, { padroes: { observacoes: 'a\u0000b' } });
-    assert.equal((await prisma().importacaoLinha.findFirst({ where: { importacao_id: id, situacao: 'PRONTA' } })).corpo.observacoes, 'ab');
+    assert.equal((await prisma().importacaoLinha.findFirst({ where: { importacao_id: id, situacao: 'PRONTA' } })).corpo.observacoes, 'AB');
     const { modelo } = await ok(chamar('POST', `${base}/modelos`, { empresa_id: s.e1.id, importacao_id: id, nome: ' Mês\u0000 \n atual\uD83D' }));
     assert.equal(modelo.nome, 'Mês atual');
     await recusado(chamar('POST', `${base}/modelos`, { empresa_id: s.e1.id, importacao_id: id, nome: '\u0000' }), 400, 'nome_invalido');

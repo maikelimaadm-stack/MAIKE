@@ -7,6 +7,7 @@ import { aquisicaoDoCorpo, escalaresDoCorpo } from '../../../modules/patrimonio/
 import { garantirCatalogoPadrao } from '../../../modules/patrimonio/patrimonioCatalogoPadrao.js';
 import { FAIXA_ANO_FABRICACAO, FAIXA_ANO_MODELO, MEDIDOR_OBRIGATORIO, MEDIDOR_PROIBIDO, ROTULO_NATUREZA, campoAplicavel, regraDoMedidor } from '../../../modules/patrimonio/patrimonioDominio.js';
 import { TETO_DE_CADASTROS, comARegraDoCadastro, mesmo, mudarPelaTela, nomeParecido, osQueExistem, porChave } from './comum.js';
+import { desfazerPelaTela } from './desfazer.js';
 
 const DA_AQUISICAO = ['data_aquisicao', 'valor_aquisicao'];
 const INTEIROS = ['ano_fabricacao', 'ano_modelo'];
@@ -78,6 +79,7 @@ export const DESTINO_MAQUINAS = Object.freeze({
   /** @param {any} db @param {import('./comum.js').Onde} onde @param {string[]} recibos */
   gravados: (db, onde, recibos) => osQueExistem(db.bemPatrimonial, onde, recibos),
   chaves,
+  desfazer: desfazerPelaTela({ tabela: 'bemPatrimonial', url: '/bens-patrimoniais', tela: 'PATRIMONIO_BENS', versaoNoEndereco: true }),
   mudar: mudarPelaTela({
     url: '/bens-patrimoniais', telas: ['PATRIMONIO_BENS'], tabela: 'bemPatrimonial', nome: 'nome', identifica: ['nome', 'codigo_frota', 'placa', 'chassi'], comVersao: true,
     // A leitura do medidor tem história, e a compra é um conjunto (valor, garantia, fornecedor): nenhum dos dois se troca por cima.
@@ -87,7 +89,9 @@ export const DESTINO_MAQUINAS = Object.freeze({
         ...(medidor || leitura !== undefined || quando ? ['o medidor não muda pela planilha; a leitura entra pelo diário ou pelo abastecimento'] : []),
         ...(compra !== undefined || valor !== undefined ? ['a compra não muda pela planilha; mude na ficha da máquina'] : []),
       ];
-      return { corpo, erros: comARegraDoCadastro(() => escalaresDoCorpo(corpo)).erros, avisos };
+      // Como o cadastro guarda ("ABC1D23", e não "abc-1d23"): é assim que se sabe o que já está igual.
+      const { valor: escalares, erros } = comARegraDoCadastro(() => escalaresDoCorpo(corpo));
+      return { corpo: { ...corpo, ...escalares }, erros, avisos };
     },
   }),
   /** @param {Record<string, any>} v @param {{ hoje: string }} contexto @param {ReadonlySet<string>} [dePadrao] os que vieram de "igual para todas as linhas" */

@@ -14,7 +14,7 @@ const LINHAS_POR_PEDIDO = 100;
 
 /** @param {string} empresaId */
 export const lerDestinos = (empresaId) => porta.destinos(empresaId);
-/** @param {string} empresaId */
+/** As importações, e se há outras mais antigas que não vieram. @param {string} empresaId */
 export const listarImportacoes = async (empresaId) => {
   const todas = [];
   /** @type {string|null} */
@@ -25,7 +25,7 @@ export const listarImportacoes = async (empresaId) => {
     antes = r.proxima;
     if (!antes) break;
   }
-  return todas.map(linhaDaImportacao);
+  return { linhas: todas.map(linhaDaImportacao), ha_mais: Boolean(antes) };
 };
 /** @param {{ empresaId: string, operacao: string, destino: string, arquivo: File }} p @returns {Promise<{ importacao: any, sugestao: any }>} */
 export const enviarPlanilha = async ({ empresaId, operacao, destino, arquivo }) => {
@@ -46,12 +46,16 @@ export const conferirPlanilha = async (empresaId, id, correspondencia) => {
   const r = await porta.corresponder(id, { empresa_id: empresaId, ...correspondencia });
   return r.ok ? { problemas: [], importacao: (await porta.simular(empresaId, id)).importacao } : { problemas: r.problemas, importacao: null };
 };
-/** Um pedaço da gravação; repetir até terminar. Barrado pelo limite de pedidos, é só esperar, como quando o servidor para por ele. @param {string} empresaId @param {string} id @param {string} conferida a impressão da conferência que a pessoa viu @returns {Promise<{ gravadas: number, recusadas: number, repetidas: number, terminou: boolean, parou: string|null, esperar_s: number|null, importacao: any }>} `importacao` nula: nada mudou */
-export const gravarPedaco = (empresaId, id, conferida) => porta.gravar(empresaId, id, conferida).catch((/** @type {any} */ e) => {
+/** Barrado pelo limite de pedidos é só esperar; qualquer outra falha segue. @param {any} e */
+const soEsperar = (e) => {
   if (!passouDoLimite(e)) throw e;
   const espera = Number(e.details?.retry_after_segundos);
-  return { gravadas: 0, recusadas: 0, repetidas: 0, terminou: false, parou: 'limite', esperar_s: espera > 0 ? espera : null, importacao: null };
-});
+  return { terminou: false, parou: 'limite', esperar_s: espera > 0 ? espera : null, importacao: null };
+};
+/** Um pedaço da gravação; repetir até terminar. Barrado pelo limite de pedidos, é só esperar, como quando o servidor para por ele. @param {string} empresaId @param {string} id @param {string} conferida a impressão da conferência que a pessoa viu @returns {Promise<{ gravadas: number, recusadas: number, repetidas: number, terminou: boolean, parou: string|null, esperar_s: number|null, importacao: any }>} `importacao` nula: nada mudou */
+export const gravarPedaco = (empresaId, id, conferida) => porta.gravar(empresaId, id, conferida).catch((e) => ({ gravadas: 0, recusadas: 0, repetidas: 0, ...soEsperar(e) }));
+/** Um pedaço do desfazer; repetir, a partir de `depois`, até terminar. @param {string} empresaId @param {string} id @param {number} depois @returns {Promise<{ desfeitas: number, ficaram: number, depois: number, terminou: boolean, parou: string|null, esperar_s: number|null, importacao: any }>} */
+export const desfazerPedaco = (empresaId, id, depois) => porta.desfazer(empresaId, id, depois).catch((e) => ({ desfeitas: 0, ficaram: 0, depois, ...soEsperar(e) }));
 /** @param {string} empresaId @param {string} id @returns {Promise<any>} */
 export const cancelarImportacao = async (empresaId, id) => (await porta.cancelar(empresaId, id)).importacao;
 /** Todas as que ficaram de fora, pedido por pedido, para a planilha de corrigir. @param {string} empresaId @param {string} id @returns {Promise<any[]>} */

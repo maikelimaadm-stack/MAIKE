@@ -13,6 +13,7 @@
  *   ordenar:  [{ coluna, sentido: 'cresce'|'decresce' }]   coluna ou campo de grupo
  *   subtotais (do primeiro grupo), totais, limite (só as primeiras linhas; o total continua sendo de tudo)
  *   indicadores: até 6 oficiais, no mesmo período, no alto do relatório
+ *   metas?: { [indicador]: { valor, quando } }   a meta de cada um deles (`indicador.js`)
  *   grafico?: { tipo, colunas }   o mesmo resultado desenhado (`grafico.js`)
  *   indicador?: { coluna, meta? }   o total desta coluna entra na lista de indicadores (`indicador.js`)
  *   destaques?: [{ coluna, quando, valor, cor }]   o número que ganha cor (`destaques.js`)
@@ -25,7 +26,7 @@ import { camposDoMotor, conferirLeitura, doMapa, limitaData, nomeDoRecorte } fro
 import { grandezaDoCampo } from '../campos.js';
 import { conferirGrafico } from './grafico.js';
 import { conferirDestaques } from './destaques.js';
-import { conferirIndicador } from './indicador.js';
+import { conferirIndicador, conferirMetas, metasDe } from './indicador.js';
 import {
   DERIVADAS, LIMITES_DO_CRUZAMENTO, TOTAIS_DA_LISTA, agrupado, bemFormada, camposDasColunas, citados, colunasDoRelatorio, depoisDaOrdem, especieDa, idDoGrupo, seSoma,
 } from './colunas.js';
@@ -68,20 +69,20 @@ export const camposUsados = (doc, achar) => {
 /**
  * Todos os problemas de uma vez. `impede: 'rascunho'` = o documento não tem a forma certa; `'publicacao'` = falta algo, ou
  * cita o que não existe ou a pessoa não vê.
- * @param {any} doc @param {{ existe: OQueExiste, publicado?: boolean }} contexto  `publicado`: o que já foi publicado segue abrindo, mesmo com o "entre" trocado, que hoje se acusa em quem monta @returns {{ ok: boolean, guardavel: boolean, problemas: Problema[] }}
+ * @param {any} doc @param {{ existe: OQueExiste, publicado?: boolean, daTela?: boolean }} contexto  `daTela`: o aplicativo instalado pode ser mais antigo que o servidor, e a parte que ele ainda não conhece não impede de ver nem de guardar (D-PROD-854) · `publicado`: o que já foi publicado segue abrindo, mesmo com o "entre" trocado, que hoje se acusa em quem monta @returns {{ ok: boolean, guardavel: boolean, problemas: Problema[] }}
  */
-export const conferirRelatorio = (doc, { existe, publicado = false }) => {
+export const conferirRelatorio = (doc, { existe, publicado = false, daTela = false }) => {
   const lim = LIMITES_RELATORIO;
   /** @type {Problema[]} */
   const problemas = [];
   const barra = (/** @type {string} */ codigo, /** @type {string} */ caminho, /** @type {string} */ mensagem) => { problemas.push({ codigo, caminho, mensagem, impede: 'rascunho' }); };
   const falta = (/** @type {string} */ codigo, /** @type {string} */ caminho, /** @type {string} */ mensagem) => { problemas.push({ codigo, caminho, mensagem, impede: 'publicacao' }); };
   const fim = () => ({ ok: !problemas.length, guardavel: !problemas.some((p) => p.impede === 'rascunho'), problemas });
-  const so = (/** @type {any} */ o, /** @type {string[]} */ chaves, /** @type {string} */ caminho) => { for (const k of Object.keys(o)) if (!chaves.includes(k)) barra('formato', caminho ? `${caminho}.${k}` : k, `"${k}" não é aceito aqui`); };
+  const so = (/** @type {any} */ o, /** @type {string[]} */ chaves, /** @type {string} */ caminho) => { if (!daTela) for (const k of Object.keys(o)) if (!chaves.includes(k)) barra('formato', caminho ? `${caminho}.${k}` : k, `"${k}" não é aceito aqui`); };
 
   if (!ehObjeto(doc) || doc.tipo !== TIPO_RELATORIO || doc.formato !== FORMATO_RELATORIO) { barra('formato', '', 'não é um relatório deste formato'); return fim(); }
   if (fundoDemais(doc)) { barra('limite', '', 'o relatório tem partes dentro de partes demais'); return fim(); }
-  so(doc, [...Object.keys(relatorioVazio()), 'icone', 'categoria', 'grafico', 'painel', 'indicador', 'cruzar', 'destaques'], '');
+  so(doc, [...Object.keys(relatorioVazio()), 'icone', 'categoria', 'grafico', 'painel', 'indicador', 'cruzar', 'destaques', 'metas'], '');
   for (const k of ['icone', 'categoria']) if (doc[k] !== undefined && (typeof doc[k] !== 'string' || doc[k].length > lim.titulo)) barra('formato', k, `${k}: um texto de até ${lim.titulo} letras`);
   if (typeof doc.nome !== 'string') barra('formato', 'nome', 'o nome deve ser texto');
   else if (!doc.nome.trim()) falta('falta', 'nome', 'falta o nome');
@@ -129,6 +130,8 @@ export const conferirRelatorio = (doc, { existe, publicado = false }) => {
   });
 
   const emGrupo = agrupado(doc);
+  /** Na tela, o código de um campo que saiu não diz nada. @param {any} c */
+  const queSaiu = (c) => (daTela ? `a coluna "${c.nome ?? 'sem nome'}" usa um campo que saiu ou que você não pode ver: tire a coluna` : `este campo não existe ou você não pode ver: ${c.campo}`);
   if (!doc.colunas.length) falta('falta', 'colunas', 'escolha ao menos uma coluna');
   const daFonte = fonte ? camposDoMotor(fonte.campos) : {};
   doc.colunas.forEach((/** @type {any} */ c, /** @type {number} */ i) => {
@@ -144,7 +147,7 @@ export const conferirRelatorio = (doc, { existe, publicado = false }) => {
       if (c.total !== undefined && !TOTAIS_DA_LISTA.includes(c.total)) barra('formato', `${onde}.total`, `total: ${TOTAIS_DA_LISTA.join(', ')}`);
       if (!fonte) return;
       const de = achar(c.campo);
-      if (!de) falta('campo_desconhecido', `${onde}.campo`, `este campo não existe ou você não pode ver: ${c.campo}`);
+      if (!de) falta('campo_desconhecido', `${onde}.campo`, queSaiu(c));
       else if (emGrupo) falta('grupo', onde, `"${de.nome}" não cabe num relatório agrupado: agrupe por ele, ou diga a conta (soma, média…)`);
       else if (c.total && c.total !== 'contagem' && !agregacoesDoTipo(de.tipo).includes(c.total)) falta('conta', `${onde}.total`, `"${c.total}" não serve para "${de.nome}"`);
       return;
@@ -155,9 +158,12 @@ export const conferirRelatorio = (doc, { existe, publicado = false }) => {
       if (c.conta === 'contagem') { if (c.campo !== undefined) barra('formato', `${onde}.campo`, 'a contagem não leva campo'); return; }
       if (!fonte) return;
       const de = achar(c.campo);
-      if (!de) { falta('campo_desconhecido', `${onde}.campo`, `este campo não existe ou você não pode ver: ${c.campo}`); return; }
+      if (!de) { falta('campo_desconhecido', `${onde}.campo`, queSaiu(c)); return; }
       if (!agregacoesDoTipo(de.tipo).includes(c.conta)) { falta('conta', `${onde}.conta`, `"${c.conta}" não serve para "${de.nome}"`); return; }
       if (c.conta === 'media_ponderada') { const p = achar(c.peso); if (!p || !ehNumerico(p.tipo)) { falta('campo_desconhecido', `${onde}.peso`, 'a média ponderada pede o campo do peso, que é um número'); return; } }
+      // O preço de cada quilo não se mistura com o de cada saco: a média pela quantidade pede a unidade dela. Dinheiro já se separa por moeda.
+      const mede = c.conta === 'media_ponderada' ? achar(c.peso) : null;
+      if (mede?.unidade_de && !grandezaDoCampo(mede).dinheiro && !doc.grupos.some((/** @type {any} */ g) => g?.campo === mede.unidade_de)) falta('unidade', 'grupos', `agrupe também por "${achar(mede.unidade_de)?.nome ?? mede.unidade_de}": "${de.nome}" é por unidade`);
       // Quilo com litro não se soma: a coluna da unidade tem de separar os grupos. Dinheiro, não: a moeda é conferida na conta.
       if (de.unidade_de && de.grandeza !== 'dinheiro' && c.conta !== 'contagem_distinta' && !doc.grupos.some((/** @type {any} */ g) => g?.campo === de.unidade_de)) falta('unidade', 'grupos', `agrupe também por "${achar(de.unidade_de)?.nome ?? de.unidade_de}": "${de.nome}" tem a unidade nesse campo`);
       return;
@@ -191,9 +197,9 @@ export const conferirRelatorio = (doc, { existe, publicado = false }) => {
     else if (fonte && !ids.has(o.coluna)) falta('campo_desconhecido', `ordenar[${i}]`, `não há a coluna ${o.coluna}`);
     else if (soDepois.has(o.coluna)) falta('ordenar', `ordenar[${i}]`, 'o acumulado depende da ordem: ordene por outra coluna');
   });
-  if (doc.grafico !== undefined && doc.grafico !== null) conferirGrafico(doc.grafico, doc, colunasDoRelatorio(doc, existe), { barra, falta });
-  if (doc.indicador !== undefined && doc.indicador !== null) conferirIndicador(doc, existe, { barra, falta });
-  if (doc.destaques !== undefined && doc.destaques !== null) conferirDestaques(doc, colunasDoRelatorio(doc, existe), { barra, falta });
+  if (doc.grafico !== undefined && doc.grafico !== null) conferirGrafico(doc.grafico, doc, colunasDoRelatorio(doc, existe), { barra, falta, daTela });
+  if (doc.indicador !== undefined && doc.indicador !== null) conferirIndicador(doc, existe, { barra, falta, daTela });
+  if (doc.destaques !== undefined && doc.destaques !== null) conferirDestaques(doc, colunasDoRelatorio(doc, existe), { barra, falta, daTela });
   if (doc.cruzar !== undefined && doc.cruzar !== null) {
     const { cruzar } = doc;
     if (typeof cruzar !== 'string') barra('formato', 'cruzar', 'cruzar é o id de um dos grupos');
@@ -214,6 +220,7 @@ export const conferirRelatorio = (doc, { existe, publicado = false }) => {
     }
   });
   if (new Set(doc.indicadores).size !== doc.indicadores.length) barra('repetido', 'indicadores', 'indicador repetido');
+  if (doc.metas !== undefined) conferirMetas(doc, { barra, daTela });
   return fim();
 };
 
@@ -246,5 +253,6 @@ export const paraQuemAbre = (doc, existe) => {
   const grafico = doc.grafico ? { grafico: desenha.length ? { ...doc.grafico, colunas: desenha } : null } : {};
   const proprio = doc.indicador && fora.has(doc.indicador.coluna) ? { indicador: null } : {};
   const cores = lista(doc.destaques).length ? { destaques: doc.destaques.filter((/** @type {any} */ d) => !fora.has(d?.coluna)) } : {};
-  return { doc: escondidas ? { ...doc, colunas, indicadores, ...grafico, ...proprio, ...cores, ordenar: lista(doc.ordenar).filter((o) => doc.limite || !fora.has(o?.coluna)) } : doc, escondidas };
+  const { metas, ...semMetas } = doc;
+  return { doc: escondidas ? { ...semMetas, colunas, indicadores, ...grafico, ...proprio, ...cores, ...metasDe(metas, indicadores), ordenar: lista(doc.ordenar).filter((o) => doc.limite || !fora.has(o?.coluna)) } : doc, escondidas };
 };

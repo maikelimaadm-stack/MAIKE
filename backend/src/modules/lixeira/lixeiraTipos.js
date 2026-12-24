@@ -24,7 +24,7 @@ export const DIA_MS = 24 * 60 * 60 * 1000;
 export const MODOS = Object.freeze({ COPIA: 'COPIA', REFAZER: 'REFAZER', SEM_VOLTA: 'SEM_VOLTA' });
 
 /** @typedef {Awaited<ReturnType<typeof import('../../shared/auth/autorizacaoTela.js').carregarAutorizacao>>} Autorizacao */
-/** @typedef {{ tabela: string, por?: string, de?: string }} TabelaDoTipo */
+/** @typedef {{ tabela: string, por?: string, de?: string, recente?: boolean }} TabelaDoTipo `recente`: o banco pode ainda não ter a tabela */
 /**
  * @typedef {{ modo: string, rotulo: string, pode: (aut: Autorizacao) => boolean, tabelas?: readonly TabelaDoTipo[], nome?: readonly string[],
  *   campos?: Record<string, unknown>, recibo?: string, trilha?: string, voltaIgual?: boolean, porque?: string }} TipoDaLixeira
@@ -61,7 +61,7 @@ const REPOSICAO = 'ProdutoReposicaoLocal';
 /** entidade da trilha → tipo */
 export const TIPOS_DA_LIXEIRA = /** @type {Readonly<Record<string, TipoDaLixeira>>} */ (Object.freeze({
   // ── cadastros ────────────────────────────────────────────────────────────
-  Empresa: copia('Fazenda', tela(T.EMPRESA), [{ tabela: 'Empresa' }, { tabela: 'RebanhoLedgerAtivacao', por: 'empresa_id' }], ['nome']),
+  Empresa: copia('Fazenda', tela(T.EMPRESA), [{ tabela: 'Empresa' }, { tabela: 'RebanhoLedgerAtivacao', por: 'empresa_id' }, { tabela: 'VisaoStudio', por: 'empresa_id', recente: true }], ['nome']),
   Produto: copia('Produto', tela(T.PRODUTOS), [{ tabela: 'Produto' }, { tabela: 'ProdutoUnidadeConversao', por: 'produto_id' }, { tabela: REPOSICAO, por: 'produto_id' }], ['nome_produto']),
   ProdutoReposicaoLocal: copia('Ponto de reposição', tela(T.ESTOQUE, 'ajuste'), [{ tabela: REPOSICAO }], []),
   Categoria: copia('Categoria de produto', tela(T.CATEGORIAS), [{ tabela: 'Categoria' }], ['nome']),

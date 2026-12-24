@@ -32,6 +32,8 @@
  * @typedef {Escopo & { nenhum: boolean, mexido_desde: string|null, pendentes: string[], criado_por: string|null, maximo: number }} Recorte  o que o aparelho guarda: o mexido desde a data, mais o pendente de qualquer data, até `maximo`
  * @typedef {{ id: string, rotulo: string, ativo?: boolean, dados: Record<string, any>, listas?: Record<string, string[]> }} ItemDeCadastro
  * @typedef {{ chave: string, registro_id: string, integracao_id: string, tipo: string, modo: 'simulado'|'proposta', estado: 'simulado'|'proposto'|'lancado'|'recusado'|'vencido'|'desfeito'|'desligado', rascunho?: boolean, pedido: any, criado_em: string }} LinhaDoEfeito  `rascunho`: lançado, e ainda falta alguém confirmar no destino
+ * @typedef {{ id: string, empresa_id: string, registro_id: string, autor_id: string, texto: string, marcados: string[], criado_em: string, apagado_em: string|null }} LinhaDoComentario
+ * @typedef {{ id: string, definicao_id: string, empresa_id: string, ambiente: string, dono_id: string, de_todos: boolean, nome: string, dados: any, versao: number }} LinhaDaVisao
  *
  * @typedef {{
  *   lerDefinicao: (id: string) => Promise<LinhaDaDefinicao|null>, listarDefinicoes: () => Promise<ResumoDaDefinicao[]>,
@@ -41,7 +43,7 @@
  *   lerVersoes: (quais: Array<{ definicao_id: string, numero: number }>) => Promise<LinhaDaVersao[]>, ultimaVersao: (definicaoId: string) => Promise<LinhaDaVersao|null>,
  *   listarVersoes: (definicaoId: string) => Promise<ResumoDaVersao[]>, criarVersao: (v: LinhaDaVersao) => Promise<void>,
  *   pessoasQueExistem: (ids: string[]) => Promise<string[]>,
- *   lerRegistro: (id: string) => Promise<LinhaDoRegistro|null>, criarRegistro: (r: LinhaDoRegistro) => Promise<void>,
+ *   lerRegistro: (id: string) => Promise<LinhaDoRegistro|null>, lerRegistros: (ids: string[]) => Promise<LinhaDoRegistro[]>, criarRegistro: (r: LinhaDoRegistro) => Promise<void>,
  *   alterarRegistro: (id: string, versaoEsperada: number, dados: Partial<LinhaDoRegistro>) => Promise<boolean>,
  *   listarRegistros: (f: Escopo & { sem_busca_em?: number[], consulta: import('../consulta.js').Consulta, limite: number, cursor: string|null }) => Promise<{ registros: LinhaDoRegistro[], proximo: string|null }>,
  *   somarRegistros: (f: Escopo & { sem_busca_em?: number[], consulta: import('../consulta.js').Consulta }) => Promise<{ quantidade: number, totais: Record<string, string> }>,
@@ -58,10 +60,17 @@
  *   umaVezSo: (tipo: string, operationId: string, conteudo: any, fazer: () => Promise<any>) => Promise<{ repetido: boolean, resposta: any }>,
  *   anotar: (evento: { acao: string, entidade: string, id: string, antes?: any, depois?: any }) => Promise<void>,
  *   trilhaDoRegistro: (id: string, o: { entidade: string, cursor: string|null, limite: number }) => Promise<{ linhas: Array<{ id: string, acao: string, quem: string|null, em: string, antes: any, depois: any }>, proximo: string|null }>,
+ *   acessosDaConta: () => Promise<Acesso[]>, nomesDasPessoas: (ids: string[]) => Promise<Record<string, string>>,
+ *   temComentarios: () => Promise<boolean>, comentariosDoRegistro: (registroId: string, o: { cursor: string|null, limite: number }) => Promise<{ linhas: LinhaDoComentario[], proximo: string|null }>,
+ *   lerComentario: (id: string) => Promise<LinhaDoComentario|null>, criarComentario: (c: LinhaDoComentario) => Promise<void>, apagarComentario: (id: string, em: string) => Promise<void>,
+ *   avisarMarcados?: (o: { comentario_id: string, pessoas: string[], titulo: string, texto: string, registro: LinhaDoRegistro }) => Promise<void>,
+ *   temVisoes: () => Promise<boolean>, visoesDoModulo: (f: Escopo & { pessoa: string }) => Promise<LinhaDaVisao[]>,
+ *   lerVisao: (id: string) => Promise<LinhaDaVisao|null>, criarVisao: (v: LinhaDaVisao) => Promise<void>,
+ *   alterarVisao: (id: string, versaoEsperada: number, dados: Partial<LinhaDaVisao>) => Promise<boolean>, apagarVisao: (id: string) => Promise<void>,
  *   contexto?: () => Promise<Record<string, any>>,
  *   proporEfeito?: (e: { chave: string, tipo: string, pedido: any, unidades: Record<string, string>, campos: string[], registro: LinhaDoRegistro, modulo: { id: string, nome: string, documento: any }, hoje: string }) => Promise<void>,
  *   desfazerProposta?: (e: LinhaDoEfeito) => Promise<{ impede: string|null }>,
- * }} Armazem  sempre preso a UM cliente e dentro de UMA transação. `lerCadastro` respeita a permissão da tela de origem; com `so_nome`, basta existir, e só volta o nome. `contexto`: o que a conferência de outros tipos precisa saber desta pessoa
+ * }} Armazem  sempre preso a UM cliente e dentro de UMA transação. `lerCadastro` respeita a permissão da tela de origem; com `so_nome`, basta existir, e só volta o nome. `acessosDaConta`: o acesso de cada pessoa que ainda usa a conta. `temComentarios` e `temVisoes`: a tabela já existe neste banco? Sem ela, nada mais é chamado. `visoesDoModulo`: as da pessoa e as de todos. `contexto`: o que a conferência de outros tipos precisa saber desta pessoa
  *
  * @typedef {{
  *   catalogo: import('../catalogo.js').CatalogoDoHospedeiro,

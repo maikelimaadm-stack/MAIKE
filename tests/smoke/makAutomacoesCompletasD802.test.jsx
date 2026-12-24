@@ -92,6 +92,10 @@ describe('juntar e somar', () => {
     const comLeitura = { ...existe, fontes: { ...existe.fontes, 'patrimonio.abastecimentos': { ...fonte, campos: fonte.campos.map((c) => (c.id === 'quantidade' ? { ...c, leitura: true } : c)) } } };
     expect(comecarAJuntar(olhando('patrimonio.abastecimentos'), comLeitura)[0].contas.map((c) => c.campo)).not.toContain('quantidade');
   });
+  it('ao juntar, começa por quem interessa: o produto, o parceiro, a máquina (D-PROD-863)', () => {
+    const quem = { 'estoque.movimentos': 'produto', 'financeiro.titulos': 'parceiro', 'financeiro.itens': 'item', 'atividades.maquinas': 'bem', 'patrimonio.diario': 'bem', 'patrimonio.abastecimentos': 'bem', 'estoque.camadas': 'produto' };
+    for (const [fonte, campo] of Object.entries(quem)) expect([fonte, comecarAJuntar(olhando(fonte), existe)[0].campos[0]]).toEqual([fonte, campo]);
+  });
   it('a revisão que fica pronta leva o plano e a leitura, e trocar o tipo tira o plano (D-PROD-846)', () => {
     const pronta = PRONTAS.find((x) => x.id === 'revisao-vencida').alteracoes().at(-1).proposta;
     const nova = propostaNova(olhando('patrimonio.preventivas'), existe);

@@ -19,14 +19,14 @@ const ehObjeto = (/** @type {any} */ v) => Boolean(v) && typeof v === 'object' &
 
 /** @typedef {{ coluna: string, quando: 'a_partir'|'abaixo', valor: string, cor: 'verde'|'amarelo'|'vermelho' }} Destaque */
 
-/** @param {any} doc @param {readonly import('./colunas.js').ColunaPronta[]} colunas @param {{ barra: (codigo: string, caminho: string, mensagem: string) => void, falta: (codigo: string, caminho: string, mensagem: string) => void }} anotar */
-export const conferirDestaques = (doc, colunas, { barra, falta }) => {
+/** @param {any} doc @param {readonly import('./colunas.js').ColunaPronta[]} colunas @param {{ barra: (codigo: string, caminho: string, mensagem: string) => void, falta: (codigo: string, caminho: string, mensagem: string) => void, daTela?: boolean }} anotar */
+export const conferirDestaques = (doc, colunas, { barra, falta, daTela = false }) => {
   const { destaques } = doc;
   if (!Array.isArray(destaques) || destaques.length > LIMITE_DE_DESTAQUES) { barra('formato', 'destaques', `destaques: uma lista de até ${LIMITE_DE_DESTAQUES}`); return; }
   const vistos = new Set();
   destaques.forEach((d, i) => {
     const onde = `destaques[${i}]`;
-    if (!ehObjeto(d) || typeof d.coluna !== 'string' || !QUANDO_DESTACA.includes(d.quando) || !CORES_DO_DESTAQUE.includes(d.cor) || typeof d.valor !== 'string' || !NUMERO.test(d.valor) || Object.keys(d).length !== CHAVES.length) {
+    if (!ehObjeto(d) || typeof d.coluna !== 'string' || !QUANDO_DESTACA.includes(d.quando) || !CORES_DO_DESTAQUE.includes(d.cor) || typeof d.valor !== 'string' || !NUMERO.test(d.valor) || (!daTela && Object.keys(d).length !== CHAVES.length)) {
       barra('formato', onde, `o destaque é { coluna, quando: ${QUANDO_DESTACA.join(' ou ')}, valor, cor: ${CORES_DO_DESTAQUE.join(', ')} }, com o número em texto`);
       return;
     }

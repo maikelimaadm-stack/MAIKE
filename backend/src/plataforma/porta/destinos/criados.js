@@ -12,6 +12,7 @@ import { SITUACOES_DA_ACAO } from '../../../../../compartilhado/makStudio/tela.j
 import { modulosDe } from '../leiturasStudio.js';
 import { CRIAR_REGISTRO, MUDAR_REGISTRO, TETO_DE_REGISTROS, colunasDe, jaTem, linhaDoStudio, listasDe, mudancaDoStudio, valorParaComparar, valoresLidos } from './camposDoStudio.js';
 import { MUDOU_DEPOIS, osQueExistem, porChave } from './comum.js';
+import { desfazerRegistro } from './desfazer.js';
 
 /** @typedef {import('../../importador/contratoDestino.js').Destino} Destino */
 const DO_MODULO = 'm_';
@@ -111,6 +112,7 @@ const destinoDoModulo = (m, { acesso, pessoa, empresaId, modulos }) => {
     gravados: (/** @type {any} */ db, /** @type {any} */ onde, /** @type {string[]} */ recibos) => osQueExistem(db.registroStudio, onde, recibos),
     chaves,
     ...(temNome && acesso.acoesDoModulo(m.id).includes('editar') ? { mudar: mudarRegistro(m, comparaveis, { grupos, usuario: acesso.usuario }) } : {}),
+    ...(acesso.acoesDoModulo(m.id).includes('excluir') ? { desfazer: desfazerRegistro(m, CRIAR_REGISTRO.rota) } : {}),
     montar: (/** @type {Record<string, any>} */ v, /** @type {any} */ contexto) => {
       const { valores, erros, avisos } = linhaDoStudio(doc, v, { grupos, hoje: contexto.hoje, agora: contexto.agora, fuso: contexto.fuso, usuario: acesso.usuario });
       return { corpo: { modulo_id: m.id, versao_definicao: m.versao, valores }, erros, avisos };
@@ -147,6 +149,7 @@ const comCamposCriados = (d, x, { pessoa, empresaId, modulos }) => {
     },
     ...(d.mudar ? { mudar: {
       ...d.mudar,
+      pedido: (/** @type {any} */ db, /** @type {any} */ onde, /** @type {any} */ l) => d.mudar.pedido(db, onde, { ...l, temExtras: (/** @type {any} */ guardados) => jaTem(doc, l.corpo.extras, guardados) }),
       montar: (/** @type {Record<string, any>} */ v, /** @type {any} */ contexto) => {
         const [criados, doSistema] = repartir(v);
         const r = d.mudar.montar(doSistema, contexto);

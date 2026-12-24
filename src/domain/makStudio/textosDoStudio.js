@@ -1,6 +1,7 @@
 /** MAK Studio — como a definição se lê na tela: tipos, situação, condições, uso sem internet e o cartão da conversa. */
 import { formatarMoeda, formatarNumero } from '@/lib/dinheiroDecimal';
-import { dataHoraNaTela, diaNaTela } from '@/lib/regional/formato';
+import { diaNaTela } from '@/lib/regional/formato';
+import { horaDaFazenda } from './horaDaFazenda';
 import { t } from '@/lib/i18n';
 import { cartaoDaTela } from '@/domain/assistente/conversaDaTela';
 import { CATALOGO_DO_MAIKE } from '../../../compartilhado/makStudio/hospedeiro/maike.js';
@@ -67,7 +68,7 @@ export const valorNaTela = (c, v) => {
     return `${formatarNumero(String(v))}${c?.unidade ? ` ${c.unidade}` : ''}`;
   }
   if (tipo?.base === 'data') return diaNaTela(String(v));
-  if (tipo?.base === 'data_hora') { const d = new Date(v); return Number.isNaN(d.getTime()) ? String(v) : dataHoraNaTela(d, { dateStyle: 'short', timeStyle: 'short' }); }
+  if (tipo?.base === 'data_hora') { const d = new Date(v); return Number.isNaN(d.getTime()) ? String(v) : horaDaFazenda(d); }
   if (tipo?.base === 'periodo') return [v.de, v.ate].filter(Boolean).map((x) => diaNaTela(String(x))).join(' – ');
   // A assinatura e a foto se veem no registro; na lista, só se há.
   if (tipo?.base === 'arquivos') return tipo.id === 'assinatura' ? (v.length ? t('studio.assinado', 'Assinado') : '') : v.length ? String(v.length) : '';

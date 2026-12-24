@@ -180,9 +180,9 @@ const pedidoDoDocumento = () => t("settings.mandeiEsteDocumento", "Mandei este d
 const navegarPadrao = (url) => window.location.assign(url);
 
 /**
- * @param {{ empresaId: string|null, tela?: string|null, comNavInferior?: boolean, navegar?: (url: string) => void }} props
+ * @param {{ empresaId: string|null, tela?: string|null, comNavInferior?: boolean, navegar?: (url: string) => void, noStudio?: boolean }} props `noStudio`: quem abre o MAK Studio abre também o relatório de um aviso
  */
-export default function AssistenteFlutuante({ empresaId, tela = null, comNavInferior = false, navegar = navegarPadrao }) {
+export default function AssistenteFlutuante({ empresaId, tela = null, comNavInferior = false, navegar = navegarPadrao, noStudio: podeStudio = false }) {
   const [aberto, setAberto] = useState(false);
   // Fora do app (testes) pode não haver cliente de consultas.
   const consultas = useContext(QueryClientContext);
@@ -737,6 +737,11 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
                       <p className="font-medium">{a.titulo}</p>
                       <p className="whitespace-pre-wrap text-xs text-[color:var(--ds-texto-2)]">{String(a.texto ?? '').slice(0, 240)}</p>
                       <p className="text-[11px] text-[color:var(--ds-texto-3,var(--ds-texto-2))]">{quandoDoAviso(a.createdAt)}</p>
+                      {podeStudio && noStudioValido(a.no_studio) ? (
+                        <button type="button" data-testid="assistente-aviso-abrir" aria-label={`${t("reports.abrirRelatorio", "Abrir o relatório")}: ${a.titulo}`} onClick={() => abrirNoStudio(/** @type {any} */ (noStudioValido(a.no_studio)))} className="text-xs font-semibold text-[color:var(--ds-acento-texto)]">
+                          {t("reports.abrirRelatorio", "Abrir o relatório")}
+                        </button>
+                      ) : null}
                     </li>
                   ))}
                 </ul>

@@ -123,5 +123,7 @@ export const unidadeCanonica = (g) => {
   return baixo ? `${cima || '1'}/${baixo}` : cima;
 };
 
+/** Unidades gravadas em código, como a da mão de obra. A tela traduz a diária. */
+const POR_EXTENSO = Object.freeze(/** @type {Record<string, string>} */ ({ HORA: 'h', DIARIA: 'diária(s)' }));
 /** A unidade como se escreve para ler: `m3` → `m³`. Só para mostrar; a conta usa a outra. @param {string} u */
-export const unidadeEscrita = (u) => u.replace(/\bm([23])\b/g, (_, n) => (n === '2' ? 'm²' : 'm³'));
+export const unidadeEscrita = (u) => (Object.hasOwn(POR_EXTENSO, u) ? POR_EXTENSO[u] : u).replace(/\bm([23])\b/g, (_, n) => (n === '2' ? 'm²' : 'm³'));

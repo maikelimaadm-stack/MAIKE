@@ -80,15 +80,19 @@ const META = Object.freeze({
   'no maximo': 'ate', maximo: 'ate', maxima: 'ate', limite: 'ate', teto: 'ate', menor: 'ate', menor_igual: 'ate', '<=': 'ate', '<': 'ate', 'nao passar': 'ate', 'nao passar de': 'ate',
   'a partir': 'a_partir', 'a partir de': 'a_partir', 'no minimo': 'a_partir', minimo: 'a_partir', minima: 'a_partir', 'pelo menos': 'a_partir', maior: 'a_partir', maior_igual: 'a_partir', '>=': 'a_partir', '>': 'a_partir', chegar: 'a_partir', 'chegar em': 'a_partir',
 });
-/** O indicador dito só pela coluna, e a meta como se fala: "R$ 5.000,00", "no máximo". Sem dizer se é teto ou alvo, volta. @param {any} v */
+/** A meta como se fala: "R$ 5.000,00", "no máximo". Sem dizer se é teto ou alvo, volta. @param {any} dita */
+const acertarMeta = (dita) => {
+  const m = ehObjeto(dita) ? dita : { valor: dita };
+  return { ...m, ...(m.valor === undefined ? {} : { valor: limiteDito(m.valor) }), ...(typeof m.quando === 'string' ? { quando: peloMapa(META, semAcento(m.quando)) } : {}) };
+};
+/** O indicador dito só pela coluna, e a meta dele. @param {any} v */
 const acertarIndicador = (v) => {
   const o = typeof v === 'string' ? { coluna: v } : v;
   if (!ehObjeto(o)) return o;
   const dita = /** @type {any} */ (metaEscrita(o));
   const resto = Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'meta'));
   if (dita === null) return resto;
-  const m = ehObjeto(dita) ? dita : { valor: dita };
-  return { ...resto, meta: { ...m, ...(m.valor === undefined ? {} : { valor: limiteDito(m.valor) }), ...(typeof m.quando === 'string' ? { quando: peloMapa(META, semAcento(m.quando)) } : {}) } };
+  return { ...resto, meta: acertarMeta(dita) };
 };
 const DESTACA = Object.freeze({ ...Object.fromEntries(Object.entries(META).filter(([, v]) => v === 'a_partir')), acima: 'a_partir', 'acima de': 'a_partir', 'maior que': 'a_partir', 'mais de': 'a_partir', 'abaixo de': 'abaixo', menor: 'abaixo', 'menor que': 'abaixo', 'menos de': 'abaixo', '<': 'abaixo' });
 /** O destaque como se fala: "acima de R$ 5.000,00", "Vermelho". @param {any} d */
@@ -122,6 +126,7 @@ export const normalizarRelatorio = (alteracoes) => {
       a = { ...resto, por: emLista(por === undefined && coluna !== undefined ? { coluna, sentido } : por)?.map((/** @type {any} */ x) => { const o = typeof x === 'string' ? comSentido(x) : x; return ehObjeto(o) ? { ...o, coluna: daColuna(o.coluna), sentido: peloMapa(SENTIDO, o.sentido ?? sentido) ?? 'cresce' } : o; }) };
       if (a.por === undefined) delete a.por;
     }
+    if (a.op === 'escolher_indicadores' && ehObjeto(a.metas)) a.metas = Object.fromEntries(Object.entries(a.metas).map(([id, m]) => [id, m === null ? null : acertarMeta(m)]));
     if (a.op === 'definir_indicador' && a.indicador !== undefined) a.indicador = acertarIndicador(a.indicador);
     if (a.op === 'definir_grafico' && typeof a.grafico === 'string') a.grafico = { tipo: a.grafico, ...(colunas.length === 1 ? { colunas: [colunas[0].id] } : {}) };
     if (a.op === 'destacar' && a.destaques !== undefined && a.destaques !== null) a.destaques = emLista(a.destaques)?.map((/** @type {any} */ d) => { const o = acertarDestaque(d); return ehObjeto(o) ? { ...o, coluna: daColuna(o.coluna) } : o; });

@@ -705,6 +705,19 @@ describe('AssistenteFlutuante — avisos das automações (D-PROD-599)', () => {
     expect(screen.getByTestId('assistente-avisos').textContent).toContain('Últimos avisos');
   });
 
+  it('o aviso que abre um relatório tem o botão, só para quem abre o MAK Studio (D-PROD-851)', async () => {
+    listarAvisos.mockResolvedValue({ items: [{ ...AVISOS[0], no_studio: { tipo: 'relatorio', id: 'rel_1' } }, AVISOS[1]] });
+    const navegar = vi.fn();
+    const { rerender } = render(<AssistenteFlutuante empresaId="emp-1" tela="MapaGeral" navegar={navegar} />);
+    await waitFor(() => expect(screen.getByTestId('assistente-avisos-contagem').textContent).toBe('2'));
+    fireEvent.click(screen.getByTestId('assistente-botao'));
+    await act(async () => {});
+    expect(screen.queryByTestId('assistente-aviso-abrir')).toBeNull();
+    rerender(<AssistenteFlutuante empresaId="emp-1" tela="MapaGeral" navegar={navegar} noStudio />);
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir o relatório: Reposição' }));
+    expect(navegar).toHaveBeenCalledWith(expect.stringMatching(/makstudio\?parte=relatorios&relatorio=d:rel_1$/i));
+  });
+
   it('mostra todos os avisos novos que vieram (com rolagem), não só os primeiros', async () => {
     const muitos = Array.from({ length: 8 }, (_, n) => ({ id: `m${n}`, modulo: 'estoque', titulo: `Aviso ${n}`, texto: 'x', createdAt: `2027-06-15T1${n}:00:00.000Z` }));
     listarAvisos.mockResolvedValue({ items: muitos });

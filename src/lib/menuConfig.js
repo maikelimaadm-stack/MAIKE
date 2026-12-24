@@ -170,11 +170,30 @@ const MODULO_PERMISSAO_MAK_IA = Object.freeze({
   }],
 });
 
+/**
+ * E-03: as tarefas vivem dentro do Mapa Geral e não têm item de menu; a permissão entra só na tela de Permissões, com as
+ * ações que o servidor confere (`tarefaPermissoes.js`). Sem concessão automática. Mesmo id do servidor (`TELAS.GESTAO_TAREFAS`).
+ */
+const MODULO_PERMISSAO_TAREFAS = Object.freeze({
+  id: 'gestao-tarefas',
+  get title() { return t("navigation.tarefas", "Tarefas"); },
+  icon: 'ListChecks',
+  pages: [{
+    id: 'gt-lancamentos',
+    get title() { return t("navigation.gestaoDeTarefas", "Gestão de tarefas"); },
+    icon: 'ListChecks',
+    moduleId: 'gestao-tarefas',
+    get moduleTitle() { return t("navigation.tarefas", "Tarefas"); },
+    acoes: ['novo', 'editar', 'excluir'],
+  }],
+});
+
 /** Módulos da tela de Permissões: os do menu e as permissões sem tela (D-PROD-595). */
 export const getPermissionModules = (menuItems = DEFAULT_MENU) => [
   // O MAK Studio não se libera por aqui: é do administrador, e só quando o servidor o liga (D-PROD-743). A lixeira segue a
   // permissão de excluir de cada tela: não há o que marcar para ela (D-PROD-735).
   ...getMenuModules(menuItems).map((modulo) => ({ ...modulo, pages: modulo.pages.filter((/** @type {{ id: string }} */ tela) => ![PAGINA_DO_STUDIO, TELA_DA_LIXEIRA].includes(tela.id)) })),
+  MODULO_PERMISSAO_TAREFAS,
   MODULO_PERMISSAO_MAK_IA,
 ];
 

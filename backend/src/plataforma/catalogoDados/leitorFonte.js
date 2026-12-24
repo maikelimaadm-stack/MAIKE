@@ -73,11 +73,11 @@ const cortesDoBanco = (condicao, campos, hoje) => {
  * @param {Fonte} fonte
  * @param {{
  *   tx: any, clienteId: string, empresaId: string, campos: Iterable<string>, periodo?: { de: string|null, ate: string, campo?: string }|null,
- *   recorte?: Record<string, string>, condicao?: any, hoje?: string, limite?: number, registros?: string[]|null, com_id?: boolean,
- * }} pedido  `periodo.de` nulo = desde o começo; `periodo.campo`: outra data da fonte; `registros`: só estes; `com_id`: a linha leva `_id`, o id do registro
+ *   recorte?: Record<string, string>, condicao?: any, hoje?: string, limite?: number, registros?: string[]|null, com_id?: boolean, com_destino?: boolean,
+ * }} pedido  `periodo.de` nulo = desde o começo; `periodo.campo`: outra data da fonte; `registros`: só estes; `com_id`: a linha leva `_id`, o id do registro; `com_destino`: leva `_abre`, o registro que a tela abre por ela
  * @returns {Promise<Array<Record<string, any>>>}
  */
-export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, periodo = null, recorte = {}, condicao = null, hoje, limite = LIMITE_LINHAS, registros = null, com_id = false }) => {
+export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, periodo = null, recorte = {}, condicao = null, hoje, limite = LIMITE_LINHAS, registros = null, com_id = false, com_destino = false }) => {
   if (!clienteId || !empresaId) throw new ErroPlataforma('ESCOPO_AUSENTE', 'leitura sem cliente ou fazenda');
   const todos = new Map(fonte.campos.map((c) => [c.id, c]));
   const exigir = (id) => {
@@ -139,7 +139,7 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
     const brutas = await fonte.ler({ tx, clienteId, empresaId, periodo: /** @type {any} */ (periodo), recorte, hoje: /** @type {string} */ (hoje), limite: limite + 1, ...(registros ? { registros } : {}) });
     const proprios = lidos.filter((c) => !c.conta && !c.liga);
     for (let i = 0; i < brutas.length; i += PAGINA) {
-      const lote = brutas.slice(i, i + PAGINA).map((r) => Object.fromEntries([...(com_id ? [['_id', r._id], ...(r._registro ? [['_registro', r._registro]] : [])] : []), ...proprios.map((c) => [c.id, c.ler ? c.ler(r[/** @type {string} */ (c.caminho)]) : valorDoBanco(c, r[c.id])])]));
+      const lote = brutas.slice(i, i + PAGINA).map((r) => Object.fromEntries([...(com_id ? [['_id', r._id], ...(r._registro ? [['_registro', r._registro]] : [])] : []), ...(com_destino && (r._registro ?? r._id) ? [['_abre', { ...(fonte.registro ? { tipo: fonte.registro } : {}), id: r._registro ?? r._id, ...(r._numero ? { numero: r._numero } : {}) }]] : []), ...proprios.map((c) => [c.id, c.ler ? c.ler(r[/** @type {string} */ (c.caminho)]) : valorDoBanco(c, r[c.id])])]));
       if (ligacoes.length) await trazerLigados(lote);
       lote.forEach(receber);
     }
@@ -153,9 +153,16 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
     for (const p of partes.slice(0, -1)) nivel = (nivel[p] ??= { select: {} }).select;
     nivel[partes[partes.length - 1]] = true;
   };
-  const deColuna = lidos.filter((c) => c.caminho).map((c) => ({ campo: c, partes: /** @type {string} */ (c.caminho).split('.') }));
-  deColuna.forEach(({ campo }) => { pedirColuna(campo.caminho); if (campo.senao) pedirColuna(campo.senao); });
+  // A busca com segunda opção traz a coluna da própria linha, que só fica se a busca não achar nada.
+  const deColuna = lidos.flatMap((c) => { const de = c.caminho ?? (c.busca ? c.senao : null); return de ? [{ campo: c, partes: de.split('.') }] : []; });
+  deColuna.forEach(({ campo, partes }) => { pedirColuna(partes.join('.')); if (campo.senao) pedirColuna(campo.senao); });
+  const doRegistro = fonte.abre?.id ?? 'id';
+  const porOnde = Object.fromEntries(['numero', 'titulo'].flatMap((k) => { const c = fonte.abre?.[/** @type {'numero'|'titulo'} */ (k)]; return c ? [[k, c]] : []; }));
+  /** A tela dele só mostra os ativos: o inativo não se abre. */
+  const soSe = fonte.abre?.so_se;
+  if (com_destino) for (const c of [doRegistro, ...Object.values(porOnde), ...(soSe ? [soSe[0]] : [])]) pedirColuna(c);
   const naLinha = (r, partes) => partes.reduce((o, p) => o?.[p], r);
+  const destino = (r) => { const id = naLinha(r, doRegistro.split('.')); return id && (!soSe || naLinha(r, soSe[0].split('.')) === soSe[1]) ? { tipo: fonte.abre?.tipo ?? fonte.modelo, id, ...Object.fromEntries(Object.entries(porOnde).map(([k, c]) => [k, naLinha(r, c.split('.')) ?? null])) } : null; };
   const deBusca = lidos.filter((c) => c.busca).map((c) => ({ campo: c, ...(/** @type {NonNullable<CampoDaFonte['busca']>} */ (c.busca)), achados: new Map() }));
 
   const colunaDoPeriodo = dataDoPeriodo ? /** @type {string} */ (exigir(dataDoPeriodo).caminho) : '';
@@ -172,14 +179,14 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
 
   for (let depois = null; ;) {
     const pagina = await tabela(fonte.modelo).findMany({ where, select, orderBy: { id: 'asc' }, take: PAGINA, ...(depois ? { cursor: { id: depois }, skip: 1 } : {}) });
-    const prontas = pagina.map((r) => Object.fromEntries([...(com_id ? [['_id', r.id]] : []), ...deColuna.map(({ campo, partes }) => [campo.id, campo.ler ? campo.ler(naLinha(r, partes)) : valorDoBanco(campo, naLinha(r, partes) ?? (campo.senao ? naLinha(r, campo.senao.split('.')) : null))])]));
+    const prontas = pagina.map((r) => Object.fromEntries([...(com_id ? [['_id', r.id]] : []), ...(com_destino ? [['_abre', destino(r)]] : []), ...deColuna.map(({ campo, partes }) => [campo.id, campo.ler ? campo.ler(naLinha(r, partes)) : valorDoBanco(campo, naLinha(r, partes) ?? (campo.senao ? naLinha(r, campo.senao.split('.')) : null))])]));
     for (const b of deBusca) {
       const faltam = [...new Set(prontas.map((l) => l[b.por]).filter((id) => id && !b.achados.has(id)))];
       if (faltam.length) {
         const achados = await tabela(b.modelo).findMany({ where: { cliente_id: clienteId, id: { in: faltam } }, select: { id: true, [b.caminho]: true } });
         achados.forEach((a) => b.achados.set(a.id, valorDoBanco(b.campo, a[b.caminho])));
       }
-      for (const l of prontas) l[b.campo.id] = b.achados.get(l[b.por]) ?? null;
+      for (const l of prontas) l[b.campo.id] = b.achados.get(l[b.por]) ?? l[b.campo.id] ?? null;
     }
     if (ligacoes.length) await trazerLigados(prontas);
     prontas.forEach(receber);

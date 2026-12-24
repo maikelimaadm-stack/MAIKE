@@ -3,6 +3,7 @@
  * Sempre preso a um cliente: toda leitura e toda gravação levam o `cliente_id` da sessão.
  */
 import { LIMITES, textoEstavel } from '../../../../compartilhado/makStudio/index.js';
+import { criarArmazemDosComentarios } from './armazemDosComentarios.js';
 import { criarArmazemDosRegistros } from './armazemDosRegistros.js';
 
 const RESUMO = Object.freeze({ id: true, tipo: true, nome: true, situacao: true, versao: true, versao_teste: true, versao_real: true, acesso: true });
@@ -14,7 +15,7 @@ const definicao = (d) => d && ({ ...d, acesso: { empresas: d.acesso?.empresas ??
 const versao = ({ createdAt, ...v }) => ({ ...v, criado_em: createdAt.toISOString() });
 
 /**
- * @param {{ tx: any, acesso: { clienteId: string }, umaVezSo: any, anotar: any, proximoNumero: any, lerCadastro: any, listarCadastro: any }} g a gravação aberta pela porta
+ * @param {{ tx: any, acesso: { clienteId: string }, umaVezSo: any, anotar: any, proximoNumero: any, lerCadastro: any, listarCadastro: any, temTabela: any, acessosDaConta: any }} g a gravação aberta pela porta
  * @param {{ sha256: (texto: string) => string, sql: any, juntar: (partes: any[], separador?: string) => any, novoId: () => string }} o
  * @returns {import('../../../../compartilhado/makStudio/servico/porta.js').Armazem}
  */
@@ -23,6 +24,8 @@ export const criarArmazemDoBanco = (g, o) => {
   const cliente_id = g.acesso.clienteId;
   return {
     ...criarArmazemDosRegistros(tx, cliente_id, o),
+    ...criarArmazemDosComentarios(tx, cliente_id, g.temTabela),
+    acessosDaConta: g.acessosDaConta,
     lerDefinicao: async (id) => definicao(await tx.definicao.findUnique({ where: { cliente_id_id: { cliente_id, id } }, select: { ...RESUMO, rascunho: true } })),
     listarDefinicoes: async () => (await tx.definicao.findMany({ where: { cliente_id }, select: RESUMO, orderBy: [{ nome: 'asc' }, { id: 'asc' }] })).map(definicao),
     detalhesDaLista: async () => {

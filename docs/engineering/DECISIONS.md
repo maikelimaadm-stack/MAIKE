@@ -17612,6 +17612,23 @@ Sem migração.
 - **Prova:** `makStudioSaidaNoAr.test.mjs`, `makStudioDestinos.test.mjs`, `makStudioDestinosD813.test.jsx`, `assistenteConstrutorStudio.test.mjs`.
 - **Tamanho do app:** o JavaScript total foi a 2881 KB, somando as decisões 779 a 813, e o limite subiu de 2840 para 2960 de propósito. O que se baixa antes da primeira tela e o CSS continuam nos limites de antes: tudo do Studio só é baixado por quem o abre.
 
+## D-PROD-837 — Na conversa, a pagar não se soma com a receber, e a revisão pronta cumpre o plano
+
+**Data:** 2026-12-24 · **Tipo:** só servidor da conversa, sem migração e sem tela · **Base:** D-PROD-830, 835 e 846
+
+A D-PROD-846 ensinou as telas a não somar lados contrários e a fechar o plano da revisão. A conversa monta os mesmos documentos por outro caminho e ainda errava nos dois.
+
+- **O defeito 1:** "gasto do mês por fornecedor" pela conversa somava contas a pagar com contas a receber, no relatório, no indicador com meta, na automação e na conta feita na hora. O número saía sem aviso.
+- **Decisão:** a soma que junta os dois lados volta ao MAK IA com o que fazer (escolher um lado no filtro, ou agrupar também por ele, sem o total geral), antes de virar cartão ou resposta. Vale nas mesmas cinco listas da tela; um teste compara as duas relações.
+- **Por que recusar, e não separar sozinho como a tela:** quem pergunta "quanto gastei" quer um lado só, e é a IA que sabe qual pela frase. Separar calado poria no cartão um grupo que a pessoa não pediu.
+- **Quem cita o lado no filtro já escolheu,** mesmo com mais de um. Contar não é somar. O relatório que já somava os dois, feito na tela, aceita outra mudança sem precisar ser desfeito.
+- **O defeito 2:** a revisão que a automação criada pela conversa deixava pronta não levava o plano. Confirmada, o plano continuava vencido e a mesma revisão voltava no dia seguinte.
+- **Decisão:** a preventiva pronta leva o plano e a leitura sem a IA precisar pedir, e o cartão mostra os dois. A corretiva não leva plano; a automação que junta registros também não, porque o grupo não é de um plano só.
+- **O que já foi criado não muda sozinho.** Mudar o lançamento pronto pela conversa põe o plano.
+- **R14/R15/R16:** só servidor; vale igual no site, no Android e no iPhone.
+- **Testes:** `assistenteConstrutorPlataforma`, com IA simulada, e `ladosContrariosD837`.
+- **Reversão:** reverter o commit. Nada guardado muda de formato.
+
 ## D-PROD-835 — Relatório e automação do jeito que se fala, e o motivo que ajuda a acertar
 
 **Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-780, D-PROD-832, D-PROD-833
@@ -17826,6 +17843,23 @@ Sem migração.
 - **O que havia:** o Financeiro guarda o valor unitário com 6 casas e refazia o total. Uma nota de 100.000 kg a R$ 77.777,77 virava conta de R$ 77.777,80, e as parcelas da nota eram recusadas.
 - **Decisão:** a linha leva também o total (`valor_total`, opcional) quando ele não sai do unitário. O servidor usa esse total na conta, nos títulos e no custo do estoque, se a diferença couber no arredondamento da 6ª casa. Fora disso recusa (`total_do_item_nao_confere`): a linha diria um preço e cobraria outro.
 - **Sem mudança no banco:** a coluna do total da linha já existia. App antigo não manda o campo e continua como antes. Documento já gravado não muda.
+
+## D-PROD-820 — Contagem do estoque: a sobra de produto com lote diz em qual lote entra
+
+- **Data:** 2026-12-23. **Origem:** revisão do sistema pedida pelo proprietário (item A-02).
+- **O que havia:** o servidor exige o lote na sobra de produto que controla lote (D-PROD-282), e a tela não tinha onde informar. A contagem que dava a mais nesses produtos nunca gravava.
+- **Decisão:** com sobra de produto com lote, a linha ganha o campo **Lote**. A tela consulta o depósito (`GET /estoque/ajustes/saldo` com `lote_fabricante`): lote que já entrou traz o custo e a validade; lote novo pede os dois. Enquanto a consulta não responde, a tela não envia. A falta continua saindo do lote que vence primeiro, e a tela diz isso.
+- **Nome dos campos do detalhe:** no computador, os campos abaixo da linha (lote, validade e custo da sobra) mostram o nome. Ele ficava escondido, como nas colunas que já têm cabeçalho.
+- **Uma regra só:** a consulta e a gravação leem a mesma entrada do lote (`entradaDoLote`). Se outra entrada criar o lote no meio da contagem, o servidor recusa o custo digitado e a mensagem diz para conferir e enviar de novo.
+- **App antigo:** nada muda no que ele envia; as respostas só ganharam campos.
+- **Reversão:** reverter o commit.
+
+## D-PROD-821 — Tarefas liberadas para uma pessoa comum, Setores sem o Excluir que só dava erro, e topo das páginas legais no celular
+
+- **Data:** 2026-12-23. **Origem:** revisão do sistema (itens E-03, G-25 e G-28).
+- **Permissões:** a ficha ganha o módulo **Tarefas**, com ver, novo, editar e excluir. São as ações que o servidor já conferia; nada vem ligado, nem para quem já tem permissão.
+- **Setores:** o botão Excluir sai, porque o servidor nunca deixou excluir setor e o botão só dava erro. Para tirar de uso há Inativo.
+- **Páginas legais:** no celular, o topo respeita a área do relógio e da câmera.
 - **Reversão:** reverter o commit.
 
 ## D-PROD-806 — A planilha também muda o que já existe
@@ -17926,10 +17960,27 @@ Sem migração.
 - **Quantidade × preço é dinheiro:** a tela passa a gravar a conta assim, como a conversa e os modelos já faziam. Antes o total saía sem R$ e não servia ao Financeiro.
 - **Segunda volta de erros (35, todos com teste que falhava antes):** núcleo e servidor (13), montar (13), usar com e sem internet (9). Os graves: nome comprido com emoji no corte nunca gravava; valor de campo restrito e já retirado aparecia no efeito do registro; tipo trocado e campo retirado no mesmo rascunho passava pela publicação; abrir e salvar uma conta trocava a medida dela (R$ por m³ × R$, kg por t); pedido na conversa durante uma gravação sumia; ligação desligada se religava ao mudar os campos dela; registro com mais de 90 dias mudado sem internet perdia os outros campos na tela; foto ainda sendo preparada ficava de fora do Salvar; o nome de um registro guardado no aparelho podia mostrar um campo que virou restrito.
 - **Novas recusas:** campo retirado que mudou de tipo não publica (`retirado_mudado`); passar de etapa não apaga conta que deixa de fechar; caractere nulo e cursor adulterado são 400, e não erro do sistema; aprovar ou recusar um registro com mudança minha parada na fila pede para resolver antes, em vez de jogá-la fora.
-- **Em aberto, sem dano hoje:** o vínculo guarda o nome do dia, também quando o campo que dá esse nome vira restrito depois; módulo desativado ainda aparece para ser escolhido em outro; data com hora usa o relógio do aparelho na lista e o da fazenda no calendário.
+- **O que ficou em aberto aqui** (nome no vínculo depois de o campo virar restrito, módulo desativado oferecido em outro, relógio da data com hora) foi fechado na D-PROD-817.
 - **Alternativa recusada:** deixar o "Campo calculado" dar número ou data conforme a conta. Trocar a conta mudaria o tipo do que já está gravado.
 - **R14/R15/R16:** a mesma janela no site, no Android e no iPhone, com os componentes que já existem.
 - **Prova:** `makStudioDataCalculadaD816.test.jsx`, `makStudioNucleo.test.js`, `makStudioVoltaDoisNucleo.test.js`, `makStudioVoltaDoisMontar.test.jsx`, `makStudioVoltaDoisUso.test.jsx`, `makStudioVoltaDois.test.mjs`.
+
+## D-PROD-817 — MAK Studio: comentários num registro e visões guardadas
+
+**Data:** 2026-12-24 · **Tipo:** funcionalidade (servidor, web, Android e iPhone), com migração · **Base:** D-PROD-744, 786 e 816
+
+- **Contexto:** a conversa sobre um registro ia para fora do sistema, e quem usa um módulo todo dia refazia os mesmos filtros a cada abertura.
+- **Comentários:** quem vê o registro lê e escreve, em qualquer situação dele. É texto puro, até 2.000 letras, e não toca no registro: nem a versão, nem o histórico. Dá para marcar quem também vê o módulo naquela fazenda; quem foi marcado recebe um aviso na central, uma vez, só no uso de verdade. Só o autor apaga o seu, e a linha fica sem o texto. A trilha do sistema diz que houve comentário, nunca o que foi escrito.
+- **Visões guardadas:** a lista como a pessoa a deixou (busca, filtros, ordem, colunas e forma), com um nome. É só dela ou de todos que usam o módulo naquela fazenda; para todos, só grava quem configura módulos. Até 30 por pessoa. O documento é uma lista fechada de chaves, conferida na gravação e na leitura: o campo que saiu ou que a pessoa não vê sai da visão, e só se diz quantos foram.
+- **Banco:** `20270204100000_studio_comentarios` (sha256 `1d5a7401…`) e `20270204110000_studio_visoes` (sha256 `5fe96eac…`): duas tabelas novas, com RLS, sem tocar em tabela que já existe. Aplicadas em produção em 24/12/2026, com o sim escrito de Maike, antes desta tela. Num banco sem elas, a leitura diz que não há, os cartões não aparecem e o resto segue.
+- **Fazenda apagada:** a visão vai e volta com ela na lixeira e não a prende. Excluído o registro, os comentários saem de vista com ele.
+- **O nome no vínculo:** o registro guarda o nome do outro como era no dia. Quando um campo do outro módulo é restrito, o nome passa a ser relido com o título de hoje na lista, no registro, nos itens, na cópia do aparelho, no histórico, no conflito e no relatório. Sem campo restrito no outro módulo, nada é relido.
+- **Dia e hora no relógio da fazenda:** a lista, o campo de digitar, a impressão, o histórico e os comentários usam o fuso da fazenda aberta, como o calendário e o relatório já faziam. O instante gravado não muda.
+- **Módulo desativado** não é oferecido para ligar, nem no campo nem no item de uma lista: só o publicado.
+- **Precisa de internet:** comentar e guardar visão. Sem ela, a tela diz isso; o que já foi lido continua à vista.
+- **R14/R15/R16:** as mesmas telas no site, no Android e no iPhone, com os componentes que já existem.
+- **Reversão:** reverter o commit; as tabelas ficam, sem uso e sem estorvo. Apagá-las perde comentários e visões, e só com o sim dele.
+- **Prova:** `makStudioComentariosEVisoes.test.mjs`, `makStudioRegistrosLigados.test.mjs`, `makStudioComentariosD817.test.jsx`, `makStudioVisoesD817.test.jsx`, `makStudioHoraDaFazendaD817.test.jsx`.
 
 ## D-PROD-819 — A prova final do MAK Studio, do começo ao fim, e o que ela achou
 
@@ -18102,3 +18153,214 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 - **Sem migração:** usa `registro_tipo` e `registro_id`, que o aviso já tem.
 - **Na conversa,** o MAK IA escolhe o relatório pelo nome, entre os publicados, e o cartão diz qual é; se ainda é rascunho, ele diz que falta publicar.
 - **Reversão:** reverter o commit; antes, tirar o relatório das automações que o usam.
+
+## D-PROD-851 — Quinta revisão do Studio: nada se perde calado
+
+**Contexto:** uma revisão independente das quatro abas achou 11 lugares em que o trabalho, um lançamento pronto ou um número se perdia ou se misturava sem ninguém saber.
+
+**Decisão:**
+
+- **Sair pelo menu com algo por guardar pergunta** ("Descartar edição?"), nas telas do Studio como nos cadastros. O ‹ continua sendo perguntado pela própria tela, para não perguntar duas vezes. Vale também para o que o MAK IA abre e para sair da conta.
+- **Lançamentos prontos:** o que vence antes vem primeiro, em páginas, e a faixa diz "Mais de 50". A automação corrigida troca, na rodada seguinte, o que a versão anterior deixou pronto; até lá, cada um diz que é de antes da mudança. Os que nasceram de um acontecimento ficam, porque o acontecimento não se repete.
+- **O que ficou no meio da confirmação se recusa** se o recibo mostra que nada foi gravado; se mostra que foi, só o Confirmar termina.
+- **A rodada em que a automação falhou não se perde** ao religar, por até 31 dias. Uma rodada só, e só se a versão de agora também rodaria naquele dia. O que ela deve é o da versão que falhou, e não o da versão nova.
+- **Relatório com os dados de agora:** relê ao voltar para a tela depois de um minuto, e tem "Atualizar". Cada página traz a marca das contas; se mudou de uma para a outra, lê tudo de novo, na tela e na folha impressa. Sem saber o que vale para todos, não faz conta com o rascunho: diz e deixa tentar.
+- **"Trocar o que já existe" não passa por cima** de mudança guardada que ninguém publicou.
+- **O sino do chat abre o relatório do aviso** para quem abre o MAK Studio, que hoje é o administrador.
+- **O histórico de importações diz quando há outras mais antigas.**
+- **Fica como está:** imprimir não pede a permissão de exportar, porque mostra o que já está na tela.
+- **Reversão:** reverter o commit; nada muda no banco.
+
+## D-PROD-852 — Tocar na linha do relatório mostra os registros que a formam
+
+**Contexto:** o relatório agrupado dizia "R$ 7.564,00 no trator" e parava aí. Para saber de onde vinha, era preciso montar outro relatório.
+
+**Decisão:**
+
+- **A linha se abre**, e o subtotal também: pelo nome, com dois cliques no computador ou com um toque no celular. O total de tudo não, porque ali é o relatório inteiro.
+- **São as mesmas linhas da conta**, separadas pela mesma chave que as juntou, no mesmo período e com o mesmo "Só de um". Por isso o total da janela é o número da linha.
+- **O que aparece:** a data, o que o relatório soma e os textos que dizem qual registro é, em até 9 colunas. O que a linha já diz não se repete. A coluna que nenhum desses registros preencheu não aparece.
+- **A permissão é a do relatório.** Quem não vê uma coluna não a vê na janela, e baixar pede a mesma permissão de exportar.
+- **No cruzado,** a linha se abre inteira, com todos os meses.
+- **A unidade ao lado do número também separa a linha,** mesmo sem coluna: "130 KG" abre só os quilos.
+- **Agrupar por número com casas** junta pelo que a linha mostra: 2,501 e 2,502 em duas casas são uma linha só, e não duas iguais.
+- **Baixar os registros** leva o que a pessoa pode exportar; a coluna a mais que ela não pode levar sai, em vez de impedir.
+- **Atualizar que falha** diz que os números são os de antes; se entram lançamentos sem parar, a tela diz que podem repetir ou faltar.
+- **Sem migração**, e nada novo guardado. No servidor, `gerar` e `exportar` aceitam `dentro`, com o valor de cada grupo da linha.
+- **Reversão:** reverter o commit.
+
+## D-PROD-853 — Do número ao registro
+
+**Contexto:** a janela dos registros dizia quais eram, mas para corrigir um deles era preciso sair, abrir a tela dele e procurar.
+
+**Decisão:**
+
+- **O registro se abre pela linha,** na janela e em todo relatório em lista, na tela dele: a do módulo criado ou a do sistema. É o mesmo caminho do Abrir dos avisos.
+- **Abre o que a pessoa conhece:** a parcela e a baixa abrem o lançamento financeiro, e o lote do estoque, a entrada dele. Cada lista diz por onde (`abre`), com o número ou o nome por que a tela acha o registro, mesmo fora da primeira página.
+- **O que não tem tela própria** (posição do rebanho, leitura de cocho, manutenção) só mostra, sem botão. O inativo também, onde a tela dele só mostra os ativos.
+- **O aviso da automação também:** a conta a vencer abre o lançamento dela, e o abastecimento, o dele, achados pelo número. Os avisos de antes desta entrega continuam como estavam.
+- **O gráfico também leva aos registros:** pelo nome, nas barras e na pizza; pela coluna ou pelo ponto, nos outros. No toque, o primeiro mostra o valor e o segundo abre. "Outros" não abre, porque junta vários. Com mais de uma cor (pagar e receber, entrada e saída), a janela mostra os registros sem total, porque não se somam. Vale no relatório e no painel do módulo.
+- **Com mudança por guardar,** sair do relatório pergunta antes.
+- **Simulação da automação:** mostra quais casos achou, quando o aviso ao lado não os mostra (a que só deixa pronto e a que avisa um por um).
+- **Modelos de planilha:** a janela mostra que coluna vira que campo e o que é igual em todas as linhas.
+- **O servidor** manda, só nas listas e só para a tela, o registro de cada linha (`registro`: código, número ou nome) e o que ele é (`registro_tipo`). No arquivo baixado, não.
+- **Reversão:** reverter o commit; nada muda no banco.
+
+## D-PROD-854 — Meta nos indicadores que já vêm prontos
+
+**Contexto:** só o indicador criado pela pessoa tinha meta. O gasto de combustível, que já vem pronto, não.
+
+**Decisão:**
+
+- **A meta mora no relatório que mostra o indicador** (`metas`, por indicador), sem tabela nova: "não passar de" ou "chegar a". O alto do relatório diz a meta, quanto dela já foi, e ganha cor só onde o sentido é certo.
+- **Vale no período e no recorte do relatório.** Quem escolhe outro período ou uma máquina só, ao ver, fica sem a meta, que era de outra conta, na tela e na planilha. O que é só a situação de agora (valor em estoque) mantém a meta quando só o período muda.
+- **Sair do alto leva a meta junto,** e quem não vê o indicador também não vê a meta dele.
+- **O aplicativo instalado pode ser mais antigo que o servidor:** a parte que ele ainda não conhece não impede de ver nem de guardar (`daTela`). Quem confere de verdade é o servidor, que continua recusando o que não existe.
+
+**Consequência:** a mesma conta pode ter metas diferentes em relatórios diferentes (a do mês e a do ano), cada uma no seu período.
+
+## D-PROD-855 — Mais dados nos relatórios, nos indicadores e nas automações
+
+**Contexto:** faltava o que mais se pergunta numa fazenda: para onde foi o dinheiro, o que cada pasto gastou, quanto se pagou por cada produto.
+
+**Decisão:** oito listas novas, sem tabela nova, com a mesma permissão das telas de cada uma.
+
+- **Gastos e receitas por natureza** (`financeiro.por_natureza`): cada parte do lançamento confirmado, com a natureza, os dois primeiros níveis dela, o centro de custo e o de resultado. O lançamento divide o valor inteiro ou item a item, nunca os dois, então juntar as duas divisões não conta nada duas vezes. Vale a data de emissão, pago ou não; o que foi pago está em Pagamentos e recebimentos.
+- **Itens comprados e vendidos** (`financeiro.itens`): produto ou serviço, quantidade, preço e valor já com desconto, acréscimo e as despesas cobradas no documento.
+- **Insumos das atividades** (`atividades.produtos`): os do lançamento e os do diário das máquinas (a calda), como o custo da atividade. Combustível fica nos abastecimentos.
+- **Máquinas e mão de obra das atividades** (`atividades.maquinas`, `atividades.pessoas`) e **peças das manutenções** (`patrimonio.pecas`). O insumo e a peça trazem a quantidade e o valor da saída do estoque. O custo só aparece a quem pode ver custos.
+- **Planejamentos nos pastos** (`atividades.planejamentos`) e **medições de forragem** (`pastos.forragem`).
+- **Nome de hoje:** pasto, natureza e centro vão pelo nome do cadastro, não pelo gravado no dia. Renomear não divide o total em dois.
+- **Preço médio pela quantidade** (`pesa`, no contrato da lista): o preço unitário entra pela média ponderada, e o relatório pede a unidade separada. Preço por quilo não se mistura com preço por saco.
+- **Compra não se soma com venda,** nem gasto com receita: as duas listas do financeiro entram na regra de separar os lados, na tela e na conversa.
+- **O aviso sobre uma lista calculada** abre o registro dela pelo número (`_numero`), como as outras.
+- **Quatro relatórios prontos:** gastos por natureza, centro de custo mês a mês, insumos por pasto e peças por máquina.
+
+## D-PROD-856 — O que a sexta revisão achou nas quatro abas do MAK Studio
+
+**Contexto.** Uma revisão usou automações, relatórios, indicadores e importar planilha como quem usa no dia a dia, e achou 23 erros.
+
+**Decisão.**
+
+1. **O que zerou continua na conta.** A lista de estoque só traz o que tem saldo, e o tanque que zerava sumia da soma: o aviso de saldo baixo se resolvia sozinho no pior momento. A fonte agora diz quais grupos zeraram (`zerados`), e a regra os soma como zero. Produto inativo não conta.
+2. **Período que corre é notícia de cada período.** "Este mês" e "este ano" levam o começo do período na chave da situação, como já era em "mês passado": a mesma condição em dezembro é outro aviso.
+3. **Proposta vencida volta** se a situação continua; a recusada, não. Desligar uma automação resolve os avisos que ela deixou abertos.
+4. **A média de um preço é pela quantidade** também em máquinas, mão de obra, custo por cabeça, custo por arroba e custo do lote (`pesa`).
+5. **O que se paga não se soma com o que se recebe**, também quando a pessoa tira a condição do lado, inclui o valor depois ou cria uma conta própria. A tela separa os dois lados ou tira o total, e avisa. Com os lados separando as linhas não há pizza.
+6. **O antes e a variação são da conta que estava na coluna**, e não sempre da soma.
+7. **Nada sai calado.** Juntar, cruzar e comparar perguntam antes de levar embora uma conta própria, uma comparação ou o indicador.
+8. **Importar planilha.** Linhas só de números depois do último registro são a soma do pé, e ficam de fora; os títulos não tiram lugar das 5.000 linhas; data sem ano diz que falta o ano; o modelo guarda qual das colunas de mesmo título é a dele; e dá para conferir de novo depois de cadastrar o que faltava.
+9. **Códigos internos não aparecem** nas mensagens de campo ou módulo que saiu.
+
+**Consequência.** Nenhuma migração. Automação ligada em "este mês" avisa de novo no começo de cada mês, que é o que se esperava dela.
+
+## D-PROD-857 — O painel montado pela pessoa
+
+**Contexto.** Cada lista de dados já tinha um painel pronto, mas não dava para juntar numa página só o gasto por natureza, o combustível por máquina e as contas da semana.
+
+**Decisão.**
+
+1. **O painel não guarda conta nenhuma.** É um documento com até 16 partes (indicador, relatório ou título), na ordem da pessoa. Cada parte aponta para um relatório ou indicador que já existe, e quem abre vê com a própria permissão. Não há jeito novo de calcular.
+2. **Mesmo caminho dos relatórios, sem migração.** O que é só dela mora na tabela dos relatórios guardados, com `tipo: painel`; o de todos é uma definição, com versões, teste, arquivar e voltar. O que não diz o tipo continua sendo relatório.
+3. **De todos não cita o que é de uma pessoa só.** Publicar com um relatório guardado, ou com o indicador que nasce dele, é recusado antes de criar qualquer coisa.
+4. **Quem não abre nenhuma parte não vê o painel**, nem o nome nem os títulos. Quem abre algumas vê essas, e a contagem das que faltam.
+5. **O período do painel** vale para cada relatório que tem período, menos a linha do tempo e o que tem datas próprias ou olha para a frente. O cartão que não segue diz no nome qual é o período dele. Quem só vê troca o período sem gravar nada.
+6. **O painel dela é o mesmo em todas as fazendas.** A parte que uma fazenda não mostra não impede de guardar; impede de publicar.
+7. **No máximo quatro contas por vez** saem da tela, e os indicadores do painel inteiro vão numa consulta só. Guardar o painel não refaz conta nenhuma.
+
+**Consequência.** O painel dela abre primeiro em Relatórios > Painéis; o pronto de cada lista continua na mesma escolha.
+
+## D-PROD-858 — O painel só de uma máquina, de um produto ou de um depósito
+
+**Contexto.** Um relatório já podia ser visto só de uma máquina. No painel, a pessoa teria que abrir um por um.
+
+**Decisão.**
+
+1. **Uma escolha no alto vale para o painel inteiro**, no montado e no pronto de cada lista. É só para ver: nada do que está guardado muda.
+2. **Ela soma ao que cada relatório já separa.** O servidor diz, na lista, por que cadastros cada relatório aceita separar e o que ele já separa (`so_de`); a conta é a mesma de quando se abre o relatório.
+3. **O número nunca parece ser o que não é.** A parte que não se separa por aquilo continua inteira, e o nome diz "toda a fazenda"; a que já foi montada para outra máquina diz "com a escolha dele". Com duas escolhas, a parte que aceita só uma fica inteira.
+
+**Consequência.** Nenhuma migração e nenhuma conta nova no servidor.
+
+## D-PROD-859 — Desfazer uma planilha importada
+
+**Contexto.** Quem gravava a planilha errada tinha que excluir um por um. Cancelar só descartava o que faltava entrar.
+
+**Decisão.**
+
+1. **Sai só o que ela criou.** Quem já existia e a planilha mudou não volta: o histórico dele diz como era, e desfazer uma mudança em cima de outra apagaria correção de alguém.
+2. **Pela porta de cada cadastro**, com a permissão de excluir de quem pediu. Produto, depósito, máquina e entrada de estoque vão para a Lixeira pela regra da tela deles; o registro de um módulo criado é excluído no módulo. Parceiro e setor não têm exclusão: ficam inativos.
+3. **O que já entrou em outra história fica, com o motivo na linha:** o cadastro em uso, citado num módulo ou num campo criado no Studio, ou que alguém mudou. O setor que já tem pasto não se inativa por aqui, embora a tela dele deixe. Resolvido o motivo, é só desfazer de novo.
+4. **Nada novo no banco.** A linha continua gravada e guarda, nos avisos, que foi desfeita ou por que ficou. O relatório conta as duas coisas, e a planilha que saiu inteira aparece como Desfeita. A trilha guarda quem desfez.
+5. **Em pedaços, como a gravação:** espera quando o limite de pedidos aperta, dá para pausar, e repetir não faz nada de novo.
+
+**Consequência.** Nenhuma migração. Rota nova: `POST /plataforma/importacoes/:id/desfazer`. O botão só aparece para quem pode excluir naquele cadastro, em importação concluída ou cancelada depois de gravar uma parte.
+
+## D-PROD-860 — O painel no papel
+
+**Contexto.** O relatório imprimia só a tabela, e o painel não imprimia. Quem leva os números para uma reunião fotografava a tela.
+
+**Decisão.**
+
+1. **O painel sai como está na tela:** as mesmas partes, os mesmos números, com o período e a escolha ("só de uma máquina") no alto. Uma parte embaixo da outra, em A4 em pé, sem cortar cartão no meio. Imprimir espera os números que ainda estão chegando.
+2. **O relatório leva os indicadores e o gráfico antes da tabela.**
+3. **O papel é claro.** No tema escuro, toda folha do sistema saía com fundo preto; a impressão passa a usar as cores claras e devolve o tema no fim. As três folhas do sistema usam agora a mesma peça (`src/lib/folhaImpressa.js`).
+
+**Consequência.** Nenhuma mudança no servidor. No aplicativo do celular, que não imprime, a opção não aparece, como nas outras telas.
+
+## D-PROD-861 — Os relatórios usam o nome de hoje
+
+**Contexto.** Trocar o nome de um produto, parceiro, depósito, pasto ou tipo de atividade dividia o total em dois nos relatórios: os lançamentos de antes guardam uma cópia do nome antigo. As telas do Estoque já usavam o nome do cadastro.
+
+**Decisão.**
+
+1. **O nome vem do cadastro**, pelo vínculo do lançamento, em estoque, financeiro, atividades e máquinas. A cópia guardada só vale quando o lançamento não tem cadastro ligado, como um operador escrito à mão. No contrato da fonte, `senao` passa a valer também com `busca`.
+2. **O lançamento não muda.** Ele continua mostrando, na tela dele, o nome do dia.
+3. **O custo de máquina e de mão de obra da atividade é em centavos na linha**, como a tela da atividade mostra: o total do relatório bate com o dela.
+
+**Consequência.** Nenhuma migração. Relatório que filtra pelo nome antigo de um cadastro renomeado passa a pedir o nome novo; o filtro pelo cadastro, escolhido em lista, não muda. `backend/tests/plataformaConfere.test.mjs` compara as listas com as telas, nos casos difíceis.
+
+## D-PROD-862 — Sétima revisão: painéis, impressão e desfazer
+
+**Contexto.** Revisão das partes mais novas do Studio, com treze erros de uso provados em teste.
+
+**Decisão.** Duas regras que valem para as próximas telas de números:
+
+1. **Número velho não passa por novo.** Se atualizar falha, a tela avisa que os números são os de antes e deixa tentar de novo. No papel, a parte que não veio é dita.
+2. **O que não chegou não é o que não existe.** Lista que falhou diz o motivo; nunca "você ainda não tem".
+
+O indicador que não segue o período do painel passa a dizer de quando é ("Situação de agora", "Últimos 90 dias"). O resto está no relatório da entrega.
+
+## D-PROD-863 — Juntar e somar começa por quem interessa
+
+**Decisão.** Ao ligar "Juntar e somar" numa automação, o caso começa pelo produto, pelo parceiro, pela máquina ou pelo pasto, conforme a lista, e não pelo primeiro campo dela ("entrada" e "saída").
+
+## D-PROD-864 — Automações: o que a pessoa espera, nos casos difíceis
+
+**Contexto.** Prova do motor contra PostgreSQL, pelas rotas oficiais, com nove erros (`plataformaConfereAutomacoes.test.mjs`).
+
+**Decisão.**
+
+1. **O aviso acaba quando o caso acaba, e volta quando ele volta.** A regra de acontecimento que olha um saldo confere, a cada passada, se o que avisou ainda vale. Saldo que subiu e baixou de novo é outra notícia. Essa conferência não avisa nada novo.
+2. **O registro mudou, o pedido muda.** O que ficou pronto por causa de um registro é trocado quando ele é corrigido, se a regra escuta a correção, e encerrado quando ele deixa de atender à condição ou é cancelado, mesmo que a regra só escute o "confirmado". O aviso que falava só dele também se resolve.
+3. **Acontecimento novo:** "Quando corrigirem um abastecimento".
+4. **O fato não volta:** todas as linhas de um lançamento ficam prontas de uma vez, sem prometer uma "próxima vez".
+5. **A rodada atrasada é a do dia dela.** O fechamento do dia 31 que só saiu no dia 1 soma o mês que acabou.
+6. **O caso é o cadastro, e não o nome dele.** Trocar o nome do produto não avisa de novo.
+7. **Aviso para quem não lê não some.** Quem foi escolhido e perdeu a permissão sai da conta; sem ninguém que leia, vai para quem publicou e para os administradores.
+
+**Consequência.** Nenhuma migração. Ao publicar, a automação que junta por produto, máquina, parceiro ou pasto e tem caso aberto avisa mais uma vez. Fica como está: em lista de várias linhas por registro (natureza financeira), cancelar o lançamento não encerra o que estava pronto; e a natureza, sem código na lista, ainda é outro caso ao trocar de nome.
+
+## D-PROD-865 — Importar: a planilha grava como a tela
+
+**Contexto.** Prova do importador contra PostgreSQL, campo a campo com o que a tela grava (`plataformaConfereImportador.test.mjs`).
+
+**Decisão.**
+
+1. **Setor, depósito, produto e parceiro entram com os textos em maiúsculas onde a tela os escreve assim.** Quem faz isso é a tela, não o servidor; a planilha passa a fazer igual.
+2. **Mudar com o valor que já está lá não grava.** A trilha não diz que alguém mexeu, o relatório diz "já estava igual", e a planilha que criou aquele cadastro continua podendo ser desfeita.
+3. **O que o desfazer deixou inativo não segura a planilha corrigida.** Parceiro e setor não têm exclusão; a planilha certa cria de novo, como se a errada não tivesse existido. O que uma pessoa inativou continua sendo repetição.
+4. **Total, rodapé e segunda linha do cabeçalho não viram cadastro** ("Total (ha)", "Área total", "Elaborado por…"). "Total Flex" continua sendo um produto.
+5. **CEP que a célula de número encurtou** volta a ter oito algarismos, com aviso.
+
+**Consequência.** Nenhuma migração.

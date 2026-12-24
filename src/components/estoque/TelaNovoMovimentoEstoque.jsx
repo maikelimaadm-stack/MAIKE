@@ -104,7 +104,7 @@ import {
 } from "@/lib/estoqueSaidasRegras";
 import { criarMotivoSaida, criarSaidaEstoque, editarMotivoSaida, listarMotivosSaida, substituirSaidaEstoque } from "@/services/estoqueSaidasService";
 import SimNao from "@/components/common/SimNao";
-import { formularioVazioAjuste, mensagemErroAjuste, montarCorpoAjuste, validarFormularioAjuste } from "@/lib/estoqueAjustesRegras";
+import { formularioVazioAjuste, loteDigitado, mensagemErroAjuste, montarCorpoAjuste, precisaLote, validarFormularioAjuste } from "@/lib/estoqueAjustesRegras";
 import { criarAjusteEstoque, saldoParaAjuste } from "@/services/estoqueAjustesService";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { limparOperacaoPersistente, operacaoPersistente } from "@/lib/operacaoPendenteEstoque";
@@ -681,7 +681,28 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
       refetchOnWindowFocus: false,
     })),
   });
-  const saldosAjuste = saldosQueries.map((q) => q.data ?? null);
+  // D-PROD-820: o lote da sobra, conferido no depósito depois de uma pausa na digitação (`null` até a resposta).
+  const [lotesPausados, setLotesPausados] = useState(/** @type {string[]} */ ([]));
+  const lotesDigitados = ajuste.itens.map((/** @type {any} */ l, /** @type {number} */ i) => (precisaLote(l, saldosQueries[i]?.data) ? loteDigitado(l) : ""));
+  const chaveDosLotes = JSON.stringify(lotesDigitados);
+  useEffect(() => {
+    const id = setTimeout(() => setLotesPausados(JSON.parse(chaveDosLotes)), 300);
+    return () => clearTimeout(id);
+  }, [chaveDosLotes]);
+  const lotesQueries = useQueries({
+    queries: ajuste.itens.map((/** @type {any} */ l, /** @type {number} */ i) => {
+      const lote = lotesDigitados[i] === lotesPausados[i] ? lotesDigitados[i] : "";
+      return {
+        queryKey: ["estoque", "ajuste-saldo", empresaId, l.produto?.id ?? null, l.deposito?.id ?? null, lote],
+        queryFn: async () => (await saldoParaAjuste(empresaId, l.produto.id, l.deposito.id, lote)).lote,
+        enabled: podeAjuste && tipo === TIPO_AJUSTE && Boolean(l.produto?.id && l.deposito?.id && lote),
+        staleTime: 15 * 1000,
+        refetchOnWindowFocus: false,
+      };
+    }),
+  });
+  const consultasAjuste = saldosQueries.map((q, i) => ({ isLoading: q.isLoading, isError: q.isError, data: q.data ? { ...q.data, lote: lotesQueries[i]?.data ?? null } : undefined }));
+  const saldosAjuste = consultasAjuste.map((q) => q.data ?? null);
 
   /** @param {Record<string, any>} mudanca */
   const mudarEntrada = (mudanca) => {
@@ -1204,7 +1225,7 @@ export default function TelaNovoMovimentoEstoque({ empresaId, hoje, podeEntrada 
               empresaId={empresaId}
               hoje={hoje}
               erros={erros}
-              saldos={saldosQueries}
+              saldos={consultasAjuste}
               observacao={<Observacao label={t("inventory.observacao", "Observação")} value={ajuste.observacao} onChange={(v) => mudarAjuste({ observacao: v })} testId="ajuste-observacao" />}
               onMudar={mudarAjuste}
             />

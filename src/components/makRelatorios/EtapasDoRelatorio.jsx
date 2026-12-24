@@ -17,7 +17,7 @@ import DestaquesDaColuna from "./DestaquesDaColuna";
 import JanelaDaConta from "./JanelaDaConta";
 import { COMPARACOES, DatasDoPeriodo, Marca, opcoesDePeriodo } from "./PecasDoRelatorio";
 import SoDeUm, { separaPor } from "./SoDeUm";
-import { QUANTOS, REGISTRO, agruparPor, cabeOutraColuna, camposDeColuna, camposDeGrupo, camposParaCruzar, colunasDoGrafico, contasDa, contasQueSaem, cruzarPor, daParaComparar, desenharColunas, escolherDados, fonteDo, grupoCruzado, grupoNovo, gruposVistos, incluirColuna, indicadoresQueCabem, mostrarTotal, moverColuna, mudarIndicador, mudarPeriodo, opcoesDeDados, opcoesDeIndicador, opcoesDeOrdem, periodoDo, periodoDoTipo, porQueNaoCruza, renomearColuna, tirarColuna, totalDo, trocarConta, trocarGrafico, umaCorPorColuna, verColuna, virarIndicador } from "@/domain/makRelatorios/editor";
+import { QUANTOS, REGISTRO, agruparPor, cabeOutraColuna, camposDeColuna, camposDeGrupo, camposParaCruzar, colunasDoGrafico, contasDa, contasQueSaem, cruzarPor, daParaComparar, desenharColunas, escolherDados, fonteDo, grupoCruzado, grupoNovo, gruposVistos, incluirColuna, indicadoresQueCabem, mostrarTotal, moverColuna, mudarIndicador, mudarMeta, mudarPeriodo, opcoesDeDados, opcoesDeIndicador, opcoesDeOrdem, periodoDo, periodoDoTipo, porQueNaoCruza, renomearColuna, tirarColuna, totalDo, trocarConta, trocarGrafico, umaCorPorColuna, verColuna, virarIndicador } from "@/domain/makRelatorios/editor";
 import { CONTA_PROPRIA, lerConta, operacoesPossiveis, partesPossiveis } from "@/domain/makRelatorios/conta";
 import { comData } from "@/domain/makStudio/documento";
 import { nomeDaComparacao, nomeDaConta, nomeDoGrafico, periodoNaTela } from "@/domain/makRelatorios/palavras";
@@ -46,6 +46,12 @@ const Incluir = ({ rotulo, opcoes, aoEscolher, testId }) => (
   <MenuSuspenso className="mk-aut__mais" rotulo={rotulo} titulo={rotulo} alinhar="start" testId={testId} icone={<><Mais className="h-4 w-4" aria-hidden /> {rotulo}</>} menu={{ itens: opcoes.map((o) => ({ id: o.value, titulo: o.label })), aoEscolher }} />
 );
 
+/** Contas próprias e comparações que esta mudança levaria embora: só com o sim. @param {any} doc @param {any} existe @param {any[]} alteracoes */
+const podeSair = async (doc, existe, alteracoes) => {
+  const saem = contasQueSaem(doc, alteracoes, existe);
+  return !saem.length || confirmar({ titulo: t("reports.juntarPergunta", "Mudar as linhas?"), descricao: t("reports.juntarNota", "Saem as contas que não dá para refazer: {{nomes}}.", { nomes: saem.join(", ") }), textoConfirmar: t("reports.mudarLinhas", "Mudar") });
+};
+
 /** De onde vêm as linhas. @param {PropsDaEtapa} props */
 export function EtapaDados({ mesa }) {
   const { doc, existe, campos, mudar } = mesa;
@@ -61,6 +67,7 @@ export function EtapaDados({ mesa }) {
   const soDe = recortes.length ? <div className="mk-rel__grupos">{recortes.map((k) => <Marca key={k} nome={t("reports.soDeUm", "Só de um: {{nome}}", { nome: String(campos.find((c) => c.id === k)?.nome ?? k) })} tirar={() => mudar([{ op: "recortar", recorte: Object.fromEntries(Object.entries(doc.recorte).filter(([x]) => x !== k)) }])} />)}</div> : null;
   const fonte = fonteDo(doc, existe);
   const porPeriodo = (/** @type {any} */ p) => mudar(mudarPeriodo(doc, comData(fonte, p), doc.comparar));
+  const comparar = async (/** @type {string|null} */ com) => { const alteracoes = mudarPeriodo(doc, doc.periodo, com); if (await podeSair(doc, existe, alteracoes)) mudar(alteracoes); };
   const porData = doc.periodo ? dataDoPeriodo(fonte, doc.periodo) : null;
   const rotuloDoPeriodo = porData && periodo.datas.length > 1 ? t("reports.periodoPor", "Período, por {{data}}", { data: porData.nome }) : t("automation.periodo", "Período");
   // Sem data para escolher, o período que ficou só dá para tirar.
@@ -72,7 +79,7 @@ export function EtapaDados({ mesa }) {
         <Escolha label={t("automation.olhar", "Olhar")} value={doc.fonte ?? ""} onChange={(v) => mudar(escolherDados(doc, existe, v))} required span={periodo.tem ? 4 : 12} options={[...(!doc.fonte ? [{ value: "", label: t("reports.escolha", "Escolha") }] : fonte ? [] : [{ value: doc.fonte, label: t("reports.dadosQueNaoVe", "Dados que você não vê mais") }]), ...opcoesDeDados(existe)]} />
         {periodo.tem ? <Escolha label={rotuloDoPeriodo} value={tipo || NENHUM} onChange={(v) => porPeriodo(periodoDoTipo(v === NENHUM ? "" : v, doc.periodo, hojeNoFuso(undefined)))} span={4} options={[...(periodo.livre || !doc.periodo ? [{ value: NENHUM, label: t("automation.semPeriodo", "Sem período") }] : []), ...periodos]} /> : null}
         {doc.periodo && periodo.datas.length > 1 ? <Escolha label={t("reports.porQualData", "Por qual data")} value={porData?.id ?? ""} onChange={(campo) => mudar(mudarPeriodo(doc, { ...doc.periodo, campo }, doc.comparar))} span={4} options={periodo.datas.map((c) => ({ value: c.id, label: c.nome }))} /> : null}
-        {doc.periodo && daParaComparar(doc, existe) ? <Escolha label={t("reports.compararCom", "Comparar com")} value={doc.comparar ?? NENHUM} onChange={(v) => mudar(mudarPeriodo(doc, doc.periodo, v === NENHUM ? null : v))} span={4} options={[{ value: NENHUM, label: nomeDaComparacao(null) }, ...COMPARACOES.map((c) => ({ value: c, label: nomeDaComparacao(c) }))]} /> : null}
+        {doc.periodo && daParaComparar(doc, existe) ? <Escolha label={t("reports.compararCom", "Comparar com")} value={doc.comparar ?? NENHUM} onChange={(v) => void comparar(v === NENHUM ? null : v)} span={4} options={[{ value: NENHUM, label: nomeDaComparacao(null) }, ...COMPARACOES.map((c) => ({ value: c, label: nomeDaComparacao(c) }))]} /> : null}
         {comDias ? <NumeroDaRegra label={t("automation.dias", "Dias")} valor={String(doc.periodo.dias ?? "")} span={4} onChange={(v) => { if (Number(v) > 0) porPeriodo({ ...doc.periodo, dias: Math.min(Number(v), 3660) }); }} /> : null}
         {comDatas && tipo === "intervalo" ? <DatasDoPeriodo periodo={doc.periodo} onChange={porPeriodo} span={4} /> : null}
         {doc.fonte ? <SoDeUm key={doc.fonte} aceitos={aceitos} recorte={recorte} empresaId={mesa.empresaId} onChange={(r) => mudar([{ op: "recortar", recorte: r }])} testId="relatorio-so-de" span={4} /> : null}
@@ -128,26 +135,24 @@ export function EtapaMostrar({ mesa }) {
   const ehData = (/** @type {string} */ id) => mesa.campos.find((c) => c.id === id)?.tipo === "data";
   const porGrupos = async (/** @type {any[]} */ g) => {
     const alteracoes = agruparPor(doc, existe, g);
-    const saem = contasQueSaem(doc, alteracoes);
-    if (saem.length && !(await confirmar({ titulo: t("reports.juntarPergunta", "Mudar as linhas?"), descricao: t("reports.juntarNota", "Saem as contas que não dá para refazer: {{nomes}}.", { nomes: saem.join(", ") }), textoConfirmar: t("reports.mudarLinhas", "Mudar") }))) return;
-    mudar(alteracoes);
+    if (await podeSair(doc, existe, alteracoes)) mudar(alteracoes);
   };
   const porParte = (/** @type {any} */ g, /** @type {string} */ por) => porGrupos(grupos.map((x) => (x === g ? { campo: g.campo, por } : x)));
   // Um dos grupos pode virar colunas (D-PROD-841): ele sai das linhas e aparece à parte.
   const cruzado = grupoCruzado(doc);
   const deLinha = grupos.filter((g) => g !== cruzado);
   const paraCruzar = camposParaCruzar(doc, existe);
-  const cruzar = (/** @type {string} */ campo) => {
+  const cruzar = async (/** @type {string} */ campo) => {
     const motivo = campo && !cruzado ? porQueNaoCruza(doc) : null;
     if (motivo) toast.info(motivo === "colunas" ? t("reports.cruzarTresNumeros", "Com uma coluna para cada, cabem até 3 números. Tire algum antes.") : t("reports.cruzarSemAcumulado", "O acumulado depende da ordem das linhas e não separa em colunas. Troque a conta dele antes."));
-    else mudar(cruzarPor(doc, existe, campo));
+    else { const alteracoes = cruzarPor(doc, existe, campo); if (await podeSair(doc, existe, alteracoes)) mudar(alteracoes); }
   };
   const umaColuna = t("reports.umaColunaPara", "Uma coluna para cada");
   const paraIncluir = cabeOutraColuna(doc) ? [...camposDeColuna(doc, existe), ...(doc.grupos.length ? [{ value: QUANTOS, label: t("reports.quantosRegistros", "Quantos registros") }] : []), ...(operacoesPossiveis(partesPossiveis(doc, existe, null)).length ? [{ value: CONTA_PROPRIA, label: t("reports.contaPropriaMais", "Conta própria…") }] : [])] : [];
   const incluir = (/** @type {string} */ v) => { if (v === CONTA_PROPRIA) setConta({ id: null }); else mudar(incluirColuna(doc, existe, v)); };
   const tirar = async (/** @type {string} */ id) => {
     const { alteracoes, juntas } = tirarColuna(doc, existe, id);
-    if (juntas.length && !(await confirmar({ titulo: t("reports.tirarColunaPergunta", "Tirar esta coluna?"), descricao: t("reports.tirarColunaNota", "Saem junto as que dependem dela: {{nomes}}.", { nomes: juntas.join(", ") }), textoConfirmar: t("automation.tirar", "Tirar") }))) return false;
+    if (juntas.length && !(await confirmar({ titulo: t("reports.tirarColunaPergunta", "Tirar esta coluna?"), descricao: t("reports.tirarColunaJunto", "Sai junto o que depende dela: {{nomes}}.", { nomes: juntas.join(", ") }), textoConfirmar: t("automation.tirar", "Tirar") }))) return false;
     mudar(alteracoes);
     return true;
   };
@@ -255,6 +260,13 @@ function DoGrafico({ mesa: { doc, existe, mudar } }) {
 }
 
 const SEM_META = "sem";
+/** Até quanto, ou a partir de quanto. A meta começa no zero, e quem monta escreve o valor. @param {{ rotulo: string, meta: any, casas: number, testId: string, span?: number, onChange: (meta: any) => void }} props */
+const CamposDaMeta = ({ rotulo, meta, casas, testId, span = 4, onChange }) => (
+  <>
+    <Escolha label={rotulo} value={meta?.quando ?? SEM_META} span={span} onChange={(quando) => onChange(quando === SEM_META ? null : { valor: meta?.valor ?? "0", quando })} options={[{ value: SEM_META, label: t("reports.semMeta", "Sem meta") }, { value: "ate", label: t("reports.naoPassarDe", "Não passar de") }, { value: "a_partir", label: t("reports.chegarA", "Chegar a") }]} />
+    {meta ? <NumeroDaRegra label={t("reports.valorDaMeta", "Valor da meta")} valor={meta.valor} casas={Math.min(casas, 6)} comSinal teclado="text" span={span} testId={testId} onChange={(v) => { if (v !== "") onChange({ ...meta, valor: v }); }} /> : null}
+  </>
+);
 /** O total de uma coluna na lista de indicadores, com a meta (D-PROD-840). @param {PropsDaEtapa} props */
 function DoIndicador({ mesa }) {
   const { doc, existe, mudar } = mesa;
@@ -264,16 +276,13 @@ function DoIndicador({ mesa }) {
   const colunas = opcoesDeIndicador(doc, existe);
   const coluna = colunasDoIndicador(doc, existe).find((c) => c.id === doc.indicador?.coluna);
   const meta = doc.indicador?.meta ?? null;
-  // A meta começa no zero, e quem monta escreve o valor.
-  const porMeta = (/** @type {string} */ quando) => mudar(mudarIndicador(doc, { meta: quando === SEM_META ? null : { valor: meta?.valor ?? "0", quando } }));
   return (
     <>
       <B1ChaveRow label={t("reports.usarComoIndicador", "Usar como indicador")} checked={ligado} span={12} onChange={(/** @type {boolean} */ v) => mudar(v ? ligar : [{ op: "definir_indicador", indicador: null }])} />
       {ligado ? (
         <>
           <Escolha label={t("reports.oTotalDe", "O total de")} value={coluna?.id ?? ""} required span={4} onChange={(v) => mudar(mudarIndicador(doc, { coluna: v }))} options={[...(coluna ? [] : [{ value: "", label: t("reports.escolha", "Escolha") }]), ...colunas]} />
-          <Escolha label={t("reports.meta", "Meta")} value={meta?.quando ?? SEM_META} span={4} onChange={porMeta} options={[{ value: SEM_META, label: t("reports.semMeta", "Sem meta") }, { value: "ate", label: t("reports.naoPassarDe", "Não passar de") }, { value: "a_partir", label: t("reports.chegarA", "Chegar a") }]} />
-          {meta ? <NumeroDaRegra label={t("reports.valorDaMeta", "Valor da meta")} valor={meta.valor} casas={Math.min(coluna?.casas ?? 2, 6)} comSinal teclado="text" span={4} testId="relatorio-indicador-valor" onChange={(v) => { if (v !== "") mudar(mudarIndicador(doc, { meta: { ...meta, valor: v } })); }} /> : null}
+          <CamposDaMeta rotulo={t("reports.meta", "Meta")} meta={meta} casas={coluna?.casas ?? 2} testId="relatorio-indicador-valor" onChange={(m) => mudar(mudarIndicador(doc, { meta: m }))} />
         </>
       ) : null}
     </>
@@ -302,6 +311,9 @@ export function EtapaOrdem({ mesa }) {
     mudar([{ op: "ordenar", por: i ? [ordem, ...(nova ? [nova, ...resto.filter((/** @type {any} */ o) => o.coluna !== nova.coluna)] : [])] : nova ? [nova, ...antes.slice(1).filter((o) => o.coluna !== nova.coluna)] : [] }]);
   };
   const nomeDoIndicador = (/** @type {string} */ id) => existe.indicadores[id]?.nome ?? id;
+  // Os que já têm meta; os outros ganham uma pelo "+ Meta".
+  const comMeta = doc.indicadores.filter((/** @type {string} */ id) => doc.metas?.[id] && existe.indicadores[id]);
+  const semMeta = doc.indicadores.filter((/** @type {string} */ id) => !doc.metas?.[id] && existe.indicadores[id]);
   if (!doc.fonte) return null;
   const indicador = t("reports.indicador", "Indicador");
   const alto = doc.indicadores.length || cabem.length ? (
@@ -309,6 +321,7 @@ export function EtapaOrdem({ mesa }) {
       <span>{t("reports.noAlto", "No alto:")}</span>
       {doc.indicadores.map((/** @type {string} */ id) => <Marca key={id} nome={nomeDoIndicador(id)} tirar={() => mudar([{ op: "escolher_indicadores", ids: doc.indicadores.filter((/** @type {string} */ x) => x !== id) }])} />)}
       {cabem.length && doc.indicadores.length < LIMITES_RELATORIO.indicadores ? <Incluir rotulo={indicador} opcoes={cabem} aoEscolher={(v) => mudar([{ op: "escolher_indicadores", ids: [...doc.indicadores, v] }])} testId="relatorio-mais-indicador" /> : null}
+      {semMeta.length ? <Incluir rotulo={t("reports.meta", "Meta")} opcoes={semMeta.map((/** @type {string} */ id) => ({ value: id, label: nomeDoIndicador(id) }))} aoEscolher={(id) => mudar(mudarMeta(doc, id, { valor: "0", quando: "ate" }))} testId="relatorio-mais-meta" /> : null}
     </div>
   ) : null;
   return (
@@ -329,6 +342,7 @@ export function EtapaOrdem({ mesa }) {
       <DoGrafico mesa={mesa} />
       <B1ChaveRow label={t("reports.noPainelDe", "Mostrar no painel de {{nome}}", { nome: existe.fontes[doc.fonte]?.nome ?? "" })} checked={doc.painel === true} span={12} onChange={(/** @type {boolean} */ painel) => mudar([{ op: "mostrar", painel }])} />
       <DoIndicador mesa={mesa} />
+      {comMeta.map((/** @type {string} */ id) => <CamposDaMeta key={id} span={6} rotulo={t("reports.metaDe", "Meta de {{nome}}", { nome: nomeDoIndicador(id) })} meta={doc.metas[id]} casas={existe.indicadores[id]?.casas ?? 2} testId={`relatorio-meta-${id}`} onChange={(m) => mudar(mudarMeta(doc, id, m))} />)}
     </Etapa>
   );
 }

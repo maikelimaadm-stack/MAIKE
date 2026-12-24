@@ -56,7 +56,8 @@ describe('CSV', () => {
     assert.throws(() => csv('a;b', 'a.xlsx'), recusa('ARQUIVO_NAO_LIDO'), 'a extensão diz planilha e o conteúdo é texto');
     assert.throws(() => ler(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 1, 2]), 'a.xls'), recusa('ARQUIVO_NAO_LIDO'));
     assert.throws(() => ler(Buffer.alloc(LIMITES.bytes + 1, 65), 'a.csv'), recusa('ARQUIVO_GRANDE'));
-    assert.throws(() => csv(`a;b\n${'1;2\n'.repeat(LIMITES.linhas)}`), recusa('LINHAS_DEMAIS'));
+    assert.throws(() => csv(`a;b\n${'1;2\n'.repeat(LIMITES.lidas)}`), recusa('LINHAS_DEMAIS'));
+    assert.equal(csv(`a;b\n${'1;2\n'.repeat(LIMITES.linhas)}`).abas[0].linhas.length, LIMITES.linhas + 1, 'os títulos não tiram lugar de um registro (D-PROD-856)');
     assert.throws(() => csv(`${'a;'.repeat(LIMITES.colunas)}b\n1`), recusa('COLUNAS_DEMAIS'));
     assert.deepEqual(celulas(csv(`a;b\n${'x'.repeat(LIMITES.texto + 1)};2`))[1][0], { e: 'TEXTO_GRANDE' });
   });
@@ -363,6 +364,15 @@ describe('cabeçalho, sugestão e modelo', () => {
     assert.equal(acharModelo(modelos, cols(['Material']), produtos), null);
     assert.equal(acharModelo(modelos, cols(['Material', 'Material', 'Mínimo']), produtos), null, 'título repetido não se escolhe sozinho');
   });
+  test('D-PROD-856: o modelo de uma planilha com títulos repetidos guarda qual deles, e só serve se a repetição for a mesma', () => {
+    const cols = (t) => lerColunas([{ numero: 1, celulas: t }, { numero: 2, celulas: t.map(() => 'x') }], 1);
+    const documento = paraModelo({ colunas: [{ coluna: 2, campo: 'nome_produto', formato: null }], padroes: {} }, cols(['Nome', 'Un', 'Nome']), produtos.campos);
+    const achar = (t) => acharModelo([{ id: 'm', nome: 'M', documento }], cols(t), produtos)?.colunas.map((c) => c.coluna) ?? null;
+    assert.deepEqual(achar(['Nome', 'Un', 'Nome']), [2]);
+    assert.deepEqual(achar(['Un', 'Nome', 'Nome']), [2]);
+    assert.equal(achar(['Nome', 'Un']), null);
+    assert.equal(achar(['Nome', 'Nome', 'Nome']), null);
+  });
 });
 
 describe('correspondência e conferência', () => {
@@ -427,6 +437,16 @@ describe('correspondência e conferência', () => {
     assert.deepEqual(achar({ codigo_frota: '1', placa: 'ABC1D23' }, { codigo_frota: '2', chassi: 'X' }), []);
     assert.deepEqual(achar({}, { placa: 'ABC1D24' }), ['parecida']);
     assert.deepEqual(achar({ placa: 'abc-1d23' }, { placa: 'ABC1D23' }), ['igual']);
+  });
+  test('D-PROD-856: a data sem o ano diz que falta o ano', () => {
+    const conferirCom = (d) => conferirLinhas({ linhas: linhasDe(`Produto;Data\nSal;${d}`), cabecalho: 1, mapa: { colunas: [{ coluna: 1, campo: 'data', formato: 'dma' }], padroes: {} }, destino: { ...destino('estoque_inicial'), montar: (v) => v, juntas: undefined, junta: undefined }, contexto: { ...contexto, listas: {} }, existentes: new Map(), validar: () => [] }).linhas[0].motivos.map((m) => m.codigo);
+    for (const d of ['25/04', '25-abr', '25 de abril']) assert.ok(conferirCom(d).includes('DATA_SEM_ANO'), d);
+    assert.ok(!conferirCom('25/04/2026').includes('DATA_SEM_ANO'));
+  });
+  test('D-PROD-856: a soma no fim da planilha, só com números, é pulada; no meio, é uma linha sem nome', () => {
+    const mapa = { colunas: [NOME, UN, { coluna: 2, campo: 'estoque_minimo', formato: 'virgula' }] };
+    const r = conferir('Nome;Un;Mín\nSal;KG;10,5\n;;3\nUreia;KG;2\n;;12,5\n;;25', mapa);
+    assert.deepEqual(r.linhas.map((l) => [l.numero, l.situacao]), [[2, 'PRONTA'], [3, 'ERRO'], [4, 'PRONTA'], [5, 'PULADA'], [6, 'PULADA']]);
   });
   test('pronta, com erro (linha e coluna), repetida no arquivo e no cadastro, cabeçalho repetido', () => {
     const existentes = new Map([['nome=UREIA', [{ id: 'x', rotulo: 'nº 7' }]]]);

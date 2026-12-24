@@ -52,7 +52,7 @@ export const MODULO_ABASTECIMENTO = Object.freeze({
     {
       id: 'abastecimento.corrigir', tipo: 'edicao', descricao: 'Corrige um abastecimento no próprio registro; mande só o que muda, com a versão lida no detalhe.',
       rota: { metodo: 'PATCH', url: '/patrimonio-abastecimentos/:id' }, permissao: corrigir,
-      recibo: { tipo_operacao: TIPO_CORRIGIR, campo: CAMPO_RECIBO }, auditoria: ['abastecimento_bem.corrigir'],
+      recibo: { tipo_operacao: TIPO_CORRIGIR, campo: CAMPO_RECIBO }, auditoria: ['abastecimento_bem.corrigir'], emite: ['abastecimento.corrigido'],
     },
     {
       id: 'abastecimento.cancelar', tipo: 'cancelamento', descricao: 'Cancela um abastecimento, devolvendo o produto ao depósito, com motivo.',
@@ -71,6 +71,7 @@ export const MODULO_ABASTECIMENTO = Object.freeze({
   ],
   eventos: [
     { id: 'abastecimento.confirmado', descricao: 'Um abastecimento foi gravado e baixou o estoque.', entidade: ENTIDADE, origem: 'abastecimento.confirmar' },
+    { id: 'abastecimento.corrigido', descricao: 'Um abastecimento foi corrigido.', entidade: ENTIDADE, origem: 'abastecimento.corrigir' },
     { id: 'abastecimento.cancelado', descricao: 'Um abastecimento foi cancelado e devolveu o estoque.', entidade: ENTIDADE, origem: 'abastecimento.cancelar' },
   ],
   // D-PROD-753: como a conversa conhece este módulo. Tipo, obrigatório e limites dos campos vêm do schema da rota.

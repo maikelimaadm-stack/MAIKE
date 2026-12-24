@@ -19,6 +19,9 @@ const POR = Object.freeze(/** @type {Record<string, string>} */ ({ dia: 'por dia
 /** O número como se escreve: 5.000,5. @param {string} v */
 const emPalavras = (v) => { const [inteiro, casas] = String(v).split('.'); return inteiro.replace(/\B(?=(\d{3})+$)/g, '.') + (casas ? `,${casas}` : ''); };
 
+/** @param {{ valor: string, quando: string }|undefined} m */
+const metaEmPalavras = (m) => (m ? `meta: ${m.quando === 'ate' ? 'até' : 'a partir de'} ${emPalavras(m.valor)}` : '');
+
 /** As linhas que a pessoa lê, sem código técnico. @param {any} d @param {OQueExiste} nomes @returns {Array<{ rotulo: string, valor: string }>} */
 export const resumirRelatorio = (d, nomes) => {
   const fonte = doMapa(nomes.fontes, d.fonte);
@@ -38,9 +41,9 @@ export const resumirRelatorio = (d, nomes) => {
     ...(d.ordenar?.length ? [{ rotulo: 'Ordem', valor: lista(d.ordenar.map((/** @type {any} */ o) => `${nome(o.coluna)}, ${o.sentido === 'decresce' ? 'do maior para o menor' : 'do menor para o maior'}`)) }] : []),
     ...(d.limite ? [{ rotulo: 'Mostra', valor: `só as ${d.limite} primeiras linhas; o total é de tudo` }] : []),
     ...(d.grafico ? [{ rotulo: 'Gráfico', valor: `${GRAFICO[d.grafico.tipo] ?? d.grafico.tipo}, de ${lista((d.grafico.colunas ?? []).map(nome))}` }] : []),
-    ...(d.indicador ? [{ rotulo: 'Indicador', valor: `o total de ${nome(d.indicador.coluna)}${d.indicador.meta ? `, com meta: ${d.indicador.meta.quando === 'ate' ? 'até' : 'a partir de'} ${emPalavras(d.indicador.meta.valor)}` : ''}` }] : []),
+    ...(d.indicador ? [{ rotulo: 'Indicador', valor: `o total de ${nome(d.indicador.coluna)}${d.indicador.meta ? `, com ${metaEmPalavras(d.indicador.meta)}` : ''}` }] : []),
     ...(d.destaques?.length ? [{ rotulo: 'Destaca', valor: lista(d.destaques.map((/** @type {any} */ x) => `${nome(x.coluna)} ${x.quando === 'abaixo' ? 'abaixo de' : 'a partir de'} ${emPalavras(x.valor)} em ${x.cor}`)) }] : []),
-    ...(d.indicadores?.length ? [{ rotulo: 'No alto', valor: lista(d.indicadores.map((/** @type {string} */ id) => doMapa(nomes.indicadores, id)?.nome ?? id)) }] : []),
+    ...(d.indicadores?.length ? [{ rotulo: 'No alto', valor: lista(d.indicadores.map((/** @type {string} */ id) => { const i = doMapa(nomes.indicadores, id); const m = doMapa(d.metas ?? {}, id); return i ? `${i.nome}${m ? ` (${metaEmPalavras(m)})` : ''}` : id; })) }] : []),
   ];
 };
 
@@ -62,7 +65,7 @@ export const criarConstrutorDoRelatorio = ({ nomes, simular }) => Object.freeze(
 });
 
 export const compararRelatorios = criarComparar({
-  fonte: 'os dados', periodo: 'o período', comparar: 'a comparação', recorte: 'o recorte', se: 'o filtro', grupos: 'os grupos', cruzar: 'o que vira coluna', colunas: 'as colunas', ordenar: 'a ordem', subtotais: 'os subtotais', totais: 'o total', limite: 'quantas linhas mostra', indicadores: 'os indicadores', indicador: 'o indicador que sai dele', grafico: 'o gráfico', destaques: 'os números com cor', painel: 'se aparece no painel',
+  fonte: 'os dados', periodo: 'o período', comparar: 'a comparação', recorte: 'o recorte', se: 'o filtro', grupos: 'os grupos', cruzar: 'o que vira coluna', colunas: 'as colunas', ordenar: 'a ordem', subtotais: 'os subtotais', totais: 'o total', limite: 'quantas linhas mostra', indicadores: 'os indicadores', metas: 'as metas dos indicadores', indicador: 'o indicador que sai dele', grafico: 'o gráfico', destaques: 'os números com cor', painel: 'se aparece no painel',
 });
 
 /** O tipo para o ciclo comum das definições. */

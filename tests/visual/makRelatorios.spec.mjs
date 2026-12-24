@@ -2,6 +2,7 @@
  * Relatórios e indicadores dentro do MAK Studio (D-PROD-738): a lista, um relatório aberto, montar com a prévia e os
  * indicadores. A conta é a do servidor, sobre linhas inventadas.
  */
+import { ID_DO_MODULO } from '../apoio/moduloComoFonte.js';
 import { esperarMovimento, esperarTela, expect, semRolagemLateral, test } from './telaDeTeste.mjs';
 
 test.use({ comStudio: true });
@@ -26,6 +27,23 @@ test('relatórios: um aberto', async ({ page }) => {
   await semRolagemLateral(page);
   await esperarMovimento(page);
   await expect(page).toHaveScreenshot('mak-relatorios-aberto.png');
+  // No toque, o primeiro mostra o valor e diz que o segundo abre; com o mouse, basta passar.
+  const desenho = page.getByTestId('relatorio-grafico').locator('svg').first();
+  const onde = { x: 100, y: 90 };
+  if (test.info().project.name.startsWith('celular')) await desenho.tap({ position: onde }); else await desenho.hover({ position: onde });
+  await esperarTela(page, page.getByRole('status').getByText(/para ver os registros/));
+  await expect(page).toHaveScreenshot('mak-relatorios-ponto.png');
+});
+
+test('relatórios: gastos por natureza', async ({ page }) => {
+  await page.goto('/makstudio?parte=relatorios');
+  await esperarTela(page, page.getByText('Gastos por natureza'));
+  await page.getByText('Gastos por natureza').filter({ visible: true }).first().dblclick();
+  await esperarTela(page, page.getByText('Nutrição animal').first());
+  await page.mouse.move(2, 2);
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-relatorios-natureza.png');
 });
 
 test('relatórios: montar', async ({ page }) => {
@@ -60,8 +78,66 @@ test('relatórios: a conta própria', async ({ page }) => {
   await expect(page).toHaveScreenshot('mak-relatorios-conta.png');
 });
 
-test('relatórios: o painel de um módulo criado', async ({ page }) => {
+test('relatórios: o painel montado pela pessoa', async ({ page }) => {
   await page.goto('/makstudio?parte=relatorios&ver=paineis');
+  await esperarTela(page, page.getByRole('region', { name: 'Gastos por natureza' }).getByRole('list'));
+  await esperarTela(page, page.getByRole('region', { name: 'Contas a pagar da semana' }).getByRole('table'));
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-painel-ver.png');
+  await page.getByRole('region', { name: 'Contas a pagar da semana' }).scrollIntoViewIfNeeded();
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-painel-ver-fim.png');
+});
+
+test('relatórios: o painel só de uma máquina', async ({ page }) => {
+  await page.goto('/makstudio?parte=relatorios&ver=paineis');
+  await esperarTela(page, page.getByRole('region', { name: 'Gastos por natureza' }).getByRole('list'));
+  await page.getByTestId('relatorio-ver-so-de').click();
+  await page.getByTestId('ver-bem_id').click();
+  await page.getByRole('option', { name: /trator tp-02/i }).click();
+  await page.getByRole('button', { name: 'Pronto' }).click();
+  await esperarTela(page, page.getByRole('region', { name: 'Gastos por natureza · toda a fazenda' }).getByRole('list'));
+  await page.mouse.move(2, 2);
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-painel-so-de.png');
+});
+
+test('relatórios: o painel no papel', async ({ page }) => {
+  test.skip(!test.info().project.name.startsWith('computador'), 'o papel é o mesmo em toda tela');
+  await page.addInitScript(() => { window.print = () => {}; });
+  await page.goto('/makstudio?parte=relatorios&ver=paineis');
+  await esperarTela(page, page.getByRole('region', { name: 'Gastos por natureza' }).getByRole('list'));
+  await esperarTela(page, page.getByRole('region', { name: /^Contas a pagar da semana/ }).getByRole('table'));
+  await page.getByTestId('painel-mais').click();
+  await page.getByRole('menuitem', { name: 'Imprimir' }).click();
+  await page.getByTestId('cadastro-impressao').waitFor({ state: 'attached' });
+  // A folha A4 em pé, sem as margens.
+  await page.setViewportSize({ width: 718, height: 1000 });
+  await page.emulateMedia({ media: 'print' });
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-painel-papel.png', { fullPage: true });
+});
+
+test('relatórios: montar o painel', async ({ page }) => {
+  await page.goto('/makstudio?parte=relatorios&ver=paineis');
+  await esperarTela(page, page.getByTestId('painel-montar'));
+  await page.getByTestId('painel-montar').click();
+  await esperarTela(page, page.getByRole('region', { name: 'Gastos por natureza' }).getByRole('list'));
+  await semRolagemLateral(page);
+  await page.mouse.move(2, 2);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-painel-montar.png');
+  await page.getByTestId('painel-incluir').click();
+  await esperarTela(page, page.getByTestId('painel-janela-incluir').getByText('Tarefas por responsável'));
+  await page.mouse.move(2, 2);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-painel-incluir.png');
+});
+
+test('relatórios: o painel de um módulo criado', async ({ page }) => {
+  await page.goto(`/makstudio?parte=relatorios&ver=paineis&de=${ID_DO_MODULO}`);
   await esperarTela(page, page.getByRole('region', { name: 'Valor total por motorista' }).getByRole('list'));
   await semRolagemLateral(page);
   await esperarMovimento(page);
@@ -120,6 +196,12 @@ test('relatórios: cruzado, uma coluna para cada mês', async ({ page }) => {
   await semRolagemLateral(page);
   await esperarMovimento(page);
   await expect(page).toHaveScreenshot('mak-relatorios-cruzado.png');
+  await page.getByRole('button', { name: 'Ver os registros de TRATOR TP-02' }).filter({ visible: true }).first().click();
+  await esperarTela(page, page.getByTestId('relatorio-janela-registros').getByText(/registros? form/));
+  await page.mouse.move(2, 2);
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-relatorios-registros.png');
 });
 
 test('relatórios: o número com cor', async ({ page }) => {

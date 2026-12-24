@@ -147,6 +147,18 @@ describe('sem banco', () => {
     assert.equal(vez({ falhas: 2, agenda_hora: 18 }, { hora: 18 }), ja, 'devia a das 18h de ontem');
     assert.equal(vez({ gatilho: 'evento', agenda_hora: null, proxima_em: new Date(0) }, { hora: 7 }), amanha, 'era por acontecimento: não devia hora nenhuma');
     assert.equal(vez({ falhas: 2 }, { hora: 7, dias: [1] }), '2027-06-21T11:00:00.000Z');
+    // D-PROD-851: a semanal e a mensal que pararam por erro ainda devem a rodada em que falharam, seja quando for que se religue.
+    const na = (dia) => new Date(`2027-06-${dia}T11:00:05Z`);
+    assert.equal(vez({ falhas: 8, ativo: false, desde: na('14') }, { hora: 7, dias: [1] }), ja, 'falhou na segunda, religada na terça à tarde');
+    assert.equal(vez({ falhas: 8, ativo: false, desde: na('01') }, { hora: 7, dias_do_mes: [1] }), ja, 'a do dia 1, religada no dia 15');
+    assert.equal(vez({ falhas: 8, ativo: false, desde: na('14') }, { hora: 7, dias_do_mes: [10] }), '2027-07-10T11:00:00.000Z', 'mudou para o dia 10: espera o dia 10');
+    assert.equal(vez({ falhas: 8, ativo: false, desde: new Date('2027-03-01T11:00:05Z') }, { hora: 7, dias_do_mes: [1] }), ja, 'parada há meses: uma rodada só, a deste mês');
+    // Quem religa já encontra a hora da versão nova na linha: o que ela deve é o da versão que falhou.
+    const parada = { falhas: 8, ativo: false };
+    assert.equal(vez({ ...parada, desde: na('01'), antes: { tipo: 'fato' } }, { hora: 7, dias_do_mes: [1] }), '2027-07-01T11:00:00.000Z', 'era por acontecimento');
+    assert.equal(vez({ ...parada, desde: na('01'), antes: { tipo: 'horario', hora: 7, dias_do_mes: [1] } }, { hora: 7, dias_do_mes: [10] }), '2027-07-10T11:00:00.000Z', 'era do dia 1, passou para o dia 10');
+    assert.equal(vez({ ...parada, desde: na('01'), antes: { tipo: 'horario', hora: 7, dias_do_mes: [1] } }, { hora: 7, dias_do_mes: [1, 10] }), ja, 'o dia 1 continua');
+    assert.equal(vez({ ...parada, desde: na('14'), agenda_hora: 18, antes: { tipo: 'horario', hora: 7 } }, { hora: 18 }), as18, 'era das 7h, passou para as 18h');
   });
   test('espera cresce até seis horas; silêncio que vira a noite', () => {
     assert.deepEqual([1, 2, 3, 7, 20].map(esperaDepoisDaFalha), [5, 10, 20, 320, 360]);
@@ -268,6 +280,7 @@ describe('rodada', () => {
     assert.deepEqual((await avisosDe(comRelatorio.linha.id)).map((a) => [a.registro_tipo, a.registro_id]), [['Relatorio', 'rel_1']]);
     assert.deepEqual(avisos.map((a) => a.texto), ['30 L']);
     assert.equal(avisos[0].registro_tipo, 'AbastecimentoBem');
+    assert.equal(avisos[0].dados.registro.numero, (await prisma().abastecimentoBem.findUnique({ where: { id: avisos[0].registro_id } })).numero, 'com o número por que a tela o acha (D-PROD-853)');
     assert.ok(avisos[0].registro_id);
     assert.equal((await avisosDe(maior.linha.id)).length, 0);
   });
@@ -443,6 +456,41 @@ describe('propostas', () => {
     assert.equal((await prisma().propostaAutomacao.findUnique({ where: { id } })).situacao, 'PENDENTE');
     assert.equal((await chamar('POST', `/plataforma/propostas/${id}/recusar`, s.token, { empresa_id: s.e1.id })).status, 200);
     assert.equal((await chamar('POST', `/plataforma/propostas/${id}/recusar`, s.token, { empresa_id: s.e1.id })).status, 409);
+  });
+
+  test('a que ficou no meio se recusa se nada foi gravado; se foi, só o Confirmar termina (D-PROD-851)', async () => {
+    await publicar(PRODUTO_NOVO());
+    await rodar();
+    const { id, corpo } = await prisma().propostaAutomacao.findFirst();
+    const presa = () => prisma().propostaAutomacao.update({ where: { id }, data: { situacao: 'CONFIRMANDO', decidida_em: new Date(0) } });
+    const pedir = (como) => chamar('POST', `/plataforma/propostas/${id}/${como}`, s.token, { empresa_id: s.e1.id });
+    // A caminho agora mesmo: ninguém recusa por baixo de quem está confirmando.
+    await prisma().propostaAutomacao.update({ where: { id }, data: { situacao: 'CONFIRMANDO', decidida_em: new Date() } });
+    assert.equal((await pedir('recusar')).corpo.details.motivo, 'proposta_decidida');
+    await presa();
+    assert.equal((await pedir('recusar')).status, 200);
+    assert.equal((await prisma().propostaAutomacao.findUnique({ where: { id } })).situacao, 'RECUSADA');
+    // Agora com o lançamento já gravado, e a confirmação que não chegou a ser anotada.
+    await prisma().propostaAutomacao.update({ where: { id }, data: { situacao: 'PENDENTE', decidida_em: null } });
+    assert.equal((await pedir('confirmar')).corpo.confirmada, true);
+    const quantas = await prisma().manutencaoBem.count();
+    await presa();
+    assert.equal((await pedir('recusar')).corpo.details.motivo, 'ja_gravada');
+    assert.deepEqual([(await pedir('confirmar')).corpo.confirmada, await prisma().manutencaoBem.count()], [true, quantas], corpo.operation_id);
+  });
+
+  test('o que espera vem em páginas, o que vence antes primeiro (D-PROD-851)', async () => {
+    await publicar(PRODUTO_NOVO());
+    await rodar();
+    const p = await prisma().propostaAutomacao.findFirst();
+    const agora = Date.now();
+    await prisma().propostaAutomacao.createMany({ data: Array.from({ length: 59 }, (_, i) => ({ ...p, id: `esp-${String(i).padStart(2, '0')}`, chave: `esp-${i}`, origem: `esp-${i}`, vence_em: new Date(agora + (60 + Math.floor(i / 2)) * 60_000), createdAt: new Date(agora - i * 1000) })) });
+    const pagina = async (depois) => (await chamar('GET', `/plataforma/propostas?empresa_id=${s.e1.id}${depois ? `&depois=${encodeURIComponent(depois)}` : ''}`, s.token)).corpo;
+    const um = await pagina();
+    const dois = await pagina(um.proximo);
+    const todas = [...um.propostas, ...dois.propostas];
+    assert.deepEqual([um.propostas.length, dois.propostas.length, dois.proximo, new Set(todas.map((x) => x.id)).size], [50, 10, null, 60]);
+    assert.deepEqual([todas[0].id, todas.at(-1).id], ['esp-00', p.id]);
   });
 
   test('o que terminou sem lançar aparece junto, em páginas, e só para quem pode decidir', async () => {
@@ -817,6 +865,26 @@ describe('o que a revisão independente achou', () => {
     assert.deepEqual((await propostas()).map((p) => p.situacao), ['ENCERRADA', 'PENDENTE'], 'voltou: propõe de novo');
   });
 
+  test('corrigida, troca o que a versão anterior deixou pronto; até lá, quem confere sabe que é de antes (D-PROD-851)', async () => {
+    await saldoDoDiesel('5');
+    const r = await publicar(proporDoDiesel('Errado'));
+    await rodar();
+    const lista = async () => (await chamar('GET', `/plataforma/propostas?empresa_id=${s.e1.id}`, s.token)).corpo.propostas.map((p) => [p.titulo, p.de_antes]);
+    assert.deepEqual(await lista(), [['Errado', false]]);
+    publicadas.set(r.id, { ...publicadas.get(r.id), versao: 2, doc: proporDoDiesel('Certo') });
+    await portaMaike.agendador.sincronizar();
+    assert.deepEqual(await lista(), [['Errado', true]]);
+    await r.devida();
+    assert.equal((await rodar()).propostas, 1, (await r.ver()).ultimo_erro);
+    assert.deepEqual([await lista(), (await propostas()).map((p) => p.situacao)], [[['Certo', false]], ['ENCERRADA', 'PENDENTE']]);
+    // Deixou de propor: o que estava pronto também sai.
+    publicadas.set(r.id, { ...publicadas.get(r.id), versao: 3, doc: saldoAbaixo(10) });
+    await portaMaike.agendador.sincronizar();
+    await r.devida();
+    await rodar();
+    assert.deepEqual(await lista(), []);
+  });
+
   test('3: os fatos do tempo em que ela falhava saem depois da correção, também se já tinha parado', async () => {
     for (const parada of [false, true]) {
       const doc = grandes();
@@ -1111,5 +1179,65 @@ describe('o que a revisão independente achou', () => {
     const [so] = await avisosDe(um.linha.id);
     assert.ok(so.destinatarios.includes(s.usuario.id) && !so.destinatarios.includes(saiu.id), JSON.stringify(so.destinatarios));
     assert.deepEqual((await avisosDe(dois.linha.id))[0].destinatarios, [fica.id]);
+  });
+
+  test('D-PROD-856: o que acabou continua na soma: não some, não resolve o aviso, e avisa quem zerou de uma vez', async () => {
+    const doDiesel = [{ op: 'definir_condicao', condicao: { e: [{ campo: 'total', op: 'menor', valor: '10' }, { campo: 'produto_id', op: 'igual', valor: s.diesel.id }] } }];
+    await saldoDoDiesel('5');
+    const r = await publicar(saldoAbaixo(10, doDiesel));
+    await rodar();
+    await saldoDoDiesel('0');
+    await r.devida();
+    await rodar();
+    assert.deepEqual((await avisosDe(r.linha.id)).map((a) => a.resolvido_em), [null], 'zerado ainda é baixo');
+    const novo = await publicar(saldoAbaixo(10, doDiesel));
+    await rodar();
+    assert.deepEqual((await avisosDe(novo.linha.id)).map((a) => a.texto), ['Diesel S10 (L): 0 L']);
+    await prisma().produto.update({ where: { id: s.diesel.id }, data: { ativo: false } });
+    await novo.devida();
+    await rodar();
+    assert.ok((await avisosDe(novo.linha.id))[0].resolvido_em, 'produto inativo não falta');
+    await prisma().produto.update({ where: { id: s.diesel.id }, data: { ativo: true } });
+  });
+
+  test('D-PROD-856: "este mês" também é outro mês; dentro dele, avisa uma vez', async () => {
+    const doc = montar(
+      { op: 'no_horario', hora: 7 }, { op: 'olhar_dados', fonte: 'patrimonio.abastecimentos', periodo: { tipo: 'mes_ate_hoje' } }, { op: 'agrupar', campos: [], contas: [{ id: 'n', nome: 'Quantos', conta: 'contagem', campo: 'data' }] },
+      { op: 'definir_condicao', condicao: { campo: 'n', op: 'menor', valor: '99999' } }, { op: 'avisar', aviso: { ...AVISO, titulo: 'Mês', texto: '{n}' } },
+    );
+    const pessoa = await portaMaike.pessoaComModulos({ requestId: recibo(), aparelhoId: null, auth: { clienteId: s.c, usuarioId: s.usuario.id, login: s.usuario.login } }, s.e1.id);
+    const existe = portaMaike.existePara(pessoa);
+    const [a, b, c] = await portaMaike.emLeitura(pessoa, s.e1.id, async (f) => {
+      const r = [];
+      for (const hoje of ['2027-06-10', '2027-06-20', '2027-07-01']) r.push((await lerSituacoes({ doc, existe, porta: portaMaike, pessoa, f, hoje })).situacoes[0].chave);
+      return r;
+    });
+    assert.deepEqual([a === b, b === c], [true, false]);
+  });
+
+  test('D-PROD-856: a proposta que venceu volta se a situação continua; a recusada, não', async () => {
+    await saldoDoDiesel('5');
+    const r = await publicar(proporDoDiesel());
+    await rodar();
+    await prisma().propostaAutomacao.updateMany({ data: { vence_em: new Date(Date.now() - 1000) } });
+    await r.devida();
+    await rodar();
+    assert.deepEqual((await propostas()).map((p) => p.situacao), ['VENCIDA', 'PENDENTE']);
+    await r.devida();
+    await rodar();
+    assert.equal((await propostas()).length, 2, 'uma em aberto por vez');
+    await prisma().propostaAutomacao.updateMany({ where: { situacao: 'PENDENTE' }, data: { situacao: 'RECUSADA' } });
+    await r.devida();
+    await rodar();
+    assert.deepEqual((await propostas()).map((p) => p.situacao), ['VENCIDA', 'RECUSADA']);
+  });
+
+  test('D-PROD-856: desligada, o que ela avisava deixa de contar como em aberto', async () => {
+    await saldoDoDiesel('5');
+    const r = await publicar(saldoAbaixo(10_000_000));
+    await rodar();
+    await chamar('PATCH', `/plataforma/automacoes/${r.linha.id}`, s.token, { empresa_id: s.e1.id, operation_id: recibo(), ativo: false });
+    const avisos = await avisosDe(r.linha.id);
+    assert.ok(avisos.length && avisos.every((a) => a.resolvido_em));
   });
 });

@@ -80,7 +80,9 @@ export const criarImportador = (porta) => {
       arquivo: { nome: i.arquivo_nome, formato: i.arquivo_formato, bytes: i.arquivo_bytes }, abas: i.abas, avisos: i.avisos,
       aba: i.aba, cabecalho: i.cabecalho, correspondencia: i.correspondencia,
       simulacao: i.simulacao ? { ...i.simulacao, digest: i.simulacao_digest, em: iso(i.simulada_em) } : null,
-      relatorio: { linhas: total, gravadas: n.GRAVADA ?? 0, ...(contadas.atualizadas ? { atualizadas: contadas.atualizadas, iguais: contadas.iguais } : {}), repetidas: n.DUPLICADA ?? 0, com_erro: n.ERRO ?? 0, recusadas: n.RECUSADA ?? 0, puladas: n.PULADA ?? 0, por_gravar: n.PRONTA ?? 0, motivos, avisos: i.simulacao?.avisos ?? [] },
+      relatorio: { linhas: total, gravadas: n.GRAVADA ?? 0, ...(contadas.atualizadas ? { atualizadas: contadas.atualizadas, iguais: contadas.iguais } : {}), ...(contadas.desfeitas || contadas.ficaram ? { desfeitas: contadas.desfeitas, ficaram: contadas.ficaram ?? 0 } : {}), repetidas: n.DUPLICADA ?? 0, com_erro: n.ERRO ?? 0, recusadas: n.RECUSADA ?? 0, puladas: n.PULADA ?? 0, por_gravar: n.PRONTA ?? 0, motivos, avisos: i.simulacao?.avisos ?? [] },
+      // Só o que ela criou: quem já existia e mudou continua como a planilha deixou.
+      desfazer: d.desfazer && ['CONCLUIDA', 'CANCELADA'].includes(i.situacao) && (n.GRAVADA ?? 0) - (contadas.atualizadas ?? 0) - (contadas.desfeitas ?? 0) > 0 ? { jeito: d.desfazer.jeito, quantas: (n.GRAVADA ?? 0) - (contadas.atualizadas ?? 0) - (contadas.desfeitas ?? 0) } : null,
       vence_em: aberta(i) ? iso(venceEm(i)) : null, vencida: aberta(i) && venceEm(i) <= new Date(),
       criado_por: i.criado_por, criado_em: iso(i.createdAt), confirmado_por: i.confirmado_por, confirmado_em: iso(i.confirmado_em), concluida_em: iso(i.concluida_em),
     };
@@ -133,6 +135,9 @@ export const criarImportador = (porta) => {
       const nomeDaAba = (/** @type {number|null} */ n) => lida.abas[n ?? 0]?.nome ?? '';
       const variasAbas = lida.abas.filter((a) => a.linhas.length).length > 1;
       const antes = await base.banco.jaImportado(pessoa, { empresa_id: empresaId, destino: d.id, arquivo_digest: digest });
+      const idsDeAntes = antes.map((x) => x.id);
+      const [entraram, sairam] = antes.length ? [await base.banco.contarVarias(pessoa, idsDeAntes), await base.banco.desfeitas(pessoa, idsDeAntes)] : [new Map(), new Map()];
+      const desfeita = (/** @type {string} */ de) => Boolean(sairam.get(de)) && sairam.get(de) === entraram.get(de)?.GRAVADA;
       const diasDeAntes = await Promise.all(antes.map((x) => (x.confirmado_em ? base.diaNaFazenda(pessoa, empresaId, x.confirmado_em) : null)));
       const id = await base.banco.criar(contexto, {
         operationId, separador,
@@ -146,7 +151,7 @@ export const criarImportador = (porta) => {
           avisos: [
             ...lida.avisos,
             ...lida.abas.filter((a) => a.ocultas?.length).map((a) => `a aba "${a.nome}" tem linhas ocultas na planilha, e elas entram na importação: ${numeros(a.ocultas ?? [])}`),
-            ...antes.map((x, n) => `${variasAbas ? `a aba "${nomeDaAba(x.aba)}" deste mesmo arquivo já foi importada` : 'este mesmo arquivo já foi importado'} em ${diasDeAntes[n]?.split('-').reverse().join('/')}`),
+            ...antes.map((x, n) => `${variasAbas ? `a aba "${nomeDaAba(x.aba)}" deste mesmo arquivo já foi importada` : 'este mesmo arquivo já foi importado'} em ${diasDeAntes[n]?.split('-').reverse().join('/')}${desfeita(x.id) ? ', e desfeito depois' : ''}`),
           ],
         },
         linhas: lida.abas.flatMap((a, aba) => a.linhas.map((l) => ({ aba, numero: l.numero, celulas: l.celulas }))),
@@ -223,14 +228,15 @@ export const criarImportador = (porta) => {
       const destinos = new Map((await base.destinosDe(contexto, pessoa, empresaId, destino ?? null)).map((/** @type {any} */ d) => [d.id, d]));
       const linhas = destinos.size ? await base.banco.listar(pessoa, empresaId, { destinos: [...destinos.keys()], so_minhas: [...destinos.values()].filter((d) => d.so_de_quem_enviou).map((d) => d.id), limite: limite + 1, antes: antes ?? null }) : [];
       const pagina = linhas.slice(0, limite);
-      const contadas = await base.banco.contarVarias(pessoa, pagina.map((/** @type {any} */ i) => i.id));
-      return { importacoes: await Promise.all(pagina.map((/** @type {any} */ i) => publica(i, destinos.get(i.destino), { por_situacao: contadas.get(i.id) }))), proxima: linhas.length > limite ? pagina[pagina.length - 1].id : null };
+      const ids = pagina.map((/** @type {any} */ i) => i.id);
+      const [contadas, desfeitas] = [await base.banco.contarVarias(pessoa, ids), await base.banco.desfeitas(pessoa, ids)];
+      return { importacoes: await Promise.all(pagina.map((/** @type {any} */ i) => publica(i, destinos.get(i.destino), { por_situacao: contadas.get(i.id), .../** @type {any} */ ({ desfeitas: desfeitas.get(i.id) ?? 0 }) }))), proxima: linhas.length > limite ? pagina[pagina.length - 1].id : null };
     },
 
     /** As linhas com o motivo de cada uma: é o relatório por linha. @param {any} contexto @param {any} pessoa @param {string} empresaId @param {string} id @param {{ situacao?: string, depois?: number, limite?: number }} o */
     linhas: async (contexto, pessoa, empresaId, id, { situacao, depois = 0, limite = 100 }) => {
       const { i } = await abrir(contexto, pessoa, empresaId, id);
-      const linhas = await base.banco.linhas(i, { situacoes: situacao === 'FORA' ? DE_FORA : situacao ? [situacao] : null, depois, limite: limite + 1 });
+      const linhas = await base.banco.linhas(i, { situacoes: situacao === 'FORA' ? DE_FORA : situacao === 'FICOU' ? ['GRAVADA'] : situacao ? [situacao] : null, com_aviso: situacao === 'FICOU' ? situacao : null, depois, limite: limite + 1 });
       const pagina = linhas.slice(0, limite);
       return {
         linhas: pagina.map((/** @type {any} */ l) => ({ numero: l.numero, situacao: l.situacao, celulas: l.celulas.map(textoDaCelula), ...comNumeros(l.celulas), motivos: l.motivos, avisos: l.avisos, registro_id: l.registro_id, ...(l.alvo ? { muda: l.alvo } : {}) })),
@@ -249,8 +255,8 @@ export const criarImportador = (porta) => {
       /** @param {any} contexto @param {any} pessoa @param {string} empresaId @param {string} [destino] */
       listar: async (contexto, pessoa, empresaId, destino) => {
         const destinos = new Map((await base.destinosDe(contexto, pessoa, empresaId, destino ?? null)).map((/** @type {any} */ d) => [d.id, new Set(d.campos.map((/** @type {any} */ c) => c.id))]));
-        // O valor para todas as linhas de um campo que esta pessoa não vê fica com quem o guardou.
-        const doCampo = (/** @type {any} */ m) => ({ ...m, documento: { ...m.documento, padroes: Object.fromEntries(Object.entries(m.documento.padroes ?? {}).filter(([k]) => destinos.get(m.destino)?.has(k))) } });
+        // O valor para todas as linhas, ou a coluna, de um campo que esta pessoa não vê fica com quem o guardou.
+        const doCampo = (/** @type {any} */ m) => ({ ...m, documento: { ...m.documento, colunas: m.documento.colunas.filter((/** @type {any} */ c) => destinos.get(m.destino)?.has(c.campo)), padroes: Object.fromEntries(Object.entries(m.documento.padroes ?? {}).filter(([k]) => destinos.get(m.destino)?.has(k))) } });
         return { modelos: (await base.banco.modelos.listar(pessoa, [...destinos.keys()])).map((/** @type {any} */ m) => modeloPublico(doCampo(m))) };
       },
       /** Guarda com nome a correspondência já confirmada desta importação. @param {any} contexto @param {any} pessoa @param {string} empresaId @param {{ importacao_id: string, nome: string }} p */

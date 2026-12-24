@@ -447,9 +447,19 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // (JSONB, sem DEFAULT) em BemPatrimonial, Fornecedor, LocalEstoque, Produto e Setor. Nenhuma tabela, índice, CHECK, FK,
   // DROP, RENAME, ALTER COLUMN ou DML; nenhuma linha existente muda.
   '20270203100000_campos_extras_nos_cadastros': '4c6bf90a31e1e10a17b2a785fcb4d5aa863077e76ffdc0e726579a37d1e5a20b',
+  // D-PROD-817: EXPAND (aplicar só pela liberação do proprietário) — os comentários num registro do MAK Studio: a tabela nova
+  // "RegistroStudioComentario", com RLS, 1 unique e 1 índice tenant-first, 1 CHECK, 1 FK RESTRICT (Cliente) e 1 CASCADE para o
+  // registro, com o cliente e a empresa junto. Nenhuma coluna em tabela antiga, DROP, RENAME, ALTER COLUMN ou DML.
+  '20270204100000_studio_comentarios': '1d5a7401e6a82922973d38f66c15ae6ddede8b05ea515b9fbaa0d1899e96e19f',
+  // D-PROD-817: EXPAND (aplicar só pela liberação do proprietário) — as visões guardadas do MAK Studio: a tabela nova "VisaoStudio",
+  // com RLS, 1 unique e 1 índice tenant-first, 2 CHECKs, 2 FKs RESTRICT (Cliente e Definicao) e 1 CASCADE (Empresa). Nada em tabela antiga.
+  '20270204110000_studio_visoes': '5fe96eace25d7e55f117d6862e94ce0c01d9abdb2c45f02ca86bb749c0bc212e',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
+  // D-PROD-817 (comentários e visões guardadas do MAK Studio): RLS/REVOKE de cada tabela nova (mesmo corpo, lista nova).
+  '8a9efc635b84cfcd8aa039519ce4f0118c77ba1fd2d28d84fd5801c80607e34f',
+  '0c883a30d2315a4e3c40e3259d37d0858b4ad9c51344e626a95a8e412d037c4d',
   // D-PROD-755 e D-PROD-756 (documentos e canais do MAK IA): RLS/REVOKE das 6 tabelas novas (mesmo corpo, lista nova).
   '5b80893092d27d696bac243526a39fe5642d7c9376ede341e1356685fbae6f0b',
   // D-PROD-741 (registros do MAK Studio): RLS/REVOKE das tabelas novas RegistroStudio, RegistroStudioIndice, RegistroStudioEfeito e RegistroStudioArquivo (mesmo corpo, lista nova).

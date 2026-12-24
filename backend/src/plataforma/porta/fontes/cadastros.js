@@ -12,7 +12,7 @@ export const FONTES_CADASTROS = [
   {
     id: 'cadastros.produtos', modulo: 'cadastros', nome: 'Produtos', versao: 1, natureza: 'cadastro',
     descricao: 'Os produtos cadastrados na fazenda, com o saldo e o estoque mínimo.',
-    modelo: 'Produto', exige: [['PRODUTOS', 'visualizar']],
+    modelo: 'Produto', abre: { titulo: 'nome_produto' }, exige: [['PRODUTOS', 'visualizar']],
     campos: [
       { id: 'produto_id', nome: 'Produto (código interno)', tipo: 'texto', cadastro: 'produto', caminho: 'id' },
       { id: 'numero', nome: 'Número', tipo: 'texto', caminho: 'numero_produto' },
@@ -42,7 +42,7 @@ export const FONTES_CADASTROS = [
   {
     id: 'cadastros.setores', modulo: 'cadastros', nome: 'Setores', versao: 1, natureza: 'cadastro',
     descricao: 'Os setores da fazenda, com a área e a capacidade.',
-    modelo: 'Setor', exige: [['SETORES', 'visualizar']],
+    modelo: 'Setor', abre: { titulo: 'nome' }, exige: [['SETORES', 'visualizar']],
     campos: [
       { id: 'numero', nome: 'Número', tipo: 'texto', caminho: 'numero_setor' },
       { id: 'nome', nome: 'Setor', tipo: 'texto', caminho: 'nome' },
@@ -71,7 +71,7 @@ export const FONTES_CADASTROS = [
   {
     id: 'patrimonio.bens', modulo: 'patrimonio', nome: 'Máquinas e bens', versao: 1, natureza: 'cadastro',
     descricao: 'Máquinas, veículos, implementos, equipamentos e benfeitorias, com o medidor.',
-    modelo: 'BemPatrimonial', exige: DE_PATRIMONIO,
+    modelo: 'BemPatrimonial', abre: { titulo: 'nome', so_se: ['ativo', true] }, exige: DE_PATRIMONIO,
     campos: [
       { id: 'bem_id', nome: 'Bem (código interno)', tipo: 'texto', cadastro: 'bem_patrimonial', caminho: 'id' },
       { id: 'numero', nome: 'Número', tipo: 'texto', caminho: 'numero' },
@@ -91,7 +91,7 @@ export const FONTES_CADASTROS = [
   {
     id: 'patrimonio.abastecimentos', modulo: 'patrimonio', nome: 'Abastecimentos', versao: 1, natureza: 'fato', data: 'data',
     descricao: 'Abastecimentos confirmados, com quantidade e custo. Cancelado não entra.',
-    modelo: 'AbastecimentoBem', exige: [['PATRIMONIO_ABASTECIMENTOS', 'visualizar']], filtro_base: { status: 'CONFIRMADO' },
+    modelo: 'AbastecimentoBem', abre: { numero: 'numero' }, exige: [['PATRIMONIO_ABASTECIMENTOS', 'visualizar']], filtro_base: { status: 'CONFIRMADO' },
     campos: [
       { id: 'data', nome: 'Data', tipo: 'data', caminho: 'data_operacional' },
       { id: 'bem_id', nome: 'Bem (código interno)', tipo: 'texto', cadastro: 'bem_patrimonial', caminho: 'bem_id' },
@@ -152,7 +152,7 @@ export const FONTES_CADASTROS = [
       { id: 'bem', nome: 'Máquina', tipo: 'texto', busca: { modelo: 'BemPatrimonial', por: 'bem_id', caminho: 'nome' } },
       { id: 'natureza', nome: 'Natureza do bem', tipo: 'opcao', opcoes: NATUREZAS_DE_BEM, busca: { modelo: 'BemPatrimonial', por: 'bem_id', caminho: 'natureza' } },
       { id: 'bem_ativo', nome: 'Bem ativo', tipo: 'booleano', busca: { modelo: 'BemPatrimonial', por: 'bem_id', caminho: 'ativo' } },
-      { id: 'operador', nome: 'Operador', tipo: 'texto', caminho: 'operador_nome' },
+      { id: 'operador', nome: 'Operador', tipo: 'texto', caminho: 'operador.nome', senao: 'operador_nome' },
       { id: 'medidor_inicial', nome: 'Medidor no começo', tipo: 'decimal', casas: 4, caminho: 'horimetro_inicial' },
       { id: 'medidor_final', nome: 'Medidor no fim', tipo: 'decimal', casas: 4, caminho: 'horimetro_final' },
       { id: 'area_feita', nome: 'Área feita', tipo: 'decimal', casas: 4, grandeza: 'area', caminho: 'area_feita' },
@@ -177,6 +177,23 @@ export const FONTES_CADASTROS = [
       { id: 'horas_parada', nome: 'Horas parada', tipo: 'decimal', casas: 4, grandeza: 'tempo', caminho: 'horas_parada' },
       { id: 'mao_de_obra', nome: 'Mão de obra', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', caminho: 'valor_mao_de_obra', exige: VER_CUSTO },
       { id: 'terceiro', nome: 'Serviço de terceiro', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', caminho: 'valor_terceiro', exige: VER_CUSTO },
+    ],
+  },
+  {
+    id: 'patrimonio.pecas', modulo: 'patrimonio', nome: 'Peças usadas nas manutenções', versao: 1, natureza: 'fato', data: 'data',
+    descricao: 'Cada peça ou produto que saiu do estoque numa manutenção, com a máquina, a quantidade e o custo. Excluída não entra.',
+    modelo: 'ManutencaoBemItem', exige: DE_PATRIMONIO, filtro_base: { excluido_em: null, manutencao: { is: { excluido_em: null } } },
+    campos: [
+      { id: 'data', nome: 'Data', tipo: 'data', caminho: 'manutencao.data' },
+      { id: 'bem', nome: 'Máquina ou bem', tipo: 'texto', caminho: 'manutencao.bem.nome' },
+      { id: 'natureza', nome: 'Natureza do bem', tipo: 'opcao', opcoes: NATUREZAS_DE_BEM, caminho: 'manutencao.bem.natureza' },
+      { id: 'tipo', nome: 'Tipo da manutenção', tipo: 'opcao', opcoes: ['PREVENTIVA', 'CORRETIVA'], caminho: 'manutencao.tipo' },
+      { id: 'produto_id', nome: 'Produto (código interno)', tipo: 'texto', cadastro: 'produto', caminho: 'produto_id' },
+      { id: 'produto', nome: 'Peça ou produto', tipo: 'texto', caminho: 'produto.nome_produto' },
+      { id: 'local', nome: 'Depósito', tipo: 'texto', caminho: 'local.nome' },
+      { id: 'quantidade', nome: 'Quantidade', tipo: 'decimal', casas: 4, unidade_de: 'unidade', caminho: 'movimento.quantidade' },
+      { id: 'unidade', nome: 'Unidade', tipo: 'texto', caminho: 'movimento.unidade_medida' },
+      { id: 'custo', nome: 'Custo', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', caminho: 'movimento.valor_total', exige: VER_CUSTO },
     ],
   },
   {

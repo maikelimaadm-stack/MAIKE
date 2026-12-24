@@ -140,7 +140,7 @@ export default function DetalheDaAutomacao({ mesa, empresaId, aoVoltar, aoArquiv
           {aba === "versoes" ? <AbaVersoesDaAutomacao mesa={mesa} empresaId={empresaId} aoArquivar={aoArquivar} /> : null}
         </div>
       </div>
-      {publicando ? <JanelaDePublicar mesa={mesa} empresaId={empresaId} ligada={!linha?.publicada || situacao === "ligada"} aoFechar={() => setPublicando(false)} aoPublicar={(l) => void publicar(l)} /> : null}
+      {publicando ? <JanelaDePublicar mesa={mesa} empresaId={empresaId} ligada={!linha?.publicada || situacao === "ligada"} jaPublicada={Boolean(linha?.publicada)} aoFechar={() => setPublicando(false)} aoPublicar={(l) => void publicar(l)} /> : null}
     </CadastroWorkspace>
   );
 }

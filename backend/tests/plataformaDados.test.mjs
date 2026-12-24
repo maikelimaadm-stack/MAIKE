@@ -56,6 +56,33 @@ const montarRebanho = async (c, e) => {
   await evento('MORTE', '2027-06-07', [[vacas, -5]], { situacao: 'cancelado', cancelado_em: new Date() });
 };
 
+/** Uma atividade com insumo, máquina e pessoa, uma peça de manutenção, um planejamento e uma medição de capim (D-PROD-855). */
+const montarAtividade = async (grupo) => {
+  const p = prisma();
+  const base = { cliente_id: s.c, empresa_id: s.e1.id };
+  const quem = { usuario_id: 'u', usuario_nome: 'U' };
+  const pasto = await p.areaPastagem.findFirst({ where: { ...base, nome: 'Pasto A' } });
+  const rocada = await p.tipoAtividade.create({ data: { cliente_id: s.c, nome: 'Roçada', grupo_atividade_id: grupo.id, grupo_atividade_nome: 'Geral', vale_para: 'AMBOS', medido_em: 'HA' } });
+  const saidas = await p.movimentacaoEstoque.findMany({ where: { ...base, tipo_movimentacao: 'Saída' }, orderBy: { id: 'asc' }, take: 2 });
+  const atividade = (extra) => p.apontamentoAtividade.create({ data: { ...base, ...quem, area_id: pasto.id, area_nome: pasto.nome, tipo_atividade_id: rocada.id, tipo_atividade_nome: 'Roçada', data: dia('2027-06-09'), quantidade: '12', medido_em: 'HA', ...extra } });
+  const [feita, excluida] = [await atividade({}), await atividade({ excluido_em: new Date() })];
+  const insumo = (movimento) => ({ ...base, ordem: 1, produto_id: s.diesel.id, local_estoque_id: s.local.id, unidade: 'L', quantidade: '20', quantidade_estoque: '20', fator: '1', movimentacao_estoque_id: movimento.id });
+  const pessoa = await p.fornecedor.create({ data: { ...base, numero_cadastro: 'P-1', tipo_pessoa: 'Física', nome: 'João', tipos: ['funcionario'] } });
+  for (const [a, movimento] of [[feita, saidas[0]], [excluida, saidas[1]]]) {
+    const da = { ...base, apontamento_atividade_id: a.id, ordem: 1 };
+    await p.apontamentoAtividadeProduto.create({ data: { ...insumo(movimento), apontamento_atividade_id: a.id } });
+    await p.apontamentoAtividadeMaquina.create({ data: { ...da, bem_id: s.trator.id, medidor_tipo: 'HORIMETRO', medidor_unidade: 'h', leitura_inicial: '10', leitura_final: '18.5', uso: '8.5', custo_unitario: '150', area_feita: '12' } });
+    await p.apontamentoAtividadeMaoObra.create({ data: { ...da, parceiro_id: pessoa.id, unidade: 'DIARIA', quantidade: '2', custo_unitario: '180' } });
+  }
+  const manutencao = await p.manutencaoBem.findFirst({ where: base });
+  await p.manutencaoBemItem.create({ data: { ...insumo(saidas[0]), manutencao_id: manutencao.id } });
+  await p.manutencaoBemItem.create({ data: { ...insumo(saidas[1]), manutencao_id: manutencao.id, ordem: 2, excluido_em: new Date() } });
+  const modelo = await p.modeloProcesso.create({ data: { cliente_id: s.c, nome: 'Reforma', vale_para: 'PASTAGEM' } });
+  await p.processoArea.create({ data: { ...base, area_id: pasto.id, area_nome: pasto.nome, modelo_processo_id: modelo.id, modelo_processo_nome: 'Reforma', data_inicio: dia('2027-06-01'), area_trabalhada_ha: '40' } });
+  await p.medicaoForragem.create({ data: { ...base, area_id: pasto.id, data_medicao: dia('2027-06-08'), metodo: 'REGUA', altura_media_cm: '32.5', qtd_leituras: 3, situacao: 'PRONTO' } });
+  return saidas;
+};
+
 const valores = async (query, token = s.token, status = 200) => {
   const r = await req('GET', `/plataforma/indicadores/valores?${new URLSearchParams({ empresa_id: s.e1.id, ...query })}`, token);
   assert.equal(r.statusCode, status, r.body);
@@ -96,6 +123,7 @@ before(async () => {
   await prisma().leituraCocho.create({ data: { cliente_id: s.c, empresa_id: s.e1.id, ponto_suplementacao_id: cocho.id, data_leitura: dia('2027-06-10'), escore: 'VAZIO', estrutura: 'BOA', sobra_estimada_kg: '12.5', desvio_percentual: '-20' } });
   await prisma().bebedouro.create({ data: { cliente_id: s.c, empresa_id: s.e1.id, nome: 'Bebedouro 1', tipo: 'Australiano', capacidade_litros: '5000' } });
   const grupo = await prisma().grupoAtividade.create({ data: { cliente_id: s.c, nome_grupo: 'Geral' } });
+  await montarAtividade(grupo);
   const tipo = await prisma().tipoTarefa.create({ data: { cliente_id: s.c, nome_tipo: 'Geral', grupo_atividade_id: grupo.id, grupo_atividade_nome: 'Geral' } });
   await prisma().lancamentoTarefa.createMany({
     data: [['2027-06-14', 'Pendente'], ['2027-06-15', 'Pendente'], ['2027-06-01', 'Concluída'], [null, 'Pendente']].map(([d, status], i) => ({
@@ -113,9 +141,9 @@ const naFazenda = (fn, x = s, empresa = x.e1.id) => portaMaike.emLeitura({ clien
 const fonte = (id) => portaMaike.oQueExiste().catalogo.get(id);
 
 describe('leitura das fontes', () => {
-  test('as 27 fontes leem todos os campos, só do cliente e da fazenda pedidos', async () => {
+  test('as 35 fontes leem todos os campos, só do cliente e da fazenda pedidos', async () => {
     const { catalogo } = portaMaike.oQueExiste();
-    assert.equal(catalogo.size, 27);
+    assert.equal(catalogo.size, 35);
     const vazias = [];
     for (const f of catalogo.values()) {
       const campos = f.campos.map((c) => c.id);
@@ -125,7 +153,7 @@ describe('leitura das fontes', () => {
       for (const c of f.campos) for (const l of linhas) assert.equal(avaliarCondicao({ campo: c.id, op: 'vazio' }, l, { campos: camposDoMotor(f.campos) }), l[c.id] === null, `${f.id}.${c.id}`);
       if (!linhas.length) vazias.push(f.id);
     }
-    assert.deepEqual(vazias, ['financeiro.titulos', 'financeiro.baixas', 'atividades.lancamentos', 'patrimonio.diario'], 'as outras têm dado no cenário');
+    assert.deepEqual(vazias, ['financeiro.titulos', 'financeiro.baixas', 'patrimonio.diario'], 'as outras têm dado no cenário');
   });
 
   test('a condição corta no banco só o que sobra: o resultado é igual ao de avaliar tudo na memória', async () => {
@@ -151,9 +179,10 @@ describe('leitura das fontes', () => {
   test('passa de uma página sem repetir nem perder, e acima do teto recusa em vez de somar pela metade', async () => {
     const p = prisma();
     const marca = randomUUID().slice(0, 6);
+    const produto = await p.produto.create({ data: { cliente_id: s.c, empresa_id: s.e2.id, numero_produto: marca, nome_produto: `P ${marca}`, unidade_principal_estoque: 'L' } });
     await p.estoqueLoteNota.createMany({
       data: Array.from({ length: 4100 }, () => ({
-        cliente_id: s.c, empresa_id: s.e2.id, produto_id: s.diesel2.id, produto_nome: `P ${marca}`, local_estoque_id: s.local.id, local_estoque_nome: 'L', custo_unitario: '0.1', quantidade_entrada: '1.0001', quantidade_disponivel: '1.0001', status: 'Disponivel',
+        cliente_id: s.c, empresa_id: s.e2.id, produto_id: produto.id, produto_nome: `P ${marca}`, local_estoque_id: s.local.id, local_estoque_nome: 'L', custo_unitario: '0.1', quantidade_entrada: '1.0001', quantidade_disponivel: '1.0001', status: 'Disponivel',
       })),
     });
     const f = fonte('estoque.camadas');
@@ -166,6 +195,7 @@ describe('leitura das fontes', () => {
     const r = await naFazenda((x) => calcularIndicadores({ ...x, ...portaMaike.oQueExiste(), permite: () => true, casasDaMoeda: () => 2, ids: ['estoque.valor'], limite: 4000 }), s, s.e2.id);
     assert.deepEqual([r.indicadores[0].situacao, r.indicadores[0].valor, r.indicadores[0].motivo], ['SEM_VALOR', null, 'CONSULTA_GRANDE_DEMAIS']);
     await p.estoqueLoteNota.deleteMany({ where: { cliente_id: s.c, produto_nome: `P ${marca}` } });
+    await p.produto.delete({ where: { id: produto.id } });
   });
 
   test('produto em saco tem o saldo em quilo; quilo com litro não se somam', async () => {
@@ -200,6 +230,15 @@ describe('indicadores oficiais', () => {
       assert.deepEqual([i.valor, i.unidade, i.avisos], ['7.55', 'L/h', []]);
     }
     assert.equal((await um('patrimonio.litros_por_hora', { bem_id: s.caminhonete.id })).motivo, 'DIVISAO_POR_ZERO');
+    // O painel só de uma máquina (D-PROD-858): o custo é o dela, e não o da fazenda.
+    const modelo = await prisma().abastecimentoBem.findFirst({ where: { cliente_id: s.c, bem_id: s.trator.id, status: 'CONFIRMADO' } });
+    const dados = Object.fromEntries(Object.entries(modelo).filter(([k, v]) => v !== null && !['id', 'local_estoque_id', 'movimentacao_estoque_id', 'versao_de_id', 'tanque_id'].includes(k)));
+    const { id: outro } = await prisma().abastecimentoBem.create({ data: { ...dados, numero: 'SO-DE-UM', origem: 'EXTERNO', bem_id: s.caminhonete.id, custo_total: '100', operation_id: randomUUID() } });
+    const custo = async (q = {}) => Number((await um('patrimonio.custo_combustivel', { comparar: 'periodo_anterior', ...q })).valor);
+    const [daFazenda, ...deCada] = [await custo(), await custo({ bem_id: s.trator.id }), await custo({ bem_id: s.caminhonete.id })];
+    await prisma().abastecimentoBem.delete({ where: { id: outro } });
+    assert.deepEqual([deCada[1], (deCada[0] + deCada[1]).toFixed(2)], [100, daFazenda.toFixed(2)]);
+    assert.ok(deCada[0] > 0);
     const estimado = await um('patrimonio.litros_por_hora', { periodo: 'intervalo', de: '2027-06-05', ate: '2027-06-08' });
     // O segundo tanque cheio só vem no dia 10: até o dia 8, 30 L em 5 h (os 20 L do primeiro são de antes da conta).
     assert.deepEqual([estimado.valor, estimado.avisos.map((a) => a.codigo)], ['6.00', ['ESTIMADO']]);
@@ -315,10 +354,30 @@ describe('consumo por máquina', () => {
   });
 });
 
+describe('o que se gastou em cada atividade e manutenção (D-PROD-855)', () => {
+  const ler = (id, campos, x = s, empresa = x.e1.id) => naFazenda((f) => lerFonte(fonte(id), { ...f, campos, periodo: { de: '2027-06-01', ate: '2027-06-30' } }), x, empresa);
+  test('insumo, máquina e pessoa trazem a atividade, o pasto e o custo; o excluído não entra', async () => {
+    const [insumo, ...mais] = await ler('atividades.produtos', ['atividade', 'pasto', 'produto', 'quantidade', 'unidade', 'custo']);
+    const saida = await prisma().movimentacaoEstoque.findFirst({ where: { cliente_id: s.c, empresa_id: s.e1.id, tipo_movimentacao: 'Saída' }, orderBy: { id: 'asc' } });
+    assert.deepEqual([mais.length, insumo.atividade, insumo.pasto, Number(insumo.quantidade), insumo.unidade, Number(insumo.custo)], [0, 'Roçada', 'Pasto A', Number(saida.quantidade), saida.unidade_medida, Number(saida.valor_total)]);
+    assert.deepEqual((await ler('atividades.maquinas', ['bem', 'trabalho', 'uso_unidade', 'area_feita', 'custo'])).map((l) => [l.uso_unidade, Number(l.trabalho), Number(l.area_feita), Number(l.custo)]), [['h', 8.5, 12, 1275]]);
+    assert.deepEqual((await ler('atividades.pessoas', ['pessoa', 'unidade', 'quantidade', 'custo'])).map((l) => [l.pessoa, l.unidade, Number(l.quantidade), Number(l.custo)]), [['João', 'DIARIA', 2, 360]]);
+    const pecas = await ler('patrimonio.pecas', ['bem', 'tipo', 'produto', 'custo']);
+    assert.deepEqual(pecas.map((l) => [l.tipo, Number(l.custo)]), [['CORRETIVA', Number(saida.valor_total)]]);
+    for (const id of ['atividades.produtos', 'atividades.maquinas', 'atividades.pessoas', 'patrimonio.pecas', 'atividades.planejamentos', 'pastos.forragem']) assert.deepEqual(await ler(id, [fonte(id).data], s, s.e2.id), [], `${id}: a outra fazenda não entra`);
+  });
+  test('sem ver custo, o custo da atividade e da peça não existe para a pessoa', async () => {
+    const u = await s.conta({ modulos_permitidos: ['patrimonio', 'manejo'], permissoes_telas: [{ modulo_id: 'patrimonio', tela_id: 'pat-bens-patrimoniais', visualizar: true }, { modulo_id: 'manejo', tela_id: 'pec-lancar-atividade', visualizar: true }] });
+    const vistas = (await ok(req('GET', '/plataforma/fontes', u.token))).fontes.filter((f) => ['atividades.produtos', 'atividades.maquinas', 'atividades.pessoas', 'patrimonio.pecas'].includes(f.id));
+    assert.equal(vistas.length, 4);
+    assert.deepEqual(vistas.flatMap((f) => f.campos).filter((c) => c.id.startsWith('custo')), []);
+  });
+});
+
 describe('permissão, isolamento e recusas', () => {
   test('cada pessoa vê só as fontes, os campos e os indicadores das telas dela', async () => {
     const ver = async (token) => (await ok(req('GET', '/plataforma/fontes', token))).fontes;
-    assert.equal((await ver(s.token)).length, 27);
+    assert.equal((await ver(s.token)).length, 35);
     assert.deepEqual((await ver(s.leitor.token)).map((f) => f.id), ['patrimonio.abastecimentos', 'patrimonio.consumo', 'patrimonio.consumo_por_maquina']);
     assert.ok(!JSON.stringify(await ver(s.token)).includes('caminho'), 'o caminho no banco não sai');
     const { indicadores } = await valores({ ids: 'patrimonio.litros_por_hora,financeiro.a_pagar,estoque.valor' }, s.leitor.token);

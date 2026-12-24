@@ -207,6 +207,9 @@ const COLUNAS_OK = [
   { table_name: 'LocalEstoque', column_name: 'extras' },
   { table_name: 'Produto', column_name: 'extras' },
   { table_name: 'Setor', column_name: 'extras' },
+  // D-PROD-817: os comentários e as visões guardadas do MAK Studio.
+  { table_name: 'RegistroStudioComentario', column_name: 'marcados' },
+  { table_name: 'VisaoStudio', column_name: 'dados' },
   // D-PROD-741: os registros do MAK Studio, com o índice, os efeitos e as fotos.
   { table_name: 'RegistroStudio', column_name: 'valores' },
   { table_name: 'RegistroStudioIndice', column_name: 'campo_id' },

@@ -13,6 +13,8 @@ import { randomUUID } from 'node:crypto';
 
 import { criarApp, criarTenant, limparBanco, encerrar, autenticarNoApp, criarEmpresaNoLedger } from './helpers.mjs';
 import { getPrismaClient } from '../src/database/prismaClient.js';
+import { lerFonte } from '../src/plataforma/catalogoDados/leitorFonte.js';
+import { portaMaike } from '../src/plataforma/porta/portaMaike.js';
 
 /** @type {import('fastify').FastifyInstance} */
 let app;
@@ -136,6 +138,11 @@ describe('custo da atividade com o que saiu pelo diário', () => {
     const diesel = await x.ok(x.lancar(abastecer(x, '50')), 201);
     const esperado = { produtos: 60, maquinas: 300, mao_de_obra: 0, total: 360, linhas_sem_custo: 0, diario_por_ano: { 2027: 360 } };
     assert.deepEqual(await custoDoAvulso(x), esperado);
+    // A lista dos relatórios soma o mesmo, sem o combustível, que é dos abastecimentos (D-PROD-855).
+    const naLista = async (extra = {}) => portaMaike.emLeitura({ clienteId: x.c }, x.e.id, (f) => lerFonte(portaMaike.oQueExiste().catalogo.get('atividades.produtos'), { ...f, clienteId: x.c, campos: ['pasto', 'atividade', 'maquina', 'produto', 'quantidade', 'unidade', 'custo'], periodo: { de: '2027-06-01', ate: '2027-06-30' }, com_id: true, ...extra }));
+    const [insumo, ...mais] = await naLista();
+    assert.deepEqual([mais.length, insumo._registro, insumo.pasto, insumo.maquina, Number(insumo.quantidade), insumo.unidade, Number(insumo.custo)], [0, x.servico.id, x.pasto.nome, x.trator.nome, 30, 'KG', 60]);
+    assert.deepEqual([(await naLista({ recorte: { produto_id: x.ureia.id } })).length, (await naLista({ recorte: { produto_id: x.diesel.id } })).length], [1, 0]);
 
     // O custo da máquina é o de antes: o combustível dela, e nada dos insumos da atividade.
     const historico = await x.ok(x.req('GET', `/processos-area/maquinas/${x.trator.id}/historico?empresa_id=${x.e.id}`));

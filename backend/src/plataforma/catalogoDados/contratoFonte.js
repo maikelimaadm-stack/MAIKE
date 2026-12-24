@@ -13,7 +13,8 @@
  *
  * De onde vem o valor de um campo (um só):
  *   caminho — coluna do modelo, ou de uma relação para UM registro (`bem.nome`); `senao` é a segunda opção, quando vazia;
- *   busca   — coluna de outro modelo, achada pelo id que outro campo da linha traz (quando o banco não tem a relação);
+ *   busca   — coluna de outro modelo, achada pelo id que outro campo da linha traz (quando o banco não tem a relação); o `senao`
+ *             é a coluna da própria linha, quando não se acha nada;
  *   conta   — fórmula sobre os outros campos da linha.
  * Duas formas só existem no catálogo de UMA pessoa, montado a cada pedido (`porta/fontesDaPessoa.js`), nunca em código:
  *   ler     — junto do `caminho`: transforma o que veio da coluna (campo criado no MAK Studio, dentro de `extras`);
@@ -32,6 +33,9 @@
  *
  * `unidade_de`: o valor está na unidade que OUTRO campo da linha diz (a quantidade do movimento está em kg ou em L,
  * conforme o produto; o valor está na moeda do título). O motor recusa somar linhas de unidades diferentes.
+ * `pesa`: o número é por unidade de OUTRO (o preço de cada quilo): a média dele leva em conta quantos foram, e pede a unidade desse
+ * outro separada (D-PROD-855).
+ * `zerados`: num retrato que só traz o que tem saldo, como achar o que acabou, para a automação que soma (D-PROD-856).
  * `cadastro`: o campo é o id de um item do catálogo do sistema (`produto`, `bem_patrimonial`): dá para recortar por ele.
  *
  * A validação é fail-closed, contra os metadados do banco: fonte com problema derruba o catálogo na subida.
@@ -53,14 +57,14 @@ const PROIBIDOS = /(^|_)(cpf|cnpj|rg|senha|token|telefone|email|endereco|data_na
  * @typedef {{
  *   id: string, nome: string, tipo: string, casas?: number, grandeza?: any, unidade?: string, unidade_de?: string, opcoes?: readonly string[], cadastro?: string,
  *   caminho?: string, senao?: string, busca?: { modelo: string, por: string, caminho: string }, conta?: any,
- *   converte?: { valores: Record<string, string>, outros: string }, exige?: Exigencia[], descricao?: string, adiante?: boolean, opcoes_da_pessoa?: boolean,
+ *   converte?: { valores: Record<string, string>, outros: string }, exige?: Exigencia[], descricao?: string, adiante?: boolean, opcoes_da_pessoa?: boolean, pesa?: string,
  *   ler?: (valor: any) => any, liga?: { por: string, fonte: any, campo: string }, interno?: boolean, alvo?: string, rotulo?: string, ligado?: boolean,
  * }} CampoDaFonte
  * @typedef {{ tx: any, clienteId: string, empresaId: string, periodo: (import('../../../../compartilhado/plataforma/periodos.js').Periodo & { campo?: string })|null, recorte: Record<string, string>, hoje: string, limite: number, registros?: string[]|null }} PedidoDeLeitura
  * @typedef {{
  *   id: string, modulo: string, nome: string, descricao: string, versao: number, natureza: string, modelo?: string,
  *   ler?: (pedido: PedidoDeLeitura) => Promise<Array<Record<string, any>>>, chave?: string[],
- *   exige: Exigencia[], exportavel?: boolean, filtro_base?: Record<string, any>, data?: string, periodo_livre?: boolean, por_registro?: boolean, registro?: string, fatos?: any[], campos: CampoDaFonte[],
+ *   exige: Exigencia[], exportavel?: boolean, filtro_base?: Record<string, any>, zerados?: { filtro: Record<string, any>, campos: readonly string[], quais: (pedido: any) => Promise<string[]> }, data?: string, periodo_livre?: boolean, por_registro?: boolean, registro?: string, abre?: { tipo?: string, id?: string, numero?: string, titulo?: string, so_se?: readonly [string, any] }, fatos?: any[], campos: CampoDaFonte[],
  * }} Fonte
  * @typedef {Map<string, { fields: ReadonlyArray<any> }>} Modelos  metadados do banco, por nome do modelo
  * @typedef {{ telas: Record<string, any>, acoes: readonly string[], modelos: Modelos, cadastros: readonly string[] }} Referencias
@@ -134,7 +138,7 @@ export const problemasDaFonte = (f, { telas, acoes, modelos, cadastros }) => {
     if (calculada) { if (origens.some((k) => k !== 'conta')) erro(`${o}: fonte calculada não cita coluna do banco`); continue; }
     if (origens.length !== 1) { erro(`${o}: declare caminho, busca OU conta`); continue; }
     if (c.caminho) coluna(c, o, f.modelo, c.caminho);
-    if (c.senao) { if (!c.caminho || c.tipo !== 'texto') erro(`${o}: senao só em coluna de texto`); else coluna(c, o, f.modelo, c.senao); }
+    if (c.senao) { if (c.conta || c.tipo !== 'texto') erro(`${o}: senao só em coluna de texto`); else coluna(c, o, f.modelo, c.senao); }
     if (c.busca) {
       const alvo = modelos.get(c.busca.modelo);
       if (c.busca.caminho.includes('.')) erro(`${o}: busca só em coluna direta`);
@@ -142,11 +146,16 @@ export const problemasDaFonte = (f, { telas, acoes, modelos, cadastros }) => {
       else coluna(c, o, c.busca.modelo, c.busca.caminho);
     }
   }
+  for (const [k, caminho] of Object.entries(f?.abre ?? {})) {
+    if (calculada) erro('abre: só em fonte do banco');
+    else if (k === 'tipo' ? !modelos.get(caminho) : k === 'so_se' ? Boolean(resolverCaminho(modelos, f.modelo, caminho[0]).problema) : !['id', 'numero', 'titulo'].includes(k) || resolverCaminho(modelos, f.modelo, caminho).tipo !== 'String') erro(`abre.${k}: ${caminho} não serve`);
+  }
   if (!campos.size) erro('sem campos');
   if (f?.chave && (!calculada || !f.chave.length || f.chave.some((c) => !campos.has(c)))) erro('chave: só em fonte calculada, com campos dela');
   const semConta = Object.fromEntries([...campos].filter(([, c]) => !c.conta));
   for (const c of campos.values()) {
     if (c.unidade_de && !['texto', 'opcao'].includes(campos.get(c.unidade_de)?.tipo)) erro(`campo ${c.id}: unidade_de aponta para campo inexistente ou que não é texto`);
+    if (c.pesa && ![c, campos.get(c.pesa)].every((x) => ['decimal', 'inteiro'].includes(x?.tipo))) erro(`campo ${c.id}: pesa aponta para campo que não é número`);
     if (c.busca && !campos.get(c.busca.por)?.caminho) erro(`campo ${c.id}: busca por campo que não é coluna da fonte`);
     if (c.conta) {
       const r = validarFormula(c.conta, { campos: semConta });

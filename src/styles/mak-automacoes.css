@@ -42,6 +42,8 @@
 .mk-aut__falta > li { display: flex; gap: 8px; padding: 2px 0; }
 .mk-aut__falta svg { flex: none; margin-top: 2px; }
 .mk-aut__achado { margin: 0 0 4px; color: var(--ds-acento-texto); font-size: 14px; font-weight: 600; }
+.mk-aut__casos { margin: 0 0 8px; padding-left: 18px; color: var(--ds-texto); font-size: 13px; }
+.mk-aut__casos li { overflow-wrap: anywhere; }
 .mk-aut__legenda { margin: 12px 0 6px; color: var(--ds-texto); font-size: 13px; font-weight: 600; }
 .mk-aut__aviso { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: 12px; background: var(--ds-superficie-2); color: var(--ds-texto-2); font-size: 12.5px; overflow-wrap: anywhere; }
 .mk-aut__aviso > b { color: var(--ds-texto); font-size: 13px; }

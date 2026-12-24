@@ -9,6 +9,7 @@ import { MAX_ITENS, MOTIVO_IMPLANTACAO, TIPO_CRIAR, efeitoDoItem } from '../../.
 import { listarMotivos } from '../../../modules/estoqueEntradas/motivoEntradaEstoqueService.js';
 import { SELECT_CONVERSOES, listarConversoesPublicas, unidadeEstoqueEfetiva } from '../../../modules/produtos/produtoUnidadesConversao.js';
 import { TETO_DE_CADASTROS, comARegraDoCadastro } from './comum.js';
+import { desfazerEntrada } from './desfazer.js';
 import { COMO_SE_ESCREVE } from './produtos.js';
 
 const OBSERVACAO = 'Estoque inicial, importado de planilha';
@@ -86,6 +87,7 @@ export const DESTINO_ESTOQUE_INICIAL = Object.freeze({
   /** @param {any} db @param {import('./comum.js').Onde} onde @param {string[]} recibos */
   gravados: async (db, onde, recibos) => [...(await entradasDosRecibos(db, onde, recibos)).keys()],
   registros: entradasDosRecibos,
+  desfazer: desfazerEntrada('Importação de planilha desfeita', { exige: [['ESTOQUE', 'entrada']] }),
   /** `valores`: o lote e a validade como estão na planilha; no produto que não controla lote eles não vão no pedido, mas dizem que são dois. @param {any} corpo @param {Record<string, any>} [valores] */
   chaves: ({ itens: [i] }, valores = i) => [
     { chave: `produto=${i.produto_id}`, nome: 'produto', forca: 'igual', ja_existe: 'este produto já tem estoque lançado; corrija pela entrada ou pela contagem' },

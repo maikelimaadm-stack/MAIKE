@@ -18,6 +18,7 @@ export * from './definicoes.js';
 export * from './aparelho.js';
 export * from './uso.js';
 export * from './ligados.js';
+export * from './visoesGuardadas.js';
 export * from './duplicar.js';
 export * from './fonte.js';
 export * from './construtor.js';

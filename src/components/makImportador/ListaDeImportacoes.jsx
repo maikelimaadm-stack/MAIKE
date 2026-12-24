@@ -1,9 +1,10 @@
 import React, { useCallback, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import CadastroBase1Screen from "@/components/cadastro/base1/CadastroBase1Screen";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { useCelular } from "@/components/common/MobileSheet";
+import { Nota } from "@/components/makStudio/PecasDoStudio";
 import JanelaDeModelos from "./JanelaDeModelos";
 import { SeloDaImportacao } from "./PecasDaImportacao";
 import { CHAVE_DO_IMPORTADOR } from "./useMesaDaImportacao";
@@ -61,8 +62,11 @@ export default function ListaDeImportacoes({ alto, empresaId, abrir, comecar }) 
   const [modelos, setModelos] = useState(false);
   const buscar = t("importer.buscar", "Buscar importações…");
   const novo = t("importer.novaImportacao", "Nova importação");
+  const chave = [CHAVE_DO_IMPORTADOR, "lista", "linhas", empresaId];
+  // A lista já as pediu: aqui só se olha se há outras mais antigas.
+  const vieram = useQuery({ queryKey: chave, queryFn: () => listarImportacoes(empresaId), enabled: false }).data;
   const fetchPage = useCallback(async (/** @type {{ limit: number, q?: string }} */ { limit, q }) => {
-    const linhas = await cliente.fetchQuery({ queryKey: [CHAVE_DO_IMPORTADOR, "lista", "linhas", empresaId], queryFn: () => listarImportacoes(empresaId) });
+    const { linhas } = await cliente.fetchQuery({ queryKey: [CHAVE_DO_IMPORTADOR, "lista", "linhas", empresaId], queryFn: () => listarImportacoes(empresaId) });
     const termo = semAcento(q ?? "");
     const items = linhas.filter((l) => semAcento(l.arquivo).includes(termo));
     return { items, next_cursor: null, has_more: false, total: items.length, limit };
@@ -82,7 +86,7 @@ export default function ListaDeImportacoes({ alto, empresaId, abrir, comecar }) 
       controller={{ ...c, saving: false, handleEdit: (/** @type {any} */ l) => abrir(l.id), handleEditSelected: abrirMarcado, onViewModeChange: (/** @type {string} */ m) => (m === "record" ? void abrirMarcado() : c.onViewModeChange(m)) }}
       listErrorMessage={fraseDaRecusa(c.listaQueryError, t("importer.naoCarregou", "Não foi possível carregar as importações. Confira a internet e tente de novo."))}
       recordForm={null} showDelete={false} showDuplicate={false} additionalMoreActions={[{ key: "modelos", label: t("importer.modelos", "Modelos de planilha"), simbolo: sfDaAcao("camposDaLista"), onSelect: () => setModelos(true) }]} onCreate={comecar} deleteDialog={{ title: "", descriptionOne: "", descriptionMany: () => "" }}
-      contagemNomes={{ um: t("importer.importacaoMinusculo", "importação"), varios: t("importer.importacoesMinusculo", "importações") }} listBanner={alto}
+      contagemNomes={{ um: t("importer.importacaoMinusculo", "importação"), varios: t("importer.importacoesMinusculo", "importações") }} listBanner={<>{alto}{vieram?.ha_mais ? <Nota>{t("importer.maisRecentes", "Aqui estão as {{quantas}} mais recentes. As mais antigas continuam guardadas.", { quantas: numeroNaTela(vieram.linhas.length) })}</Nota> : null}</>}
       listSlot={(
         <CadastroBase1Grade
           rows={c.visibleRows} columns={IMPORTACOES_COLUNAS} storageKey="colunas_mak_importacoes" droppableId="colunas-mak-importacoes" getFieldValue={valorDaImportacao} renderCell={celula}

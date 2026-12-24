@@ -188,23 +188,28 @@ export const sugerirCorrespondencia = (colunas, destino) => {
 const semAsDatas = (padroes, campos) => { const tipos = new Map(campos.map((c) => [c.id, c.tipo])); return Object.fromEntries(Object.entries(padroes ?? {}).filter(([k]) => tipos.has(k) && !['data', 'data_hora'].includes(String(tipos.get(k))))); };
 /** O modelo guarda o título de cada coluna, não a posição: a planilha pode mudar de ordem. @param {any} mapa @param {readonly ColunaVista[]} colunas @param {readonly Campo[]} campos os do cadastro */
 export const paraModelo = (mapa, colunas, campos) => ({
-  colunas: mapa.colunas.map((/** @type {any} */ m) => ({ titulo: chaveDoTitulo(colunas.find((c) => c.coluna === m.coluna)?.titulo), campo: m.campo, ...(m.formato ? { formato: m.formato } : {}) })),
+  colunas: mapa.colunas.map((/** @type {any} */ m) => {
+    const titulo = chaveDoTitulo(colunas.find((c) => c.coluna === m.coluna)?.titulo);
+    const iguais = colunas.filter((c) => chaveDoTitulo(c.titulo) === titulo);
+    // Duas colunas "Valor": o modelo guarda qual delas é.
+    return { titulo, campo: m.campo, ...(titulo && iguais.length > 1 ? { vez: iguais.findIndex((c) => c.coluna === m.coluna) + 1, de: iguais.length } : {}), ...(m.formato ? { formato: m.formato } : {}) };
+  }),
   padroes: semAsDatas(mapa.padroes, campos),
 });
 
 /**
- * O modelo que serve para estas colunas: todos os títulos dele estão no arquivo, sem repetição. Vence o que cobre mais.
+ * O modelo que serve para estas colunas: todos os títulos dele estão no arquivo, e os repetidos são tantos quantos eram. Vence o que cobre mais.
  * @param {ReadonlyArray<{ id: string, nome: string, documento: any }>} modelos @param {readonly ColunaVista[]} colunas @param {DestinoVisto} destino
  */
 export const acharModelo = (modelos, colunas, destino) => {
   const titulos = colunas.map((c) => chaveDoTitulo(c.titulo));
   const campos = new Set(destino.campos.map((c) => c.id));
   const [melhor] = modelos
-    .filter((m) => m.documento.colunas.length && m.documento.colunas.every((/** @type {any} */ x) => x.titulo && campos.has(x.campo) && titulos.filter((t) => t === x.titulo).length === 1))
+    .filter((m) => m.documento.colunas.length && m.documento.colunas.every((/** @type {any} */ x) => x.titulo && campos.has(x.campo) && titulos.filter((t) => t === x.titulo).length === (x.de ?? 1)))
     .sort((a, b) => b.documento.colunas.length - a.documento.colunas.length);
   if (!melhor) return null;
   return {
     id: melhor.id, nome: melhor.nome, padroes: semAsDatas(melhor.documento.padroes, destino.campos),
-    colunas: melhor.documento.colunas.map((/** @type {any} */ x) => ({ coluna: colunas[titulos.indexOf(x.titulo)].coluna, campo: x.campo, ...(x.formato ? { formato: x.formato } : {}) })),
+    colunas: melhor.documento.colunas.map((/** @type {any} */ x) => ({ coluna: colunas.filter((_c, i) => titulos[i] === x.titulo)[(x.vez ?? 1) - 1].coluna, campo: x.campo, ...(x.formato ? { formato: x.formato } : {}) })),
   };
 };
