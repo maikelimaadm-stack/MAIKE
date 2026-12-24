@@ -125,12 +125,12 @@ export const importacoesNoBanco = Object.freeze({
   /**
    * A vez de gravar: uma chamada por vez em cada cadastro da fazenda, senão duas planilhas iguais passariam juntas pela
    * conferência de repetição. A primeira vez é a confirmação da pessoa.
-   * @param {any} contexto @param {any} i @param {string} digest @returns {Promise<{ vez: any }|{ motivo: 'outra_gravando'|'ja_gravando'|'mudou' }>}
+   * @param {any} contexto @param {any} i @param {string} digest @param {boolean} [doCliente] o cadastro vale para todas as fazendas @returns {Promise<{ vez: any }|{ motivo: 'outra_gravando'|'ja_gravando'|'mudou' }>}
    */
-  pegarVez: (contexto, i, digest) => emGravacao(contexto, async ({ tx, acesso, anotar }) => {
-    await travarEscopo(tx, `importacao:${i.cliente_id}:${i.empresa_id}:${i.destino}`);
+  pegarVez: (contexto, i, digest, doCliente = false) => emGravacao(contexto, async ({ tx, acesso, anotar }) => {
+    await travarEscopo(tx, `importacao:${i.cliente_id}:${doCliente ? '*' : i.empresa_id}:${i.destino}`);
     const agora = new Date();
-    const outra = await tx.importacao.findFirst({ where: { cliente_id: i.cliente_id, empresa_id: i.empresa_id, destino: i.destino, gravando_ate: { gt: agora } }, select: { id: true } });
+    const outra = await tx.importacao.findFirst({ where: { cliente_id: i.cliente_id, ...(doCliente ? {} : { empresa_id: i.empresa_id }), destino: i.destino, gravando_ate: { gt: agora } }, select: { id: true } });
     if (outra) return { motivo: outra.id === i.id ? 'ja_gravando' : 'outra_gravando' };
     const primeira = (await tx.importacao.findUnique({ where: onde(i), select: { confirmado_em: true } }))?.confirmado_em === null;
     const { count } = await tx.importacao.updateMany({
@@ -152,13 +152,13 @@ export const importacoesNoBanco = Object.freeze({
   }),
   /** Os recibos que podem já ter virado registro nesta importação. @param {any} i @returns {Promise<Set<string>>} */
   recibos: async (i) => new Set((await getPrismaClient().importacaoLinha.findMany({ where: { ...daImportacao(i), situacao: { in: ['PRONTA', 'GRAVADA'] } }, select: { recibo: true } })).map((l) => l.recibo)),
-  /** @param {any} i @param {string} linhaId @param {Record<string, any>} dados */
-  marcarLinha: async (i, linhaId, dados) => { await getPrismaClient().importacaoLinha.update({ where: { cliente_id_id: { cliente_id: i.cliente_id, id: linhaId } }, data: dados }); },
+  /** Uma linha, ou as que entraram juntas: todas de uma vez, para uma queda não deixar metade marcada. @param {any} i @param {string[]} ids @param {Record<string, any>} dados */
+  marcarLinhas: async (i, ids, dados) => { await getPrismaClient().importacaoLinha.updateMany({ where: { ...daImportacao(i), id: { in: ids } }, data: dados }); },
 
   /**
    * Cancela. As linhas que não viraram registro são apagadas (podem ter documento de gente); as gravadas ficam no histórico.
    * Antes de apagar, procura no cadastro as que gravaram e não foram marcadas, porque o servidor caiu entre as duas coisas.
-   * @param {any} contexto @param {any} i @param {(tx: any, recibos: string[]) => Promise<string[]>} gravados dos recibos, os que já são registro @returns {Promise<boolean>} `false`: já terminou, ou está gravando neste instante
+   * @param {any} contexto @param {any} i @param {(tx: any, linhas: Array<{ recibo: string, corpo: any }>) => Promise<Map<string, string>>} gravados destas linhas, o registro de cada recibo que já é um @returns {Promise<boolean>} `false`: já terminou, ou está gravando neste instante
    */
   cancelar: (contexto, i, gravados) => emGravacao(contexto, async ({ tx, anotar }) => {
     const { count } = await tx.importacao.updateMany({
@@ -166,15 +166,16 @@ export const importacoesNoBanco = Object.freeze({
       data: { situacao: 'CANCELADA', gravando_ate: null, concluida_em: new Date(), simulacao: Prisma.DbNull },
     });
     if (!count) return false;
-    const talvez = await tx.importacaoLinha.findMany({ where: { ...daImportacao(i), situacao: { in: ['PRONTA', 'RECUSADA'] } }, select: { recibo: true } });
-    const achados = await gravados(tx, talvez.map((/** @type {any} */ l) => l.recibo));
-    if (achados.length) {
+    const talvez = await tx.importacaoLinha.findMany({ where: { ...daImportacao(i), situacao: { in: ['PRONTA', 'RECUSADA'] } }, select: { recibo: true, corpo: true } });
+    const achados = await gravados(tx, talvez);
+    if (achados.size) {
       await tx.$executeRaw(Prisma.sql`
-        UPDATE "ImportacaoLinha" SET situacao = 'GRAVADA', registro_id = recibo, gravada_em = now(), motivos = '[]'::jsonb, "updatedAt" = now()
-         WHERE cliente_id = ${i.cliente_id} AND importacao_id = ${i.id} AND recibo IN (${Prisma.join(achados)})`);
+        UPDATE "ImportacaoLinha" l SET situacao = 'GRAVADA', registro_id = f.registro, gravada_em = now(), motivos = '[]'::jsonb, "updatedAt" = now()
+          FROM unnest(${[...achados.keys()]}::text[], ${[...achados.values()]}::text[]) AS f(recibo, registro)
+         WHERE l.cliente_id = ${i.cliente_id} AND l.importacao_id = ${i.id} AND l.recibo = f.recibo`);
     }
     const { count: apagadas } = await tx.importacaoLinha.deleteMany({ where: { ...daImportacao(i), situacao: { not: 'GRAVADA' } } });
-    await anotar({ acao: 'importacao.cancelar', entidade: 'Importacao', id: i.id, depois: { linhas_descartadas: apagadas, ...(achados.length ? { achadas_no_cadastro: achados.length } : {}) } });
+    await anotar({ acao: 'importacao.cancelar', entidade: 'Importacao', id: i.id, depois: { linhas_descartadas: apagadas, ...(achados.size ? { achadas_no_cadastro: achados.size } : {}) } });
     return true;
   }, { demorada: true }),
 

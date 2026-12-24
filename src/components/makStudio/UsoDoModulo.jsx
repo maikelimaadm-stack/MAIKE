@@ -103,6 +103,7 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
   const ida = useIdaEVolta();
   /** O registro aberto por uma ligação de outro, e o nome de onde se veio; `novo` = o lançamento que ela abriu. */
   const [vindo, setVindo] = useState(/** @type {{ id: string, nome: string }|null} */ (null));
+  const [vendoProntos, setVendoProntos] = useState(false);
   const [imprimindo, setImprimindo] = useState(/** @type {any} */ (null));
   const fimDaImpressao = useCallback(() => setImprimindo(null), []);
   const [mostradas, setMostradas] = useState(/** @type {any[]|null} */ (null));
@@ -394,7 +395,7 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
       {online ? null : <p className="mk-uso__faixa" role="status" data-testid="uso-sem-internet"><SemInternet className="h-4 w-4" aria-hidden /> <span>{avisoSemInternet(def, guardados, politica.criar === true && podeCriar)}</span></p>}
       {recado ? <p className="mk-uso__faixa" role="status" data-testid="uso-recado"><span>{recado}</span></p> : null}
       {segura ? <EsperandoEnvio modulo={modulo} quem={quem} online={online} /> : null}
-      {esperando ? <EsperandoDoModulo moduloId={modulo.id} empresaId={quem.empresa_id} /> : null}
+      {esperando ? <EsperandoDoModulo moduloId={modulo.id} empresaId={quem.empresa_id} ver={vendoProntos} setVer={setVendoProntos} /> : null}
     </>
   );
   return (
@@ -438,7 +439,7 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
           <PillBtn key={key} tone="gray" className="mg-act-ic mg-toolbar__action--wide" onClick={onSelect} disabled={salvando} aria-label={label} title={label} data-testid={`uso-${key}`}><Icone className="h-4 w-4" aria-hidden /></PillBtn>
         )) : null}
         extraToolbarNoFlutuante={(salvando ? [] : acoes).map(({ key, label, Icone, onSelect }) => ({ key, label, icon: <Icone />, onSelect }))}
-        additionalMoreActions={[...(aoImportar && podeCriar && online ? [{ key: "importar-planilha", label: t("importer.importarPlanilha", "Importar planilha"), simbolo: sfDaAcao("importar"), onSelect: aoImportar }] : []), ...(um && pode(um, "cancelar") ? [{ key: "cancelar-registro", disabled: salvando, label: t("studio.cancelarEste", "Cancelar {{nome}}", { nome: nomeDesteRegistro(def, um) }), simbolo: sfDaAcao("fechar"), icon: <Recusar className="h-4 w-4" />, onSelect: () => setPedindoMotivo({ acao: "cancelar", registros: [um] }) }] : [])]}
+        additionalMoreActions={[...(aoImportar && podeCriar && online ? [{ key: "importar-planilha", label: t("importer.importarPlanilha", "Importar planilha"), simbolo: sfDaAcao("importar"), onSelect: aoImportar }] : []), ...(esperando ? [{ key: "prontos", label: t("automation.lancamentosProntos", "Lançamentos prontos"), simbolo: sfDaAcao("historico"), onSelect: () => setVendoProntos(true) }] : []), ...(um && pode(um, "cancelar") ? [{ key: "cancelar-registro", disabled: salvando, label: t("studio.cancelarEste", "Cancelar {{nome}}", { nome: nomeDesteRegistro(def, um) }), simbolo: sfDaAcao("fechar"), icon: <Recusar className="h-4 w-4" />, onSelect: () => setPedindoMotivo({ acao: "cancelar", registros: [um] }) }] : [])]}
         deleteDialog={{
           title: t("studio.excluirPergunta", "Excluir?"), descriptionOne: um ? t("studio.excluirUm", "{{nome}} sai da lista.", { nome: nomeDesteRegistro(def, um) }) : "",
           descriptionMany: (n) => t("studio.excluirVarios", { one: "{{count}} registro sai da lista.", other: "{{count}} registros saem da lista." }, { count: n }),

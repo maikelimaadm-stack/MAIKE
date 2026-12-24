@@ -19,7 +19,7 @@
 .mk-rel__pe { display: flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 14px; border-top: 1px solid var(--ds-linha); color: var(--ds-texto-2); font-size: 13px; }
 
 .mk-rel__grupos { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; color: var(--ds-texto-2); font-size: 13px; }
-.mk-studio__cab + .mk-rel__grupos { margin: 0 0 10px; }
+.mk-studio__cab + .mk-rel__grupos, .mk-rel__grupos + .mk-rel__grupos { margin: 0 0 10px; }
 .mk-rel__grupos > b { color: var(--ds-texto); font-weight: 600; }
 .mk-rel__marca { display: inline-flex; min-height: 30px; align-items: center; gap: 6px; padding: 0 4px 0 12px; border: 1px solid color-mix(in srgb, var(--ds-acento) 35%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--ds-acento) 12%, transparent); color: var(--ds-acento-texto); font-size: 13px; font-weight: 600; }
 .mk-rel__marca > button { display: inline-flex; min-width: 24px; height: 24px; align-items: center; justify-content: center; gap: 4px; padding: 0 4px; border: 0; background: transparent; color: inherit; font-size: 12.5px; font-weight: 500; }
@@ -47,6 +47,7 @@
 .mk-rel__linhas > li:first-child { border-top: 0; }
 .mk-rel__linhas > li > b { overflow-wrap: anywhere; color: var(--ds-texto); font-size: 15px; font-weight: 600; }
 .mk-rel__linhas > li > span { color: var(--ds-texto-2); }
+.mk-rel__linhas > li > .mk-rel__meses { display: flex; flex-wrap: wrap; gap: 2px 14px; }
 .mk-rel__linhas > li.is-soma { background: var(--ds-superficie-2); }
 .mk-rel__lado { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .mk-rel__lado > b { color: var(--ds-texto); font-size: 15px; font-variant-numeric: tabular-nums; }
@@ -76,7 +77,7 @@
 .mk-graf .is-zero { stroke: var(--ds-borda-forte); }
 .mk-graf__faixa { fill: var(--ds-texto); opacity: .06; }
 .mk-graf__linha { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.mk-graf__fatia, .mk-graf circle { stroke: var(--ds-superficie); stroke-width: 2; }
+.mk-graf__fatia, .mk-graf circle:not(.mk-graf__anel) { stroke: var(--ds-superficie); stroke-width: 2; }
 .mk-graf__balao { position: absolute; z-index: 1; top: 0; display: grid; gap: 2px; max-width: 60%; margin-left: 12px; padding: 8px 10px; border-radius: 8px; background: var(--ds-superficie); box-shadow: var(--ds-s2); font-size: 13px; pointer-events: none; }
 .mk-graf__balao.is-esq { margin-left: -12px; transform: translateX(-100%); }
 .mk-graf__legenda { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 8px; padding: 0; list-style: none; color: var(--ds-texto-2); font-size: 13px; }

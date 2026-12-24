@@ -120,6 +120,49 @@ describe('a lista', () => {
     await within(janela).findByText('Nenhum lançamento esperando.');
     expect(servidor.gravacoes.map((g) => g.split('/').slice(-2).join('/'))).toEqual(['prop-1/confirmar', 'prop-2/confirmar', 'prop-1/recusar']);
   });
+
+  it('corrigir antes de confirmar: os campos com o que a automação pôs, e vai só o que mudou (D-PROD-844)', async () => {
+    const corrigir = [
+      { id: 'itens.0.quantidade', nome: 'Quantidade', especie: 'numero', obrigatorio: true, casas: 4, valor: '12.5' }, { id: 'descricao', nome: 'Descrição', especie: 'texto', obrigatorio: false, valor: 'REVISÃO' },
+      { id: 'c_frete', nome: 'Frete', especie: 'opcao', obrigatorio: false, opcoes: [{ id: 'o_nosso', nome: 'Nosso' }, { id: 'o_deles', nome: 'Do cliente' }], valor: 'o_nosso' }, { id: 'c_urgente', nome: 'Urgente', especie: 'logico', obrigatorio: true, valor: null },
+      { id: 'c_nota', nome: 'Nota', especie: 'texto', longo: true, maximo: 400, automatico: 'Sem nota', obrigatorio: false, valor: 'linha um\nlinha dois' },
+    ];
+    ligarServidor({ propostas: [{ ...PROPOSTA, linhas: [...PROPOSTA.linhas, { rotulo: 'Quantidade', valor: '12,5 L' }], linhas_fixas: PROPOSTA.linhas, visto: '2026-11-16T10:00:00.000Z', corrigir, recusa: 'falta saldo' }, { ...PROPOSTA, id: 'prop-2', titulo: 'Do registro' }] });
+    await abrirTela();
+    await clicar(within(await screen.findByTestId('automacao-esperando')).getByRole('button', { name: 'Ver' }));
+    const janela = await screen.findByTestId('automacao-janela-propostas');
+    const [p, semCorrecao] = await within(janela).findAllByTestId('automacao-proposta');
+    expect(within(semCorrecao).queryByRole('button', { name: /Corrigir/ })).toBeNull();
+    await clicar(within(p).getByRole('button', { name: /Corrigir/ }));
+    expect(within(p).getByTestId('previa-corrigir-itens.0.quantidade')).toHaveValue('12,5');
+    expect(p).toHaveTextContent('Trator 02');
+    expect(p).not.toHaveTextContent('12,5 L');
+    await digitar(within(p).getByTestId('previa-corrigir-itens.0.quantidade'), '15,25');
+    expect(within(p).getByTestId('previa-corrigir-c_nota')).toHaveValue('linha um\nlinha dois');
+    expect(p).toHaveTextContent('Em branco, entra Sem nota.');
+    await escolherOpcao(within(p).getByRole('combobox', { name: /Frete/ }), 'Do cliente');
+    await escolherOpcao(within(p).getByRole('combobox', { name: /Urgente/ }), 'Sim');
+    await clicar(within(p).getByRole('button', { name: 'Confirmar e lançar' }));
+    expect(await within(p).findByRole('alert')).toHaveTextContent('falta saldo');
+    expect(servidor.correcoes).toEqual([[{ id: 'itens.0.quantidade', valor: '15.25' }, { id: 'c_frete', valor: 'o_deles' }, { id: 'c_urgente', valor: true }]]);
+    // O que não se lê como número vai como foi escrito, para o servidor recusar: nunca vira "em branco".
+    await digitar(within(p).getByTestId('previa-corrigir-itens.0.quantidade'), '7,45678');
+    await clicar(within(p).getByRole('button', { name: 'Confirmar e lançar' }));
+    await waitFor(() => expect(servidor.correcoes.at(-1)[0]).toEqual({ id: 'itens.0.quantidade', valor: '7,45678' }));
+    await digitar(within(p).getByTestId('previa-corrigir-itens.0.quantidade'), '15,25');
+    // Recusado, o que ela digitou continua ali; desistir volta ao que a automação deixou.
+    expect(within(p).getByTestId('previa-corrigir-itens.0.quantidade')).toHaveValue('15,25');
+    await clicar(within(p).getByRole('button', { name: 'Deixar como estava' }));
+    expect(p).toHaveTextContent('12,5 L');
+    await clicar(within(p).getByRole('button', { name: 'Confirmar e lançar' }));
+    await waitFor(() => expect(servidor.correcoes.at(-1)).toEqual([]));
+    // Ficou no meio de uma confirmação: volta sem ter o que corrigir, e a janela continua de pé.
+    await clicar(within(p).getByRole('button', { name: /Corrigir/ }));
+    servidor.pendentes[0] = { ...servidor.pendentes[0], corrigir: undefined, linhas_fixas: undefined };
+    await clicar(within(p).getByRole('button', { name: 'Confirmar e lançar' }));
+    await waitFor(() => expect(within(janela).getAllByTestId('automacao-proposta')[0]).toHaveTextContent('12,5 L'));
+    expect(within(janela).queryByRole('button', { name: /Deixar como estava/ })).toBeNull();
+  });
 });
 
 describe('montar', () => {

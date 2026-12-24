@@ -188,7 +188,7 @@ export const FONTES_CADASTROS = [
       faltam_medidor: p.faltam_medidor, medidor_unidade: p.medidor_unidade, proxima_data: p.proxima_data, faltam_dias: p.faltam_dias,
     })),
     campos: [
-      { id: 'plano_id', nome: 'Plano (código interno)', tipo: 'texto' },
+      { id: 'plano_id', nome: 'Plano (código interno)', tipo: 'texto', interno: true },
       { id: 'plano', nome: 'Preventiva', tipo: 'texto' },
       { id: 'bem_id', nome: 'Bem (código interno)', tipo: 'texto', cadastro: 'bem_patrimonial' },
       { id: 'bem', nome: 'Máquina ou veículo', tipo: 'texto' },

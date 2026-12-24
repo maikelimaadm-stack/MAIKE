@@ -109,6 +109,8 @@
   "nProdutos_other": "{{count}} produtos",
   "nRegistros_one": "{{count}} registro",
   "nRegistros_other": "{{count}} registros",
+  "nSaldos_one": "{{count}} saldo",
+  "nSaldos_other": "{{count}} saldos",
   "nSetores_one": "{{count}} setor",
   "nSetores_other": "{{count}} setores",
   "nadaDeFora": "Nenhuma linha fica de fora",

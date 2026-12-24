@@ -244,6 +244,8 @@ const LISTA = [
 export const TIPOS = new Map(LISTA.map((t) => [t.id, Object.freeze(t)]));
 /** @param {unknown} id */
 export const tipoDe = (id) => TIPOS.get(String(id));
+/** Somar uma leitura (horímetro, km) ou um percentual não diz nada. */
+export const NAO_SE_SOMAM = Object.freeze(['percentual', 'horimetro', 'quilometragem']);
 
 /** O catálogo de tipos para a tela do construtor e para a IA (sem as funções). */
 export const catalogoDeTipos = () => LISTA.map((t) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== 'ler')));

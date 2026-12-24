@@ -190,8 +190,12 @@ const semearAutomacoes = async () => {
       historico: { dias: 7, fatos: null, avisos: 2, cortado: false }, avisos: [],
     },
     propostas: [
-      { id: 'prop-1', titulo: 'Revisão de Trator TP-02', operacao_nome: 'Manutenção de máquina', vence_em: '2026-11-23T13:00:00.000Z', linhas: [{ rotulo: 'Máquina', valor: 'Trator TP-02' }, { rotulo: 'Data', valor: '16/11/2026' }, { rotulo: 'Descrição', valor: 'Revisão de Trator TP-02' }, { rotulo: 'Tipo', valor: 'PREVENTIVA' }] },
-      { id: 'prop-2', titulo: 'Revisão de Pá carregadeira', operacao_nome: 'Manutenção de máquina', vence_em: '2026-11-23T13:00:00.000Z', linhas: [{ rotulo: 'Máquina', valor: 'Pá carregadeira' }, { rotulo: 'Data', valor: '16/11/2026' }, { rotulo: 'Descrição', valor: 'Revisão de Pá carregadeira' }, { rotulo: 'Tipo', valor: 'PREVENTIVA' }] },
+      { id: 'prop-1', titulo: 'Revisão de Trator TP-02', operacao_nome: 'Manutenção de máquina', vence_em: '2026-11-23T13:00:00.000Z', linhas: [{ rotulo: 'Máquina', valor: 'Trator TP-02' }, { rotulo: 'Data', valor: '16/11/2026' }, { rotulo: 'Descrição', valor: 'Revisão de Trator TP-02' }, { rotulo: 'Tipo', valor: 'PREVENTIVA' }], corrigir: [{ id: 'data', nome: 'Data', especie: 'data', obrigatorio: true, valor: '2026-11-16' }, { id: 'horas_parada', nome: 'Horas parada', especie: 'numero', obrigatorio: true, casas: 4, valor: '3.5' }, { id: 'descricao', nome: 'Descrição', especie: 'texto', obrigatorio: false, valor: 'Revisão de Trator TP-02' }], linhas_fixas: [{ rotulo: 'Máquina', valor: 'Trator TP-02' }, { rotulo: 'Tipo', valor: 'PREVENTIVA' }] },
+      { id: 'prop-2', titulo: 'Revisão de Pá carregadeira', operacao_nome: 'Manutenção de máquina', vence_em: '2026-11-23T13:00:00.000Z', linhas: [{ rotulo: 'Máquina', valor: 'Pá carregadeira' }, { rotulo: 'Data', valor: '16/11/2026' }, { rotulo: 'Descrição', valor: 'Revisão de Pá carregadeira' }, { rotulo: 'Tipo', valor: 'PREVENTIVA' }], corrigir: [{ id: 'data', nome: 'Data', especie: 'data', obrigatorio: true, valor: '2026-11-16' }, { id: 'horas_parada', nome: 'Horas parada', especie: 'numero', obrigatorio: true, casas: 4, valor: '3.5' }, { id: 'descricao', nome: 'Descrição', especie: 'texto', obrigatorio: false, valor: 'Revisão de Pá carregadeira' }], linhas_fixas: [{ rotulo: 'Máquina', valor: 'Pá carregadeira' }, { rotulo: 'Tipo', valor: 'PREVENTIVA' }] },
+    ],
+    decididas: [
+      { id: 'dec-1', titulo: 'Revisão de Caminhão 01', operacao_nome: 'Manutenção de máquina', situacao: 'CONFIRMADA', decidida_por_nome: 'ANA', decidida_em: '2026-11-13T13:00:00.000Z', vence_em: '2026-11-20T13:00:00.000Z', registro: { tipo: 'studio.mod-1', id: 'reg-1', numero: 128 }, linhas: [{ rotulo: 'Máquina', valor: 'Caminhão 01' }, { rotulo: 'Data', valor: '13/11/2026' }, { rotulo: 'Tipo', valor: 'PREVENTIVA' }] },
+      { id: 'dec-2', titulo: 'Revisão de Trator TP-05', operacao_nome: 'Manutenção de máquina', situacao: 'CONFIRMADA', decidida_por_nome: 'DONO', decidida_em: '2026-11-09T13:00:00.000Z', vence_em: '2026-11-16T13:00:00.000Z', registro: null, linhas: [{ rotulo: 'Máquina', valor: 'Trator TP-05' }, { rotulo: 'Data', valor: '09/11/2026' }, { rotulo: 'Tipo', valor: 'PREVENTIVA' }] },
     ],
     avisos: [
       { id: 'av-1', modulo: 'estoque', categoria: 'estoque', prioridade: 'critica', titulo: 'Sal mineral acabando', texto: 'Sal mineral · Barracão: 90 kg → 910 kg', registro_tipo: 'Produto', registro_id: 'p-sal', criado_em: '2026-11-16T10:00:00.000Z' },
@@ -234,7 +238,7 @@ const semearRelatorios = async () => {
 
 /** D-PROD-739: as planilhas da imagem aprovada: uma esperando, uma gravada e uma cancelada. */
 const semearImportador = async () => {
-  const servidor = criarServidorDoImportador();
+  const servidor = criarServidorDoImportador({ comEstoque: true });
   const TITULOS = 'Descrição;Und;Grupo;Fabricante;EAN;Mínimo;Preço';
   const bons = [['Sal mineral 80', 'KG', 'Nutrição', 'Boa Safra', '7891234567895', '300', '4,75'], ['Milho moído', 'KG', 'Nutrição', '', '', '1500,5', '1,20'], ['Diesel S10', 'L', 'Combustível', 'Rio Verde', '', '2000', '6,10'], ['Vermífugo oral', 'L', 'Veterinário', 'Campo Bom', '', '20', '89,90'], ['Arame liso', 'UN', 'Cercas', 'Forte', '', '15', '720,00']];
   const outros = Array.from({ length: 24 }, (_, i) => [`Parafuso ${i + 1}`, 'UN', 'Cercas', 'Forte', '', '10', '0,50']);
@@ -242,6 +246,8 @@ const semearImportador = async () => {
   const csv = (/** @type {string[][]} */ ...linhas) => [TITULOS, ...linhas.map((l) => l.join(';'))].join('\n');
   await servidor.semear('itens-antigos.csv', csv(...outros.slice(0, 9)), 'cancelada', '2026-11-12T14:30:00.000Z');
   await servidor.semear('ferragens.csv', csv(...outros.slice(0, 12), ['Sal branco', 'KG', 'Nutrição', '', '', '', '1']), 'gravada', '2026-11-14T13:05:00.000Z');
+  const SALDOS = ['Produto;Depósito;Quantidade;Unidade;Custo unitário', 'Sal mineral;Galpão central;1.200,5;KG;4,75', 'Sal mineral;Sala de sal;300;KG;4,75', 'Ureia;Galpão central;850;KG;3,1825', 'Diesel S10;Tanque;4.820,5;L;6,10', 'Arame farpado;Galpão central;0;UN;12,00', 'Vacina;Galpão central;5;UN;12,00', 'Ureia;Barracão;40;KG;3,20'];
+  await servidor.semear('saldos-dezembro.csv', SALDOS.join('\n'), 'enviada', '2026-11-15T10:20:00.000Z', 'estoque_inicial');
   await servidor.semear('produtos-2026.csv', csv(...bons, ...ruins, ...outros.slice(12)), 'enviada', '2026-11-16T12:40:00.000Z');
   return servidor;
 };

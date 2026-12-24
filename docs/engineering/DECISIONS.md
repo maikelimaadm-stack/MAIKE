@@ -17612,6 +17612,36 @@ Sem migração.
 - **Prova:** `makStudioSaidaNoAr.test.mjs`, `makStudioDestinos.test.mjs`, `makStudioDestinosD813.test.jsx`, `assistenteConstrutorStudio.test.mjs`.
 - **Tamanho do app:** o JavaScript total foi a 2881 KB, somando as decisões 779 a 813, e o limite subiu de 2840 para 2960 de propósito. O que se baixa antes da primeira tela e o CSS continuam nos limites de antes: tudo do Studio só é baixado por quem o abre.
 
+## D-PROD-835 — Relatório e automação do jeito que se fala, e o motivo que ajuda a acertar
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-780, D-PROD-832, D-PROD-833
+
+- **Dois erros:** a ordem dita ao lado do campo ("Data", do maior para o menor) se perdia, e o relatório saía ao contrário; e um texto que citava `{valor total}`, que não é campo, viraria um aviso com as chaves escritas. O primeiro vale agora, o segundo volta à IA com o que dá para citar.
+- **Como se fala, no relatório:** somar, média, quantidade; "Vencimento por mês" e só "mês" (a data de que a lista conta o período); "01/01/2027"; "mês passado" na comparação, quando o período é um mês; o gráfico só pelo tipo.
+- **Como se fala, na automação:** "segunda a sexta", "fim de semana", "dia 5 e 20", "meio-dia", "7 da noite", vários horários juntos em qualquer ordem, "para todos" (quem pode ver os dados) e categoria com acento.
+- **O que não se acha volta com o parecido:** campo, lista de dados e fato trazem os nomes próximos, e a ordem por uma coluna que não está no relatório volta com as que estão; sem nada próximo, os nomes todos, uma vez. O período desconhecido traz os que existem. Não se escolhe sozinho: "Máquina" sugere "Máquina ou veículo", e a IA decide.
+- **O valor da regra:** "R$ 1.000", "31/12/2026", "hoje", "contém", "maior que", e uma lista com "igual" vira "é um de". A opção que não existe volta com as que existem.
+- **Mudar só um pedaço guarda o resto:** o nome de uma coluna, o período do que a automação olha (a soma por grupo caía junto), o texto do único aviso (virava um segundo aviso) e um campo do lançamento pronto.
+- **Lançamentos prontos na conversa** (`lancamentos_prontos`, só leitura): "ficou algo para confirmar?" e "quem confirmou aquela saída?" respondem com o que espera, o que foi lançado (por quem, quando, o número, se foi desfeito) e o que terminou sem lançar, pela mesma rota e permissão da tela. O dado pessoal não chega à IA, nem dentro do título que a automação escreveu.
+- **Decidir continua na tela:** confirmar, corrigir ou recusar um lançamento pronto não vira cartão. Ele já é um pedido esperando um toque; um cartão para confirmar outro cartão seria pedir duas vezes a mesma coisa. Trazer de volta um relatório ou uma automação arquivada também é na tela, e a conversa diz onde.
+- **O que segue recusado:** hora quebrada, "dia sim, dia não" e semana corrente, que o sistema não tem.
+- **Reversão:** reverter o commit. Nada guardado muda de formato.
+- **Testes:** `assistenteConstrutorPlataforma` e `assistenteRegistrosStudio`, com IA simulada.
+
+## D-PROD-836 — O botão do MAK IA dá o lugar a quem já mora no canto
+
+**Data:** 2026-12-24 · **Tipo:** visual, sem servidor e sem migração · **Base:** D-PROD-230, 522, 549 e 602
+
+- **O defeito:** o botão redondo do MAK IA e outros botões usavam o mesmo canto de baixo à direita. Nas listas do celular ele ficava inteiro atrás do "+", sem como tocar. No Mapa Geral era o contrário, em qualquer tamanho de tela: ele cobria o "+" no celular e o Mover e a régua no tablet e no computador.
+- **Decisão:** quem ocupa o canto avisa (`useCantoDoMakIa`, atributo `data-mk-canto` no `<html>`), e o botão do MAK IA vai para um lugar livre. O "+" não sai de onde está: é o botão mais usado e a mão já sabe onde ele fica.
+- **Lista no celular:** vai para a esquerda, na altura do "+". Rolando para baixo, some junto com ela, porque ali cobriria o nome dos itens, e volta ao rolar para cima.
+- **Mapa:** no celular fica à esquerda, logo acima da linha do resumo; no tablet e no computador, ao lado da coluna de botões, sem cobrir a atribuição do mapa; com o editor aberto, sobe para cima da barra dele.
+- **Onde não há dono no canto,** continua no lugar de sempre.
+- **Alternativas recusadas:** empilhar em cima da pilha da lista (já são quatro botões, e no celular baixo chegaria ao meio da tela) e pôr dentro da pilha (o MAK IA não é uma ação da lista).
+- **R14/R15/R16:** o conserto vale para o site, o Android e o iPhone. Hoje o MAK IA está desligado nos aplicativos, então lá nada muda até ele ser ligado.
+- **Prova:** `cantoDoMakIaD836.test.jsx` e `tests/visual/botaoMakIa.spec.mjs`, que toca de verdade em cada botão do canto no navegador. Os testes visuais passam a montar o site com o MAK IA ligado, como em produção; o botão só aparece no teste que pede (`comMakIa`).
+- **Reversão:** reverter o commit.
+
 ## D-PROD-834 — O indicador da pessoa, com meta, na conversa do MAK IA
 
 **Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-780, D-PROD-781, D-PROD-833, D-PROD-840
@@ -17901,6 +17931,20 @@ Sem migração.
 - **R14/R15/R16:** a mesma janela no site, no Android e no iPhone, com os componentes que já existem.
 - **Prova:** `makStudioDataCalculadaD816.test.jsx`, `makStudioNucleo.test.js`, `makStudioVoltaDoisNucleo.test.js`, `makStudioVoltaDoisMontar.test.jsx`, `makStudioVoltaDoisUso.test.jsx`, `makStudioVoltaDois.test.mjs`.
 
+## D-PROD-819 — A prova final do MAK Studio, do começo ao fim, e o que ela achou
+
+**Data:** 2026-12-24 · **Tipo:** telas e ensaio, sem migração · **Base:** D-PROD-743, 802, 808, 816 e 840
+
+- **O que a prova faz.** Um navegador usa o sistema de verdade (servidor, banco de teste e IA simulada) no computador e no celular. Cria saída de madeira e checklist pelo modelo e controle de pragas pela conversa; acrescenta um campo, testa, publica, lança com foto e posição, confirma e aprova; lança sem internet, reabre e confere que subiu uma vez só; tira painel, relatório e indicador; e entra como quem só pode ver. Junto, monta pelas telas as três automações do plano (diesel abaixo do limite, revisão a cada 250 horas, preço 15% maior) e confere um aviso de cada, sem repetir.
+- **Como rodar:** `scripts/dev/e2e-studio-real.mjs`, com `E2E_ATO` (madeira, checklist, pragas ou automacoes) e `E2E_LARGURA` (1366 ou 390). O banco é criado e apagado por ela; nunca aponta para produção, e nada é cobrado.
+- **Publicar com um efeito que ainda é só simulado.** Um módulo com receita ou tarefa simulada não publicava para todos e não dizia a saída. Agora a tela pergunta "Publicar sem Receita no Financeiro?", desliga o efeito e publica. O efeito continua desenhado, desligado.
+- **A unidade que é só um nome aparece:** quantidade em L ou em sacas saía sem unidade em relatórios, painéis e automações. Vai no nome da coluna, "Quantidade (L)".
+- **Leitura não se soma:** horímetro, km e percentual saem marcados (`leitura`), e o painel e o relatório, que olham essa marca, deixam de somar o horímetro de dois dias.
+- **Coluna com largura quebrada fica quieta:** a tela arredondava a largura que ninguém mexeu, e a lista mudava alguns pixels ao reabrir. Era a causa do teste visual instável; a referência e a tolerância não mudaram.
+- **No celular** a unidade entre parênteses fica maiúscula: "(L)", não "(l)".
+- **Não provado aqui:** o aplicativo instalado, que depende da próxima versão.
+- **Reversão:** reverter o commit. Nenhum dado muda de forma.
+
 ## D-PROD-841 — Relatório cruzado
 
 **Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-732, 738 e 799
@@ -17959,16 +18003,54 @@ Sem migração.
 - **Na tela:** "Corrigir" em cada lançamento pronto; e, nos relatórios, "Depois por", a segunda ordem, que o servidor já aceitava.
 - **Reversão:** reverter o commit. Nenhum dado muda de forma.
 
-## D-PROD-836 — O botão do MAK IA dá o lugar a quem já mora no canto
+## D-PROD-845 — Importar planilha lê o que a planilha mostra
 
-**Data:** 2026-12-24 · **Tipo:** visual, sem servidor e sem migração · **Base:** D-PROD-230, 522, 549 e 602
+**Data:** 2026-12-24 · **Tipo:** servidor e nomes da tela, sem migração · **Base:** D-PROD-739, 758 e 800
 
-- **O defeito:** o botão redondo do MAK IA e outros botões usavam o mesmo canto de baixo à direita. Nas listas do celular ele ficava inteiro atrás do "+", sem como tocar. No Mapa Geral era o contrário, em qualquer tamanho de tela: ele cobria o "+" no celular e o Mover e a régua no tablet e no computador.
-- **Decisão:** quem ocupa o canto avisa (`useCantoDoMakIa`, atributo `data-mk-canto` no `<html>`), e o botão do MAK IA vai para um lugar livre. O "+" não sai de onde está: é o botão mais usado e a mão já sabe onde ele fica.
-- **Lista no celular:** vai para a esquerda, na altura do "+". Rolando para baixo, some junto com ela, porque ali cobriria o nome dos itens, e volta ao rolar para cima.
-- **Mapa:** no celular fica à esquerda, logo acima da linha do resumo; no tablet e no computador, ao lado da coluna de botões, sem cobrir a atribuição do mapa; com o editor aberto, sobe para cima da barra dele.
-- **Onde não há dono no canto,** continua no lugar de sempre.
-- **Alternativas recusadas:** empilhar em cima da pilha da lista (já são quatro botões, e no celular baixo chegaria ao meio da tela) e pôr dentro da pilha (o MAK IA não é uma ação da lista).
-- **R14/R15/R16:** o conserto vale para o site, o Android e o iPhone. Hoje o MAK IA está desligado nos aplicativos, então lá nada muda até ele ser ligado.
-- **Prova:** `cantoDoMakIaD836.test.jsx` e `tests/visual/botaoMakIa.spec.mjs`, que toca de verdade em cada botão do canto no navegador. Os testes visuais passam a montar o site com o MAK IA ligado, como em produção; o botão só aparece no teste que pede (`comMakIa`).
-- **Reversão:** reverter o commit.
+Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entrava calado, ou uma recusa que não dizia o motivo.
+
+- **O valor é o que a pessoa vê na célula.** 15% entra como 15, e não 0,15; hora acima de 24 entra como hora corrida; planilha no calendário de 1904 lê a data certa; célula mesclada vale para todas as linhas que ela cobre.
+- **"-", "n.a." e "#N/D" são vazio**, e não um texto. Ponto de milhar só vale com o número escrito como milhar: "0.500" continua sendo meio.
+- **Linha de total e de rodapé não vira cadastro:** fica de fora e aparece dita, com o número da linha. Fornecedor chamado "Total", com telefone, e "Gerador" numa lista de uma coluna são cadastro.
+- **O que já existe é achado pelo número com aviso.** Quando o nome não bate e o número bate, a pessoa vê com quem a linha foi ligada antes de confirmar.
+- **O que mudou depois da conferência não é sobrescrito.** Se alguém corrigiu, entre conferir e confirmar, um campo que a planilha também traz, a linha é recusada, com o motivo. Vale pela trilha de quem editou: uma entrada de estoque do produto, ou outro campo mudado na tela, não recusa nada. Nos campos criados, qualquer um corrigido na tela faz conferir de novo.
+- **Estado por extenso** ("Mato Grosso") é aceito; ano com dois algarismos sempre avisa.
+- **Lista numa célula** aceita vírgula, ponto e vírgula, barra e "e". Só junta os pedaços quando o cadastro está escrito assim: "Maria, José" são dois, mesmo havendo uma Maria José.
+- **A planilha dos erros** guarda "007" como texto; o modelo guardado não leva data de quando foi feito.
+- **Reversão:** reverter o commit. Nada gravado muda de forma.
+
+## D-PROD-846 — Automações e relatórios: o que se soma, o que se repete e o que não se perde
+
+**Data:** 2026-12-24 · **Tipo:** servidor e tela, sem migração · **Base:** D-PROD-731, 738, 800, 802 e 840
+
+- **A pagar com a receber, entrada com saída, não se somam sozinhos.** Ao escolher estas listas, a coluna entra sem total. Ao agrupar, o lado entra junto nos grupos e o total geral fica desligado. Quem escolhe um lado só no filtro, ou tira o lado do grupo, manda. O painel do módulo e o indicador próprio seguem a mesma regra.
+- **A revisão pronta fecha o ciclo.** O lançamento que a automação deixa pronto leva o plano e a leitura. Confirmado, o plano é reprogramado e a mesma revisão não volta amanhã. Trocar o tipo para corretiva tira o plano, porque só a preventiva cumpre um.
+- **"Sal" e "SAL" são um grupo só** também nas automações, como já era nos relatórios.
+- **Conta que usa uma coluna misturada fica vazia, com o motivo,** também quando a conta diz "se estiver vazio, use zero". A coluna não está vazia: ela junta real com dólar, ou litro com quilo.
+- **Período que se fecha é notícia nova.** Com "mês passado", "ano passado" ou "ontem", a mesma condição no período seguinte avisa de novo. Nos períodos que andam um dia por vez ("últimos 7 dias") continua avisando uma vez enquanto durar. Uma regra com período fechado que já avisou, ou já deixou um lançamento pronto, faz isso mais uma vez quando esta versão entra; o lançamento continua dependendo de alguém confirmar.
+- **Corrigir uma automação que falhou roda na hora,** em vez de esperar a hora de amanhã. A que já rodou hoje, a que mudou para uma hora que ainda vem e a que era por acontecimento esperam a vez delas.
+- **Desligar à mão apaga o erro antigo.** Antes, a tela mostrava falha numa automação desligada, e religar podia trazer fatos do tempo em que estava desligada.
+- **Muitos lançamentos de uma vez não derrubam a regra de acontecimento:** saem por partes. O limite de mil continua valendo para condição sobre os dados.
+- **Aviso só para quem saiu da conta** vai para quem publicou e para os administradores, em vez de para ninguém.
+- **Horário de verão:** no dia em que o relógio pula a hora marcada, roda na hora seguinte; no dia em que ele a repete, roda uma vez só. No Brasil não muda nada hoje; vale para as fazendas de fora.
+- **Fica como está:** um total pode diferir em um centavo da soma das linhas arredondadas. O total é a soma exata, arredondada uma vez, e é o mesmo número que sai do relatório agrupado e do indicador.
+- **R14/R15/R16:** a mesma regra no site, no Android e no iPhone; nenhum componente novo.
+- **Reversão:** reverter o commit. Nenhum dado muda de forma.
+
+## D-PROD-847 — Estoque inicial pela planilha
+
+**Data:** 2026-12-24 · **Tipo:** servidor e nomes da tela, sem migração · **Base:** D-PROD-257, 733 e 845
+
+- **O que é:** quem começa a usar o sistema traz numa planilha o que há em cada depósito: produto, depósito, quantidade e custo; se quiser, unidade, lote, validade e data. Aparece em Importar planilha para quem pode lançar entrada de estoque.
+- **Nenhuma regra nova de estoque:** cada produto vira uma entrada de verdade com o motivo "Saldo de implantação", pela rota de sempre, com a sessão de quem confirmou. Vale o que ela já exige: uma por produto, e só para produto que nunca se moveu. Quem já tem estoque lançado aparece como "já existe", com o que fazer.
+- **Depósito é de todas as fazendas do cliente**, então só uma fazenda grava depósitos por planilha de cada vez; a outra ouve que há uma gravando, e ao repetir vê o que já entrou.
+- **A linha com quantidade zero é dita na conferência**, com o número dela, em vez de sumir da conta.
+- **As linhas do mesmo produto entram juntas, ou nenhuma entra.** É uma entrada por produto; se um depósito entrasse e o outro não, o segundo não caberia mais. Uma linha com erro, ou repetida, segura as outras do mesmo produto, dizendo qual é; a célula vazia embaixo de um produto conta como dele. Linha que não diz de qual produto é gera um aviso antes de gravar.
+- **O produto e o depósito são achados pelo nome** (o produto, também pelo código de barras), e nunca pelo número do cadastro: "Item 1, 2, 3" é a ordem da planilha, e o saldo iria para outro produto.
+- **Custo:** o unitário escrito, ou o total dividido pela quantidade, com até oito casas. Zero é aceito só quando está escrito, e avisa que entra sem custo. Sem nenhum dos dois, a linha é erro: custo faltando não vira zero calado.
+- **Quantidade zero** não é erro: a linha fica de fora, com o motivo.
+- **Lote e validade** são cobrados de quem controla lote, e ignorados, com aviso, de quem não controla.
+- **Sem repetir:** o recibo da entrada é o da primeira linha do produto, e as linhas são marcadas todas de uma vez. Se o servidor cair no meio, repetir ou cancelar reconhece a entrada que já existe e conta as linhas dela.
+- **No importador:** o contrato ganha `junta`, para destinos em que várias linhas são um documento só. Contagem de estoque, contas e atividades continuam só preparadas.
+- **R14/R15/R16:** nenhum componente novo; a mesma tela no site, no Android e no iPhone.
+- **Reversão:** reverter o commit. As entradas lançadas ficam, como qualquer entrada, e se excluem pela tela de Estoque.

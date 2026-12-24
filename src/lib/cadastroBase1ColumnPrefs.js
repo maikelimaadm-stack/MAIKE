@@ -40,7 +40,8 @@ export function normalizeColumnWidths(defaults, raw, knownIds) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
   for (const [k, v] of Object.entries(raw)) {
     if (!known.has(k) || typeof v !== "number" || !Number.isFinite(v)) continue;
-    const w = Math.round(v);
+    // A coluna em que ninguém mexeu volta com a largura dela, também a quebrada: arredondar mudaria a tabela na segunda vez.
+    const w = v === defaults[k] ? v : Math.round(v);
     if (w >= MIN_COL_WIDTH && w <= MAX_COL_WIDTH) out[k] = w;
   }
   return out;

@@ -2,6 +2,7 @@
 import { relatoriosDoStudio as porta } from '@/apis/mak-relatorios';
 import { mesmoDocumento } from '@/domain/makStudio/documento';
 import { lerChave, linhasDosRelatorios } from '@/domain/makRelatorios/lista';
+import { comTitulos } from '@/domain/makRelatorios/valores';
 import { t } from '@/lib/i18n';
 import { novoIdDoAparelho } from '@/lib/offline/idDoAparelho';
 import { guardarDefinicao, publicarParaTodos } from './publicarDefinicao';
@@ -32,7 +33,7 @@ export const abrirRelatorio = async (chave) => {
 };
 /** @typedef {{ documento?: any, id?: string, ajustes?: { periodo?: any, comparar?: string|null } }} OQueAbrir o relatório da tela, ou o `id` do que vale para todos, com o período que a pessoa escolheu ao ver */
 /** @param {string} empresaId @param {OQueAbrir} o @param {{ pagina?: number, por_pagina?: number }} [p] */
-export const gerarRelatorio = (empresaId, o, p = {}) => porta.gerar({ empresa_id: empresaId, ...o, ...p });
+export const gerarRelatorio = async (empresaId, o, p = {}) => { const r = await porta.gerar({ empresa_id: empresaId, ...o, ...p }); return { ...r, colunas: comTitulos(r.colunas) }; };
 /** As linhas para a folha impressa. @param {string} empresaId @param {OQueAbrir} o */
 export const gerarParaImprimir = async (empresaId, o) => {
   const primeira = await gerarRelatorio(empresaId, o, { por_pagina: LINHAS_POR_PEDIDO });
@@ -78,8 +79,12 @@ export const publicarRelatorio = async ({ operacao, empresaId, aberto, documento
 };
 /** @param {any} definicao @param {number} numero @param {string} empresaId */
 export const voltarParaVersao = (definicao, numero, empresaId) => porta.voltar({ operation_id: novoIdDoAparelho(), empresa_id: empresaId, id: definicao.id, versao: definicao.versao, da_versao: numero });
-/** @param {any} definicao @param {'publicado'|'desativado'|'arquivado'} situacao @param {string} empresaId */
+/** @param {any} definicao @param {'publicado'|'desativado'|'arquivado'|'rascunho'} situacao @param {string} empresaId */
 export const mudarSituacao = (definicao, situacao, empresaId) => porta.mudarSituacao({ operation_id: novoIdDoAparelho(), empresa_id: empresaId, id: definicao.id, versao: definicao.versao, situacao });
+/** @param {string} empresaId */
+export const listarArquivados = (empresaId) => porta.arquivados(empresaId);
+/** Volta em rascunho, ou fora de uso se já teve versão. @param {{ id: string, versao: number, versao_teste: number|null }} a @param {string} empresaId */
+export const trazerDeVolta = (a, empresaId) => mudarSituacao(a, a.versao_teste === null ? 'rascunho' : 'desativado', empresaId);
 
 /**
  * Os indicadores que ela vê, com o valor no período. O que não acumula (saldo, cabeças) é sempre o de agora.

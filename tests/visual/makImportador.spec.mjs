@@ -53,3 +53,13 @@ test('importar: conferir e gravar', async ({ page }) => {
   await page.mouse.move(2, 2);
   await foto(page, 'mak-importar-gravada.png');
 });
+
+test('importar: o estoque inicial conferido', async ({ page }) => {
+  await page.goto('/makstudio?parte=importar');
+  await esperarTela(page, page.getByText('saldos-dezembro.csv'));
+  await page.getByText('saldos-dezembro.csv').filter({ visible: true }).first().dblclick();
+  await page.getByTestId('importacao-conferir').click();
+  await esperarTela(page, page.getByText('Vacina'));
+  await page.mouse.move(2, 2);
+  await foto(page, 'mak-importar-estoque.png');
+});

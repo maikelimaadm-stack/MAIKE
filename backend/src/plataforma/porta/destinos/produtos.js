@@ -5,7 +5,7 @@ import { TETO_DE_CADASTROS, mesmo, mudarPelaTela, nomeParecido, osQueExistem, po
 
 /** As opções da tela do produto (a rota aceita qualquer texto; a importação só estas, para não criar outra grafia). */
 const TIPOS_DE_USO = ['Administrativo', 'Infraestrutura', 'Investimento', 'Lavoura', 'Manutenção', 'Máquinas', 'Nutrição Animal', 'Operacional', 'Outros', 'Produção Animal'];
-const COMO_SE_ESCREVE = Object.freeze({ KG: ['quilo', 'quilos', 'quilograma', 'quilogramas', 'kilo', 'kilos', 'kgs'], L: ['litro', 'litros', 'lt', 'lts'] });
+export const COMO_SE_ESCREVE = Object.freeze({ KG: ['quilo', 'quilos', 'quilograma', 'quilogramas', 'kilo', 'kilos', 'kgs'], L: ['litro', 'litros', 'lt', 'lts'] });
 
 /** @param {any} p */
 const chaves = (p) => [...mesmo('nome', 'mesmo nome', p.nome_produto?.trim().toUpperCase()), ...mesmo('barras', 'mesmo código de barras', p.codigo_barras?.trim()), ...nomeParecido(p.nome_produto)];

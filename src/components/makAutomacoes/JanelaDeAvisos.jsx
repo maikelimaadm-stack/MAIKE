@@ -1,22 +1,21 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import B1Janela from "@/components/cadastro/base1/B1Janela";
 import { Botao, MenuDaLinha, Nota } from "@/components/makStudio/PecasDoStudio";
 import OQueMeAvisa from "./OQueMeAvisa";
-import { Segmento } from "./PecasDaAutomacao";
+import { useAbrirDestino } from "./useAbrirDestino";
+import { Campos, Escolha, Segmento } from "./PecasDaAutomacao";
 import { CHAVE_DAS_AUTOMACOES } from "./useMesaDaAutomacao";
-import { ADIAR, NOME_DA_VISTA, VAZIO_DA_VISTA, VISTAS, destinoDoAviso, nomeDaCategoria, voltaEm } from "@/domain/makAutomacoes/avisos";
+import { ADIAR, NOME_DA_VISTA, VAZIO_DA_VISTA, VISTAS, destinoDoAviso, nomeDaCategoria, tiposDeAviso, voltaEm } from "@/domain/makAutomacoes/avisos";
 import { contarAvisosNovos, fraseDaRecusa, listarAvisosDaFazenda, marcarAvisos, marcarTodosLidos } from "@/services/makAutomacoesService";
 import { ICONE_DO_STATUS } from "@/lib/icones/iconesDoSistema";
 import { dataHoraNaTela, dataNaTela } from "@/lib/regional/formato";
-import { pedirRegistro } from "@/lib/vinculos/vinculosBus";
 import { t } from "@/lib/i18n";
-import { createPageUrl } from "@/utils";
 
 /** @typedef {import("@/domain/makAutomacoes/avisos").Aviso} Aviso */
 /** @typedef {import("@/domain/makAutomacoes/avisos").VistaDosAvisos} VistaDosAvisos */
 const CHAVE = "avisos";
+const TODOS = "todos";
 const semNet = () => t("automation.confiraAInternet", "Confira a internet e tente de novo.");
 const Alerta = ICONE_DO_STATUS.erro.web;
 
@@ -47,14 +46,15 @@ const detalhe = (a) => [
  */
 export default function JanelaDeAvisos({ empresaId, aoVerPropostas, aoFechar }) {
   const cliente = useQueryClient();
-  const navegar = useNavigate();
+  const abrirDestino = useAbrirDestino();
   const [vista, setVista] = useState(/** @type {VistaDosAvisos} */ ("novos"));
+  const [tipo, setTipo] = useState("");
   const [escolhendo, setEscolhendo] = useState(false);
   const [ocupada, setOcupada] = useState(false);
   const [recusa, setRecusa] = useState("");
   const consulta = useInfiniteQuery({
-    queryKey: [CHAVE_DAS_AUTOMACOES, CHAVE, empresaId, vista], initialPageParam: /** @type {string|null} */ (null),
-    queryFn: ({ pageParam }) => listarAvisosDaFazenda(empresaId, vista, pageParam), getNextPageParam: (u) => u.proximo ?? undefined,
+    queryKey: [CHAVE_DAS_AUTOMACOES, CHAVE, empresaId, vista, tipo], initialPageParam: /** @type {string|null} */ (null),
+    queryFn: ({ pageParam }) => listarAvisosDaFazenda(empresaId, vista, pageParam, tipo), getNextPageParam: (u) => u.proximo ?? undefined,
   });
   const avisos = consulta.data?.pages.flatMap((p) => p.itens) ?? [];
 
@@ -70,10 +70,7 @@ export default function JanelaDeAvisos({ empresaId, aoVerPropostas, aoFechar }) 
     if (a.novo) void marcar([a.id], "ler");
     aoFechar();
     if (para.tipo === "propostas") { aoVerPropostas(); return; }
-    if (para.tipo === "modulo") { navegar(createPageUrl(para.url)); return; }
-    const { tela, aba, ...registro } = para.destino;
-    pedirRegistro(registro);
-    navegar(`${createPageUrl(tela)}${aba ? `?aba=${aba}` : ""}`);
+    abrirDestino(para);
   };
   const itensDo = (/** @type {Aviso} */ a) => [
     ...(vista === "arquivados" || vista === "adiados" ? [{ id: "restaurar", titulo: t("automation.devolver", "Devolver para a lista"), fazer: () => void marcar([a.id], "restaurar") }] : [
@@ -90,15 +87,16 @@ export default function JanelaDeAvisos({ empresaId, aoVerPropostas, aoFechar }) 
       rodape={(
         <>
           <Botao rotulo={t("automation.oQueMeAvisa", "O que me avisa")} onClick={() => setEscolhendo(true)} />
-          <Botao rotulo={t("automation.marcarTodosLidos", "Marcar todos como lidos")} onClick={() => void mudar(() => marcarTodosLidos(empresaId))} disabled={ocupada || !avisos.some((a) => a.novo)} />
+          <Botao rotulo={t("automation.marcarTodosLidos", "Marcar todos como lidos")} onClick={() => void mudar(() => marcarTodosLidos(empresaId, tipo))} disabled={ocupada || !avisos.some((a) => a.novo)} />
         </>
       )}
     >
       <Segmento rotulo={t("automation.quaisAvisos", "Quais avisos")} testId="avisos-vistas" value={vista} onChange={(v) => setVista(/** @type {VistaDosAvisos} */ (v))} opcoes={VISTAS.map((v) => ({ value: v, label: NOME_DA_VISTA[v] }))} />
+      <Campos><Escolha label={t("automation.tipoDeAviso", "Tipo de aviso")} value={tipo || TODOS} span={12} onChange={(v) => setTipo(v === TODOS ? "" : v)} options={[{ value: TODOS, label: t("automation.todosOsTipos", "Todos os tipos") }, ...tiposDeAviso()]} /></Campos>
       {recusa ? <p role="alert" className="mg-b1-field-msg">{recusa}</p> : null}
       {consulta.isPending ? <Nota>{t("common.carregando", "Carregando…")}</Nota> : null}
       {consulta.error && !consulta.data ? <><Nota>{fraseDaRecusa(consulta.error, semNet())}</Nota><Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void consulta.refetch()} /></> : null}
-      {consulta.data && !avisos.length ? <Nota>{VAZIO_DA_VISTA[vista]}</Nota> : null}
+      {consulta.data && !avisos.length ? <Nota>{tipo ? t("automation.nenhumDesteTipo", "Nenhum aviso deste tipo aqui.") : VAZIO_DA_VISTA[vista]}</Nota> : null}
       <ul className="mk-aut__avisos">
         {avisos.map((a) => {
           const para = destinoDoAviso(a, empresaId);
@@ -115,6 +113,7 @@ export default function JanelaDeAvisos({ empresaId, aoVerPropostas, aoFechar }) 
           );
         })}
       </ul>
+      {consulta.isFetchNextPageError ? <p role="alert" className="mg-b1-field-msg">{fraseDaRecusa(consulta.error, semNet())}</p> : null}
       {consulta.hasNextPage ? <Botao rotulo={t("common.carregarMais", "Carregar mais")} onClick={() => void consulta.fetchNextPage()} disabled={consulta.isFetchingNextPage} /> : null}
     </B1Janela>
   );

@@ -27,6 +27,6 @@ export const definicoesDoStudio = Object.freeze({
   refazerIndice: (id) => pedir(`${de(id)}/indice`, 'indiceDefinicaoStudio', { method: 'POST', body: {} }),
   /** Troca o rascunho inteiro: por uma versão, ou pelo documento de antes (desfazer). @param {{ operation_id: string, empresa_id?: string, id: string, versao: number, da_versao?: number, documento?: any }} p */
   voltar: ({ id, ...p }) => pedir(`${de(id)}/rascunho`, 'voltarDefinicaoStudio', { method: 'PUT', body: p }),
-  /** @param {{ operation_id: string, empresa_id?: string, id: string, versao: number, situacao: 'publicado'|'desativado'|'arquivado' }} p */
+  /** @param {{ operation_id: string, empresa_id?: string, id: string, versao: number, situacao: 'publicado'|'desativado'|'arquivado'|'rascunho' }} p */
   mudarSituacao: ({ id, ...p }) => pedir(`${de(id)}/situacao`, 'situacaoDefinicaoStudio', { method: 'PUT', body: p }),
 });

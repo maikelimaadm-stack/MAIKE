@@ -11,7 +11,7 @@ import { comData } from '@/domain/makStudio/documento';
 import { camposDoMotor, dataDoPeriodo, datasDoPeriodo, limitaData } from '../../../compartilhado/plataforma/leitura.js';
 import { agregacoesDoTipo, ehNumerico, validarCondicao } from '../../../compartilhado/plataforma/index.js';
 import { citados } from '../../../compartilhado/plataforma/relatorios/definicao.js';
-import { nomeDaConta } from '@/domain/makRelatorios/palavras';
+import { O_QUE_SEPARA, nomeDaConta } from '@/domain/makRelatorios/palavras';
 import { hojeNoFuso } from '@/lib/diaCivil';
 import { CONTAS_DO_GRUPO, LIMITES_AUTOMACAO, aplicarNaAutomacao, automacaoVazia, camposDaRegra, conferirAutomacao, marcasDoTexto } from '../../../compartilhado/plataforma/automacoes/index.js';
 import { condicaoEmPalavras } from '../../../compartilhado/plataforma/palavras.js';
@@ -124,12 +124,13 @@ export const juntarPor = (doc, existe, agrupar) => {
   const ficam = linhas.filter((l) => [...citados(l.regra)].every((c) => ha.has(c)));
   return [{ op: 'agrupar', ...(todos ?? { campos: null }) }, ...(ficam.length !== linhas.length ? [{ op: 'definir_condicao', condicao: escreverCondicoes({ modo, linhas: ficam }) }] : [])];
 };
-/** Um começo que já diz alguma coisa: quantos e a soma do primeiro número, por quem é. @param {any} doc @param {OQueExiste} existe @returns {any[]} */
+/** Um começo que já diz alguma coisa: quantos e a soma do primeiro número, por quem é. A pagar e a receber, ou entrada e saída, não se somam: o lado entra junto. @param {any} doc @param {OQueExiste} existe @returns {any[]} */
 export const comecarAJuntar = (doc, existe) => {
   const quem = camposParaJuntar(doc, existe).find((c) => ['texto', 'opcao'].includes(c.tipo));
-  const numero = camposDaConta(doc, existe, 'soma').find((c) => ehNumerico(c.tipo) && c.id !== 'numero' && !c.ligado);
+  const numero = camposDaConta(doc, existe, 'soma').find((c) => ehNumerico(c.tipo) && c.id !== 'numero' && !c.ligado && !c.leitura);
+  const separa = numero ? camposParaJuntar(doc, existe).find((c) => c.id === O_QUE_SEPARA[doc.olhar?.fonte ?? '']) : undefined;
   const quantos = contaNova(doc, existe, 'contagem');
-  return juntarPor(doc, existe, { campos: quem ? [quem.id] : [], contas: [quantos, ...(numero ? [contaNova(doc, existe, 'soma', numero.id, [quantos])] : [])] });
+  return juntarPor(doc, existe, { campos: [...new Set([quem?.id, separa?.id].filter(Boolean))], contas: [quantos, ...(numero ? [contaNova(doc, existe, 'soma', numero.id, [quantos])] : [])] });
 };
 /** A lista que só se lê somada: um registro dela sozinho não quer dizer nada. @param {any} doc @param {OQueExiste} existe */
 export const soSeLeSomada = (doc, existe) => { const f = doMapa(existe.fontes, doc?.olhar?.fonte); return Boolean(f) && !f.registro && !f.chave?.length; };
@@ -239,11 +240,36 @@ export const categoriaDoAviso = (doc, existe) => {
   const modulo = doMapa(existe.fontes, doc.olhar?.fonte)?.modulo ?? doMapa(existe.indicadores, doc.olhar?.indicador)?.modulo ?? doMapa(existe.fatos, doc.quando?.fatos?.[0])?.modulo;
   return CATEGORIA_DO_MODULO[String(modulo)] ?? 'alerta';
 };
-/** Um texto que já serve: quem é, quanto e quando. @param {readonly CampoVisto[]} campos */
-export const textoSugerido = (campos) => {
-  const vistos = camposParaEscolher(campos);
+/**
+ * O número que interessa quando se junta: o que a condição compara, senão a soma. Quantos registros há só vale quando é a única conta:
+ * em "diesel abaixo de 200 litros", o aviso é do saldo, e não de quantos lotes. @param {any} doc @returns {string|undefined}
+ */
+const contaDoTexto = (doc) => {
+  const contas = doc?.olhar?.agrupar?.contas ?? [];
+  const daCondicao = doc?.se ? citados(doc.se) : new Set();
+  const de = (/** @type {(c: any) => boolean} */ serve) => contas.find(serve)?.id;
+  return de((c) => c.conta !== 'contagem' && daCondicao.has(c.id)) ?? de((c) => c.conta === 'soma') ?? de((c) => !c.conta.startsWith('contagem')) ?? contas[0]?.id;
+};
+/** Onde "quem é, quanto e quando" não diz o que interessa. */
+const TEXTO_DA_LISTA = Object.freeze(/** @type {Record<string, string>} */ ({ 'patrimonio.preventivas': '{bem} · {plano}: {situacao}' }));
+/** O indicador sozinho não diz se subiu: o aviso leva o de antes, ou a meta quando é com ela que se compara. @param {any} doc @param {readonly CampoVisto[]} campos */
+const textoDoIndicador = (doc, campos) => {
+  const usa = doc.se ? citados(doc.se) : new Set();
+  const tem = (/** @type {string} */ id) => campos.some((c) => c.id === id);
+  if (tem('meta') && usa.has('meta')) return t('automation.avisoDaMeta', 'Agora: {{agora}}. Meta: {{meta}}', { agora: '{valor}', meta: '{meta}' });
+  return tem('anterior') ? t('automation.avisoDoIndicador', 'Agora: {{agora}}. Antes: {{antes}}', { agora: '{valor}', antes: `{anterior}${usa.has('variacao') ? ' ({variacao}%)' : ''}` }) : '{valor}';
+};
+/** Um texto que já serve: quem é, quanto e quando. @param {any} doc @param {OQueExiste} existe */
+export const textoSugerido = (doc, existe) => {
+  const campos = camposDaRegra(doc, existe);
+  if (doc?.olhar?.indicador) return textoDoIndicador(doc, campos);
+  const pronto = doc?.olhar?.agrupar ? undefined : doMapa(TEXTO_DA_LISTA, doc?.olhar?.fonte);
+  if (pronto && marcasDoTexto(pronto).every((m) => campos.some((c) => c.id === m))) return pronto;
+  const conta = contaDoTexto(doc);
+  // O código do registro ("plano_id") é do sistema, mesmo quando a lista não o marca.
+  const vistos = camposParaEscolher(campos).filter((c) => !c.id.endsWith('_id'));
   if (vistos.some((c) => c.id === 'fatos')) return '{fatos}';
-  const [quem, quanto, quando] = [vistos.find((c) => c.tipo === 'texto'), vistos.find((c) => ['saldo', 'quantidade', 'valor'].includes(c.id)) ?? vistos.find((c) => c.tipo === 'decimal' || c.tipo === 'inteiro'), vistos.find((c) => c.tipo === 'data')];
+  const [quem, quanto, quando] = [vistos.find((c) => c.tipo === 'texto'), vistos.find((c) => c.id === conta) ?? vistos.find((c) => ['saldo', 'quantidade', 'valor'].includes(c.id)) ?? vistos.find((c) => c.tipo === 'decimal' || c.tipo === 'inteiro'), vistos.find((c) => c.tipo === 'data')];
   const resto = [quanto, quando].filter((c) => c && c !== quem).map((c) => `{${c?.id}}`).join(', ');
   return [quem ? `{${quem.id}}` : '', resto].filter(Boolean).join(': ');
 };
@@ -256,19 +282,26 @@ export const acaoServe = (doc, existe, acao) => { const so = { ...doc, entao: [a
 /**
  * Depois de trocar o que ela olha: nasce o aviso, ou o que já existe ganha um texto que serve; o lançamento que não dá mais
  * para preencher vira aviso.
- * @param {any} doc @param {OQueExiste} existe @returns {any[]}
+ * @param {any} doc @param {OQueExiste} existe @param {any} [antes] como estava: o texto que ninguém mudou desde a sugestão acompanha @returns {any[]}
  */
-export const acertarAcoes = (doc, existe) => {
+export const acertarAcoes = (doc, existe, antes = null) => {
   const campos = camposDaRegra(doc, existe);
   if (!campos.length) return [];
+  const [sugerido, deAntes] = [textoSugerido(doc, existe), antes?.olhar ? textoSugerido(antes, existe) : null];
   if (!doc.entao?.length) return [{ op: 'avisar', aviso: avisoNovo(doc, existe) }];
   return doc.entao.flatMap((/** @type {any} */ a) => {
-    if (a.tipo === 'avisar') return !a.texto || citaOQueNaoTem(a, campos) ? [{ op: 'avisar', aviso: { id: a.id, titulo: citaOQueNaoTem({ titulo: a.titulo }, campos) ? doc.nome : a.titulo, texto: textoSugerido(campos), categoria: categoriaDoAviso(doc, existe) } }] : [];
+    if (a.tipo === 'avisar') return !a.texto || citaOQueNaoTem(a, campos) || (a.texto === deAntes && deAntes !== sugerido) ? [{ op: 'avisar', aviso: { id: a.id, titulo: citaOQueNaoTem({ titulo: a.titulo }, campos) ? doc.nome : a.titulo, texto: sugerido, categoria: categoriaDoAviso(doc, existe) } }] : [];
     const modulo = moduloDaOperacao(a.operacao) ? doMapa(existe.operacoes, a.operacao) : null;
     if (modulo?.campos) { const certo = semOQueSumiu(a, modulo, campos, doc.olhar?.fonte ?? null); return certo ? [{ op: 'propor', proposta: { id: a.id, ...certo } }] : []; }
     // O que veio da conversa pode ter a máquina fixa: só sai o que não dá mais para preencher.
     return daParaManutencao(doc, existe) || !temProblema(doc, existe, a) ? [] : [{ op: 'remover_acao', id: a.id }, { op: 'avisar', aviso: avisoNovo(doc, existe) }];
   });
+};
+/** A condição mudou: o texto que ainda é a sugestão de antes acompanha; o que a pessoa escreveu fica. @param {any} doc @param {OQueExiste} existe @param {any} antes @returns {any[]} */
+export const acompanharTexto = (doc, existe, antes) => {
+  if (!antes?.olhar || !doc?.olhar) return [];
+  const [sugerido, deAntes] = [textoSugerido(doc, existe), textoSugerido(antes, existe)];
+  return sugerido === deAntes ? [] : (doc.entao ?? []).filter((/** @type {any} */ a) => a.tipo === 'avisar' && a.texto === deAntes).map((/** @type {any} */ a) => ({ op: 'avisar', aviso: { id: a.id, texto: sugerido } }));
 };
 /** A que começa do zero já funciona: todo dia, um lembrete. */
 export const automacaoEmBranco = () => {
@@ -277,7 +310,7 @@ export const automacaoEmBranco = () => {
   return /** @type {any} */ (aplicarNaAutomacao(doc, acertarAcoes(doc, nada))).definicao;
 };
 /** @param {any} doc @param {OQueExiste} existe */
-export const avisoNovo = (doc, existe) => ({ titulo: String(doc.nome ?? ''), texto: textoSugerido(camposDaRegra(doc, existe)), categoria: categoriaDoAviso(doc, existe), prioridade: 'normal', juntar: true, para: { quem: 'quem_ve' } });
+export const avisoNovo = (doc, existe) => ({ titulo: String(doc.nome ?? ''), texto: textoSugerido(doc, existe), categoria: categoriaDoAviso(doc, existe), prioridade: 'normal', juntar: true, para: { quem: 'quem_ve' } });
 /**
  * Um aviso só não cita campo no título: o título é da lista, não de um caso. @param {any} doc @param {any} acao @param {boolean} umSo
  */
@@ -307,12 +340,17 @@ export const propostaNova = (doc, existe, qual = lancamentosPossiveis(doc, exist
   if (moduloDaOperacao(qual)) return registroNovo(existe, qual, campos, doc.olhar?.fonte ?? null);
   const [maquina, nome] = [campoDaMaquina(doc, existe), campos.find((c) => c.id === 'bem') ?? campos.find((c) => c.id === 'nome')];
   const texto = nome ? t('automation.manutencaoDe', 'Manutenção de {{maquina}}', { maquina: `{${nome.id}}` }) : t('automation.manutencao', 'Manutenção');
-  return { titulo: texto, operacao: OPERACAO_DA_TELA, corpo: { bem_id: { campo: maquina?.id }, tipo: 'PREVENTIVA', descricao: { texto }, data: { hoje: true } } };
+  return { titulo: texto, operacao: OPERACAO_DA_TELA, corpo: { bem_id: { campo: maquina?.id }, tipo: 'PREVENTIVA', ...doPlano(campos), descricao: { texto }, data: { hoje: true } } };
 };
+/** O que faz a manutenção cumprir o plano: sem ele, a preventiva feita continuaria vencida. @param {readonly CampoVisto[]} campos @returns {Record<string, any>} */
+export const doPlano = (campos) => (campos.some((c) => c.id === 'plano_id') ? { plano_id: { campo: 'plano_id' }, ...(campos.some((c) => c.id === 'leitura') ? { leitura: { campo: 'leitura' } } : {}) } : {});
+const DO_PLANO = Object.freeze(['plano_id', 'leitura']);
+/** Só a preventiva cumpre um plano: trocar o tipo leva o plano junto, e voltar o traz. @param {any} corpo @param {string} tipo @param {readonly CampoVisto[]} campos */
+export const comTipo = ({ plano_id: _plano, ...corpo }, tipo, campos) => ({ ...corpo, tipo, ...(tipo === 'PREVENTIVA' ? doPlano(campos) : {}) });
 /** A tela sabe editar este lançamento? @param {any} a */
 export const propostaDesenhavel = (a) => {
   const c = a?.corpo ?? {};
-  return a?.operacao === OPERACAO_DA_TELA && Object.keys(c).every((k) => ['bem_id', 'tipo', 'descricao', 'data'].includes(k)) && typeof c.bem_id?.campo === 'string' && typeof c.descricao?.texto === 'string' && c.data?.hoje === true;
+  return a?.operacao === OPERACAO_DA_TELA && Object.keys(c).every((k) => ['bem_id', 'tipo', 'descricao', 'data', ...DO_PLANO].includes(k)) && DO_PLANO.every((k) => c[k] === undefined || c[k]?.campo === k) && typeof c.bem_id?.campo === 'string' && typeof c.descricao?.texto === 'string' && c.data?.hoje === true;
 };
 
 // ── O texto com os nomes dos campos: a pessoa lê e escreve {Parceiro}; guarda-se {parceiro}. ──

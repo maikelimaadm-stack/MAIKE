@@ -1,7 +1,7 @@
 /** D-PROD-738 — montar um relatório pelos toques da tela: cada escolha deixa um documento que o servidor aceita. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import EXISTE from '../apoio/montadorDasAutomacoes.js';
-import { agruparPor, camposDeColuna, comDataEscrita, contasDa, contasQueSaem, daParaComparar, escolherDados, gruposVistos, incluirColuna, indicadoresQueCabem, mostrarTotal, moverColuna, mudarPeriodo, opcoesDeOrdem, periodoDo, periodoDoTipo, QUANTOS, tirarColuna, totalDo, trocarConta, verColuna } from '@/domain/makRelatorios/editor';
+import { agruparPor, campoSeSoma, camposDeColuna, comDataEscrita, contasDa, contasQueSaem, daParaComparar, escolherDados, gruposVistos, incluirColuna, indicadoresQueCabem, mostrarTotal, moverColuna, mudarPeriodo, opcoesDeOrdem, periodoDo, periodoDoTipo, QUANTOS, tirarColuna, totalDo, trocarConta, verColuna } from '@/domain/makRelatorios/editor';
 import { comData, mesmoDocumento } from '@/domain/makStudio/documento';
 import { PRONTOS, documentoPronto, prontosQueServem } from '@/domain/makRelatorios/prontos';
 import { linhasDosRelatorios } from '@/domain/makRelatorios/lista';
@@ -226,17 +226,33 @@ describe('grupos, subtotal e total', () => {
     expect(fazer(d, agruparPor(d, existe, [{ campo: 'local' }, { campo: 'categoria' }])).subtotais).toBe(true);
   });
   it('a lista já nasce com a soma do que se soma, e ligar o total põe a soma numa que não tem', () => {
-    const d = de('financeiro.titulos');
+    const d = de('patrimonio.abastecimentos');
     const daColuna = (x, campo) => x.colunas.find((c) => c.campo === campo)?.total;
-    expect(daColuna(d, 'valor')).toBe('soma');
-    expect(daColuna(d, 'vencimento')).toBeUndefined();
-    const r = montarRelatorio(d, { linhas: [{ valor: '10', moeda: 'BRL' }, { valor: '5.5', moeda: 'BRL' }] }, { existe, hoje: '2026-12-22' });
-    expect(celulaNaTela(r.colunas.find((c) => c.campo === 'valor'), r.total).replace(/\u00a0/g, ' ')).toBe('R$ 15,50');
+    expect(daColuna(d, 'custo')).toBe('soma');
+    expect(daColuna(d, 'data')).toBeUndefined();
+    const r = montarRelatorio(d, { linhas: [{ custo: '10', moeda: 'BRL' }, { custo: '5.5', moeda: 'BRL' }] }, { existe, hoje: '2026-12-22' });
+    expect(celulaNaTela(r.colunas.find((c) => c.campo === 'custo'), r.total).replace(/\u00a0/g, ' ')).toBe('R$ 15,50');
     const antiga = { ...d, colunas: d.colunas.map(({ total: _t, ...c }) => c) };
     expect(totalDo(antiga, existe)).toEqual({ ligado: false, cabe: true });
-    expect(daColuna(fazer(antiga, mostrarTotal(antiga, existe, true)), 'valor')).toBe('soma');
-    expect(totalDo({ ...antiga, colunas: [{ id: 'parceiro', campo: 'parceiro' }] }, existe)).toEqual({ ligado: false, cabe: false });
+    expect(daColuna(fazer(antiga, mostrarTotal(antiga, existe, true)), 'custo')).toBe('soma');
+    expect(totalDo({ ...antiga, colunas: [{ id: 'bem', campo: 'bem' }] }, existe)).toEqual({ ligado: false, cabe: false });
     expect(fazer(d, mostrarTotal(d, existe, false)).totais).toBe(false);
+  });
+  it('a pagar e a receber, entrada e saída: sem escolher um lado, nada se soma sozinho; agrupar traz o lado junto (D-PROD-846)', () => {
+    for (const [fonte, campo, um] of [['financeiro.titulos', 'direcao', 'PAGAR'], ['financeiro.baixas', 'direcao', 'RECEBER'], ['estoque.movimentos', 'tipo', 'Entrada'], ['rebanho.movimentos', 'tipo', 'ENTRADA']]) {
+      const d = de(fonte);
+      expect([fonte, d.colunas.some((c) => c.total)]).toEqual([fonte, false]);
+      const outro = existe.fontes[fonte].campos.find((c) => c.tipo === 'texto' && !c.cadastro && !c.interno && !c.id.endsWith('_id')).id;
+      const g = fazer(d, agruparPor(d, existe, [{ campo: outro }]));
+      expect([fonte, g.grupos.some((x) => x.campo === campo), g.totais, problemas(g)]).toEqual([fonte, true, false, []]);
+      // Tirar o lado é escolha da pessoa: ele não volta.
+      const sem = fazer(g, agruparPor(g, existe, [{ campo: outro }]));
+      expect(sem.grupos.some((x) => x.campo === campo)).toBe(false);
+      const so = fazer(d, [{ op: 'definir_condicao', condicao: { e: [{ campo, op: 'igual', valor: um }] } }]);
+      expect(fazer(so, agruparPor(so, existe, [{ campo: outro }])).grupos.some((x) => x.campo === campo)).toBe(false);
+      expect(totalDo(so, existe).cabe).toBe(true);
+      expect(totalDo(d, existe).cabe).toBe(false);
+    }
   });
   it('o mesmo relatório com as chaves em outra ordem é o mesmo', () => {
     const d = porMaquina();
@@ -292,4 +308,9 @@ describe('o arquivo de uma lista', () => {
 it('o arquivo, o aviso e a tela dão o mesmo nome à opção gravada em código (D-PROD-777)', () => {
   const codigos = new Set([...OPCOES_COM_NOME, 'NAO_MAPEADA', 'KG', ...Object.values(existe.fontes).flatMap((f) => f.campos.flatMap((c) => c.opcoes ?? []))]);
   for (const c of codigos) expect([c, nomeNoServidor(c)]).toEqual([c, nomeDaOpcao(c)]);
+});
+
+it('leitura de medidor não se soma, nem a de um módulo criado', () => {
+  const campo = (o) => /** @type {any} */ ({ id: 'c_horas', nome: 'Horímetro', tipo: 'decimal', ...o });
+  expect([campo({}), campo({ leitura: true }), campo({ ligado: true }), campo({ id: 'leitura' })].map(campoSeSoma)).toEqual([true, false, false, false]);
 });

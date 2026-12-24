@@ -133,6 +133,12 @@ describe('produtos', () => {
     await gravar(r);
     const { extras } = await prisma().produto.findFirst({ where: { cliente_id: A.c, nome_produto: sal }, select: { extras: true } });
     assert.deepEqual([extras.c_registro, extras.c_dose], ['MA-1', '3.75']);
+    // Corrigido na tela depois da conferência: a planilha não passa por cima.
+    const y = await conferir('produtos', ['Produto;Dose por hectare', `${sal};9`]);
+    const naTela = await chamar(A.admin, 'PATCH', `/produtos/${criado.corpo.id}`, { empresa_id: A.empresa.id, extras: { c_registro: 'MA-1', c_dose: '4' }, extras_versao: 1 });
+    assert.equal(naTela.status, 200, JSON.stringify(naTela.corpo));
+    assert.equal((await gravar(y)).recusadas, 1);
+    assert.equal(Number((await prisma().produto.findFirst({ where: { cliente_id: A.c, nome_produto: sal }, select: { extras: true } })).extras.c_dose), 4);
     // O campo que só vale às vezes: a conferência diz o que a mudança faz com ele.
     const x = await conferir('produtos', ['Produto;Cuidado no uso', `${sal};luvas`]);
     assert.ok(x.linhas[0].avisos.some((a) => /Cuidado no uso: não vale para este registro/.test(a.mensagem)), JSON.stringify(x.linhas));
@@ -255,5 +261,42 @@ describe('módulo criado', () => {
     const g = await gravar(r);
     assert.deepEqual([g.gravadas, g.recusadas, g.terminou], [1, 0, true], JSON.stringify(g));
     assert.equal((await prisma().registroStudio.findUnique({ where: { cliente_id_id: { cliente_id: A.c, id } } })).versao, 2);
+  });
+});
+
+describe('o que a pessoa corrigiu depois da conferência não se perde (D-PROD-845)', () => {
+  test('no cadastro do sistema e no módulo criado, a linha é recusada com o motivo, e as outras entram', async () => {
+    const [a, b] = [nome('ARADO'), nome('BOMBA')];
+    const p = await produto({ nome_produto: a, observacoes: 'antes' });
+    const outro = await produto({ nome_produto: b, observacoes: 'antes' });
+    const r = await conferir('produtos', ['Produto;Observações', `${a};da planilha`, `${b};da planilha`]);
+    const naTela = await chamar(A.admin, 'PATCH', `/produtos/${p.id}`, { empresa_id: A.empresa.id, observacoes: 'corrigido na tela' });
+    assert.equal(naTela.status, 200, JSON.stringify(naTela.corpo));
+    // Um lançamento de estoque, ou outro campo mudado na tela, não é correção do que a planilha traz.
+    await prisma().produto.update({ where: { id: outro.id }, data: { estoque_atual: '5' } });
+    assert.equal((await chamar(A.admin, 'PATCH', `/produtos/${outro.id}`, { empresa_id: A.empresa.id, estoque_minimo: '3' })).status, 200);
+    const g = await gravar(r);
+    assert.deepEqual([g.gravadas, g.recusadas], [1, 1], JSON.stringify(g));
+    assert.match(g.importacao.relatorio.motivos[0].codigo, /CADASTRO_RECUSOU/);
+    assert.equal((await prisma().produto.findUnique({ where: { id: p.id } })).observacoes, 'corrigido na tela');
+
+    const m = await paraTodos({ formato: 1, tipo: 'modulo', nome: 'Viveiro', nome_plural: 'Viveiros', categoria: 'operacao', icone: 'patrimonio', titulo: ['c_nome', 'c_bloco', 'c_n'], grupos_acesso: [], campos: [{ id: 'c_nome', tipo: 'texto_curto', rotulo: 'Nome', obrigatorio: true }, { id: 'c_bloco', tipo: 'texto_curto', rotulo: 'Bloco' }, { id: 'c_n', tipo: 'numero_automatico', rotulo: 'Número' }, { id: 'c_nota', tipo: 'texto_curto', rotulo: 'Nota' }] });
+    const criarRegistro = async (valores) => { const id = randomUUID(); assert.equal((await chamar(A.admin, 'POST', '/studio/registros', { operation_id: op(), modulo_id: m.id, versao_definicao: 1, empresa_id: A.empresa.id, ambiente: 'real', registro_id: id, acao: 'criar', valores })).status, 201); return id; };
+    const [um, dois] = [await criarRegistro({ c_nome: 'Mudas', c_bloco: 'A' }), await criarRegistro({ c_nome: 'Mudas', c_bloco: 'B' })];
+    // O nome é de dois campos, e o número do sistema não vem na planilha: com os dois, cada linha acha o seu.
+    const x = await conferir(`m_${m.id}`, ['Nome;Bloco;Nota', 'Mudas;A;x', 'mudas;b;y']);
+    assert.deepEqual(x.linhas.map((l) => l.muda), [um, dois], JSON.stringify(x.linhas));
+    const guardado = await prisma().registroStudio.findUnique({ where: { cliente_id_id: { cliente_id: A.c, id: um } } });
+    await prisma().registroStudio.update({ where: { cliente_id_id: { cliente_id: A.c, id: um } }, data: { valores: { ...guardado.valores, c_nota: 'da tela' } } });
+    const h = await gravar(x);
+    assert.deepEqual([h.gravadas, h.recusadas], [1, 1], JSON.stringify(h));
+    assert.equal((await prisma().registroStudio.findUnique({ where: { cliente_id_id: { cliente_id: A.c, id: um } } })).valores.c_nota, 'da tela');
+    // Faltando uma das colunas do nome, a planilha não sabe de quem fala.
+    const c = await ligar(await enviar(`m_${m.id}`, ['Nome;Nota', 'Mudas;x']));
+    assert.deepEqual([c.ok, c.problemas.map((q) => q.campo)], [false, ['c_bloco']]);
+  });
+  test('ninguém achado: a conferência avisa que todas entram como novas', async () => {
+    const r = await conferir('produtos', ['Produto;Unidade', `${nome('NOVO')};KG`]);
+    assert.ok(r.importacao.simulacao.avisos.some((a) => /nenhuma linha foi achada no que já existe/.test(a)), JSON.stringify(r.importacao.simulacao.avisos));
   });
 });

@@ -80,5 +80,9 @@
   .mk-aut__esperando { margin: 0 8px 8px; }
   .mk-aut__ligada { width: 100%; justify-content: space-between; }
   .mk-aut__modo { padding: 0 16px; }
+  .mk-aut__decidir { flex-wrap: wrap; }
   .mk-aut__decidir > button { height: 46px; flex: 1 1 0; }
+  /* Com três, o de confirmar fica numa linha só dele, embaixo. */
+  .mk-aut__decidir > button:nth-child(3) { flex-basis: 100%; }
+  .ds-segmentado + .mk-aut__proposta { margin-top: 12px; }
 }

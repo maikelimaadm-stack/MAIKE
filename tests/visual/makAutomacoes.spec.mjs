@@ -54,6 +54,14 @@ test('automações: lançamentos prontos', async ({ page }) => {
   await esperarTela(page, page.getByTestId('automacao-proposta').first());
   await esperarMovimento(page);
   await expect(page).toHaveScreenshot('mak-automacoes-prontos.png');
+  await page.getByRole('button', { name: /^Corrigir:/ }).first().click();
+  await esperarMovimento(page);
+  await semRolagemLateral(page);
+  await expect(page).toHaveScreenshot('mak-automacoes-corrigir.png');
+  await page.getByTestId('propostas-vistas').getByText('Lançados', { exact: true }).click();
+  await esperarTela(page, page.getByTestId('automacao-decidida').first());
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-automacoes-lancados.png');
 });
 
 test('automações: deixar pronto um registro em outro módulo', async ({ page }) => {

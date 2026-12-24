@@ -6,7 +6,10 @@ import { MOEDAS_CONHECIDAS } from './valores.js';
 
 /** O que a planilha aceita num formato; o que passa disto não foi ela que escreveu. */
 const FORMATO_MAXIMO = 255;
-/** @typedef {{ data: boolean, zeros: number, simbolo: string|null }} Mascara */
+/** `duracao`: horas corridas ("[h]:mm"), que podem passar de 24. @typedef {{ data: boolean, zeros: number, simbolo: string|null, porcento?: boolean, duracao?: boolean }} Mascara */
+/** Os formatos de fábrica da planilha que não trazem o código: 9 é "0%", 10 é "0.00%" e 46 é "[h]:mm:ss". */
+const PORCENTO_DE_FABRICA = [9, 10];
+const DURACAO_DE_FABRICA = 46;
 
 /** O formato é de data ou hora? Texto entre aspas, cor e moeda entre colchetes não contam. @param {number} id @param {string|undefined} codigo */
 export const formatoEhData = (id, codigo) => {
@@ -33,11 +36,12 @@ const simboloDoFormato = (codigo) => {
 /** @param {number} id @param {string|undefined} codigo @returns {Mascara} */
 export const lerMascara = (id, codigo) => {
   const c = codigo?.slice(0, FORMATO_MAXIMO);
-  if (formatoEhData(id, c)) return { data: true, zeros: 0, simbolo: null };
-  return { data: false, zeros: c ? zerosDoFormato(c) : 0, simbolo: c ? simboloDoFormato(c) : null };
+  if (formatoEhData(id, c)) return { data: true, zeros: 0, simbolo: null, ...((c === undefined ? id === DURACAO_DE_FABRICA : /\[h+\]/i.test(c)) ? { duracao: true } : {}) };
+  const porcento = c === undefined ? PORCENTO_DE_FABRICA.includes(id) : c.replace(/"[^"]*"|\\.|_.|\*./g, '').includes('%');
+  return { data: false, zeros: c ? zerosDoFormato(c) : 0, simbolo: c ? simboloDoFormato(c) : null, ...(porcento ? { porcento } : {}) };
 };
 
 /** O número com o que o formato mostra. @param {string} n @param {Mascara|undefined} m @returns {import('./celulas.js').Celula} */
 export const comMascara = (n, m) => ({
-  n, ...(m && n.length < m.zeros && /^\d+$/.test(n) ? { t: n.padStart(m.zeros, '0') } : {}), ...(m?.simbolo ? { s: m.simbolo } : {}),
+  n, ...(m && n.length < m.zeros && /^\d+$/.test(n) ? { t: n.padStart(m.zeros, '0') } : {}), ...(m?.simbolo ? { s: m.simbolo } : {}), ...(m?.porcento ? { p: true } : {}),
 });

@@ -8,7 +8,7 @@ import { podeVerCampo } from './acesso.js';
 import { camposVivos } from './definicao.js';
 import { campoNoMotor, valoresNoMotor } from './motor.js';
 import { comEtapa, textoDoValor } from './registro.js';
-import { campoCalculado, grandezaDoCampo, tipoDe, unidadeDoCampo } from './tipos.js';
+import { NAO_SE_SOMAM, campoCalculado, grandezaDoCampo, tipoDe, unidadeDoCampo } from './tipos.js';
 
 /** Fatos fixos, iguais para todo módulo: o módulo vai como filtro, não no nome. */
 export const EVENTOS_DO_STUDIO = Object.freeze({
@@ -63,6 +63,9 @@ const medida = (c) => {
   return typeof grandeza === 'string' && unidade ? { unidade: unidadeCanonica(lerGrandeza(grandeza, unidade)) } : {};
 };
 
+/** A unidade que é só um nome (a quantidade em L, em sacas) não entra na conta, e sem ela o número não diz de quê: vai no nome da coluna. @param {Record<string, any>} c */
+const nomeComUnidade = (c) => (c.unidade && !grandezaDoCampo(c) && !String(c.rotulo).toLowerCase().includes(`(${String(c.unidade).toLowerCase()})`) ? `${c.rotulo} (${c.unidade})` : c.rotulo);
+
 /** As opções já são o que a pessoa escreveu: não são código para traduzir. */
 const DA_PESSOA = Object.freeze({ opcoes_da_pessoa: true });
 /** Data com hora também vira o dia da fazenda: é por dia que se filtra, se agrupa e se escolhe o período. @param {Record<string, any>} c */
@@ -71,13 +74,13 @@ const temHora = (c) => campoNoMotor(c)?.tipo === 'instante';
 export const dataDoFato = (def, grupos) => camposDeFora(def, grupos).find((c) => tipoDe(c.tipo)?.base === 'data' && c.obrigatorio === true && c.visivel_se === undefined)?.id ?? null;
 
 /**
- * Os campos criados na forma de colunas. `alvo`: a coluna é o código de um cadastro ou de um registro de outro módulo.
+ * Os campos criados na forma de colunas. `leitura`: horímetro, km e percentual, que ninguém soma. `alvo`: a coluna é o código de um cadastro ou de um registro de outro módulo.
  * @param {any} documento @param {import('./acesso.js').GruposDaPessoa} grupos @param {readonly string[]} [cadastros] @returns {any[]}
  */
 export const colunasDosCampos = (documento, grupos, cadastros = []) => {
   const ids = new Set(camposVivos(documento).map((c) => c.id));
   return camposDeFora(documento, grupos).flatMap((c) => {
-    const base = { id: c.id, nome: c.rotulo, .../** @type {any} */ (campoNoMotor(c, documento.campos)), ...medida(c), ...(campoCalculado(c) ? { calculado: true } : {}), ...(cadastros.includes(c.alvo) ? { cadastro: c.alvo } : {}), ...(c.opcoes ? DA_PESSOA : {}) };
+    const base = { id: c.id, nome: nomeComUnidade(c), .../** @type {any} */ (campoNoMotor(c, documento.campos)), ...medida(c), ...(campoCalculado(c) ? { calculado: true } : {}), ...(NAO_SE_SOMAM.includes(c.tipo) ? { leitura: true } : {}), ...(cadastros.includes(c.alvo) ? { cadastro: c.alvo } : {}), ...(c.opcoes ? DA_PESSOA : {}) };
     if (temHora(c)) return ids.has(`${c.id}_dia`) ? [base] : [base, { id: `${c.id}_dia`, nome: `${c.rotulo} (dia)`, tipo: 'data' }];
     if (!temNome(c)) return [base];
     const nomes = [...new Set((c.opcoes ?? []).map((/** @type {any} */ o) => o.rotulo))];

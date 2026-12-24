@@ -19,7 +19,10 @@ export const numerosComoTexto = (v) => (Array.isArray(v) ? v.map(numerosComoText
 const comoTexto = (/** @type {any} */ v) => (typeof v === 'number' && Number.isFinite(v) ? String(v) : v);
 /** Pelo nome que se fala, sem acento nem maiúscula. @param {Readonly<Record<string, any>>} mapa @param {any} v */
 export const peloMapa = (mapa, v) => (typeof v === 'string' && Object.hasOwn(mapa, semAcento(v).trim()) ? mapa[semAcento(v).trim()] : v);
-const COMPARA = Object.freeze({ '=': 'igual', '==': 'igual', '!=': 'diferente', '<>': 'diferente', '>': 'maior', '<': 'menor', '>=': 'maior_igual', '<=': 'menor_igual' });
+const COMPARA = Object.freeze({ '=': 'igual', '==': 'igual', '!=': 'diferente', '<>': 'diferente', '>': 'maior', '<': 'menor', '>=': 'maior_igual', '<=': 'menor_igual',
+  'igual a': 'igual', 'diferente de': 'diferente', 'maior que': 'maior', 'menor que': 'menor', 'maior ou igual': 'maior_igual', 'maior ou igual a': 'maior_igual', 'menor ou igual': 'menor_igual', 'menor ou igual a': 'menor_igual',
+  contem: 'contem', 'nao contem': 'nao_contem', 'comeca com': 'comeca_com', 'nao em': 'nao_em', 'esta vazio': 'vazio', 'nao vazio': 'nao_vazio', 'nao esta vazio': 'nao_vazio', preenchido: 'nao_vazio',
+});
 /** `operador` por `op`, e o sinal por extenso. @param {any} c @returns {any} */
 const acertarRegras = (c) => {
   if (Array.isArray(c)) return c.map(acertarRegras);

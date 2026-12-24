@@ -562,6 +562,89 @@ describe('relatório cruzado, cocho e compra de animais (D-PROD-834, com 841 e 8
   });
 });
 
+describe('relatório e automação como se fala (D-PROD-835)', () => {
+  const ABASTECIMENTOS = [{ op: 'escolher_dados', fonte: 'Abastecimentos' }, { op: 'definir_periodo', periodo: 'este ano' }];
+  const cartaoDo = async (tipo, alteracoes) => { const { volta, acao } = await cartao(tipo, [{ op: 'definir_nome', nome: `Pedido ${numero++}` }, ...alteracoes]); assert.equal(volta.proposto, true, JSON.stringify(volta)); return linhas(acao); };
+  const recusa = async (tipo, alteracoes) => { const { volta, acao } = await cartao(tipo, [{ op: 'definir_nome', nome: 'Pedido' }, ...alteracoes]); assert.equal(acao, undefined); return volta.problemas.map((p) => p.mensagem); };
+
+  test('a ordem dita ao lado do campo vale; antes, "do maior para o menor" virava o contrário', async () => {
+    const lista = [...ABASTECIMENTOS, { op: 'definir_colunas', colunas: ['Data', 'Custo'] }];
+    assert.equal((await cartaoDo('relatorio', [...lista, { op: 'ordenar', por: 'Data', sentido: 'desc' }])).Ordem, 'Data, do maior para o menor');
+    assert.equal((await cartaoDo('relatorio', [...lista, { op: 'ordenar', por: ['Data', { coluna: 'Custo', sentido: 'asc' }], sentido: 'do maior para o menor' }])).Ordem, 'Data, do maior para o menor e Custo, do menor para o maior');
+    assert.equal((await cartaoDo('relatorio', [...lista, { op: 'ordenar', por: ['Custo desc', 'Data'] }])).Ordem, 'Custo, do maior para o menor e Data, do menor para o maior');
+    assert.match((await recusa('relatorio', [...lista, { op: 'ordenar', por: 'Litros' }]))[0], /não há a coluna Litros; as colunas são: Data \(.*Custo \(/);
+    // O período junto da lista de dados, como se faz na automação.
+    assert.match((await cartaoDo('relatorio', [{ op: 'escolher_dados', fonte: 'Abastecimentos', periodo: 'este mês' }, { op: 'definir_colunas', colunas: ['Data'] }])).Dados, /este mês/);
+  });
+
+  test('conta, mês, período, comparação e gráfico', async () => {
+    const mes = await cartaoDo('relatorio', [...ABASTECIMENTOS, { op: 'agrupar', grupos: ['Máquina ou veículo', 'Unidade', 'mês'] }, { op: 'definir_colunas', colunas: [{ nome: 'Litros', conta: 'somar', campo: 'Quantidade' }] }, { op: 'cruzar', grupo: 'mês' }, { op: 'definir_grafico', grafico: 'colunas' }]);
+    assert.deepEqual([mes['Agrupa por'], mes['Coluna Litros'], mes['Gráfico']], ['Máquina ou veículo, Unidade e Data por mês', 'soma de Quantidade', 'colunas, de Litros']);
+    const intervalo = await cartaoDo('relatorio', [ABASTECIMENTOS[0], { op: 'definir_periodo', de: '01/01/2027', ate: '31/1/2027', comparar: 'mesmo período do ano passado' }, { op: 'definir_colunas', colunas: ['Data', { campo: 'Custo', total: 'média' }] }, { op: 'mostrar', limite: '10' }]);
+    assert.match(intervalo.Dados, /de 01\/01\/2027 a 31\/01\/2027/);
+    assert.match(`${intervalo['Compara com']} ${intervalo.Mostra} ${intervalo['Coluna Custo']}`, /mesmo período do ano anterior.*10 primeiras.*média/);
+    // O mês passado só é "o período anterior" quando o período é um mês.
+    assert.equal((await cartaoDo('relatorio', [ABASTECIMENTOS[0], { op: 'definir_periodo', periodo: 'este mês', comparar: 'mês passado' }, { op: 'definir_colunas', colunas: ['Data', 'Custo'] }]))['Compara com'], 'o período anterior');
+    assert.match((await recusa('relatorio', [...ABASTECIMENTOS.slice(0, 1), { op: 'definir_periodo', periodo: 'este ano', comparar: 'mês passado' }, { op: 'definir_colunas', colunas: ['Data', 'Custo'] }])).join(), /comparar com/);
+  });
+
+  test('dias, horas, categoria e para quem', async () => {
+    const quando = async (h) => (await cartaoDo('automacao', [{ op: 'no_horario', ...h }, { op: 'olhar_so_o_fato' }, { op: 'avisar', aviso: { titulo: 'Oi', texto: 'x', categoria: 'Pendência', para: 'todos', prioridade: 'Alta' } }]));
+    for (const [h, escrito] of [
+      [{ hora: '7h', dias: 'segunda a sexta' }, 'segunda, terça, quarta, quinta e sexta, às 07h'], [{ hora: ['18h', '7h'], dias: ['sábado', 'domingo'] }, 'sábado e domingo, às 07h e 18h'], [{ hora: 7, dias: 'segundas-feiras e quintas' }, 'segunda e quinta, às 07h'],
+      [{ hora: 7, dias: 'sexta a segunda' }, /sexta.*sábado.*domingo|segunda.*sexta/], [{ hora: 'meio-dia', dias_do_mes: 'dia 5 e 20' }, 'dia 5 e 20 de cada mês, às 12h'], [{ hora: 7, dias: 'todos os dias' }, 'todo dia, às 07h'],
+      [{ hora: '7 da manhã', dias: 'dias úteis' }, 'segunda, terça, quarta, quinta e sexta, às 07h'], [{ hora: '7 da noite' }, 'todo dia, às 19h'], [{ hora: '12 da tarde' }, 'todo dia, às 12h'],
+    ]) { const l = await quando(h); if (typeof escrito === 'string') assert.equal(l.Quando, escrito); else assert.match(l.Quando, escrito); assert.equal(l.Avisa, 'Oi, para quem pode ver os dados, num aviso só, prioridade alta'); }
+    for (const h of [{ hora: '7:30' }, { hora: 7, dias: 'dia sim, dia não' }]) assert.equal((await recusa('automacao', [{ op: 'no_horario', ...h }, { op: 'olhar_so_o_fato' }, { op: 'avisar', aviso: { titulo: 'Oi', texto: 'x', categoria: 'pendencia' } }])).length, 1, JSON.stringify(h));
+  });
+
+  test('o valor da regra como se fala: dinheiro, data, hoje, lista e o sinal por extenso', async () => {
+    const filtro = async (condicao) => (await cartaoDo('relatorio', [{ op: 'escolher_dados', fonte: 'Contas a pagar e a receber' }, { op: 'definir_periodo', periodo: 'este ano' }, { op: 'definir_colunas', colunas: ['Valor'] }, { op: 'definir_condicao', condicao }])).Filtro;
+    for (const [condicao, escrito] of [
+      [{ campo: 'Valor', op: 'maior que', valor: 'R$ 1.000' }, 'Valor maior que 1000'], [{ campo: 'Valor', op: '>', valor: '1.000,50' }, 'Valor maior que 1000,50'], [{ campo: 'Vencimento', op: '<', valor: '31/12/2027' }, 'Vencimento menor que 31/12/2027'],
+      [{ campo: 'Vencimento', op: 'menor que', valor: 'hoje' }, 'Vencimento menor que hoje'], [{ campo: 'Descrição', op: 'contém', valor: 'diesel' }, 'Descrição contém diesel'], [{ campo: 'Parceiro', op: 'igual', valor: ['A', 'B'] }, 'Parceiro é um de A e B'],
+    ]) assert.equal(await filtro(condicao), escrito);
+    assert.match((await recusa('relatorio', [{ op: 'escolher_dados', fonte: 'Contas a pagar e a receber' }, { op: 'definir_periodo', periodo: 'este ano' }, { op: 'definir_colunas', colunas: ['Valor'] }, { op: 'definir_condicao', condicao: { campo: 'Situação', op: 'igual', valor: 'Perdida' } }]))[0], /opção desconhecida: Perdida\. As opções: Situação: .*\(ABERTO\)/i);
+  });
+
+  test('mudar só um pedaço do que já existe guarda o resto', async () => {
+    const r = await cartao('relatorio', [{ op: 'definir_nome', nome: 'Gastos' }, { op: 'escolher_dados', fonte: 'Contas a pagar e a receber' }, { op: 'definir_periodo', periodo: 'este mês' }, { op: 'agrupar', grupos: ['Parceiro'] }, { op: 'definir_colunas', colunas: [{ nome: 'Total', conta: 'soma', campo: 'Valor' }, { nome: 'Quantas', conta: 'quantos' }] }]);
+    await confirmar(r.acao.vale);
+    const rel = (await definicoes()).at(-1).id;
+    const nome = linhas((await cartao('relatorio', [{ op: 'coluna', coluna: { id: 'Total', nome: 'Gasto' } }], { id: rel })).acao);
+    assert.equal(nome['Coluna Gasto'], 'soma de Valor');
+    assert.equal((await cartao('relatorio', [{ op: 'coluna', coluna: { nome: 'Média', conta: 'média', campo: 'Valor' }, antes_de: 'Quantas' }], { id: rel })).volta.proposto, true);
+
+    const a = await cartao('automacao', [{ op: 'definir_nome', nome: 'Muito a pagar' }, { op: 'no_horario', hora: 7 }, { op: 'olhar_dados', fonte: 'Contas a pagar e a receber', periodo: 'próximos 3 dias' }, { op: 'agrupar', campos: ['Parceiro', 'Moeda'], contas: [{ nome: 'Total', conta: 'soma', campo: 'Valor' }] }, { op: 'definir_condicao', condicao: { campo: 'Total', op: 'maior', valor: 'R$ 1.000' } }, { op: 'avisar', aviso: { titulo: 'Contas', texto: '{Parceiro}: {Total}', categoria: 'financeiro' } }]);
+    assert.equal(a.volta.proposto, true, JSON.stringify(a.volta));
+    assert.equal(linhas(a.acao).Se, 'Total maior que 1000');
+    await confirmar(a.acao.vale);
+    const { id } = (await definicoes()).at(-1);
+    const muda = async (x) => { const { volta, acao } = await cartao('automacao', x, { id }); assert.equal(volta.proposto, true, JSON.stringify(volta)); return linhas(acao); };
+    for (const x of [{ op: 'olhar_dados', periodo: 'próximos 7 dias' }, { op: 'olhar_dados', fonte: 'financeiro.titulos', periodo: 'próximos 7 dias' }]) {
+      const l = await muda([x]);
+      assert.match(l['O que olha'], /próximos 3 dias → .*próximos 7 dias/);
+      assert.deepEqual([l['Junta por'], l.Se], [undefined, undefined], 'a soma e a condição não mudam');
+    }
+    const texto = await muda([{ op: 'avisar', aviso: { texto: '{Total} a {Parceiro}' } }]);
+    assert.deepEqual([texto['Texto do aviso'], texto.Avisa], ['[Parceiro]: [Total] → [Total] a [Parceiro]', undefined], 'é o mesmo aviso, e não um segundo');
+  });
+
+  test('o que não se acha volta com o parecido, e o aviso não sai com chaves escritas', async () => {
+    const m = await recusa('relatorio', [ABASTECIMENTOS[0], { op: 'definir_periodo', periodo: 'esta semana' }, { op: 'definir_colunas', colunas: ['Máquina', 'Litros'] }]);
+    assert.match(m.join('\n'), /período desconhecido; use um de: hoje.*ultimos_dias com dias 7/);
+    assert.match(m.join('\n'), /Máquina\. Parecidos: Máquina ou veículo \(bem\)/);
+    assert.match(m.join('\n'), /Litros\. Os campos são: .*Quantidade \(quantidade\)/);
+    assert.match((await recusa('relatorio', [{ op: 'escolher_dados', fonte: 'Contas a pagar' }, { op: 'definir_colunas', colunas: ['Valor'] }]))[0], /Parecidos: Contas a pagar e a receber \(financeiro\.titulos\)/);
+    const aviso = (texto) => [{ op: 'no_horario', hora: 7 }, { op: 'olhar_dados', fonte: 'Contas a pagar e a receber', periodo: 'hoje' }, { op: 'avisar', aviso: { titulo: 'Contas', texto, categoria: 'financeiro' } }];
+    assert.match((await recusa('automacao', aviso('{valor total}')))[0], /cita \{valor total\}, que não é um campo\. Pode citar: .*Valor \(valor\)/);
+    const cocho = (fatos) => [{ op: 'quando_acontecer', fatos }, { op: 'olhar_so_o_fato' }, { op: 'avisar', aviso: { titulo: 'Cocho', texto: 'x', categoria: 'pendencia' } }];
+    assert.equal((await cartaoDo('automacao', cocho(['cocho foi lido']))).Quando, 'Um cocho foi lido.');
+    assert.match((await recusa('automacao', cocho(['leitura do cocho'])))[0], /leitura do cocho\. Parecidos: Um cocho foi lido\. \(cadastros\.cocho_lido\)$/);
+    assert.equal((await cartaoDo('automacao', aviso('{Vencimento}: {Valor}')))['Texto do aviso'], '[Vencimento]: [Valor]');
+  });
+});
+
 test('a conta escrita como se lê', () => {
   const c = (id) => ({ campo: id });
   const ler = (no) => contaEmPalavras(no, (id) => id.toUpperCase());

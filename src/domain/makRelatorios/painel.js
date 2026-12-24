@@ -4,7 +4,7 @@
  * pelo mesmo campo. Cada cartão é um relatório comum: quem abre vê com a própria permissão.
  */
 import { t } from '@/lib/i18n';
-import { periodoNaTela } from './palavras';
+import { O_QUE_SEPARA, periodoNaTela } from './palavras';
 import { comData } from '@/domain/makStudio/documento';
 import { ehNumerico } from '../../../compartilhado/plataforma/index.js';
 import { datasDoPeriodo } from '../../../compartilhado/plataforma/leitura.js';
@@ -21,8 +21,6 @@ const UM_ANO = Object.freeze({ tipo: 'ultimos_dias', dias: 365 });
 const CARTOES = 4;
 const BARRAS = 10;
 const TITULO = 60;
-/** O campo que diz se é a pagar ou a receber. */
-const DIRECAO = 'direcao';
 /** Nas listas do sistema, os textos que juntam vários registros: um nome próprio daria uma barra para cada linha. */
 const JUNTAM = Object.freeze(['categoria', 'pasto', 'lote', 'setor', 'tipo', 'uso', 'marca', 'cidade', 'atividade', 'responsavel', 'forrageira', 'capim']);
 const curto = (/** @type {string} */ s) => (s.length > TITULO ? `${s.slice(0, TITULO - 1).trimEnd()}…` : s);
@@ -54,9 +52,9 @@ export const painelPronto = (fonte, existe) => {
   const numeros = numerosDo(f);
   const principal = numeros.filter((c) => c.calculado).pop() ?? numeros[0] ?? null;
   const quantos = t('reports.quantos', 'Quantos');
-  // O que se paga e o que se recebe não se somam: o alto só conta, e cada gráfico separa os dois.
-  const separa = f.campos.some((/** @type {any} */ c) => c.id === DIRECAO);
-  const junto = (/** @type {any[]} */ grupos) => (separa && !grupos.some((g) => g.campo === DIRECAO) ? [...grupos, { campo: DIRECAO }] : grupos);
+  // O que se paga e o que se recebe não se somam, nem o que entra com o que sai: o alto só conta, e cada gráfico separa.
+  const separa = Object.hasOwn(O_QUE_SEPARA, fonte) ? O_QUE_SEPARA[fonte] : null;
+  const junto = (/** @type {any[]} */ grupos) => (separa && !grupos.some((g) => g.campo === separa) ? [...grupos, { campo: separa }] : grupos);
   const contas = [{ id: 'quantos', nome: quantos, conta: 'contagem' }, ...numeros.map((c, i) => ({ id: `total_${i + 1}`, nome: curto(c.nome), conta: 'soma', campo: c.id }))];
   const comparar = base.periodo ? 'periodo_anterior' : null;
   const noAlto = separa ? contas.slice(0, 1) : contas;

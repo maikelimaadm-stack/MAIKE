@@ -19,7 +19,7 @@ const ligar = async (contexto, { id, empresaId, ativo, operationId }) => (await 
   // Religar a que alguém desligou recomeça do agora: o que aconteceu com ela desligada não dispara de uma vez.
   const doc = ativo && !atual.ativo ? await REGRAS.documento(tx, atual.cliente_id, atual.definicao_id, atual.definicao_versao) : null;
   if (ativo && !atual.ativo && !doc?.quando) throw naoAchei();
-  const nova = await tx.automacao.update({ where: onde, data: { ativo, ...(doc ? await recomeco(tx, atual, doc.quando, new Date()) : {}) } });
+  const nova = await tx.automacao.update({ where: onde, data: { ativo, ...(ativo ? {} : { falhas: 0, ultimo_erro: null }), ...(doc ? await recomeco(tx, atual, doc.quando, new Date()) : {}) } });
   await anotar({ acao: ativo ? 'automacao.ligar' : 'automacao.desligar', entidade: 'Automacao', id, antes: { ativo: atual.ativo }, depois: { ativo } });
   return publica(nova);
 }))).resposta;

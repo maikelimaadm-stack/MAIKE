@@ -42,3 +42,6 @@ const AREAS = Object.freeze(/** @type {Record<string, () => string>} */ ({
 }));
 /** @param {string} modulo */
 export const nomeDaArea = (modulo) => AREAS[modulo]?.() ?? modulo;
+
+/** Listas do sistema em que as linhas têm sinais contrários: o que se paga e o que se recebe, o que entra e o que sai. O campo que diz qual é. */
+export const O_QUE_SEPARA = Object.freeze(/** @type {Record<string, string>} */ ({ 'financeiro.titulos': 'direcao', 'financeiro.baixas': 'direcao', 'estoque.movimentos': 'tipo', 'rebanho.movimentos': 'tipo', 'rebanho.acontecimentos': 'tipo' }));

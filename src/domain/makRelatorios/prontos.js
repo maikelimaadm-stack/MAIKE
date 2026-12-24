@@ -18,6 +18,13 @@ export const PRONTOS = Object.freeze([
     ],
   },
   {
+    id: 'combustivel-por-mes', get nome() { return t('reports.prontoCombustivelMes', 'Combustível mês a mês'); }, get descricao() { return t('reports.prontoCombustivelMesNota', 'O gasto de cada máquina no ano, com uma coluna para cada mês.'); },
+    alteracoes: () => [
+      ...dados('patrimonio.abastecimentos', { tipo: 'ano_ate_hoje' }), { op: 'agrupar', grupos: [{ campo: 'bem' }, { campo: 'data', por: 'mes' }] }, { op: 'definir_colunas', colunas: [soma('custo', t('reports.custo', 'Custo'))] },
+      { op: 'cruzar', grupo: 'data_mes' }, maior('total_custo'),
+    ],
+  },
+  {
     id: 'contas-da-semana', get nome() { return t('reports.prontoContas', 'Contas a pagar da semana'); }, get descricao() { return t('reports.prontoContasNota', 'O que vence nos próximos 7 dias, com o total.'); },
     alteracoes: () => [
       ...dados('financeiro.titulos', { tipo: 'proximos_dias', dias: 7 }), { op: 'definir_condicao', condicao: { e: [{ campo: 'direcao', op: 'igual', valor: 'PAGAR' }, { campo: 'situacao', op: 'em', valor: ['ABERTO', 'PARCIAL'] }] } },
@@ -50,6 +57,16 @@ export const PRONTOS = Object.freeze([
     alteracoes: () => [
       ...dados('rebanho.acontecimentos', { tipo: 'ano_ate_hoje' }), { op: 'definir_condicao', condicao: { campo: 'tipo', op: 'igual', valor: 'MORTE' } }, { op: 'agrupar', grupos: [{ campo: 'causa' }, { campo: 'categoria_oficial' }] },
       { op: 'definir_colunas', colunas: [soma('cabecas', t('reports.cabecas', 'Cabeças')), { id: 'parte', percentual: 'total_cabecas' }] }, { op: 'mostrar', subtotais: true }, maior('total_cabecas'), { op: 'escolher_indicadores', ids: ['rebanho.mortes', 'rebanho.mortalidade'] },
+    ],
+  },
+  {
+    id: 'compras-de-animais', get nome() { return t('reports.prontoCompras', 'Compras de animais'); }, get descricao() { return t('reports.prontoComprasNota', 'O ano até hoje, por fornecedor: cabeças, custo e quanto saiu cada uma.'); },
+    alteracoes: () => [
+      ...dados('rebanho.entradas', { tipo: 'ano_ate_hoje' }), { op: 'definir_condicao', condicao: { campo: 'motivo', op: 'igual', valor: 'Compra' } }, { op: 'agrupar', grupos: [{ campo: 'fornecedor' }] },
+      { op: 'definir_colunas', colunas: [
+        soma('cabecas', t('reports.cabecas', 'Cabeças')), soma('custo', t('reports.custo', 'Custo')),
+        { id: 'por_cabeca', nome: t('reports.custoPorCabeca', 'Custo por cabeça'), conta: 'media_ponderada', campo: 'custo_por_cabeca', peso: 'cabecas' },
+      ] }, maior('total_custo'),
     ],
   },
   {

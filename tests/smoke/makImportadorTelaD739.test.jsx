@@ -527,14 +527,14 @@ describe('o modelo guardado', () => {
     await conferir();
     expect([...servidor.linhas.values()][0].find((l) => l.corpo).corpo.estoque_minimo).toBe('1.5');
   });
-  it('os valores antigos do modelo abrem nos campos certos', async () => {
+  it('os valores antigos do modelo abrem nos campos certos, menos a data, que era a daquele dia', async () => {
     comData();
     guardarModeloCom(COLUNAS.slice(0, 1), { unidade_medida: 'kg', estoque_minimo: '1.500,50', validade: '05/12/2026', controla_lote: 's' });
     const id = await abrirSemeada('enviada', 'Descrição\nSal');
     expect(screen.getByTestId('importacao-igual-numero')).toHaveValue('1.500,5');
     expect(screen.getAllByTestId('importacao-igual').map(texto).join(' ')).toMatch(/KG.*Sim/);
     await conferir();
-    expect(servidor.importacoes.get(id).correspondencia.padroes).toEqual({ unidade_medida: 'KG', estoque_minimo: '1500,5', validade: '2026-12-05', controla_lote: 'Sim' });
+    expect(servidor.importacoes.get(id).correspondencia.padroes).toEqual({ unidade_medida: 'KG', estoque_minimo: '1500,5', controla_lote: 'Sim' });
   });
   it('o nome comprido do arquivo cabe no nome do modelo', async () => {
     const id = await servidor.semear(`${'a'.repeat(120)}.csv`, PLANILHA, 'gravada');
@@ -724,5 +724,27 @@ describe('o que foi criado no MAK Studio (D-PROD-796)', () => {
     await clicar(within(janela).getByTestId('importacao-baixar-modelo'));
     const lido = await new Promise((ok) => { const l = new FileReader(); l.onload = () => ok(l.result); l.readAsText(salvos[0]); });
     expect(lido.replace('\ufeff', '').trim()).toBe('Quando;Saída;Talhão;Nota (0 a 10)');
+  });
+});
+
+describe('o estoque inicial (D-PROD-847)', () => {
+  it('confere produto e depósito pelo cadastro, deixa de fora o que não tem saldo e grava', async () => {
+    comecarCom({ comEstoque: true });
+    await abrirTela();
+    await clicar((await screen.findAllByRole('button', { name: /Nova importação/ }))[0]);
+    const janela = await screen.findByTestId('importacao-janela-nova');
+    await waitFor(() => expect(within(janela).getByTestId('importacao-escolher')).toBeEnabled());
+    await escolherOpcao(within(janela).getByRole('combobox'), 'Estoque inicial');
+    const csv = 'Produto;Depósito;Quantidade;Custo unitário\nSal mineral;Galpão central;1.200,5;4,75\nSal mineral;Sala de sal;300;4,75\nDiesel S10;Tanque;0;6,10\nVacina;Galpão central;5;12,00';
+    await act(async () => { fireEvent.change(within(janela).getByTestId('importacao-arquivo'), { target: { files: [new File([csv], 'saldos.csv', { type: 'text/csv' })] } }); });
+    await aberta();
+    expect(campoDa('Depósito')).toHaveTextContent('Depósito');
+    expect(texto(await conferir())).toMatch(/2/);
+    expect(screen.getByTestId('importacao-linhas')).toHaveTextContent('Vacina');
+    expect(document.body).not.toHaveTextContent('[object Object]');
+    expect(screen.getByTestId('importacao-detalhe')).toHaveTextContent('A linha 4 não entra: a quantidade é zero');
+    await clicar(screen.getByTestId('importacao-gravar'));
+    await noDialogo('Gravar');
+    await waitFor(() => expect(servidor.cadastro.filter((r) => r.itens).map((r) => r.itens.length)).toEqual([2]));
   });
 });
