@@ -7,7 +7,7 @@ import { Botao, Cartao, Linha, Linhas, Nota } from "./PecasDoStudio";
 import { useEnvioUnico } from "./useEnvioUnico";
 import { CHAVE_DO_USO, apagarComentario, comentar, comentariosDoRegistro, pessoasDoModulo } from "@/services/usoDoStudioService";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
-import { dataHoraNaTela } from "@/lib/regional/formato";
+import { horaDaFazenda } from "@/domain/makStudio/horaDaFazenda";
 import { t } from "@/lib/i18n";
 import { LIMITES } from "../../../compartilhado/makStudio/constantes.js";
 
@@ -21,7 +21,7 @@ function UmComentario({ comentario: { autor, em, apagado, texto, marcados }, aoA
       testId="uso-comentario" nome={nomeDe(autor)}
       detalhe={(
         <>
-          {dataHoraNaTela(new Date(em), { dateStyle: "short", timeStyle: "short" })}
+          {horaDaFazenda(new Date(em))}
           {(apagado ? t("studio.comentarioApagado", "Comentário apagado") : String(texto)).split("\n").map((x, i) => <React.Fragment key={i}><br /><span style={{ overflowWrap: "anywhere" }}>{x}</span></React.Fragment>)}
           {marcados.length ? <><br />{t("studio.marcou", "Marcou: {{pessoas}}", { pessoas: marcados.map(nomeDe).join(", ") })}</> : null}
         </>

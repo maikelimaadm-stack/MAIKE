@@ -4,7 +4,7 @@
  * versão publicada para todos e os registros reais, nunca os de teste. SOMENTE LEITURA.
  */
 import { EVENTOS_DO_STUDIO, assinaturaDoIndice, diaDoRegistro, fatosDoModulo, fonteDoModulo, indiceDoRegistro, linhaDaFonte, podeVerCampo } from '../../../../compartilhado/makStudio/index.js';
-import { ENTIDADE_DO_REGISTRO, recebe } from '../../../../compartilhado/makStudio/servico/index.js';
+import { ENTIDADE_DO_REGISTRO, comNomesDeHoje, recebe } from '../../../../compartilhado/makStudio/servico/index.js';
 import { somarDias } from '../../../../compartilhado/plataforma/index.js';
 import { normalizarFusoIana } from '../../modules/rebanhoLedger/rebanhoLedgerTempo.js';
 import { CATALOGO } from '../../catalogoSistema/catalogoSistema.js';
@@ -80,20 +80,26 @@ export const fontesDoStudio = async (tx, contexto, empresaId) => {
           ...recortes.map(([campo_id, codigo]) => ({ indice: { some: { campo_id, codigo } } })),
         ],
       };
+      const outros = {
+        lerDefinicao: (/** @type {string} */ id) => db.definicao.findFirst({ where: { cliente_id: clienteId, id }, select: { id: true, versao_teste: true, versao_real: true } }),
+        lerVersoes: (/** @type {any[]} */ quais) => db.definicaoVersao.findMany({ where: { cliente_id: clienteId, OR: quais }, select: { documento: true } }),
+        lerRegistros: (/** @type {string[]} */ ids) => db.registroStudio.findMany({ where: { cliente_id: clienteId, id: { in: ids } }, select: { id: true, definicao_id: true, numero: true, valores: true } }),
+      };
       /** @type {any[]} */
       const linhas = [];
       for (let depois = null; ;) {
         const pagina = await db.registroStudio.findMany({
           where, select: { id: true, numero: true, situacao: true, valores: true, criado_em: true, alterado_em: true }, orderBy: { id: 'asc' }, take: PAGINA, ...(depois ? { cursor: { id: depois }, skip: 1 } : {}),
         });
-        for (const r of pagina) {
+        const valores = await comNomesDeHoje(outros, m.documento, 'real', pagina.map((/** @type {any} */ r) => r.valores));
+        for (const [i, r] of pagina.entries()) {
           const dia = periodo ? diaDoRegistro(m.documento, r, daData, diaDe) : null;
           if (periodo && (!dia || dia >= ate || (periodo.de && dia < periodo.de))) continue;
           if (semIndice && recortes.length) {
             const doRegistro = indiceDoRegistro(m.documento, r.valores);
             if (!recortes.every(([campo_id, codigo]) => doRegistro.some((l) => l.campo_id === campo_id && l.codigo === codigo))) continue;
           }
-          linhas.push({ _id: r.id, ...linhaDaFonte(m.documento, { ...r, criado_em: r.criado_em.toISOString(), alterado_em: r.alterado_em.toISOString() }, grupos, diaDe) });
+          linhas.push({ _id: r.id, ...linhaDaFonte(m.documento, { ...r, valores: valores[i], criado_em: r.criado_em.toISOString(), alterado_em: r.alterado_em.toISOString() }, grupos, diaDe) });
           if (linhas.length >= limite) return linhas;
         }
         if (pagina.length < PAGINA) return linhas;

@@ -3,18 +3,9 @@
  * aceita qualquer nome IANA; a lista cresce junto com `paises.js`. O fuso é da PROPRIEDADE e nunca se adivinha pelo
  * endereço, pelo país da empresa ou pelo aparelho.
  */
+import { minutosDoUtc } from './formato.js';
 import { PAISES } from './paises.js';
 import { t } from '@/lib/i18n';
-
-/** Minutos do fuso em relação ao UTC num instante. @param {string} fuso @param {Date} quando */
-const minutosDoUtc = (fuso, quando) => {
-  const p = Object.fromEntries(
-    new Intl.DateTimeFormat('en-US', { timeZone: fuso, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' })
-      .formatToParts(quando)
-      .map((x) => [x.type, Number(x.value)]),
-  );
-  return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - quando.getTime()) / 60000);
-};
 
 /** "UTC−5", "UTC+9:30". @param {number} minutos */
 const textoDoUtc = (minutos) => {

@@ -43,7 +43,7 @@
  *   lerVersoes: (quais: Array<{ definicao_id: string, numero: number }>) => Promise<LinhaDaVersao[]>, ultimaVersao: (definicaoId: string) => Promise<LinhaDaVersao|null>,
  *   listarVersoes: (definicaoId: string) => Promise<ResumoDaVersao[]>, criarVersao: (v: LinhaDaVersao) => Promise<void>,
  *   pessoasQueExistem: (ids: string[]) => Promise<string[]>,
- *   lerRegistro: (id: string) => Promise<LinhaDoRegistro|null>, criarRegistro: (r: LinhaDoRegistro) => Promise<void>,
+ *   lerRegistro: (id: string) => Promise<LinhaDoRegistro|null>, lerRegistros: (ids: string[]) => Promise<LinhaDoRegistro[]>, criarRegistro: (r: LinhaDoRegistro) => Promise<void>,
  *   alterarRegistro: (id: string, versaoEsperada: number, dados: Partial<LinhaDoRegistro>) => Promise<boolean>,
  *   listarRegistros: (f: Escopo & { sem_busca_em?: number[], consulta: import('../consulta.js').Consulta, limite: number, cursor: string|null }) => Promise<{ registros: LinhaDoRegistro[], proximo: string|null }>,
  *   somarRegistros: (f: Escopo & { sem_busca_em?: number[], consulta: import('../consulta.js').Consulta }) => Promise<{ quantidade: number, totais: Record<string, string> }>,

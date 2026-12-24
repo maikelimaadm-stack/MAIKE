@@ -17929,10 +17929,27 @@ A D-PROD-846 ensinou as telas a não somar lados contrários e a fechar o plano 
 - **Quantidade × preço é dinheiro:** a tela passa a gravar a conta assim, como a conversa e os modelos já faziam. Antes o total saía sem R$ e não servia ao Financeiro.
 - **Segunda volta de erros (35, todos com teste que falhava antes):** núcleo e servidor (13), montar (13), usar com e sem internet (9). Os graves: nome comprido com emoji no corte nunca gravava; valor de campo restrito e já retirado aparecia no efeito do registro; tipo trocado e campo retirado no mesmo rascunho passava pela publicação; abrir e salvar uma conta trocava a medida dela (R$ por m³ × R$, kg por t); pedido na conversa durante uma gravação sumia; ligação desligada se religava ao mudar os campos dela; registro com mais de 90 dias mudado sem internet perdia os outros campos na tela; foto ainda sendo preparada ficava de fora do Salvar; o nome de um registro guardado no aparelho podia mostrar um campo que virou restrito.
 - **Novas recusas:** campo retirado que mudou de tipo não publica (`retirado_mudado`); passar de etapa não apaga conta que deixa de fechar; caractere nulo e cursor adulterado são 400, e não erro do sistema; aprovar ou recusar um registro com mudança minha parada na fila pede para resolver antes, em vez de jogá-la fora.
-- **Em aberto, sem dano hoje:** o vínculo guarda o nome do dia, também quando o campo que dá esse nome vira restrito depois; módulo desativado ainda aparece para ser escolhido em outro; data com hora usa o relógio do aparelho na lista e o da fazenda no calendário.
+- **O que ficou em aberto aqui** (nome no vínculo depois de o campo virar restrito, módulo desativado oferecido em outro, relógio da data com hora) foi fechado na D-PROD-817.
 - **Alternativa recusada:** deixar o "Campo calculado" dar número ou data conforme a conta. Trocar a conta mudaria o tipo do que já está gravado.
 - **R14/R15/R16:** a mesma janela no site, no Android e no iPhone, com os componentes que já existem.
 - **Prova:** `makStudioDataCalculadaD816.test.jsx`, `makStudioNucleo.test.js`, `makStudioVoltaDoisNucleo.test.js`, `makStudioVoltaDoisMontar.test.jsx`, `makStudioVoltaDoisUso.test.jsx`, `makStudioVoltaDois.test.mjs`.
+
+## D-PROD-817 — MAK Studio: comentários num registro e visões guardadas
+
+**Data:** 2026-12-24 · **Tipo:** funcionalidade (servidor, web, Android e iPhone), com migração · **Base:** D-PROD-744, 786 e 816
+
+- **Contexto:** a conversa sobre um registro ia para fora do sistema, e quem usa um módulo todo dia refazia os mesmos filtros a cada abertura.
+- **Comentários:** quem vê o registro lê e escreve, em qualquer situação dele. É texto puro, até 2.000 letras, e não toca no registro: nem a versão, nem o histórico. Dá para marcar quem também vê o módulo naquela fazenda; quem foi marcado recebe um aviso na central, uma vez, só no uso de verdade. Só o autor apaga o seu, e a linha fica sem o texto. A trilha do sistema diz que houve comentário, nunca o que foi escrito.
+- **Visões guardadas:** a lista como a pessoa a deixou (busca, filtros, ordem, colunas e forma), com um nome. É só dela ou de todos que usam o módulo naquela fazenda; para todos, só grava quem configura módulos. Até 30 por pessoa. O documento é uma lista fechada de chaves, conferida na gravação e na leitura: o campo que saiu ou que a pessoa não vê sai da visão, e só se diz quantos foram.
+- **Banco:** `20270204100000_studio_comentarios` (sha256 `1d5a7401…`) e `20270204110000_studio_visoes` (sha256 `5fe96eac…`): duas tabelas novas, com RLS, sem tocar em tabela que já existe. Aplicadas em produção em 24/12/2026, com o sim escrito de Maike, antes desta tela. Num banco sem elas, a leitura diz que não há, os cartões não aparecem e o resto segue.
+- **Fazenda apagada:** a visão vai e volta com ela na lixeira e não a prende. Excluído o registro, os comentários saem de vista com ele.
+- **O nome no vínculo:** o registro guarda o nome do outro como era no dia. Quando um campo do outro módulo é restrito, o nome passa a ser relido com o título de hoje na lista, no registro, nos itens, na cópia do aparelho, no histórico, no conflito e no relatório. Sem campo restrito no outro módulo, nada é relido.
+- **Dia e hora no relógio da fazenda:** a lista, o campo de digitar, a impressão, o histórico e os comentários usam o fuso da fazenda aberta, como o calendário e o relatório já faziam. O instante gravado não muda.
+- **Módulo desativado** não é oferecido para ligar, nem no campo nem no item de uma lista: só o publicado.
+- **Precisa de internet:** comentar e guardar visão. Sem ela, a tela diz isso; o que já foi lido continua à vista.
+- **R14/R15/R16:** as mesmas telas no site, no Android e no iPhone, com os componentes que já existem.
+- **Reversão:** reverter o commit; as tabelas ficam, sem uso e sem estorvo. Apagá-las perde comentários e visões, e só com o sim dele.
+- **Prova:** `makStudioComentariosEVisoes.test.mjs`, `makStudioRegistrosLigados.test.mjs`, `makStudioComentariosD817.test.jsx`, `makStudioVisoesD817.test.jsx`, `makStudioHoraDaFazendaD817.test.jsx`.
 
 ## D-PROD-819 — A prova final do MAK Studio, do começo ao fim, e o que ela achou
 

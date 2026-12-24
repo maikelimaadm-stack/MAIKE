@@ -110,6 +110,7 @@ export const criarArmazemDosRegistros = (tx, cliente_id, { sql, juntar, novoId }
   };
 
   return {
+    lerRegistros: naOrdem,
     lerRegistro: async (/** @type {string} */ id) => { const l = await tx.registroStudio.findFirst({ where: { cliente_id, id } }); return l && registro(l); },
     criarRegistro: async (/** @type {any} */ { indice, ...r }) => {
       await tentar(() => tx.registroStudio.create({ data: { ...comDatas(r), cliente_id } }));

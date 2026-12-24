@@ -48,6 +48,7 @@ export const criarArmazemEmMemoria = ({ cadastros = {}, pessoas, acessos = [], s
       return { itens: copia(todos.slice(0, limite)), completo: todos.length <= limite };
     },
     lerRegistro: async (id) => copia(e.registros[id] ?? null),
+    lerRegistros: async (ids) => copia(ids.map((id) => e.registros[id]).filter(Boolean)),
     criarRegistro: async (r) => { e.registros[r.id] = copia(r); },
     alterarRegistro: async (id, versao, dados) => { if (e.registros[id]?.versao !== versao) return false; Object.assign(e.registros[id], copia(dados)); return true; },
     listarRegistros: async (f) => {

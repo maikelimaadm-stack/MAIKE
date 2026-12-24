@@ -3,10 +3,12 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
+import { lerFonte } from '../src/plataforma/catalogoDados/leitorFonte.js';
+import { fontesDoStudio } from '../src/plataforma/porta/leiturasStudio.js';
 import { criarApp, encerrar, garantirEmpresaDeTeste, limparBanco } from './helpers.mjs';
 import { CHAVE, cenarioDoStudio, certo, linha, op, prisma, recusou } from './makStudioApoio.mjs';
 
-let app; let A; let B; let chamar; let talhao; let apl;
+let app; let A; let B; let chamar; let talhao; let apl; let paraTodos; let cena;
 const M = (nome, campos, extra = {}) => ({ formato: 1, tipo: 'modulo', nome, titulo: ['c_nome'], campos: [{ id: 'c_nome', tipo: 'texto_curto', rotulo: 'Nome' }, ...campos], ...extra });
 const cmd = (d, o, token = A.admin) => chamar(token, 'POST', '/studio/registros', { operation_id: op(), modulo_id: d.id, versao_definicao: d.versao_real, empresa_id: A.empresa.id, ambiente: 'real', ...o });
 const novo = async (d, valores, o = {}) => { const r = await cmd(d, { registro_id: randomUUID(), acao: 'criar', valores, ...o }); assert.equal(r.status, 201, JSON.stringify(r.corpo)); return r.corpo.registro; };
@@ -20,10 +22,10 @@ before(async () => {
   app = await criarApp();
   await app.ready();
   await limparBanco();
-  const cena = cenarioDoStudio(app);
+  cena = cenarioDoStudio(app);
   ({ chamar } = cena);
   [A, B] = [await cena.montar(), await cena.montar()];
-  const paraTodos = async (documento) => { const d = certo(await cena.publicar(A.admin, await cena.criar(A.admin, { documento }))).definicao; return certo(await cena.publicar(A.admin, d, 'todos')).definicao; };
+  paraTodos = async (documento) => { const d = certo(await cena.publicar(A.admin, await cena.criar(A.admin, { documento }))).definicao; return certo(await cena.publicar(A.admin, d, 'todos')).definicao; };
   talhao = await paraTodos(M('Talhão', []));
   apl = await paraTodos(M('Aplicação', [
     { id: 'c_talhoes', tipo: 'vinculo', alvo: `modulo:${talhao.id}`, rotulo: 'Talhões', multiplo: true }, { id: 'c_origem', tipo: 'vinculo', alvo: `modulo:${talhao.id}`, rotulo: 'Origem', grupo_acesso: 'g_v' },
@@ -104,4 +106,33 @@ test('histórico: o que foi feito sem internet guarda a hora do aparelho e a de 
   const [p] = certo(await historico(apl, r)).passos;
   assert.equal(p.feito_em, ontem);
   assert.ok(Date.parse(p.em) - Date.parse(ontem) > 86_000_000);
+});
+
+test('nome no vínculo: quando um campo que entrava nele vira restrito, o nome guardado não sai mais na lista, no registro, na lista de itens, no histórico nem no relatório', async () => {
+  const pessoaDoTalhao = (titulo, extra = {}) => ({ ...M('Dono', [{ id: 'c_apelido', tipo: 'texto_curto', rotulo: 'Apelido', ...(extra.grupos_acesso ? { grupo_acesso: 'g_v' } : {}) }], extra), titulo });
+  let alvo = await paraTodos(pessoaDoTalhao(['c_nome', 'c_apelido']));
+  const cita = { tipo: 'vinculo', alvo: `modulo:${alvo.id}` };
+  const mod = await paraTodos(M('Visita', [{ id: 'c_quem', rotulo: 'Quem', ...cita }, { id: 'c_varios', rotulo: 'Vários', multiplo: true, ...cita }, { id: 'c_itens', tipo: 'subtabela', rotulo: 'Itens', campos: [{ id: 'i_quem', rotulo: 'Quem', ...cita }] }]));
+  const [um, dois] = [await novo(alvo, { c_nome: 'Ana', c_apelido: 'XPTO' }), await novo(alvo, { c_nome: 'Bia', c_apelido: 'XPTO' })];
+  let r = await novo(mod, { c_nome: 'V', c_quem: { id: um.id }, c_varios: [{ id: um.id }, { id: dois.id }], c_itens: [{ linha_id: 'l1', valores: { i_quem: { id: um.id } } }] });
+  assert.equal(r.valores.c_quem.rotulo, 'Ana · XPTO');
+  r = await agir(mod, r, 'alterar', { valores: { c_quem: { id: dois.id } } });
+
+  alvo = certo(await chamar(A.admin, 'PUT', `/studio/definicoes/${alvo.id}/rascunho`, { operation_id: op(), versao: alvo.versao, documento: pessoaDoTalhao(['c_nome'], { grupos_acesso: [{ id: 'g_v', nome: 'V' }] }) })).definicao;
+  alvo = certo(await cena.publicar(A.admin, alvo)).definicao;
+  certo(await cena.publicar(A.admin, alvo, 'todos'));
+  const semGrupo = await A.pessoa([linha(`studio:${mod.id}`, ['visualizar', 'editar'])]);
+  const listado = certo(await chamar(semGrupo.token, 'GET', `/studio/registros?${onde(mod)}`)).registros[0];
+  assert.deepEqual([listado.valores.c_quem.rotulo, listado.valores.c_varios.map((x) => x.rotulo), listado.valores.c_itens[0].valores.i_quem.rotulo], ['Bia', ['Ana', 'Bia'], 'Ana']);
+  assert.equal(certo(await chamar(semGrupo.token, 'GET', `/studio/registros/${r.id}?${onde(mod)}`)).registro.valores.c_quem.rotulo, 'Bia');
+  const passos = certo(await historico(mod, r, {}, semGrupo.token)).passos;
+  assert.deepEqual(passos[0].mudancas.map((m) => [m.de.rotulo, m.para.rotulo]), [['Ana', 'Bia']]);
+  const baixado = await chamar(semGrupo.token, 'GET', `/studio/aparelho/${A.empresa.id}/real/${mod.id}/v1/registros`);
+  const conflito = await cmd(mod, { registro_id: r.id, versao_registro: 1, acao: 'alterar', valores: { c_nome: 'W' } }, semGrupo.token);
+  assert.equal(conflito.status, 409);
+  for (const x of [listado, passos, certo(baixado), conflito.corpo]) assert.ok(!JSON.stringify(x).includes('XPTO'), JSON.stringify(x));
+
+  const fonte = (await fontesDoStudio(prisma(), { auth: { clienteId: A.c, usuarioId: semGrupo.u.id, login: semGrupo.u.login } }, A.empresa.id)).find((f) => f.id === `studio.${mod.id}`);
+  const linhas = await lerFonte(fonte, { tx: prisma(), clienteId: A.c, empresaId: A.empresa.id, campos: fonte.campos.map((c) => c.id), hoje: '2026-12-22' });
+  assert.ok(JSON.stringify(linhas).includes('Bia') && !JSON.stringify(linhas).includes('XPTO'), JSON.stringify(linhas));
 });
