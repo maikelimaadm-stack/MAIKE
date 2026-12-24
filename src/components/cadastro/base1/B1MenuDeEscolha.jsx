@@ -22,14 +22,14 @@ export const ID_PESQUISAR = "__b1_pesquisar__";
 export const ID_LIMPAR = "__b1_limpar__";
 
 /**
- * "TR-01 · TRATOR 01 · 110 CV" → "TR-01 · Trator 01 · 110 CV": sem tudo em maiúsculas; códigos com número ficam.
+ * "TR-01 · TRATOR 01 · 110 CV" → "TR-01 · Trator 01 · 110 CV": sem tudo em maiúsculas; códigos com número e a unidade, "(L)", ficam.
  * A ligação ("de", "a", "e") só vai para minúscula no meio do nome: no fim ela é código ("Setor A" fica "Setor A").
  */
 const LIGA = new Set(["A", "E", "O", "DE", "DA", "DO", "DAS", "DOS", "EM", "NA", "NO", "COM", "PARA", "POR"]);
 export const textoDeLinha = (/** @type {string} */ t) =>
   String(t || "")
     .split(" ")
-    .map((p, k, todas) => (k > 0 && k < todas.length - 1 && LIGA.has(p) ? p.toLowerCase() : /\d|^[A-Z]{1,2}$/.test(p) || p !== p.toUpperCase() ? p : p.charAt(0) + p.slice(1).toLowerCase()))
+    .map((p, k, todas) => (k > 0 && k < todas.length - 1 && LIGA.has(p) ? p.toLowerCase() : /\d|^\(?[A-Z]{1,2}\)?$/.test(p) || p !== p.toUpperCase() ? p : p.charAt(0) + p.slice(1).toLowerCase()))
     .join(" ");
 
 /**

@@ -217,7 +217,7 @@ describe('mudar na tela', () => {
     expect(definicao.rascunho.campos.find((c) => c.id === 'c_total_do_frete')).toMatchObject({ tipo: 'formula', grandeza: 'dinheiro', visivel_se: { campo: 'c_pago', op: 'igual', valor: true } });
   });
 
-  it('testar cria a versão 1 dos dois; publicar para todos com receita simulada é recusado antes de chamar o servidor', async () => {
+  it('testar cria a versão 1 dos dois; publicar com a receita só simulada pergunta, desliga a receita e publica o resto', async () => {
     await abrirTela(`/makstudio?definicao=${id}`);
     await clicar(await screen.findByRole('button', { name: 'Testar' }));
     await waitFor(() => expect(gravacoes().filter((c) => c.path.endsWith('/publicar'))).toHaveLength(2));
@@ -231,9 +231,15 @@ describe('mudar na tela', () => {
     await clicar(screen.getByRole('button', { name: 'Publicar' }));
     expect((await servidor.defs.abrir(servidor.EU, id)).definicao.versao_real).toBeNull();
     expect(gravacoes().filter((c) => c.path.endsWith('/publicar'))).toHaveLength(2);
-    await screen.findAllByText('Ainda não dá para publicar para todos');
-    await clicar(screen.getByRole('button', { name: 'Ver em Regras' }));
-    expect(await screen.findByTestId('studio-efeitos')).toHaveTextContent('Só simulada');
+    await screen.findAllByText('Publicar sem Receita no Financeiro?');
+    await clicar(screen.getAllByRole('button', { name: 'Cancelar' }).at(-1));
+    expect((await servidor.defs.abrir(servidor.EU, id)).definicao.versao_real).toBeNull();
+    await clicar(screen.getByRole('button', { name: 'Publicar' }));
+    await clicar(await screen.findByRole('button', { name: 'Publicar assim' }));
+    await screen.findByText('Publicado');
+    const { definicao } = await servidor.defs.abrir(servidor.EU, id);
+    expect(definicao.versao_real).toBe(definicao.versao_teste);
+    expect(definicao.rascunho.integracoes.map((x) => x.ativa)).toEqual([false]);
   });
 
   it('sem a receita simulada, testa, publica para todos e volta para uma versão', async () => {

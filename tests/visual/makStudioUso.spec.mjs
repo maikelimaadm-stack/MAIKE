@@ -9,6 +9,10 @@ test('módulo criado: a lista', async ({ page }) => {
   await semRolagemLateral(page);
   await esperarMovimento(page);
   await expect(page).toHaveScreenshot('modulo-criado-lista.png');
+  // Na segunda vez as larguras vêm guardadas do aparelho, e a tabela é a mesma.
+  await lista(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('modulo-criado-lista.png');
 });
 
 test('módulo criado: um lançamento novo', async ({ page }) => {

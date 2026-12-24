@@ -17901,6 +17901,20 @@ Sem migração.
 - **R14/R15/R16:** a mesma janela no site, no Android e no iPhone, com os componentes que já existem.
 - **Prova:** `makStudioDataCalculadaD816.test.jsx`, `makStudioNucleo.test.js`, `makStudioVoltaDoisNucleo.test.js`, `makStudioVoltaDoisMontar.test.jsx`, `makStudioVoltaDoisUso.test.jsx`, `makStudioVoltaDois.test.mjs`.
 
+## D-PROD-819 — A prova final do MAK Studio, do começo ao fim, e o que ela achou
+
+**Data:** 2026-12-24 · **Tipo:** telas e ensaio, sem migração · **Base:** D-PROD-743, 802, 808, 816 e 840
+
+- **O que a prova faz.** Um navegador usa o sistema de verdade (servidor, banco de teste e IA simulada) no computador e no celular. Cria saída de madeira e checklist pelo modelo e controle de pragas pela conversa; acrescenta um campo, testa, publica, lança com foto e posição, confirma e aprova; lança sem internet, reabre e confere que subiu uma vez só; tira painel, relatório e indicador; e entra como quem só pode ver. Junto, monta pelas telas as três automações do plano (diesel abaixo do limite, revisão a cada 250 horas, preço 15% maior) e confere um aviso de cada, sem repetir.
+- **Como rodar:** `scripts/dev/e2e-studio-real.mjs`, com `E2E_ATO` (madeira, checklist, pragas ou automacoes) e `E2E_LARGURA` (1366 ou 390). O banco é criado e apagado por ela; nunca aponta para produção, e nada é cobrado.
+- **Publicar com um efeito que ainda é só simulado.** Um módulo com receita ou tarefa simulada não publicava para todos e não dizia a saída. Agora a tela pergunta "Publicar sem Receita no Financeiro?", desliga o efeito e publica. O efeito continua desenhado, desligado.
+- **A unidade que é só um nome aparece:** quantidade em L ou em sacas saía sem unidade em relatórios, painéis e automações. Vai no nome da coluna, "Quantidade (L)".
+- **Leitura não se soma:** horímetro, km e percentual saem marcados (`leitura`), e o painel e o relatório, que olham essa marca, deixam de somar o horímetro de dois dias.
+- **Coluna com largura quebrada fica quieta:** a tela arredondava a largura que ninguém mexeu, e a lista mudava alguns pixels ao reabrir. Era a causa do teste visual instável; a referência e a tolerância não mudaram.
+- **No celular** a unidade entre parênteses fica maiúscula: "(L)", não "(l)".
+- **Não provado aqui:** o aplicativo instalado, que depende da próxima versão.
+- **Reversão:** reverter o commit. Nenhum dado muda de forma.
+
 ## D-PROD-841 — Relatório cruzado
 
 **Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-732, 738 e 799
