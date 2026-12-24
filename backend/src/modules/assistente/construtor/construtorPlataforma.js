@@ -107,8 +107,13 @@ const dadosDoVocabulario = (v, { ctx }, daDefinicao) => {
     operadores: v.operadores,
   };
 };
+/** Os relatórios que valem para todos: só eles se abrem por um aviso (D-PROD-850). @param {any} c @returns {any[]} */
+const relatoriosPublicados = (c) => c.existem.filter((/** @type {any} */ d) => d.tipo === TIPO_RELATORIO && d.situacao === 'publicado' && d.versao_real !== null);
 /** Os códigos no lugar dos nomes, com o que esta pessoa vê. @param {any} partida @param {any[]} alteracoes @param {any} _registro @param {ContextoDoConstrutor} ctx */
-const completar = async (partida, alteracoes, _registro, ctx) => ({ alteracoes: comOsCodigosDaPlataforma(partida, alteracoes, (await contexto(ctx)).existe) });
+const completar = async (partida, alteracoes, _registro, ctx) => {
+  const c = await contexto(ctx);
+  return { alteracoes: comOsCodigosDaPlataforma(partida, alteracoes, { ...c.existe, relatorios: Object.fromEntries(relatoriosPublicados(c).map((d) => [d.id, d])) }) };
+};
 /** @param {any} d */
 const copiar = (d) => ({ definicao: { ...structuredClone(d), nome: copiaDe(d.nome) } });
 const jaExistem = (/** @type {any} */ c, /** @type {string} */ tipo) => c.existem.filter((/** @type {any} */ d) => d.tipo === tipo).map((/** @type {any} */ d) => ({ id: d.id, nome: d.nome, situacao: d.situacao }));
@@ -192,7 +197,8 @@ const linhasDaAutomacao = async (cru, c) => {
     // Com duas ações, cada uma tem o número dela: linha de mesmo nome se confunde ao comparar o antes e o depois.
     const daAcao = (/** @type {string} */ r) => (acoes.length > 1 ? `${r} (ação ${n + 1})` : r);
     const quem = a.para?.quem === 'pessoas' ? (a.para.pessoas ?? []).map((/** @type {string} */ id) => pessoas.find((/** @type {any} */ p) => p.id === id)?.nome ?? 'alguém que saiu').join(', ') : '';
-    linhas.push({ rotulo: daAcao(l.rotulo), valor: comCampos(l.valor).replace(/para \d+ pessoa\(s\)/, `para ${quem}`) + (a.prioridade && a.prioridade !== 'normal' ? `, prioridade ${a.prioridade}` : '') });
+    const relatorio = a.relatorio ? c.existem.find((/** @type {any} */ x) => x.id === a.relatorio)?.nome : null;
+    linhas.push({ rotulo: daAcao(l.rotulo), valor: comCampos(l.valor).replace(/para \d+ pessoa\(s\)/, () => `para ${quem}`).replace(/abrindo um relatório$/, (/** @type {string} */ s) => (relatorio ? `abrindo o relatório "${relatorio}"` : s)) + (a.prioridade && a.prioridade !== 'normal' ? `, prioridade ${a.prioridade}` : '') });
     if (a.texto) linhas.push({ rotulo: daAcao('Texto do aviso'), valor: comCampos(a.texto) });
     if (a.tipo === 'propor') for (const x of await linhasDaProposta(a, c, comCampos)) linhas.push({ rotulo: daAcao(x.rotulo), valor: x.valor });
   }
@@ -219,6 +225,7 @@ const COMO_ESCREVER_RELATORIO = Object.freeze({
   periodo: 'lista com campo_do_periodo pede periodo: { "tipo": "mes_atual" }, { "tipo": "ultimos_dias", "dias": 30 } ou { "tipo": "intervalo", "de": "2026-01-01", "ate": "2026-06-30" }.',
   cruzar: '"uma coluna para cada mês", "por máquina em cada mês": agrupe pelos dois e use cruzar com o id do grupo que vira coluna (data_mes quando a data é por mes). Até 3 números, sem subtotal nem acumulado.',
   grafico: 'só em relatório agrupado: colunas, barras, linha (ao longo do tempo: agrupe a data por mes ou dia) ou pizza (parte de um total). "Um gráfico de…" é um relatório com definir_grafico; para aparecer no painel, mostrar com painel: true.',
+  destacar: '"pinte de vermelho o que passar de 10 mil": destacar, com a coluna, quando (a_partir ou abaixo), o valor em texto e a cor. A lista vai inteira: para somar uma faixa, mande também as que já existem.',
   indicador: 'número que a pessoa quer acompanhar ("quanto gasto de diesel por mês", "minha meta é 5 mil"): um relatório com definir_indicador, na coluna do total; a meta é opcional, e quando diz se é teto (ate) ou alvo (a_partir): se não der para saber, pergunte. Para tirar só a meta, mande a coluna sem ela. Publicado, serve também para automação.',
 });
 const EXEMPLO_RELATORIO = Object.freeze([
@@ -257,7 +264,7 @@ const COMO_ESCREVER_AUTOMACAO = Object.freeze({
   escolha: 'situação que dura ou vence (saldo baixo, conta vencendo, manutenção atrasada): no_horario, uma vez por dia. Coisa que acaba de acontecer: quando_acontecer, com so_do_fato para olhar só aquele registro, ou olhar_so_o_fato para só dizer o que aconteceu.',
   condicao: '{ "campo": "saldo", "op": "menor", "valor": "100" }; data: { "campo": "vencimento", "op": "menor_igual", "valor": { "hoje": true, "dias": 3 } }; junta com { "e": [ … ] } ou { "ou": [ … ] }. Com agrupar, compara o grupo: só o que está em campos e contas; para somar só uma parte (só as mortes), ponha aquele campo também em campos.',
   indicador: 'com olhar_indicador, a condição e o aviso citam valor, meta (se ele tem) e, nos que têm período, anterior e variacao. "Avisa quando passar da meta": { "campo": "valor", "op": "maior", "valor": { "campo": "meta" } }, sem periodo nem recorte. O que ainda é rascunho não aparece aqui: antes, a pessoa publica o relatório dele.',
-  aviso: 'aviso com juntar: true não cita {campo} no título, só no texto. para.quem: quem_ve, eu ou pessoas (com pessoas: [ids]). Para mudar um que já existe, mande o id dele e só o que muda.',
+  aviso: 'aviso com juntar: true não cita {campo} no título, só no texto. para.quem: quem_ve, eu ou pessoas (com pessoas: [ids]). "Toda segunda me mostra o gasto": aviso com relatorio, um de relatorios_do_aviso. Para mudar um que já existe, mande o id dele e só o que muda.',
   lancamento: 'propor com proposta: { "titulo": "Entrega de {c_cliente}", "operacao": um de lancamentos_que_deixa_prontos, "corpo": { "c_cliente": { "campo": "c_cliente" }, "c_data": { "hoje": true }, "c_obs": { "texto": "Pedido de {c_cliente}" }, "c_situacao": "o_novo" } }. Para ver os campos de um lançamento, chame de novo com o id dele em dados. O que se repete ("toda segunda deixa pronto o checklist") é no_horario com olhar_so_o_fato.',
 });
 const EXEMPLO_AUTOMACAO = Object.freeze([
@@ -273,7 +280,15 @@ const conferirAutomacao = async (d, c) => {
   // "{valor total}" não é código de campo: sem isto, o aviso chegaria com as chaves escritas.
   const textos = (/** @type {any} */ a) => [['titulo', a?.titulo], ['texto', a?.texto], ...Object.entries(ehObjeto(a?.corpo) ? a.corpo : {}).map(([k, v]) => [`corpo.${k}`, /** @type {any} */ (v)?.texto])];
   const soltas = (d?.entao ?? []).flatMap((/** @type {any} */ a, /** @type {number} */ i) => textos(a).flatMap(([k, t]) => (String(t ?? '').match(/\{[^{}]*\}/g) ?? []).filter((m) => !/^\{[a-z][a-z0-9_]*\}$/.test(m)).map((m) => ({ codigo: 'campo_desconhecido', caminho: `entao[${i}].${k}`, mensagem: `o texto cita ${m}, que não é um campo. Pode citar: ${comCodigo(camposDaRegra(d, c.existe))}`, impede: 'rascunho' }))));
-  const r = { ...conferido, problemas: [...conferido.problemas, ...soltas] };
+  const publicados = relatoriosPublicados(c);
+  const semRelatorio = (d?.entao ?? []).flatMap((/** @type {any} */ a, /** @type {number} */ i) => {
+    // O que já estava na automação e saiu do ar não impede mudar o resto dela.
+    if (typeof a?.relatorio !== 'string' || publicados.some((x) => x.id === a.relatorio) || (c.ctx.antes?.entao ?? []).some((/** @type {any} */ x) => x.relatorio === a.relatorio)) return [];
+    const rascunho = c.existem.find((/** @type {any} */ x) => x.tipo === TIPO_RELATORIO && (x.id === a.relatorio || semAcento(x.nome) === semAcento(a.relatorio)));
+    const mensagem = rascunho ? `o relatório "${rascunho.nome}" só se abre por um aviso depois de publicado para todos. Publicar é na tela do MAK Studio, em Relatórios: diga isso à pessoa` : `não há o relatório "${a.relatorio}" publicado. ${publicados.length ? `Há: ${comCodigo(publicados)}` : 'Ainda não há nenhum: monte o relatório antes'}`;
+    return [{ codigo: 'relatorio_desconhecido', caminho: `entao[${i}].relatorio`, mensagem, impede: 'rascunho' }];
+  });
+  const r = { ...conferido, problemas: [...conferido.problemas, ...soltas, ...semRelatorio] };
   const citado = d?.olhar?.indicador;
   if (typeof citado !== 'string' || Object.hasOwn(c.existe.indicadores, citado)) return r;
   const rascunho = c.existem.find((/** @type {any} */ x) => x.tipo === TIPO_RELATORIO && (semAcento(x.nome) === semAcento(citado) || codigoDoIndicador('publicado', x.id) === citado));
@@ -290,7 +305,7 @@ export const CONSTRUTOR_REGRA = ligarConstrutor({
     return {
       ...(ctx.dados?.length ? {} : {
         como_escrever: COMO_ESCREVER_AUTOMACAO, exemplo: EXEMPLO_AUTOMACAO, fatos: v.fatos.map((/** @type {any} */ f) => ({ id: f.id, nome: f.nome, ...(f.registro_de.length ? { registro_de: f.registro_de } : {}) })),
-        indicadores: v.indicadores.map((/** @type {any} */ i) => ({ id: i.id, nome: i.nome, ...(metaEscrita(c.existe.indicadores[i.id]) ? { meta: metaEmPalavras(metaEscrita(c.existe.indicadores[i.id])) } : {}) })), categorias: v.categorias, prioridades: v.prioridades, periodos: TIPOS_PERIODO, ja_existem: jaExistem(c, TIPO_AUTOMACAO),
+        indicadores: v.indicadores.map((/** @type {any} */ i) => ({ id: i.id, nome: i.nome, ...(metaEscrita(c.existe.indicadores[i.id]) ? { meta: metaEmPalavras(metaEscrita(c.existe.indicadores[i.id])) } : {}) })), ...(relatoriosPublicados(c).length ? { relatorios_do_aviso: relatoriosPublicados(c).map((d) => ({ id: d.id, nome: d.nome })) } : {}), categorias: v.categorias, prioridades: v.prioridades, periodos: TIPOS_PERIODO, ja_existem: jaExistem(c, TIPO_AUTOMACAO),
         lancamentos_que_deixa_prontos: v.operacoes.map((/** @type {any} */ o) => ({ id: o.id, nome: o.nome, ...(o.impede ? { nao_da_porque: `"${o.impede}" é obrigatório e só se preenche na tela` } : {}) })), pessoas: await portaMaike.pessoasDaConta(c.pessoa),
       }),
       ...dadosDoVocabulario(v, c, ctx.atual?.olhar?.fonte), contas: v.contas,

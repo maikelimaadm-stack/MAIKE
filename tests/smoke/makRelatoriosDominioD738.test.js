@@ -1,7 +1,8 @@
 /** D-PROD-738 — montar um relatório pelos toques da tela: cada escolha deixa um documento que o servidor aceita. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import EXISTE from '../apoio/montadorDasAutomacoes.js';
-import { agruparPor, campoSeSoma, camposDeColuna, comDataEscrita, contasDa, contasQueSaem, daParaComparar, escolherDados, gruposVistos, incluirColuna, indicadoresQueCabem, mostrarTotal, moverColuna, mudarPeriodo, opcoesDeOrdem, periodoDo, periodoDoTipo, QUANTOS, tirarColuna, totalDo, trocarConta, verColuna } from '@/domain/makRelatorios/editor';
+import { campoSeSoma } from '@/domain/makRelatorios/somas';
+import { agruparPor, camposDeColuna, comDataEscrita, contasDa, contasQueSaem, daParaComparar, escolherDados, gruposVistos, incluirColuna, indicadoresQueCabem, mostrarTotal, moverColuna, mudarPeriodo, opcoesDeOrdem, periodoDo, periodoDoTipo, QUANTOS, tirarColuna, totalDo, trocarConta, verColuna } from '@/domain/makRelatorios/editor';
 import { comData, mesmoDocumento } from '@/domain/makStudio/documento';
 import { PRONTOS, documentoPronto, prontosQueServem } from '@/domain/makRelatorios/prontos';
 import { linhasDosRelatorios } from '@/domain/makRelatorios/lista';

@@ -18054,3 +18054,51 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 - **No importador:** o contrato ganha `junta`, para destinos em que várias linhas são um documento só. Contagem de estoque, contas e atividades continuam só preparadas.
 - **R14/R15/R16:** nenhum componente novo; a mesma tela no site, no Android e no iPhone.
 - **Reversão:** reverter o commit. As entradas lançadas ficam, como qualquer entrada, e se excluem pela tela de Estoque.
+
+## D-PROD-848 — O número com cor no relatório
+
+**Contexto:** a pessoa lê uma tabela para achar o que fugiu do normal, e o relatório mostrava todos os números iguais.
+
+**Decisão:**
+
+- **Destaque é do documento:** `destaques: [{ coluna, quando: a_partir | abaixo, valor, cor: verde | amarelo | vermelho }]`, até 12. Entra pela lista fechada de alterações (`destacar`), então vale para a tela e para a conversa.
+- **Vale a faixa mais perto do número.** De 5 mil amarelo e de 10 mil vermelho, 12 mil é vermelho, em qualquer ordem que as faixas tenham sido escritas. "A partir de" inclui o valor; "abaixo de", não.
+- **Só nas linhas.** Total e subtotal juntam várias linhas e passariam sempre. No cruzado, cada célula é olhada por si, e a coluna de total fica de fora.
+- **Só número se destaca**, e a coluna que sai (ou que a pessoa não pode ver) leva os destaques dela.
+- **A cor segue a conta:** trocada a coluna por "parte do total", as faixas vão com os reais para a coluna da soma. Quando a conta deixa de existir, ou vira data, as cores saem e a tela diz de qual coluna.
+- **Na conversa, "10 mil", "1,5 milhão" e "5.000"** são lidos como a pessoa fala, também na meta do indicador.
+- **A cor nunca vai sozinha:** cada uma tem uma forma (círculo, losango, triângulo) e o nome para quem ouve a tela.
+- **Planilha e impressão** saem com os mesmos números, sem a cor.
+- **Tamanho do app:** o limite do JavaScript total subiu de 2960 para 3040 KB, de propósito: as decisões 814 a 848 gastaram a folga, e as duas traduções são 443 KB desse total. O que se baixa antes da primeira tela e o CSS continuam nos limites de antes.
+- **Aplicativo antigo:** a versão instalada que não conhece os destaques diz que não entende o relatório que os tem, como já acontece com o cruzado. No site não há esse intervalo.
+- **R14/R15/R16:** nenhum componente novo do sistema; a mesma janela da coluna no site, no Android e no iPhone.
+- **Reversão:** reverter o commit. O relatório guardado com destaques deixaria de abrir na versão antiga: antes de reverter, tirar os destaques dele.
+
+
+## D-PROD-849 — Ao ver um relatório, só de uma máquina, de um produto ou de um depósito
+
+**Contexto:** quem abre um relatório já escolhia o período e a comparação, mas para ver uma máquina só precisava montar outro relatório.
+
+**Decisão:**
+
+- **A escolha é de quem vê**, na mesma linha do período. Vale para a tabela, o gráfico, os indicadores do alto, a planilha e a impressão, e não muda o que está guardado.
+- **Só soma:** o que o relatório já separa ao montar não se troca ao ver, e por isso nem aparece como escolha.
+- **O arquivo baixado leva o nome escolhido** (`combustivel-por-maquina-trator-01`), para a planilha de um trator não passar pela da frota.
+- **Só o que todos os números aceitam:** se um indicador do alto não se separa por depósito, o depósito não é oferecido, em vez de dar um erro depois.
+- **Servidor:** nada novo; o ajuste `recorte` já existia no pedido.
+- **R14/R15/R16:** a mesma pílula dos filtros, e a janela com os seletores que o sistema já tem.
+- **Reversão:** reverter o commit; nada fica guardado.
+
+## D-PROD-850 — O aviso que abre um relatório
+
+**Contexto:** uma automação já avisa num horário, mas quem recebia "gasto da semana" tinha de procurar o relatório.
+
+**Decisão:**
+
+- **O aviso pode levar um relatório publicado** (`relatorio` na ação de avisar, com o código da definição). No aviso, o botão passa a ser "Abrir o relatório". Sem ele, continua abrindo o registro, quando há um só.
+- **Só os que valem para todos** entram na escolha: um relatório guardado só para a pessoa não abriria para os outros.
+- **A permissão é a do relatório.** O aviso leva o código, e nunca os números; quem não pode ver o relatório não o abre.
+- **Despublicado depois:** o aviso já enviado continua na lista, e a tela de montar diz que o relatório não está publicado.
+- **Sem migração:** usa `registro_tipo` e `registro_id`, que o aviso já tem.
+- **Na conversa,** o MAK IA escolhe o relatório pelo nome, entre os publicados, e o cartão diz qual é; se ainda é rascunho, ele diz que falta publicar.
+- **Reversão:** reverter o commit; antes, tirar o relatório das automações que o usam.

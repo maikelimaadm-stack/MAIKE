@@ -121,3 +121,32 @@ test('relatórios: cruzado, uma coluna para cada mês', async ({ page }) => {
   await esperarMovimento(page);
   await expect(page).toHaveScreenshot('mak-relatorios-cruzado.png');
 });
+
+test('relatórios: o número com cor', async ({ page }) => {
+  await abrir(page);
+  await page.getByRole('tab', { name: 'Montar' }).click();
+  await esperarTela(page, page.getByTestId('relatorio-previa').getByText('PÁ CARREGADEIRA'));
+  const coluna = page.getByTestId('relatorio-coluna').nth(1);
+  if (test.info().project.name.startsWith('celular')) await coluna.click();
+  else await coluna.getByTitle('Mudar o título').click();
+  const janela = page.getByTestId('relatorio-janela-coluna');
+  const valor = janela.getByTestId('relatorio-destaque-valor');
+  await janela.getByTestId('relatorio-destacar').click();
+  await valor.first().fill('5.000');
+  await janela.getByTestId('relatorio-destacar').click();
+  await valor.nth(1).fill('2.000');
+  await janela.getByRole('combobox', { name: 'Cor' }).nth(1).click();
+  // No celular, a escolha é o menu do aparelho.
+  await page.getByRole(test.info().project.name.startsWith('celular') ? 'menuitemradio' : 'option', { name: 'Amarelo' }).filter({ visible: true }).first().click();
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-relatorios-destacar.png');
+  await janela.getByRole('button', { name: 'Pronto' }).click();
+  await page.getByRole('tab', { name: 'Ver', exact: true }).click();
+  await esperarTela(page, page.getByTestId('relatorio-tabela').getByText('PÁ CARREGADEIRA'));
+  await page.getByTestId('relatorio-tabela').scrollIntoViewIfNeeded();
+  await page.mouse.move(2, 2);
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-relatorios-destacado.png');
+});

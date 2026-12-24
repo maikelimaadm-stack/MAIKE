@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { abrirRelatorio, fraseDaRecusa, guardarParaMim, lerMontador, publicarRelatorio } from "@/services/makRelatoriosService";
-import { acertarGrafico, comDataEscrita, fonteDo } from "@/domain/makRelatorios/editor";
+import { acertarGrafico, comDataEscrita, fonteDo, levarDestaques } from "@/domain/makRelatorios/editor";
 import { frase } from "@/domain/makStudio/documento";
 import { useRascunho } from "@/components/makStudio/useRascunho";
 import { CHAVE_DOS_RELATORIOS, CHAVES_DOS_MONTADORES } from "@/domain/makStudio/chaves";
@@ -46,7 +47,9 @@ export function useMesaDoRelatorio({ chave, novo, empresaId, aoGuardar }) {
     if (!alteracoes.length || travado.current) return;
     const r = /** @type {any} */ (aplicarNoRelatorio(atual.current, alteracoes));
     if (!r.ok) return;
-    const acerto = acertarGrafico(r.definicao, oQueExiste.current);
+    const { alteracoes: cores, saiu } = levarDestaques(atual.current, r.definicao, oQueExiste.current);
+    if (saiu.length) toast.info(t("reports.coresSairam", "O número mudou, e as cores saíram: {{nomes}}.", { nomes: saiu.join(", ") }));
+    const acerto = [...cores, ...acertarGrafico(r.definicao, oQueExiste.current)];
     por(comDataEscrita(acerto.length ? /** @type {any} */ (aplicarNoRelatorio(r.definicao, acerto)).definicao : r.definicao, oQueExiste.current));
   }, [atual, por]);
 

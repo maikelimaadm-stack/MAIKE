@@ -105,7 +105,7 @@ const rodarUma = (porta, regra, agora) => porta.agendador.comTrava(regra, agora,
         acao, propor: [], marcas: a.situacoes.map(g.resumo),
         aviso: {
           ...a, ...deOnde, destinatarios, situacoes: doFato ? [] : a.situacoes.map(g.resumo),
-          registro_tipo: a.registro_id ? existe.fontes[doc.olhar?.fonte]?.registro ?? null : null, chave: `${acao.id}|${agora.toISOString()}|${a.situacoes.join('|')}`,
+          ...(acao.relatorio ? { registro_tipo: 'Relatorio', registro_id: acao.relatorio } : { registro_tipo: a.registro_id ? existe.fontes[doc.olhar?.fonte]?.registro ?? null : null }), chave: `${acao.id}|${agora.toISOString()}|${a.situacoes.join('|')}`,
         },
       })));
     }

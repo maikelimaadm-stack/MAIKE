@@ -1,4 +1,5 @@
 import React, { useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
 import B1Field from "@/components/cadastro/base1/B1Field";
 import B1MultiSelecao from "@/components/cadastro/base1/B1MultiSelecao";
 import { useCelular } from "@/components/common/MobileSheet";
@@ -10,11 +11,29 @@ import { acaoServe, avisoNovo, comTipo, juntarAvisos, lancamentosPossiveis, prop
 import { moduloDaOperacao } from "@/domain/makAutomacoes/lancamento";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { t } from "@/lib/i18n";
+import { listarRelatorios } from "@/services/makRelatoriosService";
+import { lerChave } from "@/domain/makRelatorios/lista";
+import { CHAVE_DOS_RELATORIOS } from "@/domain/makStudio/chaves";
 import { LIMITES_AUTOMACAO } from "../../../compartilhado/plataforma/automacoes/index.js";
 
 const Tirar = ICONE_DA_ACAO.fechar.web;
 const Mais = ICONE_DA_ACAO.novo.web;
 /** @typedef {import("./useMesaDaAutomacao").MesaDaAutomacao} MesaDaAutomacao */
+
+const SEM_RELATORIO = "#sem";
+/** O relatório que se abre pelo aviso: só o que vale para todos, senão quem recebe não abriria. @param {{ acao: any, mesa: MesaDaAutomacao, por: (parte: any) => void }} props */
+function RelatorioDoAviso({ acao, mesa, por }) {
+  const lista = useQuery({ queryKey: [CHAVE_DOS_RELATORIOS, "linhas", mesa.empresaId], queryFn: () => listarRelatorios(mesa.empresaId), staleTime: 60_000, retry: false });
+  const opcoes = (lista.data ?? []).filter((l) => l.situacao === "todos").map((l) => ({ value: lerChave(l.id).id, label: l.nome }));
+  const escolhido = acao.relatorio ?? "";
+  if (!opcoes.length && !escolhido) return null;
+  return (
+    <Escolha
+      label={t("automation.abrirNoAviso", "Abrir pelo aviso")} value={escolhido || SEM_RELATORIO} span={6} onChange={(v) => por({ relatorio: v === SEM_RELATORIO ? null : v })}
+      options={[{ value: SEM_RELATORIO, label: t("automation.oRegistro", "O registro, quando houver") }, ...opcoes, ...(escolhido && !opcoes.some((o) => o.value === escolhido) ? [{ value: escolhido, label: lista.isPending ? t("common.carregando", "Carregando…") : t("automation.relatorioForaDoAr", "Um relatório que não está publicado") }] : [])]}
+    />
+  );
+}
 
 /** O aviso: o que diz, para quem e quantos. @param {{ acao: any, mesa: MesaDaAutomacao, por: (parte: any) => void }} props */
 function Aviso({ acao, mesa, por }) {
@@ -42,6 +61,7 @@ function Aviso({ acao, mesa, por }) {
         label={t("automation.importancia", "Importância")} value={acao.prioridade ?? "normal"} span={6} onChange={(prioridade) => por({ prioridade })}
         options={[{ value: "normal", label: t("automation.normal", "Normal") }, { value: "alta", label: t("automation.alta", "Alta") }, { value: "critica", label: t("automation.critica", "Crítica") }]}
       />
+      <RelatorioDoAviso acao={acao} mesa={mesa} por={por} />
     </>
   );
 }

@@ -6,6 +6,7 @@
  * coluna da unidade: litro não se soma com quilo, então o agrupamento por unidade entra e sai sozinho.
  */
 import { O_QUE_SEPARA } from '@/domain/makRelatorios/palavras';
+import { campoSeSoma } from './somas';
 import { agregacoesDoTipo, ehNumerico } from '../../../compartilhado/plataforma/index.js';
 import { comData } from '@/domain/makStudio/documento';
 import { datasDoPeriodo, limitaData } from '../../../compartilhado/plataforma/leitura.js';
@@ -104,6 +105,34 @@ const levarIndicador = (doc, existe, alteracoes) => {
   const { meta } = doc.indicador;
   return [...alteracoes, ...total, { op: 'definir_indicador', indicador: { coluna: coluna.id, ...(meta && contaDe(coluna) === contaDe(era) ? { meta } : {}) } }];
 };
+// ── As cores (D-PROD-848) ──
+/** O que uma coluna mede, sem o id e o título dela. @param {any} c */
+const medidaDe = ({ id: _i, nome: _n, total: _t, casas: _c, ...resto }) => JSON.stringify(resto);
+/**
+ * As cores depois de uma mudança: seguem a conta delas quando ela muda de lugar, e saem da coluna que virou texto ou porcentagem.
+ * Reais viram outra coisa num "parte do total", e a faixa ficaria valendo calada. `saiu`: as colunas que perderam a cor sem que
+ * a pessoa as tirasse. @param {any} antes @param {any} depois @param {OQueExiste} existe @returns {{ alteracoes: any[], saiu: string[] }}
+ */
+export const levarDestaques = (antes, depois, existe) => {
+  if (!antes.destaques?.length || antes.fonte !== depois.fonte || JSON.stringify(antes.colunas) === JSON.stringify(depois.colunas)) return { alteracoes: [], saiu: [] };
+  const [vistasAntes, vistas] = [antes, depois].map((d) => colunasDoRelatorio(d, existe));
+  /** @type {Set<string>} */ const saiu = new Set();
+  // As que a própria mudança pôs ou trocou ficam como ela disse.
+  const mexeu = depois.destaques?.some((/** @type {any} */ d) => !antes.destaques.some((/** @type {any} */ x) => JSON.stringify(x) === JSON.stringify(d)));
+  if (mexeu) return { alteracoes: [], saiu: [] };
+  const destaques = antes.destaques.flatMap((/** @type {any} */ d) => {
+    const era = antes.colunas.find((/** @type {any} */ c) => c.id === d.coluna);
+    const aMesma = depois.colunas.find((/** @type {any} */ c) => c.id === d.coluna);
+    const [vistaAntes, vista] = [vistasAntes, vistas].map((l) => l.find((c) => c.id === d.coluna));
+    if (!era || (aMesma && !vista)) return [d];
+    if (aMesma && vista && ehNumerico(vista.tipo) && Boolean(vista.porcento) === Boolean(vistaAntes?.porcento)) return depois.destaques?.some((/** @type {any} */ x) => x.coluna === d.coluna) ? [d] : [];
+    const nova = depois.colunas.find((/** @type {any} */ c) => medidaDe(c) === medidaDe(era));
+    if (nova) return [{ ...d, coluna: nova.id }];
+    if (aMesma || agrupado(antes) !== agrupado(depois)) saiu.add(vistaAntes?.nome ?? d.coluna);
+    return [];
+  });
+  return { alteracoes: JSON.stringify(destaques) === JSON.stringify(depois.destaques ?? []) ? [] : [{ op: 'destacar', destaques }], saiu: [...saiu] };
+};
 /** @param {any} doc @param {{ coluna?: string, meta?: { valor: string, quando: string }|null }} parte @returns {any[]} */
 export const mudarIndicador = (doc, parte) => {
   const { meta, ...resto } = { ...doc.indicador, ...parte };
@@ -161,10 +190,6 @@ export const camposDeGrupo = (doc, existe) => {
 const idsUsados = (/** @type {any[]} */ grupos, /** @type {any[]} */ colunas) => new Set([...grupos.map(idDoGrupo), ...colunas.map((c) => c.id)]);
 /** Soma leva o nome do campo; as outras contas, o nome que o servidor dá. @param {string} conta @param {CampoVisto|undefined} campo */
 const nomeDa = (conta, campo) => (conta === 'soma' && campo ? { nome: campo.nome.length > TITULO ? `${campo.nome.slice(0, TITULO - 1).trimEnd()}…` : campo.nome } : {});
-/** O que vem de outro registro (o limite do cliente em cada venda) se repete de linha em linha: somar contaria várias vezes. `leitura`: horímetro, quilometragem ou percentual de um módulo criado. */
-export const campoSeSoma = (/** @type {CampoVisto} */ c) => ehNumerico(c.tipo) && c.ligado !== true && c.leitura !== true && !camposDeSaldo.includes(c.id);
-/** Somar leitura de medidor ou peso médio não quer dizer nada: começam pela média. */
-const camposDeSaldo = Object.freeze(['numero', 'peso_medio', 'medidor', 'medidor_inicial', 'medidor_final', 'leitura', 'proxima_leitura', 'faltam_medidor', 'custo_unitario', 'parcela', 'faltam_dias', 'carencia_dias', 'custo_por_cabeca', 'custo_por_arroba', 'desvio']);
 /** A conta com que um campo entra num relatório agrupado. @param {CampoVisto} c */
 const contaInicial = (c) => (campoSeSoma(c) ? 'soma' : ehNumerico(c.tipo) ? 'media' : 'contagem_distinta');
 

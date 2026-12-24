@@ -1,10 +1,11 @@
 /** D-PROD-802 — a automação completa pela tela: juntar e somar, várias ações, várias horas e dias do mês. */
 import React from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import EXISTE from '../apoio/montadorDasAutomacoes.js';
 import { escolherOpcao } from './fixtures/gestaoBackendFake.js';
+import * as relatorios from '@/services/makRelatoriosService';
 import EtapaEntao from '@/components/makAutomacoes/EtapaEntao';
 import EtapaQuando from '@/components/makAutomacoes/EtapaQuando';
 import EtapaSe from '@/components/makAutomacoes/EtapaSe';
@@ -17,7 +18,7 @@ const existe = /** @type {any} */ (EXISTE);
 const fazer = (doc, alteracoes) => { const r = /** @type {any} */ (aplicarNaAutomacao(doc, alteracoes)); if (!r.ok) throw new Error(JSON.stringify(r)); return r.definicao; };
 const problemas = (doc) => conferirAutomacao(doc, { existe }).problemas.map((p) => p.mensagem);
 const olhando = (fonte) => { const d = fazer(automacaoVazia('Teste'), [{ op: 'no_horario', hora: 7 }]); const e = fazer(d, escolherOlhar(d, existe, `f:${fonte}`)); return fazer(e, acertarAcoes(e, existe)); };
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('juntar e somar', () => {
   it('em toda lista de dados, começa com contas que o servidor aceita, e volta a um caso por registro', () => {
@@ -83,6 +84,10 @@ describe('juntar e somar', () => {
       const [{ campos }] = comecarAJuntar(d, existe);
       expect([fonte, campos.includes(lado)]).toEqual([fonte, true]);
     }
+    // Parcela e medidor são números, e somados não querem dizer nada: nas listas do sistema também.
+    const somado = (/** @type {string} */ fonte) => comecarAJuntar(olhando(fonte), existe)[0].contas.map((c) => c.campo).filter(Boolean);
+    expect(['financeiro.titulos', 'patrimonio.diario', 'patrimonio.preventivas', 'patrimonio.bens'].filter((f) => existe.fontes[f]).flatMap(somado).filter((c) => /parcela|medidor|leitura/.test(c))).toEqual([]);
+    expect(somado('financeiro.titulos')).toEqual(['valor']);
     const fonte = existe.fontes['patrimonio.abastecimentos'];
     const comLeitura = { ...existe, fontes: { ...existe.fontes, 'patrimonio.abastecimentos': { ...fonte, campos: fonte.campos.map((c) => (c.id === 'quantidade' ? { ...c, leitura: true } : c)) } } };
     expect(comecarAJuntar(olhando('patrimonio.abastecimentos'), comLeitura)[0].contas.map((c) => c.campo)).not.toContain('quantidade');
@@ -141,6 +146,19 @@ describe('a tela', () => {
   const lista = (nome) => screen.getByRole('combobox', { name: nome });
   const naLista = async (opcao) => clicar(within(await screen.findByRole('dialog', { name: 'Horas' })).getByText(opcao));
 
+  it('o aviso abre um relatório publicado, e volta a abrir o registro (D-PROD-850)', async () => {
+    const linha = (id, nome, situacao) => ({ id, nome, situacao, descricao: '', fonte: null, periodo: null, comparar: null, motivo: null, painel: null });
+    vi.spyOn(relatorios, 'listarRelatorios').mockResolvedValue([linha('d:r1', 'Gasto da semana', 'todos'), linha('g:meu', 'Só meu', 'so_eu'), linha('d:r2', 'Em teste', 'teste')]);
+    render(<Tela Etapa={EtapaEntao} inicio={olhando('patrimonio.abastecimentos')} />);
+    await screen.findByRole('combobox', { name: 'Abrir pelo aviso' });
+    fireEvent.click(lista('Abrir pelo aviso'));
+    expect((await screen.findAllByRole('option')).map((o) => o.textContent)).toEqual(['O registro, quando houver', 'Gasto da semana']);
+    await clicar(screen.getByRole('option', { name: 'Gasto da semana' }));
+    expect([doc.entao[0].relatorio, problemas(doc)]).toEqual(['r1', []]);
+    await escolherOpcao(lista('Abrir pelo aviso'), 'O registro, quando houver');
+    expect('relatorio' in doc.entao[0]).toBe(false);
+    expect(problemas({ ...doc, entao: [{ ...doc.entao[0], relatorio: 'Gasto da semana' }] })).toEqual(['o relatório que o aviso abre é o código dele']);
+  });
   it('juntar por máquina com a soma e a média, e desligar', async () => {
     render(<Tela Etapa={EtapaSe} inicio={olhando('patrimonio.abastecimentos')} />);
     await clicar(screen.getByRole('switch', { name: 'Juntar e somar' }));

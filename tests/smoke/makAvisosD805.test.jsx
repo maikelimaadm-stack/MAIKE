@@ -179,6 +179,9 @@ describe('para onde leva', () => {
     expect(destinoDoAviso({ registro_tipo: null, registro_id: null }, 'emp-1')).toBeNull();
     expect(destinoDoAviso({ registro_tipo: 'PosicaoRebanho', registro_id: 'x' }, 'emp-1')).toBeNull();
   });
+  it('o que abre um relatório leva a ele (D-PROD-850)', () => {
+    expect(destinoDoAviso({ registro_tipo: 'Relatorio', registro_id: 'r1' }, 'emp-1')).toEqual({ tipo: 'relatorio', url: 'MakStudio?parte=relatorios&relatorio=d%3Ar1' });
+  });
   it('adiar volta de manhã, no dia certo, também na virada do mês', () => {
     const d = new Date(voltaEm(3, new Date(2026, 10, 29, 23, 50)));
     expect([d.getMonth(), d.getDate(), d.getHours()]).toEqual([11, 2, 6]);

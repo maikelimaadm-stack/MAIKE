@@ -13,6 +13,7 @@ import { CampoTexto } from "@/components/gestao/GestaoFormParts";
 import { NumeroDaRegra } from "@/components/makAutomacoes/CamposDaRegra";
 import { useCondicoes } from "@/components/makAutomacoes/Condicoes";
 import { Campos, Escolha, Etapa } from "@/components/makAutomacoes/PecasDaAutomacao";
+import DestaquesDaColuna from "./DestaquesDaColuna";
 import JanelaDaConta from "./JanelaDaConta";
 import { COMPARACOES, DatasDoPeriodo, Marca, opcoesDePeriodo } from "./PecasDoRelatorio";
 import SoDeUm, { separaPor } from "./SoDeUm";
@@ -108,6 +109,7 @@ function JanelaDaColuna({ mesa, id, tirar, aoFechar, aoMudarConta }) {
         {v.editavel ? <Escolha label={t("reports.conta", "Conta")} value={v.conta || NENHUM} onChange={(x) => mudar(trocarConta(doc, existe, id, x === NENHUM ? "" : x))} span={12} options={contasDa(doc, existe, c).map((x) => ({ value: x || NENHUM, label: nomeDaConta(x) }))} /> : null}
         <CampoTexto label={t("reports.tituloDaColuna", "Título")} value={c.nome ?? ""} placeholder={v.nome} onChange={(x) => mudar(renomearColuna(doc, id, x))} keepCase maxLength={LIMITES_RELATORIO.titulo} span={12} testId="relatorio-coluna-titulo" />
       </Campos>
+      <DestaquesDaColuna mesa={mesa} id={id} />
       {lerConta(c) ? <button type="button" className="mk-aut__mais" onClick={aoMudarConta} data-testid="relatorio-mudar-conta">{t("reports.mudarConta", "Mudar a conta")}</button> : null}
       {celular ? <div className="mk-rel__mover">{mover(i - 1)}{mover(i + 1)}</div> : null}
     </B1Janela>
