@@ -17,12 +17,29 @@ const SENHA = 'Pasto-Verde_Chuva-2026!';
 const prisma = () => getPrismaClient();
 let SID;
 
-const rodar = (argv, linhas = [], envExtra = {}) =>
+/**
+ * O script pede as tabelas com LOCK … NOWAIT, e o autovacuum do PostgreSQL pode estar com uma delas naquele instante: ele
+ * recusa com 55P03, desfaz tudo e não altera nada. É o comportamento certo em produção (a pessoa roda de novo), então o
+ * teste faz o mesmo. Só essa recusa se repete, poucas vezes; qualquer outra resposta segue para as conferências.
+ */
+const TENTATIVAS_DA_TRAVA = 5;
+const perdeuATrava = (erro) => /55P03/.test(erro);
+const pausa = () => new Promise((ok) => setTimeout(ok, 1000));
+
+const rodarUmaVez = (argv, linhas, envExtra) =>
   spawnSync(process.execPath, [SCRIPT, ...argv], {
     input: `${linhas.join('\n')}\n`,
     encoding: 'utf8',
     env: { ...process.env, INICIALIZAR_STDIN: 'sim', NODE_ENV: 'test', ...envExtra },
   });
+const rodar = (argv, linhas = [], envExtra = {}) => {
+  let r = rodarUmaVez(argv, linhas, envExtra);
+  for (let i = 1; i < TENTATIVAS_DA_TRAVA && perdeuATrava(r.stderr); i += 1) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000);
+    r = rodarUmaVez(argv, linhas, envExtra);
+  }
+  return r;
+};
 const contar = async () => {
   const p = prisma();
   return {
@@ -227,34 +244,46 @@ describe('inicializar-tenant-maike (operação única)', () => {
     assert.deepEqual(await contar(), antes);
 
     // Mudança DURANTE o prompt (entre a conferência e o COMMIT): a transação reconta e aborta.
-    const filho = spawn(process.execPath, [SCRIPT, '--sistema', SID, '--executar'], {
-      env: { ...process.env, INICIALIZAR_STDIN: 'sim', NODE_ENV: 'test' },
-    });
-    let saida = '';
-    let erro = '';
-    let esperar = null;
-    filho.stderr.on('data', (d) => (erro += d));
-    filho.stdout.on('data', (d) => {
-      saida += d;
-      if (esperar && esperar.re.test(saida)) esperar.ok();
-    });
-    const aguardar = (re) => new Promise((ok) => ((esperar = { re, ok }), re.test(saida) && ok()));
-    const fechou = new Promise((ok) => filho.on('close', ok));
-    let status;
-    try {
-      await aguardar(/para confirmar: $/);
-      const frase = saida.match(/"(APAGAR [^"]+)"/)[1];
-      filho.stdin.write(`${frase}\n`);
-      await aguardar(/não aparece na tela\): $/);
-      // Mesmo total, outra distribuição, enquanto o operador digita.
-      await p.permissao.deleteMany({ where: { cliente_id: a.cliente.id, user_email: 'troca@x' } });
-      const emp = await p.empresa.findFirst({ where: { cliente_id: a.cliente.id } });
-      await p.movimentacaoMapa.create({ data: { cliente_id: a.cliente.id, empresa_id: emp.id } });
-      filho.stdin.write(`${SENHA}\n${SENHA}\n`);
-      filho.stdin.end();
-      status = await fechou;
-    } finally {
-      if (status === undefined) filho.kill();
+    const emp = await p.empresa.findFirst({ where: { cliente_id: a.cliente.id } });
+    const mudarDuranteOPrompt = async () => {
+      const filho = spawn(process.execPath, [SCRIPT, '--sistema', SID, '--executar'], {
+        env: { ...process.env, INICIALIZAR_STDIN: 'sim', NODE_ENV: 'test' },
+      });
+      let saida = '';
+      let erro = '';
+      let esperar = null;
+      filho.stderr.on('data', (d) => (erro += d));
+      filho.stdout.on('data', (d) => {
+        saida += d;
+        if (esperar && esperar.re.test(saida)) esperar.ok();
+      });
+      const aguardar = (re) => new Promise((ok) => ((esperar = { re, ok }), re.test(saida) && ok()));
+      const fechou = new Promise((ok) => filho.on('close', ok));
+      let status;
+      try {
+        await aguardar(/para confirmar: $/);
+        const frase = saida.match(/"(APAGAR [^"]+)"/)[1];
+        filho.stdin.write(`${frase}\n`);
+        await aguardar(/não aparece na tela\): $/);
+        // Mesmo total, outra distribuição, enquanto o operador digita.
+        await p.permissao.deleteMany({ where: { cliente_id: a.cliente.id, user_email: 'troca@x' } });
+        await p.movimentacaoMapa.create({ data: { cliente_id: a.cliente.id, empresa_id: emp.id } });
+        filho.stdin.write(`${SENHA}\n${SENHA}\n`);
+        filho.stdin.end();
+        status = await fechou;
+      } finally {
+        if (status === undefined) filho.kill();
+      }
+      return { status, erro };
+    };
+    let { status, erro } = await mudarDuranteOPrompt();
+    for (let i = 1; i < TENTATIVAS_DA_TRAVA && perdeuATrava(erro); i += 1) {
+      assert.deepEqual(await contar(), antes, 'sem a trava, nada foi alterado');
+      // Volta à distribuição de antes do prompt, para a mudança acontecer de novo no meio dele.
+      await p.movimentacaoMapa.deleteMany({ where: { cliente_id: a.cliente.id } });
+      await p.permissao.create({ data: { cliente_id: a.cliente.id, user_email: 'troca@x', is_admin: false } });
+      await pausa();
+      ({ status, erro } = await mudarDuranteOPrompt());
     }
     assert.equal(status, 1);
     assert.match(erro, /inventário mudou/);
