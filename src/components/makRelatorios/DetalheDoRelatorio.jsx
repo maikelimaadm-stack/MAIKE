@@ -70,7 +70,7 @@ export default function DetalheDoRelatorio({ mesa, empresaId, aoVoltar, aoSair }
   const publicar = async () => {
     const r = await mesa.publicar(igual && trocar ? lerChave(igual.id).id : null);
     setPublicando(false);
-    if (r.ok) notifySuccess(t("reports.publicado", "Publicado para todos")); else await avisar(t("automation.naoPublicou", "Não foi publicada"), r.mensagem ?? "");
+    if (r.ok) notifySuccess(t("reports.publicado", "Publicado para todos")); else await avisar(t("automation.naoPublicou", "Não entrou em uso"), r.mensagem ?? "");
   };
   const excluir = async () => {
     const ok = await confirmar({ titulo: t("reports.excluirPergunta", "Excluir {{nome}}?", { nome }), descricao: t("reports.excluirNota", "Ele sai da sua lista. Se foi publicado para todos, o de todos continua."), textoConfirmar: t("common.excluir", "Excluir"), perigo: true });

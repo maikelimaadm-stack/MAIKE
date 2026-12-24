@@ -46,20 +46,20 @@ export default function DetalheDaExtensao({ usuario, aoVoltar, ...o }) {
 
   const publicar = async () => {
     if (situacao === "desativado") {
-      await avisar(t("studio.camposDesativados", "Os campos de {{nome}} estão desativados", { nome }), t("studio.ativeAntesDePublicar", "Ative em Versões e publique depois."));
+      await avisar(t("studio.camposDesativados", "Os campos de {{nome}} estão desativados", { nome }), t("studio.ativeOsCampos", "Ative em Versões e tente de novo."));
       return;
     }
     if (mesa.conjunto && pendencias.impedeTestar) { pendencias.abrir(); return; }
     if (mesa.conjunto) {
       const ok = await confirmar({
-        titulo: t("studio.publicarCamposPergunta", "Publicar os campos de {{nome}}?", { nome }), textoConfirmar: t("studio.publicar", "Publicar"),
+        titulo: t("studio.publicarCamposPergunta", "Usar os campos de {{nome}}?", { nome }), textoConfirmar: t("studio.usarAgora", "Usar agora"),
         descricao: temCampos ? `${t("studio.publicarCamposNota", "Eles passam a aparecer na ficha e na tabela de {{nome}}.", { nome })} ${soQuemTemOStudio()}` : t("studio.publicarSemCamposNota", "Os campos criados saem da ficha e da tabela de {{nome}}. O que já foi preenchido continua guardado.", { nome }),
       });
       if (!ok) return;
     }
     const r = await mesa.publicar();
-    if (!r.ok) await avisar(t("studio.naoPubliquei", "Não foi publicado"), r.mensagem ?? "");
-    else if (r.mudou) notifySuccess(t("studio.camposPublicados", "Campos publicados"), temCampos ? t("studio.camposPublicadosNota", "Já estão na ficha e na tabela de {{nome}}.", { nome }) : t("studio.semCamposPublicados", "A ficha e a tabela de {{nome}} ficaram sem campos criados.", { nome }));
+    if (!r.ok) await avisar(t("studio.naoEntrouEmUso", "Não entrou em uso"), r.mensagem ?? "");
+    else if (r.mudou) notifySuccess(t("studio.camposPublicados", "Campos em uso"), temCampos ? t("studio.camposPublicadosNota", "Já estão na ficha e na tabela de {{nome}}.", { nome }) : t("studio.semCamposPublicados", "A ficha e a tabela de {{nome}} ficaram sem campos criados.", { nome }));
     else notifySuccess(t("studio.nadaMudouDesde", "Nada mudou desde a última versão"));
   };
 
@@ -84,7 +84,7 @@ export default function DetalheDaExtensao({ usuario, aoVoltar, ...o }) {
           <div className="mk-studio__acoes">
             <DesfazerERefazer mesa={mesa} />
             <button type="button" className={cn("tb-btn", falta ? "tb-btn-green" : "tb-btn-gray")} onClick={publicar} disabled={mesa.guardando} data-testid="studio-publicar">
-              <Publicar className="h-4 w-4" aria-hidden /> {t("studio.publicar", "Publicar")}
+              <Publicar className="h-4 w-4" aria-hidden /> {t("studio.usarAgora", "Usar agora")}
             </button>
           </div>
         </div>

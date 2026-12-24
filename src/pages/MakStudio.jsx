@@ -151,7 +151,7 @@ function ModulosDoStudio({ barra }) {
       <>
         {parametros.has("tabela") ? <ListaDoStudio abrir={abrir} comecar={comecar} barra={barra} />
           : <InicioDoStudio linhas={lista.data?.linhas} barra={barra} doModelo={doModelo} comecar={comecar} abrir={abrir} usar={(l) => navegar(createPageUrl(urlDoModuloCriado(String(l.modulo_id))))} verTabela={() => navegar("?tabela=1")} />}
-        {janela ? <JanelaDeComeco como={janela} comecar={(fazer) => mesa.comecar(fazer)} escolherCadastro={escolherCadastro} aoFechar={() => setJanela(null)} /> : null}
+        {janela ? <JanelaDeComeco como={janela} comecar={mesa.comecar} escolherCadastro={escolherCadastro} aoFechar={() => setJanela(null)} /> : null}
       </>
     );
   }

@@ -84,7 +84,7 @@ export default function AbaRegras({ mesa }) {
               <Linha
                 key={x.id}
                 nome={nomeDoEfeito(x.tipo)}
-                detalhe={deVerdade.includes(x.tipo) ? t("studio.ficaPronta", "Ao confirmar o registro, fica pronta para alguém conferir e confirmar.") : t("studio.soSimuladaNota", "Só simulada: nada é lançado de verdade. Desligue para publicar para todos.")}
+                detalhe={deVerdade.includes(x.tipo) ? t("studio.ficaPronta", "Ao confirmar o registro, fica pronta para alguém conferir e confirmar.") : t("studio.soSimuladaNota", "Ainda não está ligada no MAIKE: nada é lançado. Ao pôr em uso, ela fica desligada neste módulo.")}
                 itens={[
                   ...(deVerdade.includes(x.tipo) ? [{ id: "mudar", titulo: t("studio.mudarCampos", "Mudar os campos"), simbolo: "pencil", fazer: () => setEfeito({ tipo: x.tipo, item: x }) }] : []),
                   { id: "retirar", titulo: t("studio.retirar", "Retirar"), simbolo: "trash", destrutivo: true, desativado: mesa.guardando, fazer: () => retirarEfeito(x) },

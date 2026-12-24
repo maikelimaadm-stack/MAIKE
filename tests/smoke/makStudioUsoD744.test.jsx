@@ -9,6 +9,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { API_FAKE, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
+import { menuDoItem } from '../apoio/telasDoStudio.js';
 import { criarServidorDoStudio } from '../apoio/servidorDoStudio.js';
 
 const estado = vi.hoisted(() => ({ rede: true, largura: 1280, conta: 'cli-1' }));
@@ -325,11 +326,11 @@ describe('o que a revisão da tela achou', () => {
     await abrirTela(`/modulocriado?m=${id}`);
     await clicar((await screen.findAllByRole('button', { name: /^Novo checklist/ }))[0]);
     await guia(/Verificações/);
-    const quantos = () => screen.queryAllByRole('button', { name: /^Tirar o item/ }).length;
+    const quantos = () => screen.queryAllByRole('button', { name: /^Opções do item/ }).length;
     const antes = quantos();
     await clicar(screen.getByRole('button', { name: 'Item' }));
     expect(quantos()).toBe(antes + 1);
-    await clicar(screen.getAllByRole('button', { name: /^Tirar o item/ }).at(-1));
+    await menuDoItem(antes + 1, 'Tirar');
     expect(quantos()).toBe(antes);
     expect(screen.queryByRole('switch', { name: 'Está certo' })).toBeNull();
     const [resposta] = screen.getAllByRole('combobox', { name: 'Está certo' });

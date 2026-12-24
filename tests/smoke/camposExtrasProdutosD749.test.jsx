@@ -94,9 +94,9 @@ describe('no Studio', () => {
     await clicar(screen.getByTestId('studio-publicar'));
     const pergunta = await screen.findByRole('alertdialog').catch(() => screen.findByRole('dialog'));
     expect(pergunta).toHaveTextContent('só quem tem o MAK Studio ligado vê estes campos');
-    await clicar(within(pergunta).getByRole('button', { name: 'Publicar' }));
+    await clicar(within(pergunta).getByRole('button', { name: 'Usar agora' }));
     await waitFor(async () => expect(await servidor.defs.disponiveis(servidor.EU, { empresa_id: 'emp-1', ambiente: 'real' })).toMatchObject([{ tipo: 'extensao', documento: { alvo: 'produto', campos: [{ rotulo: 'Princípio ativo' }] } }]));
-    await waitFor(() => expect(screen.getByTestId('studio-situacao')).toHaveTextContent('Publicado'));
+    await waitFor(() => expect(screen.getByTestId('studio-situacao')).toHaveTextContent('Em uso'));
 
     await clicar(screen.getByRole('tab', { name: 'Versões' }));
     expect(screen.queryByText(/registros? guardado/)).toBeNull();
@@ -111,7 +111,7 @@ describe('no Studio', () => {
   });
   it('na lista é uma linha só, e "Campos num cadastro" abre a que já existe', async () => {
     const id = await servidor.semearExtensao('produto', 'Produtos', CAMPOS);
-    await abrir('MakStudio', '/makstudio');
+    await abrir('MakStudio', '/makstudio?tabela=1');
     const linha = (await screen.findByText('Produtos')).closest('tr');
     expect(linha).toHaveTextContent('Campos de cadastro');
     await clicar(screen.getAllByRole('button', { name: /Novo/ })[0]);

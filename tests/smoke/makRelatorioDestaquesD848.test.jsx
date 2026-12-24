@@ -37,7 +37,7 @@ afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.resto
 
 const clicar = (el) => act(async () => { fireEvent.click(el); });
 const Endereco = () => { const ir = useNavigate(); return <><output data-testid="endereco">{useLocation().search}</output><button type="button" data-testid="voltar-do-aparelho" onClick={() => ir(-1)} /></>; };
-const abrirTela = async (endereco = '/makstudio?parte=relatorios') => {
+const abrirTela = async (endereco = '/makstudio?parte=relatorios&tabela=1') => {
   const { default: MakStudio } = await import('@/pages/MakStudio');
   const { default: AvisosHost } = await import('@/components/common/MaikeAvisosHost');
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
@@ -140,7 +140,7 @@ describe('na tela', () => {
     const item = await naLista('Gasto');
     await act(async () => { fireEvent.doubleClick(item); });
     await screen.findByTestId('relatorio-tabela');
-    await aba('Montar');
+    await aba('Mudar');
     await clicar(within((await screen.findAllByTestId('relatorio-coluna'))[0]).getByTitle('Mudar o título'));
     const janela = await screen.findByTestId('relatorio-janela-coluna');
     await clicar(within(janela).getByTestId('relatorio-destacar'));

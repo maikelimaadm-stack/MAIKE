@@ -27,7 +27,7 @@ export default function AbaVersoes({ mesa, empresaId }) {
   // D-PROD-749: campos criados num cadastro que já existe. Não têm teste nem registros próprios, e abrem na tela do cadastro.
   const cadastro = "cadastro" in mesa ? mesa.cadastro : null;
   const conjunto = mesa.conjunto;
-  if (!conjunto) return <Cartao titulo={t("studio.versoes", "Versões")}><Nota>{cadastro ? t("studio.semVersoesDoCadastro", "As versões aparecem depois que você publicar.") : t("studio.semVersoesAinda", "As versões aparecem depois que você guardar o rascunho e tocar em Testar.")}</Nota></Cartao>;
+  if (!conjunto) return <Cartao titulo={t("studio.versoes", "Versões")}><Nota>{cadastro ? t("studio.semVersoesDoCadastro", "As versões aparecem depois que os campos entrarem em uso.") : t("studio.semVersoesAinda", "As versões aparecem depois que você tocar em Usar agora ou em Experimentar.")}</Nota></Cartao>;
   const peca = conjunto.pecas[0];
   const { definicao, publicacao, versoes } = peca;
   const travado = ocupado || mesa.pendente || mesa.guardando;
@@ -56,10 +56,10 @@ export default function AbaVersoes({ mesa, empresaId }) {
   };
   const voltar = async (/** @type {number} */ numero) => {
     const ok = await confirmar({
-      titulo: t("studio.voltarPara", "Voltar para a versão {{numero}}?", { numero }), descricao: t("studio.voltarNota", "O rascunho de agora é trocado pelo da versão {{numero}}. O que está publicado não muda até você publicar de novo.", { numero }),
+      titulo: t("studio.voltarPara", "Voltar para a versão {{numero}}?", { numero }), descricao: t("studio.voltarNota", "O módulo volta a ser montado como na versão {{numero}}. Quem usa só vê a mudança quando você tocar em Atualizar.", { numero }),
       textoConfirmar: t("common.voltar", "Voltar"),
     });
-    if (ok) await fazer(() => voltarParaVersao(peca, numero, empresaId), t("studio.rascunhoTrocado", "Rascunho trocado pelo da versão {{numero}}", { numero }));
+    if (ok) await fazer(() => voltarParaVersao(peca, numero, empresaId), t("studio.rascunhoTrocado", "Voltou à versão {{numero}}", { numero }));
   };
   const situacao = async (/** @type {"publicado"|"desativado"|"arquivado"} */ para) => {
     const textos = {
@@ -73,12 +73,12 @@ export default function AbaVersoes({ mesa, empresaId }) {
   const problemas = conjunto.pecas.flatMap((p) => p.publicacao.problemas).filter((x) => x.codigo !== "modulo_nao_publicado");
   return (
     <>
-      <Cartao titulo={versoes.length ? t("studio.noRascunho", "No rascunho, desde a versão {{numero}}", { numero: versoes[0].numero }) : t("studio.rascunho", "Rascunho")} testId="studio-rascunho">
+      <Cartao titulo={versoes.length ? t("studio.noRascunho", "Mudou desde a versão {{numero}}", { numero: versoes[0].numero }) : t("studio.rascunho", "O que está montado")} testId="studio-rascunho">
         {mesa.pendente ? <Nota>{t("studio.guardeAntes", "Há mudanças que ainda não foram guardadas.")}</Nota> : null}
-        {versoes.length ? <Mudancas mudancas={publicacao.mudancas} vazio={t("studio.rascunhoIgual", "Igual à última versão.")} /> : <Nota>{cadastro ? t("studio.nuncaPublicado", "Ainda não foi publicado.") : t("studio.nuncaTestado", "Ainda não foi para teste.")}</Nota>}
+        {versoes.length ? <Mudancas mudancas={publicacao.mudancas} vazio={t("studio.rascunhoIgual", "Igual à última versão.")} /> : <Nota>{t("studio.nuncaPublicado", "Ainda não está em uso.")}</Nota>}
         {problemas.length ? (
           <>
-            <Nota>{t("studio.faltaParaPublicar", "Falta para publicar")}:</Nota>
+            <Nota>{t("studio.faltaParaPublicar", "Falta para usar")}:</Nota>
             <Linhas>{problemas.map((p, i) => <Linha key={i} nome={primeira(p.mensagem)} />)}</Linhas>
           </>
         ) : null}
@@ -108,7 +108,7 @@ export default function AbaVersoes({ mesa, empresaId }) {
           testId="studio-em-uso"
           acao={cadastro ? (definicao.situacao === "publicado" ? <Botao rotulo={t("studio.abrirCadastro", "Abrir {{nome}}", { nome: cadastro.nome })} onClick={() => navegar(createPageUrl(cadastro.pagina))} testId="studio-abrir-cadastro" /> : null) : mesa.modulo && definicao.situacao !== "desativado" ? (
             <div className="mk-studio__acoes">
-              {definicao.versao_teste !== null && definicao.versao_teste !== definicao.versao_real ? <Botao rotulo={t("studio.usarEmTeste", "Usar em teste")} onClick={() => navegar(`${createPageUrl(urlDoModuloCriado(definicao.id))}&teste=1`)} testId="studio-usar-teste" /> : null}
+              {definicao.versao_teste !== null && definicao.versao_teste !== definicao.versao_real ? <Botao rotulo={t("studio.usarEmTeste", "Experimentar")} onClick={() => navegar(`${createPageUrl(urlDoModuloCriado(definicao.id))}&teste=1`)} testId="studio-usar-teste" /> : null}
               {definicao.versao_real !== null ? <Botao rotulo={t("studio.abrirModulo", "Abrir")} onClick={() => navegar(createPageUrl(urlDoModuloCriado(definicao.id)))} testId="studio-abrir-modulo" /> : null}
             </div>
           ) : null}

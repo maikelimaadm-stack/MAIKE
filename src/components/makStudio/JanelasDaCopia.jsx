@@ -51,7 +51,7 @@ export function JanelaDaCopia({ linha, comecar, aoFechar }) {
     setLendo(true);
     try {
       const pecas = pecasDaCopia(await gravadasDa(linha), nome.trim());
-      comecar((c) => c.doModelo({ id: null, pecas }));
+      comecar((c) => c.doModelo({ id: null, pecas }), true);
     } catch (x) { setErro(naoAbriu(x)); setLendo(false); }
   };
   return (
@@ -88,7 +88,7 @@ export function JanelaDoArquivo({ comecar, aoFechar }) {
     if (!lido) { entrada.current?.click(); return; }
     if (!nome.trim()) { setErro(pedeNome()); return; }
     const pecas = comNomeNovo(ligarAosDaqui(lido, escolhas).pecas, nome.trim());
-    comecar((c) => c.doModelo({ id: null, pecas }));
+    comecar((c) => c.doModelo({ id: null, pecas }), true);
   };
   const def = lido?.pecas.find((p) => p.documento.tipo === "modulo")?.documento;
   const naoVem = lido ? sobrasEmPalavras([...lido.sobras, ...ligarAosDaqui(lido, escolhas).sobras]) : [];
@@ -113,7 +113,7 @@ export function JanelaDoArquivo({ comecar, aoFechar }) {
                 />
               ))}
             </Grade>
-            <Nota>{t("studio.vaoEntrar", "Vão entrar: {{lista}}. Fica como rascunho até você publicar.", { lista: vem })}</Nota>
+            <Nota>{t("studio.vaoEntrar", "Vão entrar: {{lista}}. Só entra em uso quando você tocar em Usar agora.", { lista: vem })}</Nota>
             {naoVem.length ? <><Nota>{t("studio.naoVem", "Não vem:")}</Nota><Linhas>{naoVem.map((x) => <Linha key={x} nome={x} />)}</Linhas></> : null}
             {lido.problemas.length ? <Nota>{t("studio.arquivoComPendencias", { one: "Falta {{count}} coisa para publicar. Depois de trazer, a tela mostra o que é.", other: "Faltam {{count}} coisas para publicar. Depois de trazer, a tela mostra quais são." }, { count: lido.problemas.length })}</Nota> : null}
           </>
@@ -156,7 +156,7 @@ export function JanelaDaIdentidade({ linha, aoFechar }) {
     setGuardando(true);
     try {
       await guardarRascunho({ operacao: operacao.current.codigo, empresaId, pecas });
-      if (linha.situacao !== "rascunho") notifySuccess(t("studio.salvoFaltaPublicar", "Salvo no rascunho"), t("studio.valeDepoisDePublicar", "Para valer para todos, teste e publique."));
+      if (linha.situacao !== "rascunho") notifySuccess(t("studio.salvoFaltaPublicar", "Salvo"), t("studio.valeDepoisDePublicar", "Para valer para todos, teste e publique."));
       return null;
     } catch (e) {
       return fraseDaRecusa(e, t("studio.naoDeuParaGuardar", "Não deu para guardar agora. Confira a internet e tente de novo."));

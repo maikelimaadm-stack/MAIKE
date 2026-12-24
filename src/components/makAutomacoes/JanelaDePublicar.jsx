@@ -17,12 +17,12 @@ export default function JanelaDePublicar({ mesa, empresaId, ligada, jaPublicada,
   const nota = fazenda ? t("automation.fazendaAPartirDeAgora", "{{fazenda}}, a partir de agora", { fazenda }) : t("automation.aPartirDeAgora", "A partir de agora");
   return (
     <B1Janela
-      aberto onFechar={aoFechar} podeFechar={!ocupada} titulo={t("automation.publicarAutomacao", "Publicar automação")} testId="automacao-janela-publicar"
+      aberto onFechar={aoFechar} podeFechar={!ocupada} titulo={t("automation.publicarAutomacao", "Atualizar a automação")} testId="automacao-janela-publicar"
       rodape={(
         <>
           <button type="button" className="tb-btn tb-btn-gray" onClick={aoFechar} disabled={Boolean(ocupada)}>{t("common.cancelar", "Cancelar")}</button>
           <button type="button" className="tb-btn tb-btn-green" onClick={() => aoPublicar(ligar)} disabled={Boolean(ocupada)} data-testid="automacao-confirmar-publicar">
-            {ocupada ? t("automation.publicando", "Publicando…") : ligar ? t("automation.publicarELigar", "Publicar e ligar") : t("automation.publicar", "Publicar")}
+            {ocupada ? t("common.salvando", "Salvando…") : t("studio.atualizar", "Atualizar")}
           </button>
         </>
       )}

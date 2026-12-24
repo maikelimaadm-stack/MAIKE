@@ -43,7 +43,7 @@ export default function DetalheDaAutomacao({ mesa, empresaId, aoVoltar, aoArquiv
   const [aba, setAba] = useState("montar");
   const [publicando, setPublicando] = useState(false);
   // A que já diz quando roda se lê em palavras; as etapas só abrem para quem quer mudar.
-  const [mudando, setMudando] = useState(!mesa.doc.quando || !mesa.doc.entao?.length);
+  const [mudando, setMudando] = useState(!mesa.doc.quando || !mesa.doc.entao?.length || (!mesa.id && !mesa.doc.olhar));
   const linhas = useQuery({ queryKey: [CHAVE_DAS_AUTOMACOES, "linhas", empresaId], queryFn: () => listarAutomacoes(empresaId) });
   const linha = linhas.data?.find((l) => l.id === mesa.id) ?? null;
   // A lista não veio: o que está publicado se sabe pela própria automação; se está ligada nesta fazenda, não.
@@ -68,11 +68,11 @@ export default function DetalheDaAutomacao({ mesa, empresaId, aoVoltar, aoArquiv
     else document.querySelector('[data-testid="automacao-simulacao"]')?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   };
   const abrirPublicar = async () => {
-    if (mesa.problemas.length) { await oQueFalta(t("automation.faltaParaPublicar", "Falta para publicar")); return; }
+    if (mesa.problemas.length) { await oQueFalta(t("automation.faltaParaPublicar", "Falta para atualizar")); return; }
     // Sem saber se está ligada, publicar poderia religar o que alguém desligou.
     if (mesa.id && !linhas.data) {
       const r = await linhas.refetch();
-      if (!r.data) { await avisar(t("automation.naoPublicou", "Não foi publicada"), fraseDaRecusa(r.error, t("automation.confiraAInternet", "Confira a internet e tente de novo."))); return; }
+      if (!r.data) { await avisar(t("automation.naoPublicou", "Não entrou em uso"), fraseDaRecusa(r.error, t("automation.confiraAInternet", "Confira a internet e tente de novo."))); return; }
     }
     setPublicando(true);
   };
@@ -83,12 +83,12 @@ export default function DetalheDaAutomacao({ mesa, empresaId, aoVoltar, aoArquiv
   const publicar = async (/** @type {boolean} */ ligar) => {
     const r = await mesa.publicar(ligar);
     setPublicando(false);
-    if (r.ok) notifySuccess(ligar ? t("automation.publicadaELigada", "Publicada e ligada") : t("automation.publicada", "Publicada"), ligar ? undefined : t("automation.ligueQuandoQuiser", "Ligue quando quiser que ela comece."));
-    else await avisar(t("automation.naoPublicou", "Não foi publicada"), r.mensagem ?? "");
+    if (r.ok) notifySuccess(ligar ? t("automation.publicadaELigada", "Ligada") : t("automation.publicada", "Atualizada"), ligar ? undefined : t("automation.ligueQuandoQuiser", "Ligue quando quiser que ela comece."));
+    else await avisar(t("automation.naoPublicou", "Não entrou em uso"), r.mensagem ?? "");
   };
   const salvar = async () => {
     const r = await mesa.salvar();
-    if (r.ok) notifySuccess(t("automation.rascunhoSalvo", "Rascunho salvo"));
+    if (r.ok) notifySuccess(t("automation.rascunhoSalvo", "Salva"));
     else await avisar(t("automation.naoSalvou", "Não foi salvo"), r.mensagem ?? "");
   };
   const carregarAtual = async () => {
@@ -128,9 +128,9 @@ export default function DetalheDaAutomacao({ mesa, empresaId, aoVoltar, aoArquiv
           </div>
         ) : mesa.pendente && (mesa.id || mudando) ? (
           <div className="mk-studio__aviso" role="status" data-testid="automacao-pendente">
-            <span>{mesa.id ? t("automation.mudancasSemSalvar", "Há mudanças que ainda não foram salvas. O que está publicado não muda.") : t("automation.aindaNaoSalva", "Esta automação ainda não foi salva.")}</span>
+            <span>{mesa.id ? t("automation.mudancasSemSalvar", "Há mudanças que ainda não foram salvas. O que já está rodando não muda.") : t("automation.aindaNaoSalva", "Esta automação ainda não foi salva.")}</span>
             {mesa.id ? <Botao rotulo={t("automation.descartar", "Descartar")} onClick={mesa.descartar} disabled={ocupada} /> : null}
-            <button type="button" className="tb-btn tb-btn-green" onClick={() => void salvar()} disabled={ocupada} data-testid="automacao-salvar">{mesa.ocupada === "guardar" ? t("common.salvando", "Salvando…") : t("automation.salvarRascunho", "Salvar rascunho")}</button>
+            <button type="button" className="tb-btn tb-btn-green" onClick={() => void salvar()} disabled={ocupada} data-testid="automacao-salvar">{mesa.ocupada === "guardar" ? t("common.salvando", "Salvando…") : t("automation.salvarRascunho", "Salvar")}</button>
           </div>
         ) : null}
         {mesa.id ? <div className="mk-studio__abas" role="tablist" aria-label={t("automation.partesDaAutomacao", "Partes da automação")}>

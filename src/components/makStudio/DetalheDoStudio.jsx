@@ -29,14 +29,15 @@ import { camposVivos } from "../../../compartilhado/makStudio/definicao.js";
 
 const Testar = ICONE_DA_ACAO.testar.web;
 const Usar = ICONE_DA_ACAO.salvar.web;
-const ABAS = [
-  { id: "previa", get rotulo() { return t("studio.previa", "Prévia"); } },
-  { id: "campos", get rotulo() { return t("studio.campos", "Campos"); } },
-  { id: "lista", get rotulo() { return t("studio.lista", "Lista"); } },
-  { id: "regras", get rotulo() { return t("studio.regras", "Regras"); } },
-  { id: "aplicativo", get rotulo() { return t("studio.aplicativo", "Aplicativo"); } },
-  { id: "versoes", get rotulo() { return t("studio.versoes", "Versões"); } },
-];
+/** O nome de cada parte, o mesmo de "Mais ajustes". @type {Record<string, string>} */
+const NOME_DA_PARTE = {
+  get previa() { return t("studio.ajustePrevia", "Ver como fica ao preencher"); }, get campos() { return t("studio.ajusteCampos", "Ordem, partes e listas"); }, get lista() { return t("studio.ajusteLista", "O que aparece na lista"); },
+  get regras() { return t("studio.ajusteRegras", "Avisos e aprovação"); }, get aplicativo() { return t("studio.ajusteAplicativo", "No celular"); }, get versoes() { return t("studio.ajusteVersoes", "Voltar ao que era antes"); },
+};
+/** O aplicativo que junta vários módulos não tem formulário: só estas partes. */
+const DO_APLICATIVO = ["previa", "aplicativo", "versoes"];
+/** @type {Record<string, string>} */
+const ROTULO_NO_APLICATIVO = { get previa() { return t("studio.previa", "Prévia"); }, get aplicativo() { return t("studio.aplicativo", "Aplicativo"); }, get versoes() { return t("studio.versoes", "Versões"); } };
 
 /**
  * O que está sendo criado ou mudado: o nome, a situação, Testar e Publicar, e as abas.
@@ -62,9 +63,9 @@ export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMud
   const usado = Boolean(modulo && doModulo && doModulo.versao_real !== null);
   const emUso = Boolean(usado && !mesa.pendente && mesa.conjunto && !faltaTestar(mesa.conjunto) && doModulo?.versao_teste === doModulo?.versao_real && !["desativado", "arquivado"].includes(situacao));
   // O módulo é uma tela só, o formulário; o resto abre por "Mais ajustes" e volta para ela.
-  const abas = modulo ? [{ id: "montar", rotulo: "" }, ...ABAS] : ABAS.filter((a) => !["campos", "lista", "regras"].includes(a.id));
+  const abas = modulo ? ["montar", ...Object.keys(NOME_DA_PARTE)] : DO_APLICATIVO;
   // Descartou o módulo que estava nascendo: a parte dele que estava aberta deixa de existir.
-  const aba = abas.some((a) => a.id === escolhida) ? escolhida : abas[0].id;
+  const aba = abas.includes(escolhida) ? escolhida : abas[0];
 
   /** Abre o módulo já no lançamento novo. @param {string|undefined} id @param {"teste"|"real"} ambiente */
   const lancar = (id, ambiente) => { if (id) navegar(`${createPageUrl(urlDoModuloCriado(id))}${ambiente === "teste" ? "&teste=1" : ""}&lancar=1`); };
@@ -75,7 +76,7 @@ export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMud
     }
     // Pôr em teste religaria a versão publicada para todo mundo; publicar a mesma versão não o religaria.
     if (situacao === "desativado") {
-      await avisar(t("studio.nomeDesativado", "{{nome}} está desativado", { nome }), para === "todos" ? t("studio.ativeAntesDePublicar", "Ative em Versões e publique depois.") : t("studio.ativeAntesDeTestar", "Testar ligaria de novo a versão publicada para todos. Se é isso que você quer, ative em Versões e teste depois."));
+      await avisar(t("studio.nomeDesativado", "{{nome}} está desativado", { nome }), para === "todos" ? t("studio.ativeAntesDePublicar", "Para voltar a usar, abra \"Voltar ao que era antes\" e ative.") : t("studio.ativeAntesDeTestar", "Experimentar ligaria de novo o módulo para todos. Se é isso que você quer, abra \"Voltar ao que era antes\" e ative primeiro."));
       return;
     }
     // Tudo o que impede, de uma vez, no lugar da primeira recusa do servidor.
@@ -109,7 +110,7 @@ export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMud
     const r = await mesa.publicar(para);
     if (!r.ok) { await avisar(para === "todos" ? t("studio.naoEntrouEmUso", "Não entrou em uso") : t("studio.naoFoiParaTeste", "Não foi para teste"), r.mensagem ?? ""); return; }
     if (para === "teste" && r.emTeste) {
-      notifySuccess(t("studio.emTesteAgora", "{{nome}} está em teste", { nome }));
+      notifySuccess(t("studio.emTesteAgora", "Você está experimentando {{nome}}", { nome }));
       if (!r.saiu) lancar(r.modulo, "teste");
       return;
     }
@@ -119,9 +120,9 @@ export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMud
       if (!r.saiu) lancar(r.modulo, "real");
       return;
     }
-    if (r.numero == null && r.mudou) notifySuccess(para === "todos" ? t("studio.aplicativoPublicado", "Aplicativo publicado para todos") : t("studio.aplicativoEmTeste", "Aplicativo em teste"));
+    if (r.numero == null && r.mudou) notifySuccess(para === "todos" ? t("studio.aplicativoPublicado", "Aplicativo em uso") : t("studio.aplicativoEmTeste", "Aplicativo pronto para experimentar"));
     else if (r.numero == null) notifySuccess(t("studio.nadaMudouDesde", "Nada mudou desde a última versão"));
-    else notifySuccess(para === "todos" ? t("studio.versaoPublicada", "Versão {{numero}} publicada para todos", { numero: r.numero }) : t("studio.versaoEmTeste", "Versão {{numero}} em teste", { numero: r.numero }), para === "todos" ? t("studio.apareceNoMenu", "Ele aparece em Módulos criados, no menu.") : t("studio.abrirEmVersoes", "Para usar, abra Versões e toque em Usar em teste."));
+    else notifySuccess(para === "todos" ? t("studio.versaoPublicada", "Versão {{numero}} em uso", { numero: r.numero }) : t("studio.versaoEmTeste", "Versão {{numero}} pronta para experimentar", { numero: r.numero }), para === "todos" ? t("studio.apareceNoMenu", "Ele aparece em Módulos criados, no menu.") : t("studio.abrirEmVersoes", "Para abrir, vá em Versões e toque em Experimentar."));
   };
   const guardar = async () => {
     const r = await mesa.guardar();
@@ -145,18 +146,22 @@ export default function DetalheDoStudio({ mesa, empresaId, usuario, secao, aoMud
             </button>
           </div>
         </div>
-        {mesa.perde && !(chat.aberto && mesa.comCartao) ? (
+        {mesa.perde && !mesa.guardando && !(chat.aberto && mesa.comCartao) ? (
           <div className="mk-studio__aviso" role="status" data-testid="studio-pendente">
             <span>{t("studio.naoGuardado", "Há mudanças que ainda não foram guardadas.")}</span>
-            <Botao rotulo={t("studio.descartar", "Descartar")} onClick={mesa.descartar} disabled={mesa.guardando} />
-            <button type="button" className="tb-btn tb-btn-green" onClick={guardar} disabled={mesa.guardando} data-testid="studio-guardar">{mesa.guardando ? t("common.salvando", "Salvando…") : t("common.salvar", "Salvar")}</button>
+            <Botao rotulo={t("studio.descartar", "Descartar")} onClick={mesa.descartar} />
+            <button type="button" className="tb-btn tb-btn-green" onClick={guardar} data-testid="studio-guardar">{t("common.salvar", "Salvar")}</button>
           </div>
         ) : null}
         <OQueFalta de={pendencias} comFaixa={Boolean(modulo && camposVivos(modulo).length) && situacao !== "arquivado"} />
         {aba === "montar" ? <p className="mk-montar__dica">{emUso ? t("studio.emUsoToque", "Está em uso. Toque num campo para mudar.") : usado ? t("studio.mudouToque", "Para a mudança valer para quem usa, toque em Atualizar.") : t("studio.toqueParaMudar", "Toque num campo para mudar. Quando estiver do seu jeito, toque em Usar agora.")}</p> : modulo ? (
-          <div className="mk-studio__cab-acoes"><Botao rotulo={t("studio.voltarAoFormulario", "Voltar ao formulário")} onClick={() => setAba("montar")} /></div>
-        ) : null}
-        <div className="mk-studio__corpo" id="studio-corpo">
+          <div className="mk-studio__cab-acoes"><Botao rotulo={t("studio.voltarAoFormulario", "Voltar ao formulário")} onClick={() => setAba("montar")} testId="studio-voltar-ao-formulario" /><h3 className="mk-montar__onde">{NOME_DA_PARTE[aba]}</h3></div>
+        ) : (
+          <div className="mk-studio__abas" role="tablist" aria-label={t("studio.partesDoModulo", "Partes do módulo")}>
+            {abas.map((a) => <button key={a} type="button" role="tab" aria-selected={aba === a} aria-controls="studio-corpo" onClick={() => setAba(a)}>{ROTULO_NO_APLICATIVO[a]}</button>)}
+          </div>
+        )}
+        <div className="mk-studio__corpo" id="studio-corpo" data-parte={aba}>
           {aba === "montar" && modulo ? <MontarOModulo mesa={mesa} irPara={setAba} /> : null}
           {aba === "previa" ? (modulo
             ? <PreviaDoFormulario definicao={modulo} novos={mesa.novos} hoje={mesa.hoje} usuario={usuario} secao={secao} aoMudarSecao={aoMudarSecao} />

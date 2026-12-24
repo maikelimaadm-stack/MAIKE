@@ -69,7 +69,7 @@ export default function DetalheDoPainel({ mesa, empresaId, aoVoltar, aoSair }) {
     if (!(await semFalta(true))) return;
     if (!(await confirmar({ titulo: t("reports.publicarPainel", "Publicar {{nome}} para todos?", { nome }), descricao: t("reports.publicarPainelNota", "Quem abre vê só as partes com dados que já pode ver."), textoConfirmar: t("automation.publicar", "Publicar") }))) return;
     const r = await mesa.publicar();
-    if (r.ok) notifySuccess(t("reports.publicado", "Publicado para todos")); else await avisar(t("automation.naoPublicou", "Não foi publicada"), r.mensagem ?? "");
+    if (r.ok) notifySuccess(t("reports.publicado", "Publicado para todos")); else await avisar(t("automation.naoPublicou", "Não entrou em uso"), r.mensagem ?? "");
   };
   const descartar = () => { setTorto(null); mesa.descartar(); };
   const carregarAtual = async () => {

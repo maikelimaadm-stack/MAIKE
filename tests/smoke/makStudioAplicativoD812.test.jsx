@@ -9,6 +9,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { API_FAKE, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
+import { irParaParte } from '../apoio/telasDoStudio.js';
 import { criarServidorDoStudio } from '../apoio/servidorDoStudio.js';
 
 const estado = vi.hoisted(() => ({ rede: true, largura: 1280, conta: 'cli-1', admin: true, plataforma: 'web', conexao: /** @type {string|undefined} */ (undefined) }));
@@ -169,7 +170,7 @@ describe('o início do aplicativo', () => {
 });
 
 describe('montar o aplicativo', () => {
-  const daAba = async (id) => { await abrir(`/makstudio?definicao=${id}`); await clicar(await screen.findByRole('tab', { name: 'Aplicativo' })); };
+  const daAba = async (id) => { await abrir(`/makstudio?definicao=${id}`); await irParaParte('Aplicativo'); };
   const parou = () => waitFor(() => expect(screen.getAllByRole('switch')[0]).toBeEnabled());
   const escolher = async (rotulo, opcao) => { await clicar(screen.getByRole('combobox', { name: rotulo })); await clicar(await screen.findByRole('option', { name: opcao })); await parou(); };
   const noMenu = async (de, item) => { await clicar(screen.getByRole('button', { name: `Opções de ${de}` })); await clicar(await screen.findByRole('menuitem', { name: item })); await parou(); };

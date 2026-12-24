@@ -27,7 +27,7 @@ function JuntarESomar({ doc, existe, agrupar, mudar }) {
   const contas = agrupar?.contas ?? [];
   const juntar = (/** @type {any} */ como) => {
     const alteracoes = juntarPor(doc, existe, como);
-    if (alteracoes.some((a) => a.op === "definir_condicao")) notifyWarning(t("automation.condicaoSaiu", "Uma condição saiu"), t("automation.condicaoSaiuNota", "Ela usava o que não existe mais nesta escolha. Confira as condições antes de publicar."));
+    if (alteracoes.some((a) => a.op === "definir_condicao")) notifyWarning(t("automation.condicaoSaiu", "Uma condição saiu"), t("automation.condicaoSaiuNota", "Ela usava o que não existe mais nesta escolha. Confira as condições antes de ligar."));
     mudar(alteracoes);
   };
   const por = (/** @type {any} */ parte) => juntar({ ...agrupar, ...parte });

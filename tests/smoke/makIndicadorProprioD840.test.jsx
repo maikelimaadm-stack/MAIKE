@@ -204,7 +204,7 @@ describe('na tela', () => {
     const chave = await servidor.semear({ ...pronto, indicador: { coluna: opcoesDeIndicador(pronto, existe)[0].value, meta: { valor: '5', quando: 'a_partir' } } }, 'todos');
     await abrirTela(`/makstudio?parte=relatorios&relatorio=${encodeURIComponent(chave)}`);
     await screen.findByTestId('relatorio-detalhe');
-    await clicar(screen.getByRole('tab', { name: 'Montar' }));
+    await clicar(screen.getByRole('tab', { name: 'Mudar' }));
     await act(async () => { fireEvent.change(screen.getByRole('textbox', { name: /Valor da meta/ }), { target: { value: '-100' } }); });
     expect(screen.getByTestId('relatorio-em-palavras')).toHaveTextContent(/a partir de -100/);
   });
@@ -213,7 +213,7 @@ describe('na tela', () => {
     const chave = await servidor.semear({ ...pronto, indicador: { coluna: opcoesDeIndicador(pronto, existe)[0].value } }, 'todos');
     await abrirTela(`/makstudio?parte=relatorios&relatorio=${encodeURIComponent(chave)}`);
     await screen.findByTestId('relatorio-detalhe');
-    await clicar(screen.getByRole('tab', { name: 'Montar' }));
+    await clicar(screen.getByRole('tab', { name: 'Mudar' }));
     await clicar(screen.getByRole('switch', { name: 'Usar como indicador' }));
     expect(screen.queryByRole('combobox', { name: 'O total de' })).toBeNull();
     expect(texto(screen.getByTestId('relatorio-em-palavras'))).not.toContain('Indicador');

@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { API_FAKE, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
+import { comecarPor, irParaParte } from '../apoio/telasDoStudio.js';
 import { criarServidorDoStudio } from '../apoio/servidorDoStudio.js';
 
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ clienteId: 'cli-1', user: { id: 'u1', nome: 'DONO' } }) }));
@@ -50,7 +51,7 @@ const lido = async (id) => (await servidor.defs.abrir(servidor.EU, id)).definica
 const rotulos = async (id) => (await lido(id)).rascunho.campos.filter((c) => !c.aposentado).map((c) => c.rotulo);
 const lista = () => servidor.defs.listar(servidor.EU);
 const gravacoes = () => backend.chamadas.filter((c) => c.method !== 'GET');
-const aba = async (nome) => clicar(await screen.findByRole('tab', { name: nome }));
+const aba = irParaParte;
 const abrirCampos = async (id) => { await abrirTela(`/makstudio?definicao=${id}`); await aba('Campos'); };
 const menu = async (rotulo, item) => { await clicar(await screen.findByRole('button', { name: rotulo })); await clicar(await screen.findByRole('menuitem', { name: item })); };
 const livre = () => waitFor(() => expect(screen.getByTestId('studio-publicar')).toBeEnabled());
@@ -133,9 +134,12 @@ describe('desfazer e refazer', () => {
   });
 
   it('o que ainda não foi guardado volta só na tela, sem ir ao servidor', async () => {
-    await abrirTela();
-    await novo('Usar um modelo pronto');
-    await clicar(await screen.findByRole('button', { name: /^Controle de chuva/ }));
+    // O que veio da conversa espera o Confirmar dela; o que se muda na tela enquanto isso entra na mesma proposta.
+    await abrirTela('/makstudio?novo=1');
+    await clicar(await screen.findByTestId('assistente-botao'));
+    const fala = await screen.findByTestId('assistente-campo');
+    await act(async () => { fireEvent.change(fala, { target: { value: 'Crie um controle de chuva' } }); });
+    await act(async () => { fireEvent.submit(fala.closest('form')); });
     await aba('Campos');
     await menu('Opções de Setor', 'Subir');
     await menu('Opções de Teve granizo', 'Duplicar');
@@ -146,7 +150,7 @@ describe('desfazer e refazer', () => {
     expect(screen.getByTestId('studio-desfazer')).toBeDisabled();
     await passo('refazer'); await passo('refazer');
     expect(gravacoes()).toEqual([]);
-    await clicar(screen.getByTestId('studio-guardar'));
+    await clicar(screen.getByRole('button', { name: 'Confirmar' }));
     await waitFor(() => expect(screen.getByTestId('endereco')).toHaveTextContent('definicao='));
     // Nasceu no servidor: o que era antes disso não se desfaz mais.
     await waitFor(() => expect(screen.getByTestId('studio-desfazer')).toBeDisabled());
@@ -173,7 +177,7 @@ describe('desfazer e refazer', () => {
 describe('duplicar um módulo', () => {
   it('pela lista: pede o nome, mostra a cópia, e só grava quando a pessoa salva', async () => {
     const id = await semear(servidor.doModelo('frete'), { ate: 'todos', registros: 5 });
-    await abrirTela();
+    await abrirTela('/makstudio?tabela=1');
     await marcar('Frete');
     await clicar(await screen.findByRole('button', { name: 'Duplicar' }));
     expect(await screen.findByTestId('studio-copia-nome')).toHaveValue('Cópia de Frete');
@@ -193,11 +197,11 @@ describe('duplicar um módulo', () => {
     await semear(doc(TEXTOS));
     await servidor.semearExtensao('produto', 'Produtos', TEXTOS);
     await abrirTela();
-    await novo('Usar um modelo pronto');
+    await comecarPor('modelos');
     const janela = await screen.findByTestId('studio-janela-modelos');
     expect(janela).toHaveTextContent('A partir de um que já existe');
     expect(within(janela).queryByRole('button', { name: /^Produtos/ })).toBeNull();
-    await clicar(within(janela).getByRole('button', { name: /^Frete ?Rascunho/ }));
+    await clicar(within(janela).getByRole('button', { name: /^Frete ?Montando/ }));
     expect(await screen.findByTestId('studio-copia-nome')).toHaveValue('Cópia de Frete');
   });
 });
@@ -208,7 +212,7 @@ describe('arquivo', () => {
   it('guarda, e traz de volta escolhendo o módulo que se ligava', async () => {
     const lotes = await semear([{ chave: 'modulo', documento: { ...doc(TEXTOS)[0].documento, nome: 'Lotes' } }]);
     await semear(doc([...TEXTOS, { id: 'c_lote', tipo: 'vinculo', alvo: `modulo:${lotes}`, rotulo: 'Lote' }, { id: 'c_quem', tipo: 'vinculo', alvo: 'parceiro', rotulo: 'Quem', padrao: { id: 'p1', rotulo: 'Maria' } }]));
-    await abrirTela();
+    await abrirTela('/makstudio?tabela=1');
     await marcar('Frete');
     await clicar(screen.getAllByRole('button', { name: 'Mais opções' })[0]);
     await clicar(await screen.findByRole('menuitem', { name: 'Guardar em arquivo' }));
@@ -225,7 +229,7 @@ describe('arquivo', () => {
     expect(await within(janela).findByRole('alert')).toHaveTextContent('Este arquivo não é de um módulo do MAK Studio.');
     await escolher(texto);
     expect(await screen.findByTestId('studio-arquivo-nome')).toHaveValue('Frete 2');
-    expect(janela).toHaveTextContent('Vão entrar: 5 campos. Fica como rascunho até você publicar.');
+    expect(janela).toHaveTextContent('Vão entrar: 5 campos. Só entra em uso quando você tocar em Usar agora.');
     expect(janela).toHaveTextContent('O campo "Lote", ligado a um módulo que ficou de fora.');
     await clicar(within(janela).getByRole('combobox', { name: /Que módulo daqui é "Lotes"/ }));
     await clicar(await screen.findByRole('option', { name: 'Lotes' }));
@@ -240,7 +244,7 @@ describe('arquivo', () => {
   it('no aplicativo do aparelho não há como salvar arquivo, e o botão não aparece; trazer continua', async () => {
     nativo.app = true;
     await semear(doc(TEXTOS));
-    await abrirTela();
+    await abrirTela('/makstudio?tabela=1');
     await marcar('Frete');
     await clicar(screen.getAllByRole('button', { name: 'Mais opções' })[0]);
     expect(await screen.findByRole('menuitem', { name: 'Nome, categoria e ícone' })).toBeInTheDocument();
@@ -252,21 +256,21 @@ describe('o que falta para publicar', () => {
   it('a faixa conta, a janela lista, e o botão leva à linha certa', async () => {
     const id = await semear(doc([...TEXTOS, { id: 'c_dono', tipo: 'vinculo', rotulo: 'Dono' }], { regras: [{ id: 'r_x', quando: { campo: 'c_a1', op: 'nao_vazio' }, entao: 'avisar', mensagem: '' }] }));
     await abrirTela(`/makstudio?definicao=${id}`);
-    expect(await screen.findByTestId('studio-falta')).toHaveTextContent('Faltam 2 coisas para publicar.');
+    expect(await screen.findByTestId('studio-falta')).toHaveTextContent('Faltam 2 coisas para usar.');
     // Testar abre a lista em vez de receber uma recusa por vez.
     await clicar(screen.getByTestId('studio-testar'));
     const janela = await screen.findByTestId('studio-janela-falta');
     expect(gravacoes()).toEqual([]);
-    await clicar(within(janela).getByRole('button', { name: /^Ver em Campos: Dono/ }));
-    expect(screen.getByRole('tab', { name: 'Campos' })).toHaveAttribute('aria-selected', 'true');
+    await clicar(within(janela).getByRole('button', { name: /^Mostrar onde: Dono/ }));
+    expect(document.getElementById('studio-corpo')).toHaveAttribute('data-parte', 'campos');
     await waitFor(() => expect(screen.getByTestId('studio-campo-c_dono').contains(document.activeElement)).toBe(true));
     await clicar(screen.getByTestId('studio-ver-falta'));
-    await clicar(await screen.findByRole('button', { name: /^Ver em Regras:/ }));
+    await clicar(await screen.findByRole('button', { name: /^Mostrar onde: .*mensagem/i }));
     await waitFor(() => expect(screen.getByTestId('studio-regra-r_x').contains(document.activeElement)).toBe(true));
   });
   it('sem nada faltando não há faixa', async () => {
     await abrirTela(`/makstudio?definicao=${await semear(doc(TEXTOS))}`);
-    await screen.findByTestId('studio-proximo-passo');
+    await screen.findByTestId('studio-montar');
     expect(screen.queryByTestId('studio-falta')).toBeNull();
   });
 });
@@ -274,7 +278,7 @@ describe('o que falta para publicar', () => {
 describe('categoria e ícone', () => {
   it('pela lista e por dentro do módulo; o aplicativo tem o dele', async () => {
     const id = await semear(servidor.doModelo('frete'));
-    await abrirTela();
+    await abrirTela('/makstudio?tabela=1');
     await marcar('Frete');
     await clicar(screen.getAllByRole('button', { name: 'Mais opções' })[0]);
     await clicar(await screen.findByRole('menuitem', { name: 'Nome, categoria e ícone' }));

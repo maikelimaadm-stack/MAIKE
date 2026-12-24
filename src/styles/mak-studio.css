@@ -100,8 +100,6 @@
 }
 .mk-studio__aviso > span { flex: 1 1 200px; }
 /* Onde o módulo está e o passo seguinte: cor de informação, porque não há nada errado. */
-.mk-studio__passo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border: 1px solid var(--ds-info-borda); border-radius: 12px; background: var(--ds-info-fundo); color: var(--ds-info); font-size: 13px; }
-.mk-studio__passo > span { flex: 1 1 200px; }
 
 .mk-studio__modelo { display: block; width: 100%; padding: 12px 14px; border: 1px solid var(--ds-borda); border-radius: 12px; background: var(--ds-superficie); text-align: left; }
 .mk-studio__modelo + .mk-studio__modelo { margin-top: 8px; }
@@ -194,6 +192,7 @@
 .mk-inicio__link { padding: 6px 0; border: 0; background: transparent; color: var(--ds-acento-texto); font-size: 13px; font-weight: 600; }
 
 /* Montar: o formulário como vai ficar, e cada campo é um botão. */
+.mk-montar__onde { margin: 0; color: var(--ds-texto); font-size: 15px; font-weight: 700; }
 .mk-montar__dica { margin: 0; color: var(--ds-texto-2); font-size: 14px; }
 .mk-montar__parte + .mk-montar__parte { margin-top: 22px; }
 .mk-montar__parte > h3 { margin: 0 0 8px; color: var(--ds-texto); font-size: 15px; font-weight: 700; }

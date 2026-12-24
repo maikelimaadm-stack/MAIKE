@@ -105,6 +105,7 @@ describe('a tela', () => {
     await abrir();
     await clicar(within(await cartao('Valor total por espécie')).getByRole('button', { name: 'Ajustar Valor total por espécie' }));
     expect(await screen.findByTestId('relatorio-detalhe')).toBeInTheDocument();
+    await clicar(screen.getByRole('tab', { name: 'Mudar' }));
     await act(async () => { fireEvent.change(screen.getByTestId('relatorio-nome'), { target: { value: 'Madeira por espécie' } }); });
     await clicar(screen.getByTestId('relatorio-guardar'));
     await waitFor(() => expect(servidor.meus.size).toBe(1));

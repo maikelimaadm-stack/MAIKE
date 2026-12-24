@@ -78,6 +78,8 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
   const visita = useRef(0);
   /** O que acabou de nascer nesta visita: vale até o endereço passar a ser o dele. */
   const nascido = useRef(/** @type {string|null} */ (null));
+  /** A cópia e o que veio de um arquivo são trabalho da pessoa mesmo antes da primeira mudança. */
+  const [copiado, setCopiado] = useState(false);
   useEffect(() => () => { visita.current += 1; }, []);
 
   // A aba aberta mora aqui: a tela recomeça ao criar o aplicativo e no primeiro Salvar, e a pessoa fica onde estava.
@@ -227,8 +229,8 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
     })));
   }, [naVez, andarNoHistorico, por, empresaId, cliente]);
 
-  /** Começa algo novo: em branco, de um modelo, ou o aplicativo do módulo que está aberto. @param {(c: typeof conversa, mesa: Mesa) => Mesa} fazer */
-  const comecar = useCallback((fazer) => aceitar(fazer(conversaRef.current, atual.current.mesa)), [aceitar]);
+  /** Começa algo novo: em branco, de um modelo, ou o aplicativo do módulo que está aberto. @param {(c: typeof conversa, mesa: Mesa) => Mesa} fazer @param {boolean} [copia] */
+  const comecar = useCallback((fazer, copia = false) => { setCopiado(copia); aceitar(fazer(conversaRef.current, atual.current.mesa)); }, [aceitar]);
 
   /**
    * Publica o que está guardado agora no servidor; se há proposta, ela é guardada antes. @param {"teste"|"todos"} para
@@ -247,12 +249,12 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
       const esta = (await listarDoStudio()).linhas.find((l) => l.id === id);
       if (!esta) return { ok: false, motivo: "recusado", mensagem: t("studio.naoAcheiOModulo", "Não achei este módulo. Volte para a lista e abra de novo.") };
       const agora = await abrirConjunto(esta);
-      if (para === "todos" && faltaTestar(agora)) return { ok: false, motivo: "falta_testar", mensagem: t("studio.testeAntes", "Falta testar o que está no rascunho. Toque em Testar, faça um lançamento e publique depois.") };
+      if (para === "todos" && faltaTestar(agora)) return { ok: false, motivo: "falta_testar", mensagem: t("studio.testeAntes", "As mudanças ainda não foram conferidas. Toque em Usar agora de novo.") };
       const feito = await publicarConjunto(agora, para, empresaId);
       const m = agora.pecas.find((p) => p.chave === "modulo")?.definicao;
       return { ok: true, saiu: visita.current !== nesta, ...feito, ...(m ? { modulo: String(m.id), emTeste: feito.numero !== null || m.versao_teste !== m.versao_real } : {}) };
     } catch (e) {
-      return { ok: false, motivo: "recusado", mensagem: fraseDaRecusa(e, t("studio.naoDeuParaPublicar", "Não deu para publicar agora. Confira a internet e tente de novo.")) };
+      return { ok: false, motivo: "recusado", mensagem: fraseDaRecusa(e, t("studio.naoDeuParaPublicar", "Não deu para pôr em uso agora. Confira a internet e tente de novo.")) };
     } finally {
       await Promise.all([[CHAVE_DO_STUDIO], [CHAVE_DO_USO], ...CHAVES_DOS_MONTADORES].map((queryKey) => cliente.invalidateQueries({ queryKey })));
     }
@@ -268,7 +270,7 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
     /** Proposta de algo que ainda não existe no servidor. */
     nasce: estado.mesa.pecas.length > 0 && estado.mesa.pecas.every((p) => p.id === undefined),
     /** Sair daqui perde trabalho: um pronto que só foi escolhido, sem nada mudado, não é trabalho. */
-    perde: pendentes.length > 0 && !(!estado.cartao && estado.mesa.pecas.every((p) => p.id === undefined)),
+    perde: pendentes.length > 0 && !(!estado.cartao && !copiado && !guardando && estado.mesa.pecas.every((p) => p.id === undefined)),
     /** Há mudança por guardar, e se a conversa já mostra o cartão dela. */
     pendente: pendentes.length > 0, comCartao: estado.cartao, guardando, dizer, mudar, mudarJuntos, guardar, publicar, comecar, andar, temPasso: historico.tem, pecas: estado.mesa.pecas,
     descartar: () => { visita.current += 1; nascido.current = null; esquecer(); if (!linha) setAba(null); recomecar(gravado); if (linha) void aberto.refetch(); },

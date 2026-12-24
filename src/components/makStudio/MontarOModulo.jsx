@@ -42,6 +42,7 @@ export default function MontarOModulo({ mesa, irPara }) {
   const ajustes = [
     { id: "nome", nome: t("studio.ajusteNome", "Nome e ícone"), nota: String(def.nome) },
     { id: "campos", nome: t("studio.ajusteCampos", "Ordem, partes e listas"), nota: t("studio.ajusteCamposNota", "Mudar de lugar, retirar, ligar a outro módulo e quem vê") },
+    { id: "previa", nome: t("studio.ajustePrevia", "Ver como fica ao preencher"), nota: t("studio.ajustePreviaNota", "Digite à vontade: nada é gravado") },
     { id: "lista", nome: t("studio.ajusteLista", "O que aparece na lista"), nota: t("studio.ajusteListaNota", "Colunas, filtros, somas, quadro e calendário") },
     { id: "regras", nome: t("studio.ajusteRegras", "Avisos e aprovação"), nota: t("studio.ajusteRegrasNota", "Avisar, impedir, pedir aprovação e lançar em outro módulo") },
     { id: "aplicativo", nome: t("studio.ajusteAplicativo", "No celular"), nota: t("studio.ajusteAplicativoNota", "Uso sem internet, tela de início e atalhos") },
