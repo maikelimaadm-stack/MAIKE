@@ -4,7 +4,7 @@
  */
 import { t } from '@/lib/i18n';
 import { novoIdDe } from '../../../compartilhado/makStudio/constantes.js';
-import { basesDaLigacao, camposVivos } from '../../../compartilhado/makStudio/definicao.js';
+import { camposVivos, serveNaLigacao } from '../../../compartilhado/makStudio/definicao.js';
 import { CATALOGO_DO_MAIKE } from '../../../compartilhado/makStudio/hospedeiro/maike.js';
 import { medidaServe, unidadeGuardada } from '../../../compartilhado/makStudio/motor.js';
 import { tipoDe } from '../../../compartilhado/makStudio/tipos.js';
@@ -47,7 +47,7 @@ const listaDe = (/** @type {string} */ v) => (v.includes('.') ? v.split('.')[0] 
 export const informacoesDoEfeito = (def, tipo) => Object.entries(CATALOGO_DO_MAIKE.integracoes[tipo]?.parametros ?? {}).map(([id, p]) => {
   const vivos = camposVivos(def);
   /** @param {any[]} campos @returns {any[]} */
-  const servem = (campos) => campos.filter((c) => basesDaLigacao(p).includes(String(tipoDe(c.tipo)?.base)) && c.multiplo !== true && (!p.alvo || c.alvo === p.alvo) && medidaServe(p.medida, campos, c));
+  const servem = (campos) => campos.filter((c) => serveNaLigacao(p, c) && c.multiplo !== true && medidaServe(p.medida, campos, c));
   const obrigatorio = p.obrigatorio === true || p.para_lancar === true;
   /** @param {any[]} campos @param {any} [lista] @returns {Opcao[]} */
   const opcoes = (campos, lista) => servem(campos).map((c) => ({

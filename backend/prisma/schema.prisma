@@ -291,6 +291,7 @@ model Usuario {
   operacoesFinanceirasEventos     OperacaoFinanceiraEvento[]    @relation("OperacaoFinanceiraEventoUsuario")
   // D-PROD-157 — responsável pelo bem patrimonial (FK composta por tenant).
   bensPatrimoniaisResponsavel     BemPatrimonial[]              @relation("BemPatrimonialResponsavel")
+  manutencoesResponsavel          ManutencaoBem[]               @relation("ManutencaoBemResponsavel")
   // D-PROD-159/161 — autores do abastecimento (FK composta por tenant).
   abastecimentosCriados           AbastecimentoBem[]            @relation("AbastecimentoBemCriadoPor")
   abastecimentosCancelados        AbastecimentoBem[]            @relation("AbastecimentoBemCanceladoPor")
@@ -1309,6 +1310,8 @@ model ManutencaoBem {
   servico_id         String?   @db.VarChar(64)
   plano_id           String?   @db.VarChar(64)
   observacao         String?   @db.VarChar(2000)
+  /// D-PROD-870: quem cuida desta manutenção; um usuário da mesma conta.
+  responsavel_usuario_id String? @db.VarChar(64)
   operation_id       String    @db.VarChar(128)
   usuario_id         String    @db.VarChar(64)
   usuario_nome       String    @db.VarChar(255)
@@ -1321,6 +1324,7 @@ model ManutencaoBem {
   cliente        Cliente               @relation(fields: [cliente_id], references: [id], onDelete: Restrict)
   empresa        Empresa               @relation(fields: [cliente_id, empresa_id], references: [cliente_id, id], onDelete: Restrict)
   bem            BemPatrimonial        @relation("ManutencaoBem", fields: [cliente_id, empresa_id, bem_id], references: [cliente_id, empresa_id, id], onDelete: Restrict)
+  responsavel    Usuario?              @relation("ManutencaoBemResponsavel", fields: [cliente_id, responsavel_usuario_id], references: [cliente_id, id], onDelete: Restrict)
   oficina        Fornecedor?           @relation("ManutencaoBemOficina", fields: [cliente_id, oficina_id], references: [cliente_id, id], onDelete: Restrict)
   maquinaServico MaquinaServico?       @relation(fields: [cliente_id, maquina_servico_id], references: [cliente_id, id], onDelete: Restrict)
   servico        ApontamentoAtividade? @relation(fields: [cliente_id, servico_id], references: [cliente_id, id], onDelete: Restrict)
@@ -1335,6 +1339,7 @@ model ManutencaoBem {
   @@index([cliente_id, maquina_servico_id])
   @@index([cliente_id, servico_id])
   @@index([cliente_id, plano_id])
+  @@index([cliente_id, responsavel_usuario_id])
 }
 
 /// D-PROD-644 — peça ou produto que saiu do estoque numa manutenção (mesmo motor de saída do diário). A correção

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getApiErrorMessage } from "@/apis/_core/ApiError";
 import { confirmarExclusao } from "@/lib/maikeConfirmar";
 import { notifyError, notifyInfo } from "@/lib/maikeNotify";
+import { listarOpcoesBem } from "@/services/bemPatrimonialService";
 import { listarParceirosPagina } from "@/services/parceiroService";
 import { todasAsPaginas } from "@/lib/todasAsPaginas";
 import { corpoDaCorrecaoDaManutencao } from "@/services/manutencaoBemService";
@@ -46,6 +47,22 @@ function useOficinas(fazenda) {
 }
 
 /**
+ * D-PROD-870 — quem pode ficar responsável (usuários ativos da conta, a mesma lista do cadastro do bem). Sem permissão ou
+ * sem rede, `null`, como a oficina. @param {string} fazenda @returns {Array<{ id: string, rotulo: string, detalhe: null }> | null}
+ */
+function useResponsaveis(fazenda) {
+  const q = useQuery({
+    queryKey: [...RAIZ_DO_BEM, "responsaveis", fazenda],
+    queryFn: () => listarOpcoesBem("responsaveis", fazenda, { limit: 100 }),
+    enabled: Boolean(fazenda),
+    retry: false,
+    staleTime: 5 * 60 * 1000,
+  });
+  if (q.isError || !q.data) return null;
+  return /** @type {any[]} */ (q.data.itens ?? []).map((u) => ({ id: String(u.id), rotulo: String(u.nome || "").toUpperCase(), detalhe: null }));
+}
+
+/**
  * D-PROD-644 — a MANUTENÇÃO DO BEM inteira, numa pilha de telas: a lista (planos e manutenções) → lançar, o detalhe →
  * corrigir / concluir / excluir, e o plano (novo, alterar, excluir). Abre do serviço (a máquina do serviço: a
  * manutenção leva `maquina_servico_id`) e do cadastro do bem no Patrimônio. Tela cheia no celular e no app, diálogo no
@@ -60,6 +77,7 @@ export default function ManutencaoDoBem({ bem, fazenda, hoje, produtos, deposito
   const [erro, setErro] = useState(/** @type {string|null} */ (null));
   const dados = useManutencaoDoBem(fazenda, bem.id, bem.nome ?? null, hoje);
   const oficinas = useOficinas(fazenda);
+  const responsaveis = useResponsaveis(fazenda);
   const tentativa = useTentativaDeCriacao(tela);
   const subDaTela = sub || String(bem?.nome || "").toUpperCase();
 
@@ -78,6 +96,7 @@ export default function ManutencaoDoBem({ bem, fazenda, hoje, produtos, deposito
         produtos={produtos}
         depositos={depositos}
         oficinas={oficinas}
+        responsaveis={responsaveis}
         hoje={hoje}
         sub={subDaTela}
         enviando={dados.lancar.isPending}
@@ -85,7 +104,7 @@ export default function ManutencaoDoBem({ bem, fazenda, hoje, produtos, deposito
         onVoltar={() => ir({ nome: "lista" })}
         onGravar={(d) =>
           dados.lancar.mutate(
-            { ...d, maquina_servico_id: maquinaServicoId, tela: nomesDaManutencao(d, { planos: dados.planos, oficinas, produtos, depositos }) },
+            { ...d, maquina_servico_id: maquinaServicoId, tela: nomesDaManutencao(d, { planos: dados.planos, oficinas, responsaveis, produtos, depositos }) },
             { onSuccess: () => ir({ nome: "lista" }), onError: (e) => setErro(mensagemDoErro(e, t("machinery.naoFoiPossivelLancarAManutencao", "Não foi possível lançar a manutenção."))) },
           )
         }
@@ -133,6 +152,7 @@ export default function ManutencaoDoBem({ bem, fazenda, hoje, produtos, deposito
         produtos={produtos}
         depositos={depositos}
         oficinas={oficinas}
+        responsaveis={responsaveis}
         hoje={hoje}
         sub={subDaTela}
         enviando={dados.corrigir.isPending}

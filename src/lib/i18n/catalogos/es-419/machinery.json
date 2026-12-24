@@ -640,6 +640,7 @@
   "oQueFoi": "Qué fue",
   "oQueFoiFeito": "Qué se hizo",
   "oRegistroECorrigidoNoLugarSem": "El registro se corrige en el lugar, sin reversión en el diario. Lo que salió del stock se ajusta solo.",
+  "oResponsavelEscolhidoEstaInativo": "El responsable elegido está inactivo.",
   "oTanqueEscolhidoNaoAceitaEsteProduto": "El tanque elegido no acepta este Producto. Marque el Producto en los Productos aceptados del tanque en Bienes patrimoniales. No se guardó nada.",
   "oTanqueEstaInativoNadaFoiGravado": "El tanque está inactivo. No se guardó nada.",
   "oTanqueNaoPertenceMaisAEste": "El tanque ya no pertenece a este bien. No se guardó nada.",

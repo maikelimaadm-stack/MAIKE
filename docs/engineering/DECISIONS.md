@@ -18457,3 +18457,15 @@ O indicador que não segue o período do painel passa a dizer de quando é ("Sit
 - **Nenhum destino é ligado aqui.** O Financeiro continua desligado.
 - **Alternativa recusada:** gravar a marca depois do lançamento, em outra transação. Uma queda no meio deixaria o lançamento sem dono.
 - **R14/R15/R16:** a mesma tela no site, no Android e no iPhone, com os componentes que já existem.
+
+## D-PROD-870 — Manutenção: usuário responsável, também vindo do MAK Studio
+
+**Data:** 2026-12-24 · **Tipo:** funcionalidade (servidor, web, Android e iPhone), com migração que só acrescenta · **Base:** D-PROD-741, 813 e 869
+
+- **Contexto:** a manutenção de uma máquina não dizia quem cuida dela. Vinda do Studio, o responsável virava só um texto na observação.
+- **O campo Responsável:** é opcional, na tela de lançar e de corrigir, com os usuários ativos da mesma conta. Quem já estava gravado e foi inativado continua aparecendo; não entra em manutenção nova. Quem não pode ver a lista não vê o campo.
+- **Vindo do Studio:** campo que aponta para um usuário vai no Responsável. Nome escrito, opção de lista ou usuário que já saiu vai na observação, como antes.
+- **Usuário de outra conta não entra**, nem pela rota nem direto no banco: a chave estrangeira leva o cliente junto.
+- **Banco:** `20270204140000_manutencao_responsavel` (sha256 `eecc2a20…`), em `ManutencaoBem`: uma coluna que pode ficar vazia, a chave estrangeira para o usuário e o índice dela. É CONTRACT só porque a regra do repositório não deixa ligar tabela antiga a outra sem decisão própria; nenhuma linha muda. Ensaio e volta em `maike/modulo-unico/banco-studio-4/`.
+- **Alternativa recusada:** guardar só o nome escrito. Não dá para filtrar nem avisar a pessoa certa.
+- **R14/R15/R16:** a mesma tela no site, no Android e no iPhone, com os componentes que já existem.

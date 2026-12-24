@@ -213,6 +213,7 @@ export const formDaManutencao = (registro, hoje) =>
         data_conclusao: String(registro.data_conclusao || ""),
         leitura: textoNoCampo(registro.leitura),
         oficina_id: String(registro.oficina_id || ""),
+        responsavel_usuario_id: String(registro.responsavel_usuario_id || ""),
         valor_mao_de_obra: textoNoCampo(registro.valor_mao_de_obra),
         valor_terceiro: textoNoCampo(registro.valor_terceiro),
         horas_parada: textoNoCampo(registro.horas_parada),
@@ -233,6 +234,7 @@ export const formDaManutencao = (registro, hoje) =>
         data_conclusao: hoje || "",
         leitura: "",
         oficina_id: "",
+        responsavel_usuario_id: "",
         valor_mao_de_obra: "",
         valor_terceiro: "",
         horas_parada: "",
@@ -280,14 +282,15 @@ export const dadosDaManutencao = (form) => ({
 /**
  * D-PROD-692 — os nomes que a manutenção leva só no aparelho, para o detalhe dela enquanto espera envio (o corpo só tem
  * ids). As peças vão na mesma ordem dos itens.
- * @param {any} dados o `dadosDaManutencao` @param {{ planos: any[], oficinas: Array<{ id: string, rotulo: string }>|null, produtos: any[], depositos: any[] }} listas
+ * @param {any} dados o `dadosDaManutencao` @param {{ planos: any[], oficinas: Array<{ id: string, rotulo: string }>|null, responsaveis?: Array<{ id: string, rotulo: string }>|null, produtos: any[], depositos: any[] }} listas
  */
-export const nomesDaManutencao = (dados, { planos, oficinas, produtos, depositos }) => {
+export const nomesDaManutencao = (dados, { planos, oficinas, responsaveis = null, produtos, depositos }) => {
   /** @param {any[]|null} lista @param {unknown} id */
   const achar = (lista, id) => (id ? (lista || []).find((x) => String(x?.id) === String(id)) : null);
   return {
     plano_nome: achar(planos, dados.plano_id)?.nome ?? null,
     oficina_nome: achar(oficinas, dados.oficina_id)?.rotulo ?? null,
+    responsavel_nome: achar(responsaveis, dados.responsavel_usuario_id)?.rotulo ?? null,
     itens: (dados.itens || []).map((/** @type {any} */ i) => ({
       produto_nome: achar(produtos, i.produto_id)?.nome ?? null,
       local_estoque_nome: achar(depositos, i.local_estoque_id)?.nome ?? null,
@@ -327,4 +330,5 @@ export const MENSAGEM_DA_RECUSA = Object.freeze({
   get conclusao_pelo_concluir() { return t("machinery.paraTerminarAManutencaoAbertaUseConcluir", "Para terminar a manutenção aberta, use \"Concluir\"."); },
   get plano_so_preventiva() { return t("machinery.soAManutencaoPreventivaCumpreUmPlano", "Só a manutenção preventiva cumpre um plano."); },
   get oficina_inativa() { return t("machinery.aOficinaEscolhidaEstaInativa", "A oficina escolhida está inativa."); },
+  get responsavel_inativo() { return t("machinery.oResponsavelEscolhidoEstaInativo", "O responsável escolhido está inativo."); },
 });

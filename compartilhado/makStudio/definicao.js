@@ -499,7 +499,7 @@ export const conferirModulo = (documento, contexto = {}) => {
           if (lista !== null && (lista?.tipo !== 'subtabela' || lista.aposentado === true)) { falta('ligacao_invalida', onde, `"${p.nome}" sai de uma lista de itens que não existe`); continue; }
           const campos = lista ? camposVivos(lista) : vivos;
           const c = campoDe(lista ?? def, l.campo);
-          if (!c || c.aposentado === true || !basesDaLigacao(p).includes(String(tipoDe(c.tipo)?.base)) || (p.alvo && c.alvo !== p.alvo)) falta('ligacao_invalida', onde, `"${p.nome}" precisa de um campo do tipo certo`);
+          if (!c || c.aposentado === true || !serveNaLigacao(p, c)) falta('ligacao_invalida', onde, `"${p.nome}" precisa de um campo do tipo certo`);
           else if (c.multiplo === true) falta('ligacao_multipla', onde, `"${p.nome}" precisa de um campo com uma escolha só, e "${c.rotulo}" aceita várias`);
           else if (!medidaServe(p.medida, campos, c)) falta('ligacao_sem_medida', onde, p.medida === 'dinheiro' ? `"${p.nome}" precisa de um campo em dinheiro, e "${c.rotulo}" não está` : `"${p.nome}" precisa de uma medida só, como kg, litro ou unidade, e "${c.rotulo}" não tem`);
         }
@@ -514,7 +514,9 @@ export const conferirModulo = (documento, contexto = {}) => {
 };
 
 /** Que bases de campo servem a uma informação de outro módulo. @param {import('./catalogo.js').ParametroDaIntegracao} p @returns {string[]} */
-export const basesDaLigacao = (p) => (['texto', 'nome'].includes(p.base) ? ['texto', 'texto_longo', 'opcao'] : p.base === 'escolha' ? [] : [p.base]);
+export const basesDaLigacao = (p) => (['texto', 'nome'].includes(p.base) ? ['texto', 'texto_longo', 'opcao'] : p.base === 'escolha' ? [] : p.ou_texto ? [p.base, 'texto', 'opcao'] : [p.base]);
+/** O campo serve à informação: a base, e o cadastro certo quando é vínculo. @param {import('./catalogo.js').ParametroDaIntegracao} p @param {any} c */
+export const serveNaLigacao = (p, c) => { const base = String(tipoDe(c.tipo)?.base); return basesDaLigacao(p).includes(base) && (base !== 'vinculo' || !p.alvo || c.alvo === p.alvo); };
 /** As informações de uma ligação que saem de itens. @param {any} liga @returns {Array<[string, any]>} */
 export const ligadasAItens = (liga) => Object.entries(ehObjeto(liga) ? liga : {}).filter(([, l]) => l?.itens !== undefined);
 /**

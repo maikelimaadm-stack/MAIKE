@@ -84,6 +84,12 @@ describe('pela conversa do Studio', () => {
 });
 
 describe('o que a janela oferece e grava', () => {
+  it('D-PROD-870: o responsável da manutenção sai de um usuário ou de um texto, e de mais nenhum cadastro', () => {
+    const def = { ...M(), integracoes: [], campos: [{ id: 'c_u', tipo: 'vinculo', alvo: 'usuario', rotulo: 'Quem' }, { id: 'c_t', tipo: 'texto_curto', rotulo: 'Equipe' }, { id: 'c_p', tipo: 'vinculo', alvo: 'produto', rotulo: 'Produto' }] };
+    const quem = informacoesDoEfeito(def, 'manutencao.tarefa').find((i) => i.id === 'responsavel');
+    expect([quem.campos.map((c) => c.value), quem.texto]).toEqual([['c_u', 'c_t'], false]);
+  });
+
   it('sem produto no registro, liga sozinha os campos da lista de itens, com a unidade do item', () => {
     const def = { ...M(), integracoes: [] };
     const infos = informacoesDoEfeito(def, 'estoque.saida');

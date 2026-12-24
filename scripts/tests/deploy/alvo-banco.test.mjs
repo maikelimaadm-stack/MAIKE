@@ -150,6 +150,8 @@ test('AB-05 runner: conferência reprovada → NÃO migra; aprovada → migra; r
       { migration_name: '20270204120000_studio_documentos', checksum: 'x', finished_at: new Date(), rolled_back_at: null },
       // D-PROD-869: a trigésima quinta CONTRACT (o efeito de verdade marcado no MAK Studio), B47 em migrations.test.mjs.
       { migration_name: '20270204130000_studio_efeito_real', checksum: 'x', finished_at: new Date(), rolled_back_at: null },
+      // D-PROD-870: a trigésima sexta CONTRACT (o usuário responsável pela manutenção), B48 em migrations.test.mjs.
+      { migration_name: '20270204140000_manutencao_responsavel', checksum: 'x', finished_at: new Date(), rolled_back_at: null },
     ],
     log: () => {},
     erro: () => {},

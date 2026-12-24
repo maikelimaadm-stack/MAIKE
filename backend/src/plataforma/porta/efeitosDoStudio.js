@@ -94,13 +94,18 @@ const DESTINOS = Object.freeze({
   'financeiro.receita': noFinanceiro('RECEBER'),
   'financeiro.despesa': noFinanceiro('PAGAR'),
   'manutencao.tarefa': {
-    /** Uma manutenção aberta da máquina. @param {ParaTraduzir} p */
-    corpo: async ({ pedido, hoje, nota }) => {
+    /** Uma manutenção aberta da máquina. O responsável vai na coluna quando é usuário ativo da conta; escrito, ou de quem já saiu, vai na observação. @param {ParaTraduzir} p */
+    corpo: async ({ tx, clienteId, pedido, hoje, nota }) => {
       const descricao = String(pedido.descricao).trim();
       if ([...descricao].length > 2000) throw recusa('efeito_texto_longo', 'o que fazer na manutenção passa de 2.000 letras; resuma e tente de novo');
+      const { responsavel: quem } = pedido;
+      const usuario = quem?.id ? await tx.usuario.findFirst({ where: { cliente_id: clienteId, id: String(quem.id), ativo: true }, select: { id: true } }) : null;
+      const nome = usuario ? '' : String(quem?.rotulo ?? quem ?? '').trim();
       return {
         bem_id: pedido.maquina.id, tipo: pedido.tipo === 'Preventiva' ? 'PREVENTIVA' : 'CORRETIVA', descricao, data: pedido.data ?? hoje,
-        observacao: [pedido.responsavel ? `Responsável: ${pedido.responsavel.rotulo}` : '', nota].filter(Boolean).join(' · '),
+        ...(usuario ? { responsavel_usuario_id: usuario.id } : {}),
+        // A observação tem até 2.000 letras: um nome comprido não derruba o lançamento.
+        observacao: [nome ? `Responsável: ${[...nome].slice(0, 200).join('')}` : '', nota].filter(Boolean).join(' · '),
       };
     },
     /** @param {any} tx @param {string} clienteId @param {string} id @returns {Promise<NoDestino|null>} */

@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   alterarPlano: vi.fn(async () => ({ id: "p1" })),
   excluirPlano: vi.fn(async () => ({ id: "p1" })),
   confirmar: vi.fn(async () => true),
+  opcoes: vi.fn(async (/** @type {string} */ recurso) => { if (recurso !== "responsaveis") throw new Error(recurso); return { itens: [{ id: "u1", nome: "Carlos" }, { id: "u2", nome: "Bia" }] }; }),
 }));
 
 vi.mock("@/lib/maikeNotify", async (orig) => ({ ...(await orig()), notifySuccess: vi.fn(), notifyInfo: vi.fn(), notifyError: vi.fn() }));
@@ -28,6 +29,7 @@ vi.mock("@/services/parceiroService", async (orig) => ({
   ...(await orig()),
   listarParceirosPagina: vi.fn(async () => ({ items: [{ id: "o1", nome: "Oficina Central" }] })),
 }));
+vi.mock("@/services/bemPatrimonialService", async (orig) => ({ ...(await orig()), listarOpcoesBem: mocks.opcoes }));
 vi.mock("@/apis/tarefas/manutencaoBemNativePort", async (orig) => ({
   ...(await orig()),
   listarManutencoesDoBem: vi.fn(async () => mocks.manutencoes),
@@ -297,5 +299,38 @@ describe("plano de preventiva", () => {
     expect(/** @type {HTMLInputElement} */ (screen.getByTestId("plano-intervalo-medidor")).value).toBe("250");
     fireEvent.click(screen.getByTestId("plano-excluir"));
     await waitFor(() => expect(mocks.excluirPlano).toHaveBeenCalledWith("pl1"));
+  });
+});
+
+describe("D-PROD-870 — o responsável pela manutenção", () => {
+  it("é escolhido entre os usuários e vai só o que mudou; aparece no detalhe", async () => {
+    mocks.manutencoes = [{ ...MANUT_ABERTA, responsavel_usuario_id: "u1", responsavel_nome: "Carlos" }];
+    abrir();
+    fireEvent.click(await screen.findByTestId("manutencao-linha"));
+    expect((await screen.findByTestId("manutencao-detalhe-dados")).textContent).toMatch(/Responsável.*CARLOS/);
+    fireEvent.click(screen.getByRole("button", { name: "Corrigir" }));
+    expect((await screen.findByTestId("manutencao-responsavel")).textContent).toMatch(/CARLOS/);
+    await escolher("manutencao-responsavel", "BIA");
+    fireEvent.click(screen.getByRole("button", { name: "Gravar" }));
+    await waitFor(() => expect(mocks.corrigir).toHaveBeenCalled());
+    expect(/** @type {any[]} */ (mocks.corrigir.mock.calls[0])[1]).toEqual({ responsavel_usuario_id: "u2" });
+  });
+
+  it("quem saiu da empresa continua à vista no que já estava gravado", async () => {
+    mocks.manutencoes = [{ ...MANUT_ABERTA, responsavel_usuario_id: "u9", responsavel_nome: "Zeca" }];
+    abrir();
+    fireEvent.click(await screen.findByTestId("manutencao-linha"));
+    fireEvent.click(await screen.findByRole("button", { name: "Corrigir" }));
+    expect((await screen.findByTestId("manutencao-responsavel")).textContent).toMatch(/ZECA/);
+  });
+
+  it("sem a lista de usuários (sem permissão ou sem rede), o campo não aparece e o lançamento segue", async () => {
+    mocks.opcoes.mockRejectedValueOnce(new Error("403"));
+    abrir();
+    await screen.findByTestId("manutencao-linha");
+    fireEvent.click(screen.getByRole("button", { name: "Lançar manutenção" }));
+    await screen.findByTestId("manutencao-tipo");
+    expect(screen.queryByTestId("manutencao-responsavel")).toBeNull();
+    expect(corpoDaManutencao({ empresa_id: "e1", bem_id: "b1", tipo: "CORRETIVA", descricao: "x", data: HOJE }).responsavel_usuario_id).toBeNull();
   });
 });

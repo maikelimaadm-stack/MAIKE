@@ -87,6 +87,7 @@ const CAMPOS_EDITAVEIS = Object.freeze({
   data_conclusao: DATA_OU_NULO,
   leitura: DECIMAL_OU_NULO,
   oficina_id: ID_OU_NULO,
+  responsavel_usuario_id: ID_OU_NULO,
   valor_mao_de_obra: DECIMAL_OU_NULO,
   valor_terceiro: DECIMAL_OU_NULO,
   horas_parada: DECIMAL_OU_NULO,

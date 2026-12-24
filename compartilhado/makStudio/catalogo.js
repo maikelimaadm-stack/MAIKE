@@ -6,7 +6,8 @@
  *
  * @typedef {{ nome: string, tela: string, porEmpresa: boolean, dados: Record<string, { nome: string, base: string }>, listas: Record<string, { nome: string, alvo: string }>, estado: 'funcional'|'preparado', extensivel?: boolean, nomes?: readonly string[] }} AlvoNativo
  * `extensivel`: aceita campos a mais (D-PROD-748); `nomes`: como o sistema já chama os campos dele, que um campo novo não repete
- * @typedef {{ nome: string, base: string, obrigatorio?: boolean, para_lancar?: boolean, positivo?: boolean, alvo?: string, medida?: 'dinheiro'|'estoque', no_item?: boolean, por_item?: boolean, opcoes?: readonly string[] }} ParametroDaIntegracao
+ * @typedef {{ nome: string, base: string, obrigatorio?: boolean, para_lancar?: boolean, positivo?: boolean, alvo?: string, medida?: 'dinheiro'|'estoque', no_item?: boolean, por_item?: boolean, opcoes?: readonly string[], ou_texto?: boolean }} ParametroDaIntegracao
+ * `ou_texto`: o vínculo também aceita o nome escrito, que o destino guarda como observação (D-PROD-870)
  * @typedef {{ nome: string, destino: string, operacao: string|null, modo: 'simulado'|'proposta', maximo_de_itens?: number, parametros: Record<string, ParametroDaIntegracao> }} IntegracaoDeclarada
  * @typedef {{ id: string, alvos: Readonly<Record<string, AlvoNativo>>, integracoes: Readonly<Record<string, IntegracaoDeclarada>>, telas: Readonly<Record<string, { nome: string, tela: string|null }>>, icones: readonly string[] }} CatalogoDoHospedeiro
  */
