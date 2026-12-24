@@ -55,6 +55,17 @@ const noMais = async (nome) => {
 const vista = (nome) => clicar(within(screen.getByTestId('propostas-vistas')).getByRole('radio', { name: nome }));
 
 describe('os lançamentos prontos', () => {
+  it('com mais de uma página esperando, diz que há mais e carrega o resto; o que é de antes da mudança avisa (D-PROD-851)', async () => {
+    ligar({ propostas: Array.from({ length: 53 }, (_, i) => feita(`p${i}`, { situacao: 'PENDENTE', decidida_em: null, de_antes: i === 0, linhas: [] })) });
+    await abrir('automacoes');
+    expect(await screen.findByTestId('automacao-esperando')).toHaveTextContent('Mais de 50 lançamentos prontos esperam a sua confirmação.');
+    await noMais('Lançamentos prontos');
+    expect(await screen.findAllByTestId('automacao-proposta')).toHaveLength(50);
+    expect(screen.getAllByTestId('automacao-de-antes')).toHaveLength(1);
+    await clicar(screen.getByRole('button', { name: 'Carregar mais' }));
+    await waitFor(() => expect(screen.getAllByTestId('automacao-proposta')).toHaveLength(53));
+    expect(screen.queryByRole('button', { name: 'Carregar mais' })).toBeNull();
+  });
   it('sem nenhum esperando, o histórico continua no menu: quem lançou, o registro, e o que terminou sem lançar', async () => {
     ligar({ decididas: [
       feita('a', { registro: { tipo: 'studio.mod-1', id: 'reg-7', numero: 7 } }), feita('b', { decidida_por_nome: null }), feita('f', { situacao: 'ENCERRADA', desfeita: true }),

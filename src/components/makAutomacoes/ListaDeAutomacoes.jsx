@@ -29,7 +29,7 @@ export default function ListaDeAutomacoes({ barra, empresaId, abrir, comecar, du
   const [propostas, setPropostas] = useState(false);
   const [avisos, setAvisos] = useState(false);
   const [arquivadas, setArquivadas] = useState(false);
-  const prontas = usePropostas(empresaId).data?.length ?? 0;
+  const prontas = usePropostas(empresaId);
   const novos = useAvisosNovos(empresaId).data;
   const hora = useHoraDaFazenda(empresaId);
   const valor = useMemo(() => valorDaAutomacao(hora), [hora]);
@@ -91,7 +91,7 @@ export default function ListaDeAutomacoes({ barra, empresaId, abrir, comecar, du
           <>
             {barra}
             {novos?.novos ? <AvisosEsperando quantos={novos.novos} criticos={novos.criticos} aoVer={() => setAvisos(true)} /> : null}
-            {prontas ? <LancamentosEsperando quantos={prontas} aoVer={() => setPropostas(true)} /> : null}
+            {prontas.data?.length ? <LancamentosEsperando quantos={prontas.data.length} mais={prontas.hasNextPage} aoVer={() => setPropostas(true)} /> : null}
           </>
         )}
         listSlot={(

@@ -17,7 +17,7 @@ import { montarIndicadores } from '../indicadores/contratoIndicador.js';
 import { indicadoresDosRelatorios } from '../indicadores/indicadorDaPessoa.js';
 import { ErroPlataforma, resolverPeriodo } from '../../../../compartilhado/plataforma/index.js';
 import { diaDaEmpresa, horaDaEmpresa, lerAcesso, lerPessoa, nomesDasPessoas, nomesDosQueNaoVeem, pessoasAtivas } from './acesso.js';
-import { agendador, rodaNoDia } from './agendador.js';
+import { agendador, rodaNoDia, resumoDaChave } from './agendador.js';
 import { regrasDaFazenda } from './regrasDaFazenda.js';
 import { criarAvisosNoBanco } from './avisos.js';
 import { existePara } from './existePara.js';
@@ -158,6 +158,8 @@ export const portaMaike = Object.freeze({
   regional: async (f, moeda) => { const r = await regionalDaFazenda(f); return { ...r, formatar: criarFormatador({ ...r, moeda }) }; },
   /** Os relatórios publicados e os que a pessoa guardou. */
   relatorios: relatoriosNoBanco,
+  /** Resumo curto de um texto. */
+  resumo: resumoDaChave,
   /** Junta e comprime as partes de um arquivo. */
   fazerZip,
   periodo: resolverPeriodo,

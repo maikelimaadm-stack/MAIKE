@@ -83,6 +83,7 @@
   "linha": "Row",
   "linhaDosTitulos": "Title row",
   "linhas": "Rows",
+  "maisRecentes": "These are the {{quantas}} most recent. The older ones are still kept.",
   "mesPrimeiro": "Month first: 12/31/2026",
   "modeloGuardado": "Template saved",
   "modeloNota": "The next spreadsheet with the same titles comes with the columns already matched. The same name replaces the old template.",

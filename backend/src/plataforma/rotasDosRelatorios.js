@@ -35,6 +35,8 @@ const QUAL = {
     comparar: { type: ['string', 'null'], enum: [...TIPOS_COMPARACAO, null] },
     recorte: { type: 'object', maxProperties: 5, additionalProperties: ID },
   }, []),
+  // De uma linha do relatório agrupado, os registros que a formam: o valor de cada grupo dela.
+  dentro: { type: 'object', maxProperties: 5, additionalProperties: { type: ['string', 'number', 'boolean', 'null'], maxLength: 500 } },
 };
 /** O que o painel precisa saber antes de pedir as linhas: por que campo ele separa, e se é uma linha do tempo, que tem o período dela. @param {any} doc @param {any} existe */
 const noPainel = (doc, existe) => {
@@ -107,11 +109,12 @@ export const registrarRotasDosRelatorios = async (app, porta) => {
   app.post('/plataforma/relatorios/gerar', {
     ...comSessao, bodyLimit: CORPO, schema: { body: objeto({ ...QUAL, pagina: { type: 'integer', minimum: 1, maximum: 100_000 }, por_pagina: { type: 'integer', minimum: 1, maximum: LINHAS_MAXIMAS } }, ['empresa_id']) },
   }, async (request) => {
-    const { empresa_id: empresa, ajustes, pagina = 1, por_pagina = LINHAS_POR_PAGINA, ...qual } = /** @type {any} */ (request.body);
+    const { empresa_id: empresa, ajustes, dentro, pagina = 1, por_pagina = LINHAS_POR_PAGINA, ...qual } = /** @type {any} */ (request.body);
     const { pessoa, empresaId } = await entrar(request, empresa);
     const { id, versao, documento } = await achar(pessoa, empresaId, qual);
-    const { linhas, ...r } = await comRecusa(() => gerarRelatorio({ porta, pessoa, empresaId, documento, ajustes }));
-    return { id, versao, ...r, linhas: linhas.slice((pagina - 1) * por_pagina, pagina * por_pagina), pagina, por_pagina, linhas_no_total: linhas.length, paginas: Math.max(1, Math.ceil(linhas.length / por_pagina)) };
+    const { linhas, ...r } = await comRecusa(() => gerarRelatorio({ porta, pessoa, empresaId, documento, ajustes, dentro }));
+    // `marca`: cada página refaz as contas; com ela, quem lê sabe se algo mudou de uma para a outra (D-PROD-851).
+    return { id, versao, ...r, marca: porta.resumo(JSON.stringify([linhas, r.total])), linhas: linhas.slice((pagina - 1) * por_pagina, pagina * por_pagina), pagina, por_pagina, linhas_no_total: linhas.length, paginas: Math.max(1, Math.ceil(linhas.length / por_pagina)) };
   });
 
   app.post('/plataforma/relatorios/simular', { ...comSessao, bodyLimit: CORPO, schema: { body: objeto({ empresa_id: ID, documento: DOCUMENTO }) } }, async (request) => {
@@ -123,10 +126,10 @@ export const registrarRotasDosRelatorios = async (app, porta) => {
   app.post('/plataforma/relatorios/exportar', {
     ...comSessao, bodyLimit: CORPO, schema: { body: objeto({ ...QUAL, formato: { type: 'string', enum: [...FORMATOS] } }, ['empresa_id', 'formato']) },
   }, async (request, reply) => {
-    const { empresa_id: empresa, ajustes, formato, ...qual } = /** @type {any} */ (request.body);
+    const { empresa_id: empresa, ajustes, dentro, formato, ...qual } = /** @type {any} */ (request.body);
     const { pessoa, empresaId } = await entrar(request, empresa);
     const { id, documento } = await achar(pessoa, empresaId, qual);
-    const r = await comRecusa(() => gerarRelatorio({ porta, pessoa, empresaId, documento, ajustes, para_exportar: true }));
+    const r = await comRecusa(() => gerarRelatorio({ porta, pessoa, empresaId, documento, ajustes, dentro, para_exportar: true }));
     const { arquivo, tipo, conteudo } = exportarRelatorio({ porta, r, existe: porta.existePara(pessoa), formato });
     await porta.relatorios.anotarExportacao(request.contexto, { id, nome: r.nome, formato, fonte: documento.fonte, linhas: r.linhas.length });
     return reply.header('content-type', tipo).header('content-disposition', `attachment; filename="${arquivo}"`).header('cache-control', 'no-store').send(conteudo);

@@ -83,7 +83,8 @@ const rodarUma = (porta, regra, agora) => porta.agendador.comTrava(regra, agora,
   const origemDe = (/** @type {any} */ acao, /** @type {any} */ s) => g.resumo(`${acao.id}|${s.chave}`);
   if (!doFato) {
     await g.resolver(achadas.map((s) => s.marca));
-    if (propoe) await g.encerrar(doc.entao.filter((/** @type {any} */ a) => a.tipo === 'propor').flatMap((/** @type {any} */ a) => achadas.map((s) => origemDe(a, s))));
+    // Também quando ela já não propõe nada: o que a versão anterior deixou pronto não fica para trás.
+    await g.encerrar(doc.entao.filter((/** @type {any} */ a) => a.tipo === 'propor').flatMap((/** @type {any} */ a) => achadas.map((s) => origemDe(a, s))));
   }
 
   // O que cada ação tem a fazer, antes de gravar qualquer coisa: o teto do dia decide o que sai agora.

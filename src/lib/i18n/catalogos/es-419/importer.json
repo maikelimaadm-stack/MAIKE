@@ -83,6 +83,7 @@
   "linha": "Fila",
   "linhaDosTitulos": "Fila de los títulos",
   "linhas": "Filas",
+  "maisRecentes": "Aquí están las {{quantas}} más recientes. Las más antiguas siguen guardadas.",
   "mesPrimeiro": "Mes primero: 12/31/2026",
   "modeloGuardado": "Modelo guardado",
   "modeloNota": "La próxima planilla con los mismos títulos ya viene con las columnas ligadas. El mismo nombre reemplaza el modelo anterior.",

@@ -149,6 +149,29 @@ describe('a permissão de quem abre', () => {
     assert.ok(meses.every((m) => csv.body.includes(m.split('-').reverse().join('/'))));
     assert.equal((await gerar({ ...documento, cruzar: 'parceiro_x' })).status, 400);
   });
+  test('os registros por trás de cada linha dão o número dela, e juntos são todos (D-PROD-852)', async () => {
+    const periodo = { tipo: 'intervalo', de: '2027-01-01', ate: '2027-12-31' };
+    const documento = { ...relatorioVazio('Contas'), fonte: 'financeiro.titulos', periodo, grupos: [{ campo: 'direcao' }, { campo: 'parceiro' }, { campo: 'vencimento', por: 'mes' }], colunas: [{ id: 'v', nome: 'Valor', conta: 'soma', campo: 'valor' }], subtotais: true, destaques: [{ coluna: 'v', quando: 'a_partir', valor: '1', cor: 'verde' }] };
+    const r = await ok(gerar(documento));
+    const daLinha = (l, ids) => Object.fromEntries(ids.map((id) => [id, l.valores[id] ?? null]));
+    let registros = 0;
+    for (const l of r.linhas) {
+      const d = await ok(gerar(documento, { dentro: daLinha(l, l.tipo === 'subtotal' ? ['direcao'] : ['direcao', 'parceiro', 'vencimento_mes']) }));
+      const nome = (de) => d.colunas.find((c) => c.campo === de)?.id;
+      assert.deepEqual([d.total.valores[nome('valor')], d.linhas.length, d.destaques, Boolean(nome('parceiro'))], [l.valores.v, d.registros, undefined, l.tipo === 'subtotal'], JSON.stringify(l.valores));
+      if (l.tipo === 'linha') registros += d.registros;
+    }
+    assert.ok(r.linhas.some((l) => l.tipo === 'subtotal'));
+    assert.equal(registros, r.registros);
+    const [um] = r.linhas.filter((l) => l.tipo === 'linha');
+    // Do cruzado, a célula: a linha e o mês.
+    const cruzado = { ...documento, subtotais: false, grupos: documento.grupos.slice(1), cruzar: 'vencimento_mes' };
+    assert.equal((await ok(gerar(cruzado, { dentro: { parceiro: um.valores.parceiro } }))).registros > 0, true);
+    const csv = await exportar({ documento, dentro: daLinha(um, ['direcao', 'parceiro', 'vencimento_mes']), formato: 'csv' });
+    assert.equal(csv.statusCode, 200, csv.body);
+    for (const dentro of [{ outro: 'x' }, { parceiro: { a: 1 } }]) assert.equal((await gerar(documento, { dentro })).status, 400);
+    assert.equal((await gerar(LISTA, { dentro: {} })).status, 400, 'lista já é o registro');
+  });
   test('sem ver a tela de origem, nada; ver não basta para exportar', async () => {
     const soEstoque = await pessoaCom({ 'sup-estoque': ['visualizar'] });
     await recusa(gerar(TITULOS, {}, soEstoque.token), 403, 'relatorio_nao_abre');

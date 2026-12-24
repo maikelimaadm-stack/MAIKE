@@ -59,6 +59,13 @@ const enviar = async (conteudo = PLANILHA, nome = 'produtos.csv') => {
 };
 const aberta = () => screen.findByTestId('importacao-detalhe');
 const campoDa = (coluna) => screen.getByRole('combobox', { name: `Campo de ${coluna}` });
+
+it('o histórico diz quando há importações mais antigas do que as que vieram (D-PROD-851)', async () => {
+  recusar = (req) => (req.method === 'GET' && req.path === '/plataforma/importacoes' ? { status: 200, body: { importacoes: [], proxima: 'mais' } } : null);
+  await abrirTela();
+  expect(await screen.findByText(/^Aqui estão as 0 mais recentes/)).toBeInTheDocument();
+  expect(chamadas.filter((c) => c.path === '/plataforma/importacoes')).toHaveLength(5);
+});
 const conferir = async () => { await clicar(await screen.findByTestId('importacao-conferir')); return screen.findByTestId('importacao-numeros'); };
 const linhas = () => within(screen.getByTestId('importacao-linhas')).getAllByRole('row').slice(1).map(texto);
 const abrirSemeada = async (ate, csv = PLANILHA) => { const id = await servidor.semear('produtos.csv', csv, ate); servidor.gravacoes.length = 0; await abrirTela(`/makstudio?parte=importar&importacao=${id}`); await aberta(); return id; };

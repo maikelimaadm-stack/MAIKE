@@ -13,6 +13,7 @@ export { fraseDaRecusa } from './fraseDaRecusa';
 const INDICADORES_POR_PEDIDO = 20;
 const PROPRIOS_POR_PEDIDO = 5;
 const LINHAS_POR_PEDIDO = 500;
+const VEZES_DE_NOVO = 3;
 /** Mais do que isto não é folha para imprimir: baixa-se a planilha. */
 export const LINHAS_PARA_IMPRIMIR = 2000;
 
@@ -31,15 +32,24 @@ export const abrirRelatorio = async (chave) => {
   const { definicao, publicacao, versoes } = await porta.abrir(id);
   return { documento: definicao.rascunho, definicao, publicacao, versoes };
 };
-/** @typedef {{ documento?: any, id?: string, ajustes?: { periodo?: any, comparar?: string|null } }} OQueAbrir o relatório da tela, ou o `id` do que vale para todos, com o período que a pessoa escolheu ao ver */
+/** @typedef {{ documento?: any, id?: string, ajustes?: { periodo?: any, comparar?: string|null }, dentro?: Record<string, any> }} OQueAbrir o relatório da tela, ou o `id` do que vale para todos, com o período que a pessoa escolheu ao ver; `dentro`, só os registros de uma linha */
 /** @param {string} empresaId @param {OQueAbrir} o @param {{ pagina?: number, por_pagina?: number }} [p] */
 export const gerarRelatorio = async (empresaId, o, p = {}) => { const r = await porta.gerar({ empresa_id: empresaId, ...o, ...p }); return { ...r, colunas: comTitulos(r.colunas) }; };
 /** As linhas para a folha impressa. @param {string} empresaId @param {OQueAbrir} o */
 export const gerarParaImprimir = async (empresaId, o) => {
-  const primeira = await gerarRelatorio(empresaId, o, { por_pagina: LINHAS_POR_PEDIDO });
-  const { linhas } = primeira;
-  for (let pagina = 2; pagina <= primeira.paginas && linhas.length < LINHAS_PARA_IMPRIMIR; pagina += 1) linhas.push(...(await gerarRelatorio(empresaId, o, { pagina, por_pagina: LINHAS_POR_PEDIDO })).linhas);
-  return { ...primeira, linhas };
+  for (let vez = 0; vez < VEZES_DE_NOVO; vez += 1) {
+    const primeira = await gerarRelatorio(empresaId, o, { por_pagina: LINHAS_POR_PEDIDO });
+    const linhas = [...primeira.linhas];
+    let igual = true;
+    for (let pagina = 2; igual && pagina <= primeira.paginas && linhas.length < LINHAS_PARA_IMPRIMIR; pagina += 1) {
+      const r = await gerarRelatorio(empresaId, o, { pagina, por_pagina: LINHAS_POR_PEDIDO });
+      igual = r.marca === primeira.marca;
+      linhas.push(...r.linhas);
+    }
+    // Alguém lançou enquanto as páginas vinham: a folha não junta duas contas (D-PROD-851).
+    if (igual) return { ...primeira, linhas };
+  }
+  throw Object.assign(new Error('relatorio_mudando'), { mensagemDaFila: t('reports.mudandoAgora', 'Estão lançando agora mesmo, e os números mudaram enquanto a folha era feita. Tente de novo.') });
 };
 /** @param {string} empresaId @param {OQueAbrir} o @param {'csv'|'xlsx'} formato */
 export const baixarRelatorio = (empresaId, o, formato) => porta.baixar({ empresa_id: empresaId, ...o, formato });
@@ -65,9 +75,12 @@ export const excluirGuardado = (chave) => porta.excluirGuardado(lerChave(chave).
 export const publicarRelatorio = async ({ operacao, empresaId, aberto, documento, pendente, tentada = null, aoCriar, noLugarDe = null }) => {
   let id = aberto?.definicao?.id ?? null;
   if (!id && noLugarDe) {
-    const { definicao } = await porta.abrir(noLugarDe);
+    const { definicao, publicacao } = await porta.abrir(noLugarDe);
     // Numa tentativa anterior ela pode ter sido guardada, e só a publicação ter caído: segue de onde parou.
-    if (!mesmoDocumento(definicao.rascunho, documento)) await guardarDefinicao(porta, { operacao, empresaId, id: noLugarDe, versao: definicao.versao, documento });
+    const falta = !mesmoDocumento(definicao.rascunho, documento);
+    // O rascunho de quem ainda não publicou não se troca sem a pessoa saber.
+    if (falta && publicacao && !publicacao.igual) throw Object.assign(new Error('relatorio_em_mudanca'), { mensagemDaFila: t('reports.deTodosEmMudanca', 'O de todos com este nome tem mudanças guardadas que ninguém publicou. Abra ele antes, ou desligue a troca para ficar com os dois.') });
+    if (falta) await guardarDefinicao(porta, { operacao, empresaId, id: noLugarDe, versao: definicao.versao, documento });
     await publicarParaTodos(porta, { id: noLugarDe, empresaId });
     return `d:${noLugarDe}`;
   }

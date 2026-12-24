@@ -43,10 +43,10 @@ export const listarArquivadas = (empresaId) => porta.arquivadas(empresaId);
 /** Volta em rascunho, ou fora de uso se já teve versão. @param {{ id: string, versao: number, versao_teste: number|null }} a @param {string} empresaId */
 export const trazerDeVolta = (a, empresaId) => mudarSituacao(a, a.versao_teste === null ? 'rascunho' : 'desativado', empresaId);
 
-/** @param {string} empresaId @param {{ modulo_id?: string, registro_id?: string }} [de] só as deste módulo criado, ou deste registro dele */
-export const listarPropostas = (empresaId, de) => porta.propostas(empresaId, de);
+/** O que espera, o que vence antes primeiro. @param {string} empresaId @param {{ modulo_id?: string, registro_id?: string }} [de] só as deste módulo criado, ou deste registro dele @param {string|null} [depois] */
+export const listarPropostas = (empresaId, de = {}, depois = null) => porta.propostas(empresaId, { ...de, ...(depois ? { depois } : {}) });
 /** O que já se decidiu. @param {string} empresaId @param {'LANCADA'|'NAO_LANCADA'} situacao @param {{ modulo_id?: string, registro_id?: string }} [de] @param {string|null} [depois] */
-export const listarDecididas = (empresaId, situacao, de = {}, depois = null) => porta.decididas(empresaId, { situacao, ...de, ...(depois ? { depois } : {}) });
+export const listarDecididas = (empresaId, situacao, de = {}, depois = null) => porta.propostas(empresaId, { situacao, ...de, ...(depois ? { depois } : {}) });
 /** @param {string} id @param {string} empresaId @param {Parameters<typeof porta.confirmar>[2]} [o] */
 export const confirmarProposta = (id, empresaId, o) => porta.confirmar(id, empresaId, o);
 /** @param {string} id @param {string} empresaId */

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import B1Janela from "@/components/cadastro/base1/B1Janela";
 import { Botao, Nota } from "@/components/makStudio/PecasDoStudio";
 import CorrigirPronto from "./CorrigirPronto";
@@ -19,14 +19,17 @@ import { t } from "@/lib/i18n";
 const Pronto = ICONE_DA_ACAO.camposDaLista.web;
 
 /** @typedef {{ modulo_id?: string, registro_id?: string }} DeOnde só os deste módulo criado, ou deste registro dele */
-/** Os lançamentos prontos nesta fazenda que a pessoa pode decidir. @param {string} empresaId @param {DeOnde} [de] */
-export const usePropostas = (empresaId, de) => useQuery({ queryKey: [CHAVE_DAS_AUTOMACOES, "propostas", empresaId, de ?? null], queryFn: () => listarPropostas(empresaId, de), ...(de ? { retry: false } : {}) });
+/** Os lançamentos prontos nesta fazenda que a pessoa pode decidir, em páginas; `data` é a lista. @param {string} empresaId @param {DeOnde} [de] */
+export const usePropostas = (empresaId, de) => useInfiniteQuery({
+  queryKey: [CHAVE_DAS_AUTOMACOES, "propostas", empresaId, de ?? null], initialPageParam: /** @type {string|null} */ (null), queryFn: ({ pageParam }) => listarPropostas(empresaId, de, pageParam),
+  getNextPageParam: (/** @type {any} */ u) => u.proximo ?? undefined, select: (d) => /** @type {any[]} */ (d.pages.flatMap((x) => x.propostas)), ...(de ? { retry: false } : {}),
+});
 
-/** O aviso de que há lançamento esperando, com o caminho para conferir. @param {{ quantos: number, aoVer: () => void }} props */
-export const LancamentosEsperando = ({ quantos, aoVer }) => (
+/** O aviso de que há lançamento esperando, com o caminho para conferir. @param {{ quantos: number, mais?: boolean, aoVer: () => void }} props `mais`: há outros além destes */
+export const LancamentosEsperando = ({ quantos, mais = false, aoVer }) => (
   <div className="mk-aut__esperando" role="status" data-testid="automacao-esperando">
     <Pronto className="h-5 w-5" aria-hidden />
-    <span>{t("automation.esperamVoce", { one: "{{count}} lançamento pronto espera a sua confirmação.", other: "{{count}} lançamentos prontos esperam a sua confirmação." }, { count: quantos })}</span>
+    <span>{mais ? t("automation.maisDeEsperamVoce", "Mais de {{count}} lançamentos prontos esperam a sua confirmação.", { count: quantos }) : t("automation.esperamVoce", { one: "{{count}} lançamento pronto espera a sua confirmação.", other: "{{count}} lançamentos prontos esperam a sua confirmação." }, { count: quantos })}</span>
     <Botao rotulo={t("automation.ver", "Ver")} onClick={aoVer} />
   </div>
 );
@@ -121,6 +124,7 @@ export default function JanelaDePropostas({ empresaId, de, aoFechar }) {
             <section key={p.id} className="mk-aut__proposta" data-testid="automacao-proposta">
               <b>{p.titulo}</b>
               <small>{[p.operacao_nome, t("automation.valeAte", "vale até {{data}}", { data: dataNaTela(new Date(p.vence_em)) })].filter(Boolean).join(" · ")}</small>
+              {p.de_antes ? <small data-testid="automacao-de-antes">{t("automation.prontoDeAntes", "Ficou pronto antes da última mudança na automação: confira se ainda está certo.")}</small> : null}
               {/* Corrigindo, o que virou campo sai do resumo. */}
               <Conteudo p={corrigindo(p) ? { ...p, linhas: p.linhas_fixas } : p} />
               {corrigindo(p) ? <CorrigirPronto campos={p.corrigir} mudados={correcoes[p.id]} aoMudar={(id, v) => setCorrecoes((x) => ({ ...x, [p.id]: { ...x[p.id], [id]: v } }))} /> : null}
@@ -132,6 +136,8 @@ export default function JanelaDePropostas({ empresaId, de, aoFechar }) {
               </div>
             </section>
           ))}
+          {lista.isFetchNextPageError ? <p role="alert" className="mg-b1-field-msg">{fraseDaRecusa(lista.error, t("automation.confiraAInternet", "Confira a internet e tente de novo."))}</p> : null}
+          {lista.hasNextPage ? <Botao rotulo={t("common.carregarMais", "Carregar mais")} onClick={() => void lista.fetchNextPage()} disabled={lista.isFetchingNextPage || Boolean(ocupada)} /> : null}
         </>
       ) : <Decididos key={vista} empresaId={empresaId} situacao={vista} de={de} aoFechar={aoFechar} />}
     </B1Janela>
