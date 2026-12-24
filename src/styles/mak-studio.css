@@ -117,7 +117,7 @@
   /* Os campos e os cartões ficam no fundo da página, sem uma segunda cor atrás. */
   .mk-studio { --b1l-fundo-tela: transparent; }
   /* O nome e a situação já estão no cabeçalho do celular. */
-  .mk-studio__nome, .mk-studio__topo > [data-testid="studio-situacao"] { display: none; }
+  .mk-studio__nome, .mk-studio__topo > :is([data-testid="studio-situacao"], [data-testid="automacao-situacao"], [data-testid="relatorio-situacao"]) { display: none; }
   .mk-studio__acoes { width: 100%; margin-left: 0; }
   .mk-studio__acoes > button { flex: 1 1 0; }
   .mk-studio__abas { gap: 2px; }
@@ -137,7 +137,8 @@
 .mk-uso__teste { flex-wrap: wrap; margin-bottom: 8px; }
 .mk-uso__teste > span { flex: 1 1 180px; }
 /* Cada item da lista: o número e, nos três pontos, duplicar e tirar. */
-.mk-studio__item-menu { align-self: center; justify-self: start; }
+/* Na última coluna: ao lado dos campos, e o item seguinte começa na linha de baixo. */
+.mk-studio .mk-studio__item-menu, .mg-b1-form-grid > .mk-studio__item-menu:not(#mk-st) { grid-column: auto / -1; align-self: center; justify-self: start; }
 .mk-studio__item-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--ds-texto-2); font-size: 13px; font-weight: 600; }
 /* Já lançado: é só informação, sem a cor de aviso. */
 .mk-uso__nota.is-feito { border-color: var(--ds-borda); background: transparent; color: var(--ds-texto-2); }
