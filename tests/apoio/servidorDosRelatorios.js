@@ -7,7 +7,7 @@ import { CATALOGO_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/maik
 import { TIPOS_DO_STUDIO, criarCicloDeDefinicoes } from '../../compartilhado/makStudio/definicoes.js';
 import { RecusaDoStudio, criarArmazemEmMemoria, criarServicoDeDefinicoes } from '../../compartilhado/makStudio/servico/index.js';
 import { ErroPlataforma } from '../../compartilhado/plataforma/index.js';
-import { TIPO_DE_DEFINICAO_RELATORIO, conferirRelatorio, montarGrafico, montarRelatorio, planoDoGrafico, paraQuemAbre } from '../../compartilhado/plataforma/relatorios/index.js';
+import { TIPO_DE_DEFINICAO_RELATORIO, conferirRelatorio, documentoDoDetalhe, linhasDaLinha, montarGrafico, montarRelatorio, planoDoGrafico, paraQuemAbre } from '../../compartilhado/plataforma/relatorios/index.js';
 import { FONTE_DO_MODULO, ID_DO_MODULO, linhasDoModulo } from './moduloComoFonte.js';
 import EXISTE from './montadorDasAutomacoes.js';
 
@@ -58,16 +58,18 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
   };
   /** O que vale para todos, por definição. @type {Map<string, any>} */ const valendo = new Map();
   const publicar = async (/** @type {string} */ id, /** @type {any} */ c) => { if (c.para === 'todos') valendo.set(id, structuredClone((await defs.abrir(EU, id)).definicao.rascunho)); return defs.publicar(EU, { ...c, id }); };
-  const gerar = (/** @type {any} */ { id = null, salvo = null, documento = salvo ? meus.get(salvo)?.documento : valendo.get(id), ajustes = {}, pagina = 1, por_pagina = 100 }) => {
-    pedidos.push({ id, documento, ajustes, pagina, por_pagina });
+  const gerar = (/** @type {any} */ { id = null, salvo = null, documento = salvo ? meus.get(salvo)?.documento : valendo.get(id), ajustes = {}, dentro, pagina = 1, por_pagina = 100 }) => {
+    pedidos.push({ id, documento, ajustes, ...(dentro ? { dentro } : {}), pagina, por_pagina });
     const inteiro = { ...documento, ...('periodo' in ajustes ? { periodo: ajustes.periodo } : {}), ...('comparar' in ajustes ? { comparar: ajustes.comparar } : {}) };
     const primeira = conferirRelatorio(inteiro, { existe });
-    const { doc, escondidas } = primeira.ok || !primeira.guardavel ? { doc: inteiro, escondidas: 0 } : paraQuemAbre(inteiro, existe);
-    const r = conferirRelatorio(doc, { existe });
+    const { doc: aberto, escondidas } = primeira.ok || !primeira.guardavel ? { doc: inteiro, escondidas: 0 } : paraQuemAbre(inteiro, existe);
+    const r = conferirRelatorio(aberto, { existe });
     if (!r.ok) recusar(r.problemas[0].mensagem);
+    const doc = dentro ? documentoDoDetalhe(aberto, existe, dentro) : aberto;
     const de = LINHAS[doc.fonte];
     const noAno = doc.periodo?.tipo === 'ano_ate_hoje';
-    const linhas = outras[doc.fonte] ?? (noAno && doc.fonte === 'patrimonio.abastecimentos' ? doAno() : de?.agora()) ?? [];
+    const lidas = outras[doc.fonte] ?? (noAno && doc.fonte === 'patrimonio.abastecimentos' ? doAno() : de?.agora()) ?? [];
+    const linhas = dentro ? linhasDaLinha(aberto, dentro, lidas) : lidas;
     const pronto = montarRelatorio(doc, { linhas, anteriores: doc.comparar ? de?.antes?.() ?? [] : null }, { existe, hoje: agora.slice(0, 10) });
     const plano = planoDoGrafico(doc, { linhas, anteriores: null }, { existe, hoje: agora.slice(0, 10) }, pronto);
     const desenho = doc.grafico ? { grafico: montarGrafico(doc, plano) } : {};

@@ -32,7 +32,7 @@ export const abrirRelatorio = async (chave) => {
   const { definicao, publicacao, versoes } = await porta.abrir(id);
   return { documento: definicao.rascunho, definicao, publicacao, versoes };
 };
-/** @typedef {{ documento?: any, id?: string, ajustes?: { periodo?: any, comparar?: string|null } }} OQueAbrir o relatório da tela, ou o `id` do que vale para todos, com o período que a pessoa escolheu ao ver */
+/** @typedef {{ documento?: any, id?: string, ajustes?: { periodo?: any, comparar?: string|null }, dentro?: Record<string, any> }} OQueAbrir o relatório da tela, ou o `id` do que vale para todos, com o período que a pessoa escolheu ao ver; `dentro`, só os registros de uma linha */
 /** @param {string} empresaId @param {OQueAbrir} o @param {{ pagina?: number, por_pagina?: number }} [p] */
 export const gerarRelatorio = async (empresaId, o, p = {}) => { const r = await porta.gerar({ empresa_id: empresaId, ...o, ...p }); return { ...r, colunas: comTitulos(r.colunas) }; };
 /** As linhas para a folha impressa. @param {string} empresaId @param {OQueAbrir} o */

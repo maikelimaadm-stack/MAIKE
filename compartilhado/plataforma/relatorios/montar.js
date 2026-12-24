@@ -32,9 +32,9 @@ const emOrdem = (a, b, coluna, sinal) => {
 };
 const LETRAS = Object.freeze(/** @type {Record<string, number>} */ ({ mes: 7, ano: 4 }));
 /** O valor do grupo numa linha: a data por mês vira AAAA-MM; por ano, AAAA. Texto vazio é o mesmo que sem valor. @param {{ campo: string, por?: string }} g @param {Record<string, any>} l */
-const valorDoGrupo = (g, l) => { const v = l[g.campo] ?? null; return v === '' ? null : v !== null && g.por && LETRAS[g.por] ? String(v).slice(0, LETRAS[g.por]) : v; };
+export const valorDoGrupo = (g, l) => { const v = l[g.campo] ?? null; return v === '' ? null : v !== null && g.por && LETRAS[g.por] ? String(v).slice(0, LETRAS[g.por]) : v; };
 /** "Sal" e "SAL" são o mesmo grupo, como já são o mesmo na contagem de diferentes e no filtro. @param {any} v */
-const semCaixa = (v) => (typeof v === 'string' ? v.toLocaleLowerCase('pt-BR') : v);
+export const semCaixa = (v) => (typeof v === 'string' ? v.toLocaleLowerCase('pt-BR') : v);
 /** @template T @param {T[]} itens @param {(x: T) => string} chave @returns {Map<string, T[]>} */
 const separar = (itens, chave) => {
   const r = new Map();

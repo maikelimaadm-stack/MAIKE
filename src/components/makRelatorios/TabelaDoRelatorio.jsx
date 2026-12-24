@@ -39,8 +39,21 @@ export const textosDaLinha = (colunas) => (/** @type {LinhaPronta} */ l) => {
   return textos;
 };
 
-/** No celular, a linha tem o nome e o número principal em cima e o resto embaixo. @param {{ colunas: ColunaPronta[], textos: string[], l: LinhaPronta, destaques: Destaques }} props */
-function LinhaCelular({ colunas, textos, l, destaques }) {
+/** De que linha se fala: o nome, e o valor de cada grupo dela. Sem grupo, ou na linha do total, não há o que abrir. @param {ColunaPronta[]} colunas @param {LinhaPronta} l @returns {{ nome: string, dentro: Record<string, any> }|null} */
+const queLinha = (colunas, l) => {
+  const grupos = colunas.filter((c) => c.grupo).slice(0, l.tipo === "subtotal" ? 1 : undefined);
+  if (l.tipo === "total" || !grupos.length) return null;
+  return { nome: grupos.map((c) => celulaNaTela(c, l) || t("reports.naoInformado", "Não informado")).join(" · "), dentro: Object.fromEntries(grupos.map((c) => [c.id, l.valores[c.id] ?? null])) };
+};
+/** @typedef {(linha: { nome: string, dentro: Record<string, any> }) => void} AoAbrirLinha */
+/** @param {{ linha: { nome: string, dentro: Record<string, any> }, aoAbrir: AoAbrirLinha, className: string, children?: React.ReactNode }} props */
+const Abrir = ({ linha, aoAbrir, className, children }) => (
+  <button type="button" className={className} aria-label={t("reports.verRegistrosDe", "Ver os registros de {{nome}}", { nome: linha.nome })} onClick={(e) => { e.stopPropagation(); aoAbrir(linha); }}>{children}</button>
+);
+
+/** No celular, a linha tem o nome e o número principal em cima e o resto embaixo. @param {{ colunas: ColunaPronta[], textos: string[], l: LinhaPronta, destaques: Destaques, aoAbrir?: AoAbrirLinha|null }} props */
+function LinhaCelular({ colunas, textos, l, destaques, aoAbrir = null }) {
+  const linha = aoAbrir ? queLinha(colunas, l) : null;
   // Cruzado, o número da linha é o total dela; os meses vão embaixo, com o nome.
   const cruzado = colunas.some((c) => c.cruza);
   const serve = (/** @type {ColunaPronta} */ c) => !c.porcento && (!cruzado || c.cruza?.total === true);
@@ -55,6 +68,7 @@ function LinhaCelular({ colunas, textos, l, destaques }) {
   });
   return (
     <li className={l.tipo === "linha" ? undefined : "is-soma"} data-testid="relatorio-linha">
+      {linha && aoAbrir ? <Abrir linha={linha} aoAbrir={aoAbrir} className="mk-rel__toque" /> : null}
       <b>{textos[nome] || "–"}</b>
       {principal >= 0 ? <b className="mk-rel__num"><Pintado cor={corDa(destaques, colunas[principal], l)}>{textos[principal] || "–"}</Pintado></b> : null}
       {/* Cruzado, cada mês com o valor dele, sem se separarem na quebra de linha. */}
@@ -66,9 +80,9 @@ function LinhaCelular({ colunas, textos, l, destaques }) {
 
 /**
  * O relatório pronto: a tabela do sistema, na ordem em que o servidor mandou, com os subtotais e o total de tudo.
- * @param {{ colunas: ColunaPronta[], linhas: LinhaPronta[], total: LinhaPronta|null, carregando?: boolean, ordem?: { coluna: string, sentido: string }|null, aoOrdenar?: ((coluna: string) => void)|null, ordenaveis?: string[], destaques?: Destaques }} props
+ * @param {{ colunas: ColunaPronta[], linhas: LinhaPronta[], total: LinhaPronta|null, carregando?: boolean, ordem?: { coluna: string, sentido: string }|null, aoOrdenar?: ((coluna: string) => void)|null, ordenaveis?: string[], destaques?: Destaques, aoAbrirLinha?: AoAbrirLinha|null }} props `aoAbrirLinha`: mostra os registros que a formam
  */
-export default function TabelaDoRelatorio({ colunas: todas, linhas, total, carregando = false, ordem = null, aoOrdenar = null, ordenaveis = [], destaques = undefined }) {
+export default function TabelaDoRelatorio({ colunas: todas, linhas, total, carregando = false, ordem = null, aoOrdenar = null, ordenaveis = [], destaques = undefined, aoAbrirLinha = null }) {
   const celular = useCelular();
   const colunas = useMemo(() => colunasNaTela(todas), [todas]);
   const prontas = useMemo(() => { const escrever = textosDaLinha(colunas); return linhas.map((l, i) => ({ id: String(i), l, textos: escrever(l) })); }, [colunas, linhas]);
@@ -77,19 +91,22 @@ export default function TabelaDoRelatorio({ colunas: todas, linhas, total, carre
   if (celular) {
     return prontas.length ? (
       <ul className="mk-rel__linhas">
-        {prontas.map((p) => <LinhaCelular key={p.id} colunas={colunas} {...p} destaques={destaques} />)}
+        {prontas.map((p) => <LinhaCelular key={p.id} colunas={colunas} {...p} destaques={destaques} aoAbrir={aoAbrirLinha} />)}
         {total && doTotal ? <LinhaCelular colunas={colunas} textos={doTotal} l={total} destaques={destaques} /> : null}
       </ul>
     ) : <p className="mk-studio__cartao mk-studio__nota">{vazio}</p>;
   }
-  const desenhar = (/** @type {any} */ p, /** @type {number} */ i) => (p.l.tipo === "linha" ? (p.textos[i] ? <Pintado cor={corDa(destaques, colunas[i], p.l)}>{p.textos[i]}</Pintado> : <span className="mk-rel__vazio">–</span>) : <b>{p.textos[i]}</b>);
+  const noNome = colunas.findIndex((c) => !aDireita(c));
+  const abrir = (/** @type {any} */ p) => { const linha = queLinha(colunas, p.l); if (linha) aoAbrirLinha?.(linha); };
+  const comAbrir = (/** @type {any} */ p, /** @type {number} */ i, /** @type {React.ReactNode} */ dentro) => { const linha = aoAbrirLinha && i === noNome ? queLinha(colunas, p.l) : null; return linha && aoAbrirLinha ? <Abrir linha={linha} aoAbrir={aoAbrirLinha} className="mk-rel__abre">{dentro}</Abrir> : dentro; };
+  const desenhar = (/** @type {any} */ p, /** @type {number} */ i) => comAbrir(p, i, p.l.tipo === "linha" ? (p.textos[i] ? <Pintado cor={corDa(destaques, colunas[i], p.l)}>{p.textos[i]}</Pintado> : <span className="mk-rel__vazio">–</span>) : <b>{p.textos[i]}</b>);
   return (
     <PortalComprasSkinContext.Provider value>
       <Base1Grid
         columns={colunas.map((c, i) => ({ key: c.id, label: c.nome, sortable: Boolean(aoOrdenar) && ordenaveis.includes(c.id), align: aDireita(c) ? "right" : undefined, width: c.cruza ? LARGURA_CRUZADA : aDireita(c) ? LARGURA_DO_NUMERO : LARGURA_DO_TEXTO, text: (/** @type {any} */ p) => p.textos[i], render: (/** @type {any} */ p) => desenhar(p, i) }))}
         rows={prontas} loading={carregando} referenceHeaders colunaSelecao={false} selecaoSticky={false} emptyText={vazio}
         sort={ordem ? { key: ordem.coluna, dir: ordem.sentido === "decresce" ? "desc" : "asc" } : undefined} onSort={aoOrdenar ?? undefined}
-        selected={NADA_MARCADO} onSelectClick={nada} onToggle={nada} onToggleAll={nada}
+        selected={NADA_MARCADO} onOpen={aoAbrirLinha ? abrir : undefined} onSelectClick={nada} onToggle={nada} onToggleAll={nada}
         footer={doTotal ? <tr data-testid="relatorio-total">{doTotal.map((x, i) => <td key={colunas[i].id} className={aDireita(colunas[i]) ? "mk-rel__num" : undefined}><b>{x}</b></td>)}</tr> : null}
       />
     </PortalComprasSkinContext.Provider>

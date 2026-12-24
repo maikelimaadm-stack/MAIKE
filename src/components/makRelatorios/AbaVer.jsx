@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import ImpressaoCadastroBase1 from "@/components/cadastro/base1/ImpressaoCadastroBase1";
 import { Botao, Nota } from "@/components/makStudio/PecasDoStudio";
 import GraficoDoRelatorio from "./GraficoDoRelatorio";
+import JanelaDosRegistros from "./JanelaDosRegistros";
 import PilulaSoDe, { useNomesDoRecorte } from "./PilulaSoDe";
 import { separaPor } from "./SoDeUm";
 import { CartoesDeIndicadores, NotasDoRelatorio, PilulaDeComparacao, PilulaDePeriodo } from "./PecasDoRelatorio";
@@ -12,6 +13,7 @@ import { daParaComparar, fonteDo, opcoesDeOrdem, periodoDo } from "@/domain/makR
 import { periodoNaTela } from "@/domain/makRelatorios/palavras";
 import { colunasNaTela, notasDoRelatorio } from "@/domain/makRelatorios/valores";
 import { LINHAS_PARA_IMPRIMIR, baixarRelatorio, fraseDaRecusa, gerarParaImprimir, gerarRelatorio, listarRelatorios } from "@/services/makRelatoriosService";
+import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 import { baixarArquivo } from "@/lib/baixarArquivo";
 import { avisar } from "@/lib/maikeConfirmar";
 import { diaNaTela, numeroNaTela } from "@/lib/regional/formato";
@@ -72,7 +74,8 @@ export function useVerRelatorio({ mesa, empresaId }) {
   const primeira = consulta.data?.pages[0] ?? null;
   const resultado = primeira ? { ...primeira, linhas: consulta.data?.pages.flatMap((/** @type {any} */ p) => p.linhas) ?? [] } : null;
 
-  const levar = async (/** @type {"csv"|"xlsx"|"imprimir"} */ como) => {
+  /** `linha`: só os registros dela. */
+  const levar = async (/** @type {"csv"|"xlsx"|"imprimir"} */ como, /** @type {null|{ nome: string, dentro: Record<string, any> }} */ linha = null) => {
     setSaindo(como);
     try {
       if (como === "imprimir") {
@@ -80,8 +83,8 @@ export function useVerRelatorio({ mesa, empresaId }) {
         if (r.linhas_no_total > LINHAS_PARA_IMPRIMIR) await avisar(t("reports.grandeParaImprimir", "São muitas linhas para imprimir"), t("reports.useAPlanilha", "Baixe a planilha, que leva todas, ou escolha um período menor."));
         else setFolha({ r, em: new Date().toISOString() });
       } else {
-        const { tipo, bytes } = await baixarRelatorio(empresaId, pedido, como);
-        baixarArquivo(`${nomeDoArquivo([doc.nome, nomes].filter(Boolean).join(" "))}-${primeira?.hoje ?? ""}.${como}`, tipo, bytes);
+        const { tipo, bytes } = await baixarRelatorio(empresaId, linha ? { ...pedido, dentro: linha.dentro } : pedido, como);
+        baixarArquivo(`${nomeDoArquivo([doc.nome, nomes, linha?.nome].filter(Boolean).join(" "))}-${primeira?.hoje ?? ""}.${como}`, tipo, bytes);
       }
     } catch (e) {
       await avisar(t("reports.naoSaiu", "Não deu para gerar"), fraseDaRecusa(e, semInternet()));
@@ -95,7 +98,7 @@ export function useVerRelatorio({ mesa, empresaId }) {
   // Com uma data só não há dúvida; com mais de uma, o período diz por qual ele vale.
   const porData = periodo && periodoDo(doc, existe).datas.length > 1 ? String(dataDoPeriodo(existe.fontes[doc.fonte], periodo)?.nome ?? "") : "";
   return {
-    porData, pronto, deTodos, soDe, recorte, nomes, empresaId, comPeriodo: Boolean(doc.periodo), periodo, comparar, ordem: deTodos ? null : ordem ?? doc.ordenar[0] ?? null, mudar, consulta, resultado, erro: consulta.error ?? (deTodos ? lista.error : null), reler: () => { if (deTodos && lista.isError) void lista.refetch(); else void refetch(); }, saindo, levar, impressao, semDependentes: !deTodos && semDependentes,
+    pedido, porData, pronto, deTodos, soDe, recorte, nomes, empresaId, comPeriodo: Boolean(doc.periodo), periodo, comparar, ordem: deTodos ? null : ordem ?? doc.ordenar[0] ?? null, mudar, consulta, resultado, erro: consulta.error ?? (deTodos ? lista.error : null), reler: () => { if (deTodos && lista.isError) void lista.refetch(); else void refetch(); }, saindo, levar, impressao, semDependentes: !deTodos && semDependentes,
     podeComparar: deTodos ? Boolean(doc.comparar) : daParaComparar(doc, existe) && (Boolean(doc.comparar) || doc.indicadores.length > 0),
     ordenaveis: deTodos || doc.subtotais ? [] : opcoesDeOrdem(doc, existe).map((o) => o.value),
   };
@@ -118,6 +121,7 @@ function Folha({ nome, soDe, r, em, onFim }) {
 /** @param {{ mesa: import("./useMesaDoRelatorio").MesaDoRelatorio, ver: OQueSeVe }} props */
 export default function AbaVer({ mesa, ver }) {
   const { consulta, resultado } = ver;
+  const [linha, setLinha] = useState(/** @type {null|{ nome: string, dentro: Record<string, any> }} */ (null));
   if (!ver.pronto) return <div className="mk-studio__cartao" data-testid="relatorio-falta"><Nota>{mesa.problemas[0].mensagem}</Nota></div>;
   const ordenar = (/** @type {string} */ coluna) => ver.mudar({ ordem: { coluna, sentido: ver.ordem?.coluna === coluna && ver.ordem.sentido === "decresce" ? "cresce" : "decresce" } });
   const faltam = resultado ? resultado.linhas_no_total - resultado.linhas.length : 0;
@@ -141,7 +145,7 @@ export default function AbaVer({ mesa, ver }) {
           {resultado.escondidas ? <Nota>{t("reports.colunasEscondidas", { one: "{{count}} coluna não aparece porque você não vê esses dados.", other: "{{count}} colunas não aparecem porque você não vê esses dados." }, { count: resultado.escondidas })}</Nota> : null}
           {resultado.grafico ? <GraficoDoRelatorio grafico={resultado.grafico} colunas={resultado.colunas} /> : null}
           <div className="b1-tabela b1-tabela--solta mk-rel__tabela" data-testid="relatorio-tabela">
-            <TabelaDoRelatorio colunas={resultado.colunas} linhas={resultado.linhas} total={resultado.total} ordem={ver.ordem} aoOrdenar={ordenar} ordenaveis={ver.ordenaveis} destaques={resultado.destaques} />
+            <TabelaDoRelatorio colunas={resultado.colunas} linhas={resultado.linhas} total={resultado.total} ordem={ver.ordem} aoOrdenar={ordenar} ordenaveis={ver.ordenaveis} destaques={resultado.destaques} aoAbrirLinha={setLinha} />
             <div className="mk-rel__pe">
               <span>{t("reports.nLinhas", { one: "{{linhas}} linha", other: "{{linhas}} linhas" }, { count: resultado.linhas_no_total, linhas: numeroNaTela(resultado.linhas_no_total) })}, {t("reports.deNRegistros", { one: "de {{registros}} registro", other: "de {{registros}} registros" }, { count: resultado.registros, registros: numeroNaTela(resultado.registros) })}{resultado.cortadas ? ` · ${t("reports.linhasForaDoLimite", "{{n}} linhas a mais ficaram de fora; o total é de todas", { n: numeroNaTela(resultado.cortadas) })}` : ""}</span>
               {faltam > 0 && naoVeio ? <span role="alert">{t("reports.maisNaoVeio", "As outras linhas não vieram. {{motivo}}", { motivo: fraseDaRecusa(consulta.error, semInternet()) })}</span> : null}
@@ -155,6 +159,7 @@ export default function AbaVer({ mesa, ver }) {
         </>
       )}
       {ver.impressao}
+      {linha ? <JanelaDosRegistros empresaId={ver.empresaId} pedido={ver.pedido} linha={linha} baixar={podeImprimirEExportar() ? () => void ver.levar("xlsx", linha) : null} saindo={Boolean(ver.saindo)} aoFechar={() => setLinha(null)} /> : null}
     </div>
   );
 }

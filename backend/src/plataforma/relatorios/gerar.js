@@ -4,7 +4,7 @@
  */
 import { periodoDeComparacao, periodoDeComparacaoAteHoje } from '../../../../compartilhado/plataforma/index.js';
 import { dataDoPeriodo } from '../../../../compartilhado/plataforma/leitura.js';
-import { camposUsados, conferirRelatorio, montarGrafico, montarRelatorio, paraQuemAbre, planoDoGrafico } from '../../../../compartilhado/plataforma/relatorios/index.js';
+import { camposUsados, conferirRelatorio, documentoDoDetalhe, linhasDaLinha, montarGrafico, montarRelatorio, paraQuemAbre, planoDoGrafico } from '../../../../compartilhado/plataforma/relatorios/index.js';
 import { podeExportar } from '../catalogoDados/catalogoDados.js';
 import { lerFonte } from '../catalogoDados/leitorFonte.js';
 import { calcularIndicadores, indicadorExportavel } from '../indicadores/calcularIndicadores.js';
@@ -42,16 +42,20 @@ export const exigirQueAbra = (porta, { ok, problemas }) => {
 };
 
 /**
- * @param {{ porta: any, pessoa: any, empresaId: string, documento: any, ajustes?: Record<string, any>, para_exportar?: boolean, com_regional?: boolean }} p  `com_regional`: traz também quem escreve os valores no idioma da fazenda
+ * @param {{ porta: any, pessoa: any, empresaId: string, documento: any, ajustes?: Record<string, any>, dentro?: Record<string, any>, para_exportar?: boolean, com_regional?: boolean }} p  `com_regional`: traz também quem escreve os valores no idioma da fazenda; `dentro`: só os registros desta linha dele, em lista (D-PROD-852)
  */
-export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajustes, para_exportar = false, com_regional = para_exportar }) => {
+export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajustes, dentro, para_exportar = false, com_regional = para_exportar }) => {
   const preparado = prepararRelatorio(porta, pessoa, documento, ajustes);
   exigirQueAbra(porta, preparado);
   const { existe, escondidas } = preparado;
   let { doc } = preparado;
+  /** O relatório de onde a linha saiu: é ele que diz quais registros são dela. */
+  const deOnde = doc;
+  if (dentro) doc = documentoDoDetalhe(doc, existe, dentro);
   const { catalogo, indicadores } = porta.oQueExiste(pessoa);
   const fonte = catalogo.get(doc.fonte);
-  const campos = camposUsados(doc, (id) => existe.fontes[doc.fonte].campos.find((/** @type {any} */ c) => c.id === id));
+  const usados = (/** @type {any} */ d) => camposUsados(d, (id) => existe.fontes[d.fonte].campos.find((/** @type {any} */ c) => c.id === id));
+  const campos = dentro ? [...new Set([...usados(deOnde), ...usados(doc)])].sort() : usados(doc);
   let indicadoresFora = 0;
   if (para_exportar) {
     if (!podeExportar(fonte, campos, pessoa.permite)) throw porta.recusa('SEM_PERMISSAO', `você pode ver, mas não exportar, "${fonte.nome}"`, null, { especie: 'proibido' });
@@ -77,7 +81,8 @@ export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajus
     return { hoje: f.hoje, moeda: f.moeda, periodo, comparacao, linhas, anteriores, indicadores: oficiais, ...(com_regional ? { regional: await porta.regional(f, f.moeda) } : {}) };
   });
   // A conta fica fora da transação: não segura a conexão do banco enquanto calcula.
-  const { linhas, anteriores, ...resto } = lido;
+  const { linhas: lidas, anteriores, ...resto } = lido;
+  const linhas = dentro ? linhasDaLinha(deOnde, dentro, lidas) : lidas;
   if (trabalhoDe(doc, linhas.length + (anteriores?.length ?? 0)) > TRABALHO_MAXIMO) throw porta.recusa('RELATORIO_PESADO', `são ${linhas.length} registros para ${doc.colunas.length} colunas; use um período menor, um filtro ou menos colunas`, 'periodo');
   const pronto = montarRelatorio(doc, { linhas, anteriores }, { existe, hoje: lido.hoje });
   return {
