@@ -87,7 +87,7 @@ const passo = async (nome, entrada, token) => {
 };
 
 test('números, datas e valores como a pessoa fala e lê', () => {
-  for (const [v, certo_] of [['8,5', '8.5'], ['8.5', '8.5'], ['1.234,56', '1234.56'], ['R$ 1.234,00', '1234.00'], ['12,5 m³', '12.5'], ['1.234.567', '1234567'], [8.5, '8.5'], ['-3', '-3'], ['oito', 'oito']]) assert.equal(numeroDito(v), certo_, String(v));
+  for (const [v, certo_] of [['8,5', '8.5'], ['8.5', '8.5'], ['1.234,56', '1234.56'], ['R$ 1.234,00', '1234.00'], ['12,5 m³', '12.5'], ['1.234.567', '1234567'], ['R$ 5.000', '5000'], ['R$ 12.5', '12.5'], ['5.899', '5.899'], [8.5, '8.5'], ['-3', '-3'], ['oito', 'oito']]) assert.equal(numeroDito(v), certo_, String(v));
   assert.equal(instanteDito('2026-12-23T08:30', 'America/Cuiaba'), '2026-12-23T12:30:00.000Z');
   assert.equal(instanteDito('2026-12-23T08:30:00Z', 'America/Cuiaba'), '2026-12-23T08:30:00Z');
   assert.equal(instanteDito('amanhã', 'America/Cuiaba'), 'amanhã');

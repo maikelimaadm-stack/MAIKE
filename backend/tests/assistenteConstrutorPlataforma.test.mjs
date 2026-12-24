@@ -444,6 +444,124 @@ describe('campos novos num cadastro que já existe', () => {
   });
 });
 
+describe('o indicador que a pessoa cria, com meta (D-PROD-834)', () => {
+  const GASTO = [
+    { op: 'definir_nome', nome: 'Gasto do mês' }, { op: 'escolher_dados', fonte: 'Contas a pagar e a receber' }, { op: 'definir_periodo', periodo: 'este mês' },
+    { op: 'agrupar', grupos: ['parceiro'] }, { op: 'definir_colunas', colunas: [{ nome: 'Total', conta: 'soma', campo: 'valor' }] },
+  ];
+  const indicadorNoCartao = async (indicador, extra) => { const { volta, acao } = await cartao('relatorio', [...(extra ? [] : GASTO), { op: 'definir_indicador', ...indicador }], extra); assert.equal(volta.proposto, true, JSON.stringify(volta)); return linhas(acao).Indicador; };
+  const passouDaMeta = (se, extra = {}, texto = 'São {Valor}, e a meta é {Meta}') => cartao('automacao', [
+    { op: 'definir_nome', nome: 'Passou' }, { op: 'no_horario', hora: 7 }, { op: 'olhar_indicador', indicador: 'Quantos produtos', ...extra }, { op: 'definir_condicao', condicao: se }, { op: 'avisar', aviso: { titulo: 'Passou da meta', texto, categoria: 'estoque' } },
+  ]);
+
+  test('a meta como se fala, e o cartão com o ponto do milhar', async () => {
+    for (const [indicador, escrito] of [
+      [{ indicador: 'Total' }, 'o total de Total'],
+      [{ indicador: { coluna: 'Total', meta: { valor: 5000, quando: 'até' } } }, 'o total de Total, com meta: até 5.000'],
+      [{ indicador: { coluna: 'Total', meta: { valor: 'R$ 5.000', quando: 'no máximo' } } }, 'o total de Total, com meta: até 5.000'],
+      [{ coluna: 'Total', meta: { valor: '5.000,50', quando: 'A partir de' } }, 'o total de Total, com meta: a partir de 5.000,50'],
+    ]) assert.equal(await indicadorNoCartao(indicador), escrito, JSON.stringify(indicador));
+    const { volta, acao } = await cartao('relatorio', [...GASTO, { op: 'definir_indicador', indicador: { coluna: 'Total', meta: 5000 } }]);
+    assert.equal(acao, undefined, 'sem dizer se é teto ou alvo, não se escolhe por ela');
+    assert.match(JSON.stringify(volta.problemas), /ate ou a_partir/);
+  });
+
+  test('mudar só a meta guarda a coluna e o teto; tirar só a meta deixa o indicador', async () => {
+    const { acao } = await cartao('relatorio', [...GASTO, { op: 'definir_indicador', indicador: { coluna: 'Total', meta: { valor: '5000', quando: 'ate' } } }]);
+    await confirmar(acao.vale);
+    const [{ id }] = await definicoes();
+    const antes = 'o total de Total, com meta: até 5.000 → ';
+    assert.equal(await indicadorNoCartao({ indicador: { meta: { valor: 7000 } } }, { id }), `${antes}o total de Total, com meta: até 7.000`);
+    assert.equal(await indicadorNoCartao({ indicador: { coluna: 'Total' } }, { id }), `${antes}o total de Total`);
+    assert.equal(await indicadorNoCartao({ indicador: null }, { id }), `${antes}sai`);
+  });
+
+  test('"como está a minha meta?" e "avisa quando passar": o valor de verdade, pelo nome', async () => {
+    const vazio = antiga([usar('calcular_dados', { indicadores: [] }), final()]);
+    await perguntar('como está a minha meta?');
+    assert.match(vazio.voltou(0).observacao, /ainda não criou.*Custo de combustível/);
+
+    await produto('Sal'); await produto('Ureia'); await produto('Milho');
+    const { volta, acao } = await cartao('relatorio', [{ op: 'definir_nome', nome: 'Quantos produtos' }, { op: 'escolher_dados', fonte: 'Produtos' }, { op: 'agrupar', grupos: ['Unidade de estoque'] }, { op: 'definir_colunas', colunas: [{ nome: 'Quantos', conta: 'contagem' }] }, { op: 'definir_indicador', indicador: { coluna: 'Quantos', meta: { valor: 2, quando: 'teto' } } }]);
+    assert.ok(acao, JSON.stringify(volta));
+    await confirmar(acao.vale);
+    assert.match(JSON.stringify((await passouDaMeta({ campo: 'valor', op: 'maior', valor: { campo: 'meta' } })).volta.problemas), /\\?"Quantos produtos\\?" só serve de indicador.*depois de publicado/, 'rascunho ainda não é indicador');
+    await publicar((await definicoes())[0]);
+
+    const existem = await prisma().produto.count({ where: { cliente_id: x.c, empresa_id: x.e1.id } });
+    const ia = antiga([usar('calcular_dados', { indicadores: ['quantos produtos'] }), usar('calcular_dados', { indicadores: [], alteracoes: GASTO }), usar('calcular_dados', { indicadores: ['Custo de combustível'], periodo: { tipo: 'mês passado' }, comparar: 'periodo_anterior' }), usar('calcular_dados', { indicadores: ['mortes por raio'] }), usar('vocabulario_construcao', { tipo: 'automacao', procurar: 'quantos produtos' }), final()]);
+    await perguntar('como está a minha meta?');
+    const [i] = ia.voltou(0).indicadores;
+    assert.deepEqual([i.nome, i.valor, i.periodo, i.meta.alvo, i.meta.situacao], ['Quantos produtos', String(existem), 'situação de agora', 'até 2', 'passou da meta']);
+    assert.match(ia.voltou(1).erro, /alteracoes, para fazer uma conta, ou indicadores/);
+    assert.deepEqual([ia.voltou(2).indicadores[0].valor.replace(/\s/g, ' '), ia.voltou(2).indicadores[0].periodo, ia.voltou(2).indicadores[0].antes.periodo], ['R$ 0,00', '01/05/2027 a 31/05/2027', '01/04/2027 a 30/04/2027']);
+    assert.match(ia.voltou(3).erro, /não achei o indicador.*Quantos produtos/);
+    assert.equal(ia.voltou(4).indicadores[0].meta, 'até 2');
+
+    for (const [n, valor] of [['1.5', 'até 1,5'], ['1.125', 'até 1,125']]) {
+      const { acao: outra } = await cartao('relatorio', [{ op: 'definir_nome', nome: `Quebrada ${n}` }, { op: 'escolher_dados', fonte: 'Produtos' }, { op: 'agrupar', grupos: ['Ativo'] }, { op: 'definir_colunas', colunas: [{ nome: 'Quantos', conta: 'contagem' }] }, { op: 'definir_indicador', indicador: { coluna: 'Quantos', meta: { valor: n, quando: 'ate' } } }]);
+      await confirmar(outra.vale);
+      await publicar((await definicoes()).at(-1));
+      const lida = antiga([usar('calcular_dados', { indicadores: [`Quebrada ${n}`] }), final()]);
+      await perguntar('e esta?');
+      assert.equal(lida.voltou(0).indicadores[0].meta.alvo, valor, 'a meta quebrada não se arredonda');
+    }
+
+    for (const se of [{ campo: 'valor', op: 'maior', valor: { campo: 'meta' } }, { campo: 'Valor', op: '>', valor: 'Meta' }, { campo: 'Quantos produtos', op: 'maior', valor: { campo: 'Meta' } }]) {
+      const { volta, acao: a } = await passouDaMeta(se);
+      assert.equal(volta.proposto, true, JSON.stringify(volta));
+      const l = linhas(a);
+      assert.deepEqual([l.Se, l['Texto do aviso']], ['Quantos produtos maior que Meta', 'São [Quantos produtos], e a meta é [Meta]']);
+      assert.match(JSON.stringify(a.linhas), new RegExp(`São ${existem}, e a meta é 2`), 'a simulação mostra o aviso pronto');
+    }
+  });
+
+  test('a meta em dinheiro, na moeda da fazenda, e só entre as que ela criou', async () => {
+    const { acao } = await cartao('relatorio', [...GASTO, { op: 'definir_indicador', indicador: { coluna: 'Total', meta: { valor: '5000', quando: 'ate' } } }]);
+    await confirmar(acao.vale);
+    await publicar((await definicoes())[0]);
+    const ia = antiga([usar('calcular_dados', { indicadores: [] }), final()]);
+    await perguntar('minhas metas');
+    assert.deepEqual(ia.voltou(0).indicadores.map((i) => [i.nome, i.meta.alvo.replace(/\s/g, ' '), i.meta.situacao]), [['Gasto do mês', 'até R$ 5.000,00', 'dentro da meta']]);
+  });
+});
+
+describe('relatório cruzado, cocho e compra de animais (D-PROD-834, com 841 e 842)', () => {
+  test('uma coluna para cada mês, do jeito que se fala, e volta a linhas', async () => {
+    const base = [{ op: 'definir_nome', nome: 'Por mês' }, { op: 'escolher_dados', fonte: 'Contas a pagar e a receber' }, { op: 'definir_periodo', periodo: 'este ano' }, { op: 'agrupar', grupos: ['Parceiro', { campo: 'Vencimento', por: 'mês' }] }, { op: 'definir_colunas', colunas: [{ nome: 'Total', conta: 'soma', campo: 'valor' }] }];
+    for (const grupo of ['vencimento_mes', 'vencimento', 'Vencimento por mês', 'mês', { campo: 'Vencimento', por: 'mes' }]) assert.match(linhas((await cartao('relatorio', [...base, { op: 'cruzar', grupo }])).acao)?.Cruza ?? '', /uma coluna para cada vencimento, por mês/, JSON.stringify(grupo));
+    const { acao } = await cartao('relatorio', [...base, { op: 'cruzar', grupo: 'mês' }]);
+    await confirmar(acao.vale);
+    const [{ id }] = await definicoes();
+    assert.match(linhas((await cartao('relatorio', [{ op: 'cruzar', grupo: null }], { id })).acao).Cruza, /→ sai$/);
+    assert.match(JSON.stringify((await cartao('relatorio', [...base.map((a) => (a.op === 'definir_nome' ? { ...a, nome: 'Outro' } : a)), { op: 'cruzar', grupo: 'Situação' }])).volta.problemas), /precisa estar entre os grupos/);
+  });
+
+  test('a conta sem guardar traz cada coluna com o nome dela, e aceita o nome de um relatório que já existe', async () => {
+    await produto('Sal'); await produto('Ureia'); const oleo = await produto('Óleo');
+    await prisma().produto.update({ where: { id: oleo.id }, data: { unidade_principal_estoque: 'L' } });
+    const conta = [{ op: 'definir_nome', nome: 'Produtos' }, { op: 'escolher_dados', fonte: 'Produtos' }, { op: 'agrupar', grupos: ['Ativo', 'Unidade de estoque'] }, { op: 'cruzar', grupo: 'Unidade de estoque' }, { op: 'definir_colunas', colunas: [{ nome: 'Quantos', conta: 'contagem' }] }];
+    await confirmar((await cartao('relatorio', conta)).acao.vale);
+    const ia = antiga([usar('calcular_dados', { alteracoes: conta }), final()]);
+    await perguntar('quantos produtos por unidade?');
+    const v = ia.voltou(0);
+    assert.equal(v.calculado, true, JSON.stringify(v));
+    const existem = async (unidade) => prisma().produto.count({ where: { cliente_id: x.c, empresa_id: x.e1.id, ...(unidade ? { unidade_principal_estoque: unidade } : {}) } });
+    const nomes = Object.keys(v.total).filter((k) => k.startsWith('Quantos'));
+    assert.equal(nomes.length, 3, JSON.stringify(v.total));
+    assert.equal(v.total['Quantos, ao todo'], String(await existem()));
+    assert.deepEqual(nomes.filter((k) => !/ao todo/.test(k)).map((k) => v.total[k]).sort(), [String(await existem('L')), String(await existem() - await existem('L'))].sort());
+  });
+
+  test('avisar do cocho vazio e da compra cara, só do que acabou de acontecer', async () => {
+    const aviso = async (fato, fonte, condicao, titulo) => { const { volta, acao } = await cartao('automacao', [{ op: 'definir_nome', nome: titulo }, { op: 'quando_acontecer', fato }, { op: 'olhar_dados', fonte, so_do_fato: true }, { op: 'definir_condicao', condicao }, { op: 'avisar', aviso: { titulo, texto: '{Pasto}', categoria: 'pecuaria' } }]); assert.equal(volta.proposto, true, JSON.stringify(volta)); return linhas(acao); };
+    const cocho = await aviso('Um cocho foi lido', 'Leituras de cocho', { campo: 'Como estava', op: 'igual', valor: 'Vazio' }, 'Cocho {Cocho} vazio');
+    assert.deepEqual([cocho.Se, cocho.Avisa], ['Como estava é Vazio', 'Cocho [Cocho] vazio, para quem pode ver os dados, um por registro']);
+    const compra = await aviso('Animais entraram na fazenda', 'Compras e entradas de animais', { e: [{ campo: 'Motivo', op: 'igual', valor: 'compra' }, { campo: 'Custo por arroba', op: '>', valor: 320 }] }, 'Compra a {Custo por arroba}');
+    assert.match(compra.Se, /Motivo é Compra e Custo por arroba maior que/);
+  });
+});
+
 test('a conta escrita como se lê', () => {
   const c = (id) => ({ campo: id });
   const ler = (no) => contaEmPalavras(no, (id) => id.toUpperCase());

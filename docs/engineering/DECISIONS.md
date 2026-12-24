@@ -17612,6 +17612,20 @@ Sem migração.
 - **Prova:** `makStudioSaidaNoAr.test.mjs`, `makStudioDestinos.test.mjs`, `makStudioDestinosD813.test.jsx`, `assistenteConstrutorStudio.test.mjs`.
 - **Tamanho do app:** o JavaScript total foi a 2881 KB, somando as decisões 779 a 813, e o limite subiu de 2840 para 2960 de propósito. O que se baixa antes da primeira tela e o CSS continuam nos limites de antes: tudo do Studio só é baixado por quem o abre.
 
+## D-PROD-834 — O indicador da pessoa, com meta, na conversa do MAK IA
+
+**Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-780, D-PROD-781, D-PROD-833, D-PROD-840
+
+- **Criar e mudar:** a meta vale como se fala ("R$ 5.000", "no máximo", "pelo menos"). Mudar só a meta guarda a coluna e se é teto ou alvo; tirar só a meta deixa o indicador. Sem dizer se é teto ou alvo, volta à IA para perguntar: não se escolhe pela pessoa.
+- **"R$ 5.000" é cinco mil** em qualquer valor dito na conversa, também nos lançamentos dos controles criados. Antes virava 5. Sem o cifrão, "5.000" continua sendo a escrita com ponto decimal, e o cartão mostra a meta com o ponto do milhar.
+- **"Avisa quando passar da meta":** a automação que olha um indicador cita o valor, a meta e o período anterior pelo nome ou pelo código, na condição e no texto do aviso. A lista de indicadores diz qual tem meta. O que ainda é rascunho volta com o motivo: falta publicar o relatório.
+- **"Como está a minha meta?":** `calcular_dados` aceita `indicadores`, os do sistema e os da pessoa, pelo nome; lista vazia traz os que ela criou. Vem o valor, o período, a comparação, quanto da meta já foi e se passou. O número é o da rota da tela, com a permissão de quem pergunta (`indicadoresNaConversa.js`).
+- **O relatório cruzado (D-PROD-841) na conversa:** o grupo que vira colunas vale como se fala ("mês", "Vencimento por mês"). Na conta sem guardar, cada coluna leva o valor no nome ("Total, 07/2027"): antes a mesma medida se repetia com um nome só, e a IA lia apenas a última.
+- **Conta sem guardar com o nome de um relatório que já existe** deixa de ser recusada: o nome só importa para quem guarda.
+- **Alternativa recusada:** uma ferramenta nova só para indicador. Cada uma pesa em toda pergunta, e esta já é a de fazer conta sem guardar.
+- **Reversão:** reverter o commit. Nada guardado muda de formato.
+- **Testes:** `assistenteConstrutorPlataforma`, `assistenteRegistrosStudio`, com IA simulada.
+
 ## D-PROD-833 — O MAK IA lê inteiro o que pode usar, seja quantos controles a conta tiver
 
 **Data:** 2026-12-23 · **Tipo:** servidor, sem migração · **Base:** D-PROD-751, D-PROD-780, D-PROD-808, D-PROD-832

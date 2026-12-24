@@ -3,7 +3,9 @@
  * que não se acerta fica como veio, e volta para ela com o motivo (`oQueCadaUmaLeva.js`).
  */
 import { ehObjeto, novoIdDe, semAcento } from '../../../../../compartilhado/makStudio/index.js';
+import { metaEscrita } from '../../../../../compartilhado/plataforma/relatorios/index.js';
 import { acertarCondicao, numerosComoTexto, peloMapa } from './escritaDoStudio.js';
+import { numeroDito } from './valorDito.js';
 
 /** A caixa que cada alteração leva; a IA às vezes escreve o conteúdo solto ao lado do `op`. @param {any} a @param {Readonly<Record<string, string>>} caixas @param {readonly string[]} fora */
 const naCaixa = (a, caixas, fora = []) => {
@@ -28,7 +30,7 @@ const comCondicao = (a) => {
 };
 const PERIODO = Object.freeze({ mes_passado: 'mes_anterior', este_mes: 'mes_atual', mes: 'mes_atual', ano_passado: 'ano_anterior', este_ano: 'ano_atual', ano: 'ano_atual' });
 /** "mês passado" e "últimos 7 dias", como se fala. @param {any} p */
-const comoPeriodo = (p) => {
+export const comoPeriodo = (p) => {
   const o = typeof p === 'string' ? { tipo: p } : p;
   if (!ehObjeto(o) || typeof o.tipo !== 'string') return o;
   const tipo = semAcento(o.tipo).replace(/\s+/g, '_');
@@ -49,6 +51,20 @@ const acertarColuna = (c, usados) => {
   usados.push(id);
   return { ...o, id, ...(o.formula === undefined ? {} : { formula: numerosComoTexto(o.formula) }) };
 };
+const META = Object.freeze({
+  'no maximo': 'ate', maximo: 'ate', maxima: 'ate', limite: 'ate', teto: 'ate', menor: 'ate', menor_igual: 'ate', '<=': 'ate', '<': 'ate', 'nao passar': 'ate', 'nao passar de': 'ate',
+  'a partir': 'a_partir', 'a partir de': 'a_partir', 'no minimo': 'a_partir', minimo: 'a_partir', minima: 'a_partir', 'pelo menos': 'a_partir', maior: 'a_partir', maior_igual: 'a_partir', '>=': 'a_partir', '>': 'a_partir', chegar: 'a_partir', 'chegar em': 'a_partir',
+});
+/** O indicador dito só pela coluna, e a meta como se fala: "R$ 5.000,00", "no máximo". Sem dizer se é teto ou alvo, volta. @param {any} v */
+const acertarIndicador = (v) => {
+  const o = typeof v === 'string' ? { coluna: v } : v;
+  if (!ehObjeto(o)) return o;
+  const dita = /** @type {any} */ (metaEscrita(o));
+  const resto = Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'meta'));
+  if (dita === null) return resto;
+  const m = ehObjeto(dita) ? dita : { valor: dita };
+  return { ...resto, meta: { ...m, ...(m.valor === undefined ? {} : { valor: numeroDito(m.valor) }), ...(typeof m.quando === 'string' ? { quando: peloMapa(META, semAcento(m.quando)) } : {}) } };
+};
 /** @param {any[]} alteracoes */
 export const normalizarRelatorio = (alteracoes) => {
   /** @type {any[]} */ const colunas = [];
@@ -60,7 +76,7 @@ export const normalizarRelatorio = (alteracoes) => {
   };
   return alteracoes.map((bruta) => {
     if (!ehObjeto(bruta)) return bruta;
-    let a = comCondicao(naCaixa(comNome({ ...bruta }), { definir_dados: 'dados', coluna: 'coluna', definir_periodo: 'periodo', definir_grafico: 'grafico' }, ['antes_de', 'comparar']));
+    let a = comCondicao(naCaixa(comNome({ ...bruta }), { definir_dados: 'dados', coluna: 'coluna', definir_periodo: 'periodo', definir_grafico: 'grafico', definir_indicador: 'indicador' }, ['antes_de', 'comparar']));
     if (a.op === 'definir_periodo') a = acertarPeriodo(a);
     if (a.op === 'agrupar' && a.grupos !== undefined) a.grupos = emLista(a.grupos)?.map((/** @type {any} */ g) => (typeof g === 'string' ? { campo: g } : ehObjeto(g) && typeof g.por === 'string' ? { ...g, por: semAcento(g.por) } : g));
     if (a.op === 'definir_colunas' && Array.isArray(a.colunas)) {
@@ -74,6 +90,7 @@ export const normalizarRelatorio = (alteracoes) => {
       a = { ...resto, por: emLista(por === undefined && coluna !== undefined ? { coluna, sentido } : por)?.map((/** @type {any} */ x) => { const o = typeof x === 'string' ? { coluna: x } : x; return ehObjeto(o) ? { ...o, coluna: daColuna(o.coluna), sentido: peloMapa(SENTIDO, o.sentido) ?? 'cresce' } : o; }) };
       if (a.por === undefined) delete a.por;
     }
+    if (a.op === 'definir_indicador' && a.indicador !== undefined) a.indicador = acertarIndicador(a.indicador);
     if (a.op === 'definir_grafico' && ehObjeto(a.grafico)) a.grafico = { ...a.grafico, tipo: peloMapa(DESENHO, a.grafico.tipo), ...(a.grafico.colunas === undefined ? {} : { colunas: emLista(a.grafico.colunas)?.map(daColuna) }) };
     return a;
   });

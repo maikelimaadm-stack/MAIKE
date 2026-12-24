@@ -23,15 +23,15 @@ export const pessoal = (c) => tipoDe(c.tipo)?.base === 'texto' && !fonteDoModulo
 export const semPessoal = (c) => (Array.isArray(c.campos) ? { ...c, campos: c.campos.filter((/** @type {any} */ f) => !pessoal(f)) } : c);
 // ─── o valor, como a pessoa fala e como ela lê ───────────────────────────────
 
-/** "1.234,5", "8,5 L", 8.5 → "1234.5", "8.5", "8.5". Sem como ler, devolve como veio e o campo recusa. @param {any} v */
+/** "1.234,5", "8,5 L", "R$ 5.000", 8.5 → "1234.5", "8.5", "5000", "8.5". Sem como ler, devolve como veio e o campo recusa. @param {any} v */
 export const numeroDito = (v) => {
   if (typeof v === 'number') return Number.isFinite(v) ? Number(v.toFixed(8)).toString() : v;
   if (typeof v !== 'string') return v;
-  const m = /^\s*(?:[A-Z]{0,3}\$\s*)?(-?\d[\d.,]*)\s*[^\d]{0,12}$/u.exec(v);
+  const m = /^\s*([A-Z]{0,3}\$)?\s*(-?\d[\d.,]*)\s*[^\d]{0,12}$/u.exec(v);
   if (!m) return v.trim();
-  const n = m[1];
-  // Com vírgula, ponto é milhar; sem ela, "1.234" de três em três é milhar e "8.5" é decimal.
-  return n.includes(',') ? n.replace(/\./g, '').replace(',', '.') : /^-?\d{1,3}(\.\d{3}){2,}$/.test(n) ? n.replace(/\./g, '') : n;
+  const n = m[2];
+  // Com vírgula, ponto é milhar; sem ela, de três em três é milhar quando repete ("1.234.567") ou quando é dinheiro ("R$ 5.000"), e "8.5" é decimal.
+  return n.includes(',') ? n.replace(/\./g, '').replace(',', '.') : (m[1] ? /^-?[1-9]\d{0,2}(\.\d{3})+$/ : /^-?\d{1,3}(\.\d{3}){2,}$/).test(n) ? n.replace(/\./g, '') : n;
 };
 /** Data e hora sem fuso é a da fazenda. @param {any} v @param {string} fuso */
 export const instanteDito = (v, fuso) => {
