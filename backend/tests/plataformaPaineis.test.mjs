@@ -47,6 +47,8 @@ describe('o documento', () => {
     assert.deepEqual(codigos(com({ tipo: 'relatorio', relatorio: 'saiu' })), ['relatorio_desconhecido']);
     assert.deepEqual([codigos(com({ tipo: 'relatorio', salvo: 'meu' })), codigos(com({ tipo: 'relatorio', salvo: 'meu' }), { paraTodos: true })], [[], ['so_da_pessoa']]);
     assert.deepEqual(codigos({ ...com(VALOR.parte), periodo: { tipo: 'mes_atual', campo: 'emissao' } }), ['formato']);
+    assert.deepEqual(codigos({ ...com(VALOR.parte), periodo: { tipo: 'mes_atual', lixo: 1 } }), ['formato']);
+    assert.deepEqual([false, true].map((paraTodos) => codigos(com({ tipo: 'indicador', indicador: 'proprio.s_1' }), { existe: { ...existe, indicadores: { 'proprio.s_1': { nome: 'Meu' } } }, paraTodos })), [[], ['so_da_pessoa']]);
     assert.deepEqual(codigos({ ...com(VALOR.parte), partes: Array.from({ length: 17 }, (_, i) => ({ id: `p${i}`, tipo: 'titulo', texto: 'a' })) }), ['formato']);
   });
 });
@@ -94,10 +96,12 @@ describe('no banco', () => {
     assert.equal(recusa.status, 400);
     assert.match(JSON.stringify(recusa.corpo), /só você abre/);
     const painel = await publicarTudo(doc);
-    const { token } = await pessoaCom({ estoque: ['visualizar'] });
+    const { token } = await pessoaCom({ 'sup-estoque': ['visualizar'] });
     const dela = await listar(token);
     assert.deepEqual([dela.publicados.map((p) => [p.id, p.ambiente, p.documento.partes.length]), dela.montados, dela.pode], [[[painel.id, 'real', 2]], [], { ver: false, montar: false, publicar: false }]);
     assert.deepEqual((await listar()).montados.map((p) => p.nome).sort(), ['Com o que não é de todos', 'Da fazenda']);
+    const semVer = await pessoaCom({ tarefas: ['visualizar'] });
+    assert.deepEqual((await listar(semVer.token)).publicados, [], 'quem não abre nenhuma parte não vê nem o nome');
     assert.deepEqual([(await listar(outro.token, outro.e1.id)).publicados, (await chamar('GET', `/plataforma/paineis?empresa_id=${s.e1.id}`, null, outro.token)).status === 200], [[], false]);
     const { definicao: fora } = await definir('PUT', `/studio/definicoes/${painel.id}/situacao`, { versao: painel.versao, situacao: 'arquivado' });
     assert.deepEqual([(await listar(token)).publicados, (await ok(chamar('GET', `/plataforma/paineis/arquivados?empresa_id=${s.e1.id}`))).arquivados.map((p) => p.id)], [[], [fora.id]]);

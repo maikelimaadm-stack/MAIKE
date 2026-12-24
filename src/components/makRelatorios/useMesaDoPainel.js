@@ -9,6 +9,9 @@ import { frase } from "@/domain/makStudio/documento";
 import { abrirPainel, fraseDaRecusa, guardarParaMim, publicarPainel } from "@/services/makPaineisService";
 import { aplicarNoPainel, conferirPainel } from "../../../compartilhado/plataforma/paineis/index.js";
 
+/** Guardar um painel não muda conta nenhuma: só a lista e o que está aberto são lidos de novo. @param {import('@tanstack/react-query').QueryClient} cliente */
+export const avisarQueMudouOPainel = (cliente) => Promise.all(['paineis', 'painel-aberto'].map((oque) => cliente.invalidateQueries({ queryKey: [CHAVE_DOS_RELATORIOS, oque] })));
+
 /**
  * D-PROD-857 — a mesa do painel aberto: o rascunho na tela, conferido a cada toque com as regras do servidor. Nada é gravado sem
  * Guardar ou Publicar.
@@ -27,7 +30,9 @@ export function useMesaDoPainel({ chave, novo, empresaId, aoGuardar }) {
   const rascunho = useRascunho({ inicial: chave ? null : novo, guardado: chave ? aberto.data ?? null : null, documentoDe: (g) => g.documento, gravando });
   const { doc, atual, base, por, assumir, comOperacao } = rascunho;
   const existe = useMemo(() => (relatorios.data && indicadores.data ? existeNoPainel(relatorios.data, indicadores.data) : undefined), [relatorios.data, indicadores.data]);
-  const problemasDe = (/** @type {boolean} */ paraTodos) => (doc ? conferirPainel(doc, { existe, daTela: true, paraTodos }).problemas.map((p) => ({ ...p, mensagem: frase(p.mensagem) })) : []);
+  // Só para ela, a parte que esta fazenda não mostra não impede: o painel é o mesmo nas outras.
+  const naoImpede = (/** @type {any} */ p) => ['indicador_desconhecido', 'relatorio_desconhecido'].includes(p.codigo);
+  const problemasDe = (/** @type {boolean} */ paraTodos) => (doc ? conferirPainel(doc, { existe, daTela: true, paraTodos }).problemas.filter((p) => paraTodos || !naoImpede(p)).map((p) => ({ ...p, mensagem: frase(p.mensagem) })) : []);
   const pendente = Boolean(doc) && (chave ? Boolean(base) && !rascunho.semMudanca : doc.partes.length > 0);
 
   /** Muda o rascunho da tela pela lista fechada de alterações. @param {any[]} alteracoes */
@@ -49,7 +54,7 @@ export function useMesaDoPainel({ chave, novo, empresaId, aoGuardar }) {
     } catch (e) {
       return { ok: false, mensagem: fraseDaRecusa(e, semInternet()) };
     } finally {
-      await cliente.invalidateQueries({ queryKey: [CHAVE_DOS_RELATORIOS] });
+      await avisarQueMudouOPainel(cliente);
       const novoDele = deu && qual === chave ? cliente.getQueryData([CHAVE_DOS_RELATORIOS, "painel-aberto", chave]) : null;
       if (novoDele && novoDele !== base) assumir(novoDele);
       setOcupada(null);

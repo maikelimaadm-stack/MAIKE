@@ -1,6 +1,7 @@
 /** O painel montado pela pessoa (D-PROD-857), na tela: a lista, o que cada parte mostra e o que ainda dá para incluir. Puro. */
 import { comLinha } from './lista';
-import { pedidoDoCartao } from './painel';
+import { paraAFrente, pedidoDoCartao } from './painel';
+import { periodoNaTela } from './palavras';
 
 /** @typedef {import('./lista').LinhaDoRelatorio} LinhaDoRelatorio @typedef {import('./palavras').SituacaoDoRelatorio} SituacaoDoRelatorio */
 /** @typedef {{ id: string, nome: string, situacao: SituacaoDoRelatorio, documento: any }} LinhaDoPainel */
@@ -9,6 +10,8 @@ export const linhasDosPaineis = (r) => comLinha(r, (id, c, situacao) => ({ id, n
 /** Os que se abrem para ver: o rascunho só aparece a quem monta, e o que saiu de uso, a ninguém. @param {readonly LinhaDoPainel[]} linhas */
 export const paraVer = (linhas) => linhas.filter((l) => ['so_eu', 'todos', 'teste'].includes(l.situacao));
 
+/** Os relatórios que se abrem. */
+export const SE_ABREM = Object.freeze(['so_eu', 'todos']);
 /** De onde vem o relatório da parte. @param {any} p */
 export const chaveDaParte = (p) => (p.salvo ? `g:${p.salvo}` : `d:${p.relatorio}`);
 /** @param {string} chave */
@@ -44,10 +47,23 @@ export const blocosDoPainel = (doc, relatorios, indicadores) => {
       else blocos.push({ id: parte.id, tipo: 'indicadores', partes: [parte] });
     } else if (parte.tipo === 'relatorio') {
       const linha = porChave.get(chaveDaParte(parte)) ?? null;
-      if (linha && !linha.motivo) blocos.push({ id: parte.id, tipo: 'relatorio', parte, linha }); else fora.push(parte);
+      // Em rascunho, em teste ou fora de uso, ele aparece a quem monta, mas ainda não gera para ninguém.
+      if (linha && !linha.motivo && SE_ABREM.includes(linha.situacao)) blocos.push({ id: parte.id, tipo: 'relatorio', parte, linha }); else fora.push(parte);
     }
   }
   return { blocos, fora };
 };
 /** O pedido de um relatório no período do painel; sem período, cada um no dele. @param {LinhaDoRelatorio} l @param {any} periodo */
 export const pedidoDaParte = (l, periodo) => pedidoDoCartao({ id: l.id, chave: l.id, grupo: null, titulo: l.nome, por_tempo: l.por_tempo, periodo: l.periodo }, periodo);
+/** O nome no cartão; quando ele não segue o período do painel, diz qual é o dele. @param {LinhaDoRelatorio} l @param {any} periodo */
+export const tituloDaParte = (l, periodo) => (l.periodo && (!periodo || paraAFrente(l.periodo)) ? `${l.nome} · ${periodoNaTela(l.periodo)}` : l.nome);
+/**
+ * Para onde vai a parte, contando só as que aparecem: ao lado de uma escondida, mover um lugar não mudaria nada na tela.
+ * @param {any} doc @param {readonly any[]} fora @param {string} id @returns {{ antes: number|null, depois: number|null }}
+ */
+export const vizinhosDaParte = (doc, fora, id) => {
+  const vistas = doc.partes.filter((/** @type {any} */ p) => !fora.includes(p));
+  const i = vistas.findIndex((/** @type {any} */ p) => p.id === id);
+  const lugar = (/** @type {any} */ p) => (i >= 0 && p ? doc.partes.indexOf(p) : null);
+  return { antes: lugar(vistas[i - 1]), depois: lugar(vistas[i + 1]) };
+};

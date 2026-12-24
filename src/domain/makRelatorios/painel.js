@@ -77,7 +77,7 @@ export const painelPronto = (fonte, existe) => {
   };
 };
 /** O que olha para a frente (as contas da semana que vem) não troca pelo período do painel, que olha para trás. @param {any} p */
-const paraAFrente = (p) => p?.tipo === 'proximos_dias' || p?.tipo === 'intervalo';
+export const paraAFrente = (p) => p?.tipo === 'proximos_dias' || p?.tipo === 'intervalo';
 /** Os da pessoa na frente; os prontos completam. @param {readonly LinhaDoRelatorio[]} dela já só os deste painel @param {readonly CartaoDoPainel[]} prontos @returns {CartaoDoPainel[]} */
 export const cartoesDoPainel = (dela, prontos) => {
   const usados = new Set(dela.map((l) => l.painel?.grupo));

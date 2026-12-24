@@ -20,6 +20,8 @@ export const TIPO_PAINEL = 'painel';
 export const LIMITES_PAINEL = Object.freeze({ partes: 16, nome: 120, titulo: 60, texto: 600 });
 export const MOSTRAS = Object.freeze(['grafico', 'tabela']);
 export const LARGURAS = Object.freeze(['meia', 'inteira']);
+/** O indicador que nasce de um relatório guardado só pela pessoa. */
+const INDICADOR_SO_DELA = 'proprio.s_';
 const RE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const CHAVES = Object.freeze(/** @type {Record<string, string[]>} */ ({
   indicador: ['id', 'tipo', 'indicador'], relatorio: ['id', 'tipo', 'relatorio', 'salvo', 'mostra', 'largura'], titulo: ['id', 'tipo', 'texto'],
@@ -54,7 +56,8 @@ export const conferirPainel = (doc, { existe, daTela = false, paraTodos = false 
   if (doc.descricao && (typeof doc.descricao !== 'string' || doc.descricao.length > lim.texto)) barra('limite', 'descricao', `a descrição passa de ${lim.texto} letras`);
   if (doc.periodo !== null && doc.periodo !== undefined) {
     if (doc.periodo.campo !== undefined) barra('formato', 'periodo', 'o período do painel vale pela data de cada relatório');
-    else conferirLeitura({ periodo: doc.periodo }, {}, { barra, falta });
+    else if (ehObjeto(doc.periodo)) so(doc.periodo, ['tipo', 'dias', 'de', 'ate'], 'periodo');
+    conferirLeitura({ periodo: doc.periodo }, {}, { barra, falta });
   }
   if (!Array.isArray(doc.partes) || doc.partes.length > lim.partes) { barra('formato', 'partes', `partes: uma lista de até ${lim.partes}`); return fim(); }
   if (!doc.partes.some((/** @type {any} */ p) => ['indicador', 'relatorio'].includes(p?.tipo))) falta('falta', 'partes', 'inclua um relatório ou um indicador');
@@ -76,6 +79,7 @@ export const conferirPainel = (doc, { existe, daTela = false, paraTodos = false 
       else if (!p.texto.trim()) falta('falta', `${onde}.texto`, 'escreva o título, ou tire essa parte');
     } else if (p.tipo === 'indicador') {
       if (typeof p.indicador !== 'string') barra('formato', `${onde}.indicador`, 'o indicador é um código');
+      else if (paraTodos && p.indicador.startsWith(INDICADOR_SO_DELA)) falta('so_da_pessoa', onde, 'há um indicador de um relatório que só você abre: publique o relatório antes, ou tire do painel');
       else if (existe && !doMapa(existe.indicadores, p.indicador)) falta('indicador_desconhecido', onde, 'um dos indicadores saiu de uso, ou você não pode ver: tire do painel');
     } else {
       const [deTodos, meu] = [p.relatorio !== undefined, p.salvo !== undefined];
@@ -83,7 +87,7 @@ export const conferirPainel = (doc, { existe, daTela = false, paraTodos = false 
       if (!MOSTRAS.includes(p.mostra)) barra('formato', `${onde}.mostra`, `mostra: ${MOSTRAS.join(' ou ')}`);
       if (!LARGURAS.includes(p.largura)) barra('formato', `${onde}.largura`, `largura: ${LARGURAS.join(' ou ')}`);
       if (meu && paraTodos) falta('so_da_pessoa', onde, 'há um relatório que só você abre: publique ele antes, ou tire do painel');
-      else if (deTodos && existe?.relatorios && !doMapa(existe.relatorios, p.relatorio)) falta('relatorio_desconhecido', onde, 'um dos relatórios saiu de uso: tire do painel');
+      else if (deTodos && existe?.relatorios && !doMapa(existe.relatorios, p.relatorio)) falta('relatorio_desconhecido', onde, 'um dos relatórios saiu de uso, ou não chega a esta fazenda: tire do painel');
     }
   });
   return fim();

@@ -87,5 +87,5 @@
   .mk-aut__decidir > button { height: 46px; flex: 1 1 0; }
   /* Com três, o de confirmar fica numa linha só dele, embaixo. */
   .mk-aut__decidir > button:nth-child(3) { flex-basis: 100%; }
-  .ds-segmentado + .mk-aut__proposta { margin-top: 12px; }
+  .ds-segmentado + :is(.mk-aut__proposta, .mk-aut__campos) { margin-top: 12px; }
 }

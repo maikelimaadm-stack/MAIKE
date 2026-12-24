@@ -10,6 +10,7 @@
  * Dividir com outras pessoas é publicar como definição, com as rotas das definições.
  */
 import { conferirPainel, painelVazio } from '../../../compartilhado/plataforma/paineis/index.js';
+import { prepararRelatorio } from './relatorios/gerar.js';
 
 const ID = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' };
 const objeto = (/** @type {Record<string, any>} */ properties) => ({ type: 'object', additionalProperties: false, properties, required: Object.keys(properties) });
@@ -25,19 +26,27 @@ export const registrarRotasDosPaineis = async (app, porta) => {
   const naoAchei = () => porta.recusa('PAINEL_NAO_ENCONTRADO', 'painel não encontrado', null, { especie: 'nao_encontrado' });
   /** @param {any} request @param {string} [empresaPedida] */
   const entrar = async (request, empresaPedida) => {
-    const pessoa = await porta.pessoa(request.contexto);
+    const pessoa = await porta.pessoaComModulos(request.contexto, empresaPedida ?? null);
     if (!porta.ligado(pessoa.usuarioId)) throw porta.recusa('MODULO_DESLIGADO', 'os painéis ainda não estão ligados para você', null, { especie: 'proibido' });
     return { pessoa, empresaId: empresaPedida ? await porta.empresa(pessoa, empresaPedida) : '' };
   };
   const cartao = (/** @type {any} */ doc) => ({ nome: String(doc?.nome ?? ''), descricao: doc?.descricao ?? '', documento: doc });
+  /** Quem não vê nenhuma parte de um painel de todos também não vê o nome dele nem os títulos. @param {any} pessoa @param {string} empresaId */
+  const oQueAbre = async (pessoa, empresaId) => {
+    const { indicadores } = porta.existePara(pessoa);
+    const relatorios = new Set((await porta.relatorios.publicados(pessoa, empresaId, 'real')).filter((/** @type {any} */ r) => prepararRelatorio(porta, pessoa, r.documento).ok).map((/** @type {any} */ r) => r.id));
+    return (/** @type {any} */ doc) => doc.partes.some((/** @type {any} */ p) => (p.tipo === 'indicador' ? Object.hasOwn(indicadores, p.indicador) : p.tipo === 'relatorio' && relatorios.has(p.relatorio)));
+  };
   const guardado = (/** @type {any} */ r) => ({ id: r.id, alterado_em: r.updatedAt.toISOString(), ...cartao(r.documento) });
 
   app.get('/plataforma/paineis', { ...comSessao, schema: { querystring: FAZENDA } }, async (request) => {
     const { pessoa, empresaId } = await entrar(request, /** @type {any} */ (request.query).empresa_id);
     const doAmbiente = async (/** @type {'real'|'teste'} */ ambiente) => (await porta.paineis.publicados(pessoa, empresaId, ambiente)).map((/** @type {any} */ r) => ({ id: r.id, versao: r.versao, ambiente, ...cartao(r.documento) }));
     const [reais, testes, meus, montados] = [await doAmbiente('real'), await doAmbiente('teste'), await porta.paineis.salvos.listar(pessoa), await porta.paineis.montados(pessoa, empresaId)];
+    const deTodos = [...reais, ...testes.filter((/** @type {any} */ t) => !reais.some((/** @type {any} */ r) => r.id === t.id && r.versao === t.versao))];
+    const abre = deTodos.length ? await oQueAbre(pessoa, empresaId) : () => false;
     return {
-      publicados: [...reais, ...testes.filter((/** @type {any} */ t) => !reais.some((/** @type {any} */ r) => r.id === t.id && r.versao === t.versao))],
+      publicados: deTodos.filter((r) => abre(r.documento)),
       meus: meus.map(guardado),
       montados: montados.map((/** @type {any} */ d) => ({ id: d.id, situacao: d.situacao, versao: d.versao, versao_teste: d.versao_teste, versao_real: d.versao_real, alterado_em: d.updatedAt.toISOString(), ...cartao(d.rascunho) })),
       pode: porta.paineis.poderes(pessoa),

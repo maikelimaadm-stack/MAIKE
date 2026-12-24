@@ -18205,3 +18205,19 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 9. **Códigos internos não aparecem** nas mensagens de campo ou módulo que saiu.
 
 **Consequência.** Nenhuma migração. Automação ligada em "este mês" avisa de novo no começo de cada mês, que é o que se esperava dela.
+
+## D-PROD-857 — O painel montado pela pessoa
+
+**Contexto.** Cada lista de dados já tinha um painel pronto, mas não dava para juntar numa página só o gasto por natureza, o combustível por máquina e as contas da semana.
+
+**Decisão.**
+
+1. **O painel não guarda conta nenhuma.** É um documento com até 16 partes (indicador, relatório ou título), na ordem da pessoa. Cada parte aponta para um relatório ou indicador que já existe, e quem abre vê com a própria permissão. Não há jeito novo de calcular.
+2. **Mesmo caminho dos relatórios, sem migração.** O que é só dela mora na tabela dos relatórios guardados, com `tipo: painel`; o de todos é uma definição, com versões, teste, arquivar e voltar. O que não diz o tipo continua sendo relatório.
+3. **De todos não cita o que é de uma pessoa só.** Publicar com um relatório guardado, ou com o indicador que nasce dele, é recusado antes de criar qualquer coisa.
+4. **Quem não abre nenhuma parte não vê o painel**, nem o nome nem os títulos. Quem abre algumas vê essas, e a contagem das que faltam.
+5. **O período do painel** vale para cada relatório que tem período, menos a linha do tempo e o que tem datas próprias ou olha para a frente. O cartão que não segue diz no nome qual é o período dele. Quem só vê troca o período sem gravar nada.
+6. **O painel dela é o mesmo em todas as fazendas.** A parte que uma fazenda não mostra não impede de guardar; impede de publicar.
+7. **No máximo quatro contas por vez** saem da tela, e os indicadores do painel inteiro vão numa consulta só. Guardar o painel não refaz conta nenhuma.
+
+**Consequência.** O painel dela abre primeiro em Relatórios > Painéis; o pronto de cada lista continua na mesma escolha.

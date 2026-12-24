@@ -9,7 +9,7 @@
 .mk-rel__indicadores span, .mk-rel__indicadores small { color: var(--ds-texto-2); font-size: 12.5px; }
 .mk-rel__indicadores small { display: block; }
 .mk-rel__indicadores small.mk-rel__var { white-space: normal; }
-.mk-rel__indicadores div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 2px 0; }
+.mk-rel__indicadores div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; margin: 2px 0; }
 .mk-rel__indicadores b { overflow-wrap: anywhere; color: var(--ds-texto); font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .mk-rel .mk-rel__var, .mk-rel__var { color: var(--ds-texto-2); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .mk-rel .mk-rel__var.is-bom, .mk-rel__var.is-bom { color: var(--ds-acento-texto); }
@@ -122,6 +122,7 @@
 .mk-pnl :is(.mk-graf h4, .mk-graf figcaption) { display: flex; min-height: 32px; align-items: center; margin: 0 0 4px; padding-right: 44px; }
 .mk-pnl .mk-graf { padding-top: 6px; }
 .mk-pnl { display: grid; gap: 12px; }
+.mk-pnl > .mk-studio__acoes { margin-left: 0; }
 .mk-pnl__cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; }
 .mk-pnl__cartao { position: relative; display: grid; min-width: 0; }
 .mk-pnl [aria-busy="true"] { opacity: .55; }

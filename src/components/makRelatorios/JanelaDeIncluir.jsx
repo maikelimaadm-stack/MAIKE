@@ -4,7 +4,7 @@ import { B1Switch } from "@/components/cadastro/base1/Base1Ui";
 import { CampoTexto } from "@/components/gestao/GestaoFormParts";
 import { Campos, Segmento } from "@/components/makAutomacoes/PecasDaAutomacao";
 import { Linha, Linhas, Nota } from "@/components/makStudio/PecasDoStudio";
-import { jaIncluidos, parteDoRelatorio } from "@/domain/makRelatorios/meuPainel";
+import { SE_ABREM, jaIncluidos, parteDoRelatorio } from "@/domain/makRelatorios/meuPainel";
 import { ROTULO_DA_SITUACAO, nomeDaArea, periodoNaTela } from "@/domain/makRelatorios/palavras";
 import { t } from "@/lib/i18n";
 import { semAcento } from "../../../compartilhado/makStudio/constantes.js";
@@ -21,7 +21,7 @@ export default function JanelaDeIncluir({ doc, relatorios, indicadores, nomeDosD
   const cheio = doc.partes.length >= LIMITES_PAINEL.partes;
   const serve = (/** @type {string} */ nome) => semAcento(nome).includes(semAcento(busca.trim()));
   const linhas = oque === "relatorios"
-    ? relatorios.filter((l) => !l.motivo && ["so_eu", "todos"].includes(l.situacao)).map((l) => ({ id: l.id, nome: l.nome, detalhe: [nomeDosDados(l.fonte), periodoNaTela(l.periodo).toLowerCase(), ROTULO_DA_SITUACAO[l.situacao].toLowerCase()].filter(Boolean).join(" · "), parte: parteDoRelatorio(l) }))
+    ? relatorios.filter((l) => !l.motivo && SE_ABREM.includes(l.situacao)).map((l) => ({ id: l.id, nome: l.nome, detalhe: [nomeDosDados(l.fonte), periodoNaTela(l.periodo).toLowerCase(), ROTULO_DA_SITUACAO[l.situacao].toLowerCase()].filter(Boolean).join(" · "), parte: parteDoRelatorio(l) }))
     : indicadores.map((i) => ({ id: `i:${i.id}`, nome: i.nome, detalhe: [nomeDaArea(i.modulo), i.descricao].filter(Boolean).join(" · "), parte: { tipo: "indicador", indicador: i.id } }));
   const vistas = linhas.filter((l) => serve(l.nome));
   const trocar = (/** @type {typeof linhas[number]} */ l) => { const id = dentro.get(l.id); mudar([id ? { op: "tirar_parte", id } : { op: "incluir_parte", parte: l.parte }]); };

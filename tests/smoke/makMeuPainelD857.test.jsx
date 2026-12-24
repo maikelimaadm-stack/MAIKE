@@ -7,7 +7,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { API_FAKE, escolherOpcao, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
 import { criarServidorDosRelatorios } from '../apoio/servidorDosRelatorios.js';
 import { documentoPronto } from '@/domain/makRelatorios/prontos';
-import { blocosDoPainel, jaIncluidos, parteDoRelatorio, pedidoDaParte } from '@/domain/makRelatorios/meuPainel';
+import { criarFila } from '@/lib/filaDePedidos';
+import { blocosDoPainel, jaIncluidos, parteDoRelatorio, pedidoDaParte, tituloDaParte, vizinhosDaParte } from '@/domain/makRelatorios/meuPainel';
 import { painelVazio } from '../../compartilhado/plataforma/paineis/index.js';
 
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ clienteId: 'cli-1', user: { id: 'u1', nome: 'DONO' } }) }));
@@ -38,7 +39,7 @@ const abrir = async (mais = '') => {
   render(<MemoryRouter initialEntries={[`/makstudio?parte=relatorios&ver=paineis${mais}`]}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })}><MakStudio /><AvisosHost /><Endereco /></QueryClientProvider></MemoryRouter>);
 };
 const noDialogo = async (nome) => clicar(within(await screen.findByRole('alertdialog')).getByRole('button', { name: nome }));
-const cartao = (nome) => screen.findByRole('region', { name: nome }, { timeout: 4000 });
+const cartao = (nome) => screen.findByRole('region', { name: new RegExp(`^${nome}( ·|$)`) }, { timeout: 4000 });
 const noMenu = async (nome, opcao) => { await clicar(screen.getByRole('button', { name: `Opções de ${nome}` })); await clicar(await screen.findByRole('menuitem', { name: opcao })); };
 const ligar = async (nome) => clicar(await within(screen.getByTestId('painel-janela-incluir')).findByRole('switch', { name: nome }));
 const ordem = () => [...screen.getByTestId('meu-painel').children].map((x) => x.getAttribute('aria-label') ?? texto(x).slice(0, 24));
@@ -62,6 +63,34 @@ describe('as regras', () => {
   });
 });
 
+describe('as regras da revisão', () => {
+  const linha = (id, o = {}) => /** @type {any} */ ({ id, nome: id, fonte: 'f', periodo: { tipo: 'mes_atual' }, situacao: 'todos', motivo: null, por_tempo: false, grafico: true, ...o });
+  it('o que está fora de uso, em teste ou em rascunho não vira cartão de erro', () => {
+    const doc = { ...painelVazio('x'), partes: ['a', 'b', 'c', 'd'].map((id) => ({ id, tipo: 'relatorio', relatorio: id })) };
+    const { blocos, fora } = blocosDoPainel(doc, [linha('d:a'), linha('d:b', { situacao: 'fora' }), linha('d:c', { situacao: 'teste' }), linha('d:d', { situacao: 'rascunho' })], []);
+    expect([blocos.map((b) => b.id), fora.map((p) => p.id)]).toEqual([['a'], ['b', 'c', 'd']]);
+    expect([vizinhosDaParte({ partes: [doc.partes[0], doc.partes[1], { id: 'z' }] }, [doc.partes[1]], 'z'), vizinhosDaParte(doc, fora, 'b')]).toEqual([{ antes: 0, depois: null }, { antes: null, depois: null }]);
+  });
+  it('quem não segue o período do painel diz qual é o dele', () => {
+    const mes = { tipo: 'mes_anterior' };
+    expect([tituloDaParte(linha('A'), mes), tituloDaParte(linha('A', { periodo: { tipo: 'proximos_dias', dias: 7 } }), mes), tituloDaParte(linha('A', { periodo: null }), null)]).toEqual(['A', 'A · Próximos 7 dias', 'A']);
+    expect(tituloDaParte(linha('A'), null)).toMatch(/^A · Este mês/);
+  });
+  it('a fila manda poucos por vez, na ordem, e segue depois de um erro', async () => {
+    const fila = criarFila(2);
+    const abertos = []; const soltar = [];
+    const pedir = (n) => fila(() => { abertos.push(n); return new Promise((ok, nao) => { soltar[n] = n === 1 ? () => nao(new Error('caiu')) : () => ok(n); }); });
+    const todos = Promise.allSettled([0, 1, 2, 3].map(pedir));
+    await Promise.resolve(); await Promise.resolve();
+    expect(abertos).toEqual([0, 1]);
+    soltar[1](); await new Promise((r) => { setTimeout(r); });
+    expect(abertos).toEqual([0, 1, 2]);
+    soltar[0](); soltar[2](); await new Promise((r) => { setTimeout(r); });
+    soltar[3]();
+    expect((await todos).map((x) => x.value ?? x.reason.message)).toEqual([0, 'caiu', 2, 3]);
+  });
+});
+
 describe('montar', () => {
   it('escolhe, arruma, guarda só para ela, e o painel passa a abrir primeiro', async () => {
     await servidor.semear(documentoPronto('gastos-por-natureza'), 'todos');
@@ -79,7 +108,7 @@ describe('montar', () => {
     await ligar('Mortalidade (%)');
     await clicar(screen.getByRole('button', { name: 'Pronto' }));
     await cartao('Gastos por natureza');
-    await waitFor(() => expect(ordem()).toEqual(['Gastos por natureza', 'Combustível por máquina', expect.stringMatching(/Mortalidade/)]));
+    await waitFor(() => expect(ordem()).toEqual([expect.stringMatching(/^Gastos por natureza · /), expect.stringMatching(/^Combustível por máquina · /), expect.stringMatching(/Mortalidade/)]));
     await noMenu('Mortalidade (%)', 'Mover para o começo');
     await noMenu('Gastos por natureza', 'Largura inteira');
     await noMenu('Combustível por máquina', 'Mostrar a tabela');
@@ -149,6 +178,35 @@ describe('montar', () => {
     await waitFor(() => expect([...servidor.meus.keys()]).toEqual([r.slice(2)]));
     expect(painel).toMatch(/^g:/);
     expect(await screen.findByTestId('painel-da-fonte')).toBeInTheDocument();
+  }, 20_000);
+  it('guardar não refaz as contas; o relatório que não chega a esta fazenda não impede, mas impede publicar', async () => {
+    const r = await servidor.semear(documentoPronto('combustivel'), 'so_eu');
+    const painel = await servidor.semear({ ...painelVazio('Meu'), partes: [{ id: 'a', tipo: 'relatorio', salvo: r.slice(2), mostra: 'grafico', largura: 'meia' }, { id: 'b', tipo: 'relatorio', relatorio: 'de_outra', mostra: 'grafico', largura: 'meia' }] }, 'so_eu');
+    await abrir(`&painel=${encodeURIComponent(painel)}`);
+    await digitar(await screen.findByTestId('painel-nome'), 'Outro nome');
+    await cartao('Combustível por máquina');
+    await waitFor(() => expect(servidor.pedidos).toHaveLength(1));
+    await clicar(await screen.findByTestId('painel-guardar'));
+    await waitFor(() => expect([...servidor.meus.values()].map((m) => m.documento.nome)).toContain('Outro nome'));
+    await waitFor(() => expect(screen.queryByTestId('painel-pendente')).toBeNull());
+    expect(servidor.pedidos).toHaveLength(1);
+    await clicar(screen.getByTestId('painel-publicar'));
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(/só você abre/);
+  }, 20_000);
+  it('trocar o período apaga os números antigos até os novos chegarem', async () => {
+    await servidor.semear({ ...painelVazio('Meu'), periodo: { tipo: 'mes_ate_hoje' }, partes: [{ id: 'b', tipo: 'indicador', indicador: 'rebanho.mortalidade' }] }, 'so_eu');
+    await abrir();
+    await screen.findByText('Mortalidade (%)');
+    const lista = () => screen.getByTestId('relatorio-indicadores').parentElement;
+    expect(lista()).toHaveAttribute('aria-busy', 'false');
+    let soltar; const espera = new Promise((ok) => { soltar = ok; });
+    const responder = servidor.responder;
+    servidor = { ...servidor, responder: async (req) => { if (req.path === '/plataforma/indicadores/valores') await espera; return responder(req); } };
+    await clicar(screen.getByTestId('relatorio-periodo'));
+    await clicar(await within(await screen.findByTestId('relatorio-periodo-itens')).findByText('Mês passado'));
+    await waitFor(() => expect(lista()).toHaveAttribute('aria-busy', 'true'));
+    await act(async () => { soltar(); });
+    await waitFor(() => expect(lista()).toHaveAttribute('aria-busy', 'false'));
   }, 20_000);
   it('a parte que saiu de uso é contada, e as outras aparecem; sem internet, tentar de novo', async () => {
     await servidor.semear({ ...painelVazio('Meu'), partes: [{ id: 'a', tipo: 'relatorio', salvo: 'nao_existe', mostra: 'grafico', largura: 'meia' }, { id: 'b', tipo: 'indicador', indicador: 'rebanho.mortalidade' }] }, 'so_eu');

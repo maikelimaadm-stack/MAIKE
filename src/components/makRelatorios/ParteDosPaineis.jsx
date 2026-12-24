@@ -30,7 +30,7 @@ const Mais = ICONE_DA_ACAO.maisOpcoes.web;
 /** Os módulos criados vêm primeiro: é para eles que não há outra tela com números. @param {any} existe */
 const dadosDoPainel = (existe) => { const todos = opcoesDeDados(existe); const criado = (/** @type {{ value: string }} */ o) => existe.fontes[o.value].modulo === "studio"; return [...todos.filter(criado), ...todos.filter((o) => !criado(o))]; };
 
-/** O painel do endereço, com a mesa dele. @param {{ chave: string|null, novo: any, empresaId: string, aoGuardar: (chave: string) => void, aoVoltar: () => void, aoSair: () => void, pendente: React.MutableRefObject<boolean> }} props */
+/** O painel do endereço, com a mesa dele. @param {{ chave: string|null, novo: any, empresaId: string, aoGuardar: (chave: string) => void, aoVoltar: (o?: { descartar?: boolean }) => void, aoSair: () => void, pendente: React.MutableRefObject<boolean> }} props */
 function Aberto({ chave, novo, empresaId, aoGuardar, aoVoltar, aoSair, pendente }) {
   const mesa = useMesaDoPainel({ chave, novo, empresaId, aoGuardar });
   pendente.current = mesa.pendente;
@@ -65,7 +65,7 @@ export default function ParteDosPaineis({ alto, empresaId, abrir, comecarCom }) 
   /** O que ela acabou de montar é o que aparece quando volta. */
   const montado = useRef(/** @type {string|null} */ (null));
   if (parte.id) montado.current = parte.id;
-  if (!parte.naLista) return <Aberto key={`${empresaId}.${parte.id ?? "novo"}`} chave={parte.id} novo={parte.nova} empresaId={empresaId} pendente={parte.pendente} aoGuardar={parte.guardou} aoVoltar={() => void parte.voltar()} aoSair={parte.paraALista} />;
+  if (!parte.naLista) return <Aberto key={`${empresaId}.${parte.id ?? "novo"}`} chave={parte.id} novo={parte.nova} empresaId={empresaId} pendente={parte.pendente} aoGuardar={parte.guardou} aoVoltar={(o) => void parte.voltar(o)} aoSair={parte.paraALista} />;
 
   const meus = paraVer(paineis.data?.linhas ?? []);
   // O rascunho que só quem monta vê não abre para ver: vai direto para a mesa.

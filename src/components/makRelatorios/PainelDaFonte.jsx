@@ -14,15 +14,17 @@ import { PERIODO_DO_PAINEL, cartoesDoPainel, painelPronto, pedidoDoCartao } from
 import { celulaNaTela } from "@/domain/makRelatorios/valores";
 import { fraseDaRecusa, gerarRelatorio, listarRelatorios } from "@/services/makRelatoriosService";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
+import { criarFila } from "@/lib/filaDePedidos";
 import { t } from "@/lib/i18n";
 
 /** @typedef {import("@/domain/makRelatorios/painel").CartaoDoPainel} CartaoDoPainel */
 const Editar = ICONE_DA_ACAO.editar.web;
 const LINHAS = 5;
+export const emFila = criarFila(4);
 /** @param {string} empresaId @param {any} pedido @param {number} [linhas] */
 const useResultado = (empresaId, pedido, linhas = LINHAS) => useQuery({
   queryKey: [CHAVE_DOS_RELATORIOS, "painel", empresaId, JSON.stringify(pedido), linhas], enabled: Boolean(pedido), retry: false, staleTime: 60_000, refetchOnWindowFocus: false, placeholderData: keepPreviousData,
-  queryFn: () => gerarRelatorio(empresaId, pedido, { por_pagina: linhas }),
+  queryFn: () => emFila(() => gerarRelatorio(empresaId, pedido, { por_pagina: linhas })),
 });
 
 /** Os números do período, com quanto mudaram. @param {{ empresaId: string, pedido: any }} props */
