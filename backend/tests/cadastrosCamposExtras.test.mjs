@@ -81,7 +81,9 @@ for (const [alvo, c] of Object.entries(CADASTROS)) {
         assert.equal(criou.dados_novos.campos_extras[rotulo], 'um');
         assert.deepEqual([mudou.dados_anteriores.campos_extras, mudou.dados_novos.campos_extras], [{ [rotulo]: 'um' }, { [rotulo]: 'dois' }]);
         certo(await editar(A.admin, m, { extras: { [valor]: '11' }, extras_versao: 1 }));
-        const restrito = JSON.stringify((await historico(c.entidade, r.id)).at(-1));
+        // Só os campos e o que mudou neles: a hora do registro também pode ter "10.5" (19:19:10.592).
+        const { dados_anteriores: de, dados_novos: para } = (await historico(c.entidade, r.id)).at(-1);
+        const restrito = JSON.stringify([de, para], (chave, v) => (['created_date', 'updated_date'].includes(chave) ? undefined : v));
         assert.ok(restrito.includes('campos_extras') && !restrito.includes('10.5'), restrito);
       } else {
         assert.deepEqual([mudou.dados_novos.campos_extras, mudou.dados_novos.campos_alterados], [[rotulo], ['campos_extras']]);
