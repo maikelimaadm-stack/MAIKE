@@ -125,9 +125,16 @@ export const juntarPor = (doc, existe, agrupar) => {
   const ficam = linhas.filter((l) => [...citados(l.regra)].every((c) => ha.has(c)));
   return [{ op: 'agrupar', ...(todos ?? { campos: null }) }, ...(ficam.length !== linhas.length ? [{ op: 'definir_condicao', condicao: escreverCondicoes({ modo, linhas: ficam }) }] : [])];
 };
+/** Por quem se começa a juntar, nas listas em que o primeiro campo diz pouco: o gasto é de cada produto, e não de "entrada" e "saída". */
+const QUEM_SE_JUNTA = Object.freeze(/** @type {Record<string, string>} */ ({
+  'estoque.movimentos': 'produto', 'financeiro.titulos': 'parceiro', 'financeiro.baixas': 'parceiro', 'financeiro.itens': 'item', 'financeiro.por_natureza': 'natureza',
+  'rebanho.grupos': 'pasto', 'rebanho.movimentos': 'pasto', 'rebanho.acontecimentos': 'categoria', 'rebanho.entradas': 'fornecedor', 'tarefas.lancamentos': 'responsavel',
+  'atividades.produtos': 'produto', 'atividades.maquinas': 'bem', 'atividades.pessoas': 'pessoa', 'patrimonio.diario': 'bem', 'patrimonio.preventivas': 'bem',
+}));
 /** Um começo que já diz alguma coisa: quantos e a soma do primeiro número, por quem é. A pagar e a receber, ou entrada e saída, não se somam: o lado entra junto. @param {any} doc @param {OQueExiste} existe @returns {any[]} */
 export const comecarAJuntar = (doc, existe) => {
-  const quem = camposParaJuntar(doc, existe).find((c) => ['texto', 'opcao'].includes(c.tipo));
+  const servem = camposParaJuntar(doc, existe).filter((c) => ['texto', 'opcao'].includes(c.tipo));
+  const quem = servem.find((c) => c.id === QUEM_SE_JUNTA[doc.olhar?.fonte ?? '']) ?? servem[0];
   const numero = camposDaConta(doc, existe, 'soma').find(campoSeSoma);
   const separa = numero ? camposParaJuntar(doc, existe).find((c) => c.id === O_QUE_SEPARA[doc.olhar?.fonte ?? '']) : undefined;
   const quantos = contaNova(doc, existe, 'contagem');
