@@ -24,7 +24,7 @@ const rotulo = `${ATO}-${LARGURA < 640 ? 'celular' : 'computador'}`;
 const e2e = criarEnsaio({
   nome: 'studio', out: process.env.E2E_OUT || path.join(RAIZ, 'e2e-studio', rotulo), apiPort: 3399, webPort: 5399,
   servidor: 'scripts/dev/servidor-com-ia-falsa.mjs',
-  ambiente: { MAK_STUDIO_LIGADO_PARA: '*', MAK_STUDIO_EFEITOS_LIGADOS: 'estoque.saida', AUTOMACOES_SEGREDO: SEGREDO },
+  ambiente: { MAK_STUDIO_LIGADO_PARA: '*', MAK_STUDIO_EFEITOS_LIGADOS: 'estoque.saida,manutencao.tarefa', AUTOMACOES_SEGREDO: SEGREDO },
   ambienteDaTela: { VITE_ASSISTENTE_LIGADO: 'true' }, contexto: { permissions: ['geolocation'], geolocation: { latitude: -15.6, longitude: -56.1, accuracy: 6 } },
 });
 const op = () => `op-${randomUUID()}`;
@@ -52,7 +52,7 @@ const MODULOS = {
     marca: 'Serraria Central', outraMarca: { destino: 'Cerâmica Sem Sinal' }, buscaOutra: 'Cerâmica Sem Sinal', grande: { destino: 'Porto Grande', quantidade: '50', preco: '300' },
   },
   checklist: {
-    modelo: 'Checklist de máquinas', novo: 'Novo checklist', efeito: 'Tarefa de manutenção', lista: 'Checklists de máquinas',
+    modelo: 'Checklist de máquinas', novo: 'Novo checklist', pronto: 'Tarefa de manutenção', lista: 'Checklists de máquinas',
     campoNovo: 'Turno', confirma: true,
     preencher: async (a, _s, { obs = 'Antes do plantio' } = {}) => {
       await a.cadastro('c_maquina', /Trator TP-02/i);
@@ -256,6 +256,23 @@ const executar = async () => {
       await e2e.esperarBanco(async () => (await registros(id)).every((r) => r.situacao === 'confirmado'), 'o registro confirmado');
       await a.shot('confirmado');
     });
+
+    if (m.pronto) {
+      await passo('o que ficou pronto em outro módulo: nada muda até alguém confirmar', async () => {
+        const manutencoes = () => s.prisma.manutencaoBem.findMany({ where: { cliente_id: s.cliente_id, excluido_em: null } });
+        await visivel(page.getByTestId('uso-efeito').filter({ hasText: `${m.pronto}: pronta` })).waitFor();
+        await a.shot('pronta');
+        e2e.igual((await manutencoes()).length, 0, 'manutenções antes de alguém confirmar');
+        await tocar(page.getByTestId('uso-conferir-efeito'));
+        await page.getByTestId('automacao-proposta').waitFor();
+        await a.shot('conferir');
+        await tocar(page.getByRole('button', { name: 'Confirmar e lançar' }));
+        const [feita] = await e2e.esperarBanco(async () => { const l = await manutencoes(); return l.length === 1 ? l : null; }, 'a manutenção');
+        e2e.igual([feita.bem_id, feita.tipo, feita.descricao, feita.situacao].join('|'), [s.trator.id, 'CORRETIVA', 'Abastecer antes de sair', 'ABERTA'].join('|'), 'a manutenção que nasceu');
+        await visivel(page.getByTestId('uso-efeito').filter({ hasText: `${m.pronto}: lançada` })).waitFor();
+        await a.shot('lancada');
+      });
+    }
 
     if (m.grande) {
       await passo('acima de R$ 10.000: espera a aprovação, e aprovar confirma', async () => {
