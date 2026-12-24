@@ -392,5 +392,7 @@
   "verde": "Green",
   "vermelho": "Red",
   "vezes": "× times",
-  "voltarNota": "The draft becomes the one from version {{numero}}. What everyone opens doesn't change until you publish."
+  "voltarNota": "The draft becomes the one from version {{numero}}. What everyone opens doesn't change until you publish.",
+  "comAEscolhaDele": "{{nome}} · with its own choice",
+  "todaAFazenda": "{{nome}} · whole farm"
 }

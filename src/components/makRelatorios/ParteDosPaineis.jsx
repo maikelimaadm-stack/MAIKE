@@ -15,9 +15,11 @@ import { Pilula, PilulaDePeriodo } from "./PecasDoRelatorio";
 import { querSair } from "./useAbrirRegistro";
 import { useMesaDoPainel } from "./useMesaDoPainel";
 import { CHAVE_DOS_RELATORIOS, semInternet, useMontadorDoRelatorio } from "./useMesaDoRelatorio";
-import { usePaineis } from "./usePaineis";
+import PilulaSoDe, { useNomesDoRecorte } from "./PilulaSoDe";
+import { separaPor } from "./SoDeUm";
+import { useIndicadoresQueVe, usePaineis, useRelatoriosDaFazenda } from "./usePaineis";
 import { opcoesDeDados } from "@/domain/makRelatorios/editor";
-import { paraVer } from "@/domain/makRelatorios/meuPainel";
+import { aceitosDoPainel, blocosDoPainel, paraVer } from "@/domain/makRelatorios/meuPainel";
 import { copiaDoDocumento } from "@/domain/makStudio/documento";
 import { fraseDaRecusa, listarArquivados, trazerDeVolta } from "@/services/makPaineisService";
 import { ICONE_DA_ACAO, sfDaAcao } from "@/lib/icones/iconesDoSistema";
@@ -38,13 +40,18 @@ function Aberto({ chave, novo, empresaId, aoGuardar, aoVoltar, aoSair, pendente 
   return <DetalheDoPainel mesa={mesa} empresaId={empresaId} aoVoltar={aoVoltar} aoSair={aoSair} />;
 }
 
-/** Um painel dela aberto para ver, no período que ela escolher agora. @param {{ linha: import("@/domain/makRelatorios/meuPainel").LinhaDoPainel, empresaId: string, alto: React.ReactNode, lado: React.ReactNode }} props */
+/** Um painel dela aberto para ver, no período e só da máquina, do produto ou do depósito que ela escolher agora. @param {{ linha: import("@/domain/makRelatorios/meuPainel").LinhaDoPainel, empresaId: string, alto: React.ReactNode, lado: React.ReactNode }} props */
 function Vendo({ linha, empresaId, alto, lado }) {
   const [periodo, setPeriodo] = useState(linha.documento.periodo);
+  const [recorte, setRecorte] = useState(/** @type {Record<string, string>} */ ({}));
+  const nomes = useNomesDoRecorte(empresaId, recorte);
+  const relatorios = useRelatoriosDaFazenda(empresaId).data;
+  const indicadores = useIndicadoresQueVe(empresaId).data;
+  const aceitos = relatorios && indicadores ? separaPor(aceitosDoPainel(blocosDoPainel(linha.documento, relatorios, indicadores).blocos, indicadores)) : [];
   return (
     <div className="mk-pnl" data-testid="painel-aberto">
-      <div className="mk-rel__pilulas">{alto}{periodo ? <PilulaDePeriodo periodo={periodo} onChange={setPeriodo} /> : null}{lado}</div>
-      <MeuPainel doc={linha.documento} empresaId={empresaId} periodo={periodo} />
+      <div className="mk-rel__pilulas">{alto}{periodo ? <PilulaDePeriodo periodo={periodo} onChange={setPeriodo} /> : null}{aceitos.length ? <PilulaSoDe aceitos={aceitos} recorte={recorte} nomes={nomes} empresaId={empresaId} onChange={setRecorte} /> : null}{lado}</div>
+      <MeuPainel doc={linha.documento} empresaId={empresaId} periodo={periodo} recorte={recorte} />
     </div>
   );
 }

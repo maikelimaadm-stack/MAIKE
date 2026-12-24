@@ -7,10 +7,12 @@ import { Botao, Nota } from "@/components/makStudio/PecasDoStudio";
 import GraficoDoRelatorio from "./GraficoDoRelatorio";
 import JanelaDosRegistros from "./JanelaDosRegistros";
 import { PilulaDePeriodo, Variacao } from "./PecasDoRelatorio";
+import PilulaSoDe, { useNomesDoRecorte } from "./PilulaSoDe";
+import { separaPor } from "./SoDeUm";
 import { TabelaDaPrevia } from "./TabelaDoRelatorio";
 import { CHAVE_DOS_RELATORIOS, semInternet, useMontadorDoRelatorio } from "./useMesaDoRelatorio";
 import { doPainel } from "@/domain/makRelatorios/lista";
-import { PERIODO_DO_PAINEL, cartoesDoPainel, painelPronto, pedidoDoCartao } from "@/domain/makRelatorios/painel";
+import { PERIODO_DO_PAINEL, cartoesDoPainel, comAEscolha, painelPronto, pedidoDoCartao } from "@/domain/makRelatorios/painel";
 import { celulaNaTela } from "@/domain/makRelatorios/valores";
 import { fraseDaRecusa, gerarRelatorio, listarRelatorios } from "@/services/makRelatoriosService";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
@@ -82,6 +84,8 @@ export const AjustarCartao = ({ nome, aoAbrir }) => <button type="button" classN
  */
 export default function PainelDaFonte({ fonte, empresaId, alto = null, lado = null, ajustar }) {
   const [periodo, setPeriodo] = useState(/** @type {any} */ (PERIODO_DO_PAINEL));
+  const [recorte, setRecorte] = useState(/** @type {Record<string, string>} */ ({}));
+  const nomes = useNomesDoRecorte(empresaId, recorte);
   const montador = useMontadorDoRelatorio();
   const lista = useQuery({ queryKey: [CHAVE_DOS_RELATORIOS, "linhas", empresaId], queryFn: () => listarRelatorios(empresaId) });
   const existe = montador.data?.existe;
@@ -91,11 +95,12 @@ export default function PainelDaFonte({ fonte, empresaId, alto = null, lado = nu
   if (!pronto) return <div className="mk-pnl">{alto ? <div className="mk-rel__pilulas">{alto}{lado}</div> : null}<div className="mk-studio__cartao" data-testid="painel-sem-dados"><Nota>{t("reports.painelForaDoAlcance", "Estes dados não estão disponíveis para você.")}</Nota></div></div>;
   // Sem a lista dos relatórios, os prontos ainda servem; esperar por ela evita trocar um cartão pelo outro na frente da pessoa.
   const cartoes = lista.isPending ? [] : cartoesDoPainel(doPainel(lista.data ?? [], fonte), pronto.graficos);
+  const soDe = separaPor(pronto.so_de.aceita);
   return (
     <div className="mk-pnl" data-testid="painel-da-fonte">
-      <div className="mk-rel__pilulas">{alto}{pronto.numeros?.periodo ? <PilulaDePeriodo periodo={periodo} onChange={setPeriodo} /> : null}{lado}</div>
-      {pronto.numeros ? <Numeros empresaId={empresaId} pedido={pedidoDoCartao({ id: "numeros", grupo: null, titulo: "", por_tempo: false, documento: pronto.numeros }, periodo)} /> : null}
-      <div className="mk-pnl__cartoes">{cartoes.map((c) => <CartaoDoRelatorio key={c.id} empresaId={empresaId} titulo={c.titulo} pedido={pedidoDoCartao(c, periodo)} acao={ajustar ? <AjustarCartao nome={c.titulo} aoAbrir={() => ajustar(c)} /> : null} />)}</div>
+      <div className="mk-rel__pilulas">{alto}{pronto.numeros?.periodo ? <PilulaDePeriodo periodo={periodo} onChange={setPeriodo} /> : null}{soDe.length ? <PilulaSoDe aceitos={soDe} recorte={recorte} nomes={nomes} empresaId={empresaId} onChange={setRecorte} /> : null}{lado}</div>
+      {pronto.numeros ? <Numeros empresaId={empresaId} pedido={pedidoDoCartao({ id: "numeros", grupo: null, titulo: "", por_tempo: false, documento: pronto.numeros, so_de: pronto.so_de }, periodo, recorte)} /> : null}
+      <div className="mk-pnl__cartoes">{cartoes.map((c) => <CartaoDoRelatorio key={c.id} empresaId={empresaId} titulo={comAEscolha(c.titulo, c.so_de, recorte)} pedido={pedidoDoCartao(c, periodo, recorte)} acao={ajustar ? <AjustarCartao nome={c.titulo} aoAbrir={() => ajustar(c)} /> : null} />)}</div>
     </div>
   );
 }

@@ -14,7 +14,7 @@
  * Dividir com outras pessoas é publicar como definição, com as rotas das definições.
  */
 import { ErroPlataforma, TIPOS_COMPARACAO, TIPOS_PERIODO } from '../../../compartilhado/plataforma/index.js';
-import { ALTERACOES_DO_RELATORIO, conferirRelatorio, relatorioVazio, resumirRelatorio, vocabularioDoRelatorio } from '../../../compartilhado/plataforma/relatorios/index.js';
+import { ALTERACOES_DO_RELATORIO, conferirRelatorio, relatorioVazio, resumirRelatorio, soDeUm, vocabularioDoRelatorio } from '../../../compartilhado/plataforma/relatorios/index.js';
 import { FORMATOS, exportarRelatorio } from './relatorios/exportar.js';
 import { gerarRelatorio, prepararRelatorio } from './relatorios/gerar.js';
 import { simularRelatorio } from './relatorios/simular.js';
@@ -73,7 +73,7 @@ export const registrarRotasDosRelatorios = async (app, porta) => {
   /** O que a lista mostra de cada um. @param {any} pessoa @param {any} documento */
   const cartao = (pessoa, documento) => {
     const { existe, doc, ok, problemas, escondidas } = prepararRelatorio(porta, pessoa, documento);
-    return { nome: String(doc.nome ?? ''), descricao: doc.descricao ?? '', fonte: doc.fonte ?? null, periodo: doc.periodo ?? null, comparar: doc.comparar ?? null, painel: noPainel(doc, existe), por_tempo: porTempo(doc, existe), grafico: Boolean(doc.grafico), abre: ok, motivo: ok ? null : problemas[0].mensagem, escondidas };
+    return { nome: String(doc.nome ?? ''), descricao: doc.descricao ?? '', fonte: doc.fonte ?? null, periodo: doc.periodo ?? null, comparar: doc.comparar ?? null, painel: noPainel(doc, existe), por_tempo: porTempo(doc, existe), grafico: Boolean(doc.grafico), so_de: soDeUm(doc, existe), abre: ok, motivo: ok ? null : problemas[0].mensagem, escondidas };
   };
 
   app.get('/plataforma/relatorios', { ...comSessao, schema: { querystring: FAZENDA } }, async (request) => {

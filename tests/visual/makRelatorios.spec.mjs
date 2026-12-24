@@ -90,6 +90,20 @@ test('relatórios: o painel montado pela pessoa', async ({ page }) => {
   await expect(page).toHaveScreenshot('mak-painel-ver-fim.png');
 });
 
+test('relatórios: o painel só de uma máquina', async ({ page }) => {
+  await page.goto('/makstudio?parte=relatorios&ver=paineis');
+  await esperarTela(page, page.getByRole('region', { name: 'Gastos por natureza' }).getByRole('list'));
+  await page.getByTestId('relatorio-ver-so-de').click();
+  await page.getByTestId('ver-bem_id').click();
+  await page.getByText('TRATOR TP-02').last().click();
+  await page.getByRole('button', { name: 'Pronto' }).click();
+  await esperarTela(page, page.getByRole('region', { name: 'Gastos por natureza · toda a fazenda' }).getByRole('list'));
+  await page.mouse.move(2, 2);
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-painel-so-de.png');
+});
+
 test('relatórios: montar o painel', async ({ page }) => {
   await page.goto('/makstudio?parte=relatorios&ver=paineis');
   await esperarTela(page, page.getByTestId('painel-montar'));

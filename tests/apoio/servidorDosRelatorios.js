@@ -8,7 +8,7 @@ import { TIPOS_DO_STUDIO, criarCicloDeDefinicoes } from '../../compartilhado/mak
 import { RecusaDoStudio, criarArmazemEmMemoria, criarServicoDeDefinicoes } from '../../compartilhado/makStudio/servico/index.js';
 import { ErroPlataforma } from '../../compartilhado/plataforma/index.js';
 import { TIPO_DE_DEFINICAO_PAINEL } from '../../compartilhado/plataforma/paineis/index.js';
-import { TIPO_DE_DEFINICAO_RELATORIO, agrupado, conferirRelatorio, documentoDoDetalhe, linhasDaLinha, montarGrafico, montarRelatorio, planoDoGrafico, paraQuemAbre, semColunasVazias } from '../../compartilhado/plataforma/relatorios/index.js';
+import { TIPO_DE_DEFINICAO_RELATORIO, agrupado, conferirRelatorio, documentoDoDetalhe, linhasDaLinha, montarGrafico, montarRelatorio, planoDoGrafico, paraQuemAbre, semColunasVazias, soDeUm } from '../../compartilhado/plataforma/relatorios/index.js';
 import { FONTE_DO_MODULO, ID_DO_MODULO, linhasDoModulo } from './moduloComoFonte.js';
 import EXISTE from './montadorDasAutomacoes.js';
 
@@ -54,7 +54,7 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
   /** @type {string[]} */ const gravacoes = [];
   /** @type {any[]} */ const pedidos = [];
   const porTempo = (/** @type {any} */ d) => (d.grupos ?? []).some((/** @type {any} */ g) => existe.fontes[d.fonte]?.campos.find((/** @type {any} */ c) => c.id === g.campo)?.tipo === 'data');
-  const cartao = (/** @type {any} */ d) => { if (d.tipo === 'painel') return { nome: d.nome, descricao: d.descricao, documento: d }; const r = conferirRelatorio(d, { existe }); return { por_tempo: porTempo(d), grafico: Boolean(d.grafico), nome: d.nome, descricao: d.descricao, fonte: d.fonte, periodo: d.periodo, comparar: d.comparar, painel: d.painel ? { grupo: d.grupos[0]?.campo ?? null, por_tempo: d.grupos.some((/** @type {any} */ g) => existe.fontes[d.fonte]?.campos.find((/** @type {any} */ c) => c.id === g.campo)?.tipo === 'data') } : null, abre: r.ok, motivo: r.ok ? null : r.problemas[0].mensagem, escondidas: 0 }; };
+  const cartao = (/** @type {any} */ d) => { if (d.tipo === 'painel') return { nome: d.nome, descricao: d.descricao, documento: d }; const r = conferirRelatorio(d, { existe }); return { por_tempo: porTempo(d), grafico: Boolean(d.grafico), so_de: soDeUm(d, existe), nome: d.nome, descricao: d.descricao, fonte: d.fonte, periodo: d.periodo, comparar: d.comparar, painel: d.painel ? { grupo: d.grupos[0]?.campo ?? null, por_tempo: d.grupos.some((/** @type {any} */ g) => existe.fontes[d.fonte]?.campos.find((/** @type {any} */ c) => c.id === g.campo)?.tipo === 'data') } : null, abre: r.ok, motivo: r.ok ? null : r.problemas[0].mensagem, escondidas: 0 }; };
   const recusar = (/** @type {string} */ m) => { throw new RecusaDoStudio('relatorio_invalido', m, {}, 'invalido'); };
   const indicador = (/** @type {string} */ id, /** @type {string|null} */ comparar) => {
     const [valor = null, antes = null, variacao = null, moeda = null, unidade = null, casas = 0] = VALORES[id] ?? [];

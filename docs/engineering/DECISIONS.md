@@ -18221,3 +18221,15 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 7. **No máximo quatro contas por vez** saem da tela, e os indicadores do painel inteiro vão numa consulta só. Guardar o painel não refaz conta nenhuma.
 
 **Consequência.** O painel dela abre primeiro em Relatórios > Painéis; o pronto de cada lista continua na mesma escolha.
+
+## D-PROD-858 — O painel só de uma máquina, de um produto ou de um depósito
+
+**Contexto.** Um relatório já podia ser visto só de uma máquina. No painel, a pessoa teria que abrir um por um.
+
+**Decisão.**
+
+1. **Uma escolha no alto vale para o painel inteiro**, no montado e no pronto de cada lista. É só para ver: nada do que está guardado muda.
+2. **Ela soma ao que cada relatório já separa.** O servidor diz, na lista, por que cadastros cada relatório aceita separar e o que ele já separa (`so_de`); a conta é a mesma de quando se abre o relatório.
+3. **O número nunca parece ser o que não é.** A parte que não se separa por aquilo continua inteira, e o nome diz "toda a fazenda"; a que já foi montada para outra máquina diz "com a escolha dele". Com duas escolhas, a parte que aceita só uma fica inteira.
+
+**Consequência.** Nenhuma migração e nenhuma conta nova no servidor.

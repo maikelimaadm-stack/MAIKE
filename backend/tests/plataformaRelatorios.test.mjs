@@ -231,6 +231,13 @@ describe('guardados e publicados', () => {
     assert.equal((await ok(abrir())).nome, 'Julho');
     const lista = await ok(chamar('GET', `/plataforma/relatorios?empresa_id=${s.e1.id}`));
     assert.deepEqual(lista.meus.map((m) => [m.id, m.abre, m.painel]), [[feito.id, true, null]]);
+    // D-PROD-858: e por que cadastros o painel pode ver só um, sem o que ele já separa.
+    const estoque = { ...relatorioVazio('Estoque'), fonte: 'estoque.camadas', colunas: [{ id: 'q', conta: 'soma', campo: 'quantidade' }], grupos: [{ campo: 'produto' }, { campo: 'unidade' }] };
+    const soDe = async (mais) => { const g = await ok(meus({ ...estoque, ...mais }), 201); const { meus: agora } = await ok(chamar('GET', `/plataforma/relatorios?empresa_id=${s.e1.id}`)); await chamar('DELETE', `/plataforma/relatorios/meus/${g.id}`); return agora.find((m) => m.id === g.id).so_de; };
+    const inteiro = await soDe({});
+    assert.ok(['produto_id', 'local_id'].every((c) => inteiro.aceita.includes(c)));
+    const fixo = await soDe({ recorte: { local_id: 'x1' } });
+    assert.deepEqual([fixo.recorte, fixo.aceita.includes('local_id'), fixo.aceita.includes('produto_id')], [{ local_id: 'x1' }, false, true]);
     // D-PROD-800: a lista já diz o que vai no painel, por que campo separa e se é uma linha do tempo.
     const noPainel = async (grupos) => {
       const d = { ...TITULOS, nome: 'Painel', painel: true, grupos, subtotais: false, ordenar: [], colunas: [{ id: 'quantos', conta: 'contagem' }] };

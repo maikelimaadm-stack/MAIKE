@@ -54,10 +54,10 @@ export const baixarRelatorio = (empresaId, o, formato) => porta.baixar({ empresa
  * Os indicadores que ela vê, com o valor no período. O que não acumula (saldo, cabeças) é sempre o de agora.
  * @param {string} empresaId @param {any} periodo nulo = cada um no período dele @param {string|null} comparar @param {readonly string[]|null} [so] só estes @returns {Promise<any[]>}
  */
-export const indicadoresDaFazenda = async (empresaId, periodo, comparar, so = null) => {
+export const indicadoresDaFazenda = async (empresaId, periodo, comparar, so = null, recorte = {}) => {
   const definicoes = (await porta.indicadores(empresaId)).filter((d) => !so || so.includes(d.id));
   const emLotes = (/** @type {any[]} */ lista, /** @type {number} */ de) => Array.from({ length: Math.ceil(lista.length / de) }, (_, i) => lista.slice(i * de, (i + 1) * de).map((d) => d.id));
-  const pedir = (/** @type {string[]} */ ids) => porta.valores(empresaId, ids, periodo, comparar);
+  const pedir = (/** @type {string[]} */ ids) => porta.valores(empresaId, ids, periodo, comparar, recorte);
   // Os que a pessoa criou vão à parte, em grupos menores: um relatório pesado não leva os do sistema junto.
   const [doSistema, dela] = await Promise.all([
     Promise.all(emLotes(definicoes.filter((d) => !d.proprio), INDICADORES_POR_PEDIDO).map(pedir)),

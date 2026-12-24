@@ -8,7 +8,7 @@ import { API_FAKE, escolherOpcao, instalarBackendFake } from './fixtures/gestaoB
 import { criarServidorDosRelatorios } from '../apoio/servidorDosRelatorios.js';
 import { documentoPronto } from '@/domain/makRelatorios/prontos';
 import { criarFila } from '@/lib/filaDePedidos';
-import { blocosDoPainel, jaIncluidos, parteDoRelatorio, pedidoDaParte, tituloDaParte, vizinhosDaParte } from '@/domain/makRelatorios/meuPainel';
+import { aceitosDoPainel, blocosDoPainel, jaIncluidos, parteDoRelatorio, pedidoDaParte, tituloDaParte, vizinhosDaParte } from '@/domain/makRelatorios/meuPainel';
 import { painelVazio } from '../../compartilhado/plataforma/paineis/index.js';
 
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ clienteId: 'cli-1', user: { id: 'u1', nome: 'DONO' } }) }));
@@ -27,6 +27,7 @@ beforeEach(async () => {
   cair = null;
   instalarBackendFake(async (req) => {
     if (req.path === '/empresas') return { status: 200, body: [{ id: 'emp-1', nome: 'FAZENDA BOA VISTA', ativo: true }] };
+    if (req.path === '/bens-patrimoniais') return { status: 200, body: { items: [{ id: 'b1', nome: 'TRATOR 01' }], has_more: false, next_cursor: null } };
     if (cair?.(req)) throw new TypeError('Failed to fetch');
     return (await servidor.responder(req)) ?? undefined;
   });
@@ -89,6 +90,39 @@ describe('as regras da revisão', () => {
     soltar[3]();
     expect((await todos).map((x) => x.value ?? x.reason.message)).toEqual([0, 'caiu', 2, 3]);
   });
+});
+
+describe('só de uma máquina, de um produto ou de um depósito (D-PROD-858)', () => {
+  const linha = (so_de) => /** @type {any} */ ({ id: 'd:1', nome: 'A', fonte: 'f', periodo: { tipo: 'mes_atual' }, situacao: 'todos', motivo: null, por_tempo: false, grafico: true, so_de });
+  const trator = { bem_id: 'b1' };
+  it('soma ao que o relatório já separa; quem não se separa por isso continua inteiro, e o nome diz', () => {
+    const mes = { tipo: 'mes_anterior' };
+    const [segue, fixo, nada] = [{ recorte: { local_id: 'x' }, aceita: ['bem_id'] }, { recorte: { bem_id: 'b9' }, aceita: [] }, { recorte: {}, aceita: ['produto_id'] }].map(linha);
+    expect([segue, fixo, nada].map((l) => pedidoDaParte(l, mes, trator).ajustes)).toEqual([{ periodo: mes, recorte: { local_id: 'x', bem_id: 'b1' } }, { periodo: mes }, { periodo: mes }]);
+    expect([segue, fixo, nada].map((l) => tituloDaParte(l, mes, trator))).toEqual(['A', 'A · com a escolha dele', 'A · toda a fazenda']);
+    expect(pedidoDaParte(nada, mes, { produto_id: 'p', bem_id: 'b1' }).ajustes.recorte).toBeUndefined();
+    const blocos = [{ id: '1', tipo: 'relatorio', parte: {}, linha: segue }, { id: '2', tipo: 'indicadores', partes: [{ indicador: 'x' }] }, { id: '3', tipo: 'titulo', parte: {} }];
+    expect(aceitosDoPainel(/** @type {any} */ (blocos), [{ id: 'x', recortes: [{ campo: 'produto_id' }, { campo: 'bem_id' }] }])).toEqual(['bem_id', 'produto_id']);
+  });
+  it('escolhe a máquina no alto: relatório e indicador que se separam seguem, e o resto diz que é da fazenda toda', async () => {
+    const r = await servidor.semear(documentoPronto('combustivel'), 'todos');
+    const g = await servidor.semear(documentoPronto('gastos-por-natureza'), 'todos');
+    await servidor.semear({ ...painelVazio('Meu'), periodo: { tipo: 'mes_ate_hoje' }, partes: [{ id: 'a', tipo: 'indicador', indicador: 'patrimonio.custo_combustivel' }, { id: 'b', tipo: 'indicador', indicador: 'rebanho.mortalidade' }, ...[r, g].map((x, i) => ({ id: `r${i}`, tipo: 'relatorio', relatorio: x.slice(2), mostra: 'grafico', largura: 'meia' }))] }, 'so_eu');
+    await abrir();
+    await cartao('Combustível por máquina');
+    await screen.findByText('Mortalidade (%)');
+    const gravou = servidor.gravacoes.length;
+    await clicar(screen.getByTestId('relatorio-ver-so-de'));
+    await clicar(await screen.findByTestId('ver-bem_id'));
+    await clicar(await screen.findByText('TRATOR 01'));
+    await clicar(within(screen.getByTestId('relatorio-janela-so-de')).getByRole('button', { name: 'Pronto' }));
+    await waitFor(() => expect(servidor.pedidos.at(-1).ajustes).toEqual({ periodo: { tipo: 'mes_ate_hoje' }, recorte: { bem_id: 'b1' } }));
+    expect(await screen.findByRole('region', { name: 'Gastos por natureza · toda a fazenda' })).toBeInTheDocument();
+    expect(await screen.findByText('Mortalidade (%) · toda a fazenda')).toBeInTheDocument();
+    expect(screen.getByText('Custo de combustível')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Combustível por máquina' })).toBeInTheDocument();
+    expect(servidor.gravacoes.length).toBe(gravou);
+  }, 20_000);
 });
 
 describe('montar', () => {

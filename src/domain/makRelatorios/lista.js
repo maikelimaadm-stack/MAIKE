@@ -3,7 +3,7 @@
  *
  * `chave` diz de onde ele vem: `g:<id>` guardado só por ela, `d:<id>` definição de todos.
  * @typedef {import('./palavras.js').SituacaoDoRelatorio} SituacaoDoRelatorio
- * @typedef {{ id: string, nome: string, descricao: string, fonte: string|null, periodo: any, comparar: string|null, situacao: SituacaoDoRelatorio, motivo: string|null, painel: { grupo: string|null, por_tempo: boolean }|null, por_tempo: boolean, grafico: boolean }} LinhaDoRelatorio `por_tempo`: a linha do tempo tem o período dela
+ * @typedef {{ id: string, nome: string, descricao: string, fonte: string|null, periodo: any, comparar: string|null, situacao: SituacaoDoRelatorio, motivo: string|null, painel: { grupo: string|null, por_tempo: boolean }|null, por_tempo: boolean, grafico: boolean, so_de: { recorte: Record<string, string>, aceita: string[] } }} LinhaDoRelatorio `por_tempo`: a linha do tempo tem o período dela; `so_de`: o que ele já separa e por que cadastros ainda dá para separar
  */
 /** @param {any} d um montado @returns {SituacaoDoRelatorio} */
 export const situacaoDo = (d) => {
@@ -12,7 +12,7 @@ export const situacaoDo = (d) => {
   return d.versao_real !== null ? 'todos' : 'teste';
 };
 /** @param {string} id @param {any} c o que o servidor diz dele @param {SituacaoDoRelatorio} situacao @returns {LinhaDoRelatorio} */
-const linha = (id, c, situacao) => ({ id, nome: c.nome, descricao: c.descricao ?? '', fonte: c.fonte ?? null, periodo: c.periodo ?? null, comparar: c.comparar ?? null, situacao, motivo: c.abre ? null : c.motivo ?? null, painel: c.painel ?? null, por_tempo: c.por_tempo === true, grafico: c.grafico === true });
+const linha = (id, c, situacao) => ({ id, nome: c.nome, descricao: c.descricao ?? '', fonte: c.fonte ?? null, periodo: c.periodo ?? null, comparar: c.comparar ?? null, situacao, motivo: c.abre ? null : c.motivo ?? null, painel: c.painel ?? null, por_tempo: c.por_tempo === true, grafico: c.grafico === true, so_de: c.so_de ?? { recorte: {}, aceita: [] } });
 /** O que aparece no painel desta lista de dados: o que ela guardou e o que vale para todos. @param {readonly LinhaDoRelatorio[]} linhas @param {string} fonte */
 export const doPainel = (linhas, fonte) => {
   const daqui = linhas.filter((l) => l.painel && l.fonte === fonte && !l.motivo && ['so_eu', 'todos'].includes(l.situacao));

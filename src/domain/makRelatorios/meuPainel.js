@@ -1,6 +1,6 @@
 /** O painel montado pela pessoa (D-PROD-857), na tela: a lista, o que cada parte mostra e o que ainda dá para incluir. Puro. */
 import { comLinha } from './lista';
-import { paraAFrente, pedidoDoCartao } from './painel';
+import { comAEscolha, paraAFrente, pedidoDoCartao } from './painel';
 import { periodoNaTela } from './palavras';
 
 /** @typedef {import('./lista').LinhaDoRelatorio} LinhaDoRelatorio @typedef {import('./palavras').SituacaoDoRelatorio} SituacaoDoRelatorio */
@@ -53,10 +53,17 @@ export const blocosDoPainel = (doc, relatorios, indicadores) => {
   }
   return { blocos, fora };
 };
-/** O pedido de um relatório no período do painel; sem período, cada um no dele. @param {LinhaDoRelatorio} l @param {any} periodo */
-export const pedidoDaParte = (l, periodo) => pedidoDoCartao({ id: l.id, chave: l.id, grupo: null, titulo: l.nome, por_tempo: l.por_tempo, periodo: l.periodo }, periodo);
-/** O nome no cartão; quando ele não segue o período do painel, diz qual é o dele. @param {LinhaDoRelatorio} l @param {any} periodo */
-export const tituloDaParte = (l, periodo) => (l.periodo && (!periodo || paraAFrente(l.periodo)) ? `${l.nome} · ${periodoNaTela(l.periodo)}` : l.nome);
+/** O pedido de um relatório no período do painel; sem período, cada um no dele. @param {LinhaDoRelatorio} l @param {any} periodo @param {Record<string, string>} [recorte] */
+export const pedidoDaParte = (l, periodo, recorte) => pedidoDoCartao({ id: l.id, chave: l.id, grupo: null, titulo: l.nome, por_tempo: l.por_tempo, periodo: l.periodo, so_de: l.so_de }, periodo, recorte);
+/** O nome no cartão; quando ele não segue o período do painel, diz qual é o dele. @param {LinhaDoRelatorio} l @param {any} periodo @param {Record<string, string>} [recorte] */
+export const tituloDaParte = (l, periodo, recorte = {}) => comAEscolha(l.periodo && (!periodo || paraAFrente(l.periodo)) ? `${l.nome} · ${periodoNaTela(l.periodo)}` : l.nome, l.so_de, recorte);
+/** O mesmo contrato para um indicador. @param {any} i */
+export const soDeDoIndicador = (i) => ({ recorte: {}, aceita: (i.recortes ?? []).map((/** @type {any} */ r) => r.campo) });
+/** Por que cadastros alguma parte do painel se separa. @param {ReturnType<typeof blocosDoPainel>['blocos']} blocos @param {readonly any[]} indicadores @returns {string[]} */
+export const aceitosDoPainel = (blocos, indicadores) => {
+  const porId = new Map(indicadores.map((i) => [i.id, soDeDoIndicador(i).aceita]));
+  return [...new Set(blocos.flatMap((b) => (b.tipo === 'relatorio' ? b.linha?.so_de.aceita ?? [] : b.tipo === 'indicadores' ? b.partes.flatMap((p) => porId.get(p.indicador) ?? []) : [])))];
+};
 /**
  * Para onde vai a parte, contando só as que aparecem: ao lado de uma escondida, mover um lugar não mudaria nada na tela.
  * @param {any} doc @param {readonly any[]} fora @param {string} id @returns {{ antes: number|null, depois: number|null }}
