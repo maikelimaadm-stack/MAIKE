@@ -60,6 +60,7 @@
   "coluna": "Columna",
   "colunasEscondidas_one": "{{count}} columna no aparece: el campo salió, o usted no ve estos datos.",
   "colunasEscondidas_other": "{{count}} columnas no aparecen: los campos salieron, o usted no ve estos datos.",
+  "comAEscolhaDele": "{{nome}} · con su propia elección",
   "comOsDadosDeAgora": "Con los datos de ahora",
   "comValor": "{{n}} con valor",
   "comoSeCalcula": "Cómo se calcula",
@@ -364,6 +365,7 @@
   "tituloNoPainel": "Título en el panel",
   "tituloNoPainelNota": "Separa el panel en partes, como Rodeo y Dinero. Entra al final; cámbielo de lugar con su menú.",
   "tituloPercentual": "{{a}} en % de {{b}}",
+  "todaAFazenda": "{{nome}} · toda la finca",
   "todasAsLinhas": "Todas",
   "todos": "Todos",
   "toqueDeNovo": "Toque de nuevo para ver los registros",
@@ -392,7 +394,5 @@
   "verde": "Verde",
   "vermelho": "Rojo",
   "vezes": "× por",
-  "voltarNota": "El borrador pasa a ser el de la versión {{numero}}. Lo que todos abren no cambia hasta que usted publique.",
-  "comAEscolhaDele": "{{nome}} · con su propia elección",
-  "todaAFazenda": "{{nome}} · toda la hacienda"
+  "voltarNota": "El borrador pasa a ser el de la versión {{numero}}. Lo que todos abren no cambia hasta que usted publique."
 }

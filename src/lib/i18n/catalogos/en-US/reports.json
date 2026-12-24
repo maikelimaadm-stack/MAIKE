@@ -60,6 +60,7 @@
   "coluna": "Column",
   "colunasEscondidas_one": "{{count}} column is not shown: the field is gone, or you can't see this data.",
   "colunasEscondidas_other": "{{count}} columns are not shown: the fields are gone, or you can't see this data.",
+  "comAEscolhaDele": "{{nome}} · with its own choice",
   "comOsDadosDeAgora": "With current data",
   "comValor": "{{n}} with a value",
   "comoSeCalcula": "How it's calculated",
@@ -364,6 +365,7 @@
   "tituloNoPainel": "Title in the dashboard",
   "tituloNoPainelNota": "Splits the dashboard into sections, like Herd and Money. It goes at the end; move it with its menu.",
   "tituloPercentual": "{{a}} as % of {{b}}",
+  "todaAFazenda": "{{nome}} · whole farm",
   "todasAsLinhas": "All",
   "todos": "Everyone",
   "toqueDeNovo": "Tap again to see the records",
@@ -392,7 +394,5 @@
   "verde": "Green",
   "vermelho": "Red",
   "vezes": "× times",
-  "voltarNota": "The draft becomes the one from version {{numero}}. What everyone opens doesn't change until you publish.",
-  "comAEscolhaDele": "{{nome}} · with its own choice",
-  "todaAFazenda": "{{nome}} · whole farm"
+  "voltarNota": "The draft becomes the one from version {{numero}}. What everyone opens doesn't change until you publish."
 }
