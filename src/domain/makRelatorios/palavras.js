@@ -6,7 +6,7 @@ import { diaNaTela } from '@/lib/regional/formato';
 /** Quem abre: `so_eu` = guardado por ela; `teste` = publicado só para quem testa; `fora` = tirado de uso. @typedef {'todos'|'teste'|'so_eu'|'rascunho'|'fora'} SituacaoDoRelatorio */
 export const ROTULO_DA_SITUACAO = Object.freeze({
   get todos() { return t('reports.todos', 'Todos'); }, get teste() { return t('reports.emTeste', 'Em teste'); }, get so_eu() { return t('reports.soEu', 'Só eu'); },
-  get rascunho() { return t('reports.rascunho', 'Rascunho'); }, get fora() { return t('reports.foraDeUso', 'Fora de uso'); },
+  get rascunho() { return t('reports.faltaGuardar', 'Falta guardar'); }, get fora() { return t('reports.foraDeUso', 'Fora de uso'); },
 });
 
 const CONTAS = Object.freeze(/** @type {Record<string, () => string>} */ ({

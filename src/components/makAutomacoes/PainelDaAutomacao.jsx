@@ -1,5 +1,5 @@
 import React from "react";
-import { Cartao, Nota } from "@/components/makStudio/PecasDoStudio";
+import { Botao, Cartao, Nota } from "@/components/makStudio/PecasDoStudio";
 import { Resumo } from "./PecasDaAutomacao";
 import { paraResumir } from "@/domain/makAutomacoes/editor";
 import { quandoEmPalavras } from "@/domain/makAutomacoes/palavras";
@@ -46,13 +46,13 @@ export const casosDaSimulacao = (s, doc) => {
   return [...new Set(/** @type {string[]} */ (exemplos).map((x) => String(x).split("\n").filter(Boolean).join(" · ")).filter(Boolean))];
 };
 
-/** O que ela faz, o que falta e o que a simulação achou. @param {{ mesa: import("./useMesaDaAutomacao").MesaDaAutomacao }} props */
-export default function PainelDaAutomacao({ mesa }) {
+/** O que ela faz, o que falta e o que a simulação achou. @param {{ mesa: import("./useMesaDaAutomacao").MesaDaAutomacao, aoMudar?: () => void }} props `aoMudar`: abre as etapas, quando só o resumo aparece */
+export default function PainelDaAutomacao({ mesa, aoMudar = undefined }) {
   const { doc, existe, problemas, simulacao } = mesa;
   const casos = simulacao ? casosDaSimulacao(simulacao, doc) : [];
   return (
     <aside className="mk-aut__painel">
-      <Cartao titulo={t("automation.emPalavras", "Em palavras")} testId="automacao-em-palavras">
+      <Cartao titulo={t("automation.oQueElaFaz", "O que ela faz")} acao={aoMudar ? <Botao rotulo={t("studio.mudar", "Mudar")} onClick={aoMudar} testId="automacao-mudar" /> : null} testId="automacao-em-palavras">
         <Resumo linhas={linhasDoResumo(doc, existe)} />
         {problemas.length ? (
           <ul className="mk-aut__falta" data-testid="automacao-falta">
@@ -60,10 +60,10 @@ export default function PainelDaAutomacao({ mesa }) {
           </ul>
         ) : null}
       </Cartao>
-      <Cartao titulo={t("automation.simulacao", "Simulação")} acao={simulacao ? <small className="mk-studio__nota">{t("automation.nadaFoiEnviado", "Nada foi enviado")}</small> : null} testId="automacao-simulacao">
-        {!simulacao ? <Nota>{t("automation.toqueEmSimular", "Toque em Simular para ver o que ela acharia agora. Nada é enviado nem gravado.")}</Nota> : (
+      <Cartao titulo={t("automation.oQueAchariaAgora", "O que ela acharia agora")} acao={simulacao ? <small className="mk-studio__nota">{t("automation.nadaFoiEnviado", "Nada foi enviado")}</small> : null} testId="automacao-simulacao">
+        {!simulacao ? <Nota>{mesa.ocupada === "simular" ? t("automation.olhando", "Olhando os dados…") : t("automation.toqueParaVer", "Toque em Ver o que acharia. Nada é enviado nem gravado.")}</Nota> : (
           <>
-            {simulacao.antiga ? <Nota>{t("automation.mudouDepois", "Você mudou a automação depois desta simulação. Toque em Simular de novo.")}</Nota> : null}
+            {simulacao.antiga ? <Nota>{t("automation.mudouDepoisDeVer", "Você mudou a automação depois disso. Toque em Ver o que acharia de novo.")}</Nota> : null}
             {simulacaoEmFrases(simulacao, doc).map((f, i) => <p key={f} className={i ? "mk-studio__nota" : "mk-aut__achado"}>{f}</p>)}
             {casos.length ? <ul className="mk-aut__casos" data-testid="automacao-casos">{casos.map((c) => <li key={c}>{c}</li>)}{simulacao.agora.total > casos.length ? <li>{t("automation.eMais", "e mais {{n}}", { n: numeroNaTela(simulacao.agora.total - casos.length) })}</li> : null}</ul> : null}
             {simulacao.avisos.map((/** @type {string} */ a) => <Nota key={a}>{a.charAt(0).toUpperCase() + a.slice(1)}.</Nota>)}

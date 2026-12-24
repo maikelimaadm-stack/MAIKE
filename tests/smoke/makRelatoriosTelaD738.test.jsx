@@ -42,7 +42,7 @@ afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.resto
 const clicar = (el) => act(async () => { fireEvent.click(el); });
 const digitar = (el, value) => act(async () => { fireEvent.change(el, { target: { value } }); });
 const Endereco = () => { const ir = useNavigate(); return <><output data-testid="endereco">{useLocation().search}</output><button type="button" data-testid="voltar-do-aparelho" onClick={() => ir(-1)} /></>; };
-const abrirTela = async (endereco = '/makstudio?parte=relatorios') => {
+const abrirTela = async (endereco = '/makstudio?parte=relatorios&tabela=1') => {
   const { default: MakStudio } = await import('@/pages/MakStudio');
   const { default: AvisosHost } = await import('@/components/common/MaikeAvisosHost');
   const cliente = consultas = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } });
@@ -54,8 +54,9 @@ const naLista = async (nome) => (await screen.findByText(nome)).closest('tr');
 const abrirDaLista = async (nome) => { const linha = await naLista(nome); await act(async () => { fireEvent.doubleClick(linha); }); return screen.findByTestId('relatorio-detalhe'); };
 const aba = (nome) => clicar(screen.getByRole('tab', { name: nome }));
 const comecar = async (pronto) => {
-  await clicar((await screen.findAllByRole('button', { name: /Novo/ }))[0]);
-  await clicar(await screen.findByText(pronto ? 'Usar um pronto' : 'Começar em branco'));
+  await clicar(screen.getAllByRole('button', { name: 'Módulos' })[0]);
+  await clicar(screen.getAllByRole('button', { name: 'Relatórios' })[0]);
+  await clicar(await screen.findByRole('button', { name: pronto ? /^Ver os \d+ prontos$/ : 'Criar do zero' }));
   if (pronto) await clicar(await within(await screen.findByTestId('relatorio-janela-prontos')).findByText(pronto));
   return screen.findByTestId('relatorio-detalhe');
 };
@@ -74,7 +75,7 @@ describe('a lista', () => {
     expect(within(screen.getByTestId('studio-partes')).getByRole('button', { name: 'Relatórios' })).toHaveAttribute('aria-current', 'page');
     await waitFor(() => { for (const x of ['Abastecimentos', 'Este mês, até hoje', 'Período anterior', 'Todos']) expect(linha).toHaveTextContent(x); });
     expect(await naLista('Contas a pagar da semana')).toHaveTextContent(/Próximos 7 dias.*Só eu/);
-    expect(await naLista('Rebanho por pasto e categoria')).toHaveTextContent('Rascunho');
+    expect(await naLista('Rebanho por pasto e categoria')).toHaveTextContent('Falta guardar');
     await abrirDaLista('Combustível por máquina');
     expect(endereco()).toContain(`relatorio=${encodeURIComponent(chave)}`);
     expect(servidor.gravacoes).toEqual([]);
@@ -163,7 +164,7 @@ describe('o que vale para todos', () => {
     expect(servidor.pedidos.at(-1)).toMatchObject({ id, ajustes: { periodo: { tipo: 'mes_ate_hoje' }, comparar: 'periodo_anterior' } });
     await escolherNoMenu('relatorio-periodo', 'Mês passado');
     await waitFor(() => expect(servidor.pedidos.at(-1)).toMatchObject({ id, ajustes: { periodo: { tipo: 'mes_anterior' } } }));
-    await aba('Montar');
+    await aba('Mudar');
     expect(screen.getByTestId('relatorio-nome')).toHaveValue('Rascunho novo');
     await digitar(screen.getByTestId('relatorio-nome'), 'Mais novo');
     await aba('Ver');
@@ -177,7 +178,7 @@ describe('o que vale para todos', () => {
     await abrirTela('/makstudio?parte=relatorios&relatorio=g%3Ameu_1');
     await screen.findByText('TRATOR TP-02', { selector: 'td, td button' });
     expect(screen.getByText(/^1 coluna não aparece/)).toBeInTheDocument();
-    await aba('Montar');
+    await aba('Mudar');
     expect(screen.getByTestId('relatorio-problemas')).toBeInTheDocument();
   });
 });
@@ -252,6 +253,7 @@ describe('montar', () => {
   it('a condição e o que depende de uma coluna: tirar o custo avisa que a parte sai junto', async () => {
     await abrirTela();
     await comecar('Combustível por máquina');
+    await aba('Mudar');
     await clicar(screen.getByTestId('relatorio-condicao-mais'));
     expect(screen.getByTestId('relatorio-em-palavras')).toHaveTextContent('Filtro');
     await clicar(within(screen.getAllByTestId('relatorio-coluna')[1]).getByRole('button', { name: /^Tirar/ }));
@@ -276,6 +278,7 @@ describe('montar', () => {
   it('enquanto guarda, nada muda; o que foi guardado é o que fica', async () => {
     await abrirTela();
     await comecar('Combustível por máquina');
+    await aba('Mudar');
     let soltar = () => {};
     segurar = (req) => (req.method === 'POST' && req.path === '/plataforma/relatorios/meus' ? new Promise((r) => { soltar = r; }) : null);
     await digitar(screen.getByTestId('relatorio-nome'), 'Nome um');
@@ -291,7 +294,7 @@ describe('montar', () => {
     await servidor.semear(documentoPronto('contas-da-semana'), 'so_eu');
     await abrirTela();
     await abrirDaLista('Contas a pagar da semana');
-    await aba('Montar');
+    await aba('Mudar');
     await digitar(screen.getByTestId('relatorio-nome'), 'Contas da semana');
     await clicar(screen.getByTestId('voltar-do-aparelho'));
     await noDialogo('Cancelar');
@@ -339,7 +342,7 @@ describe('nada do que a pessoa montou se perde', () => {
     await servidor.defs.trocarRascunho(servidor.EU, { operation_id: `outra-${mudanca.nome}`, id, versao: definicao.versao, documento: { ...definicao.rascunho, ...mudanca } });
   };
   const publicar = async () => { await clicar(screen.getByTestId('relatorio-publicar')); await clicar(within(await screen.findByTestId('relatorio-janela-publicar')).getByTestId('relatorio-confirmar-publicar')); };
-  const abrirParaMontar = async (chave) => { await abrirTela(`/makstudio?parte=relatorios&relatorio=${encodeURIComponent(chave)}`); await screen.findByTestId('relatorio-detalhe'); await aba('Montar'); };
+  const abrirParaMontar = async (chave) => { await abrirTela(`/makstudio?parte=relatorios&relatorio=${encodeURIComponent(chave)}`); await screen.findByTestId('relatorio-detalhe'); await aba('Mudar'); };
   it('ordenar por duas coisas: a segunda só com a primeira, sem repetir, e trocar uma não perde a outra (D-PROD-844)', async () => {
     await abrirParaMontar(await servidor.semear(documentoPronto('combustivel'), 'todos'));
     const etapa = await screen.findByTestId('relatorio-ordem');
@@ -359,6 +362,7 @@ describe('nada do que a pessoa montou se perde', () => {
   it('escolher de novo a mesma lista de dados não apaga as colunas', async () => {
     await abrirTela();
     await comecar('Combustível por máquina');
+    await aba('Mudar');
     const antes = colunas();
     await escolherOpcao(screen.getByRole('combobox', { name: /Olhar/ }), 'Abastecimentos');
     expect(colunas()).toEqual(antes);
@@ -414,6 +418,7 @@ describe('nada do que a pessoa montou se perde', () => {
   it('guardar só para si sem resposta: guardar de novo adota o que ficou, e não cria outro', async () => {
     await abrirTela();
     await comecar('Combustível por máquina');
+    await aba('Mudar');
     cair = (req) => req.method === 'POST' && req.path === '/plataforma/relatorios/meus';
     await clicar(screen.getByTestId('relatorio-guardar'));
     await noDialogo(/OK|Entendi|Fechar/i);
@@ -436,6 +441,7 @@ describe('nada do que a pessoa montou se perde', () => {
   it('o título de uma coluna se apaga, e fica o nome de sempre como dica', async () => {
     await abrirTela();
     await comecar('Combustível por máquina');
+    await aba('Mudar');
     await clicar(within(screen.getAllByTestId('relatorio-coluna')[1]).getByTitle('Mudar o título'));
     const campo = await screen.findByTestId('relatorio-coluna-titulo');
     await digitar(campo, '');
@@ -450,6 +456,7 @@ describe('o período e as contas', () => {
   it('diz por qual data o período vale, deixa trocar, e ver com outro período não perde a data', async () => {
     await abrirTela();
     await comecar('Contas a pagar da semana');
+    await aba('Mudar');
     expect(screen.getByRole('combobox', { name: 'Período, por Vencimento' })).toBeInTheDocument();
     await escolherOpcao(screen.getByRole('combobox', { name: 'Por qual data' }), 'Emissão');
     expect(screen.getByRole('combobox', { name: 'Período, por Emissão' })).toBeInTheDocument();
@@ -470,7 +477,7 @@ describe('o período e as contas', () => {
     servidor.meus.set('meu_1', { id: 'meu_1', documento });
     await abrirTela('/makstudio?parte=relatorios&relatorio=g%3Ameu_1');
     await screen.findByTestId('relatorio-detalhe');
-    await aba('Montar');
+    await aba('Mudar');
     expect(screen.getByTestId('relatorio-problemas')).toBeInTheDocument();
     await escolherOpcao(screen.getByRole('combobox', { name: 'Período' }), 'Sem período');
     expect(screen.queryByTestId('relatorio-problemas')).toBeNull();
@@ -594,7 +601,7 @@ describe('publicar de novo o que é só dela (D-PROD-807)', () => {
     await abrirTela(`/makstudio${meu}`);
     await screen.findByTestId('relatorio-detalhe');
     // Uma mudança, para a troca ter o que gravar.
-    await aba('Montar');
+    await aba('Mudar');
     await clicar(screen.getAllByRole('switch', { name: /Mostrar no painel/ })[0]);
     await clicar(await screen.findByTestId('relatorio-publicar'));
     const janela = within(await screen.findByTestId('relatorio-janela-publicar'));
@@ -737,7 +744,7 @@ describe('de uma máquina só (D-PROD-809)', () => {
   it('escolhe a máquina na aba de montar, e a tabela e os indicadores são pedidos só dela', async () => {
     await abrirTela();
     await comecar('Combustível por máquina');
-    await aba('Montar');
+    await aba('Mudar');
     await escolherNoMenu('relatorio-so-de-mais', 'Máquina ou bem');
     await clicar(await screen.findByTestId('relatorio-so-de-bem_id'));
     await clicar(await screen.findByText('TRATOR 01'));
@@ -767,7 +774,7 @@ describe('de uma máquina só (D-PROD-809)', () => {
     await clicar(within(await screen.findByTestId('relatorio-janela-so-de')).getByTestId('ver-bem_id'));
     await clicar(await screen.findByText('TRATOR 01'));
     await clicar(within(screen.getByTestId('relatorio-janela-so-de')).getByRole('button', { name: 'Pronto' }));
-    await aba('Montar');
+    await aba('Mudar');
     await escolherNoMenu('relatorio-mais-indicador', 'Pago no período');
     await aba('Ver');
     await waitFor(() => expect(screen.queryByTestId('relatorio-ver-so-de')).toBeNull());

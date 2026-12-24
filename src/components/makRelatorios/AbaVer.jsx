@@ -129,7 +129,7 @@ export default function AbaVer({ mesa, ver }) {
   const deAntes = consulta.isRefetchError && !consulta.isFetching;
   return (
     <div className="mk-rel__ver">
-      {ver.deTodos ? <Nota>{t("reports.vendoODeTodos", "Este é o que todos abrem. O rascunho já mudou e está em Montar; publique para valer para todos.")}</Nota> : null}
+      {ver.deTodos ? <Nota>{t("reports.vendoODeTodos", "Este é o que todos abrem. A mudança que ainda não vale para todos está em Mudar.")}</Nota> : null}
       {ver.comPeriodo || ver.soDe.length ? (
         <div className="mk-rel__pilulas">
           {ver.comPeriodo ? <PilulaDePeriodo periodo={ver.periodo} data={ver.porData} onChange={(periodo) => ver.mudar({ periodo })} /> : null}

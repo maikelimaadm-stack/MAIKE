@@ -9,6 +9,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { API_FAKE, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
+import { irParaParte } from '../apoio/telasDoStudio.js';
 import { criarServidorDoStudio } from '../apoio/servidorDoStudio.js';
 import { CONSTRUTOR_DO_MODULO } from '../../compartilhado/makStudio/construtor.js';
 import { CATALOGO_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/maike.js';
@@ -75,7 +76,7 @@ const abrir = async (pagina, endereco) => {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, networkMode: 'always' } } });
   await act(async () => { render(<MemoryRouter initialEntries={[endereco]}><QueryClientProvider client={cliente}><Pagina /><ConfirmacaoHost /></QueryClientProvider></MemoryRouter>); });
 };
-const abrirLista = async (id) => { await abrir('MakStudio', `/makstudio?definicao=${id}`); await clicar(await screen.findByRole('tab', { name: 'Lista' })); };
+const abrirLista = async (id) => { await abrir('MakStudio', `/makstudio?definicao=${id}`); await irParaParte('Lista'); };
 const abrirUso = (id) => abrir('ModuloCriado', `/modulocriado?m=${id}`);
 const gravou = () => waitFor(() => expect(screen.getAllByRole('switch')[0]).toBeEnabled());
 const menu = async (rotulo, item) => { await clicar(screen.getByRole('button', { name: rotulo })); await clicar(await screen.findByRole('menuitem', { name: item })); await gravou(); };

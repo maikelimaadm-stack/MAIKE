@@ -4,7 +4,7 @@
  *
  *   E2E_ATO=madeira|checklist|pragas|automacoes  E2E_LARGURA=1366|390  node scripts/dev/e2e-studio-real.mjs
  *
- * madeira, checklist e pragas: criar, testar, publicar, lançar, usar sem internet e enviar quando ela volta, relatório, indicador e
+ * madeira, checklist e pragas: criar, experimentar, usar, lançar, usar sem internet e enviar quando ela volta, relatório, indicador e
  * a pessoa com permissão de só ver. automacoes: diesel abaixo do limite, revisão a cada 250 horas e preço 15% maior, montadas na
  * tela, sem aviso antes e com aviso depois do que acontece na fazenda. SÓ roda contra PostgreSQL local.
  */
@@ -183,20 +183,16 @@ const executar = async () => {
         await a.dizer('conversa');
         await ir(`/makstudio?definicao=${d.id}`);
       } else {
-        await a.mais(/^Novo$/);
-        await tocar(page.getByText('Usar um modelo pronto', { exact: true }));
+        await page.getByTestId('studio-inicio').waitFor();
+        await a.shot('inicio');
+        await tocar(page.getByRole('button', { name: /^Ver os \d+ prontos$/ }));
         await tocar(page.getByTestId('studio-janela-modelos').getByRole('button', { name: m.modelo }));
-        await page.getByTestId('studio-detalhe').waitFor();
-        await a.shot('modelo');
-        await tocar(page.getByTestId('studio-guardar'));
       }
-      await visivel(page.getByTestId('studio-passo-testar')).waitFor();
-      await a.shot('rascunho');
-      id = (await s.prisma.definicao.findFirst({ where: { cliente_id: s.cliente_id, tipo: 'modulo' } })).id;
+      await page.getByTestId('studio-montar').waitFor();
+      await a.shot('montar');
     });
 
     await passo('montar: um campo novo', async () => {
-      await tocar(page.getByRole('tab', { name: 'Campos' }));
       await tocar(page.getByRole('button', { name: 'Novo campo' }));
       const janela = page.getByTestId('studio-janela-campo');
       await visivel(janela.getByTestId('studio-campo-nome')).fill(m.campoNovo);
@@ -205,13 +201,15 @@ const executar = async () => {
       if (await opcoes.count()) await visivel(opcoes).fill('Manhã\nTarde');
       await a.shot('campo-novo');
       await tocar(janela.getByRole('button', { name: 'Salvar' }));
-      await e2e.esperarBanco(async () => JSON.stringify((await s.prisma.definicao.findUnique({ where: { id } })).rascunho).includes(m.campoNovo), 'o campo novo no rascunho');
-      await visivel(page.getByTestId('studio-passo-testar')).waitFor();
+      // O que se monta fica guardado sozinho.
+      const feito = await e2e.esperarBanco(async () => (await s.prisma.definicao.findMany({ where: { cliente_id: s.cliente_id, tipo: 'modulo' } })).find((d) => JSON.stringify(d.rascunho).includes(m.campoNovo)), 'o campo novo guardado');
+      id = feito.id;
+      await visivel(page.getByRole('button', { name: `Mudar ${m.campoNovo}` })).waitFor();
       await a.shot('campos');
     });
 
-    await passo('testar e lançar em teste', async () => {
-      await tocar(page.getByTestId('studio-passo-testar'));
+    await passo('experimentar: lançar sem valer', async () => {
+      await tocar(page.getByTestId('studio-testar'));
       await page.getByTestId('uso-formulario').waitFor();
       await m.preencher(a, s);
       await a.shot('teste-preenchido');
@@ -220,22 +218,21 @@ const executar = async () => {
       await a.shot('teste-salvo');
     });
 
-    await passo('publicar para todos', async () => {
+    await passo('usar agora', async () => {
       await ir(`/makstudio?definicao=${id}`);
       await tocar(page.getByTestId('studio-publicar'));
       if (m.efeito) {
-        // O que mexe em outro módulo ainda é só simulado: a tela pergunta, desliga e publica o resto.
+        // O que ainda não está ligado no MAIKE: a tela pergunta, desliga e põe o resto em uso.
         await visivel(page.getByRole('alertdialog').filter({ hasText: m.efeito })).waitFor();
-        await a.shot('publicar-sem-o-simulado');
-        await noDialogo('Publicar assim');
-      } else await noDialogo('Publicar');
-      await visivel(page.getByTestId('studio-passo-abrir')).waitFor();
-      await a.shot('publicado');
+        await a.shot('usar-sem-o-desligado');
+        await noDialogo('Usar assim');
+      }
+      await page.getByTestId('uso-formulario').waitFor();
+      e2e.exigir(!page.url().includes('teste=1'), 'usar agora abre o lançamento de verdade');
+      await a.shot('em-uso');
     });
 
     await passo('lançar de verdade', async () => {
-      await tocar(page.getByTestId('studio-passo-abrir'));
-      await page.getByTestId('uso-formulario').waitFor();
       await m.preencher(a, s);
       await a.shot('lancamento');
       await a.salvar();
@@ -322,8 +319,7 @@ const executar = async () => {
 
     await passo('relatório e indicador', async () => {
       await ir('/makstudio?parte=relatorios');
-      await a.mais(/^Novo$/);
-      await tocar(page.getByText('Começar em branco', { exact: true }));
+      await tocar(page.getByRole('button', { name: 'Criar do zero' }));
       await page.getByTestId('relatorio-detalhe').waitFor();
       await a.dizer('relatorio-em-branco');
       await a.escolherEm(page.getByRole('combobox', { name: 'Olhar' }), m.lista);
@@ -377,8 +373,7 @@ const executar = async () => {
     };
     const comecar = async (nome) => {
       await ir('/makstudio?parte=automacoes');
-      await a.mais(/^Nova$/);
-      await tocar(page.getByText('Começar em branco', { exact: true }));
+      await tocar(page.getByRole('button', { name: 'Criar do zero' }));
       await page.getByTestId('automacao-detalhe').waitFor();
       await escreverNo(page.getByTestId('automacao-nome'), nome);
     };
@@ -389,7 +384,6 @@ const executar = async () => {
       await visivel(page.getByTestId('automacao-simulacao')).waitFor();
       await a.shot(`${nome}-simulada`);
       await tocar(page.getByTestId('automacao-publicar'));
-      await tocar(page.getByTestId('automacao-confirmar-publicar'));
       await page.locator('[data-testid="automacao-ligar"][aria-checked="true"]').waitFor();
       await a.shot(`${nome}-ligada`);
     };

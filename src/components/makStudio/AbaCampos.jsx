@@ -66,11 +66,11 @@ export default function AbaCampos({ mesa }) {
   const retirar = async (/** @type {any} */ c) => {
     const onde = usosEmPalavras(def, c.id);
     const nota = !jaPublicados.includes(c.id) ? t("studio.retirarCampoDeVezNota", "O campo ainda não foi usado, então some de vez e não dá para trazer de volta.")
-      : cadastro ? t("studio.retirarCampoDoCadastroNota", "Depois de publicar, ele sai da ficha e da tabela de {{nome}}. O que já foi preenchido continua guardado, e dá para trazer de volta.", { nome: cadastro.nome }) : t("studio.retirarCampoNota", "O campo sai do formulário. O que já foi gravado nele continua guardado, e dá para trazer de volta.");
+      : cadastro ? t("studio.retirarCampoDoCadastroNota", "Quando a mudança entrar em uso, ele sai da ficha e da tabela de {{nome}}. O que já foi preenchido continua guardado, e dá para trazer de volta.", { nome: cadastro.nome }) : t("studio.retirarCampoNota", "O campo sai do formulário. O que já foi gravado nele continua guardado, e dá para trazer de volta.");
     const ok = await confirmar({
       titulo: t("studio.retirarCampo", "Retirar {{campo}}?", { campo: c.rotulo }),
       descricao: [
-        nota, onde ? t("studio.campoEmUso", "Ele é usado em: {{onde}}. Mude isso também, senão pode não dar para publicar.", { onde }) : "",
+        nota, onde ? t("studio.campoEmUso", "Ele é usado em: {{onde}}. Mude isso também, senão pode não dar para usar.", { onde }) : "",
         def.titulo?.includes(c.id) ? t("studio.saiDoNomeDoRegistro", "Ele também sai do nome do registro.") : "",
       ].filter(Boolean).join(" "),
       textoConfirmar: t("studio.retirar", "Retirar"), perigo: true,

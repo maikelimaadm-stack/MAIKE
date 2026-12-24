@@ -54,7 +54,7 @@ export default function QuemVeOsCampos({ def, guardando, salvar, mudar }) {
     const campos = camposDo(g.id);
     const ok = await confirmar({
       titulo: t("studio.retirarGrupo", "Retirar o grupo {{grupo}}?", { grupo: g.nome }), textoConfirmar: t("studio.retirar", "Retirar"), perigo: true,
-      descricao: campos.length ? t("studio.retirarGrupoNota", "Depois de publicar, todos os que usam o módulo passam a ver: {{campos}}. Para manter algum restrito, troque antes o grupo dele.", { campos: campos.join(", ") }) : t("studio.retirarGrupoVazio", "Nenhum campo usa este grupo."),
+      descricao: campos.length ? t("studio.retirarGrupoNota", "Quando a mudança entrar em uso, todos os que usam o módulo passam a ver: {{campos}}. Para manter algum restrito, troque antes o grupo dele.", { campos: campos.join(", ") }) : t("studio.retirarGrupoVazio", "Nenhum campo usa este grupo."),
     });
     if (ok) await mudar(retirarGrupo(def, g.id));
   };

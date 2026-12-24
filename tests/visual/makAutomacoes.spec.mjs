@@ -7,14 +7,28 @@ import { esperarMovimento, esperarTela, expect, semRolagemLateral, test } from '
 test.use({ comStudio: true });
 
 const abrir = async (/** @type {import('@playwright/test').Page} */ page) => {
-  await page.goto('/makstudio?parte=automacoes');
+  await page.goto('/makstudio?parte=automacoes&tabela=1');
   await esperarTela(page, page.getByText('Produto no ponto de reposição'));
 };
 const montar = async (/** @type {import('@playwright/test').Page} */ page) => {
   await abrir(page);
   await page.getByText('Produto no ponto de reposição').filter({ visible: true }).first().dblclick();
+  await page.getByTestId('automacao-mudar').click();
   await esperarTela(page, page.getByTestId('automacao-quando'));
 };
+
+test('automações: a primeira tela e o que ela faz', async ({ page }) => {
+  await page.goto('/makstudio?parte=automacoes');
+  await esperarTela(page, page.getByTestId('automacao-esperando'));
+  await esperarTela(page, page.getByRole('button', { name: 'Mudar: Produto no ponto de reposição' }));
+  await semRolagemLateral(page);
+  await expect(page).toHaveScreenshot('mak-automacoes-inicio.png');
+  await page.getByRole('button', { name: 'Mudar: Produto no ponto de reposição' }).click();
+  await esperarTela(page, page.getByTestId('automacao-mudar'));
+  await semRolagemLateral(page);
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-automacoes-resumo.png');
+});
 
 test('automações: a lista', async ({ page }) => {
   await abrir(page);
@@ -40,8 +54,10 @@ test('automações: uma aberta e simulada', async ({ page }) => {
   await expect(page).toHaveScreenshot('mak-automacoes-simulada.png');
 });
 
-test('automações: publicar e ligar', async ({ page }) => {
+test('automações: atualizar a que está em uso', async ({ page }) => {
   await montar(page);
+  // Já em uso e igual, não há o que atualizar: o botão só aparece com uma mudança.
+  await page.getByTestId('automacao-nome').fill('Produto para repor');
   await page.getByTestId('automacao-publicar').click();
   await esperarTela(page, page.getByTestId('automacao-janela-publicar'));
   await esperarMovimento(page);
@@ -67,6 +83,7 @@ test('automações: lançamentos prontos', async ({ page }) => {
 test('automações: deixar pronto um registro em outro módulo', async ({ page }) => {
   await abrir(page);
   await page.getByText('Conferência das saídas grandes').filter({ visible: true }).first().dblclick();
+  await page.getByTestId('automacao-mudar').click();
   await esperarTela(page, page.getByTestId('automacao-entao'));
   await page.getByTestId('automacao-entao').scrollIntoViewIfNeeded();
   await semRolagemLateral(page);

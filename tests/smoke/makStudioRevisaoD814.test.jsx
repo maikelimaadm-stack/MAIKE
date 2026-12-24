@@ -9,6 +9,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { API_FAKE, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
+import { irParaParte } from '../apoio/telasDoStudio.js';
 import { criarServidorDoStudio } from '../apoio/servidorDoStudio.js';
 import { comRecibo } from '../apoio/definicoesDeTeste.js';
 import * as S from '../../compartilhado/makStudio/index.js';
@@ -263,7 +264,7 @@ describe('nas telas', () => {
     const quando = { campo: 'c_peso', op: 'maior', valor: '1.234' };
     const id = await semear(documento({ fluxo: { confirmacao: true, etapas: { ...ETAPAS, passagens: [{ de: 'o_pedido', para: 'o_cortado', quando }] } } }), 'rascunho');
     await abrir('MakStudio', `/makstudio?definicao=${id}`);
-    await clicar(await screen.findByRole('tab', { name: 'Regras' }));
+    await irParaParte('Regras');
     await clicar(within(screen.getByTestId('studio-passagem-o_pedido-o_cortado')).getByRole('button'));
     await clicar(await screen.findByRole('menuitem', { name: 'Editar' }));
     expect(screen.getByTestId('studio-condicao-valor')).toHaveValue('1,234');
@@ -323,7 +324,7 @@ describe('nas telas', () => {
     doc.campos.push({ id: 'c_terco', tipo: 'formula', casas: 0, rotulo: 'Terço', formula: { op: 'dividir', args: [{ valor: '10' }, { valor: '4' }] } });
     const id = await semear(doc, 'rascunho');
     await abrir('MakStudio', `/makstudio?definicao=${id}`);
-    await clicar(await screen.findByRole('tab', { name: 'Campos' }));
+    await irParaParte('Campos');
     await clicar(within(screen.getByTestId('studio-campo-c_terco')).getByRole('button'));
     await clicar(await screen.findByRole('menuitem', { name: 'Editar' }));
     expect(screen.getByTestId('studio-conta-resultado')).toHaveTextContent('= 3');

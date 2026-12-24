@@ -9,6 +9,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { API_FAKE, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
+import { irParaParte } from '../apoio/telasDoStudio.js';
 import { criarServidorDoStudio } from '../apoio/servidorDoStudio.js';
 import { definirEfeito, escolhasDoEfeito, faltaParaOEfeito, informacoesDoEfeito } from '@/domain/makStudio/efeitos';
 
@@ -57,7 +58,7 @@ const abrir = async (pagina, endereco) => {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, networkMode: 'always' } } });
   await act(async () => { render(<MemoryRouter initialEntries={[endereco]}><QueryClientProvider client={cliente}><Pagina /><ConfirmacaoHost /></QueryClientProvider></MemoryRouter>); });
 };
-const abrirRegras = async (id) => { await abrir('MakStudio', `/makstudio?definicao=${id}`); await screen.findByTestId('studio-detalhe'); await clicar(await screen.findByRole('tab', { name: 'Regras' })); };
+const abrirRegras = async (id) => { await abrir('MakStudio', `/makstudio?definicao=${id}`); await screen.findByTestId('studio-detalhe'); await irParaParte('Regras'); };
 const semear = async (mais, ate) => (await servidor.semear({ pecas: uso(mais), ate, alterado_em: '2026-11-16T12:00:00.000Z' }))[0];
 const lancar = async (id) => {
   const base = { modulo_id: id, versao_definicao: 1, empresa_id: 'emp-1', ambiente: 'real', registro_id: crypto.randomUUID() };
@@ -97,13 +98,13 @@ describe('montar no Studio', () => {
     expect(screen.getByTestId('studio-efeitos')).toHaveTextContent('fica pronta para alguém conferir');
     expect(screen.queryByTestId('studio-novo-efeito-estoque.saida')).toBeNull();
   });
-  it('com o destino desligado: nada aparece em módulo sem ligação, e a já ligada continua dita como simulada', async () => {
+  it('com o destino desligado: nada aparece em módulo sem ligação, e a já ligada continua dita como desligada no MAIKE', async () => {
     preparar([]);
     await abrirRegras(await semear({}, 'rascunho'));
     expect(screen.queryByTestId('studio-efeitos')).toBeNull();
     cleanup();
     await abrirRegras(await semear(LIGADO, 'rascunho'));
-    expect(await screen.findByTestId('studio-efeitos')).toHaveTextContent('Só simulada');
+    expect(await screen.findByTestId('studio-efeitos')).toHaveTextContent('Ainda não está ligada no MAIKE');
   });
 });
 

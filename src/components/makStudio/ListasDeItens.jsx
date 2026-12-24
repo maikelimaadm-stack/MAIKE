@@ -34,7 +34,7 @@ export default function ListasDeItens({ mesa, secoes, publicados, retirarCampo }
       titulo: t("studio.retirarCampo", "Retirar {{campo}}?", { campo: c.rotulo }),
       descricao: [
         publicados.includes(`${lista.id}.${c.id}`) ? t("studio.retirarDoItemNota", "O campo sai dos itens. O que já foi gravado nele continua guardado, e dá para trazer de volta.") : t("studio.retirarCampoDeVezNota", "O campo ainda não foi usado, então some de vez e não dá para trazer de volta."),
-        onde ? t("studio.campoEmUso", "Ele é usado em: {{onde}}. Mude isso também, senão pode não dar para publicar.", { onde }) : "",
+        onde ? t("studio.campoEmUso", "Ele é usado em: {{onde}}. Mude isso também, senão pode não dar para usar.", { onde }) : "",
       ].filter(Boolean).join(" "),
       textoConfirmar: t("studio.retirar", "Retirar"), perigo: true,
     });

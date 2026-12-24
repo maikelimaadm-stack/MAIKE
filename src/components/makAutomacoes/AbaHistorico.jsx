@@ -30,7 +30,7 @@ export default function AbaHistorico({ andamentoId, empresaId, daLista = null })
   const titulo = t("common.historico", "Histórico");
   if (!andamentoId && daLista?.error) return <Cartao titulo={titulo} acao={<Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void daLista.refetch()} />}><Nota>{fraseDaRecusa(daLista.error, t("automation.confiraAInternet", "Confira a internet e tente de novo."))}</Nota></Cartao>;
   if (!andamentoId && daLista?.isPending) return <Cartao titulo={titulo}><Nota>{t("common.carregando", "Carregando…")}</Nota></Cartao>;
-  if (!andamentoId) return <Cartao titulo={titulo}><Nota>{t("automation.semHistorico", "O histórico começa depois de publicar e ligar.")}</Nota></Cartao>;
+  if (!andamentoId) return <Cartao titulo={titulo}><Nota>{t("automation.semHistorico", "O histórico começa depois que você ligar.")}</Nota></Cartao>;
   if (lista.error && !lista.data) return <Cartao titulo={titulo} acao={<Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void lista.refetch()} />}><Nota>{fraseDaRecusa(lista.error, t("automation.confiraAInternet", "Confira a internet e tente de novo."))}</Nota></Cartao>;
   if (!lista.data) return <Cartao titulo={titulo}><Nota>{t("common.carregando", "Carregando…")}</Nota></Cartao>;
   return (

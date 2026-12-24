@@ -9,6 +9,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { API_FAKE, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
+import { irParaParte } from '../apoio/telasDoStudio.js';
 import { criarServidorDoStudio } from '../apoio/servidorDoStudio.js';
 import { definirEfeito, escolhasDoEfeito, faltaParaOEfeito, informacoesDoEfeito, problemaDasEscolhas } from '@/domain/makStudio/efeitos';
 import { OPERACOES_COMUNS, OPERACOES_DO_MODULO, aplicarNaDefinicao } from '../../compartilhado/makStudio/alteracoes.js';
@@ -162,7 +163,7 @@ describe('nas telas', () => {
     const id = await semear(doc, 'rascunho');
     await abrir((await import('@/pages/MakStudio')).default, `/makstudio?definicao=${id}`);
     await screen.findByTestId('studio-detalhe');
-    await clicar(await screen.findByRole('tab', { name: 'Regras' }));
+    await irParaParte('Regras');
     await clicar(await screen.findByTestId('studio-novo-efeito-estoque.saida'));
     const janela = within(await screen.findByTestId('studio-janela-efeito'));
     expect(janela.getAllByText(/Produto \(de cada item de Insumos\)/).length).toBeGreaterThan(0);
@@ -198,13 +199,13 @@ describe('nas telas', () => {
     await act(async () => { fireEvent.doubleClick(linha); });
     expect(await screen.findByTestId('uso-efeito')).toHaveTextContent('Receita no Financeiro: está no Financeiro como rascunho; falta confirmar lá.');
   });
-  it('com o Financeiro desligado: a tela diz que é só simulado, nem oferece ligar, e confirmar não deixa nada pronto', async () => {
+  it('com o Financeiro desligado: a tela diz que ainda não está ligado, nem oferece ligar, e confirmar não deixa nada pronto', async () => {
     preparar(['estoque.saida']);
     const id = await semear(RECEITA, 'rascunho');
     await abrir((await import('@/pages/MakStudio')).default, `/makstudio?definicao=${id}`);
     await screen.findByTestId('studio-detalhe');
-    await clicar(await screen.findByRole('tab', { name: 'Regras' }));
-    expect(await screen.findByTestId('studio-efeitos')).toHaveTextContent('Só simulada: nada é lançado de verdade.');
+    await irParaParte('Regras');
+    expect(await screen.findByTestId('studio-efeitos')).toHaveTextContent('Ainda não está ligada no MAIKE: nada é lançado.');
     expect(screen.queryByTestId('studio-novo-efeito-financeiro.despesa')).toBeNull();
     const outro = await semear(RECEITA, 'todos');
     await confirmado(outro, VENDA);

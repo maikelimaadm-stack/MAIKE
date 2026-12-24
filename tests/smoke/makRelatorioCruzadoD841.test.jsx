@@ -149,14 +149,14 @@ describe('como se lê', () => {
 describe('na tela', () => {
   const comecar = async () => {
     await abrirTela();
-    await clicar((await screen.findAllByRole('button', { name: /Novo/ }))[0]);
-    await clicar(await screen.findByText('Usar um pronto'));
+    await clicar(await screen.findByRole('button', { name: /^Ver os \d+ prontos$/ }));
     await clicar(await within(await screen.findByTestId('relatorio-janela-prontos')).findByText('Combustível mês a mês'));
     return screen.findByTestId('relatorio-detalhe');
   };
   const cabecalho = () => within(screen.getByTestId('relatorio-tabela')).getAllByRole('columnheader').map(texto);
   it('o pronto abre cruzado; em Ver, uma coluna por mês e o total no fim', async () => {
     await comecar();
+    await clicar(screen.getByRole('tab', { name: 'Mudar' }));
     expect(texto(screen.getByTestId('relatorio-cruzado'))).toMatch(/^Uma coluna para cada.*por mês/);
     expect(screen.queryByTestId('relatorio-cruzar')).toBeNull();
     await clicar(screen.getByRole('tab', { name: 'Ver' }));
@@ -165,6 +165,7 @@ describe('na tela', () => {
   });
   it('tirar a coluna do mês e pôr de novo', async () => {
     await comecar();
+    await clicar(screen.getByRole('tab', { name: 'Mudar' }));
     await clicar(within(screen.getByTestId('relatorio-cruzado')).getByRole('button', { name: /^Tirar/ }));
     await waitFor(() => expect(screen.queryByTestId('relatorio-cruzado')).toBeNull());
     await clicar(screen.getByTestId('relatorio-cruzar'));

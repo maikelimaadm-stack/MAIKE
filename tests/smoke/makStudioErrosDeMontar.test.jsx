@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { API_FAKE, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
+import { comecarPor, irParaParte } from '../apoio/telasDoStudio.js';
 import { criarServidorDoStudio } from '../apoio/servidorDoStudio.js';
 import * as S from '../../compartilhado/makStudio/index.js';
 import { condicaoPronta } from '@/components/makStudio/CondicaoDoCampo';
@@ -54,7 +55,7 @@ const doc = (campos, mais = {}) => [{ chave: 'modulo', documento: { formato: 1, 
 const semear = async (pecas, o = {}) => (await servidor.semear({ pecas, alterado_em: '2026-11-16T12:00:00.000Z', ...o }))[0];
 const lido = async (id) => (await servidor.defs.abrir(servidor.EU, id)).definicao;
 const daLista = async (nome) => { const linha = await screen.findByText(nome); await act(async () => { fireEvent.doubleClick(linha); }); };
-const aba = async (nome) => clicar(await screen.findByRole('tab', { name: nome }));
+const aba = irParaParte;
 const abrirCampos = async (id) => { await abrirTela(`/makstudio?definicao=${id}`); await aba('Campos'); };
 const menu = async (rotulo, item) => { await clicar(screen.getByRole('button', { name: rotulo })); await clicar(await screen.findByRole('menuitem', { name: item })); };
 const escolher = async (janela, rotulo, opcao) => { await clicar(within(janela).getByRole('combobox', { name: rotulo })); await clicar(await screen.findByRole('option', { name: opcao })); };
@@ -63,11 +64,10 @@ const digitar = (janela, testId, value) => fireEvent.change(within(janela).getBy
 const salvar = async (janela, testId = 'studio-janela-campo') => { await clicar(within(janela).getByRole('button', { name: 'Salvar' })); await waitFor(() => expect(screen.queryByTestId(testId)).toBeNull()); };
 const emBranco = async (nome) => {
   await abrirTela();
-  await clicar(await screen.findByRole('button', { name: /Novo/ }));
-  await clicar(await screen.findByRole('menuitem', { name: 'Começar em branco' }));
+  await comecarPor('branco');
   fireEvent.change(await screen.findByTestId('studio-branco-nome'), { target: { value: nome } });
   await clicar(screen.getByRole('button', { name: 'Começar' }));
-  await waitFor(() => expect(screen.getByRole('tab', { name: 'Campos' })).toHaveAttribute('aria-selected', 'true'));
+  await irParaParte('Campos');
 };
 const novoCampo = async (nome) => {
   await clicar(screen.getAllByRole('button', { name: /Novo campo/ })[0]);
@@ -213,15 +213,15 @@ describe('MAK Studio: montar um módulo', () => {
     await aba('Aplicativo');
     await clicar(screen.getByTestId('studio-criar-aplicativo'));
     await waitFor(async () => expect(await servidor.defs.listar(servidor.EU)).toHaveLength(2));
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Aplicativo' })).toHaveAttribute('aria-selected', 'true'));
+    await waitFor(() => expect(document.getElementById('studio-corpo')).toHaveAttribute('data-parte', 'aplicativo'));
   });
 
-  it('salvar um módulo novo deixa a pessoa na aba Campos', async () => {
+  it('o módulo novo se guarda sozinho e deixa a pessoa na parte em que estava', async () => {
     await emBranco('Controle');
     await novoCampo('Data');
-    await clicar(screen.getByTestId('studio-guardar'));
     await waitFor(() => expect(screen.getByTestId('endereco')).toHaveTextContent('definicao='));
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Campos' })).toHaveAttribute('aria-selected', 'true'));
+    await waitFor(() => expect(document.getElementById('studio-corpo')).toHaveAttribute('data-parte', 'campos'));
+    expect(screen.queryByTestId('studio-pendente')).toBeNull();
   });
 
   it('campo ligado à saída de estoque que foi retirado precisa ser escolhido de novo', async () => {
@@ -248,7 +248,7 @@ describe('MAK Studio: montar um módulo', () => {
     await abrirTela(`/makstudio?definicao=${id}`);
     await clicarQuandoLigar('studio-publicar');
     await screen.findAllByText('Frete está desativado');
-    expect(screen.getByText('Ative em Versões e publique depois.')).toBeInTheDocument();
+    expect(screen.getByText('Para voltar a usar, abra "Voltar ao que era antes" e ative.')).toBeInTheDocument();
     expect(avisos).toEqual([]);
     expect((await lido(id)).situacao).toBe('desativado');
   });
@@ -258,11 +258,11 @@ describe('MAK Studio: montar um módulo', () => {
     await abrirTela(`/makstudio?definicao=${id}`);
     await screen.findByTestId('studio-extensao');
     await menu('Opções de Cor da embalagem', 'Retirar');
-    await screen.findAllByText(/Depois de publicar, ele sai da ficha/);
+    await screen.findAllByText(/Quando a mudança entrar em uso, ele sai da ficha/);
     await clicar(screen.getAllByRole('button', { name: 'Retirar' }).at(-1));
     await waitFor(() => expect(screen.getByTestId('studio-publicar')).toBeEnabled());
     await clicar(screen.getByTestId('studio-publicar'));
-    await clicar((await screen.findAllByRole('button', { name: 'Publicar' })).at(-1));
+    await clicar((await screen.findAllByRole('button', { name: 'Usar agora' })).at(-1));
     await waitFor(() => expect(screen.getByTestId('studio-publicar')).toBeEnabled());
     expect((await lido(id)).versao_real).toBe(2);
   });
@@ -271,12 +271,13 @@ describe('MAK Studio: montar um módulo', () => {
     await abrirTela();
     await clicar(await screen.findByTestId('assistente-botao'));
     await screen.findByTestId('assistente-painel');
-    await clicar(screen.getAllByRole('button', { name: /Novo/ })[0]);
-    await clicar(await screen.findByRole('menuitem', { name: 'Começar em branco' }));
+    await comecarPor('branco');
     fireEvent.change(await screen.findByTestId('studio-branco-nome'), { target: { value: 'Controle' } });
     await clicar(screen.getByRole('button', { name: 'Começar' }));
+    await irParaParte('Campos');
     await novoCampo('Data');
-    expect(screen.getByTestId('studio-guardar')).toBeInTheDocument();
+    // Com a conversa aberta também se guarda sozinho: não sobra nada para salvar.
+    await waitFor(async () => expect((await servidor.defs.listar(servidor.EU)).map((d) => d.nome)).toEqual(['Controle']));
   });
 
   it('a condição não oferece o campo que já depende deste', async () => {
@@ -313,6 +314,7 @@ describe('MAK Studio: montar um módulo', () => {
   it('número negativo no formulário entra na conta', async () => {
     const id = await semear(doc([{ id: 'c_t1', tipo: 'decimal', rotulo: 'Temperatura' }, { id: 'c_d1', tipo: 'formula', rotulo: 'Dobro', formula: { op: 'multiplicar', args: [{ campo: 'c_t1' }, { valor: '2' }] } }]));
     await abrirTela(`/makstudio?definicao=${id}`);
+    await aba('Prévia');
     fireEvent.change(await screen.findByTestId('previa-c_t1'), { target: { value: '-5,5' } });
     await waitFor(() => expect(screen.getByTestId('previa-c_d1').value).toMatch(/-11/));
   });
@@ -368,6 +370,7 @@ describe('MAK Studio: montar um módulo', () => {
     const quando = (op, valor) => ({ campo: 'c_p1', op, valor });
     const id = await semear(doc([{ id: 'c_p1', tipo: 'peso', rotulo: 'Peso' }], { regras: [{ id: 'r_a', quando: quando('maior', '10'), entao: 'avisar', mensagem: 'Carga pesada' }, { id: 'r_b', quando: quando('maior', '20'), entao: 'recusar', mensagem: 'Passou do limite' }] }));
     await abrirTela(`/makstudio?definicao=${id}`);
+    await aba('Prévia');
     const peso = await screen.findByTestId('previa-c_p1');
     fireEvent.change(peso, { target: { value: '15' } });
     expect(await screen.findByText('Avisa: Carga pesada')).toBeInTheDocument();
@@ -378,9 +381,11 @@ describe('MAK Studio: montar um módulo', () => {
 
   it('sair com o Salvar em andamento não traz a pessoa de volta', async () => {
     await emBranco('Controle');
-    await novoCampo('Data');
     let soltar; segurar = new Promise((r) => { soltar = r; });
-    await clicar(screen.getByTestId('studio-guardar'));
+    await clicar(screen.getAllByRole('button', { name: /Novo campo/ })[0]);
+    const j = await janelaDoCampo();
+    digitar(j, 'studio-campo-nome', 'Data');
+    await clicar(within(j).getByRole('button', { name: 'Salvar' }));
     await clicar(screen.getByTestId('voltar-do-aparelho'));
     await clicar(await screen.findByRole('button', { name: 'Sair' }));
     await act(async () => { soltar(); segurar = null; });
@@ -392,7 +397,7 @@ describe('MAK Studio: montar um módulo', () => {
 
   it('o que termina de gravar depois de a pessoa abrir outro módulo não mexe nele', async () => {
     const [um, outro] = [await semear(doc(TEXTOS)), await semear(doc([{ id: 'c_n1', tipo: 'texto_curto', rotulo: 'Nota' }, { id: 'c_d1', tipo: 'texto_curto', rotulo: 'Doca' }], { nome: 'Visita' }))];
-    await abrirTela();
+    await abrirTela('/makstudio?tabela=1');
     await daLista('Frete');
     await aba('Campos');
     let soltar; segurar = new Promise((r) => { soltar = r; });

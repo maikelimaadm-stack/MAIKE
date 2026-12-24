@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { API_FAKE, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
+import { comecarPor, irParaParte } from '../apoio/telasDoStudio.js';
 import { criarServidorDoStudio } from '../apoio/servidorDoStudio.js';
 
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ clienteId: 'cli-1', user: { id: 'u1', nome: 'DONO' } }) }));
@@ -46,7 +47,7 @@ const abrirTela = async (endereco = '/makstudio') => {
 const doc = (campos, mais = {}) => [{ chave: 'modulo', documento: { formato: 1, tipo: 'modulo', nome: 'Frete', categoria: 'outros', titulo: [], campos, ...mais } }];
 const semear = async (pecas, o = {}) => (await servidor.semear({ pecas, alterado_em: '2026-11-16T12:00:00.000Z', ...o }))[0];
 const lido = async (id) => (await servidor.defs.abrir(servidor.EU, id)).definicao;
-const aba = async (nome) => clicar(await screen.findByRole('tab', { name: nome }));
+const aba = irParaParte;
 const abrirCampos = async (id) => { await abrirTela(`/makstudio?definicao=${id}`); await aba('Campos'); };
 const menu = async (rotulo, item) => { await clicar(screen.getByRole('button', { name: rotulo })); await clicar(await screen.findByRole('menuitem', { name: item })); };
 const escolher = async (janela, rotulo, opcao) => { await clicar(within(janela).getByRole('combobox', { name: rotulo })); await clicar(await screen.findByRole('option', { name: opcao })); };
@@ -55,11 +56,10 @@ const digitar = (janela, testId, value) => fireEvent.change(within(janela).getBy
 const salvar = async (janela, testId = 'studio-janela-campo') => { await clicar(within(janela).getByRole('button', { name: 'Salvar' })); await waitFor(() => expect(screen.queryByTestId(testId)).toBeNull()); };
 const emBranco = async (nome) => {
   await abrirTela();
-  await clicar(await screen.findByRole('button', { name: /Novo/ }));
-  await clicar(await screen.findByRole('menuitem', { name: 'Começar em branco' }));
+  await comecarPor('branco');
   fireEvent.change(await screen.findByTestId('studio-branco-nome'), { target: { value: nome } });
   await clicar(screen.getByRole('button', { name: 'Começar' }));
-  await waitFor(() => expect(screen.getByRole('tab', { name: 'Campos' })).toHaveAttribute('aria-selected', 'true'));
+  await irParaParte('Campos');
 };
 const novoCampo = async (nome) => {
   await clicar(screen.getAllByRole('button', { name: /Novo campo/ })[0]);
@@ -73,9 +73,12 @@ describe('MAK Studio: montar', () => {
   it('descartar um módulo em branco, na aba Campos, não derruba a tela', async () => {
     const erros = vi.spyOn(console, 'error').mockImplementation(() => {});
     await emBranco('Controle');
-    await clicar(screen.getByRole('button', { name: 'Descartar' }));
+    // Ainda sem nada montado não há o que perder: sair não pergunta, e a tela volta ao começo.
+    await clicar(screen.getByTestId('voltar-do-aparelho'));
+    await screen.findByTestId('studio-inicio');
+    expect(erros).not.toHaveBeenCalled();
     erros.mockRestore();
-    expect(screen.getByTestId('studio-detalhe')).toBeInTheDocument();
+    expect(await servidor.defs.listar(servidor.EU)).toEqual([]);
   });
 
   it('duas mudanças seguidas enquanto a primeira ainda grava: as duas ficam', async () => {
@@ -112,13 +115,15 @@ describe('MAK Studio: montar', () => {
 
   it('a resposta se perde ao criar, a pessoa inclui mais um campo e salva: continua um módulo só', async () => {
     await emBranco('Controle');
-    await novoCampo('Data');
     cairAGravacao = true;
-    await clicar(screen.getByTestId('studio-guardar'));
+    await clicar(screen.getAllByRole('button', { name: /Novo campo/ })[0]);
+    const j = await janelaDoCampo();
+    digitar(j, 'studio-campo-nome', 'Data');
+    await clicar(within(j).getByRole('button', { name: 'Salvar' }));
     await screen.findByText('Não deu para guardar agora. Confira a internet e tente de novo.');
-    await clicar(screen.getAllByRole('button', { name: /OK|Entendi|Fechar/i }).at(-1));
-    await novoCampo('Quantidade');
-    await clicar(screen.getByTestId('studio-guardar'));
+    // A janela continua aberta com o que ela escreveu: tentar de novo é o mesmo toque.
+    digitar(j, 'studio-campo-nome', 'Quantidade');
+    await salvar(j);
     await waitFor(() => expect(screen.getByTestId('endereco')).toHaveTextContent('definicao='));
     expect((await servidor.defs.listar(servidor.EU)).map((d) => d.nome)).toEqual(['Controle']);
   });
