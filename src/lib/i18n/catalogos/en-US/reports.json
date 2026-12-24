@@ -261,7 +261,7 @@
   "quemAbre": "Who can open",
   "quemAbreValor": "Who can open: {{quem}}",
   "rascunho": "Draft",
-  "registro": "Record",
+  "registro": "Entry",
   "registroMinusculo": "record",
   "registrosDaLinha_one": "{{dados}}: {{registros}} record makes up this row.",
   "registrosDaLinha_other": "{{dados}}: {{registros}} records make up this row.",

@@ -63,6 +63,8 @@ function EmPe({ g, nomes, series, rotulo, aoAbrir }) {
   /** No toque, o primeiro mostra o valor e o segundo abre; com o mouse, o valor já apareceu ao passar. O dedo que levanta também "sai", antes do clique: quem apaga o balão no toque é tocar fora. */
   const jaEstava = useRef(/** @type {number|null} */ (null));
   const noToque = useRef(false);
+  /** O contorno do foco é de quem usa o teclado; em quem toca ou clica, ele só atrapalha o desenho. */
+  const noTeclado = useRef(true);
   const [marcado, setAtivo] = useState(/** @type {number|null} */ (null));
   // O resultado novo pode ter menos pontos do que o que estava na tela.
   const ativo = marcado !== null && marcado < g.pontos.length ? marcado : null;
@@ -83,9 +85,10 @@ function EmPe({ g, nomes, series, rotulo, aoAbrir }) {
   const porPonto = empilha ? 1 : series.length;
   const barra = Math.max(1, Math.min(BARRA_MAXIMA, (passo * 0.72) / porPonto));
   const escolher = (/** @type {React.PointerEvent<SVGSVGElement>} */ e) => { const i = Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left - esquerda) / passo); setAtivo(i >= 0 && i < g.pontos.length ? i : null); };
-  const tocar = (/** @type {React.PointerEvent<SVGSVGElement>} */ e) => { jaEstava.current = ativo; noToque.current = e.pointerType === "touch"; escolher(e); };
+  const tocar = (/** @type {React.PointerEvent<SVGSVGElement>} */ e) => { jaEstava.current = ativo; noToque.current = e.pointerType === "touch"; noTeclado.current = false; escolher(e); };
   const abrir = () => { if (aoAbrir && ativo !== null && (!noToque.current || jaEstava.current === ativo) && g.pontos[ativo].valor !== OUTROS) aoAbrir(ativo); };
   const teclar = (/** @type {React.KeyboardEvent<SVGSVGElement>} */ e) => {
+    noTeclado.current = true;
     const anda = /** @type {Record<string, number>} */ ({ ArrowLeft: -1, ArrowRight: 1 })[e.key];
     if (anda) { e.preventDefault(); setAtivo((i) => Math.max(0, Math.min(g.pontos.length - 1, i === null ? 0 : i + anda))); } else if (e.key === "Escape") setAtivo(null);
     // Sem segurar, o mesmo Enter chega ao botão Fechar da janela que acabou de abrir.
@@ -113,7 +116,7 @@ function EmPe({ g, nomes, series, rotulo, aoAbrir }) {
 
   return (
     <div ref={ref} className="mk-graf__area">
-      <svg width={largura} height={ALTURA} role="img" aria-label={rotulo} tabIndex={0} onPointerMove={escolher} className={aoAbrir ? "is-abre" : undefined} onPointerDown={tocar} onClick={abrir} onPointerLeave={(e) => { if (e.pointerType === "mouse") setAtivo(null); }} onPointerCancel={() => setAtivo(null)} onBlur={() => setAtivo(null)} onKeyDown={teclar}>
+      <svg width={largura} height={ALTURA} role="img" aria-label={rotulo} tabIndex={0} onPointerMove={escolher} className={[aoAbrir ? "is-abre" : "", noTeclado.current ? "" : "sem-contorno"].filter(Boolean).join(" ") || undefined} onPointerDown={tocar} onClick={abrir} onPointerLeave={(e) => { if (e.pointerType === "mouse") setAtivo(null); }} onPointerCancel={() => setAtivo(null)} onBlur={() => setAtivo(null)} onKeyDown={teclar}>
         {marcas.map((m, i) => <g key={m}><line x1={esquerda} x2={largura - MARGEM.direita} y1={y(m)} y2={y(m)} className={m === 0 ? "is-zero" : undefined} /><text x={esquerda - 6} y={y(m) + 4} textAnchor="end">{escritas[i]}</text></g>)}
         {ativo !== null ? <rect className="mk-graf__faixa" x={esquerda + passo * ativo} y={MARGEM.topo} width={passo} height={chao - MARGEM.topo} /> : null}
         {linha ? series.map((s) => <path key={s.id} d={traco(s)} className="mk-graf__linha" stroke={cor(s.cor)} />) : g.pontos.map((p, i) => <g key={i}>{doPonto(p, i)}</g>)}

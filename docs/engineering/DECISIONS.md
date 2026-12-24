@@ -18150,6 +18150,7 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 - **O registro se abre pela linha,** na janela e em todo relatório em lista, na tela dele: a do módulo criado ou a do sistema. É o mesmo caminho do Abrir dos avisos.
 - **Abre o que a pessoa conhece:** a parcela e a baixa abrem o lançamento financeiro, e o lote do estoque, a entrada dele. Cada lista diz por onde (`abre`), com o número ou o nome por que a tela acha o registro, mesmo fora da primeira página.
 - **O que não tem tela própria** (posição do rebanho, leitura de cocho, manutenção) só mostra, sem botão. O inativo também, onde a tela dele só mostra os ativos.
+- **O aviso da automação também:** a conta a vencer abre o lançamento dela, e o abastecimento, o dele, achados pelo número. Os avisos de antes desta entrega continuam como estavam.
 - **O gráfico também leva aos registros:** pelo nome, nas barras e na pizza; pela coluna ou pelo ponto, nos outros. No toque, o primeiro mostra o valor e o segundo abre. "Outros" não abre, porque junta vários. Com mais de uma cor (pagar e receber, entrada e saída), a janela mostra os registros sem total, porque não se somam. Vale no relatório e no painel do módulo.
 - **Com mudança por guardar,** sair do relatório pergunta antes.
 - **Simulação da automação:** mostra quais casos achou, quando o aviso ao lado não os mostra (a que só deixa pronto e a que avisa um por um).

@@ -47,7 +47,7 @@ export const voltaEm = (dias, agora = new Date()) => new Date(agora.getFullYear(
 
 /**
  * Para onde o Abrir do aviso leva: o registro (de um módulo criado ou do sistema) ou os lançamentos prontos. `null` = o aviso só informa.
- * @param {Pick<Aviso, 'registro_tipo'|'registro_id'> & { numero?: string|number|null, titulo_do_registro?: string|null }} a o aviso, ou o registro que um lançamento gravou @param {string} empresaId
+ * @param {Pick<Aviso, 'registro_tipo'|'registro_id'> & { numero?: string|number|null, titulo_do_registro?: string|null, dados?: any }} a o aviso, ou o registro que um lançamento gravou @param {string} empresaId
  * @returns {{ tipo: 'modulo'|'relatorio', url: string } | { tipo: 'registro', destino: NonNullable<ReturnType<typeof destinoDoVinculo>> } | { tipo: 'propostas' } | null}
  */
 export const destinoDoAviso = (a, empresaId) => {
@@ -55,6 +55,6 @@ export const destinoDoAviso = (a, empresaId) => {
   if (!a.registro_tipo || !a.registro_id) return null;
   if (a.registro_tipo === 'Relatorio') return { tipo: 'relatorio', url: `MakStudio?parte=relatorios&relatorio=${encodeURIComponent(`d:${a.registro_id}`)}` };
   if (a.registro_tipo.startsWith(DE_MODULO)) return { tipo: 'modulo', url: `${urlDoModuloCriado(a.registro_tipo.slice(DE_MODULO.length))}&r=${encodeURIComponent(a.registro_id)}` };
-  const destino = destinoDoVinculo({ tipo_registro: a.registro_tipo, id: a.registro_id, numero: a.numero ?? undefined, titulo: a.titulo_do_registro ?? undefined }, empresaId);
+  const destino = destinoDoVinculo({ tipo_registro: a.registro_tipo, id: a.registro_id, numero: a.numero ?? a.dados?.registro?.numero ?? undefined, titulo: a.titulo_do_registro ?? a.dados?.registro?.titulo ?? undefined }, empresaId);
   return destino ? { tipo: 'registro', destino } : null;
 };

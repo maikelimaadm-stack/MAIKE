@@ -16,7 +16,7 @@ import { CASAS_DA_MEDIA, agrupado, camposDasColunas, citados, colunasDoRelatorio
 /**
  * `unidades`: a unidade ou a moeda do valor, quando ela muda de linha para linha. `motivos`: por que está vazio. `vazios`: quantos
  * registros ficaram fora da conta por não terem valor. `registro`: na lista, o que a tela abre pela linha, quando quem leu o trouxe.
- * @typedef {{ id: string, numero?: string|null, titulo?: string|null }} Registro `numero` e `titulo`: por onde a tela dele o acha
+ * @typedef {{ id: string, tipo?: string, numero?: string|null, titulo?: string|null }} Registro `numero` e `titulo`: por onde a tela dele o acha
  * @typedef {{ tipo: 'linha'|'subtotal'|'total', valores: Record<string, any>, motivos: Record<string, string>, unidades: Record<string, string>, vazios: Record<string, number>, registro?: Registro }} LinhaPronta
  */
 /** `cortadas`: as que ficaram fora do limite (o total é de todas). @typedef {{ colunas: ColunaPronta[], linhas: LinhaPronta[], total: LinhaPronta|null, cortadas: number }} RelatorioPronto */

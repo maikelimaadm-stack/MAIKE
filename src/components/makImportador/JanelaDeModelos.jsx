@@ -42,7 +42,7 @@ export default function JanelaDeModelos({ empresaId, aoFechar }) {
               <MenuDaLinha rotulo={t("importer.opcoesDoModelo", "Opções de {{nome}}", { nome: m.nome })} itens={[{ id: "excluir", titulo: t("common.excluir", "Excluir"), fazer: () => void tirar(m) }]} />
             </div>
             <small>{[nomeDo(m.destino), t("importer.nColunas", { one: "{{count}} coluna", other: "{{count}} colunas" }, { count: m.documento.colunas.length }), dataNaTela(new Date(m.atualizado_em))].filter(Boolean).join(" · ")}</small>
-            <details className="mk-imp__colunas">
+            <details className="mk-imp__quais">
               <summary>{t("importer.verColunas", "Ver as colunas")}</summary>
               <ul>
                 {m.documento.colunas.map((/** @type {any} */ c) => <li key={c.titulo}><span>{c.titulo}</span> → <b>{nomeDoCampo(m.destino, c.campo)}</b></li>)}

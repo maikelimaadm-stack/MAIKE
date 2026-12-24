@@ -180,6 +180,8 @@ describe('para onde leva', () => {
     expect(destinoDoAviso({ registro_tipo: 'PosicaoRebanho', registro_id: 'x' }, 'emp-1')).toBeNull();
   });
   it('o que abre um relatório leva a ele (D-PROD-850)', () => {
+    // A conta a vencer abre o lançamento dela, achado pelo número (D-PROD-853).
+    expect(destinoDoAviso({ registro_tipo: 'OperacaoFinanceira', registro_id: 'op1', dados: { registro: { numero: 'LF-7', titulo: null } } }, 'emp-1')).toMatchObject({ tipo: 'registro', destino: { tela: 'LancamentosFinanceiros', id: 'op1', busca: 'LF-7' } });
     expect(destinoDoAviso({ registro_tipo: 'Relatorio', registro_id: 'r1' }, 'emp-1')).toEqual({ tipo: 'relatorio', url: 'MakStudio?parte=relatorios&relatorio=d%3Ar1' });
   });
   it('adiar volta de manhã, no dia certo, também na virada do mês', () => {
