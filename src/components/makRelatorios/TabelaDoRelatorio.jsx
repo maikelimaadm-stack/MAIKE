@@ -22,7 +22,7 @@ const ehDinheiro = (/** @type {ColunaPronta} */ c) => ehNumerico(c.tipo) && Bool
 const nomeDaSoma = (colunas, l) => {
   if (l.tipo === "total") return t("reports.total", "Total");
   const grupo = colunas.find((c) => c.grupo);
-  return t("reports.totalDe", "Total de {{nome}}", { nome: (grupo && celulaNaTela(grupo, l)) || t("reports.semNome", "sem nome") });
+  return t("reports.totalDe", "Total de {{nome}}", { nome: (grupo && celulaNaTela(grupo, l)) || t("reports.naoInformado", "Não informado") });
 };
 /** O texto de cada célula; a linha de soma diz o que ela é na primeira coluna de texto. @param {ColunaPronta[]} colunas */
 export const textosDaLinha = (colunas) => (/** @type {LinhaPronta} */ l) => {

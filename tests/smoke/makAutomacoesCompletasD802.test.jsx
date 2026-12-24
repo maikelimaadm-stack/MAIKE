@@ -8,7 +8,7 @@ import { escolherOpcao } from './fixtures/gestaoBackendFake.js';
 import EtapaEntao from '@/components/makAutomacoes/EtapaEntao';
 import EtapaQuando from '@/components/makAutomacoes/EtapaQuando';
 import EtapaSe from '@/components/makAutomacoes/EtapaSe';
-import { acertarAcoes, avisoNovo, camposDaConta, comecarAJuntar, contaNova, contasDaTela, escolherOlhar, juntarPor, opcoesDoOlhar, trocarConta, trocarGatilho } from '@/domain/makAutomacoes/editor';
+import { acertarAcoes, acompanharTexto, avisoNovo, camposDaConta, comecarAJuntar, contaNova, contasDaTela, escolherOlhar, juntarPor, opcoesDoOlhar, textoSugerido, trocarConta, trocarGatilho } from '@/domain/makAutomacoes/editor';
 import { quandoEmPalavras } from '@/domain/makAutomacoes/palavras';
 import { aplicarNaAutomacao, automacaoVazia, camposDaRegra, conferirAutomacao } from '../../compartilhado/plataforma/automacoes/index.js';
 
@@ -56,6 +56,25 @@ describe('juntar e somar', () => {
     expect(junto(contas, meu).entao[0].texto).toBe('Há {quantos} lotes de {produto}');
     // Quando a condição compara outra conta, é dela que o aviso fala.
     expect(avisoNovo({ ...junto(contas), se: { campo: maior.id, op: 'menor', valor: '200' } }, existe).texto).toBe(`{produto}: {${maior.id}}`);
+  });
+  it('a preventiva diz a máquina e o plano pelo nome; código do sistema nunca é o assunto do aviso', () => {
+    expect(avisoNovo(olhando('patrimonio.preventivas'), existe).texto).toBe('{bem} · {plano}: {situacao}');
+    for (const fonte of Object.keys(existe.fontes)) expect([fonte, /_id\}/.test(avisoNovo(olhando(fonte), existe).texto)]).toEqual([fonte, false]);
+  });
+  it('o aviso do indicador leva o de antes, e a variação ou a meta quando a condição olha para elas', () => {
+    const [id] = /** @type {any} */ (Object.entries(existe.indicadores).find(([, i]) => i.com_periodo));
+    const com = { ...existe, indicadores: { ...existe.indicadores, [id]: { ...existe.indicadores[id], meta: { valor: '10', bom: 'subir' } } } };
+    const d = { ...automacaoVazia('Teste'), quando: { tipo: 'horario', hora: 7 }, olhar: { indicador: id, periodo: { tipo: 'mes_atual' } } };
+    const texto = (/** @type {any} */ se) => textoSugerido({ ...d, se }, com);
+    expect(texto(null)).toBe('Agora: {valor}. Antes: {anterior}');
+    expect(texto({ campo: 'variacao', op: 'maior', valor: '15' })).toBe('Agora: {valor}. Antes: {anterior} ({variacao}%)');
+    expect(texto({ campo: 'valor', op: 'menor', valor: { campo: 'meta' } })).toBe('Agora: {valor}. Meta: {meta}');
+    // A condição entra depois do aviso: o texto acompanha, a não ser que a pessoa tenha escrito o dela.
+    const feito = fazer(d, [{ op: 'avisar', aviso: avisoNovo(d, com) }]);
+    const novo = { ...feito, se: { campo: 'variacao', op: 'maior', valor: '15' } };
+    expect(acompanharTexto(novo, com, feito)).toEqual([{ op: 'avisar', aviso: { id: feito.entao[0].id, texto: 'Agora: {valor}. Antes: {anterior} ({variacao}%)' } }]);
+    const meu = { ...novo, entao: [{ ...feito.entao[0], texto: 'Subiu' }] };
+    expect(acompanharTexto(meu, com, feito)).toEqual([]);
   });
   it('trocar a conta por outra que também dá número mantém a condição; virar dia, não', () => {
     const d = olhando('patrimonio.abastecimentos');

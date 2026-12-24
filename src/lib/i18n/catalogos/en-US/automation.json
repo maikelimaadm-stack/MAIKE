@@ -40,6 +40,8 @@
   "avisa": "Alerts",
   "avisaEDeixaPronto": "Alerts and prepares",
   "avisar": "Alert",
+  "avisoDaMeta": "Now: {{agora}}. Target: {{meta}}",
+  "avisoDoIndicador": "Now: {{agora}}. Before: {{antes}}",
   "avisos": "Alerts",
   "avisosAdiados": "Snoozed",
   "avisosArquivados": "Archived",

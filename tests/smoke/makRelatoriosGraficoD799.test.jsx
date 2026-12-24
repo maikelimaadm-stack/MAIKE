@@ -135,7 +135,7 @@ describe('o desenho', () => {
   });
   it('o mês sai curto, e o vazio tem nome', () => {
     expect(texto({ textContent: nomeDoPonto(/** @type {any} */ ({ id: 'd', nome: 'Data', tipo: 'data', por: 'mes' }), '2026-12') })).toBe('dez/26');
-    expect(nomeDoPonto(/** @type {any} */ (COLUNAS[0]), null)).toBe('sem nome');
+    expect(nomeDoPonto(/** @type {any} */ (COLUNAS[0]), null)).toBe('Não informado');
   });
 });
 

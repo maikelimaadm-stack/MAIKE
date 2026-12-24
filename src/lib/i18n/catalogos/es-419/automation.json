@@ -40,6 +40,8 @@
   "avisa": "Avisa",
   "avisaEDeixaPronto": "Avisa y deja listo",
   "avisar": "Avisar",
+  "avisoDaMeta": "Ahora: {{agora}}. Meta: {{meta}}",
+  "avisoDoIndicador": "Ahora: {{agora}}. Antes: {{antes}}",
   "avisos": "Avisos",
   "avisosAdiados": "Pospuestos",
   "avisosArquivados": "Archivados",

@@ -160,8 +160,8 @@ export const camposDeGrupo = (doc, existe) => {
 const idsUsados = (/** @type {any[]} */ grupos, /** @type {any[]} */ colunas) => new Set([...grupos.map(idDoGrupo), ...colunas.map((c) => c.id)]);
 /** Soma leva o nome do campo; as outras contas, o nome que o servidor dá. @param {string} conta @param {CampoVisto|undefined} campo */
 const nomeDa = (conta, campo) => (conta === 'soma' && campo ? { nome: campo.nome.length > TITULO ? `${campo.nome.slice(0, TITULO - 1).trimEnd()}…` : campo.nome } : {});
-/** O que vem de outro registro (o limite do cliente em cada venda) se repete de linha em linha: somar contaria várias vezes. */
-export const campoSeSoma = (/** @type {CampoVisto} */ c) => ehNumerico(c.tipo) && c.ligado !== true && !camposDeSaldo.includes(c.id);
+/** O que vem de outro registro (o limite do cliente em cada venda) se repete de linha em linha: somar contaria várias vezes. `leitura`: horímetro, quilometragem ou percentual de um módulo criado. */
+export const campoSeSoma = (/** @type {CampoVisto} */ c) => ehNumerico(c.tipo) && c.ligado !== true && c.leitura !== true && !camposDeSaldo.includes(c.id);
 /** Somar leitura de medidor ou peso médio não quer dizer nada: começam pela média. */
 const camposDeSaldo = Object.freeze(['numero', 'peso_medio', 'medidor', 'medidor_inicial', 'medidor_final', 'leitura', 'proxima_leitura', 'faltam_medidor', 'custo_unitario', 'parcela', 'faltam_dias', 'carencia_dias', 'custo_por_cabeca', 'custo_por_arroba', 'desvio']);
 /** A conta com que um campo entra num relatório agrupado. @param {CampoVisto} c */
