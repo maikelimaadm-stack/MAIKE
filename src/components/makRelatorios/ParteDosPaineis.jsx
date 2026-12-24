@@ -1,6 +1,6 @@
-import React, { useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import CadastroWorkspace from "@/components/cadastro/CadastroWorkspace";
 import { BASE1_WORKSPACE_LIST_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import MenuSuspenso from "@/components/common/MenuSuspenso";
@@ -9,6 +9,7 @@ import { Botao, Nota } from "@/components/makStudio/PecasDoStudio";
 import JanelaDosArquivados from "@/components/makStudio/JanelaDosArquivados";
 import { useParteAberta } from "@/components/makStudio/useParteAberta";
 import DetalheDoPainel from "./DetalheDoPainel";
+import FolhaDoPainel from "./FolhaDoPainel";
 import MeuPainel from "./MeuPainel";
 import PainelDaFonte from "./PainelDaFonte";
 import { Pilula, PilulaDePeriodo } from "./PecasDoRelatorio";
@@ -23,6 +24,7 @@ import { aceitosDoPainel, blocosDoPainel, paraVer } from "@/domain/makRelatorios
 import { copiaDoDocumento } from "@/domain/makStudio/documento";
 import { fraseDaRecusa, listarArquivados, trazerDeVolta } from "@/services/makPaineisService";
 import { ICONE_DA_ACAO, sfDaAcao } from "@/lib/icones/iconesDoSistema";
+import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 import { t } from "@/lib/i18n";
 import { painelVazio } from "../../../compartilhado/plataforma/paineis/index.js";
 
@@ -40,8 +42,8 @@ function Aberto({ chave, novo, empresaId, aoGuardar, aoVoltar, aoSair, pendente 
   return <DetalheDoPainel mesa={mesa} empresaId={empresaId} aoVoltar={aoVoltar} aoSair={aoSair} />;
 }
 
-/** Um painel dela aberto para ver, no período e só da máquina, do produto ou do depósito que ela escolher agora. @param {{ linha: import("@/domain/makRelatorios/meuPainel").LinhaDoPainel, empresaId: string, alto: React.ReactNode, lado: React.ReactNode }} props */
-function Vendo({ linha, empresaId, alto, lado }) {
+/** Um painel dela aberto para ver, no período e só da máquina, do produto ou do depósito que ela escolher agora. @param {{ linha: import("@/domain/makRelatorios/meuPainel").LinhaDoPainel, empresaId: string, alto: React.ReactNode, lado: React.ReactNode, folha: import("./FolhaDoPainel").OQueImprimir|null }} props */
+function Vendo({ linha, empresaId, alto, lado, folha }) {
   const [periodo, setPeriodo] = useState(linha.documento.periodo);
   const [recorte, setRecorte] = useState(/** @type {Record<string, string>} */ ({}));
   const nomes = useNomesDoRecorte(empresaId, recorte);
@@ -52,6 +54,7 @@ function Vendo({ linha, empresaId, alto, lado }) {
     <div className="mk-pnl" data-testid="painel-aberto">
       <div className="mk-rel__pilulas">{alto}{periodo ? <PilulaDePeriodo periodo={periodo} onChange={setPeriodo} /> : null}{aceitos.length ? <PilulaSoDe aceitos={aceitos} recorte={recorte} nomes={nomes} empresaId={empresaId} onChange={setRecorte} /> : null}{lado}</div>
       <MeuPainel doc={linha.documento} empresaId={empresaId} periodo={periodo} recorte={recorte} />
+      {folha ? <FolhaDoPainel folha={folha} periodo={periodo} soDe={nomes}><MeuPainel doc={linha.documento} empresaId={empresaId} periodo={periodo} recorte={recorte} /></FolhaDoPainel> : null}
     </div>
   );
 }
@@ -69,6 +72,10 @@ export default function ParteDosPaineis({ alto, empresaId, abrir, comecarCom }) 
   const paineis = usePaineis(empresaId);
   const parte = useParteAberta({ chave: "painel", querSair });
   const [arquivados, setArquivados] = useState(false);
+  const [folhaEm, setFolhaEm] = useState("");
+  const aoFim = useCallback(() => setFolhaEm(""), []);
+  /** Enquanto há número chegando, a folha sairia pela metade. */
+  const chegando = useIsFetching({ predicate: (q) => q.queryKey[0] === CHAVE_DOS_RELATORIOS && ["painel", "indicadores-do-painel"].includes(String(q.queryKey[1])) }) > 0;
   /** O que ela acabou de montar é o que aparece quando volta. */
   const montado = useRef(/** @type {string|null} */ (null));
   if (parte.id) montado.current = parte.id;
@@ -102,7 +109,9 @@ export default function ParteDosPaineis({ alto, empresaId, abrir, comecarCom }) 
   );
   const doTodos = linha?.id.startsWith("d:");
   const podeMontar = linha && (!doTodos || paineis.data?.pode.montar);
+  const folha = folhaEm ? { nome, em: folhaEm, aoFim } : null;
   const mais = [
+    ...(nome && podeImprimirEExportar() ? [{ id: "imprimir", titulo: t("common.imprimir", "Imprimir"), simbolo: sfDaAcao("imprimir"), desativado: chegando || Boolean(folha) }] : []),
     ...(linha ? [{ id: "duplicar", titulo: t("common.duplicar", "Duplicar"), simbolo: sfDaAcao("duplicar") }] : []),
     ...(paineis.data?.pode.publicar ? [{ id: "arquivados", titulo: t("automation.avisosArquivados", "Arquivados"), simbolo: "archivebox" }] : []),
   ];
@@ -110,7 +119,7 @@ export default function ParteDosPaineis({ alto, empresaId, abrir, comecarCom }) 
     <>
       {podeMontar ? <button type="button" className="tb-btn tb-btn-gray" onClick={() => parte.abrir(linha.id)} data-testid="painel-montar"><Editar className="h-4 w-4" aria-hidden /> {t("automation.montar", "Montar")}</button> : null}
       <Botao rotulo={t("reports.novoPainel", "Novo painel")} comMais onClick={novo} testId="painel-novo" />
-      {mais.length ? <MenuSuspenso className="tb-btn tb-btn-icon" rotulo={t("common.maisOpcoes", "Mais opções")} testId="painel-mais" icone={<Mais className="h-4 w-4" aria-hidden />} menu={{ itens: mais, aoEscolher: (id) => (id === "arquivados" ? setArquivados(true) : parte.comecarCom(copiaDoDocumento(linha?.documento))) }} /> : null}
+      {mais.length ? <MenuSuspenso className="tb-btn tb-btn-icon" rotulo={t("common.maisOpcoes", "Mais opções")} testId="painel-mais" icone={<Mais className="h-4 w-4" aria-hidden />} menu={{ itens: mais, aoEscolher: (id) => (id === "imprimir" ? setFolhaEm(new Date().toISOString()) : id === "arquivados" ? setArquivados(true) : parte.comecarCom(copiaDoDocumento(linha?.documento))) }} /> : null}
     </>
   );
   return (
@@ -118,8 +127,8 @@ export default function ParteDosPaineis({ alto, empresaId, abrir, comecarCom }) 
       {alto}
       <div className="mk-studio mk-rel">
         {paineis.isPending ? <div className="mk-studio__cartao" role="status"><Nota>{t("common.carregando", "Carregando…")}</Nota></div>
-          : linha ? <Vendo key={`${empresaId}.${linha.id}.${JSON.stringify(linha.documento.periodo)}`} linha={linha} empresaId={empresaId} alto={escolha} lado={lado} /> : (
-            <PainelDaFonte key={`${empresaId}.${fonte}`} fonte={fonte} empresaId={empresaId} alto={escolha} lado={paineis.data ? lado : null} ajustar={(c) => (c.chave ? abrir(c.chave) : comecarCom({ ...c.documento, painel: true }))} />
+          : linha ? <Vendo key={`${empresaId}.${linha.id}.${JSON.stringify(linha.documento.periodo)}`} linha={linha} empresaId={empresaId} alto={escolha} lado={lado} folha={folha} /> : (
+            <PainelDaFonte key={`${empresaId}.${fonte}`} fonte={fonte} empresaId={empresaId} alto={escolha} lado={paineis.data ? lado : null} folha={folha} ajustar={(c) => (c.chave ? abrir(c.chave) : comecarCom({ ...c.documento, painel: true }))} />
           )}
       </div>
       {arquivados ? <JanelaDosArquivados chave={CHAVE_DOS_RELATORIOS} empresaId={empresaId} listar={listarArquivados} voltar={trazerDeVolta} frase={fraseDaRecusa} vazio={t("reports.nenhumPainelArquivado", "Nenhum painel arquivado.")} aoFechar={() => { setArquivados(false); void cliente.invalidateQueries({ queryKey: [CHAVE_DOS_RELATORIOS, "paineis"] }); }} /> : null}

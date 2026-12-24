@@ -5,6 +5,7 @@ import "@/styles/mak-automacoes.css";
 import "@/styles/mak-relatorios.css";
 import { Botao, Nota } from "@/components/makStudio/PecasDoStudio";
 import GraficoDoRelatorio from "./GraficoDoRelatorio";
+import FolhaDoPainel from "./FolhaDoPainel";
 import JanelaDosRegistros from "./JanelaDosRegistros";
 import { PilulaDePeriodo, Variacao } from "./PecasDoRelatorio";
 import PilulaSoDe, { useNomesDoRecorte } from "./PilulaSoDe";
@@ -80,9 +81,9 @@ export const AjustarCartao = ({ nome, aoAbrir }) => <button type="button" classN
 
 /**
  * O painel de uma lista de dados: serve a um módulo criado no Studio e a qualquer lista do sistema.
- * @param {{ fonte: string, empresaId: string, alto?: React.ReactNode, lado?: React.ReactNode, ajustar?: (c: CartaoDoPainel) => void }} props `alto` e `lado`: antes e depois do período; `ajustar`: quem monta relatórios abre o cartão para mudar
+ * @param {{ fonte: string, empresaId: string, alto?: React.ReactNode, lado?: React.ReactNode, ajustar?: (c: CartaoDoPainel) => void, folha?: import("./FolhaDoPainel").OQueImprimir|null }} props `alto` e `lado`: antes e depois do período; `folha`: está imprimindo; `ajustar`: quem monta relatórios abre o cartão para mudar
  */
-export default function PainelDaFonte({ fonte, empresaId, alto = null, lado = null, ajustar }) {
+export default function PainelDaFonte({ fonte, empresaId, alto = null, lado = null, ajustar, folha = null }) {
   const [periodo, setPeriodo] = useState(/** @type {any} */ (PERIODO_DO_PAINEL));
   const [recorte, setRecorte] = useState(/** @type {Record<string, string>} */ ({}));
   const nomes = useNomesDoRecorte(empresaId, recorte);
@@ -96,11 +97,17 @@ export default function PainelDaFonte({ fonte, empresaId, alto = null, lado = nu
   // Sem a lista dos relatórios, os prontos ainda servem; esperar por ela evita trocar um cartão pelo outro na frente da pessoa.
   const cartoes = lista.isPending ? [] : cartoesDoPainel(doPainel(lista.data ?? [], fonte), pronto.graficos);
   const soDe = separaPor(pronto.so_de.aceita);
+  const conteudo = (/** @type {typeof ajustar} */ mexer) => (
+    <>
+      {pronto.numeros ? <Numeros empresaId={empresaId} pedido={pedidoDoCartao({ id: "numeros", grupo: null, titulo: "", por_tempo: false, documento: pronto.numeros, so_de: pronto.so_de }, periodo, recorte)} /> : null}
+      <div className="mk-pnl__cartoes">{cartoes.map((c) => <CartaoDoRelatorio key={c.id} empresaId={empresaId} titulo={comAEscolha(c.titulo, c.so_de, recorte)} pedido={pedidoDoCartao(c, periodo, recorte)} acao={mexer ? <AjustarCartao nome={c.titulo} aoAbrir={() => mexer(c)} /> : null} />)}</div>
+    </>
+  );
   return (
     <div className="mk-pnl" data-testid="painel-da-fonte">
       <div className="mk-rel__pilulas">{alto}{pronto.numeros?.periodo ? <PilulaDePeriodo periodo={periodo} onChange={setPeriodo} /> : null}{soDe.length ? <PilulaSoDe aceitos={soDe} recorte={recorte} nomes={nomes} empresaId={empresaId} onChange={setRecorte} /> : null}{lado}</div>
-      {pronto.numeros ? <Numeros empresaId={empresaId} pedido={pedidoDoCartao({ id: "numeros", grupo: null, titulo: "", por_tempo: false, documento: pronto.numeros, so_de: pronto.so_de }, periodo, recorte)} /> : null}
-      <div className="mk-pnl__cartoes">{cartoes.map((c) => <CartaoDoRelatorio key={c.id} empresaId={empresaId} titulo={comAEscolha(c.titulo, c.so_de, recorte)} pedido={pedidoDoCartao(c, periodo, recorte)} acao={ajustar ? <AjustarCartao nome={c.titulo} aoAbrir={() => ajustar(c)} /> : null} />)}</div>
+      {conteudo(ajustar)}
+      {folha ? <FolhaDoPainel folha={folha} periodo={pronto.numeros?.periodo ? periodo : null} soDe={nomes}>{conteudo(undefined)}</FolhaDoPainel> : null}
     </div>
   );
 }

@@ -18247,3 +18247,15 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 5. **Em pedaços, como a gravação:** espera quando o limite de pedidos aperta, dá para pausar, e repetir não faz nada de novo.
 
 **Consequência.** Nenhuma migração. Rota nova: `POST /plataforma/importacoes/:id/desfazer`. O botão só aparece para quem pode excluir naquele cadastro, em importação concluída ou cancelada depois de gravar uma parte.
+
+## D-PROD-860 — O painel no papel
+
+**Contexto.** O relatório imprimia só a tabela, e o painel não imprimia. Quem leva os números para uma reunião fotografava a tela.
+
+**Decisão.**
+
+1. **O painel sai como está na tela:** as mesmas partes, os mesmos números, com o período e a escolha ("só de uma máquina") no alto. Uma parte embaixo da outra, em A4 em pé, sem cortar cartão no meio. Imprimir espera os números que ainda estão chegando.
+2. **O relatório leva os indicadores e o gráfico antes da tabela.**
+3. **O papel é claro.** No tema escuro, toda folha do sistema saía com fundo preto; a impressão passa a usar as cores claras e devolve o tema no fim. As três folhas do sistema usam agora a mesma peça (`src/lib/folhaImpressa.js`).
+
+**Consequência.** Nenhuma mudança no servidor. No aplicativo do celular, que não imprime, a opção não aparece, como nas outras telas.

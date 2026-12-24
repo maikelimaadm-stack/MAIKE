@@ -125,6 +125,47 @@ describe('só de uma máquina, de um produto ou de um depósito (D-PROD-858)', (
   }, 20_000);
 });
 
+describe('imprimir (D-PROD-860)', () => {
+  const folha = () => screen.queryByTestId('cadastro-impressao');
+  const pedirAFolha = async () => { await clicar(await screen.findByTestId('painel-mais')); await clicar(await screen.findByRole('menuitem', { name: 'Imprimir' })); await waitFor(() => expect(window.print).toHaveBeenCalledTimes(1)); };
+  beforeEach(() => { window.print = vi.fn(); document.documentElement.setAttribute('data-tema', 'escuro'); });
+  afterEach(() => document.documentElement.removeAttribute('data-tema'));
+
+  it('leva o painel montado como está na tela, com o período no alto, no papel claro; e desfaz no fim', async () => {
+    const r = await servidor.semear(documentoPronto('gastos-por-natureza'), 'todos');
+    await servidor.semear({ ...painelVazio('Minha folha'), periodo: { tipo: 'mes_ate_hoje' }, partes: [{ id: 't', tipo: 'titulo', texto: 'Dinheiro' }, { id: 'a', tipo: 'indicador', indicador: 'patrimonio.custo_combustivel' }, { id: 'r', tipo: 'relatorio', relatorio: r.slice(2), mostra: 'grafico', largura: 'meia' }] }, 'so_eu');
+    await abrir();
+    await cartao('Gastos por natureza');
+    await screen.findByText('Custo de combustível');
+    const antes = servidor.pedidos.length;
+    await pedirAFolha();
+    const papel = within(folha());
+    expect(papel.getByRole('heading', { name: 'Minha folha' })).toBeInTheDocument();
+    expect(folha().querySelector('.er-filtros')).toHaveTextContent('Este mês, até hoje');
+    expect(papel.getByText('Dinheiro')).toBeInTheDocument();
+    expect(papel.getByText('Custo de combustível')).toBeInTheDocument();
+    expect(within(papel.getByRole('region', { name: 'Gastos por natureza' })).getByTestId('relatorio-grafico')).toBeInTheDocument();
+    expect(papel.queryByText('Nenhum registro encontrado com os filtros atuais.')).toBeNull();
+    expect(servidor.pedidos.length).toBe(antes);
+    expect(document.documentElement).toHaveAttribute('data-tema', 'claro');
+    await act(async () => { window.dispatchEvent(new Event('afterprint')); });
+    expect(folha()).toBeNull();
+    expect(document.documentElement).toHaveAttribute('data-tema', 'escuro');
+    expect(document.body).not.toHaveClass('er-imprimindo');
+  }, 20_000);
+
+  it('o painel pronto de uma lista também sai, sem os botões de ajustar', async () => {
+    await abrir('&de=patrimonio.abastecimentos');
+    const [ajustar] = await screen.findAllByRole('button', { name: /^Ajustar / });
+    expect(ajustar).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelector('[data-testid="painel-numeros"][aria-busy="false"]')).not.toBeNull());
+    await pedirAFolha();
+    expect(within(folha()).queryAllByRole('button', { name: /^Ajustar / })).toHaveLength(0);
+    expect(within(folha()).getByTestId('painel-numeros')).toBeInTheDocument();
+    expect(within(folha()).getAllByRole('region').length).toBeGreaterThan(0);
+  }, 20_000);
+});
+
 describe('montar', () => {
   it('escolhe, arruma, guarda só para ela, e o painel passa a abrir primeiro', async () => {
     await servidor.semear(documentoPronto('gastos-por-natureza'), 'todos');

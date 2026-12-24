@@ -138,4 +138,7 @@
 }
 /* O modelo de linhas do celular tira o espaço entre o que está em volta dos campos. */
 @media (max-width: 639px) { .mk-pnl > .mk-studio__acoes, .mk-pnl__oque { margin-bottom: 12px; } }
+.er-folha .mk-pnl { margin-top: 14px; }
+.er-folha .mk-pnl__cartoes { display: block; }
+.er-folha .mk-pnl__cartoes > * { margin-bottom: 12px; break-inside: avoid; }
 .mk-aut__painel .mk-graf { margin-bottom: 12px; padding: 0; box-shadow: none; }
