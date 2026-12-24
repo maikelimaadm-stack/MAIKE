@@ -277,13 +277,17 @@ export const semForca = ({ codigo, mensagem }) => ({ codigo, mensagem });
 /** As linhas que a conferência deixou de fora ou não achou, para a pessoa ver antes de gravar. @param {readonly LinhaConferida[]} linhas @param {Correspondencia} mapa @param {Junta} [junta] @returns {string[]} */
 export const avisosDasLinhas = (linhas, mapa, junta = undefined) => {
   const soltas = junta ? linhas.filter((l) => l.situacao === 'ERRO' && !l.grupo && l.motivos.some((m) => m.campo === junta.campo)).length : 0;
-  const totais = linhas.filter((l) => l.motivos.some((m) => m.codigo === 'LINHA_DE_TOTAL')).map((l) => l.numero);
-  const quais = `${totais.slice(0, 10).join(', ')}${totais.length > 10 ? ` e mais ${totais.length - 10}` : ''}`;
+  const com = (/** @type {string} */ codigo) => linhas.filter((l) => l.motivos.some((m) => m.codigo === codigo));
+  const numeros = (/** @type {readonly LinhaConferida[]} */ l) => `${l.slice(0, 10).map((x) => x.numero).join(', ')}${l.length > 10 ? ` e mais ${l.length - 10}` : ''}`;
+  const totais = com('LINHA_DE_TOTAL');
+  const quais = numeros(totais);
+  const nada = com('NADA_A_LANCAR');
   const lidas = linhas.filter((l) => l.situacao !== 'PULADA');
   const achou = (/** @type {LinhaConferida} */ l) => l.alvo !== null || l.motivos.some((m) => m.codigo === 'VARIOS_CADASTROS');
   return [
     ...(totais.length ? [totais.length === 1 ? `a linha ${quais} parece o total ou o rodapé da planilha e não entra` : `as linhas ${quais} parecem total ou rodapé da planilha e não entram`] : []),
-    ...(soltas && linhas.some((l) => l.situacao === 'PRONTA') ? [`${soltas === 1 ? 'uma linha não diz' : `${soltas} linhas não dizem`} de qual produto é; se for de um que entra agora, corrija antes de gravar, porque depois ele não recebe mais saldo inicial`] : []),
+    ...(nada.length ? [`${nada.length === 1 ? `a linha ${numeros(nada)} não entra` : `as linhas ${numeros(nada)} não entram`}: ${nada[0].motivos[0].mensagem}`] : []),
+    ...(soltas && linhas.some((l) => l.situacao === 'PRONTA') ? [`${soltas === 1 ? 'uma linha ficou sem produto reconhecido; se for de um' : `${soltas} linhas ficaram sem produto reconhecido; se alguma for de um`} que entra agora, corrija antes de gravar, porque depois ele não recebe mais saldo inicial`] : []),
     ...(mapa.atualizar && lidas.length && !lidas.some(achou) ? ['nenhuma linha foi achada no que já existe; confira se a coluna que diz qual é está certa, senão todas contam como cadastro novo'] : []),
   ];
 };

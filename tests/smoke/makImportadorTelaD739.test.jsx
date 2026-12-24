@@ -742,6 +742,7 @@ describe('o estoque inicial (D-PROD-847)', () => {
     expect(texto(await conferir())).toMatch(/2/);
     expect(screen.getByTestId('importacao-linhas')).toHaveTextContent('Vacina');
     expect(document.body).not.toHaveTextContent('[object Object]');
+    expect(screen.getByTestId('importacao-detalhe')).toHaveTextContent('A linha 4 não entra: a quantidade é zero');
     await clicar(screen.getByTestId('importacao-gravar'));
     await noDialogo('Gravar');
     await waitFor(() => expect(servidor.cadastro.filter((r) => r.itens).map((r) => r.itens.length)).toEqual([2]));

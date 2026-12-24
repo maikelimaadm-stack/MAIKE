@@ -286,6 +286,8 @@ describe('gravar nunca duplica', () => {
 
   test('depósito é de todas as fazendas: enquanto uma grava, a outra espera, e o mesmo nome não entra duas vezes (D-PROD-847)', async () => {
     const nome = nomeNovo('GALPAO');
+    // O cenário cria os depósitos direto no banco, sem a contagem dos números: o primeiro da tela bateria com eles.
+    for (const { id } of await prisma().localEstoque.findMany({ where: { cliente_id: s.c }, select: { id: true } })) await prisma().localEstoque.update({ where: { id }, data: { numero_local: randomUUID().slice(0, 12) } });
     const preparar = async (/** @type {string} */ empresa) => {
       const { importacao: { id }, sugestao } = await enviar(`Depósito\n${nome}`, { destino: 'depositos', empresa });
       await ok(corresponder(id, aceitar(sugestao), { empresa }));

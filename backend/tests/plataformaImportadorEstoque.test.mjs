@@ -161,7 +161,7 @@ VACINA ${x.q};SALA ${x.q};3;KG;7;;`, destino);
     const b = await ateSimular(`Produto;Depósito;Quantidade;Custo\nSAL ${x.q};GALPAO ${x.q};10;2\nSAL ${x.q};GALPAO ${x.q};10;2\nOLEO ${x.q};GALPAO ${x.q};10;2\n;SALA ${x.q};20;2\nVACINO ${x.q};SALA ${x.q};1;1\nMILHO ${x.q};SALA ${x.q};1;1`, destino);
     assert.deepEqual(await resumo(b.id), [[2, 'ERRO', 'GRUPO_COM_ERRO'], [3, 'DUPLICADA', 'REPETIDA_NO_ARQUIVO'], [4, 'ERRO', 'GRUPO_COM_ERRO'], [5, 'ERRO', 'VAZIO'], [6, 'ERRO', 'NAO_CADASTRADO'], [7, 'ERRO', 'NAO_CADASTRADO']]);
     const c = await ateSimular(`Produto;Depósito;Quantidade;Custo\nSAL ${x.q};GALPAO ${x.q};10;2\nSLA ${x.q};SALA ${x.q};1;1`, destino);
-    assert.ok(c.importacao.simulacao.avisos.some((t) => /uma linha não diz de qual produto é/.test(t)), JSON.stringify(c.importacao.simulacao.avisos));
+    assert.ok(c.importacao.simulacao.avisos.some((t) => /uma linha ficou sem produto reconhecido/.test(t)), JSON.stringify(c.importacao.simulacao.avisos));
   });
 
   test('o número da linha não vira produto, e a unidade que não entra é dita na conferência', async () => {

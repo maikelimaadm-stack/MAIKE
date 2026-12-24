@@ -18029,6 +18029,8 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 
 - **O que é:** quem começa a usar o sistema traz numa planilha o que há em cada depósito: produto, depósito, quantidade e custo; se quiser, unidade, lote, validade e data. Aparece em Importar planilha para quem pode lançar entrada de estoque.
 - **Nenhuma regra nova de estoque:** cada produto vira uma entrada de verdade com o motivo "Saldo de implantação", pela rota de sempre, com a sessão de quem confirmou. Vale o que ela já exige: uma por produto, e só para produto que nunca se moveu. Quem já tem estoque lançado aparece como "já existe", com o que fazer.
+- **Depósito é de todas as fazendas do cliente**, então só uma fazenda grava depósitos por planilha de cada vez; a outra ouve que há uma gravando, e ao repetir vê o que já entrou.
+- **A linha com quantidade zero é dita na conferência**, com o número dela, em vez de sumir da conta.
 - **As linhas do mesmo produto entram juntas, ou nenhuma entra.** É uma entrada por produto; se um depósito entrasse e o outro não, o segundo não caberia mais. Uma linha com erro, ou repetida, segura as outras do mesmo produto, dizendo qual é; a célula vazia embaixo de um produto conta como dele. Linha que não diz de qual produto é gera um aviso antes de gravar.
 - **O produto e o depósito são achados pelo nome** (o produto, também pelo código de barras), e nunca pelo número do cadastro: "Item 1, 2, 3" é a ordem da planilha, e o saldo iria para outro produto.
 - **Custo:** o unitário escrito, ou o total dividido pela quantidade, com até oito casas. Zero é aceito só quando está escrito, e avisa que entra sem custo. Sem nenhum dos dois, a linha é erro: custo faltando não vira zero calado.
