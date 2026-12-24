@@ -83,6 +83,10 @@ describe('juntar e somar', () => {
       const [{ campos }] = comecarAJuntar(d, existe);
       expect([fonte, campos.includes(lado)]).toEqual([fonte, true]);
     }
+    // Parcela e medidor são números, e somados não querem dizer nada: nas listas do sistema também.
+    const somado = (/** @type {string} */ fonte) => comecarAJuntar(olhando(fonte), existe)[0].contas.map((c) => c.campo).filter(Boolean);
+    expect(['financeiro.titulos', 'patrimonio.diario', 'patrimonio.preventivas', 'patrimonio.bens'].filter((f) => existe.fontes[f]).flatMap(somado).filter((c) => /parcela|medidor|leitura/.test(c))).toEqual([]);
+    expect(somado('financeiro.titulos')).toEqual(['valor']);
     const fonte = existe.fontes['patrimonio.abastecimentos'];
     const comLeitura = { ...existe, fontes: { ...existe.fontes, 'patrimonio.abastecimentos': { ...fonte, campos: fonte.campos.map((c) => (c.id === 'quantidade' ? { ...c, leitura: true } : c)) } } };
     expect(comecarAJuntar(olhando('patrimonio.abastecimentos'), comLeitura)[0].contas.map((c) => c.campo)).not.toContain('quantidade');

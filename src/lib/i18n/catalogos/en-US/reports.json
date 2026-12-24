@@ -77,6 +77,7 @@
   "contaSoma": "Sum",
   "contaVariacao": "Change",
   "cor": "Color",
+  "coresSairam": "The number changed, and the colors were removed: {{nomes}}.",
   "cruzarSemAcumulado": "The running total depends on the row order and can't be split into columns. Change its calculation first.",
   "cruzarTresNumeros": "With one column for each, up to 3 numbers fit. Remove one first.",
   "custo": "Cost",
@@ -301,6 +302,7 @@
   "trocarOQueExiste": "Replace the existing one",
   "ultimosNDias": "Last {{dias}} days",
   "umNumero": "A number",
+  "umSo": "Only one",
   "umaColunaPara": "One column for each",
   "umaLinhaPara": "One row for each",
   "unidadesAnimais": "Animal units",
@@ -316,6 +318,5 @@
   "verde": "Green",
   "vermelho": "Red",
   "vezes": "× times",
-  "voltarNota": "The draft becomes the one from version {{numero}}. What everyone opens doesn't change until you publish.",
-  "umSo": "Only one"
+  "voltarNota": "The draft becomes the one from version {{numero}}. What everyone opens doesn't change until you publish."
 }

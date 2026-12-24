@@ -10,7 +10,8 @@ import { ehNumerico } from '../../../compartilhado/plataforma/index.js';
 import { datasDoPeriodo } from '../../../compartilhado/plataforma/leitura.js';
 import { conferirRelatorio, relatorioVazio } from '../../../compartilhado/plataforma/relatorios/index.js';
 import { LIMITES_DO_GRAFICO } from '../../../compartilhado/plataforma/relatorios/grafico.js';
-import { SO_DEPOIS, campoSeSoma, numerosDoComeco, paraVer } from './editor';
+import { SO_DEPOIS, numerosDoComeco, paraVer } from './editor';
+import { campoSeSoma } from './somas';
 
 /** @typedef {import('../../../compartilhado/plataforma/automacoes/definicao.js').OQueExiste} OQueExiste @typedef {import('../../../compartilhado/plataforma/automacoes/definicao.js').CampoVisto} CampoVisto @typedef {import('./lista').LinhaDoRelatorio} LinhaDoRelatorio */
 /** @typedef {{ id: string, grupo: string|null, titulo: string, por_tempo: boolean, documento?: any, chave?: string }} CartaoDoPainel `documento`: um pronto; `chave`: um relatório da pessoa ou de todos */

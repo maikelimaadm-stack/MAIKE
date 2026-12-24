@@ -12,6 +12,7 @@ import { camposDoMotor, dataDoPeriodo, datasDoPeriodo, limitaData } from '../../
 import { agregacoesDoTipo, ehNumerico, validarCondicao } from '../../../compartilhado/plataforma/index.js';
 import { citados } from '../../../compartilhado/plataforma/relatorios/definicao.js';
 import { O_QUE_SEPARA, nomeDaConta } from '@/domain/makRelatorios/palavras';
+import { campoSeSoma } from '@/domain/makRelatorios/somas';
 import { hojeNoFuso } from '@/lib/diaCivil';
 import { CONTAS_DO_GRUPO, LIMITES_AUTOMACAO, aplicarNaAutomacao, automacaoVazia, camposDaRegra, conferirAutomacao, marcasDoTexto } from '../../../compartilhado/plataforma/automacoes/index.js';
 import { condicaoEmPalavras } from '../../../compartilhado/plataforma/palavras.js';
@@ -93,7 +94,7 @@ export const contasDaTela = (doc, existe) => CONTAS_DO_GRUPO.filter((c) => c ===
 /** @param {any} doc @param {OQueExiste} existe @param {string} conta @param {string} [campo] @param {readonly any[]} [outras] */
 export const contaNova = (doc, existe, conta, campo, outras = []) => {
   const servem = camposDaConta(doc, existe, conta);
-  const de = servem.find((c) => c.id === campo) ?? servem[0];
+  const de = servem.find((c) => c.id === campo) ?? (conta === 'soma' ? servem.find(campoSeSoma) : undefined) ?? servem[0];
   const base = conta === 'contagem' ? 'quantos' : `${conta}_${de?.id}`.slice(0, 36).replace(/_+$/, '');
   const usados = new Set([...camposDaLista(doc, existe).map((c) => c.id), ...outras.map((c) => c.id)]);
   let id = base;
@@ -127,7 +128,7 @@ export const juntarPor = (doc, existe, agrupar) => {
 /** Um começo que já diz alguma coisa: quantos e a soma do primeiro número, por quem é. A pagar e a receber, ou entrada e saída, não se somam: o lado entra junto. @param {any} doc @param {OQueExiste} existe @returns {any[]} */
 export const comecarAJuntar = (doc, existe) => {
   const quem = camposParaJuntar(doc, existe).find((c) => ['texto', 'opcao'].includes(c.tipo));
-  const numero = camposDaConta(doc, existe, 'soma').find((c) => ehNumerico(c.tipo) && c.id !== 'numero' && !c.ligado && !c.leitura);
+  const numero = camposDaConta(doc, existe, 'soma').find(campoSeSoma);
   const separa = numero ? camposParaJuntar(doc, existe).find((c) => c.id === O_QUE_SEPARA[doc.olhar?.fonte ?? '']) : undefined;
   const quantos = contaNova(doc, existe, 'contagem');
   return juntarPor(doc, existe, { campos: [...new Set([quem?.id, separa?.id].filter(Boolean))], contas: [quantos, ...(numero ? [contaNova(doc, existe, 'soma', numero.id, [quantos])] : [])] });

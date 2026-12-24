@@ -3,7 +3,7 @@
  * conferir, vocabulario, resumir, simular). Sem sessão nem banco: quem liga ao sistema entrega o que existe.
  */
 import { AGREGACOES, TIPOS_COMPARACAO, TIPOS_PERIODO, agregacoesDoTipo } from '../index.js';
-import { doMapa } from '../leitura.js';
+import { doMapa, nomeDoRecorte } from '../leitura.js';
 import { condicaoEmPalavras, criarComparar, dadosParaMontar, indicadoresParaMontar, lista, operadoresParaMontar, periodoEmPalavras } from '../palavras.js';
 import { ALTERACOES_DO_RELATORIO, OPERACOES_DO_RELATORIO, aplicarNoRelatorio } from './alteracoes.js';
 import { TIPOS_DE_GRAFICO } from './grafico.js';
@@ -22,7 +22,7 @@ export const resumirRelatorio = (d, nomes) => {
   const colunas = colunasDoRelatorio(d, nomes);
   const nome = (/** @type {string} */ id) => colunas.find((c) => c.id === id)?.nome ?? id;
   const grupos = (d.grupos ?? []).map((/** @type {any} */ g) => [fonte?.campos.find((c) => c.id === g.campo)?.nome ?? g.campo, POR[g.por]].filter(Boolean).join(' '));
-  const recorte = Object.keys(d.recorte ?? {}).map((k) => fonte?.campos.find((c) => c.id === k)?.nome ?? k);
+  const recorte = Object.keys(d.recorte ?? {}).map((k) => nomeDoRecorte(k));
   return [
     { rotulo: 'Nome', valor: String(d.nome ?? '') },
     { rotulo: 'Dados', valor: [fonte?.nome ?? d.fonte ?? 'ainda não escolhidos', periodoEmPalavras(d.periodo, fonte)].filter(Boolean).join(', ') },

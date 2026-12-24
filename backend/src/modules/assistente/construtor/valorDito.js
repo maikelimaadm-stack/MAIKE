@@ -23,16 +23,24 @@ export const pessoal = (c) => tipoDe(c.tipo)?.base === 'texto' && !fonteDoModulo
 export const semPessoal = (c) => (Array.isArray(c.campos) ? { ...c, campos: c.campos.filter((/** @type {any} */ f) => !pessoal(f)) } : c);
 // ─── o valor, como a pessoa fala e como ela lê ───────────────────────────────
 
-/** "1.234,5", "8,5 L", "R$ 5.000", 8.5 → "1234.5", "8.5", "5000", "8.5". Sem como ler, devolve como veio e o campo recusa. @param {any} v */
+/** Quantas casas a palavra anda: "10 mil", "1,5 milhão", "10k". */
+const ANDA = /^\s*(?:(mil|k)|(milh[aã]o|milh[oõ]es))(?![\p{L}\d])/iu;
+/** @param {string} n decimal com ponto @param {number} casas */
+const andar = (n, casas) => { const [inteiro, resto = ''] = n.replace('-', '').split('.'); const cheio = resto.padEnd(casas, '0'); const fim = cheio.slice(casas).replace(/0+$/, ''); return `${n.startsWith('-') ? '-' : ''}${(inteiro + cheio.slice(0, casas)).replace(/^0+(?=\d)/, '')}${fim ? `.${fim}` : ''}`; };
+/** "1.234,5", "8,5 L", "R$ 5.000", "10 mil", 8.5 → "1234.5", "8.5", "5000", "10000", "8.5". Sem como ler, devolve como veio e o campo recusa. @param {any} v */
 export const numeroDito = (v) => {
   if (typeof v === 'number') return Number.isFinite(v) ? Number(v.toFixed(8)).toString() : v;
   if (typeof v !== 'string') return v;
-  const m = /^\s*([A-Z]{0,3}\$)?\s*(-?\d[\d.,]*)\s*[^\d]{0,12}$/u.exec(v);
+  const m = /^\s*([A-Z]{0,3}\$)?\s*(-?\d[\d.,]*)(\s*[^\d]{0,20})$/u.exec(v);
   if (!m) return v.trim();
   const n = m[2];
   // Com vírgula, ponto é milhar; sem ela, de três em três é milhar quando repete ("1.234.567") ou quando é dinheiro ("R$ 5.000"), e "8.5" é decimal.
-  return n.includes(',') ? n.replace(/\./g, '').replace(',', '.') : (m[1] ? /^-?[1-9]\d{0,2}(\.\d{3})+$/ : /^-?\d{1,3}(\.\d{3}){2,}$/).test(n) ? n.replace(/\./g, '') : n;
+  const lido = n.includes(',') ? n.replace(/\./g, '').replace(',', '.') : (m[1] ? /^-?[1-9]\d{0,2}(\.\d{3})+$/ : /^-?\d{1,3}(\.\d{3}){2,}$/).test(n) ? n.replace(/\./g, '') : n;
+  const palavra = ANDA.exec(m[3]);
+  return palavra && /^-?\d+(\.\d+)?$/.test(lido) ? andar(lido, palavra[1] ? 3 : 6) : lido;
 };
+/** Meta e faixa de cor são número redondo: "5.000" ou "1.500" ali é milhar, porque três casas que terminam em zero ninguém escreve. "1.125" continua decimal, que é como o documento guarda. @param {any} v */
+export const limiteDito = (v) => numeroDito(typeof v === 'string' && /^\s*-?[1-9]\d{0,2}(\.\d{3})*\.\d\d0\s*$/.test(v) ? v.replace(/\./g, '') : v);
 /** Data e hora sem fuso é a da fazenda. @param {any} v @param {string} fuso */
 export const instanteDito = (v, fuso) => {
   const m = typeof v === 'string' ? /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::\d{2})?$/.exec(v.trim()) : null;

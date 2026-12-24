@@ -77,6 +77,7 @@
   "contaSoma": "Soma",
   "contaVariacao": "Variação",
   "cor": "Cor",
+  "coresSairam": "O número mudou, e as cores saíram: {{nomes}}.",
   "cruzarSemAcumulado": "O acumulado depende da ordem das linhas e não separa em colunas. Troque a conta dele antes.",
   "cruzarTresNumeros": "Com uma coluna para cada, cabem até 3 números. Tire algum antes.",
   "custo": "Custo",

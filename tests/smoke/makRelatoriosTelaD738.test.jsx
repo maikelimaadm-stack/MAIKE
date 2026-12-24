@@ -603,6 +603,21 @@ describe('de uma máquina só (D-PROD-809)', () => {
     await waitFor(() => expect(screen.getByTestId('relatorio-ver-so-de')).toHaveAccessibleName(/^Só de um: .+/));
     expect(servidor.gravacoes).toEqual([]);
   });
+  it('com um indicador que não se separa por máquina, a escolha sai junto e a tela não trava', async () => {
+    const chave = await servidor.semear(documentoPronto('combustivel'), 'so_eu');
+    await abrirTela(`/makstudio?parte=relatorios&relatorio=${encodeURIComponent(chave)}`);
+    await clicar(await screen.findByTestId('relatorio-ver-so-de'));
+    await clicar(within(await screen.findByTestId('relatorio-janela-so-de')).getByTestId('ver-bem_id'));
+    await clicar(await screen.findByText('TRATOR 01'));
+    await clicar(within(screen.getByTestId('relatorio-janela-so-de')).getByRole('button', { name: 'Pronto' }));
+    await aba('Montar');
+    await escolherNoMenu('relatorio-mais-indicador', 'Pago no período');
+    await aba('Ver');
+    await waitFor(() => expect(screen.queryByTestId('relatorio-ver-so-de')).toBeNull());
+    const daTela = () => servidor.pedidos.filter((p) => p.documento.nome === 'Combustível por máquina').at(-1);
+    await waitFor(() => expect(daTela().documento.indicadores).toContain('financeiro.pago'));
+    expect(daTela().ajustes.recorte).toBeUndefined();
+  });
   it('separado por uma máquina ao montar, a escolha não aparece para ela', async () => {
     const chave = await servidor.semear({ ...documentoPronto('combustivel'), recorte: { bem_id: 'bem-1' } }, 'todos');
     await abrirTela(`/makstudio?parte=relatorios&relatorio=${encodeURIComponent(chave)}`);

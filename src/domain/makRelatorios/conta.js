@@ -6,7 +6,8 @@ import { ehNumerico } from '../../../compartilhado/plataforma/index.js';
 import { LIMITES_RELATORIO, agrupado, colunasDoRelatorio, conferirRelatorio, idDoGrupo } from '../../../compartilhado/plataforma/relatorios/definicao.js';
 import { aplicarNoRelatorio } from '../../../compartilhado/plataforma/relatorios/alteracoes.js';
 import { t } from '@/lib/i18n';
-import { camposDo, campoSeSoma, paraVer } from './editor';
+import { camposDo, paraVer } from './editor';
+import { campoSeSoma } from './somas';
 
 /** @typedef {import('./editor').OQueExiste} OQueExiste */
 /** @typedef {{ campo: string }|{ valor: string }} Parte @typedef {{ op: string, a: Parte, b: Parte, nome: string, casas: number|null }} Conta @typedef {{ id: string, nome: string, tipo: string }} Possivel */

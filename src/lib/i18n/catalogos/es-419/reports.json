@@ -77,6 +77,7 @@
   "contaSoma": "Suma",
   "contaVariacao": "Variación",
   "cor": "Color",
+  "coresSairam": "El número cambió y los colores salieron: {{nomes}}.",
   "cruzarSemAcumulado": "El acumulado depende del orden de las filas y no se separa en columnas. Cambie su cálculo antes.",
   "cruzarTresNumeros": "Con una columna para cada uno, caben hasta 3 números. Quite alguno antes.",
   "custo": "Costo",
@@ -301,6 +302,7 @@
   "trocarOQueExiste": "Reemplazar el que ya existe",
   "ultimosNDias": "Últimos {{dias}} días",
   "umNumero": "Un número",
+  "umSo": "Uno solo",
   "umaColunaPara": "Una columna para cada",
   "umaLinhaPara": "Una fila para cada",
   "unidadesAnimais": "Unidades animales",
@@ -316,6 +318,5 @@
   "verde": "Verde",
   "vermelho": "Rojo",
   "vezes": "× por",
-  "voltarNota": "El borrador pasa a ser el de la versión {{numero}}. Lo que todos abren no cambia hasta que usted publique.",
-  "umSo": "Uno solo"
+  "voltarNota": "El borrador pasa a ser el de la versión {{numero}}. Lo que todos abren no cambia hasta que usted publique."
 }

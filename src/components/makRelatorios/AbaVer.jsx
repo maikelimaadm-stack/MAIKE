@@ -46,11 +46,12 @@ export function useVerRelatorio({ mesa, empresaId }) {
   const [folha, setFolha] = useState(/** @type {any} */ (null));
   const base = JSON.stringify([doc.periodo, doc.comparar, doc.ordenar, doc.fonte, doc.recorte]);
   // A escolha feita ao ver vale enquanto o relatório é o mesmo: mudou em Montar, volta ao que ele diz.
-  const { periodo = doc.periodo, comparar = doc.comparar, ordem = null, recorte = SEM_RECORTE } = escolhido.de === base ? escolhido : {};
-  const mudar = (/** @type {any} */ o) => setEscolhido({ periodo, comparar, ordem, recorte, ...o, de: base });
+  const { periodo = doc.periodo, comparar = doc.comparar, ordem = null, recorte: pedida = SEM_RECORTE } = escolhido.de === base ? escolhido : {};
+  const mudar = (/** @type {any} */ o) => setEscolhido({ periodo, comparar, ordem, recorte: pedida, ...o, de: base });
   // Só soma ao que o relatório já separa, e só pelo que todos os números dele aceitam. O publicado à parte do rascunho não diz por quê se separa.
   const soDe = deTodos ? [] : separaPor((fonteDo(doc, existe)?.campos ?? []).filter((/** @type {any} */ c) => c.cadastro).map((/** @type {any} */ c) => c.id))
-    .filter((c) => !(c in (doc.recorte ?? {})) && doc.indicadores.every((/** @type {string} */ i) => existe.indicadores[i]?.recortes.includes(c)));
+    .filter((c) => !(c in (doc.recorte ?? {})) && doc.indicadores.every((/** @type {string} */ i) => existe.indicadores[i]?.recortes.includes(c) ?? true));
+  const recorte = Object.fromEntries(Object.entries(pedida).filter(([c]) => soDe.includes(c)));
   const nomes = useNomesDoRecorte(empresaId, recorte);
   const ajustes = { ...(doc.periodo ? { periodo, comparar } : {}), ...(Object.keys(recorte).length ? { recorte: { ...doc.recorte, ...recorte } } : {}) };
   const documento = ordem ? { ...doc, ordenar: [ordem] } : doc;
@@ -72,7 +73,7 @@ export function useVerRelatorio({ mesa, empresaId }) {
         else setFolha({ r, em: new Date().toISOString() });
       } else {
         const { tipo, bytes } = await baixarRelatorio(empresaId, pedido, como);
-        baixarArquivo(`${nomeDoArquivo(doc.nome)}-${primeira?.hoje ?? ""}.${como}`, tipo, bytes);
+        baixarArquivo(`${nomeDoArquivo([doc.nome, nomes].filter(Boolean).join(" "))}-${primeira?.hoje ?? ""}.${como}`, tipo, bytes);
       }
     } catch (e) {
       await avisar(t("reports.naoSaiu", "Não deu para gerar"), fraseDaRecusa(e, semInternet()));

@@ -17,11 +17,11 @@
 .mk-rel__cor { font-weight: 700; }
 .mk-rel__cor::before { margin-right: 5px; font-size: 9px; vertical-align: 1px; }
 .mk-rel__cor.is-verde { color: var(--ds-acento-texto); }
-.mk-rel__cor.is-verde::before { content: "●" / ""; }
+.mk-rel__cor.is-verde::before { content: "●"; content: "●" / ""; }
 .mk-rel__cor.is-amarelo { color: var(--ds-aviso-texto); }
-.mk-rel__cor.is-amarelo::before { content: "◆" / ""; }
+.mk-rel__cor.is-amarelo::before { content: "◆"; content: "◆" / ""; }
 .mk-rel__cor.is-vermelho { color: var(--ds-erro); }
-.mk-rel__cor.is-vermelho::before { content: "▲" / ""; }
+.mk-rel__cor.is-vermelho::before { content: "▲"; content: "▲" / ""; }
 .mk-rel__vazio { color: var(--ds-texto-3); }
 .mk-rel__tabela { overflow: hidden; border-radius: 12px; background: var(--ds-superficie); box-shadow: var(--ds-s1); }
 .mk-rel__tabela .mg-grid-wrap { height: auto; max-height: 62vh; }

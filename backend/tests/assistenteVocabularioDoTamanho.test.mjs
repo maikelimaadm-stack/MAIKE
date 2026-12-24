@@ -111,6 +111,8 @@ describe('pelo nome, no relatório e na automação', () => {
   test('o número com cor, dito como se fala (D-PROD-848)', () => {
     const guardado = { tipo: 'relatorio', fonte: 'rebanho.a', colunas: [{ id: 'c1', nome: 'Total', conta: 'soma', campo: 'cabecas' }] };
     const [a] = comOsCodigosDaPlataforma(guardado, normalizarRelatorio([{ op: 'destacar', destaques: [{ coluna: 'Total', quando: 'acima de', valor: 'R$ 5.000,00', cor: 'Vermelho' }, { coluna: 'c1', quando: 'menor que', valor: 100, cor: 'verde' }] }]), existe);
+    const [b] = normalizarRelatorio([{ op: 'destacar', destaques: ['5.000', '10 mil', '5.5', 5.5, '1.500', '1.125'].map((valor) => ({ coluna: 'c1', quando: 'a_partir', valor, cor: 'verde' })) }]);
+    assert.deepEqual(b.destaques.map((d) => d.valor), ['5000', '10000', '5.5', '5.5', '1500', '1.125']);
     assert.deepEqual(a.destaques, [{ coluna: 'c1', quando: 'a_partir', valor: '5000.00', cor: 'vermelho' }, { coluna: 'c1', quando: 'abaixo', valor: '100', cor: 'verde' }]);
   });
 
