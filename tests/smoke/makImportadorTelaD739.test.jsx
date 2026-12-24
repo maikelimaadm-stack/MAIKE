@@ -726,3 +726,24 @@ describe('o que foi criado no MAK Studio (D-PROD-796)', () => {
     expect(lido.replace('\ufeff', '').trim()).toBe('Quando;Saída;Talhão;Nota (0 a 10)');
   });
 });
+
+describe('o estoque inicial (D-PROD-847)', () => {
+  it('confere produto e depósito pelo cadastro, deixa de fora o que não tem saldo e grava', async () => {
+    comecarCom({ comEstoque: true });
+    await abrirTela();
+    await clicar((await screen.findAllByRole('button', { name: /Nova importação/ }))[0]);
+    const janela = await screen.findByTestId('importacao-janela-nova');
+    await waitFor(() => expect(within(janela).getByTestId('importacao-escolher')).toBeEnabled());
+    await escolherOpcao(within(janela).getByRole('combobox'), 'Estoque inicial');
+    const csv = 'Produto;Depósito;Quantidade;Custo unitário\nSal mineral;Galpão central;1.200,5;4,75\nSal mineral;Sala de sal;300;4,75\nDiesel S10;Tanque;0;6,10\nVacina;Galpão central;5;12,00';
+    await act(async () => { fireEvent.change(within(janela).getByTestId('importacao-arquivo'), { target: { files: [new File([csv], 'saldos.csv', { type: 'text/csv' })] } }); });
+    await aberta();
+    expect(campoDa('Depósito')).toHaveTextContent('Depósito');
+    expect(texto(await conferir())).toMatch(/2/);
+    expect(screen.getByTestId('importacao-linhas')).toHaveTextContent('Vacina');
+    expect(document.body).not.toHaveTextContent('[object Object]');
+    await clicar(screen.getByTestId('importacao-gravar'));
+    await noDialogo('Gravar');
+    await waitFor(() => expect(servidor.cadastro.filter((r) => r.itens).map((r) => r.itens.length)).toEqual([2]));
+  });
+});

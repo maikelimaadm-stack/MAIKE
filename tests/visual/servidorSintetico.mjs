@@ -238,7 +238,7 @@ const semearRelatorios = async () => {
 
 /** D-PROD-739: as planilhas da imagem aprovada: uma esperando, uma gravada e uma cancelada. */
 const semearImportador = async () => {
-  const servidor = criarServidorDoImportador();
+  const servidor = criarServidorDoImportador({ comEstoque: true });
   const TITULOS = 'Descrição;Und;Grupo;Fabricante;EAN;Mínimo;Preço';
   const bons = [['Sal mineral 80', 'KG', 'Nutrição', 'Boa Safra', '7891234567895', '300', '4,75'], ['Milho moído', 'KG', 'Nutrição', '', '', '1500,5', '1,20'], ['Diesel S10', 'L', 'Combustível', 'Rio Verde', '', '2000', '6,10'], ['Vermífugo oral', 'L', 'Veterinário', 'Campo Bom', '', '20', '89,90'], ['Arame liso', 'UN', 'Cercas', 'Forte', '', '15', '720,00']];
   const outros = Array.from({ length: 24 }, (_, i) => [`Parafuso ${i + 1}`, 'UN', 'Cercas', 'Forte', '', '10', '0,50']);
@@ -246,6 +246,8 @@ const semearImportador = async () => {
   const csv = (/** @type {string[][]} */ ...linhas) => [TITULOS, ...linhas.map((l) => l.join(';'))].join('\n');
   await servidor.semear('itens-antigos.csv', csv(...outros.slice(0, 9)), 'cancelada', '2026-11-12T14:30:00.000Z');
   await servidor.semear('ferragens.csv', csv(...outros.slice(0, 12), ['Sal branco', 'KG', 'Nutrição', '', '', '', '1']), 'gravada', '2026-11-14T13:05:00.000Z');
+  const SALDOS = ['Produto;Depósito;Quantidade;Unidade;Custo unitário', 'Sal mineral;Galpão central;1.200,5;KG;4,75', 'Sal mineral;Sala de sal;300;KG;4,75', 'Ureia;Galpão central;850;KG;3,1825', 'Diesel S10;Tanque;4.820,5;L;6,10', 'Arame farpado;Galpão central;0;UN;12,00', 'Vacina;Galpão central;5;UN;12,00', 'Ureia;Barracão;40;KG;3,20'];
+  await servidor.semear('saldos-dezembro.csv', SALDOS.join('\n'), 'enviada', '2026-11-15T10:20:00.000Z', 'estoque_inicial');
   await servidor.semear('produtos-2026.csv', csv(...bons, ...ruins, ...outros.slice(12)), 'enviada', '2026-11-16T12:40:00.000Z');
   return servidor;
 };

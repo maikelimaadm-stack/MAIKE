@@ -15,10 +15,10 @@ const mesmo = (/** @type {any} */ p) => [
 ];
 
 /**
- * @param {{ unidades?: string[], categorias?: string[], marcas?: string[], cadastrados?: any[], porChamada?: number, comModulos?: boolean }} [o]
+ * @param {{ unidades?: string[], categorias?: string[], marcas?: string[], cadastrados?: any[], porChamada?: number, comModulos?: boolean, comEstoque?: boolean }} [o]
  *   `porChamada`: quantas linhas cada chamada grava, para ver a gravação em pedaços
  */
-export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], categorias = ['Nutrição', 'Combustível', 'Veterinário', 'Cercas'], marcas = ['Boa Safra', 'Rio Verde', 'Campo Bom', 'Forte'], cadastrados = [{ id: 'p12', nome_produto: 'SAL BRANCO', numero: 12 }], porChamada = 100, comModulos = false } = {}) => {
+export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], categorias = ['Nutrição', 'Combustível', 'Veterinário', 'Cercas'], marcas = ['Boa Safra', 'Rio Verde', 'Campo Bom', 'Forte'], cadastrados = [{ id: 'p12', nome_produto: 'SAL BRANCO', numero: 12 }], porChamada = 100, comModulos = false, comEstoque = false } = {}) => {
   const listas = /** @type {Record<string, any>} */ ({ unidade_medida: nomes(unidades), categoria: nomes(categorias), marca: nomes(marcas) });
   const cadastro = [...cadastrados];
   const DESTINO = /** @type {any} */ ({
@@ -45,7 +45,20 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
     chaves: () => [], montar: (/** @type {any} */ v) => ({ corpo: { valores: { ...v } } }),
   });
   const IMPEDIDO = /** @type {any} */ ({ ...MODULO, id: 'm_d2', nome: 'Checklists', depois: undefined, impede: '"Fotos" é obrigatório e só se preenche na tela; deixe de ser obrigatório para importar' });
-  const DESTINOS = new Map([DESTINO, ...(comModulos ? [MODULO, IMPEDIDO] : [])].map((d) => [d.id, d]));
+  /** O estoque inicial, em que as linhas do mesmo produto entram juntas. */
+  const ESTOQUE = /** @type {any} */ ({
+    id: 'estoque_inicial', nome: 'Estoque inicial', operacao: 'estoque.entrada.confirmar', fora: [], um_destes: [{ campos: ['custo_unitario'], mensagem: 'falta dizer qual coluna é o "Custo unitário"' }],
+    campos: [
+      { id: 'produto', nome: 'Produto', tipo: 'opcao', por_extenso: true, obrigatorio: true, sinonimos: ['Material'] }, { id: 'deposito', nome: 'Depósito', tipo: 'opcao', por_extenso: true, obrigatorio: true, sinonimos: ['Local'] },
+      { id: 'quantidade', nome: 'Quantidade', tipo: 'decimal', obrigatorio: true, casas: 4, minimo: '0', sinonimos: ['Saldo'] }, { id: 'unidade', nome: 'Unidade', tipo: 'opcao', sinonimos: ['Un'] },
+      { id: 'custo_unitario', nome: 'Custo unitário', tipo: 'dinheiro', casas: 8, minimo: '0', sinonimos: ['Custo médio'] },
+    ],
+    chaves: () => [], junta: { campo: 'produto', quem: 'do mesmo produto', maximo: 50, chave: (/** @type {any} */ c) => c.produto, corpo: (/** @type {any[]} */ l) => ({ itens: l }) },
+    montar: (/** @type {any} */ v) => (Number(v.quantidade) ? { corpo: { ...v, produto: v.produto.id, deposito: v.deposito.id } } : { corpo: {}, pular: 'a quantidade é zero: não há saldo para lançar' }),
+  });
+  const comId = (/** @type {string[]} */ l) => listaDeNomes(l.map((x) => ({ valor: { id: x, rotulo: x }, nomes: [x] })));
+  const DO_ESTOQUE = { produto: comId(['Sal mineral', 'Ureia', 'Diesel S10', 'Arame farpado']), deposito: comId(['Galpão central', 'Sala de sal', 'Tanque']), unidade: nomes(['KG', 'L', 'UN']) };
+  const DESTINOS = new Map([DESTINO, ...(comEstoque ? [ESTOQUE] : []), ...(comModulos ? [MODULO, IMPEDIDO] : [])].map((d) => [d.id, d]));
   let n = 0;
   const novoId = (/** @type {string} */ p) => `${p}_${(n += 1)}`;
   /** @type {Map<string, any>} */ const importacoes = new Map();
@@ -97,10 +110,10 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
     importador: {
       destinos: () => new Map([['produtos', DESTINO]]), destinosDe: async (/** @type {any} */ _c, /** @type {any} */ _p, /** @type {any} */ _e, /** @type {string|null} */ id = null) => [...DESTINOS.values()].filter((d) => !id || d.id === id), operacao: () => ({}), banco, documentos: [], abrirZip: () => { throw new Error('os testes da tela usam CSV'); },
       bytes: (/** @type {string} */ b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0)), digestDoArquivo: (/** @type {Uint8Array} */ b) => impressao([...b]), digest: impressao,
-      contexto: async () => ({ listas, documentos: [], moeda: 'BRL', hoje: new Date().toISOString().slice(0, 10), ultimo_dia: new Date().toISOString().slice(0, 10) }),
+      contexto: async (/** @type {any} */ _c, /** @type {any} */ _p, /** @type {any} */ _e, /** @type {any} */ d) => ({ listas: d === ESTOQUE ? DO_ESTOQUE : listas, documentos: [], moeda: 'BRL', hoje: new Date().toISOString().slice(0, 10), ultimo_dia: new Date().toISOString().slice(0, 10) }),
       diaNaFazenda: async (/** @type {any} */ _p, /** @type {any} */ _e, /** @type {Date} */ i) => i.toISOString().slice(0, 10),
       existentes: async () => { const m = new Map(); for (const p of cadastro.filter((x) => x.nome_produto)) for (const k of mesmo(p)) m.set(k.chave, [...(m.get(k.chave) ?? []), { id: p.id, rotulo: `nº ${p.numero}` }]); return m; },
-      gravados: async () => [], ensaiar: async () => ({ status: 201, mensagem: null, campo: null }), gravarLinha: async (/** @type {any} */ _d, /** @type {any} */ { corpo, alvo }) => { if (!alvo) return rota.gravar(corpo); const p = cadastro.find((x) => x.id === alvo); const igual = Object.entries(corpo).every(([k, v]) => p[k] === v); Object.assign(p, corpo); return { lancado: true, igual, status: 200, registro: { id: alvo }, cota: null }; },
+      gravados: async () => [], registros: async () => new Map(), ensaiar: async () => ({ status: 201, mensagem: null, campo: null }), gravarLinha: async (/** @type {any} */ _d, /** @type {any} */ { corpo, alvo }) => { if (!alvo) return rota.gravar(corpo); const p = cadastro.find((x) => x.id === alvo); const igual = Object.entries(corpo).every(([k, v]) => p[k] === v); Object.assign(p, corpo); return { lancado: true, igual, status: 200, registro: { id: alvo }, cota: null }; },
     },
   };
   const importador = criarImportador(porta);
@@ -147,11 +160,11 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
     return r.body;
   };
   /**
-   * Uma planilha já enviada, até a situação pedida. @param {string} nome @param {string} csv @param {'enviada'|'conferida'|'gravada'|'cancelada'} [ate] @param {string} [em] a data que a tela mostra @returns {Promise<string>} o id
+   * Uma planilha já enviada, até a situação pedida. @param {string} nome @param {string} csv @param {'enviada'|'conferida'|'gravada'|'cancelada'} [ate] @param {string} [em] a data que a tela mostra @param {string} [destino] @returns {Promise<string>} o id
    */
-  const semear = async (nome, csv, ate = 'enviada', em = undefined) => {
+  const semear = async (nome, csv, ate = 'enviada', em = undefined, destino = 'produtos') => {
     const e = { empresa_id: 'emp-1' };
-    const { importacao: { id }, sugestao: s } = await chamar('POST', '', { ...e, operation_id: novoId('semente'), destino: 'produtos', nome, conteudo: btoa(String.fromCharCode(...new TextEncoder().encode(csv))) });
+    const { importacao: { id }, sugestao: s } = await chamar('POST', '', { ...e, operation_id: novoId('semente'), destino, nome, conteudo: btoa(String.fromCharCode(...new TextEncoder().encode(csv))) });
     if (em) enviadas.set(id, em);
     if (ate === 'cancelada') await chamar('POST', `/${id}/cancelar`, e);
     if (ate !== 'conferida' && ate !== 'gravada') return id;
