@@ -8,6 +8,7 @@
 - **Antes:** o gráfico só mostrava o valor. **Depois:** cada barra, fatia ou ponto abre os registros dele, no relatório e no painel do módulo.
 - **Antes:** a simulação da automação que só deixa pronto dizia quantos casos achou. **Depois:** diz quais.
 - **Antes:** o modelo de planilha mostrava só quantas colunas tem. **Depois:** mostra que coluna vira que campo.
+- **Antes:** o aviso de uma conta a vencer só informava. **Depois:** abre o lançamento dela.
 
 ## O que mudou no código
 
