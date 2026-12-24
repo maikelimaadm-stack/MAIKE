@@ -153,8 +153,9 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
     for (const p of partes.slice(0, -1)) nivel = (nivel[p] ??= { select: {} }).select;
     nivel[partes[partes.length - 1]] = true;
   };
-  const deColuna = lidos.filter((c) => c.caminho).map((c) => ({ campo: c, partes: /** @type {string} */ (c.caminho).split('.') }));
-  deColuna.forEach(({ campo }) => { pedirColuna(campo.caminho); if (campo.senao) pedirColuna(campo.senao); });
+  // A busca com segunda opção traz a coluna da própria linha, que só fica se a busca não achar nada.
+  const deColuna = lidos.flatMap((c) => { const de = c.caminho ?? (c.busca ? c.senao : null); return de ? [{ campo: c, partes: de.split('.') }] : []; });
+  deColuna.forEach(({ campo, partes }) => { pedirColuna(partes.join('.')); if (campo.senao) pedirColuna(campo.senao); });
   const doRegistro = fonte.abre?.id ?? 'id';
   const porOnde = Object.fromEntries(['numero', 'titulo'].flatMap((k) => { const c = fonte.abre?.[/** @type {'numero'|'titulo'} */ (k)]; return c ? [[k, c]] : []; }));
   /** A tela dele só mostra os ativos: o inativo não se abre. */
@@ -185,7 +186,7 @@ export const lerFonte = async (fonte, { tx, clienteId, empresaId, campos, period
         const achados = await tabela(b.modelo).findMany({ where: { cliente_id: clienteId, id: { in: faltam } }, select: { id: true, [b.caminho]: true } });
         achados.forEach((a) => b.achados.set(a.id, valorDoBanco(b.campo, a[b.caminho])));
       }
-      for (const l of prontas) l[b.campo.id] = b.achados.get(l[b.por]) ?? null;
+      for (const l of prontas) l[b.campo.id] = b.achados.get(l[b.por]) ?? l[b.campo.id] ?? null;
     }
     if (ligacoes.length) await trazerLigados(prontas);
     prontas.forEach(receber);

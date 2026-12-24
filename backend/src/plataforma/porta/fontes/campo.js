@@ -14,6 +14,8 @@ const PASTOS = /** @type {Array<[string, string]>} */ ([['MAPA_CADASTRO', 'visua
 const KG_POR_UA = '450';
 const ATIVIDADES = /** @type {Array<[string, string]>} */ ([['LANCAR_ATIVIDADE', 'visualizar']]);
 const VER_CUSTO = /** @type {Array<[string, string]>} */ ([['PROCESSOS_AREA', 'ver_custo']]);
+/** Em centavos na linha, como a tela da atividade mostra o custo de cada máquina e pessoa (`custoDaLinha`): o total bate com o dela. @param {string} quanto */
+const custoDaLinha = (quanto) => ({ op: 'arredondar', args: [{ op: 'multiplicar', args: [{ campo: quanto }, { campo: 'custo_unitario' }] }], casas: 2 });
 /** O que a máquina e a pessoa herdam da atividade. O pasto e o centro de custo vão pelo nome de hoje: renomear não divide o total. */
 const DO_APONTAMENTO = [
   { id: 'data', nome: 'Data', tipo: 'data', caminho: 'apontamento.data' },
@@ -218,9 +220,9 @@ export const FONTES_CAMPO = [
     campos: [
       { id: 'data', nome: 'Data', tipo: 'data', caminho: 'data' },
       { id: 'atividade', nome: 'Atividade', tipo: 'texto', caminho: 'tipo_atividade_nome', senao: 'etapa.tipo_atividade_nome' },
-      { id: 'pasto', nome: 'Pasto', tipo: 'texto', caminho: 'area_nome', senao: 'etapa.processo.area_nome' },
+      { id: 'pasto', nome: 'Pasto', tipo: 'texto', caminho: 'avulsoArea.nome', senao: 'etapa.processo.area.nome' },
       { id: 'operador', nome: 'Operador', tipo: 'texto', caminho: 'operador_nome' },
-      { id: 'centro_custo', nome: 'Centro de custo (só no lançamento sem pasto)', tipo: 'texto', caminho: 'centro_custo_nome' },
+      { id: 'centro_custo', nome: 'Centro de custo (só no lançamento sem pasto)', tipo: 'texto', caminho: 'avulsoCentroCusto.nome' },
       { id: 'quantidade', nome: 'Quantidade feita', tipo: 'decimal', casas: 4, unidade_de: 'medido_em', caminho: 'quantidade' },
       { id: 'medido_em', nome: 'Medido em', tipo: 'texto', caminho: 'medido_em' },
     ],
@@ -258,7 +260,7 @@ export const FONTES_CAMPO = [
       { id: 'servico', nome: 'Serviço', tipo: 'texto', caminho: 'servico_nome' },
       { id: 'trabalho', nome: 'Horas ou quilômetros trabalhados', tipo: 'decimal', casas: 4, unidade_de: 'uso_unidade', caminho: 'uso' },
       { id: 'uso_unidade', nome: 'Unidade do medidor', tipo: 'texto', caminho: 'medidor_unidade' },
-      { id: 'custo', nome: 'Custo', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', exige: VER_CUSTO, conta: { op: 'multiplicar', args: [{ campo: 'trabalho' }, { campo: 'custo_unitario' }] } },
+      { id: 'custo', nome: 'Custo', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', exige: VER_CUSTO, conta: custoDaLinha('trabalho') },
       { id: 'area_feita', nome: 'Área feita', tipo: 'decimal', casas: 4, grandeza: 'area', caminho: 'area_feita' },
       { id: 'custo_unitario', nome: 'Custo por hora ou quilômetro', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', pesa: 'trabalho', caminho: 'custo_unitario', exige: VER_CUSTO },
     ],
@@ -274,7 +276,7 @@ export const FONTES_CAMPO = [
       { id: 'quantidade', nome: 'Horas ou diárias', tipo: 'decimal', casas: 4, unidade_de: 'unidade', caminho: 'quantidade' },
       { id: 'unidade', nome: 'Hora ou diária', tipo: 'opcao', opcoes: ['HORA', 'DIARIA'], caminho: 'unidade' },
       { id: 'custo_unitario', nome: 'Custo da hora ou da diária', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', pesa: 'quantidade', caminho: 'custo_unitario', exige: VER_CUSTO },
-      { id: 'custo', nome: 'Custo', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', exige: VER_CUSTO, conta: { op: 'multiplicar', args: [{ campo: 'quantidade' }, { campo: 'custo_unitario' }] } },
+      { id: 'custo', nome: 'Custo', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', exige: VER_CUSTO, conta: custoDaLinha('quantidade') },
     ],
   },
   {

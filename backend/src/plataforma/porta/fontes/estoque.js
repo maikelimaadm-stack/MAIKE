@@ -22,6 +22,9 @@ const quaisZeraram = async ({ tx, clienteId, empresaId, recorte, limite = 50_000
 /** O estoque é guardado em quilo ou em litro: produto em saco tem o saldo em quilo (a regra única de `unidadeEstoqueEfetiva`). */
 export const UNIDADE_DO_ESTOQUE = Object.freeze({ valores: Object.freeze({ L: 'L' }), outros: 'KG' });
 
+/** Pelo cadastro de hoje, como nas telas do Estoque: mudar o nome do produto não o divide em dois. @param {string} caminho */
+const doProduto = (caminho) => ({ busca: { modelo: 'Produto', por: 'produto_id', caminho } });
+
 export const FONTES_ESTOQUE = [
   {
     id: 'estoque.movimentos', modulo: 'estoque', nome: 'Movimentos do estoque', versao: 1, natureza: 'fato', data: 'data',
@@ -35,8 +38,8 @@ export const FONTES_ESTOQUE = [
       { id: 'motivo', nome: 'Motivo', tipo: 'texto', caminho: 'motivo_movimentacao' },
       { id: 'documento', nome: 'Documento', tipo: 'texto', caminho: 'numero_documento' },
       { id: 'produto_id', nome: 'Produto (código interno)', tipo: 'texto', cadastro: 'produto', caminho: 'produto_id' },
-      { id: 'produto', nome: 'Produto', tipo: 'texto', caminho: 'produto_nome' },
-      { id: 'categoria', nome: 'Categoria do produto', tipo: 'texto', caminho: 'produto_categoria' },
+      { id: 'produto', nome: 'Produto', tipo: 'texto', ...doProduto('nome_produto'), senao: 'produto_nome' },
+      { id: 'categoria', nome: 'Categoria do produto', tipo: 'texto', ...doProduto('categoria'), senao: 'produto_categoria' },
       { id: 'quantidade', nome: 'Quantidade', tipo: 'decimal', casas: 4, unidade_de: 'unidade', caminho: 'quantidade' },
       { id: 'unidade', nome: 'Unidade', tipo: 'texto', caminho: 'unidade_medida' },
       { id: 'valor', nome: 'Valor', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', caminho: 'valor_total' },
@@ -52,15 +55,15 @@ export const FONTES_ESTOQUE = [
     zerados: { filtro: COM_SALDO, campos: ['produto_id', 'produto', 'categoria', 'local_id', 'local', 'unidade'], quais: quaisZeraram },
     campos: [
       { id: 'produto_id', nome: 'Produto (código interno)', tipo: 'texto', cadastro: 'produto', caminho: 'produto_id' },
-      { id: 'produto', nome: 'Produto', tipo: 'texto', caminho: 'produto_nome' },
-      { id: 'categoria', nome: 'Categoria do produto', tipo: 'texto', busca: { modelo: 'Produto', por: 'produto_id', caminho: 'categoria' } },
+      { id: 'produto', nome: 'Produto', tipo: 'texto', ...doProduto('nome_produto'), senao: 'produto_nome' },
+      { id: 'categoria', nome: 'Categoria do produto', tipo: 'texto', ...doProduto('categoria') },
       { id: 'local_id', nome: 'Depósito (código interno)', tipo: 'texto', cadastro: 'local_estoque', caminho: 'local_estoque_id' },
-      { id: 'local', nome: 'Depósito', tipo: 'texto', caminho: 'local_estoque_nome' },
+      { id: 'local', nome: 'Depósito', tipo: 'texto', busca: { modelo: 'LocalEstoque', por: 'local_id', caminho: 'nome' }, senao: 'local_estoque_nome' },
       { id: 'lote', nome: 'Lote do fabricante', tipo: 'texto', caminho: 'lote_fabricante' },
       { id: 'validade', nome: 'Validade', tipo: 'data', adiante: true, caminho: 'data_validade' },
       { id: 'documento', nome: 'Documento', tipo: 'texto', caminho: 'numero_documento' },
       { id: 'quantidade', nome: 'Saldo', tipo: 'decimal', casas: 4, unidade_de: 'unidade', caminho: 'quantidade_disponivel' },
-      { id: 'unidade', nome: 'Unidade', tipo: 'opcao', opcoes: ['KG', 'L'], converte: UNIDADE_DO_ESTOQUE, busca: { modelo: 'Produto', por: 'produto_id', caminho: 'unidade_principal_estoque' } },
+      { id: 'unidade', nome: 'Unidade', tipo: 'opcao', opcoes: ['KG', 'L'], converte: UNIDADE_DO_ESTOQUE, ...doProduto('unidade_principal_estoque') },
       { id: 'custo_unitario', nome: 'Custo unitário', tipo: 'decimal', casas: 8, grandeza: 'dinheiro', pesa: 'quantidade', caminho: 'custo_unitario' },
       {
         id: 'valor', nome: 'Valor em estoque', tipo: 'decimal', casas: 4, grandeza: 'dinheiro',

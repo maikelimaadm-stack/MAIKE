@@ -13,7 +13,8 @@
  *
  * De onde vem o valor de um campo (um só):
  *   caminho — coluna do modelo, ou de uma relação para UM registro (`bem.nome`); `senao` é a segunda opção, quando vazia;
- *   busca   — coluna de outro modelo, achada pelo id que outro campo da linha traz (quando o banco não tem a relação);
+ *   busca   — coluna de outro modelo, achada pelo id que outro campo da linha traz (quando o banco não tem a relação); o `senao`
+ *             é a coluna da própria linha, quando não se acha nada;
  *   conta   — fórmula sobre os outros campos da linha.
  * Duas formas só existem no catálogo de UMA pessoa, montado a cada pedido (`porta/fontesDaPessoa.js`), nunca em código:
  *   ler     — junto do `caminho`: transforma o que veio da coluna (campo criado no MAK Studio, dentro de `extras`);
@@ -137,7 +138,7 @@ export const problemasDaFonte = (f, { telas, acoes, modelos, cadastros }) => {
     if (calculada) { if (origens.some((k) => k !== 'conta')) erro(`${o}: fonte calculada não cita coluna do banco`); continue; }
     if (origens.length !== 1) { erro(`${o}: declare caminho, busca OU conta`); continue; }
     if (c.caminho) coluna(c, o, f.modelo, c.caminho);
-    if (c.senao) { if (!c.caminho || c.tipo !== 'texto') erro(`${o}: senao só em coluna de texto`); else coluna(c, o, f.modelo, c.senao); }
+    if (c.senao) { if (c.conta || c.tipo !== 'texto') erro(`${o}: senao só em coluna de texto`); else coluna(c, o, f.modelo, c.senao); }
     if (c.busca) {
       const alvo = modelos.get(c.busca.modelo);
       if (c.busca.caminho.includes('.')) erro(`${o}: busca só em coluna direta`);
