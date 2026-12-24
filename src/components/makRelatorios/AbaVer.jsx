@@ -109,6 +109,7 @@ function Folha({ nome, soDe, r, em, onFim }) {
     <ImpressaoCadastroBase1
       titulo={nome} modo="lista" geradoEm={em} onFim={onFim} filtrosTexto={[r.dados, soDe, diasDoRelatorio(r), ...notasDoRelatorio(r)].filter(Boolean).join(" · ")} registro={null}
       colunas={colunas.map((c) => ({ id: c.id, label: c.nome }))} linhas={linhas} getFieldValue={(/** @type {string[]} */ l, id) => l[colunas.findIndex((c) => c.id === id)]}
+      antes={r.indicadores.length || r.grafico ? <div className="mk-pnl"><CartoesDeIndicadores indicadores={r.indicadores} />{r.grafico ? <GraficoDoRelatorio grafico={r.grafico} colunas={r.colunas} /> : null}</div> : null}
     />
   );
 }

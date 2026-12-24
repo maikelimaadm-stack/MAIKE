@@ -104,6 +104,22 @@ test('relatórios: o painel só de uma máquina', async ({ page }) => {
   await expect(page).toHaveScreenshot('mak-painel-so-de.png');
 });
 
+test('relatórios: o painel no papel', async ({ page }) => {
+  test.skip(!test.info().project.name.startsWith('computador'), 'o papel é o mesmo em toda tela');
+  await page.addInitScript(() => { window.print = () => {}; });
+  await page.goto('/makstudio?parte=relatorios&ver=paineis');
+  await esperarTela(page, page.getByRole('region', { name: 'Gastos por natureza' }).getByRole('list'));
+  await esperarTela(page, page.getByRole('region', { name: /^Contas a pagar da semana/ }).getByRole('table'));
+  await page.getByTestId('painel-mais').click();
+  await page.getByRole('menuitem', { name: 'Imprimir' }).click();
+  await page.getByTestId('cadastro-impressao').waitFor({ state: 'attached' });
+  // A folha A4 em pé, sem as margens.
+  await page.setViewportSize({ width: 718, height: 1000 });
+  await page.emulateMedia({ media: 'print' });
+  await esperarMovimento(page);
+  await expect(page).toHaveScreenshot('mak-painel-papel.png', { fullPage: true });
+});
+
 test('relatórios: montar o painel', async ({ page }) => {
   await page.goto('/makstudio?parte=relatorios&ver=paineis');
   await esperarTela(page, page.getByTestId('painel-montar'));

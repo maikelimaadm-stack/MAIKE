@@ -2,6 +2,7 @@
 import { listaDeNomes } from '../../../../../compartilhado/plataforma/importador/index.js';
 import { CARENCIA_MAXIMA_DIAS, UNIDADES_ESTOQUE, UNIDADE_ESTOQUE_MAX } from '../../../modules/produtos/produtoService.js';
 import { TETO_DE_CADASTROS, mesmo, mudarPelaTela, nomeParecido, osQueExistem, porChave } from './comum.js';
+import { desfazerPelaTela } from './desfazer.js';
 
 /** As opções da tela do produto (a rota aceita qualquer texto; a importação só estas, para não criar outra grafia). */
 const TIPOS_DE_USO = ['Administrativo', 'Infraestrutura', 'Investimento', 'Lavoura', 'Manutenção', 'Máquinas', 'Nutrição Animal', 'Operacional', 'Outros', 'Produção Animal'];
@@ -66,6 +67,7 @@ export const DESTINO_PRODUTOS = Object.freeze({
   /** @param {any} db @param {import('./comum.js').Onde} onde @param {string[]} recibos */
   gravados: (db, onde, recibos) => osQueExistem(db.produto, onde, recibos),
   chaves,
+  desfazer: desfazerPelaTela({ tabela: 'produto', url: '/produtos', tela: 'PRODUTOS' }),
   mudar: mudarPelaTela({ url: '/produtos', telas: ['PRODUTOS'], tabela: 'produto', nome: 'nome_produto', identifica: ['nome_produto', 'codigo_barras'], montar: (v) => ({ corpo: corpoDoProduto(v) }) }),
   /** @param {Record<string, any>} v */
   montar: (v) => {

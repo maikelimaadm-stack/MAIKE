@@ -2,6 +2,7 @@ import React, { useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { cabecalhoDaEmpresa, formatarDataHora } from "@/lib/estoqueRelatorioRegras";
 import { useEmpresaDaFolhaImpressa } from "@/hooks/useEmpresaDaFolhaImpressa";
+import { imprimirFolha } from "@/lib/folhaImpressa";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 import { t, tn } from "@/lib/i18n";
 
@@ -35,6 +36,8 @@ export function textoFiltrosImpressaoCadastro({ busca, filtersActive, codigo, mo
  *   registro?: object|null,
  *   getFieldValue: (item: any, colId: string) => string,
  *   geradoEm: string,
+ *   antes?: React.ReactNode,
+ *   children?: React.ReactNode,
  * }} props
  */
 export function FolhaCadastroBase1({
@@ -47,6 +50,8 @@ export function FolhaCadastroBase1({
   registro = null,
   getFieldValue,
   geradoEm,
+  antes = null,
+  children = null,
 }) {
   const cab = cabecalhoDaEmpresa(empresa);
   const logo =
@@ -81,7 +86,8 @@ export function FolhaCadastroBase1({
         {filtrosTexto ? <p className="er-filtros">{filtrosTexto}</p> : null}
       </header>
 
-      {modo === "registro" && registro ? (
+      {antes}
+      {children ?? (modo === "registro" && registro ? (
         <section className="er-sec" style={{ breakInside: "auto" }}>
           <table style={{ tableLayout: "fixed" }}>
             <colgroup>
@@ -139,7 +145,7 @@ export function FolhaCadastroBase1({
             <b>{linhas.length}</b>
           </div>
         </>
-      )}
+      ))}
 
       <footer className="er-rod">
         <span>{tn("reports.maike", "MAIKE · {{titulo}}", { titulo })}</span>
@@ -163,6 +169,8 @@ export default function ImpressaoCadastroBase1({
   getFieldValue,
   geradoEm,
   onFim,
+  antes = null,
+  children = null,
 }) {
   const { empresa, pronto } = useEmpresaDaFolhaImpressa();
 
@@ -173,16 +181,7 @@ export default function ImpressaoCadastroBase1({
       onFim();
       return undefined;
     }
-    const fim = () => onFim();
-    const alvos = [document.documentElement, document.body];
-    for (const el of alvos) el.classList.add("er-imprimindo");
-    window.addEventListener("afterprint", fim);
-    const t = window.setTimeout(() => window.print(), 80);
-    return () => {
-      window.clearTimeout(t);
-      window.removeEventListener("afterprint", fim);
-      for (const el of alvos) el.classList.remove("er-imprimindo");
-    };
+    return imprimirFolha(onFim);
   }, [pronto, onFim]);
 
   return createPortal(
@@ -197,7 +196,10 @@ export default function ImpressaoCadastroBase1({
         registro={registro}
         getFieldValue={getFieldValue}
         geradoEm={geradoEm}
-      />
+        antes={antes}
+      >
+        {children}
+      </FolhaCadastroBase1>
     </div>,
     document.body,
   );

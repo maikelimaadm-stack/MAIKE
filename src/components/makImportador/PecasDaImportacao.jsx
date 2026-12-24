@@ -6,9 +6,9 @@ import { numeroNaTela } from "@/lib/regional/formato";
 
 const Aviso = ICONE_DO_STATUS.erro.web;
 /** A cor vem dos selos que o sistema já tem. */
-const COR = Object.freeze({ espera: "ABERTO", faltou: "ABERTO", concluida: "CONFIRMADO", cancelada: "RASCUNHO", venceu: "RASCUNHO" });
-const COR_DA_LINHA = Object.freeze({ pronta: "CONFIRMADO", gravada: "CONFIRMADO", existe: "RASCUNHO", repetida: "RASCUNHO", erro: "VENCIDO", recusada: "VENCIDO" });
-/** @param {{ situacao: import("@/domain/makImportador/palavras").SituacaoDaImportacao }} props */
+const COR = Object.freeze({ espera: "ABERTO", faltou: "ABERTO", concluida: "CONFIRMADO", cancelada: "RASCUNHO", venceu: "RASCUNHO", desfeita: "RASCUNHO" });
+const COR_DA_LINHA = Object.freeze({ pronta: "CONFIRMADO", gravada: "CONFIRMADO", existe: "RASCUNHO", repetida: "RASCUNHO", erro: "VENCIDO", recusada: "VENCIDO", desfeita: "RASCUNHO" });
+/** @param {{ situacao: import("@/domain/makImportador/palavras").SeloDaPlanilha }} props */
 export const SeloDaImportacao = ({ situacao }) => <Selo status={COR[situacao]} rotulo={ROTULO_DA_SITUACAO[situacao]} testId="importacao-situacao" />;
 /** @param {{ situacao: import("@/domain/makImportador/palavras").SituacaoDaLinha }} props */
 export const SeloDaLinha = ({ situacao }) => <Selo status={COR_DA_LINHA[situacao]} rotulo={ROTULO_DA_LINHA[situacao]} />;

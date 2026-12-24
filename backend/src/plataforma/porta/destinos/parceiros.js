@@ -7,6 +7,7 @@ import { PAPEIS, TIPOS_FUNCIONARIO, aplicarPapelFuncionario, dadosFuncionarioDoC
 import { textoDoCorpo } from '../../../modules/gestao/gestaoComum.js';
 import { TIPOS_PESSOA } from '../../../modules/gestao/parceiroService.js';
 import { ESTADOS, TETO_DE_CADASTROS, comARegraDoCadastro, mesmo, mudarPelaTela, nomeParecido, osQueExistem, porChave } from './comum.js';
+import { desfazerPelaTela } from './desfazer.js';
 
 const [FISICA, JURIDICA] = TIPOS_PESSOA;
 const TEXTOS = ['nome', 'razao_social', 'rg', 'inscricao_estadual', 'nome_responsavel', 'telefone', 'endereco', 'cidade', 'estado', 'cep', 'codigo_ibge', 'observacoes'];
@@ -58,12 +59,13 @@ export const DESTINO_PARCEIROS = Object.freeze({
   }),
   /** @param {any} db @param {import('./comum.js').Onde} onde */
   existentes: async (db, { clienteId, empresaId }) => porChave(
-    await db.fornecedor.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId }, select: { id: true, nome: true, cpf: true, cnpj: true, numero_cadastro: true }, take: TETO_DE_CADASTROS }),
-    chaves, (p) => `nº ${p.numero_cadastro}`,
+    await db.fornecedor.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId }, select: { id: true, nome: true, cpf: true, cnpj: true, numero_cadastro: true, ativo: true }, take: TETO_DE_CADASTROS }),
+    chaves, (p) => `nº ${p.numero_cadastro}${p.ativo === false ? ', inativo' : ''}`,
   ),
   /** @param {any} db @param {import('./comum.js').Onde} onde @param {string[]} recibos */
   gravados: (db, onde, recibos) => osQueExistem(db.fornecedor, onde, recibos),
   chaves,
+  desfazer: desfazerPelaTela({ tabela: 'fornecedor', url: '/parceiros', tela: 'PARCEIROS', jeito: 'inativa', empresaNoCorpo: true }),
   mudar: mudarPelaTela({
     // Quem já é fornecedor e vem como cliente passa a ser os dois. O cadastro antigo sem papel vale como fornecedor.
     junta: { le: 'tipos', com: (corpo, agora) => (corpo.papeis ? { ...corpo, papeis: [...new Set([...(agora.tipos?.length ? lerPapeis(agora.tipos).papeis : ['fornecedor']), ...corpo.papeis])] } : corpo) },

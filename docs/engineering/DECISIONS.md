@@ -18233,3 +18233,29 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 3. **O número nunca parece ser o que não é.** A parte que não se separa por aquilo continua inteira, e o nome diz "toda a fazenda"; a que já foi montada para outra máquina diz "com a escolha dele". Com duas escolhas, a parte que aceita só uma fica inteira.
 
 **Consequência.** Nenhuma migração e nenhuma conta nova no servidor.
+
+## D-PROD-859 — Desfazer uma planilha importada
+
+**Contexto.** Quem gravava a planilha errada tinha que excluir um por um. Cancelar só descartava o que faltava entrar.
+
+**Decisão.**
+
+1. **Sai só o que ela criou.** Quem já existia e a planilha mudou não volta: o histórico dele diz como era, e desfazer uma mudança em cima de outra apagaria correção de alguém.
+2. **Pela porta de cada cadastro**, com a permissão de excluir de quem pediu. Produto, depósito, máquina e entrada de estoque vão para a Lixeira pela regra da tela deles; o registro de um módulo criado é excluído no módulo. Parceiro e setor não têm exclusão: ficam inativos.
+3. **O que já entrou em outra história fica, com o motivo na linha:** o cadastro em uso, citado num módulo ou num campo criado no Studio, ou que alguém mudou. O setor que já tem pasto não se inativa por aqui, embora a tela dele deixe. Resolvido o motivo, é só desfazer de novo.
+4. **Nada novo no banco.** A linha continua gravada e guarda, nos avisos, que foi desfeita ou por que ficou. O relatório conta as duas coisas, e a planilha que saiu inteira aparece como Desfeita. A trilha guarda quem desfez.
+5. **Em pedaços, como a gravação:** espera quando o limite de pedidos aperta, dá para pausar, e repetir não faz nada de novo.
+
+**Consequência.** Nenhuma migração. Rota nova: `POST /plataforma/importacoes/:id/desfazer`. O botão só aparece para quem pode excluir naquele cadastro, em importação concluída ou cancelada depois de gravar uma parte.
+
+## D-PROD-860 — O painel no papel
+
+**Contexto.** O relatório imprimia só a tabela, e o painel não imprimia. Quem leva os números para uma reunião fotografava a tela.
+
+**Decisão.**
+
+1. **O painel sai como está na tela:** as mesmas partes, os mesmos números, com o período e a escolha ("só de uma máquina") no alto. Uma parte embaixo da outra, em A4 em pé, sem cortar cartão no meio. Imprimir espera os números que ainda estão chegando.
+2. **O relatório leva os indicadores e o gráfico antes da tabela.**
+3. **O papel é claro.** No tema escuro, toda folha do sistema saía com fundo preto; a impressão passa a usar as cores claras e devolve o tema no fim. As três folhas do sistema usam agora a mesma peça (`src/lib/folhaImpressa.js`).
+
+**Consequência.** Nenhuma mudança no servidor. No aplicativo do celular, que não imprime, a opção não aparece, como nas outras telas.

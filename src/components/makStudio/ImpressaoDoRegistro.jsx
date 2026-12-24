@@ -4,6 +4,7 @@ import { fichaDoRegistro } from "@/domain/makStudio/fichaDoRegistro";
 import { useEmpresaDaFolhaImpressa } from "@/hooks/useEmpresaDaFolhaImpressa";
 import SelosDaOpcao from "./SelosDaOpcao";
 import { cabecalhoDaEmpresa, formatarDataHora } from "@/lib/estoqueRelatorioRegras";
+import { imprimirFolha } from "@/lib/folhaImpressa";
 import { notifyInfo } from "@/lib/maikeNotify";
 import { podeImprimirEExportar } from "@/lib/nativo/imprimirEExportar";
 import { imagemDoArquivo, quemLancou } from "@/services/usoDoStudioService";
@@ -124,18 +125,9 @@ export default function ImpressaoDoRegistro({ modulo, quem, registro, onFim }) {
 
   useEffect(() => {
     if (!junto || !pronto) return undefined;
-    let vale = true;
-    const alvos = [document.documentElement, document.body];
-    for (const el of alvos) el.classList.add("er-imprimindo");
-    window.addEventListener("afterprint", onFim);
     // A foto precisa estar desenhada antes: o navegador imprime o que houver na hora.
     const prontas = Promise.all(Array.from(folha.current?.querySelectorAll("img") ?? []).map((img) => (img.decode ? img.decode().catch(() => {}) : null)));
-    void Promise.race([prontas, new Promise((r) => { window.setTimeout(r, 5000); })]).then(() => { window.setTimeout(() => { if (vale) window.print(); }, 80); });
-    return () => {
-      vale = false;
-      window.removeEventListener("afterprint", onFim);
-      for (const el of alvos) el.classList.remove("er-imprimindo");
-    };
+    return imprimirFolha(onFim, Promise.race([prontas, new Promise((r) => { window.setTimeout(r, 5000); })]));
   }, [junto, pronto, onFim]);
 
   if (!junto || !pronto) return null;

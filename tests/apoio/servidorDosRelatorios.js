@@ -61,6 +61,11 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
     const comPeriodo = existe.indicadores[id]?.com_periodo !== false;
     return { id, nome: existe.indicadores[id]?.nome ?? id, situacao: valor === null ? 'SEM_VALOR' : 'OK', valor, casas, unidade, moeda, periodo: comPeriodo ? PERIODO : null, comparacao: comparar && comPeriodo ? { periodo: ANTERIOR, valor: antes, variacao_percentual: variacao } : null, avisos: [], ...doIndicador[id] };
   };
+  /** O custo de combustível de uma máquina só, o mesmo que o gráfico dela mostra. @param {string} id @param {string|undefined} nome */
+  const soDaMaquina = (id, nome) => {
+    const m = id === 'patrimonio.custo_combustivel' ? MAQUINAS.find(([x]) => x === nome) : null;
+    return m ? { valor: m[2], comparacao: { periodo: ANTERIOR, valor: m[3], variacao_percentual: String(Math.round((Number(m[2]) / Number(m[3]) - 1) * 1000) / 10) } } : {};
+  };
   const metaNoAlto = (/** @type {any} */ meta, /** @type {any} */ valor) => (meta && valor ? { meta: { ...meta, percentual: String(Math.round((Number(valor) / Number(meta.valor)) * 1000) / 10), bateu: meta.quando === 'ate' ? Number(valor) <= Number(meta.valor) : Number(valor) >= Number(meta.valor) } } : {});
   /** O que vale para todos, por definição. @type {Map<string, any>} */ const valendo = new Map();
   const publicar = async (/** @type {string} */ id, /** @type {any} */ c) => { if (c.para === 'todos') valendo.set(id, structuredClone((await defs.abrir(EU, id)).definicao.rascunho)); return defs.publicar(EU, { ...c, id }); };
@@ -132,7 +137,7 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
       ...Object.keys(existe.indicadores).map((id) => ({ id, ...definicaoDe(id) })),
       ...proprios().map((x) => ({ id: x.codigo, nome: x.doc.nome, modulo: x.modulo, descricao: x.doc.descricao || `Do relatório "${x.doc.nome}".`, exportavel: true, periodo_padrao: x.doc.periodo, recortes: [], proprio: true, meta: x.doc.indicador.meta ?? null, relatorio: { de: x.de, id: x.id } })),
     ] })],
-    ['GET', /^\/plataforma\/indicadores\/valores$/, async (_id, _c, q) => ({ indicadores: String(q.get('ids')).split(',').map((id) => { const meu = proprios().find((x) => x.codigo === id); return meu ? valorProprio(meu, q) : indicador(id, q.get('comparar')); }) })],
+    ['GET', /^\/plataforma\/indicadores\/valores$/, async (_id, _c, q) => ({ indicadores: String(q.get('ids')).split(',').map((id) => { const meu = proprios().find((x) => x.codigo === id); return meu ? valorProprio(meu, q) : { ...indicador(id, q.get('comparar')), ...soDaMaquina(id, bens[String(q.get('bem_id'))]) }; }) })],
     ['GET', /^\/studio\/definicoes\/(rel_[^/]+)$/, (id) => defs.abrir(EU, id)],
     ['GET', /^\/studio\/definicoes\/(rel_[^/]+)\/comparar$/, (id, _c, q) => defs.comparar(EU, { id, de: Number(q.get('de')) })],
     ['POST', /^\/studio\/definicoes$/, (_id, c) => defs.criar(EU, c)],

@@ -133,6 +133,24 @@ describe('ver', () => {
   });
 });
 
+describe('imprimir', () => {
+  it('a folha traz os indicadores e o gráfico antes da tabela, e o total dela (D-PROD-860)', async () => {
+    window.print = vi.fn();
+    const chave = await servidor.semear(documentoPronto('combustivel'), 'so_eu');
+    await abrirTela(`/makstudio?parte=relatorios&relatorio=${encodeURIComponent(chave)}`);
+    await screen.findByTestId('relatorio-tabela');
+    await clicar(screen.getByRole('button', { name: 'Imprimir' }));
+    await waitFor(() => expect(window.print).toHaveBeenCalledTimes(1));
+    const folha = screen.getByTestId('cadastro-impressao');
+    expect(within(folha).getByRole('heading', { name: 'Combustível por máquina' })).toBeInTheDocument();
+    const [indicadores, grafico, tabela] = [within(folha).getByTestId('relatorio-indicadores'), within(folha).getByTestId('relatorio-grafico'), folha.querySelector('.er-sec table')];
+    expect(indicadores.compareDocumentPosition(grafico) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(grafico.compareDocumentPosition(tabela) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await act(async () => { window.dispatchEvent(new Event('afterprint')); });
+    expect(screen.queryByTestId('cadastro-impressao')).toBeNull();
+  });
+});
+
 describe('o que vale para todos', () => {
   it('com o rascunho mudado, Ver mostra e baixa o publicado; Montar guarda o rascunho', async () => {
     const chave = await servidor.semear(documentoPronto('combustivel'), 'todos');
