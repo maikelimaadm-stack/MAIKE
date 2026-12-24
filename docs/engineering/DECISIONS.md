@@ -17622,9 +17622,11 @@ Sem migração.
 - **O que não se acha volta com o parecido:** campo e lista de dados trazem os nomes próximos; sem nada próximo, os nomes todos, uma vez. O período desconhecido traz os que existem. Não se escolhe sozinho: "Máquina" sugere "Máquina ou veículo", e a IA decide.
 - **O valor da regra:** "R$ 1.000", "31/12/2026", "hoje", "contém", "maior que", e uma lista com "igual" vira "é um de". A opção que não existe volta com as que existem.
 - **Mudar só um pedaço guarda o resto:** o nome de uma coluna, o período do que a automação olha (a soma por grupo caía junto), o texto do único aviso (virava um segundo aviso) e um campo do lançamento pronto.
+- **Lançamentos prontos na conversa** (`lancamentos_prontos`, só leitura): "ficou algo para confirmar?" e "quem confirmou aquela saída?" respondem com o que espera, o que foi lançado (por quem, quando, o número, se foi desfeito) e o que terminou sem lançar, pela mesma rota e permissão da tela. O dado pessoal não chega à IA, nem dentro do título que a automação escreveu.
+- **Decidir continua na tela:** confirmar, corrigir ou recusar um lançamento pronto não vira cartão. Ele já é um pedido esperando um toque; um cartão para confirmar outro cartão seria pedir duas vezes a mesma coisa. Trazer de volta um relatório ou uma automação arquivada também é na tela, e a conversa diz onde.
 - **O que segue recusado:** hora quebrada, "dia sim, dia não" e semana corrente, que o sistema não tem.
 - **Reversão:** reverter o commit. Nada guardado muda de formato.
-- **Testes:** `assistenteConstrutorPlataforma`, com IA simulada.
+- **Testes:** `assistenteConstrutorPlataforma` e `assistenteRegistrosStudio`, com IA simulada.
 
 ## D-PROD-834 — O indicador da pessoa, com meta, na conversa do MAK IA
 
