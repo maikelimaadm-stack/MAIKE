@@ -408,7 +408,7 @@ describe('exportar', () => {
   });
 
   test('nome cadastrado como fórmula sai como texto', async () => {
-    await prisma().estoqueLoteNota.updateMany({ where: { cliente_id: s.c, produto_id: s.arla.id }, data: { produto_nome: '=HYPERLINK("http://x")' } });
+    await prisma().produto.update({ where: { id: s.arla.id }, data: { nome_produto: '=HYPERLINK("http://x")' } });
     const csv = await exportar({ documento: { ...LOTES, grupos: [], colunas: [{ id: 'p', campo: 'produto' }], se: { campo: 'produto_id', op: 'igual', valor: s.arla.id } }, formato: 'csv' });
     assert.match(csv.body, /\r\n"'=HYPERLINK\(""http:\/\/x""\)"\r\n/);
   });

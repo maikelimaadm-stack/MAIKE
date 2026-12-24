@@ -10,7 +10,7 @@ const DA_NATUREZA = Array.from({ length: NIVEIS - 1 }).reduce((/** @type {any} *
 /** Do primeiro nível à própria natureza. @param {any} n @returns {string[]} */
 const caminhoDa = (n) => (n ? [...caminhoDa(n.pai), n.nome] : []);
 const LADO = Object.freeze({ PAGAR: 'GASTO', RECEBER: 'RECEITA' });
-const DO_LANCAMENTO = { select: { data_emissao: true, numero: true, descricao: true, parceiro_nome: true, moeda: true } };
+const DO_LANCAMENTO = { select: { data_emissao: true, numero: true, descricao: true, parceiro: { select: { nome: true } }, moeda: true } };
 
 /** @param {import('../catalogoDados/contratoFonte.js').PedidoDeLeitura} pedido */
 export const lerRateios = async ({ tx, clienteId, empresaId, periodo, limite, registros = null }) => {
@@ -24,14 +24,14 @@ export const lerRateios = async ({ tx, clienteId, empresaId, periodo, limite, re
   const comum = { id: true, operacao_id: true, operacao_direcao: true, centroCusto: { select: { nome: true } }, centroResultado: { select: { nome: true } }, valor: true, natureza: DA_NATUREZA, operacao: DO_LANCAMENTO };
   const [gerais, porItem] = [
     await tx.operacaoFinanceiraRateio.findMany({ where, select: comum, orderBy: { id: 'asc' }, take: limite }),
-    await tx.operacaoFinanceiraItemRateio.findMany({ where, select: { ...comum, item: { select: { produto_nome: true, descricao: true } } }, orderBy: { id: 'asc' }, take: limite }),
+    await tx.operacaoFinanceiraItemRateio.findMany({ where, select: { ...comum, item: { select: { produto: { select: { nome_produto: true } }, descricao: true } } }, orderBy: { id: 'asc' }, take: limite }),
   ];
   return [...gerais, ...porItem].map((/** @type {any} */ r) => {
     const niveis = caminhoDa(r.natureza);
     return {
       _id: r.id, _registro: r.operacao_id, _numero: r.operacao.numero,
       parte_id: r.id, emissao: dia(r.operacao.data_emissao), direcao: LADO[/** @type {keyof typeof LADO} */ (r.operacao_direcao)], natureza: r.natureza.nome, grupo: niveis[0], subgrupo: niveis[1] ?? niveis[0],
-      centro_custo: r.centroCusto?.nome ?? null, centro_resultado: r.centroResultado?.nome ?? null, parceiro: r.operacao.parceiro_nome, item: r.item?.produto_nome ?? r.item?.descricao ?? null,
+      centro_custo: r.centroCusto?.nome ?? null, centro_resultado: r.centroResultado?.nome ?? null, parceiro: r.operacao.parceiro.nome, item: r.item?.produto?.nome_produto ?? r.item?.descricao ?? null,
       lancamento: r.operacao.numero, descricao: r.operacao.descricao, moeda: r.operacao.moeda, valor: r.valor.toFixed(4),
     };
   });

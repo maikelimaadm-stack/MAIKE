@@ -145,6 +145,23 @@ describe('financeiro', () => {
     await conferir('venda');
     await conferirEstoque('compra corrigida e venda', s);
   });
+
+  test('parceiro, produto e depósito que mudaram de nome continuam um só, com o nome de hoje', async () => {
+    const [{ parceiro_id }] = await prisma().operacaoFinanceira.findMany({ where: { cliente_id: s.c, empresa_id: E().id, status: 'CONFIRMADO' }, select: { parceiro_id: true }, take: 1 });
+    const { nome: velho } = await prisma().fornecedor.findUnique({ where: { id: parceiro_id } });
+    await prisma().fornecedor.update({ where: { id: parceiro_id }, data: { nome: 'AGRO NOVA' } });
+    await prisma().produto.update({ where: { id: E().sal.id }, data: { nome_produto: 'SAL PROTEINADO' } });
+    await prisma().localEstoque.update({ where: { id: s.local.id }, data: { nome: 'GALPAO NOVO' } });
+    await A.criarConfirmar(s.token, docSem(E(), { valor_bruto: '80.00' }));
+    const nomes = async (fonte, campo) => [...new Set((await lista(fonte, [campo], { periodo: ANO })).map((l) => l[campo]))];
+    for (const f of ['financeiro.titulos', 'financeiro.baixas', 'financeiro.itens', 'financeiro.por_natureza']) {
+      const quais = await nomes(f, 'parceiro');
+      assert.deepEqual([quais.includes('AGRO NOVA'), quais.includes(velho)], [true, false], `${f}: ${quais}`);
+    }
+    const itens = await nomes('financeiro.itens', 'item');
+    assert.deepEqual([itens.includes('SAL PROTEINADO'), itens.includes('FRETE'), itens.some((i) => i.startsWith('SAL') && i !== 'SAL PROTEINADO')], [true, true, false], String(itens));
+    assert.ok((await nomes('financeiro.itens', 'local')).includes('GALPAO NOVO'));
+  });
 });
 
 /** Todas as páginas de uma lista por cursor. */
@@ -360,6 +377,8 @@ describe('máquinas e atividades', () => {
     const { linhas } = await gerar('atividades.lancamentos', { periodo: ANO, grupos: [{ campo: 'pasto' }, { campo: 'medido_em' }], colunas: [{ id: 'feito', conta: 'soma', campo: 'quantidade' }] }, x);
     assert.deepEqual(linhas.map((l) => [l.valores.pasto, Number(l.valores.feito)]), [['PASTO NOVO', somar(daTela, 'quantidade')]]);
     for (const f of ['atividades.produtos', 'atividades.maquinas', 'atividades.pessoas']) assert.deepEqual([...new Set((await lista(f, ['pasto'], { periodo: ANO }, x)).map((l) => l.pasto))], ['PASTO NOVO'], f);
+    await P().tipoAtividade.update({ where: { id: tipo.id }, data: { nome: 'ROCADA NOVA' } });
+    for (const f of ['atividades.lancamentos', 'atividades.produtos', 'atividades.maquinas', 'atividades.pessoas']) assert.deepEqual([...new Set((await lista(f, ['atividade'], { periodo: ANO }, x)).map((l) => l.atividade))], ['ROCADA NOVA'], f);
   });
 });
 

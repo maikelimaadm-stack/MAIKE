@@ -18259,3 +18259,26 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 3. **O papel é claro.** No tema escuro, toda folha do sistema saía com fundo preto; a impressão passa a usar as cores claras e devolve o tema no fim. As três folhas do sistema usam agora a mesma peça (`src/lib/folhaImpressa.js`).
 
 **Consequência.** Nenhuma mudança no servidor. No aplicativo do celular, que não imprime, a opção não aparece, como nas outras telas.
+
+## D-PROD-861 — Os relatórios usam o nome de hoje
+
+**Contexto.** Trocar o nome de um produto, parceiro, depósito, pasto ou tipo de atividade dividia o total em dois nos relatórios: os lançamentos de antes guardam uma cópia do nome antigo. As telas do Estoque já usavam o nome do cadastro.
+
+**Decisão.**
+
+1. **O nome vem do cadastro**, pelo vínculo do lançamento, em estoque, financeiro, atividades e máquinas. A cópia guardada só vale quando o lançamento não tem cadastro ligado, como um operador escrito à mão. No contrato da fonte, `senao` passa a valer também com `busca`.
+2. **O lançamento não muda.** Ele continua mostrando, na tela dele, o nome do dia.
+3. **O custo de máquina e de mão de obra da atividade é em centavos na linha**, como a tela da atividade mostra: o total do relatório bate com o dela.
+
+**Consequência.** Nenhuma migração. Relatório que filtra pelo nome antigo de um cadastro renomeado passa a pedir o nome novo; o filtro pelo cadastro, escolhido em lista, não muda. `backend/tests/plataformaConfere.test.mjs` compara as listas com as telas, nos casos difíceis.
+
+## D-PROD-862 — Sétima revisão: painéis, impressão e desfazer
+
+**Contexto.** Revisão das partes mais novas do Studio, com treze erros de uso provados em teste.
+
+**Decisão.** Duas regras que valem para as próximas telas de números:
+
+1. **Número velho não passa por novo.** Se atualizar falha, a tela avisa que os números são os de antes e deixa tentar de novo. No papel, a parte que não veio é dita.
+2. **O que não chegou não é o que não existe.** Lista que falhou diz o motivo; nunca "você ainda não tem".
+
+O indicador que não segue o período do painel passa a dizer de quando é ("Situação de agora", "Últimos 90 dias"). O resto está no relatório da entrega.

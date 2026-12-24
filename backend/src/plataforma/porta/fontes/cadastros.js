@@ -152,7 +152,7 @@ export const FONTES_CADASTROS = [
       { id: 'bem', nome: 'Máquina', tipo: 'texto', busca: { modelo: 'BemPatrimonial', por: 'bem_id', caminho: 'nome' } },
       { id: 'natureza', nome: 'Natureza do bem', tipo: 'opcao', opcoes: NATUREZAS_DE_BEM, busca: { modelo: 'BemPatrimonial', por: 'bem_id', caminho: 'natureza' } },
       { id: 'bem_ativo', nome: 'Bem ativo', tipo: 'booleano', busca: { modelo: 'BemPatrimonial', por: 'bem_id', caminho: 'ativo' } },
-      { id: 'operador', nome: 'Operador', tipo: 'texto', caminho: 'operador_nome' },
+      { id: 'operador', nome: 'Operador', tipo: 'texto', caminho: 'operador.nome', senao: 'operador_nome' },
       { id: 'medidor_inicial', nome: 'Medidor no começo', tipo: 'decimal', casas: 4, caminho: 'horimetro_inicial' },
       { id: 'medidor_final', nome: 'Medidor no fim', tipo: 'decimal', casas: 4, caminho: 'horimetro_final' },
       { id: 'area_feita', nome: 'Área feita', tipo: 'decimal', casas: 4, grandeza: 'area', caminho: 'area_feita' },

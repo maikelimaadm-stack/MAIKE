@@ -16,10 +16,10 @@ const ATIVIDADES = /** @type {Array<[string, string]>} */ ([['LANCAR_ATIVIDADE',
 const VER_CUSTO = /** @type {Array<[string, string]>} */ ([['PROCESSOS_AREA', 'ver_custo']]);
 /** Em centavos na linha, como a tela da atividade mostra o custo de cada máquina e pessoa (`custoDaLinha`): o total bate com o dela. @param {string} quanto */
 const custoDaLinha = (quanto) => ({ op: 'arredondar', args: [{ op: 'multiplicar', args: [{ campo: quanto }, { campo: 'custo_unitario' }] }], casas: 2 });
-/** O que a máquina e a pessoa herdam da atividade. O pasto e o centro de custo vão pelo nome de hoje: renomear não divide o total. */
+/** O que a máquina e a pessoa herdam da atividade. Tudo pelo nome de hoje (D-PROD-861): renomear não divide o total. */
 const DO_APONTAMENTO = [
   { id: 'data', nome: 'Data', tipo: 'data', caminho: 'apontamento.data' },
-  { id: 'atividade', nome: 'Atividade', tipo: 'texto', caminho: 'apontamento.tipo_atividade_nome', senao: 'apontamento.etapa.tipo_atividade_nome' },
+  { id: 'atividade', nome: 'Atividade', tipo: 'texto', caminho: 'apontamento.avulsoTipo.nome', senao: 'apontamento.etapa.tipoAtividade.nome' },
   { id: 'pasto', nome: 'Pasto', tipo: 'texto', caminho: 'apontamento.avulsoArea.nome', senao: 'apontamento.etapa.processo.area.nome' },
   { id: 'centro_custo', nome: 'Centro de custo (só no lançamento sem pasto)', tipo: 'texto', caminho: 'apontamento.avulsoCentroCusto.nome' },
 ];
@@ -219,9 +219,9 @@ export const FONTES_CAMPO = [
     modelo: 'ApontamentoAtividade', exige: [['LANCAR_ATIVIDADE', 'visualizar']], filtro_base: { excluido_em: null },
     campos: [
       { id: 'data', nome: 'Data', tipo: 'data', caminho: 'data' },
-      { id: 'atividade', nome: 'Atividade', tipo: 'texto', caminho: 'tipo_atividade_nome', senao: 'etapa.tipo_atividade_nome' },
+      { id: 'atividade', nome: 'Atividade', tipo: 'texto', caminho: 'avulsoTipo.nome', senao: 'etapa.tipoAtividade.nome' },
       { id: 'pasto', nome: 'Pasto', tipo: 'texto', caminho: 'avulsoArea.nome', senao: 'etapa.processo.area.nome' },
-      { id: 'operador', nome: 'Operador', tipo: 'texto', caminho: 'operador_nome' },
+      { id: 'operador', nome: 'Operador', tipo: 'texto', caminho: 'operador.nome', senao: 'operador_nome' },
       { id: 'centro_custo', nome: 'Centro de custo (só no lançamento sem pasto)', tipo: 'texto', caminho: 'avulsoCentroCusto.nome' },
       { id: 'quantidade', nome: 'Quantidade feita', tipo: 'decimal', casas: 4, unidade_de: 'medido_em', caminho: 'quantidade' },
       { id: 'medido_em', nome: 'Medido em', tipo: 'texto', caminho: 'medido_em' },
@@ -256,8 +256,8 @@ export const FONTES_CAMPO = [
       { id: 'bem_id', nome: 'Bem (código interno)', tipo: 'texto', cadastro: 'bem_patrimonial', caminho: 'bem_id' },
       { id: 'bem', nome: 'Máquina ou veículo', tipo: 'texto', caminho: 'bem.nome' },
       { id: 'implemento', nome: 'Implemento', tipo: 'texto', caminho: 'implemento.nome' },
-      { id: 'operador', nome: 'Operador', tipo: 'texto', caminho: 'operador_nome' },
-      { id: 'servico', nome: 'Serviço', tipo: 'texto', caminho: 'servico_nome' },
+      { id: 'operador', nome: 'Operador', tipo: 'texto', caminho: 'operador.nome', senao: 'operador_nome' },
+      { id: 'servico', nome: 'Serviço', tipo: 'texto', caminho: 'servicoTipo.nome', senao: 'servico_nome' },
       { id: 'trabalho', nome: 'Horas ou quilômetros trabalhados', tipo: 'decimal', casas: 4, unidade_de: 'uso_unidade', caminho: 'uso' },
       { id: 'uso_unidade', nome: 'Unidade do medidor', tipo: 'texto', caminho: 'medidor_unidade' },
       { id: 'custo', nome: 'Custo', tipo: 'decimal', casas: 4, grandeza: 'dinheiro', exige: VER_CUSTO, conta: custoDaLinha('trabalho') },
@@ -285,7 +285,7 @@ export const FONTES_CAMPO = [
     modelo: 'ProcessoArea', exige: [['PROCESSOS_AREA', 'visualizar']],
     campos: [
       { id: 'inicio', nome: 'Início', tipo: 'data', adiante: true, caminho: 'data_inicio' },
-      { id: 'processo', nome: 'Processo', tipo: 'texto', caminho: 'modelo_processo_nome' },
+      { id: 'processo', nome: 'Processo', tipo: 'texto', caminho: 'modelo.nome' },
       { id: 'pasto', nome: 'Pasto', tipo: 'texto', caminho: 'area.nome' },
       { id: 'setor', nome: 'Setor', tipo: 'texto', caminho: 'area.setor_nome' },
       { id: 'area', nome: 'Área trabalhada', tipo: 'decimal', casas: 4, grandeza: 'area', caminho: 'area_trabalhada_ha' },
