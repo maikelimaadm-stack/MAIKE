@@ -1,0 +1,50 @@
+
+
+
+
+
+
+
+
+
+
+Running 15 tests using 1 worker
+
+MEDIDA | celular | abrir com 2.000 (lista) | típico 2469 ms | pior 2538 ms | navegador ocupado -1792 ms | memória 20 MB | nós 6271
+
+MEDIDA | celular | ir para o quadro | típico 329 ms | pior 428 ms | navegador ocupado 335 ms | memória 26 MB | nós 8051
+
+MEDIDA | celular | quadro: mostrar mais 50 | típico 317 ms | pior 338 ms | navegador ocupado 319 ms | memória 34 MB | nós 8547
+
+MEDIDA | celular | ir para o calendário | típico 310 ms | pior 316 ms | navegador ocupado 321 ms | memória 40 MB | nós 10026
+
+MEDIDA | celular | abrir um dia do calendário (71) | típico 326 ms | pior 371 ms | navegador ocupado 252 ms | memória 22 MB | nós 11107
+
+MEDIDA | celular | voltar para a lista | típico 528 ms | pior 548 ms | navegador ocupado 537 ms | memória 31 MB | nós 15791
+
+MEDIDA | celular simples | abrir com 2.000 (lista) | típico 3028 ms | pior 3652 ms | navegador ocupado -2554 ms | memória 29 MB | nós 12562
+
+MEDIDA | celular simples | ir para o quadro | típico 476 ms | pior 489 ms | navegador ocupado 479 ms | memória 36 MB | nós 14342
+
+MEDIDA | celular simples | quadro: mostrar mais 50 | típico 446 ms | pior 466 ms | navegador ocupado 467 ms | memória 43 MB | nós 14838
+
+MEDIDA | celular simples | ir para o calendário | típico 411 ms | pior 426 ms | navegador ocupado 437 ms | memória 15 MB | nós 3175
+
+MEDIDA | celular simples | abrir um dia do calendário (71) | típico 444 ms | pior 444 ms | navegador ocupado 400 ms | memória 21 MB | nós 4256
+
+MEDIDA | celular simples | voltar para a lista | típico 757 ms | pior 764 ms | navegador ocupado 835 ms | memória 30 MB | nós 8940
+
+MEDIDA | computador | abrir com 2.000 (lista) | típico 982 ms | pior 1119 ms | navegador ocupado -681 ms | memória 69 MB | nós 43359
+
+MEDIDA | computador | ir para o quadro | típico 246 ms | pior 265 ms | navegador ocupado 207 ms | memória 64 MB | nós 48757
+
+MEDIDA | computador | quadro: mostrar mais 50 | típico 194 ms | pior 196 ms | navegador ocupado 163 ms | memória 26 MB | nós 11561
+
+MEDIDA | computador | ir para o calendário | típico 145 ms | pior 168 ms | navegador ocupado 98 ms | memória 34 MB | nós 13568
+
+MEDIDA | computador | abrir um dia do calendário (71) | típico 168 ms | pior 180 ms | navegador ocupado 77 ms | memória 41 MB | nós 14648
+
+MEDIDA | computador | voltar para a lista | típico 223 ms | pior 224 ms | navegador ocupado 133 ms | memória 25 MB | nós 17166
+
+  12 skipped
+  3 passed (1.9m)
