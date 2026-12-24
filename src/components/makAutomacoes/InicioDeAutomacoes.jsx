@@ -22,6 +22,7 @@ const [Novo, Conversa, Relogio] = [ICONE_DA_ACAO.novo.web, ICONE_DA_ACAO.criarPe
 /** Quando roda e o que faz, ou por que parou. @param {LinhaDaAutomacao} l */
 const comoEsta = (l) => {
   if (l.situacao === "parou") return t("automation.parouPor", "Ela parou: {{motivo}}", { motivo: l.erro ?? "" });
+  if (l.situacao === "fora") return t("automation.foraDeUso", "Fora de uso");
   if (l.situacao === "rascunho") return t("automation.faltaLigar", "Falta ligar");
   return [quandoEmPalavras(l.quando), fazEmPalavras(l.faz).toLowerCase()].filter(Boolean).join(" · ");
 };
@@ -55,7 +56,8 @@ export default function InicioDeAutomacoes({ barra, empresaId, abrir, comecar, c
       <Botao rotulo={t("studio.mudar", "Mudar")} nome={`${t("studio.mudar", "Mudar")}: ${l.nome}`} onClick={() => abrir(l.id)} />
       <B1Switch checked={l.situacao === "ligada"} onChange={(/** @type {boolean} */ v) => void trocar(l, v)} ariaLabel={`${t("automation.ligada", "Ligada")}: ${l.nome}`} />
     </>
-  ) : <Botao rotulo={t("studio.continuar", "Continuar")} nome={`${t("studio.continuar", "Continuar")}: ${l.nome}`} onClick={() => abrir(l.id)} />);
+  ) : l.situacao === "fora" ? <Botao rotulo={t("studio.mudar", "Mudar")} nome={`${t("studio.mudar", "Mudar")}: ${l.nome}`} onClick={() => abrir(l.id)} />
+    : <Botao rotulo={t("studio.continuar", "Continuar")} nome={`${t("studio.continuar", "Continuar")}: ${l.nome}`} onClick={() => abrir(l.id)} />);
   return (
     <>
       <PrimeiraTela
@@ -82,7 +84,7 @@ export default function InicioDeAutomacoes({ barra, empresaId, abrir, comecar, c
           { id: "arquivadas", titulo: t("automation.avisosArquivados", "Arquivados"), simbolo: "archivebox", fazer: () => setJanela("arquivadas") },
         ]}
         titulo={t("automation.suasAutomacoes", "Suas automações")}
-        meus={linhas.data?.filter((l) => l.situacao !== "fora").map((l) => ({ id: l.id, nome: l.nome, nota: comoEsta(l), Icone: Relogio, lado: lado(l) })) ?? null}
+        meus={linhas.data?.map((l) => ({ id: l.id, nome: l.nome, nota: comoEsta(l), Icone: Relogio, lado: lado(l) })) ?? null}
         erro={linhas.error && !linhas.data ? <Nota>{fraseDaRecusa(linhas.error, t("automation.naoCarregou", "Não foi possível carregar as automações. Confira a internet e tente de novo."))}</Nota> : null}
         verTabela={verTabela}
         testId="automacoes"

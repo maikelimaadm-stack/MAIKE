@@ -5,7 +5,7 @@ import { Botao, Nota } from "@/components/makStudio/PecasDoStudio";
 import PrimeiraTela from "@/components/makStudio/PrimeiraTela";
 import { CHAVE_DOS_RELATORIOS, useMontadorDoRelatorio } from "./useMesaDoRelatorio";
 import useChatDaTela from "@/hooks/useChatDaTela";
-import { periodoNaTela } from "@/domain/makRelatorios/palavras";
+import { ROTULO_DA_SITUACAO, periodoNaTela } from "@/domain/makRelatorios/palavras";
 import { documentoPronto, prontosQueServem } from "@/domain/makRelatorios/prontos";
 import { iconeDaFonte } from "@/domain/makStudio/iconeDaFonte";
 import { fraseDaRecusa, listarArquivados, listarRelatorios, trazerDeVolta } from "@/services/makRelatoriosService";
@@ -42,7 +42,7 @@ export default function InicioDeRelatorios({ alto, empresaId, abrir, comecar, co
         mais={montador.data?.pode?.publicar ? [{ id: "arquivados", titulo: t("automation.avisosArquivados", "Arquivados"), simbolo: "archivebox", fazer: () => setArquivados(true) }] : []}
         titulo={t("reports.seusRelatorios", "Seus relatórios")}
         meus={linhas.data?.map((l) => ({
-          id: l.id, nome: l.nome, nota: [existe?.fontes[l.fonte ?? ""]?.nome, periodoNaTela(l.periodo).toLowerCase()].filter(Boolean).join(" · "), Icone: iconeDaFonte(l.fonte),
+          id: l.id, nome: l.nome, nota: [["fora", "rascunho"].includes(l.situacao) ? ROTULO_DA_SITUACAO[l.situacao] : "", existe?.fontes[l.fonte ?? ""]?.nome, periodoNaTela(l.periodo).toLowerCase()].filter(Boolean).join(" · "), Icone: iconeDaFonte(l.fonte),
           lado: <Botao rotulo={t("studio.abrirModulo", "Abrir")} nome={`${t("studio.abrirModulo", "Abrir")}: ${l.nome}`} onClick={() => abrir(l.id)} />,
         })) ?? null}
         erro={linhas.error && !linhas.data ? <Nota>{fraseDaRecusa(linhas.error, t("reports.naoCarregou", "Não foi possível carregar os relatórios. Confira a internet e tente de novo."))}</Nota> : null}

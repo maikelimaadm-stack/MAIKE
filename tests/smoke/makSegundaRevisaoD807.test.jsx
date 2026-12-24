@@ -70,7 +70,7 @@ describe('o histórico e as versões', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }));
     expect(refetch).toHaveBeenCalled();
     rerender(<QueryClientProvider client={new QueryClient()}><AbaHistorico andamentoId={null} empresaId="e1" daLista={{ isPending: false, error: null, refetch }} /></QueryClientProvider>);
-    expect(screen.getByText('O histórico começa depois de publicar e ligar.')).toBeInTheDocument();
+    expect(screen.getByText('O histórico começa depois que você ligar.')).toBeInTheDocument();
   });
   it('a hora é a da fazenda, e com cem a lista diz que há mais', async () => {
     vi.mocked(historicoDaAutomacao).mockResolvedValue(Array.from({ length: 100 }, (_, i) => ({ id: String(i), em: '2026-11-16T11:00:00.000Z', resultado: 'FEZ', avisos: 1, propostas: 0 })));

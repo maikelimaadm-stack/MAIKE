@@ -111,7 +111,8 @@ describe('o arquivado volta', () => {
     await arquivar(servidor, nova);
     await arquivar(servidor, usada);
     await abrir('automacoes');
-    await screen.findByText('Nenhuma automação ainda');
+    await screen.findByText('Do que você quer ser avisado?');
+    expect(screen.queryByTestId('studio-meus')).toBeNull();
     await noMais('Arquivados');
     const janela = await screen.findByTestId('studio-janela-arquivados');
     await clicar(await within(janela).findByRole('button', { name: 'Devolver para a lista: Tarefa atrasada' }));
@@ -120,6 +121,8 @@ describe('o arquivado volta', () => {
     await waitFor(() => expect(within(janela).queryAllByTestId('studio-arquivado')).toHaveLength(0));
     expect(texto(janela)).toContain('Nenhuma automação arquivada.');
     expect([(await servidor.defs.abrir(servidor.EU, nova)).definicao.situacao, (await servidor.defs.abrir(servidor.EU, usada)).definicao.situacao]).toEqual(['rascunho', 'desativado']);
+    // As duas voltam para a primeira tela, cada uma dizendo como está.
+    await waitFor(() => expect(texto(screen.getByTestId('studio-meus'))).toMatch(/Tarefa atrasadaFalta ligar.*Morte no rebanhoFora de uso|Morte no rebanhoFora de uso.*Tarefa atrasadaFalta ligar/));
   });
   it('relatório: a mesma janela', async () => {
     const { definicao: d } = await relatorios.defs.criar(relatorios.EU, { operation_id: 'nasce-1', documento: relatorioPronto('tarefas-por-responsavel') });
