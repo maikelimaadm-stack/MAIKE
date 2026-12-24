@@ -266,7 +266,6 @@
   "e": "e",
   "eMais": "e mais {{quantos}}",
   "eMaisQuantos": "e mais {{quantidade}}",
-  "efeitoComNumero": "{{nome}} nº {{numero}}",
   "efeitoDesfeito": "foi lançada e depois excluída; não vale mais",
   "efeitoLancado": "lançada",
   "efeitoNota": "Escolha de que campo do módulo sai cada informação. Ao confirmar um registro, a saída fica pronta, e nada muda até alguém conferir e confirmar.",
