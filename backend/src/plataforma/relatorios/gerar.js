@@ -4,7 +4,7 @@
  */
 import { periodoDeComparacao, periodoDeComparacaoAteHoje } from '../../../../compartilhado/plataforma/index.js';
 import { dataDoPeriodo } from '../../../../compartilhado/plataforma/leitura.js';
-import { camposUsados, conferirRelatorio, documentoDoDetalhe, linhasDaLinha, montarGrafico, montarRelatorio, paraQuemAbre, planoDoGrafico, semColunasVazias } from '../../../../compartilhado/plataforma/relatorios/index.js';
+import { camposUsados, conferirRelatorio, documentoDoDetalhe, linhasDaLinha, montarGrafico, montarRelatorio, paraQuemAbre, planoDoGrafico, semColunasVazias, soAsQueSaem } from '../../../../compartilhado/plataforma/relatorios/index.js';
 import { podeExportar } from '../catalogoDados/catalogoDados.js';
 import { lerFonte } from '../catalogoDados/leitorFonte.js';
 import { calcularIndicadores, indicadorExportavel } from '../indicadores/calcularIndicadores.js';
@@ -55,7 +55,9 @@ export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajus
   const { catalogo, indicadores } = porta.oQueExiste(pessoa);
   const fonte = catalogo.get(doc.fonte);
   const usados = (/** @type {any} */ d) => camposUsados(d, (id) => existe.fontes[d.fonte].campos.find((/** @type {any} */ c) => c.id === id));
-  const campos = dentro ? [...new Set([...usados(deOnde), ...usados(doc)])].sort() : usados(doc);
+  const doOriginal = usados(deOnde);
+  if (dentro && para_exportar) doc = soAsQueSaem(doc, (c) => doOriginal.includes(c) || podeExportar(fonte, [c], pessoa.permite));
+  const campos = dentro ? [...new Set([...doOriginal, ...usados(doc)])].sort() : doOriginal;
   let indicadoresFora = 0;
   if (para_exportar) {
     if (!podeExportar(fonte, campos, pessoa.permite)) throw porta.recusa('SEM_PERMISSAO', `você pode ver, mas não exportar, "${fonte.nome}"`, null, { especie: 'proibido' });
@@ -82,7 +84,7 @@ export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajus
   });
   // A conta fica fora da transação: não segura a conexão do banco enquanto calcula.
   const { linhas: lidas, anteriores, ...resto } = lido;
-  const linhas = dentro ? linhasDaLinha(deOnde, dentro, lidas) : lidas;
+  const linhas = dentro ? linhasDaLinha(deOnde, dentro, lidas, existe) : lidas;
   if (trabalhoDe(doc, linhas.length + (anteriores?.length ?? 0)) > TRABALHO_MAXIMO) throw porta.recusa('RELATORIO_PESADO', `são ${linhas.length} registros para ${doc.colunas.length} colunas; use um período menor, um filtro ou menos colunas`, 'periodo');
   const montado = montarRelatorio(doc, { linhas, anteriores }, { existe, hoje: lido.hoje });
   const pronto = dentro ? semColunasVazias(montado) : montado;

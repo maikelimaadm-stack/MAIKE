@@ -153,6 +153,12 @@ describe('sem banco', () => {
     assert.equal(vez({ falhas: 8, ativo: false, desde: na('01') }, { hora: 7, dias_do_mes: [1] }), ja, 'a do dia 1, religada no dia 15');
     assert.equal(vez({ falhas: 8, ativo: false, desde: na('14') }, { hora: 7, dias_do_mes: [10] }), '2027-07-10T11:00:00.000Z', 'mudou para o dia 10: espera o dia 10');
     assert.equal(vez({ falhas: 8, ativo: false, desde: new Date('2027-03-01T11:00:05Z') }, { hora: 7, dias_do_mes: [1] }), ja, 'parada há meses: uma rodada só, a deste mês');
+    // Quem religa já encontra a hora da versão nova na linha: o que ela deve é o da versão que falhou.
+    const parada = { falhas: 8, ativo: false };
+    assert.equal(vez({ ...parada, desde: na('01'), antes: { tipo: 'fato' } }, { hora: 7, dias_do_mes: [1] }), '2027-07-01T11:00:00.000Z', 'era por acontecimento');
+    assert.equal(vez({ ...parada, desde: na('01'), antes: { tipo: 'horario', hora: 7, dias_do_mes: [1] } }, { hora: 7, dias_do_mes: [10] }), '2027-07-10T11:00:00.000Z', 'era do dia 1, passou para o dia 10');
+    assert.equal(vez({ ...parada, desde: na('01'), antes: { tipo: 'horario', hora: 7, dias_do_mes: [1] } }, { hora: 7, dias_do_mes: [1, 10] }), ja, 'o dia 1 continua');
+    assert.equal(vez({ ...parada, desde: na('14'), agenda_hora: 18, antes: { tipo: 'horario', hora: 7 } }, { hora: 18 }), as18, 'era das 7h, passou para as 18h');
   });
   test('espera cresce até seis horas; silêncio que vira a noite', () => {
     assert.deepEqual([1, 2, 3, 7, 20].map(esperaDepoisDaFalha), [5, 10, 20, 320, 360]);

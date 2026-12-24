@@ -69,7 +69,7 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
     const de = LINHAS[doc.fonte];
     const noAno = doc.periodo?.tipo === 'ano_ate_hoje';
     const lidas = outras[doc.fonte] ?? (noAno && doc.fonte === 'patrimonio.abastecimentos' ? doAno() : de?.agora()) ?? [];
-    const linhas = dentro ? linhasDaLinha(aberto, dentro, lidas) : lidas;
+    const linhas = dentro ? linhasDaLinha(aberto, dentro, lidas, existe) : lidas;
     const montado = montarRelatorio(doc, { linhas, anteriores: doc.comparar ? de?.antes?.() ?? [] : null }, { existe, hoje: agora.slice(0, 10) });
     const pronto = dentro ? semColunasVazias(montado) : montado;
     const plano = planoDoGrafico(doc, { linhas, anteriores: null }, { existe, hoje: agora.slice(0, 10) }, pronto);

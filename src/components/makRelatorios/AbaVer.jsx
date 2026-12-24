@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import ImpressaoCadastroBase1 from "@/components/cadastro/base1/ImpressaoCadastroBase1";
 import { Botao, Nota } from "@/components/makStudio/PecasDoStudio";
 import GraficoDoRelatorio from "./GraficoDoRelatorio";
 import JanelaDosRegistros from "./JanelaDosRegistros";
+import { MUDANDO, useSemMisturar } from "./useSemMisturar";
 import PilulaSoDe, { useNomesDoRecorte } from "./PilulaSoDe";
 import { separaPor } from "./SoDeUm";
 import { CartoesDeIndicadores, NotasDoRelatorio, PilulaDeComparacao, PilulaDePeriodo } from "./PecasDoRelatorio";
@@ -63,14 +64,7 @@ export function useVerRelatorio({ mesa, empresaId }) {
     queryKey: [CHAVE_DOS_RELATORIOS, "ver", empresaId, JSON.stringify(pedido)], enabled: pronto && (!deTodos || lista.isSuccess), initialPageParam: 1, retry: false, staleTime: 60_000, refetchOnWindowFocus: true,
     queryFn: ({ pageParam }) => gerarRelatorio(empresaId, pedido, { pagina: pageParam }), getNextPageParam: (/** @type {any} */ u) => (u.pagina < u.paginas ? u.pagina + 1 : undefined),
   });
-  // Alguém lançou entre uma página e outra: as contas são outras, e se lê tudo de novo em vez de juntar as duas (D-PROD-851).
-  const denovo = useRef(0);
-  const { refetch, data: paginas, isFetching } = consulta;
-  const misturou = Boolean(paginas?.pages.some((/** @type {any} */ p) => p.marca !== paginas.pages[0].marca));
-  useEffect(() => {
-    if (!misturou) denovo.current = 0;
-    else if (!isFetching && denovo.current < 3) { denovo.current += 1; void refetch(); }
-  }, [misturou, isFetching, refetch, paginas]);
+  const { misturado, reler } = useSemMisturar(consulta);
   const primeira = consulta.data?.pages[0] ?? null;
   const resultado = primeira ? { ...primeira, linhas: consulta.data?.pages.flatMap((/** @type {any} */ p) => p.linhas) ?? [] } : null;
 
@@ -98,7 +92,7 @@ export function useVerRelatorio({ mesa, empresaId }) {
   // Com uma data só não há dúvida; com mais de uma, o período diz por qual ele vale.
   const porData = periodo && periodoDo(doc, existe).datas.length > 1 ? String(dataDoPeriodo(existe.fontes[doc.fonte], periodo)?.nome ?? "") : "";
   return {
-    pedido, porData, pronto, deTodos, soDe, recorte, nomes, empresaId, comPeriodo: Boolean(doc.periodo), periodo, comparar, ordem: deTodos ? null : ordem ?? doc.ordenar[0] ?? null, mudar, consulta, resultado, erro: consulta.error ?? (deTodos ? lista.error : null), reler: () => { if (deTodos && lista.isError) void lista.refetch(); else void refetch(); }, saindo, levar, impressao, semDependentes: !deTodos && semDependentes,
+    pedido, porData, pronto, deTodos, soDe, recorte, nomes, empresaId, comPeriodo: Boolean(doc.periodo), periodo, comparar, ordem: deTodos ? null : ordem ?? doc.ordenar[0] ?? null, mudar, consulta, resultado, erro: consulta.error ?? (deTodos ? lista.error : null), reler: () => { if (deTodos && lista.isError) void lista.refetch(); else reler(); }, misturado, saindo, levar, impressao, semDependentes: !deTodos && semDependentes,
     podeComparar: deTodos ? Boolean(doc.comparar) : daParaComparar(doc, existe) && (Boolean(doc.comparar) || doc.indicadores.length > 0),
     ordenaveis: deTodos || doc.subtotais ? [] : opcoesDeOrdem(doc, existe).map((o) => o.value),
   };
@@ -108,7 +102,7 @@ export function useVerRelatorio({ mesa, empresaId }) {
 /** @param {{ nome: string, soDe: string, r: any, em: string, onFim: () => void }} props */
 function Folha({ nome, soDe, r, em, onFim }) {
   const colunas = colunasNaTela(r.colunas);
-  const escrever = textosDaLinha(colunas);
+  const escrever = textosDaLinha(colunas, r.colunas);
   const linhas = [...r.linhas, ...(r.total ? [r.total] : [])].map(escrever);
   return (
     <ImpressaoCadastroBase1
@@ -126,6 +120,8 @@ export default function AbaVer({ mesa, ver }) {
   const ordenar = (/** @type {string} */ coluna) => ver.mudar({ ordem: { coluna, sentido: ver.ordem?.coluna === coluna && ver.ordem.sentido === "decresce" ? "cresce" : "decresce" } });
   const faltam = resultado ? resultado.linhas_no_total - resultado.linhas.length : 0;
   const naoVeio = consulta.isFetchNextPageError && !consulta.isFetchingNextPage;
+  // Atualizar que falha não pode deixar os números de antes passarem por novos.
+  const deAntes = consulta.isRefetchError && !consulta.isFetching;
   return (
     <div className="mk-rel__ver">
       {ver.deTodos ? <Nota>{t("reports.vendoODeTodos", "Este é o que todos abrem. O rascunho já mudou e está em Montar; publique para valer para todos.")}</Nota> : null}
@@ -149,6 +145,7 @@ export default function AbaVer({ mesa, ver }) {
             <div className="mk-rel__pe">
               <span>{t("reports.nLinhas", { one: "{{linhas}} linha", other: "{{linhas}} linhas" }, { count: resultado.linhas_no_total, linhas: numeroNaTela(resultado.linhas_no_total) })}, {t("reports.deNRegistros", { one: "de {{registros}} registro", other: "de {{registros}} registros" }, { count: resultado.registros, registros: numeroNaTela(resultado.registros) })}{resultado.cortadas ? ` · ${t("reports.linhasForaDoLimite", "{{n}} linhas a mais ficaram de fora; o total é de todas", { n: numeroNaTela(resultado.cortadas) })}` : ""}</span>
               {faltam > 0 && naoVeio ? <span role="alert">{t("reports.maisNaoVeio", "As outras linhas não vieram. {{motivo}}", { motivo: fraseDaRecusa(consulta.error, semInternet()) })}</span> : null}
+              {deAntes ? <span role="alert">{t("reports.numerosDeAntes", "Não deu para atualizar: estes números são os de antes. {{motivo}}", { motivo: fraseDaRecusa(consulta.error, semInternet()) })}</span> : ver.misturado ? <span role="alert">{MUDANDO()}</span> : null}
               <span className="mk-rel__pe-acoes">
                 {faltam > 0 ? <Botao rotulo={consulta.isFetchingNextPage ? t("common.carregando", "Carregando…") : naoVeio ? t("common.tentarNovamente", "Tentar novamente") : t("reports.mostrarMais", "Mostrar mais")} onClick={() => void consulta.fetchNextPage()} disabled={consulta.isFetchingNextPage} testId="relatorio-mais" /> : null}
                 <Botao rotulo={consulta.isRefetching && !consulta.isFetchingNextPage ? t("reports.atualizando", "Atualizando…") : t("common.atualizar", "Atualizar")} onClick={ver.reler} disabled={consulta.isFetching} />
@@ -159,7 +156,7 @@ export default function AbaVer({ mesa, ver }) {
         </>
       )}
       {ver.impressao}
-      {linha ? <JanelaDosRegistros empresaId={ver.empresaId} pedido={ver.pedido} linha={linha} baixar={podeImprimirEExportar() ? () => void ver.levar("xlsx", linha) : null} saindo={Boolean(ver.saindo)} aoFechar={() => setLinha(null)} /> : null}
+      {linha ? <JanelaDosRegistros empresaId={ver.empresaId} pedido={ver.pedido} marca={resultado?.marca} linha={linha} baixar={podeImprimirEExportar() ? () => void ver.levar("xlsx", linha) : null} saindo={Boolean(ver.saindo)} aoFechar={() => setLinha(null)} /> : null}
     </div>
   );
 }

@@ -759,8 +759,10 @@ function LayoutShell({ children, currentPageName }) {
   // No Mapa Geral não há para onde voltar: o app vai para o fundo.
   useVoltar(() => {
     // D-PROD-654: no tablet e no computador a casca é a de computador; o voltar do Android anda no histórico.
+    // As telas do Studio perguntam elas mesmas quando o endereço muda: aqui seria a segunda vez (D-PROD-851).
     if (cascaDeComputador && temAlteracao()) {
-      void sairDoRegistro(() => navigate(-1));
+      if (mobileRecord?.pendente) navigate(-1);
+      else void sairDoRegistro(() => navigate(-1));
       return true;
     }
     if (!mobileBack || cascaDeComputador) return false;

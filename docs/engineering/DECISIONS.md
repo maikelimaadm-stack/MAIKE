@@ -18115,7 +18115,7 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 - **Sair pelo menu com algo por guardar pergunta** ("Descartar edição?"), nas telas do Studio como nos cadastros. O ‹ continua sendo perguntado pela própria tela, para não perguntar duas vezes. Vale também para o que o MAK IA abre e para sair da conta.
 - **Lançamentos prontos:** o que vence antes vem primeiro, em páginas, e a faixa diz "Mais de 50". A automação corrigida troca, na rodada seguinte, o que a versão anterior deixou pronto; até lá, cada um diz que é de antes da mudança. Os que nasceram de um acontecimento ficam, porque o acontecimento não se repete.
 - **O que ficou no meio da confirmação se recusa** se o recibo mostra que nada foi gravado; se mostra que foi, só o Confirmar termina.
-- **A rodada em que a automação falhou não se perde** ao religar, por até 31 dias. Uma rodada só, e só se a versão de agora também rodaria naquele dia.
+- **A rodada em que a automação falhou não se perde** ao religar, por até 31 dias. Uma rodada só, e só se a versão de agora também rodaria naquele dia. O que ela deve é o da versão que falhou, e não o da versão nova.
 - **Relatório com os dados de agora:** relê ao voltar para a tela depois de um minuto, e tem "Atualizar". Cada página traz a marca das contas; se mudou de uma para a outra, lê tudo de novo, na tela e na folha impressa. Sem saber o que vale para todos, não faz conta com o rascunho: diz e deixa tentar.
 - **"Trocar o que já existe" não passa por cima** de mudança guardada que ninguém publicou.
 - **O sino do chat abre o relatório do aviso** para quem abre o MAK Studio, que hoje é o administrador.
@@ -18134,5 +18134,9 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 - **O que aparece:** a data, o que o relatório soma e os textos que dizem qual registro é, em até 9 colunas. O que a linha já diz não se repete. A coluna que nenhum desses registros preencheu não aparece.
 - **A permissão é a do relatório.** Quem não vê uma coluna não a vê na janela, e baixar pede a mesma permissão de exportar.
 - **No cruzado,** a linha se abre inteira, com todos os meses.
+- **A unidade ao lado do número também separa a linha,** mesmo sem coluna: "130 KG" abre só os quilos.
+- **Agrupar por número com casas** junta pelo que a linha mostra: 2,501 e 2,502 em duas casas são uma linha só, e não duas iguais.
+- **Baixar os registros** leva o que a pessoa pode exportar; a coluna a mais que ela não pode levar sai, em vez de impedir.
+- **Atualizar que falha** diz que os números são os de antes; se entram lançamentos sem parar, a tela diz que podem repetir ou faltar.
 - **Sem migração**, e nada novo guardado. No servidor, `gerar` e `exportar` aceitam `dentro`, com o valor de cada grupo da linha.
 - **Reversão:** reverter o commit.

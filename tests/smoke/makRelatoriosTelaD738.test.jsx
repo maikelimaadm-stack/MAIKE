@@ -634,7 +634,7 @@ describe('os registros de uma linha (D-PROD-852)', () => {
     await clicar(await abrir());
     const janela = await screen.findByTestId('relatorio-janela-registros');
     expect(await within(janela).findByText(/^Abastecimentos: \d+ registros? form/)).toBeInTheDocument();
-    expect(servidor.pedidos.at(-1).dentro).toEqual({ bem: 'TRATOR TP-02' });
+    expect(servidor.pedidos.at(-1).dentro, 'a unidade ao lado do número também separa a linha').toEqual({ bem: 'TRATOR TP-02', unidade: 'L' });
     expect(within(janela).getByTestId('relatorio-total')).toHaveTextContent(/7\.564,00/);
     expect(within(janela).queryByRole('button', { name: /Ver os registros/ })).toBeNull();
     await clicar(within(janela).getByRole('button', { name: 'Baixar' }));
@@ -643,7 +643,15 @@ describe('os registros de uma linha (D-PROD-852)', () => {
     await clicar(within(janela).getAllByRole('button', { name: 'Fechar' }).at(-1));
     expect(screen.queryByTestId('relatorio-janela-registros')).toBeNull();
     await act(async () => { fireEvent.doubleClick(screen.getByRole('button', { name: 'Ver os registros de CAMINHÃO 01' }).closest('tr')); });
-    await waitFor(() => expect(servidor.pedidos.at(-1).dentro).toEqual({ bem: 'CAMINHÃO 01' }));
+    await waitFor(() => expect(servidor.pedidos.at(-1).dentro).toEqual({ bem: 'CAMINHÃO 01', unidade: 'L' }));
+  });
+  it('Atualizar que não consegue diz que os números são os de antes (D-PROD-852)', async () => {
+    await abrir();
+    const antes = backend.fetchFake.getMockImplementation();
+    backend.fetchFake.mockImplementation(async (url, init) => { if (String(url).includes('/gerar')) throw new TypeError('Failed to fetch'); return antes(url, init); });
+    await clicar(screen.getByRole('button', { name: 'Atualizar' }));
+    expect(await screen.findByText(/estes números são os de antes/)).toHaveAttribute('role', 'alert');
+    expect(screen.getByRole('button', { name: 'Ver os registros de TRATOR TP-02' })).toBeInTheDocument();
   });
   it('o total não abre nada, e a lista, que já é de registros, também não', async () => {
     await abrir();

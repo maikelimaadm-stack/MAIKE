@@ -157,7 +157,8 @@ describe('a permissão de quem abre', () => {
     let registros = 0;
     for (const l of r.linhas) {
       const d = await ok(gerar(documento, { dentro: daLinha(l, l.tipo === 'subtotal' ? ['direcao'] : ['direcao', 'parceiro', 'vencimento_mes']) }));
-      assert.deepEqual([d.total.valores.valor, d.linhas.length, d.destaques, d.colunas.some((c) => c.id === 'parceiro')], [l.valores.v, d.registros, undefined, l.tipo === 'subtotal'], JSON.stringify(l.valores));
+      const nome = (de) => d.colunas.find((c) => c.campo === de)?.id;
+      assert.deepEqual([d.total.valores[nome('valor')], d.linhas.length, d.destaques, Boolean(nome('parceiro'))], [l.valores.v, d.registros, undefined, l.tipo === 'subtotal'], JSON.stringify(l.valores));
       if (l.tipo === 'linha') registros += d.registros;
     }
     assert.ok(r.linhas.some((l) => l.tipo === 'subtotal'));
