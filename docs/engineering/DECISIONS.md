@@ -18282,3 +18282,37 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 2. **O que não chegou não é o que não existe.** Lista que falhou diz o motivo; nunca "você ainda não tem".
 
 O indicador que não segue o período do painel passa a dizer de quando é ("Situação de agora", "Últimos 90 dias"). O resto está no relatório da entrega.
+
+## D-PROD-863 — Juntar e somar começa por quem interessa
+
+**Decisão.** Ao ligar "Juntar e somar" numa automação, o caso começa pelo produto, pelo parceiro, pela máquina ou pelo pasto, conforme a lista, e não pelo primeiro campo dela ("entrada" e "saída").
+
+## D-PROD-864 — Automações: o que a pessoa espera, nos casos difíceis
+
+**Contexto.** Prova do motor contra PostgreSQL, pelas rotas oficiais, com nove erros (`plataformaConfereAutomacoes.test.mjs`).
+
+**Decisão.**
+
+1. **O aviso acaba quando o caso acaba, e volta quando ele volta.** A regra de acontecimento que olha um saldo confere, a cada passada, se o que avisou ainda vale. Saldo que subiu e baixou de novo é outra notícia. Essa conferência não avisa nada novo.
+2. **O registro mudou, o pedido muda.** O que ficou pronto por causa de um registro é trocado quando ele é corrigido, se a regra escuta a correção, e encerrado quando ele deixa de atender à condição ou é cancelado, mesmo que a regra só escute o "confirmado". O aviso que falava só dele também se resolve.
+3. **Acontecimento novo:** "Quando corrigirem um abastecimento".
+4. **O fato não volta:** todas as linhas de um lançamento ficam prontas de uma vez, sem prometer uma "próxima vez".
+5. **A rodada atrasada é a do dia dela.** O fechamento do dia 31 que só saiu no dia 1 soma o mês que acabou.
+6. **O caso é o cadastro, e não o nome dele.** Trocar o nome do produto não avisa de novo.
+7. **Aviso para quem não lê não some.** Quem foi escolhido e perdeu a permissão sai da conta; sem ninguém que leia, vai para quem publicou e para os administradores.
+
+**Consequência.** Nenhuma migração. Ao publicar, a automação que junta por produto, máquina, parceiro ou pasto e tem caso aberto avisa mais uma vez. Fica como está: em lista de várias linhas por registro (natureza financeira), cancelar o lançamento não encerra o que estava pronto; e a natureza, sem código na lista, ainda é outro caso ao trocar de nome.
+
+## D-PROD-865 — Importar: a planilha grava como a tela
+
+**Contexto.** Prova do importador contra PostgreSQL, campo a campo com o que a tela grava (`plataformaConfereImportador.test.mjs`).
+
+**Decisão.**
+
+1. **Setor, depósito, produto e parceiro entram com os textos em maiúsculas onde a tela os escreve assim.** Quem faz isso é a tela, não o servidor; a planilha passa a fazer igual.
+2. **Mudar com o valor que já está lá não grava.** A trilha não diz que alguém mexeu, o relatório diz "já estava igual", e a planilha que criou aquele cadastro continua podendo ser desfeita.
+3. **O que o desfazer deixou inativo não segura a planilha corrigida.** Parceiro e setor não têm exclusão; a planilha certa cria de novo, como se a errada não tivesse existido. O que uma pessoa inativou continua sendo repetição.
+4. **Total, rodapé e segunda linha do cabeçalho não viram cadastro** ("Total (ha)", "Área total", "Elaborado por…"). "Total Flex" continua sendo um produto.
+5. **CEP que a célula de número encurtou** volta a ter oito algarismos, com aviso.
+
+**Consequência.** Nenhuma migração.

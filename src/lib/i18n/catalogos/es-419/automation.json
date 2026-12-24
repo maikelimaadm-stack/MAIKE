@@ -365,6 +365,7 @@
   "quandoCancelarAbastecimento": "Cuando cancelen una carga de combustible",
   "quandoCancelarLancamento": "Cuando cancelen un registro financiero",
   "quandoConfirmarLancamento": "Cuando confirmen un registro financiero",
+  "quandoCorrigirAbastecimento": "Cuando corrijan una carga de combustible",
   "quandoEntrar": "Cuando entre al inventario",
   "quandoEntrarAnimais": "Cuando entren animales a la finca",
   "quandoExcluirAjuste": "Cuando eliminen un ajuste",

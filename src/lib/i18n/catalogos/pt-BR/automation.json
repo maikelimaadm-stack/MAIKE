@@ -365,6 +365,7 @@
   "quandoCancelarAbastecimento": "Quando cancelarem um abastecimento",
   "quandoCancelarLancamento": "Quando cancelarem um lançamento financeiro",
   "quandoConfirmarLancamento": "Quando confirmarem um lançamento financeiro",
+  "quandoCorrigirAbastecimento": "Quando corrigirem um abastecimento",
   "quandoEntrar": "Quando entrar no estoque",
   "quandoEntrarAnimais": "Quando entrarem animais na fazenda",
   "quandoExcluirAjuste": "Quando excluírem um ajuste",

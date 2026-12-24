@@ -45,6 +45,7 @@ export default {
   "estoque.ajuste_confirmado": {"nome":"Um ajuste de inventário mudou o saldo.","modulo":"estoque","registro":"AjusteEstoque"},
   "estoque.ajuste_excluido": {"nome":"Um ajuste de inventário foi excluído.","modulo":"estoque","registro":"AjusteEstoque","desfaz":true},
   "abastecimento.confirmado": {"nome":"Um abastecimento foi gravado e baixou o estoque.","modulo":"abastecimento","registro":"AbastecimentoBem"},
+  "abastecimento.corrigido": {"nome":"Um abastecimento foi corrigido.","modulo":"abastecimento","registro":"AbastecimentoBem"},
   "abastecimento.cancelado": {"nome":"Um abastecimento foi cancelado e devolveu o estoque.","modulo":"abastecimento","registro":"AbastecimentoBem","desfaz":true},
   "financeiro.confirmado": {"nome":"Um lançamento financeiro foi confirmado.","modulo":"financeiro","registro":"OperacaoFinanceira"},
   "financeiro.cancelado": {"nome":"Um lançamento financeiro foi cancelado.","modulo":"financeiro","registro":"OperacaoFinanceira","desfaz":true},
