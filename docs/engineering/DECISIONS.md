@@ -17988,3 +17988,37 @@ Sem migração.
 - **Mês parado aparece.** No cruzado por dia, mês ou ano, o que ficou sem registro entre o primeiro e o último também vira coluna. Quando não cabem todos em 60 colunas, ficam só os que têm valor.
 - **Na tela:** "Corrigir" em cada lançamento pronto; e, nos relatórios, "Depois por", a segunda ordem, que o servidor já aceitava.
 - **Reversão:** reverter o commit. Nenhum dado muda de forma.
+
+## D-PROD-845 — Importar planilha lê o que a planilha mostra
+
+**Data:** 2026-12-24 · **Tipo:** servidor e nomes da tela, sem migração · **Base:** D-PROD-739, 758 e 800
+
+Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entrava calado, ou uma recusa que não dizia o motivo.
+
+- **O valor é o que a pessoa vê na célula.** 15% entra como 15, e não 0,15; hora acima de 24 entra como hora corrida; planilha no calendário de 1904 lê a data certa; célula mesclada vale para todas as linhas que ela cobre.
+- **"-", "n.a." e "#N/D" são vazio**, e não um texto. Ponto de milhar só vale com o número escrito como milhar: "0.500" continua sendo meio.
+- **Linha de total e de rodapé não vira cadastro:** fica de fora e aparece dita, com o número da linha.
+- **O que já existe é achado pelo número com aviso.** Quando o nome não bate e o número bate, a pessoa vê com quem a linha foi ligada antes de confirmar.
+- **O que mudou depois da conferência não é sobrescrito.** Entre conferir e confirmar, um registro alterado por outra pessoa faz a linha ser recusada, com o motivo.
+- **Estado por extenso** ("Mato Grosso") é aceito; ano com dois algarismos sempre avisa.
+- **Lista numa célula** aceita vírgula, ponto e vírgula, barra e "e".
+- **A planilha dos erros** guarda "007" como texto; o modelo guardado não leva data de quando foi feito.
+- **Reversão:** reverter o commit. Nada gravado muda de forma.
+
+## D-PROD-846 — Automações e relatórios: o que se soma, o que se repete e o que não se perde
+
+**Data:** 2026-12-24 · **Tipo:** servidor e tela, sem migração · **Base:** D-PROD-731, 738, 800, 802 e 840
+
+- **A pagar com a receber, entrada com saída, não se somam sozinhos.** Ao escolher estas listas, a coluna entra sem total. Ao agrupar, o lado entra junto nos grupos e o total geral fica desligado. Quem escolhe um lado só no filtro, ou tira o lado do grupo, manda. O painel do módulo e o indicador próprio seguem a mesma regra.
+- **A revisão pronta fecha o ciclo.** O lançamento que a automação deixa pronto leva o plano e a leitura. Confirmado, o plano é reprogramado e a mesma revisão não volta amanhã. Trocar o tipo para corretiva tira o plano, porque só a preventiva cumpre um.
+- **"Sal" e "SAL" são um grupo só** também nas automações, como já era nos relatórios.
+- **Conta que usa uma coluna misturada fica vazia, com o motivo,** também quando a conta diz "se estiver vazio, use zero". A coluna não está vazia: ela junta real com dólar, ou litro com quilo.
+- **Período que se fecha é notícia nova.** Com "mês passado", "ano passado" ou "ontem", a mesma condição no período seguinte avisa de novo. Nos períodos que andam um dia por vez ("últimos 7 dias") continua avisando uma vez enquanto durar. Uma regra com período fechado que já avisou avisa mais uma vez no dia em que esta versão entra.
+- **Corrigir uma automação que falhou roda na hora,** em vez de esperar a hora de amanhã. A que já rodou hoje espera a vez dela.
+- **Desligar à mão apaga o erro antigo.** Antes, a tela mostrava falha numa automação desligada, e religar podia trazer fatos do tempo em que estava desligada.
+- **Muitos lançamentos de uma vez não derrubam a regra de acontecimento:** saem por partes. O limite de mil continua valendo para condição sobre os dados.
+- **Aviso só para quem saiu da conta** vai para quem publicou e para os administradores, em vez de para ninguém.
+- **Horário de verão:** no dia em que o relógio pula a hora marcada, roda na hora seguinte; no dia em que ele a repete, roda uma vez só. No Brasil não muda nada hoje; vale para as fazendas de fora.
+- **Fica como está:** um total pode diferir em um centavo da soma das linhas arredondadas. O total é a soma exata, arredondada uma vez, e é o mesmo número que sai do relatório agrupado e do indicador.
+- **R14/R15/R16:** a mesma regra no site, no Android e no iPhone; nenhum componente novo.
+- **Reversão:** reverter o commit. Nenhum dado muda de forma.

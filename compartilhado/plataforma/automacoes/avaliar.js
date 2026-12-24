@@ -32,15 +32,16 @@ export const encontrar = (doc, linhas, { existe, hoje }) => {
     const fonte = /** @type {import('./definicao.js').FonteVista} */ (doMapa(existe.fontes, olhar.fonte));
     const contexto = { campos: { linhas: { tipo: 'tabela', campos: camposDoMotor(fonte.campos) } } };
     const contas = olhar.agrupar.contas.map((/** @type {any} */ c) => ({ id: c.id, calcular: compilarFormula(formulaDaConta(c), contexto, { casas: campos.find((x) => x.id === c.id)?.casas ?? 0 }) }));
-    /** @type {Map<string, any[]>} */
+    /** "Sal" e "SAL" são o mesmo grupo, como nos relatórios. A chave é a escrita que vem primeiro no alfabeto: não muda com a ordem das linhas. @type {Map<string, { chave: string, de: any[] }>} */
     const grupos = new Map();
-    if (!olhar.agrupar.campos.length) grupos.set('[]', []);
+    if (!olhar.agrupar.campos.length) grupos.set('[]', { chave: '[]', de: [] });
     for (const l of linhas) {
       const chave = JSON.stringify(olhar.agrupar.campos.map((/** @type {string} */ c) => l[c] ?? null));
-      const g = grupos.get(chave);
-      if (g) g.push(l); else grupos.set(chave, [l]);
+      const g = grupos.get(chave.toLocaleLowerCase('pt-BR'));
+      if (!g) grupos.set(chave.toLocaleLowerCase('pt-BR'), { chave, de: [l] });
+      else { g.de.push(l); if (chave < g.chave) g.chave = chave; }
     }
-    return [...grupos].flatMap(([chave, doGrupo]) => {
+    return [...grupos.values()].flatMap(({ chave, de: doGrupo }) => {
       const valores = Object.fromEntries(olhar.agrupar.campos.map((/** @type {string} */ c) => [c, doGrupo[0]?.[c] ?? null]));
       for (const c of contas) {
         const r = c.calcular({ linhas: doGrupo });

@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 
 import { aplicarNaAutomacao, automacaoVazia, conferirAutomacao } from '../../compartilhado/plataforma/automacoes/index.js';
+import { lerSituacoes } from '../src/plataforma/automacoes/situacoes.js';
 import { codificarCursor } from '../src/centralEventos/centralEventos.js';
 import { esperaDepoisDaFalha, diaDaRodada, AVISOS_POR_DIA, FALHAS_ATE_PARAR } from '../src/plataforma/automacoes/rodar.js';
 import { emSilencio } from '../src/plataforma/avisos/centralDeAvisos.js';
@@ -125,6 +126,15 @@ describe('sem banco', () => {
     assert.equal(vez({ hora: 7, dias_do_mes: [31] }, '2028-02-28T11:30:00Z'), '2028-02-29T11:00:00.000Z');
     assert.equal(vez({ hora: 23, dias_do_mes: [31] }, '2027-06-30T12:00:00Z'), '2027-07-01T03:00:00.000Z', 'vale o dia da fazenda');
     assert.equal(diaDaRodada({ tipo: 'horario', ...varias }, { hoje: '2027-06-15', hora: 8 }), '2027-06-15');
+  });
+  test('D-PROD-846: no dia em que o relógio pula a hora, vale a seguinte; no dia em que ele a repete, roda uma vez só', () => {
+    const vez = (hora, agora) => proximaVez({ tipo: 'horario', hora }, new Date(agora), 'America/New_York').toISOString();
+    assert.equal(vez(2, '2027-03-14T06:30:00Z'), '2027-03-14T07:00:00.000Z', 'das 2h não há; roda às 3h');
+    assert.equal(vez(2, '2027-03-14T07:00:00Z'), '2027-03-15T06:00:00.000Z');
+    assert.equal(vez(3, '2027-03-14T06:30:00Z'), '2027-03-14T07:00:00.000Z');
+    assert.equal(vez(1, '2027-11-07T04:30:00Z'), '2027-11-07T05:00:00.000Z');
+    assert.equal(vez(1, '2027-11-07T05:00:00Z'), '2027-11-08T06:00:00.000Z', 'a segunda 1h não conta');
+    assert.equal(vez(0, '2027-11-07T03:30:00Z'), '2027-11-07T04:00:00.000Z');
   });
   test('espera cresce até seis horas; silêncio que vira a noite', () => {
     assert.deepEqual([1, 2, 3, 7, 20].map(esperaDepoisDaFalha), [5, 10, 20, 320, 360]);
@@ -989,5 +999,101 @@ describe('o que a revisão independente achou', () => {
     const para = (pessoas) => montar({ op: 'no_horario', hora: 7 }, ...SALDO_POR_PRODUTO, { op: 'definir_condicao', condicao: { campo: 'total', op: 'menor', valor: '1' } }, { op: 'avisar', aviso: { ...AVISO, titulo: 'x', texto: '{total}', para: { quem: 'pessoas', pessoas } } });
     assert.match((await simular(para([u.id, s.usuario.id]))).simulacao.avisos.join(), new RegExp(`^não receberia, por não ver estes dados: ${u.nome}$`));
     assert.deepEqual((await simular(para(['nao-existe']))).problemas.map((p) => p.codigo), ['pessoa']);
+  });
+
+  test('D-PROD-846: mais de mil lançamentos de uma vez saem por partes, sem derrubar a regra', async () => {
+    const r = await publicar(grandes());
+    await s.abastecer({ quantidade: '2' });
+    const [modelo] = await prisma().abastecimentoBem.findMany({ where: { cliente_id: s.c }, orderBy: { createdAt: 'desc' }, take: 1 });
+    const fato = await prisma().auditLog.findFirst({ where: { cliente_id: s.c, entidade: 'AbastecimentoBem', entidade_id: modelo.id } });
+    const ids = Array.from({ length: 1005 }, () => `mil-${randomUUID()}`);
+    const { id: _a, operation_id: _o, ...linha } = modelo;
+    const { id: _f, ...trilha } = fato;
+    const limpo = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null));
+    try {
+      await prisma().abastecimentoBem.createMany({ data: ids.map((id, i) => ({ ...limpo(linha), id, numero: `MIL-${i}`, operation_id: recibo(), origem: 'EXTERNO', local_estoque_id: null, movimentacao_estoque_id: null })) });
+      await prisma().auditLog.createMany({ data: ids.map((id) => ({ ...limpo(trilha), entidade_id: id })) });
+      const pessoa = await portaMaike.pessoaComModulos({ requestId: recibo(), aparelhoId: null, auth: { clienteId: s.c, usuarioId: s.usuario.id, login: s.usuario.login } }, s.e1.id);
+      const ler = (extra) => portaMaike.emLeitura(pessoa, s.e1.id, (f) => lerSituacoes({ doc: grandes(), existe: portaMaike.existePara(pessoa), porta: portaMaike, pessoa, f, fatos: ids.map((entidade_id) => ({ entidade_id })), ...extra }));
+      await assert.rejects(ler({}), (e) => e.codigo === 'CONDICAO_LARGA');
+      assert.equal((await ler({ sem_limite: true })).situacoes.length, ids.length);
+      await envelhecer(r.linha.id);
+      let erros = 0;
+      for (let i = 0; i < 3; i += 1) { await r.devida(); erros += (await rodar()).erros; }
+      assert.equal(erros, 0, (await r.ver()).ultimo_erro);
+      assert.ok((await avisosDe(r.linha.id)).length > 0);
+    } finally { await prisma().abastecimentoBem.deleteMany({ where: { id: { in: ids } } }); }
+  });
+
+  test('D-PROD-846: a revisão confirmada reprograma o plano, e quem confere não lê código', async () => {
+    const plano = await prisma().planoManutencaoBem.create({ data: { cliente_id: s.c, empresa_id: s.e1.id, bem_id: s.trator.id, nome: 'Lubrificar', intervalo_dias: 30, ultima_data: new Date('2026-01-01T00:00:00Z'), usuario_id: s.usuario.id, usuario_nome: 'x' } });
+    try {
+      const r = await publicar(montar(
+        { op: 'no_horario', hora: 7 }, { op: 'olhar_dados', fonte: 'patrimonio.preventivas' }, { op: 'definir_condicao', condicao: { e: [{ campo: 'situacao', op: 'igual', valor: 'VENCIDO' }, { campo: 'plano', op: 'igual', valor: 'Lubrificar' }] } },
+        { op: 'propor', proposta: { titulo: 'Fazer {plano}', operacao: 'manutencao.confirmar', corpo: { bem_id: { campo: 'bem_id' }, plano_id: { campo: 'plano_id' }, leitura: { campo: 'leitura' }, tipo: 'PREVENTIVA', descricao: { texto: 'Preventiva: {plano}' }, data: { hoje: true } } } },
+      ));
+      assert.equal((await rodar()).propostas, 1, (await r.ver()).ultimo_erro);
+      const [p] = (await chamar('GET', `/plataforma/propostas?empresa_id=${s.e1.id}`, s.token)).corpo.propostas;
+      assert.ok(!JSON.stringify(p.linhas).includes(plano.id), JSON.stringify(p.linhas));
+      const c = await chamar('POST', `/plataforma/propostas/${p.id}/confirmar`, s.token, { empresa_id: s.e1.id });
+      assert.equal(c.corpo.confirmada, true, JSON.stringify(c.corpo));
+      const feita = await prisma().manutencaoBem.findFirst({ where: { plano_id: plano.id } });
+      const depois = await prisma().planoManutencaoBem.findUnique({ where: { id: plano.id } });
+      assert.equal(depois.ultima_data.toISOString(), feita.data.toISOString());
+      await r.devida();
+      assert.equal((await rodar()).propostas, 0, 'o plano andou: não propõe de novo');
+    } finally {
+      await prisma().manutencaoBem.updateMany({ where: { plano_id: plano.id }, data: { plano_id: null } });
+      await prisma().planoManutencaoBem.delete({ where: { id: plano.id } });
+    }
+  });
+
+  test('D-PROD-846: a mesma condição num mês novo é notícia nova; em "últimos dias", não', async () => {
+    const doc = (periodo) => montar(
+      { op: 'no_horario', hora: 7 }, { op: 'olhar_dados', fonte: 'patrimonio.abastecimentos', periodo }, { op: 'agrupar', campos: [], contas: [{ id: 'n', nome: 'Quantos', conta: 'contagem', campo: 'data' }] },
+      { op: 'definir_condicao', condicao: { campo: 'n', op: 'menor', valor: '99999' } }, { op: 'avisar', aviso: { ...AVISO, titulo: 'Mês', texto: '{n}' } },
+    );
+    const pessoa = await portaMaike.pessoaComModulos({ requestId: recibo(), aparelhoId: null, auth: { clienteId: s.c, usuarioId: s.usuario.id, login: s.usuario.login } }, s.e1.id);
+    const existe = portaMaike.existePara(pessoa);
+    const chaves = (periodo, dias) => portaMaike.emLeitura(pessoa, s.e1.id, async (f) => {
+      const r = [];
+      for (const hoje of dias) r.push((await lerSituacoes({ doc: doc(periodo), existe, porta: portaMaike, pessoa, f, hoje })).situacoes[0].chave);
+      return r;
+    });
+    const [a, b, c] = await chaves({ tipo: 'mes_anterior' }, ['2027-06-10', '2027-06-20', '2027-07-01']);
+    assert.equal(a, b, 'dentro do mês, avisa uma vez');
+    assert.notEqual(b, c);
+    const [d, e] = await chaves({ tipo: 'ultimos_dias', dias: 7 }, ['2027-06-10', '2027-06-11']);
+    assert.equal(d, e);
+  });
+
+  test('D-PROD-846: a rodada que falhou sai na hora depois de corrigida, e desligar apaga o erro antigo', async () => {
+    const boa = saldoAbaixo(10_000_000);
+    const r = await publicar({ ...boa, se: { campo: 'nao_ha', op: 'igual', valor: '1' } });
+    assert.equal((await rodar()).erros, 1);
+    publicadas.set(r.id, { ...publicadas.get(r.id), versao: 2, doc: boa });
+    await portaMaike.agendador.sincronizar();
+    assert.equal((await rodar()).avisos, 1, 'sem esperar amanhã');
+    // A que já rodou hoje espera a hora dela, também quando muda de versão.
+    publicadas.set(r.id, { ...publicadas.get(r.id), versao: 3 });
+    await portaMaike.agendador.sincronizar();
+    assert.ok((await r.ver()).proxima_em > new Date());
+    await prisma().automacao.update({ where: { id: r.linha.id }, data: { falhas: 3, ultimo_erro: 'x' } });
+    const desligada = await chamar('PATCH', `/plataforma/automacoes/${r.linha.id}`, s.token, { empresa_id: s.e1.id, operation_id: recibo(), ativo: false });
+    assert.equal(desligada.status, 200);
+    const l = await r.ver();
+    assert.deepEqual([l.ativo, l.falhas, l.ultimo_erro], [false, 0, null]);
+  });
+
+  test('D-PROD-846: aviso para quem saiu da conta vai para quem publicou e os administradores', async () => {
+    const { u: saiu } = await pessoaCom([linhaDe(TELAS.ESTOQUE)]);
+    const { u: fica } = await pessoaCom([linhaDe(TELAS.ESTOQUE)]);
+    const para = (pessoas) => saldoAbaixo(10_000_000, [{ op: 'avisar', aviso: { id: 'avisar_1', para: { quem: 'pessoas', pessoas } } }]);
+    const [um, dois] = [await publicar(para([saiu.id])), await publicar(para([saiu.id, fica.id]))];
+    await prisma().usuario.update({ where: { id: saiu.id }, data: { ativo: false } });
+    assert.equal((await rodar()).avisos, 2, (await um.ver()).ultimo_erro);
+    const [so] = await avisosDe(um.linha.id);
+    assert.ok(so.destinatarios.includes(s.usuario.id) && !so.destinatarios.includes(saiu.id), JSON.stringify(so.destinatarios));
+    assert.deepEqual((await avisosDe(dois.linha.id))[0].destinatarios, [fica.id]);
   });
 });

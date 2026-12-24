@@ -178,6 +178,9 @@ const montarPlano = (doc, { linhas, anteriores = null }, { existe, hoje }) => {
         const r = calcular({ ...l.valores, ...Object.fromEntries(usa.filter((id) => dinheiro.has(id)).map((id) => [comMoeda(id), l.unidades[id] ?? null])) });
         // "Falta um valor" não explica nada quando o que falta é uma coluna que já tem o seu motivo.
         const outro = r.motivo === 'VALOR_AUSENTE' ? usa.map((id) => l.motivos[id]).find((m) => m && m !== 'VALOR_AUSENTE') : null;
+        // Nem "se estiver vazio, use zero" vale aqui: a coluna não está vazia, ela junta real com dólar, ou litro com quilo.
+        const mistura = usa.map((id) => l.motivos[id]).find((m) => m === 'MOEDAS_MISTURADAS' || m === 'UNIDADES_MISTURADAS');
+        if (mistura) { guardar(l, c.id, { valor: null, motivo: mistura }); return; }
         const daLinha = pronta.unidade_de ? usa.filter((id) => daColuna.get(id)?.unidade_de === pronta.unidade_de).map((id) => l.unidades[id]).find(Boolean) : null;
         guardar(l, c.id, { ...r, ...(outro ? { motivo: outro } : {}), moeda: r.moeda ?? daLinha });
       }));

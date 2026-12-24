@@ -339,12 +339,17 @@ export const propostaNova = (doc, existe, qual = lancamentosPossiveis(doc, exist
   if (moduloDaOperacao(qual)) return registroNovo(existe, qual, campos, doc.olhar?.fonte ?? null);
   const [maquina, nome] = [campoDaMaquina(doc, existe), campos.find((c) => c.id === 'bem') ?? campos.find((c) => c.id === 'nome')];
   const texto = nome ? t('automation.manutencaoDe', 'Manutenção de {{maquina}}', { maquina: `{${nome.id}}` }) : t('automation.manutencao', 'Manutenção');
-  return { titulo: texto, operacao: OPERACAO_DA_TELA, corpo: { bem_id: { campo: maquina?.id }, tipo: 'PREVENTIVA', descricao: { texto }, data: { hoje: true } } };
+  return { titulo: texto, operacao: OPERACAO_DA_TELA, corpo: { bem_id: { campo: maquina?.id }, tipo: 'PREVENTIVA', ...doPlano(campos), descricao: { texto }, data: { hoje: true } } };
 };
+/** O que faz a manutenção cumprir o plano: sem ele, a preventiva feita continuaria vencida. @param {readonly CampoVisto[]} campos @returns {Record<string, any>} */
+export const doPlano = (campos) => (campos.some((c) => c.id === 'plano_id') ? { plano_id: { campo: 'plano_id' }, ...(campos.some((c) => c.id === 'leitura') ? { leitura: { campo: 'leitura' } } : {}) } : {});
+const DO_PLANO = Object.freeze(['plano_id', 'leitura']);
+/** Só a preventiva cumpre um plano: trocar o tipo leva o plano junto, e voltar o traz. @param {any} corpo @param {string} tipo @param {readonly CampoVisto[]} campos */
+export const comTipo = ({ plano_id: _plano, ...corpo }, tipo, campos) => ({ ...corpo, tipo, ...(tipo === 'PREVENTIVA' ? doPlano(campos) : {}) });
 /** A tela sabe editar este lançamento? @param {any} a */
 export const propostaDesenhavel = (a) => {
   const c = a?.corpo ?? {};
-  return a?.operacao === OPERACAO_DA_TELA && Object.keys(c).every((k) => ['bem_id', 'tipo', 'descricao', 'data'].includes(k)) && typeof c.bem_id?.campo === 'string' && typeof c.descricao?.texto === 'string' && c.data?.hoje === true;
+  return a?.operacao === OPERACAO_DA_TELA && Object.keys(c).every((k) => ['bem_id', 'tipo', 'descricao', 'data', ...DO_PLANO].includes(k)) && DO_PLANO.every((k) => c[k] === undefined || c[k]?.campo === k) && typeof c.bem_id?.campo === 'string' && typeof c.descricao?.texto === 'string' && c.data?.hoje === true;
 };
 
 // ── O texto com os nomes dos campos: a pessoa lê e escreve {Parceiro}; guarda-se {parceiro}. ──
