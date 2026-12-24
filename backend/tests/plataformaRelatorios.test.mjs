@@ -172,6 +172,16 @@ describe('a permissão de quem abre', () => {
     for (const dentro of [{ outro: 'x' }, { parceiro: { a: 1 } }]) assert.equal((await gerar(documento, { dentro })).status, 400);
     assert.equal((await gerar(LISTA, { dentro: {} })).status, 400, 'lista já é o registro');
   });
+  test('na lista, cada linha diz qual registro é, para a tela o abrir; no arquivo, não (D-PROD-853)', async () => {
+    const r = await ok(gerar(LISTA));
+    assert.equal(r.registro_tipo, 'TituloFinanceiro');
+    const banco = await prisma().tituloFinanceiro.findMany({ where: { empresa_id: s.e1.id }, select: { id: true } });
+    assert.ok(r.linhas.length && r.linhas.every((l) => banco.some((b) => b.id === l.registro)));
+    assert.equal(new Set(r.linhas.map((l) => l.registro)).size, r.linhas.length);
+    assert.equal('registro_tipo' in (await ok(gerar(TITULOS))), false, 'agrupado não é de um registro só');
+    const csv = await exportar({ documento: LISTA, formato: 'csv' });
+    assert.ok(!csv.body.includes(r.linhas[0].registro));
+  });
   test('sem ver a tela de origem, nada; ver não basta para exportar', async () => {
     const soEstoque = await pessoaCom({ 'sup-estoque': ['visualizar'] });
     await recusa(gerar(TITULOS, {}, soEstoque.token), 403, 'relatorio_nao_abre');

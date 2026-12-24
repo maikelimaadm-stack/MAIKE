@@ -18140,3 +18140,16 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 - **Atualizar que falha** diz que os números são os de antes; se entram lançamentos sem parar, a tela diz que podem repetir ou faltar.
 - **Sem migração**, e nada novo guardado. No servidor, `gerar` e `exportar` aceitam `dentro`, com o valor de cada grupo da linha.
 - **Reversão:** reverter o commit.
+
+## D-PROD-853 — Do número ao registro
+
+**Contexto:** a janela dos registros dizia quais eram, mas para corrigir um deles era preciso sair, abrir a tela dele e procurar.
+
+**Decisão:**
+
+- **O registro se abre pela linha,** na janela e em todo relatório em lista, na tela dele: a do módulo criado ou a do sistema. É o mesmo caminho do Abrir dos avisos.
+- **O que não tem tela própria** (título financeiro, lote de estoque, posição do rebanho) só mostra, sem botão.
+- **O gráfico também leva aos registros:** pelo nome, nas barras e na pizza; pela coluna ou pelo ponto, nos outros. No toque, o primeiro mostra o valor e o segundo abre. "Outros" não abre, porque junta vários. Vale no relatório e no painel do módulo.
+- **Com mudança por guardar,** sair do relatório pergunta antes.
+- **O servidor** manda, só nas listas e só para a tela, o código do registro de cada linha (`registro`) e o que ele é (`registro_tipo`). No arquivo baixado, não.
+- **Reversão:** reverter o commit; nada muda no banco.

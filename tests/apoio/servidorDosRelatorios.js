@@ -7,7 +7,7 @@ import { CATALOGO_DO_MAIKE } from '../../compartilhado/makStudio/hospedeiro/maik
 import { TIPOS_DO_STUDIO, criarCicloDeDefinicoes } from '../../compartilhado/makStudio/definicoes.js';
 import { RecusaDoStudio, criarArmazemEmMemoria, criarServicoDeDefinicoes } from '../../compartilhado/makStudio/servico/index.js';
 import { ErroPlataforma } from '../../compartilhado/plataforma/index.js';
-import { TIPO_DE_DEFINICAO_RELATORIO, conferirRelatorio, documentoDoDetalhe, linhasDaLinha, montarGrafico, montarRelatorio, planoDoGrafico, paraQuemAbre, semColunasVazias } from '../../compartilhado/plataforma/relatorios/index.js';
+import { TIPO_DE_DEFINICAO_RELATORIO, agrupado, conferirRelatorio, documentoDoDetalhe, linhasDaLinha, montarGrafico, montarRelatorio, planoDoGrafico, paraQuemAbre, semColunasVazias } from '../../compartilhado/plataforma/relatorios/index.js';
 import { FONTE_DO_MODULO, ID_DO_MODULO, linhasDoModulo } from './moduloComoFonte.js';
 import EXISTE from './montadorDasAutomacoes.js';
 
@@ -76,7 +76,7 @@ export const criarServidorDosRelatorios = ({ agora = '2026-11-16T13:00:00.000Z',
     const desenho = doc.grafico ? { grafico: montarGrafico(doc, plano) } : {};
     return {
       ...desenho, ...(doc.destaques?.length ? { destaques: doc.destaques } : {}),
-      id: null, versao: null, nome: doc.nome, descricao: doc.descricao, dados: existe.fontes[doc.fonte].nome, registros: linhas.length, escondidas, hoje: agora.slice(0, 10), moeda: 'BRL', periodo: doc.periodo ? (noAno ? O_ANO : PERIODO) : null, comparacao: doc.comparar ? ANTERIOR : null,
+      ...(agrupado(doc) ? {} : { registro_tipo: existe.fontes[doc.fonte].registro ?? null }), id: null, versao: null, nome: doc.nome, descricao: doc.descricao, dados: existe.fontes[doc.fonte].nome, registros: linhas.length, escondidas, hoje: agora.slice(0, 10), moeda: 'BRL', periodo: doc.periodo ? (noAno ? O_ANO : PERIODO) : null, comparacao: doc.comparar ? ANTERIOR : null,
       indicadores: doc.indicadores.map((/** @type {string} */ id) => indicador(id, doc.comparar)), ...pronto, linhas: pronto.linhas.slice((pagina - 1) * por_pagina, pagina * por_pagina), pagina, por_pagina, linhas_no_total: pronto.linhas.length, paginas: Math.max(1, Math.ceil(pronto.linhas.length / por_pagina)),
     };
   };

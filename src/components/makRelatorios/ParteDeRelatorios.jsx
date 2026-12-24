@@ -12,15 +12,14 @@ import ListaDeIndicadores from "./ListaDeIndicadores";
 import ListaDeRelatorios from "./ListaDeRelatorios";
 import ParteDosPaineis from "./ParteDosPaineis";
 import { useMesaDoRelatorio } from "./useMesaDoRelatorio";
+import { querSair } from "./useAbrirRegistro";
 import useChatDaTela from "@/hooks/useChatDaTela";
-import { confirmar } from "@/lib/maikeConfirmar";
 import { copiaDoDocumento } from "@/domain/makStudio/documento";
 import { notifyWarning } from "@/lib/maikeNotify";
 import { abrirRelatorio, fraseDaRecusa } from "@/services/makRelatoriosService";
 import { t } from "@/lib/i18n";
 import { relatorioVazio } from "../../../compartilhado/plataforma/relatorios/index.js";
 
-const querSair = () => confirmar({ titulo: t("reports.sairSemGuardar", "Sair sem guardar?"), descricao: t("reports.sairSemGuardarNota", "As mudanças que ainda não foram guardadas se perdem."), textoConfirmar: t("common.sair", "Sair"), perigo: true });
 
 /** O relatório do endereço, com a mesa dele. @param {{ chave: string|null, novo: any, empresaId: string, aoGuardar: (chave: string) => void, aoVoltar: (o?: { descartar?: boolean }) => void, aoSair: () => void, pendente: React.MutableRefObject<boolean> }} props */
 function Aberto({ chave, novo, empresaId, aoGuardar, aoVoltar, aoSair, pendente }) {

@@ -4,7 +4,7 @@
  */
 import { periodoDeComparacao, periodoDeComparacaoAteHoje } from '../../../../compartilhado/plataforma/index.js';
 import { dataDoPeriodo } from '../../../../compartilhado/plataforma/leitura.js';
-import { camposUsados, conferirRelatorio, documentoDoDetalhe, linhasDaLinha, montarGrafico, montarRelatorio, paraQuemAbre, planoDoGrafico, semColunasVazias, soAsQueSaem } from '../../../../compartilhado/plataforma/relatorios/index.js';
+import { agrupado, camposUsados, conferirRelatorio, documentoDoDetalhe, linhasDaLinha, montarGrafico, montarRelatorio, paraQuemAbre, planoDoGrafico, semColunasVazias, soAsQueSaem } from '../../../../compartilhado/plataforma/relatorios/index.js';
 import { podeExportar } from '../catalogoDados/catalogoDados.js';
 import { lerFonte } from '../catalogoDados/leitorFonte.js';
 import { calcularIndicadores, indicadorExportavel } from '../indicadores/calcularIndicadores.js';
@@ -58,6 +58,8 @@ export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajus
   const doOriginal = usados(deOnde);
   if (dentro && para_exportar) doc = soAsQueSaem(doc, (c) => doOriginal.includes(c) || podeExportar(fonte, [c], pessoa.permite));
   const campos = dentro ? [...new Set([...doOriginal, ...usados(doc)])].sort() : doOriginal;
+  /** Uma linha por registro: ela diz qual é, para a tela o abrir. */
+  const emLista = !para_exportar && !agrupado(doc);
   let indicadoresFora = 0;
   if (para_exportar) {
     if (!podeExportar(fonte, campos, pessoa.permite)) throw porta.recusa('SEM_PERMISSAO', `você pode ver, mas não exportar, "${fonte.nome}"`, null, { especie: 'proibido' });
@@ -68,7 +70,7 @@ export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajus
 
   const lido = await porta.emLeitura(pessoa, empresaId, async (/** @type {any} */ f) => {
     const periodo = doc.periodo ? porta.periodo(doc.periodo, f.hoje) : null;
-    const ler = (/** @type {any} */ per) => lerFonte(fonte, { tx: f.tx, clienteId: pessoa.clienteId, empresaId: f.empresaId, hoje: f.hoje, campos, periodo: per && { ...per, ...(doc.periodo.campo ? { campo: doc.periodo.campo } : {}) }, recorte: doc.recorte ?? {}, condicao: doc.se ?? null });
+    const ler = (/** @type {any} */ per) => lerFonte(fonte, { com_id: emLista, tx: f.tx, clienteId: pessoa.clienteId, empresaId: f.empresaId, hoje: f.hoje, campos, periodo: per && { ...per, ...(doc.periodo.campo ? { campo: doc.periodo.campo } : {}) }, recorte: doc.recorte ?? {}, condicao: doc.se ?? null });
     const linhas = await ler(periodo);
     // Período que ainda corre compara com o mesmo trecho de antes, como os indicadores. O que já traz registro para a frente
     // (vencimento, prazo) compara inteiro: o resto do período também já está escrito.
@@ -89,6 +91,7 @@ export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajus
   const montado = montarRelatorio(doc, { linhas, anteriores }, { existe, hoje: lido.hoje });
   const pronto = dentro ? semColunasVazias(montado) : montado;
   return {
+    ...(emLista ? { registro_tipo: existe.fontes[doc.fonte].registro ?? null } : {}),
     nome: doc.nome, descricao: doc.descricao ?? '', dados: fonte.nome, registros: linhas.length, escondidas, ...resto, ...pronto,
     ...(doc.destaques?.length ? { destaques: doc.destaques } : {}),
     ...(doc.grafico ? { grafico: montarGrafico(doc, planoDoGrafico(doc, { linhas, anteriores }, { existe, hoje: lido.hoje }, pronto)) } : {}),

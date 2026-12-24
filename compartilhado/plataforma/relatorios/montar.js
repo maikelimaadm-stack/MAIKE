@@ -15,8 +15,8 @@ import { CASAS_DA_MEDIA, agrupado, camposDasColunas, citados, colunasDoRelatorio
 /** @typedef {import('./definicao.js').ColunaPronta} ColunaPronta @typedef {import('./definicao.js').OQueExiste} OQueExiste */
 /**
  * `unidades`: a unidade ou a moeda do valor, quando ela muda de linha para linha. `motivos`: por que está vazio. `vazios`: quantos
- * registros ficaram fora da conta por não terem valor.
- * @typedef {{ tipo: 'linha'|'subtotal'|'total', valores: Record<string, any>, motivos: Record<string, string>, unidades: Record<string, string>, vazios: Record<string, number> }} LinhaPronta
+ * registros ficaram fora da conta por não terem valor. `registro`: na lista, o id do registro da linha, quando quem leu o trouxe.
+ * @typedef {{ tipo: 'linha'|'subtotal'|'total', valores: Record<string, any>, motivos: Record<string, string>, unidades: Record<string, string>, vazios: Record<string, number>, registro?: string }} LinhaPronta
  */
 /** `cortadas`: as que ficaram fora do limite (o total é de todas). @typedef {{ colunas: ColunaPronta[], linhas: LinhaPronta[], total: LinhaPronta|null, cortadas: number }} RelatorioPronto */
 /** @typedef {Array<Record<string, any>>} Linhas */
@@ -114,7 +114,7 @@ const montarPlano = (doc, { linhas, anteriores = null }, { existe, hoje }) => {
   if (!agrupado(doc)) {
     const contas = doc.colunas.map((/** @type {any} */ c) => ({ id: c.id, campo: c.campo, unidade_de: daColuna.get(c.id)?.unidade_de, calcular: c.formula ? compilarFormula(c.formula, { campos: daFonte }, { hoje, casas: null }) : null }));
     const prontas = linhas.map((l) => {
-      const p = nova('linha');
+      const p = /** @type {LinhaPronta} */ ({ ...nova('linha'), ...((l._registro ?? l._id ?? null) === null ? {} : { registro: String(l._registro ?? l._id) }) });
       for (const c of contas) {
         const r = c.calcular ? c.calcular(l) : { valor: l[c.campo] ?? null };
         guardar(p, c.id, { ...r, moeda: /** @type {any} */ (r).moeda ?? (c.unidade_de ? l[c.unidade_de] : null) });

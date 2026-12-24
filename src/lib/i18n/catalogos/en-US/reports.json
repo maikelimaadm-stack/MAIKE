@@ -2,6 +2,7 @@
   "aColunaFica": "The column will be: {{titulo}}",
   "aPartirDe": "From",
   "abaixoDe": "Below",
+  "abrirNome": "Open {{nome}}",
   "abrirRelatorio": "Open the report",
   "ajustar": "Adjust",
   "ajustarNome": "Adjust {{nome}}",
@@ -259,7 +260,7 @@
   "quemAbre": "Who can open",
   "quemAbreValor": "Who can open: {{quem}}",
   "rascunho": "Draft",
-  "registro": "Entry",
+  "registro": "Record",
   "registroMinusculo": "record",
   "registrosDaLinha_one": "{{dados}}: {{registros}} record makes up this row.",
   "registrosDaLinha_other": "{{dados}}: {{registros}} records make up this row.",
@@ -326,5 +327,7 @@
   "verde": "Green",
   "vermelho": "Red",
   "vezes": "× times",
-  "voltarNota": "The draft becomes the one from version {{numero}}. What everyone opens doesn't change until you publish."
+  "voltarNota": "The draft becomes the one from version {{numero}}. What everyone opens doesn't change until you publish.",
+  "toqueDeNovo": "Tap again to see the records",
+  "cliqueParaVer": "Click to see the records"
 }

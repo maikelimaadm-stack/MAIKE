@@ -1,5 +1,5 @@
 /** Relatórios: a definição, as alterações aceitas, a conta, a exportação e o construtor. Código puro. */
-export { FORMATO_RELATORIO, LIMITES_DO_CRUZAMENTO, LIMITES_RELATORIO, TIPO_RELATORIO, camposUsados, colunasDoRelatorio, conferirRelatorio, paraQuemAbre, relatorioVazio, seSoma } from './definicao.js';
+export { FORMATO_RELATORIO, LIMITES_DO_CRUZAMENTO, LIMITES_RELATORIO, TIPO_RELATORIO, agrupado, camposUsados, colunasDoRelatorio, conferirRelatorio, paraQuemAbre, relatorioVazio, seSoma } from './definicao.js';
 export { ALTERACOES_DO_RELATORIO, OPERACOES_DO_RELATORIO, aplicarNoRelatorio } from './alteracoes.js';
 export { montarRelatorio, planoDoGrafico } from './montar.js';
 export { documentoDoDetalhe, linhasDaLinha, semColunasVazias, soAsQueSaem } from './detalhe.js';
