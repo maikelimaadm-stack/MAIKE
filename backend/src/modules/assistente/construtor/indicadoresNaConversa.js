@@ -12,6 +12,8 @@ import { listar, porNome } from './valorDito.js';
 
 const erro = (/** @type {string} */ mensagem) => new AppError('REQUEST_VALIDATION_FAILED', mensagem);
 const POR_VEZ = 10;
+/** O formatador da fazenda arredonda acima disto. */
+const CASAS_NO_TEXTO = 2;
 const PORQUE = Object.freeze(/** @type {Record<string, string>} */ ({
   UNIDADES_MISTURADAS: 'junta unidades diferentes, que não se somam', MOEDAS_MISTURADAS: 'junta moedas diferentes, que não se somam', CONSULTA_GRANDE_DEMAIS: 'são dados demais: use um período menor',
   PERIODO_FUTURO: 'este período ainda não começou', SEM_DADOS: 'ainda não há dados', VALOR_AUSENTE: 'falta um dado da conta', DIVISAO_POR_ZERO: 'falta um dado da conta',
@@ -22,13 +24,16 @@ const porcento = (/** @type {any} */ v) => `${String(v).replace('.', ',')}%`;
 
 /** @param {any} i o resultado da rota @param {any} visto o que ele mede @param {(campo: any, valor: any, linha: any) => string} formatar */
 const emPalavras = (i, visto, formatar) => {
-  const escrever = (/** @type {any} */ v) => (v === null || v === undefined ? null : formatar({ tipo: 'decimal', casas: i.casas ?? visto.casas ?? 2, grandeza: visto.grandeza, unidade_de: 'u' }, v, { u: i.moeda ?? i.unidade }));
+  const escrever = (/** @type {any} */ v, casas = i.casas ?? visto.casas ?? 2) => (v === null || v === undefined ? null : formatar({ tipo: 'decimal', casas, grandeza: visto.grandeza, unidade_de: 'u' }, v, { u: i.moeda ?? i.unidade }));
   const meta = /** @type {any} */ (metaEscrita(i));
+  // De quantos se conta inteiro, mas a meta pode ser 1,5: vale com as casas que a pessoa escreveu, sem arredondar.
+  const casasDaMeta = meta?.valor.split('.')[1]?.length ?? 0;
+  const alvo = () => (casasDaMeta > CASAS_NO_TEXTO ? meta.valor.replace('.', ',') : escrever(meta.valor, Math.max(i.casas ?? 0, casasDaMeta)));
   return {
     nome: i.nome, valor: escrever(i.valor), ...(i.valor === null ? { sem_valor_porque: PORQUE[i.motivo] ?? 'a conta não tem resposta' } : {}),
     periodo: i.periodo ? intervalo(i.periodo) : 'situação de agora',
     ...(i.comparacao ? { antes: { periodo: intervalo(i.comparacao.periodo), valor: escrever(i.comparacao.valor), ...(i.comparacao.variacao_percentual === null ? {} : { variacao: porcento(i.comparacao.variacao_percentual) }) } } : {}),
-    ...(meta ? { meta: { alvo: `${meta.quando === 'ate' ? 'até' : 'a partir de'} ${escrever(meta.valor)}`, ...((meta.percentual ?? null) === null ? {} : { ja_foi: porcento(meta.percentual) }), ...((meta.bateu ?? null) === null ? {} : { situacao: meta.bateu ? (meta.quando === 'ate' ? 'dentro da meta' : 'chegou na meta') : meta.quando === 'ate' ? 'passou da meta' : 'ainda não chegou na meta' }) } }
+    ...(meta ? { meta: { alvo: `${meta.quando === 'ate' ? 'até' : 'a partir de'} ${alvo()}`, ...((meta.percentual ?? null) === null ? {} : { ja_foi: porcento(meta.percentual) }), ...((meta.bateu ?? null) === null ? {} : { situacao: meta.bateu ? (meta.quando === 'ate' ? 'dentro da meta' : 'chegou na meta') : meta.quando === 'ate' ? 'passou da meta' : 'ainda não chegou na meta' }) } }
       : metaEscrita(visto) ? { observacao: 'a meta dele vale no período do próprio indicador; neste período não se compara' } : {}),
     ...(i.avisos?.some((/** @type {any} */ a) => a.codigo === 'ESTIMADO') ? { estimado: true } : {}),
   };

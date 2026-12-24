@@ -3,6 +3,7 @@
  * que não se acerta fica como veio, e volta para ela com o motivo (`oQueCadaUmaLeva.js`).
  */
 import { ehObjeto, novoIdDe, semAcento } from '../../../../../compartilhado/makStudio/index.js';
+import { metaEscrita } from '../../../../../compartilhado/plataforma/relatorios/index.js';
 import { acertarCondicao, numerosComoTexto, peloMapa } from './escritaDoStudio.js';
 import { numeroDito } from './valorDito.js';
 
@@ -57,10 +58,11 @@ const META = Object.freeze({
 /** O indicador dito só pela coluna, e a meta como se fala: "R$ 5.000,00", "no máximo". Sem dizer se é teto ou alvo, volta. @param {any} v */
 const acertarIndicador = (v) => {
   const o = typeof v === 'string' ? { coluna: v } : v;
-  if (!ehObjeto(o) || o.meta === undefined) return o;
-  const { meta, ...resto } = o;
-  if (meta === null) return resto;
-  const m = ehObjeto(meta) ? meta : { valor: meta };
+  if (!ehObjeto(o)) return o;
+  const dita = /** @type {any} */ (metaEscrita(o));
+  const resto = Object.fromEntries(Object.entries(o).filter(([k]) => k !== 'meta'));
+  if (dita === null) return resto;
+  const m = ehObjeto(dita) ? dita : { valor: dita };
   return { ...resto, meta: { ...m, ...(m.valor === undefined ? {} : { valor: numeroDito(m.valor) }), ...(typeof m.quando === 'string' ? { quando: peloMapa(META, semAcento(m.quando)) } : {}) } };
 };
 /** @param {any[]} alteracoes */

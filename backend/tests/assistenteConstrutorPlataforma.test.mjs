@@ -498,6 +498,15 @@ describe('o indicador que a pessoa cria, com meta (D-PROD-834)', () => {
     assert.match(ia.voltou(3).erro, /não achei o indicador.*Quantos produtos/);
     assert.equal(ia.voltou(4).indicadores[0].meta, 'até 2');
 
+    for (const [n, valor] of [['1.5', 'até 1,5'], ['1.125', 'até 1,125']]) {
+      const { acao: outra } = await cartao('relatorio', [{ op: 'definir_nome', nome: `Quebrada ${n}` }, { op: 'escolher_dados', fonte: 'Produtos' }, { op: 'agrupar', grupos: ['Ativo'] }, { op: 'definir_colunas', colunas: [{ nome: 'Quantos', conta: 'contagem' }] }, { op: 'definir_indicador', indicador: { coluna: 'Quantos', meta: { valor: n, quando: 'ate' } } }]);
+      await confirmar(outra.vale);
+      await publicar((await definicoes()).at(-1));
+      const lida = antiga([usar('calcular_dados', { indicadores: [`Quebrada ${n}`] }), final()]);
+      await perguntar('e esta?');
+      assert.equal(lida.voltou(0).indicadores[0].meta.alvo, valor, 'a meta quebrada não se arredonda');
+    }
+
     for (const se of [{ campo: 'valor', op: 'maior', valor: { campo: 'meta' } }, { campo: 'Valor', op: '>', valor: 'Meta' }, { campo: 'Quantos produtos', op: 'maior', valor: { campo: 'Meta' } }]) {
       const { volta, acao: a } = await passouDaMeta(se);
       assert.equal(volta.proposto, true, JSON.stringify(volta));
