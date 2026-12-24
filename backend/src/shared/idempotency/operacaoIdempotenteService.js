@@ -1,6 +1,7 @@
 /**
  * Idempotência persistida por tenant + operation_key (ESTAB-P0-01).
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 
 import { AppError } from '../errors/AppError.js';
@@ -35,6 +36,15 @@ const recusarSeDesfeito = (registro, operationKey) => {
 
 export const fingerprintDePayload = (payload) =>
   createHash('sha256').update(JSON.stringify(payload ?? {})).digest('hex');
+
+/** @type {AsyncLocalStorage<{ operationKey: string, gravar: (tx: any, corpo: any) => Promise<void> }>} */
+const junto = new AsyncLocalStorage();
+/**
+ * D-PROD-869: grava mais uma coisa na MESMA transação em que o comando desta chave grava o efeito: ou ficam os dois, ou nenhum.
+ * Vale só dentro de `fn`, para a rota real chamada por dentro; repetição (replay) não grava de novo.
+ * @template T @param {string} operationKey @param {(tx: any, corpo: any) => Promise<void>} gravar @param {() => PromiseLike<T>} fn @returns {Promise<T>}
+ */
+export const gravandoJunto = (operationKey, gravar, fn) => junto.run({ operationKey, gravar }, async () => await fn());
 
 /**
  * @param {import('@prisma/client').Prisma.TransactionClient} tx
@@ -126,6 +136,8 @@ export const executarComIdempotencia = async (tx, opcoes) => {
       response_json: /** @type {import('@prisma/client').Prisma.InputJsonValue} */ (puro),
     },
   });
+  const mais = junto.getStore();
+  if (mais?.operationKey === operationKey) await mais.gravar(tx, puro);
   return { replay: false, httpStatus, body: puro };
 };
 

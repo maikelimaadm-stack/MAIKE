@@ -18443,3 +18443,17 @@ O indicador que não segue o período do painel passa a dizer de quando é ("Sit
 **Decisão.** A lista em linhas e a em cartões abrem com 60 e crescem antes de a pessoa chegar ao fim. Contagem, busca, filtro e "marcar todos" são sobre a lista inteira, e o registro de onde se voltou está sempre desenhado. Vale para todas as telas do Base1. No quadro, o celular começa com 20 por coluna; o computador, com 50.
 
 **Consequência.** Aparelho sem o recurso desenha tudo, como antes.
+
+## D-PROD-869 — MAK Studio: o registro guarda o que entrou em outro módulo
+
+**Data:** 2026-12-24 · **Tipo:** funcionalidade (servidor, web, Android e iPhone), com migração que só acrescenta · **Base:** D-PROD-741, 775, 813 e 818
+
+- **Contexto:** o que um registro do Studio lança em outro módulo (saída no Estoque, manutenção) só era sabido pela proposta que alguém confirmou. Sem ela, o registro perdia o rastro do lançamento.
+- **A marca:** ao confirmar, o registro guarda o código e o número do lançamento, na MESMA transação em que a rota do destino grava. Ou ficam os dois, ou nenhum; repetir não marca duas vezes.
+- **Quem diz se ainda vale é o destino:** excluir, retificar ou restaurar lá aparece no registro, e a marca acompanha. Com o lançamento valendo, cancelar o registro é recusado, mesmo sem a proposta.
+- **A tela:** mostra o número: "Saída no Estoque nº 57: lançada".
+- **O que entrou antes** continua achado pela proposta, como hoje. A confirmação que ficou pela metade ganha a marca quando for refeita.
+- **Banco:** `20270204130000_studio_efeito_real` (sha256 `f481e64b…`), em `RegistroStudioEfeito`: duas colunas que podem ficar vazias, e o CHECK do modo volta aceitando também o de verdade, que exige o código do lançamento. É CONTRACT só porque a regra do repositório não deixa trocar CHECK de tabela antiga sem decisão própria; nenhuma linha muda. Ensaio e volta em `maike/modulo-unico/banco-studio-3/`.
+- **Nenhum destino é ligado aqui.** O Financeiro continua desligado.
+- **Alternativa recusada:** gravar a marca depois do lançamento, em outra transação. Uma queda no meio deixaria o lançamento sem dono.
+- **R14/R15/R16:** a mesma tela no site, no Android e no iPhone, com os componentes que já existem.

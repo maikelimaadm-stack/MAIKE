@@ -266,6 +266,7 @@
   "e": "y",
   "eMais": "y {{quantos}} más",
   "eMaisQuantos": "y {{quantidade}} más",
+  "efeitoComNumero": "{{nome}} n.º {{numero}}",
   "efeitoDesfeito": "se registró y después se eliminó; ya no vale",
   "efeitoLancado": "registrada",
   "efeitoNota": "Elija de qué campo del módulo sale cada dato. Al confirmar un registro, la salida queda lista, y nada cambia hasta que alguien la revise y confirme.",
