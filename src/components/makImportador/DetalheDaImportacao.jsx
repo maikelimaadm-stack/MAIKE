@@ -12,7 +12,7 @@ import PassoConferir from "./PassoConferir";
 import PassoGravar from "./PassoGravar";
 import { SeloDaImportacao } from "./PecasDaImportacao";
 import useChatDaTela from "@/hooks/useChatDaTela";
-import { ROTULO_DA_SITUACAO, contado, faltaEmPalavras, telaDoDestino } from "@/domain/makImportador/palavras";
+import { ROTULO_DA_SITUACAO, contado, faltaEmPalavras, perguntaDeDesfazer, seloDa, telaDoDestino } from "@/domain/makImportador/palavras";
 import { ICONE_DA_ACAO, ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { avisar, confirmar } from "@/lib/maikeConfirmar";
 import { notifySuccess } from "@/lib/maikeNotify";
@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
 import { createPageUrl } from "@/utils";
 
+const Desfazer = ICONE_DA_ACAO.desfazer.web;
 const Fechar = ICONE_DA_ACAO.fechar.web;
 const Gravar = ICONE_DA_ACAO.salvar.web;
 const Marca = ICONE_DO_CONTROLE.marcaDoRegistro.web;
@@ -63,13 +64,14 @@ export default function DetalheDaImportacao({ mesa, empresaId, aoVoltar }) {
   const conferida = Boolean(importacao.simulacao) && !mexeu;
   const prontas = importacao.simulacao?.por_situacao.PRONTA ?? 0;
   const parada = Boolean(ocupada) || mesa.lendo;
+  const rodando = ocupada === "gravar" || ocupada === "desfazer";
   // Outra pessoa pediu para mudar quem já existe, e esta não pode editar: nem confere nem grava.
   const semPoder = mesa.semPoderMudar && ["espera", "faltou"].includes(situacao);
   const comecou = situacao === "faltou" || situacao === "concluida";
   // Sem nada gravado não há o que mostrar em Gravar, e sem conferência que valha não há o que mostrar em Conferir.
   const antesDeGravar = situacao !== "cancelada" && !comecou && ocupada !== "gravar";
   const passo = antesDeGravar && pedido !== "colunas" ? (conferida ? "conferir" : "colunas") : pedido;
-  usePublishMobileShell({ editing: false, pendente: ocupada === "gravar" || (mexeu && situacao === "espera"), migalha: nome, subtitle: ROTULO_DA_SITUACAO[situacao], onBack: aoVoltar });
+  usePublishMobileShell({ editing: false, pendente: rodando || (mexeu && situacao === "espera"), migalha: nome, subtitle: ROTULO_DA_SITUACAO[seloDa(importacao)], onBack: aoVoltar });
 
   const conferir = async () => {
     const [falta] = faltaEmPalavras(mesa.falta);
@@ -103,6 +105,12 @@ export default function DetalheDaImportacao({ mesa, empresaId, aoVoltar }) {
     const r = await mesa.cancelar();
     if (r.ok) setPasso("gravar"); else await avisar(t("importer.naoCancelou", "Não foi cancelada"), r.mensagem ?? "");
   };
+  const desfazer = async () => {
+    if (!(await confirmar({ titulo: t("importer.desfazerPergunta", "Desfazer esta importação?"), descricao: perguntaDeDesfazer(importacao), textoConfirmar: t("maps.desfazer", "Desfazer"), textoCancelar: t("common.voltar", "Voltar"), perigo: true }))) return;
+    setPasso("gravar");
+    const r = await mesa.desfazer();
+    if (r.terminou) notifySuccess(r.ficaram ? t("importer.desfezParte", "Desfeita em parte") : t("importer.desfez", "Importação desfeita")); else if (!r.ok) await avisar(t("importer.naoDesfez", "Não terminou de desfazer"), r.mensagem ?? "");
+  };
   const guardarModelo = async (/** @type {string} */ comNome) => {
     const r = await mesa.guardarModelo(comNome);
     if (!r.ok) return r.mensagem ?? "";
@@ -119,11 +127,12 @@ export default function DetalheDaImportacao({ mesa, empresaId, aoVoltar }) {
   const botao = (/** @type {string} */ rotulo, /** @type {() => void} */ onClick, /** @type {any} */ Icone, /** @type {{ verde?: boolean, disabled?: boolean, testId: string }} */ { verde = false, disabled = parada, testId }) => <button type="button" className={`tb-btn ${verde ? "tb-btn-green" : "tb-btn-gray"}`} onClick={onClick} disabled={disabled} data-testid={testId}><Icone className="h-4 w-4" aria-hidden /> {rotulo}</button>;
   const cancelarAqui = botao(t("common.cancelar", "Cancelar"), () => void cancelar(), Fechar, { testId: "importacao-cancelar" });
   const tela = telaDoDestino(importacao.destino);
-  const acoes = ocupada === "gravar" ? botao(mesa.pausando ? t("importer.pausando", "Pausando…") : t("importer.pausar", "Pausar"), mesa.pausar, Fechar, { disabled: mesa.pausando, testId: "importacao-pausar" })
+  const desfazerAqui = importacao.desfazer ? botao(t("maps.desfazer", "Desfazer"), () => void desfazer(), Desfazer, { testId: "importacao-desfazer" }) : null;
+  const acoes = rodando ? botao(mesa.pausando ? t("importer.pausando", "Pausando…") : t("importer.pausar", "Pausar"), mesa.pausar, Fechar, { disabled: mesa.pausando, testId: "importacao-pausar" })
     : situacao === "faltou" ? <>{cancelarAqui}{botao(t("importer.continuar", "Continuar"), () => { setPasso("gravar"); void gravar(); }, Gravar, { verde: true, disabled: parada || semPoder, testId: "importacao-continuar" })}</>
-      : situacao === "concluida" ? <>{botao(celular ? t("importer.guardarModeloCurto", "Guardar modelo") : t("importer.guardarModelo", "Guardar como modelo"), () => setModelo(true), Marca, { testId: "importacao-guardar-modelo" })}{tela ? botao(t("importer.verEm", "Ver em {{tela}}", { tela: importacao.destino_nome }), () => navegar(createPageUrl(tela)), Seguir, { testId: "importacao-ver" }) : null}</>
+      : situacao === "concluida" ? <>{desfazerAqui}{botao(celular ? t("importer.guardarModeloCurto", "Guardar modelo") : t("importer.guardarModelo", "Guardar como modelo"), () => setModelo(true), Marca, { testId: "importacao-guardar-modelo" })}{tela ? botao(t("importer.verEm", "Ver em {{tela}}", { tela: importacao.destino_nome }), () => navegar(createPageUrl(tela)), Seguir, { testId: "importacao-ver" }) : null}</>
         : situacao === "venceu" ? cancelarAqui
-          : situacao === "cancelada" ? null
+          : situacao === "cancelada" ? desfazerAqui
             : passo === "conferir" ? <>{cancelarAqui}{botao(ocupada === "conferir" ? t("importer.conferindo", "Conferindo…") : t("importer.gravarQuantos", "Gravar {{quantos}}", { quantos: contado(importacao.destino, prontas) }), () => void comecarAGravar(), Gravar, { verde: true, disabled: parada || semPoder || !prontas, testId: "importacao-gravar" })}</>
               : <>{cancelarAqui}{botao(ocupada === "conferir" ? t("importer.conferindo", "Conferindo…") : t("importer.conferir", "Conferir"), () => void conferir(), Seguir, { verde: true, disabled: parada || semPoder, testId: "importacao-conferir" })}</>;
 
@@ -132,7 +141,7 @@ export default function DetalheDaImportacao({ mesa, empresaId, aoVoltar }) {
       <div className={cn("mk-studio mk-aut mk-rel mk-imp", chat.aberto && "is-com-chat")} data-testid="importacao-detalhe">
         <div className="mk-studio__topo">
           <h2 className="mk-studio__nome">{nome}</h2>
-          <SeloDaImportacao situacao={situacao} />
+          <SeloDaImportacao situacao={seloDa(importacao)} />
           <div className="mk-studio__acoes">{acoes}</div>
         </div>
         {situacao === "venceu" ? <div className="mk-studio__aviso" role="status"><span>{t("importer.venceuNota", "Esta importação ficou aberta tempo demais. Cancele e envie a planilha de novo.")}</span></div> : null}
@@ -151,7 +160,7 @@ export default function DetalheDaImportacao({ mesa, empresaId, aoVoltar }) {
         <div className="mk-studio__corpo" id="importacao-corpo" {...(passos.length ? { role: "tabpanel", "aria-labelledby": `importacao-passo-${passo}` } : {})}>
           {situacao !== "cancelada" && passo === "colunas" ? <PassoColunas mesa={mesa} empresaId={empresaId} /> : null}
           {situacao !== "cancelada" && passo === "conferir" ? <PassoConferir mesa={mesa} empresaId={empresaId} /> : null}
-          {situacao === "cancelada" || passo === "gravar" ? <PassoGravar mesa={mesa} /> : null}
+          {situacao === "cancelada" || passo === "gravar" ? <PassoGravar mesa={mesa} empresaId={empresaId} /> : null}
         </div>
       </div>
       {modelo ? <JanelaDoModelo sugerido={nome.replace(/\.[^.]+$/, "").slice(0, LETRAS_DO_NOME)} ocupada={ocupada === "modelo"} aoGuardar={guardarModelo} aoFechar={() => setModelo(false)} /> : null}

@@ -764,3 +764,70 @@ describe('o estoque inicial (D-PROD-847)', () => {
     await waitFor(() => expect(servidor.cadastro.filter((r) => r.itens).map((r) => r.itens.length)).toEqual([2]));
   });
 });
+
+describe('desfazer (D-PROD-859)', () => {
+  const desfazer = async () => { await clicar(await screen.findByTestId('importacao-desfazer')); };
+  it('tira só o que ela criou, em pedaços, depois do sim; o que ficou aparece com o motivo, e a lista diz', async () => {
+    comecarCom({ porChamada: 2 });
+    await abrirSemeada('gravada');
+    const presa = servidor.cadastro.find((p) => p.nome_produto === 'DIESEL S10' || p.nome_produto === 'Diesel S10');
+    const { desfazer: tirar } = servidor.rota;
+    servidor.rota.desfazer = async (l) => (l.id === presa.id ? { status: 409, mensagem: 'este produto já tem estoque lançado', cota: null } : tirar(l));
+    await desfazer();
+    const dialogo = await screen.findByRole('alertdialog');
+    expect(texto(dialogo)).toMatch(/O que ela criou \(3 produtos\) sai do cadastro e fica 30 dias na Lixeira\. O que já foi usado/);
+    expect(texto(dialogo)).not.toMatch(/não volta/);
+    await noDialogo('Voltar');
+    expect(servidor.gravacoes).toEqual([]);
+    await desfazer();
+    await noDialogo('Desfazer');
+    expect(await screen.findByText('2 desfeitas.')).toBeInTheDocument();
+    expect(servidor.gravacoes).toEqual(['POST desfazer', 'POST desfazer']);
+    expect(servidor.cadastro.map((p) => p.id)).toEqual(['p12', presa.id]);
+    await waitFor(() => expect(texto(screen.getByTestId('importacao-linhas'))).toMatch(/Diesel S10.*Este produto já tem estoque lançado.*1 linha ficou no cadastro/i));
+    expect(texto(screen.getByTestId('importacao-situacao'))).toBe('Concluída');
+
+    // Resolvido o que prendia, o resto sai, e não há mais o que desfazer.
+    servidor.rota.desfazer = tirar;
+    await desfazer();
+    await noDialogo('Desfazer');
+    expect(await screen.findByText('3 desfeitas.')).toBeInTheDocument();
+    expect(servidor.cadastro.map((p) => p.id)).toEqual(['p12']);
+    expect(texto(screen.getByTestId('importacao-situacao'))).toBe('Desfeita');
+    expect(screen.queryByTestId('importacao-desfazer')).toBeNull();
+    expect(screen.queryByTestId('importacao-linhas')).toBeNull();
+  });
+
+  it('o sistema cai no meio: para, avisa e deixa desfazer de novo', async () => {
+    await abrirSemeada('gravada');
+    const { desfazer: tirar } = servidor.rota;
+    servidor.rota.desfazer = async () => ({ status: 500, mensagem: 'x', cota: null });
+    await desfazer();
+    await noDialogo('Desfazer');
+    expect(await screen.findByText(/Espere um pouco e desfaça de novo/, undefined, { timeout: 6000 })).toBeInTheDocument();
+    servidor.rota.desfazer = tirar;
+    await noDialogo('Entendi');
+    await desfazer();
+    await noDialogo('Desfazer');
+    expect(await screen.findByText('3 desfeitas.')).toBeInTheDocument();
+  }, 15000);
+
+  it('cancelada no meio também se desfaz, e o que ficou se lê mesmo sem as colunas', async () => {
+    comecarCom({ porChamada: 1 });
+    const id = await abrirSemeada('gravada');
+    Object.assign(servidor.importacoes.get(id), { situacao: 'CANCELADA', simulacao: null });
+    cleanup();
+    servidor.rota.desfazer = async () => ({ status: 409, mensagem: 'em uso', cota: null });
+    await abrirTela(`/makstudio?parte=importar&importacao=${id}`);
+    await desfazer();
+    await noDialogo('Desfazer');
+    await waitFor(() => expect(texto(screen.getByTestId('importacao-linhas'))).toMatch(/Sal mineral 80.*Em uso/));
+  });
+
+  it('quem não pode excluir não vê o botão', async () => {
+    servidor.semDesfazer();
+    await abrirSemeada('gravada');
+    await screen.findByTestId('importacao-guardar-modelo');
+    expect(screen.queryByTestId('importacao-desfazer')).toBeNull();
+  });
+});

@@ -18233,3 +18233,17 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 3. **O número nunca parece ser o que não é.** A parte que não se separa por aquilo continua inteira, e o nome diz "toda a fazenda"; a que já foi montada para outra máquina diz "com a escolha dele". Com duas escolhas, a parte que aceita só uma fica inteira.
 
 **Consequência.** Nenhuma migração e nenhuma conta nova no servidor.
+
+## D-PROD-859 — Desfazer uma planilha importada
+
+**Contexto.** Quem gravava a planilha errada tinha que excluir um por um. Cancelar só descartava o que faltava entrar.
+
+**Decisão.**
+
+1. **Sai só o que ela criou.** Quem já existia e a planilha mudou não volta: o histórico dele diz como era, e desfazer uma mudança em cima de outra apagaria correção de alguém.
+2. **Pela porta de cada cadastro**, com a permissão de excluir de quem pediu. Produto, depósito, máquina e entrada de estoque vão para a Lixeira pela regra da tela deles; o registro de um módulo criado é excluído no módulo. Parceiro e setor não têm exclusão: ficam inativos.
+3. **O que já entrou em outra história fica, com o motivo na linha:** o cadastro em uso, ou que alguém mudou depois. Resolvido o motivo, é só desfazer de novo.
+4. **Nada novo no banco.** A linha continua gravada e guarda, nos avisos, que foi desfeita ou por que ficou. O relatório conta as duas coisas, e a planilha que saiu inteira aparece como Desfeita. A trilha guarda quem desfez.
+5. **Em pedaços, como a gravação:** espera quando o limite de pedidos aperta, dá para pausar, e repetir não faz nada de novo.
+
+**Consequência.** Nenhuma migração. Rota nova: `POST /plataforma/importacoes/:id/desfazer`. O botão só aparece para quem pode excluir naquele cadastro, em importação concluída ou cancelada depois de gravar uma parte.

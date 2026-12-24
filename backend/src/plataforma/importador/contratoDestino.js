@@ -16,11 +16,12 @@
  *   preparar?: (contexto: any) => Promise<void>,
  *   cadastro?: string, op?: any, criado?: boolean, so_de_quem_enviou?: boolean, impede?: string|null, depois?: string,
  *   mudar?: { op: any, identifica: readonly string[], todas?: boolean, montar: (v: Record<string, any>, contexto: any) => any, conferir?: (corpo: any, alvo: string, contexto: any, existentes: Map<string, any>) => { erros?: any[], avisos?: string[] }, pedido: (db: any, onde: { clienteId: string, empresaId: string }, linha: { alvo: string, corpo: any, recibo: string, desde?: Date|null }) => Promise<Record<string, any>|symbol|null> },
+ *   desfazer?: { jeito: 'exclui'|'inativa', op: any, pedido: (onde: { clienteId: string, empresaId: string }, linha: { id: string, recibo: string, desde: Date }) => Promise<any> },
  *   campoDaRota?: (campo: string) => string, do_cliente?: boolean, campoDoPedido?: Record<string, string>, paraComparar?: (corpo: any) => any,
  *   junta?: { campo: string, quem: string, maximo: number, chave: (corpo: any) => string, corpo: (corpos: any[]) => any, impede?: (corpos: any[]) => string|null },
  * }} Destino `cadastro`: o cadastro do sistema que aceita campos criados; `op`: a operação, quando não é do catálogo; `impede`: por que ninguém pode
  * importar agora; `so_de_quem_enviou`: há campo que esta pessoa não vê, então ela só abre a planilha que ela mesma enviou;
- * `do_cliente`: o cadastro é de todas as fazendas, e só uma delas grava por vez; `mudar`: como a linha muda o que já existe, pela rota de editar; `depois`: o que falta fazer com o que entra; `campoDoPedido`: o campo da planilha por trás do que a rota recusou; `paraComparar`: o corpo sem o que muda sem mudar a linha
+ * `do_cliente`: o cadastro é de todas as fazendas, e só uma delas grava por vez; `mudar`: como a linha muda o que já existe, pela rota de editar; `desfazer`: como se tira o que a planilha criou; `depois`: o que falta fazer com o que entra; `campoDoPedido`: o campo da planilha por trás do que a rota recusou; `paraComparar`: o corpo sem o que muda sem mudar a linha
  */
 import { TIPOS_DE_CAMPO, chaveDoTexto } from '../../../../compartilhado/plataforma/importador/index.js';
 

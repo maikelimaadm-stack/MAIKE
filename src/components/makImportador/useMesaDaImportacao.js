@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { comModelo, comOsQueExistem, naoPodeMudar, oQueEntra, oQueFalta, oQueFaltaDosValores, paraConferir, rascunhoDa } from "@/domain/makImportador/colunas";
 import { frase, situacaoDa } from "@/domain/makImportador/palavras";
-import { abrirImportacao, cancelarImportacao, conferirPlanilha, fraseDaRecusa, gravarPedaco, guardarModelo, motivoDaRecusa, sugerirColunas } from "@/services/makImportadorService";
+import { abrirImportacao, cancelarImportacao, conferirPlanilha, desfazerPedaco, fraseDaRecusa, gravarPedaco, guardarModelo, motivoDaRecusa, sugerirColunas } from "@/services/makImportadorService";
 import { t } from "@/lib/i18n";
 
 export const CHAVE_DO_IMPORTADOR = "mak-importador";
@@ -42,9 +42,10 @@ export function useMesaDaImportacao({ id, empresaId }) {
   const [rascunho, setRascunho] = useState(/** @type {import("@/domain/makImportador/colunas").Rascunho|null} */ (null));
   const [mexeu, setMexeu] = useState(false);
   const [problemas, setProblemas] = useState(/** @type {string[]} */ ([]));
-  const [ocupada, setOcupada] = useState(/** @type {null|"conferir"|"gravar"|"cancelar"|"modelo"} */ (null));
+  const [ocupada, setOcupada] = useState(/** @type {null|"conferir"|"gravar"|"cancelar"|"desfazer"|"modelo"} */ (null));
   const [esperando, setEsperando] = useState(0);
   const [pausando, setPausando] = useState(false);
+  const [vistas, setVistas] = useState(/** @type {{ feitas: number, total: number }|null} */ (null));
   const rodando = useRef(false);
   useEffect(() => () => { rodando.current = false; }, []);
 
@@ -133,46 +134,84 @@ export function useMesaDaImportacao({ id, empresaId }) {
     for (let s = segundos; s > 0 && rodando.current; s -= 1) { setEsperando(s); await new Promise((r) => { setTimeout(r, 1000); }); }
     setEsperando(0);
   };
-  /** Grava de pedaço em pedaço, esperando quando o servidor pede, até terminar, pausar ou parar. */
+  /**
+   * De pedaço em pedaço, esperando quando o servidor pede, até terminar, pausar ou parar.
+   * @param {{ pedaco: () => Promise<any>, andou: (p: any) => boolean, semPermissao: string, parouTudo: string }} o
+   */
+  const emPedacos = async ({ pedaco, andou, semPermissao, parouTudo }) => {
+    let semAndar = 0;
+    while (rodando.current) {
+      const p = await pedaco();
+      if (p.terminou) return { terminou: true };
+      if (p.parou === "sem_permissao") return { ok: false, mensagem: semPermissao };
+      if (p.parou === "limite") { await esperar(p.esperar_s ?? 30); continue; }
+      semAndar = andou(p) ? 0 : semAndar + 1;
+      if (!semAndar) continue;
+      if (semAndar < TENTATIVAS_SEM_ANDAR) await esperar(ESPERA_DA_FALHA_S);
+      else return { ok: false, mensagem: parouTudo };
+    }
+    return { pausou: true };
+  };
+  /** O cadastro mudou: as outras telas leem de novo quando abrirem. */
+  const cadastroMudou = () => cliente.invalidateQueries({ predicate: (q) => q.queryKey[0] !== CHAVE_DO_IMPORTADOR });
   const gravar = async () => {
     if (rodando.current || !importacao?.simulacao) return { ok: false };
     const conferida = importacao.simulacao.digest;
     rodando.current = true;
     setPausando(false);
     let ultima = importacao;
-    let r = await fazendo("gravar", async () => {
-      let semAndar = 0;
-      while (rodando.current) {
-        const p = await gravarPedaco(empresaId, id, conferida);
-        if (p.importacao) { ultima = p.importacao; guardar(ultima); }
-        if (p.terminou) return { terminou: true };
-        if (p.parou === "sem_permissao") return { ok: false, mensagem: t("importer.semPermissaoAgora", "Você não pode mais cadastrar aqui. O que já entrou continua no cadastro.") };
-        if (p.parou === "limite") { await esperar(p.esperar_s ?? 30); continue; }
-        const andou = p.gravadas + p.repetidas > 0 || (p.recusadas > 0 && p.parou !== "sistema");
-        semAndar = andou ? 0 : semAndar + 1;
-        if (!semAndar) continue;
-        if (semAndar < TENTATIVAS_SEM_ANDAR) await esperar(ESPERA_DA_FALHA_S);
-        else return { ok: false, mensagem: t("importer.paradaDoSistema", "O sistema parou de responder no meio. Nada se perdeu: espere um pouco e continue.") };
-      }
-      return { pausou: true };
-    });
+    let r = await fazendo("gravar", () => emPedacos({
+      pedaco: async () => { const p = await gravarPedaco(empresaId, id, conferida); if (p.importacao) { ultima = p.importacao; guardar(ultima); } return p; },
+      andou: (p) => p.gravadas + p.repetidas > 0 || (p.recusadas > 0 && p.parou !== "sistema"),
+      semPermissao: t("importer.semPermissaoAgora", "Você não pode mais cadastrar aqui. O que já entrou continua no cadastro."),
+      parouTudo: t("importer.paradaDoSistema", "O sistema parou de responder no meio. Nada se perdeu: espere um pouco e continue."),
+    }));
     rodando.current = false;
     // Só a última resposta se perdeu: acabou.
     if (r.agora?.situacao === "CONCLUIDA") r = { ok: true, terminou: true };
     else if (!r.ok) r.agora ??= ultima;
     if (r.motivo && PEDE_CONFERIR.includes(r.motivo)) setMexeu(true);
-    // O cadastro mudou: as outras telas leem de novo quando abrirem.
-    void cliente.invalidateQueries({ predicate: (q) => q.queryKey[0] !== CHAVE_DO_IMPORTADOR });
+    void cadastroMudou();
     return r;
+  };
+  /**
+   * Tira do cadastro o que ela criou, começando da primeira linha: o que ficou da outra vez pode ter sido liberado.
+   * @returns {Promise<{ ok: boolean, terminou?: boolean, mensagem?: string, desfeitas: number, ficaram: number }>}
+   */
+  const desfazer = async () => {
+    const conta = { desfeitas: 0, ficaram: 0 };
+    if (rodando.current || !importacao?.desfazer) return { ok: false, ...conta };
+    let depois = 0;
+    rodando.current = true;
+    setPausando(false);
+    setVistas({ feitas: 0, total: importacao.desfazer.quantas });
+    const r = await fazendo("desfazer", () => emPedacos({
+      pedaco: async () => {
+        const p = await desfazerPedaco(empresaId, id, depois);
+        ({ depois } = p);
+        conta.desfeitas += p.desfeitas;
+        conta.ficaram += p.ficaram;
+        if (p.importacao) guardar(p.importacao);
+        setVistas((v) => v && { ...v, feitas: conta.desfeitas + conta.ficaram });
+        return p;
+      },
+      andou: (p) => p.desfeitas + p.ficaram > 0,
+      semPermissao: t("importer.semPermissaoDesfazer", "Você não pode mais excluir aqui. O que já saiu continua fora."),
+      parouTudo: t("importer.paradaAoDesfazer", "O sistema parou de responder no meio. Espere um pouco e desfaça de novo."),
+    }));
+    rodando.current = false;
+    setVistas(null);
+    void cadastroMudou();
+    return { ...r, ...conta };
   };
 
   return {
-    id, importacao, sugestao, rascunho, situacao, mexeu, falta, problemas, ocupada, esperando, pausando, lendo, naoLeu,
+    id, importacao, sugestao, rascunho, situacao, mexeu, falta, problemas, ocupada, esperando, pausando, vistas, lendo, naoLeu,
     semPoderMudar: naoPodeMudar(rascunho, sugestao?.destino ?? {}),
     entra: rascunho && sugestao ? oQueEntra(rascunho, sugestao.destino) : [],
     carregando: aberta.isPending || (Boolean(importacao) && importacao.situacao !== "CANCELADA" && !rascunho), erro: aberta.error ?? (rascunho ? null : sugerida.error),
     tentarDeNovo: () => { void aberta.refetch(); if (sugerida.isError) void sugerida.refetch(); },
-    mudar, conferir, gravar, trocarLugar,
+    mudar, conferir, gravar, desfazer, trocarLugar,
     usarModelo: (/** @type {any} */ modelo) => mudar((r) => comModelo(r, modelo, sugestao.destino, sugestao.colunas)),
     /** O pedaço que já foi termina antes de parar. */
     pausar: () => { rodando.current = false; setPausando(true); },

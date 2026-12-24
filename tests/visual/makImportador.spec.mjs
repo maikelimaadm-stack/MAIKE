@@ -65,6 +65,20 @@ test('importar: conferir e gravar', async ({ page }) => {
   await foto(page, 'mak-importar-gravada.png');
 });
 
+test('importar: desfazer', async ({ page }) => {
+  await page.goto('/makstudio?parte=importar');
+  await esperarTela(page, page.getByText('ferragens.csv'));
+  await page.getByText('ferragens.csv').filter({ visible: true }).first().dblclick();
+  await page.getByTestId('importacao-desfazer').click();
+  await esperarTela(page, page.getByRole('alertdialog').getByRole('button', { name: 'Desfazer' }));
+  await foto(page, 'mak-importar-desfazer.png');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Desfazer' }).click();
+  await esperarTela(page, page.getByTestId('importacao-linhas').getByText('Parafuso 8'));
+  await page.locator('.mg-toast__close').first().click();
+  await page.mouse.move(2, 2);
+  await foto(page, 'mak-importar-desfeita.png');
+});
+
 test('importar: o estoque inicial conferido', async ({ page }) => {
   await page.goto('/makstudio?parte=importar');
   await esperarTela(page, page.getByText('saldos-dezembro.csv'));

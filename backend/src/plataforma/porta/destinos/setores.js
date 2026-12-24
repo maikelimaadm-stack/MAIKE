@@ -1,6 +1,7 @@
 /** Importar setores (retiro, sede, fazenda arrendada): a operação é a do cadastro de setor. */
 import { listaDeNomes } from '../../../../../compartilhado/plataforma/importador/index.js';
 import { ESTADOS, TETO_DE_CADASTROS, mudarPelaTela, nomeParecido, osQueExistem, porChave } from './comum.js';
+import { desfazerPelaTela } from './desfazer.js';
 
 const PROPRIO = 'Próprio';
 /** @param {any} s */
@@ -35,6 +36,7 @@ export const DESTINO_SETORES = Object.freeze({
   /** @param {any} db @param {import('./comum.js').Onde} onde @param {string[]} recibos */
   gravados: (db, onde, recibos) => osQueExistem(db.setor, onde, recibos),
   chaves,
+  desfazer: desfazerPelaTela({ tabela: 'setor', url: '/setores', tela: 'SETORES', jeito: 'inativa' }),
   mudar: mudarPelaTela({ url: '/setores', telas: ['SETORES'], tabela: 'setor', nome: 'nome', identifica: ['nome'], montar: (v) => ({ corpo: corpoDoSetor(v) }), empresaNoPedido: false }),
   /** @param {Record<string, any>} v */
   montar: (v) => ({

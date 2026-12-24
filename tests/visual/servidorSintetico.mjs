@@ -252,6 +252,10 @@ const semearRelatorios = async () => {
 /** D-PROD-739: as planilhas da imagem aprovada: uma esperando, uma gravada e uma cancelada. */
 const semearImportador = async () => {
   const servidor = criarServidorDoImportador({ comEstoque: true });
+  // D-PROD-859: dois dos parafusos não saem ao desfazer.
+  const PRESOS = /** @type {Record<string, string>} */ ({ 'Parafuso 3': 'tem movimentação de estoque', 'Parafuso 8': 'alguém mudou depois que entrou; confira e exclua na tela dele' });
+  const { desfazer } = servidor.rota;
+  servidor.rota.desfazer = async (linha) => { const preso = PRESOS[servidor.cadastro.find((p) => p.id === linha.id)?.nome_produto]; return preso ? { status: 409, mensagem: preso, cota: null } : desfazer(linha); };
   servidor.modelos.push({ id: 'mod-1', destino: 'produtos', nome: 'Lista do fornecedor', criado_por: 'u1', updatedAt: new Date('2026-11-10T12:00:00Z'), documento: { colunas: [{ titulo: 'Descrição', campo: 'nome_produto' }, { titulo: 'UN', campo: 'unidade_medida' }, { titulo: 'Fabricante', campo: 'marca' }], padroes: { estoque_minimo: '10' } } });
   const TITULOS = 'Descrição;Und;Grupo;Fabricante;EAN;Mínimo;Preço';
   const bons = [['Sal mineral 80', 'KG', 'Nutrição', 'Boa Safra', '7891234567895', '300', '4,75'], ['Milho moído', 'KG', 'Nutrição', '', '', '1500,5', '1,20'], ['Diesel S10', 'L', 'Combustível', 'Rio Verde', '', '2000', '6,10'], ['Vermífugo oral', 'L', 'Veterinário', 'Campo Bom', '', '20', '89,90'], ['Arame liso', 'UN', 'Cercas', 'Forte', '', '15', '720,00']];

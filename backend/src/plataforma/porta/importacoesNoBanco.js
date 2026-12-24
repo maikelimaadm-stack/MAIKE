@@ -59,10 +59,10 @@ export const importacoesNoBanco = Object.freeze({
 
   /** As células de uma aba, na ordem da planilha. @param {any} i @param {number} aba @returns {Promise<any[]>} */
   celulas: (i, aba) => getPrismaClient().importacaoLinha.findMany({ where: { ...daImportacao(i), aba }, orderBy: { numero: 'asc' }, select: { id: true, numero: true, celulas: true, recibo: true } }),
-  /** @param {any} i @param {{ situacoes?: readonly string[]|null, depois?: number, limite: number }} o @returns {Promise<any[]>} */
-  linhas: async (i, { situacoes = null, depois = 0, limite }) => (await getPrismaClient().importacaoLinha.findMany({
-    where: { ...daImportacao(i), aba: i.aba ?? 0, numero: { gt: Math.max(depois, i.cabecalho ?? 0) }, ...(situacoes ? { situacao: { in: [...situacoes] } } : {}) },
-    orderBy: { numero: 'asc' }, take: limite, select: { id: true, numero: true, situacao: true, celulas: true, corpo: true, motivos: true, avisos: true, recibo: true, registro_id: true, tentativas: true },
+  /** @param {any} i @param {{ situacoes?: readonly string[]|null, com_aviso?: string|null, depois?: number, limite: number }} o @returns {Promise<any[]>} */
+  linhas: async (i, { situacoes = null, com_aviso = null, depois = 0, limite }) => (await getPrismaClient().importacaoLinha.findMany({
+    where: { ...daImportacao(i), aba: i.aba ?? 0, numero: { gt: Math.max(depois, i.cabecalho ?? 0) }, ...(situacoes ? { situacao: { in: [...situacoes] } } : {}), ...(com_aviso ? { avisos: { array_contains: [{ codigo: com_aviso }] } } : {}) },
+    orderBy: { numero: 'asc' }, take: limite, select: { gravada_em: true, id: true, numero: true, situacao: true, celulas: true, corpo: true, motivos: true, avisos: true, recibo: true, registro_id: true, tentativas: true },
   })).map(semOAlvo),
   /** Quantas linhas em cada situação, e os motivos que mais aparecem. @param {any} i */
   contar: async (i) => {
@@ -79,7 +79,10 @@ export const importacoesNoBanco = Object.freeze({
     const [mudadas] = i.correspondencia?.atualizar ? /** @type {any[]} */ (await db.$queryRaw(Prisma.sql`
       SELECT count(*)::int AS atualizadas, count(*) FILTER (WHERE avisos @> '[{"codigo":"JA_IGUAL"}]'::jsonb)::int AS iguais
         FROM "ImportacaoLinha" WHERE cliente_id = ${i.cliente_id} AND importacao_id = ${i.id} AND aba = ${i.aba} AND situacao = 'GRAVADA' AND registro_id IS DISTINCT FROM recibo::text`)) : [{ atualizadas: 0, iguais: 0 }];
-    return { por_situacao: Object.fromEntries(grupos.map((g) => [g.situacao, g._count._all])), motivos, ...mudadas };
+    const [voltou] = i.concluida_em ? /** @type {any[]} */ (await db.$queryRaw(Prisma.sql`
+      SELECT count(*) FILTER (WHERE avisos @> '[{"codigo":"DESFEITA"}]'::jsonb)::int AS desfeitas, count(*) FILTER (WHERE avisos @> '[{"codigo":"FICOU"}]'::jsonb)::int AS ficaram
+        FROM "ImportacaoLinha" WHERE cliente_id = ${i.cliente_id} AND importacao_id = ${i.id} AND aba = ${i.aba} AND situacao = 'GRAVADA'`)) : [{ desfeitas: 0, ficaram: 0 }];
+    return { por_situacao: Object.fromEntries(grupos.map((g) => [g.situacao, g._count._all])), motivos, ...mudadas, ...voltou };
   },
 
   /** O mesmo de uma página do histórico, numa consulta só e sem os motivos. @param {{ clienteId: string }} pessoa @param {string[]} ids @returns {Promise<Map<string, Record<string, number>>>} */
@@ -152,6 +155,10 @@ export const importacoesNoBanco = Object.freeze({
   }),
   /** Os recibos que podem já ter virado registro nesta importação. @param {any} i @returns {Promise<Set<string>>} */
   recibos: async (i) => new Set((await getPrismaClient().importacaoLinha.findMany({ where: { ...daImportacao(i), situacao: { in: ['PRONTA', 'GRAVADA'] } }, select: { recibo: true } })).map((l) => l.recibo)),
+  /** Quantas desta página já foram desfeitas. @param {{ clienteId: string }} pessoa @param {string[]} ids @returns {Promise<Map<string, number>>} */
+  desfeitas: async (pessoa, ids) => new Map((await getPrismaClient().importacaoLinha.groupBy({ by: ['importacao_id'], where: { cliente_id: pessoa.clienteId, importacao_id: { in: ids }, situacao: 'GRAVADA', avisos: { array_contains: [{ codigo: 'DESFEITA' }] } }, _count: { _all: true } })).map((g) => [g.importacao_id, g._count._all])),
+  /** Quem desfez, e quanto. @param {any} contexto @param {any} i @param {{ desfeitas: number, ficaram: number }} depois */
+  anotarDesfazer: (contexto, i, depois) => emGravacao(contexto, ({ anotar }) => anotar({ acao: 'importacao.desfazer', entidade: 'Importacao', id: i.id, depois: { destino: i.destino, ...depois } })),
   /** Uma linha, ou as que entraram juntas: todas de uma vez, para uma queda não deixar metade marcada. @param {any} i @param {string[]} ids @param {Record<string, any>} dados */
   marcarLinhas: async (i, ids, dados) => { await getPrismaClient().importacaoLinha.updateMany({ where: { ...daImportacao(i), id: { in: ids } }, data: dados }); },
 

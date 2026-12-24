@@ -2,6 +2,7 @@
  * O servidor do importador de planilhas para os testes da tela (D-PROD-739): ler, sugerir, conferir e gravar são os REAIS; as
  * tabelas ficam em memória e o cadastro de produtos é inventado. O caminho contra o banco está em `plataformaImportador.test.mjs`.
  */
+import { criarDesfazer } from '../../backend/src/plataforma/importador/desfazer.js';
 import { criarGravacao } from '../../backend/src/plataforma/importador/gravar.js';
 import { comRecusa, criarImportador } from '../../backend/src/plataforma/importador/importador.js';
 import { chaveDoTexto, listaDeNomes } from '../../compartilhado/plataforma/importador/index.js';
@@ -33,6 +34,7 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
     ],
     fora: [{ sinonimos: ['Preço', 'Valor'], motivo: 'o preço vem das entradas de estoque, não do cadastro' }],
     chaves: mesmo, montar: (/** @type {any} */ v) => ({ corpo: { ...v } }),
+    desfazer: { jeito: 'exclui', op: {} },
     mudar: { identifica: ['nome_produto', 'codigo_barras'], op: {}, montar: (/** @type {any} */ v) => ({ corpo: { ...v } }) },
   });
   /** Um módulo criado no MAK Studio, com os tipos de campo que só ele traz, e um que não aceita planilha. */
@@ -68,6 +70,7 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
   const da = (/** @type {any} */ i) => linhas.get(i.id) ?? [];
   const daAba = (/** @type {any} */ i) => (i.aba === null ? [] : da(i).filter((l) => l.aba === i.aba && l.numero > i.cabecalho));
   const contar = (/** @type {any} */ i) => daAba(i).reduce((c, l) => ({ ...c, [l.situacao]: (c[l.situacao] ?? 0) + 1 }), /** @type {Record<string, number>} */ ({}));
+  const comAviso = (/** @type {any} */ l, /** @type {string} */ codigo) => l.avisos.some((/** @type {any} */ a) => a.codigo === codigo);
   const banco = {
     criar: async (/** @type {any} */ _c, /** @type {any} */ { operationId, dados, linhas: lidas }) => {
       const ja = recibos.get(operationId);
@@ -82,8 +85,10 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
     listar: async (/** @type {any} */ _p, /** @type {string} */ empresa, /** @type {any} */ { limite }) => [...importacoes.values()].filter((i) => i.empresa_id === empresa).reverse().slice(0, limite),
     jaImportado: async (/** @type {any} */ _p, /** @type {any} */ p) => [...importacoes.values()].filter((i) => i.arquivo_digest === p.arquivo_digest && ['GRAVANDO', 'CONCLUIDA'].includes(i.situacao)),
     celulas: async (/** @type {any} */ i, /** @type {number} */ aba) => da(i).filter((l) => l.aba === aba),
-    linhas: async (/** @type {any} */ i, /** @type {any} */ { situacoes = null, depois = 0, limite }) => daAba(i).filter((l) => l.numero > depois && (!situacoes || situacoes.includes(l.situacao))).slice(0, limite),
-    contar: async (/** @type {any} */ i) => ({ por_situacao: contar(i), motivos: [], atualizadas: daAba(i).filter((l) => l.situacao === 'GRAVADA' && l.alvo).length, iguais: daAba(i).filter((l) => l.avisos.some((/** @type {any} */ a) => a.codigo === 'JA_IGUAL')).length }),
+    linhas: async (/** @type {any} */ i, /** @type {any} */ { situacoes = null, com_aviso = null, depois = 0, limite }) => daAba(i).filter((l) => l.numero > depois && (!com_aviso || comAviso(l, com_aviso)) && (!situacoes || situacoes.includes(l.situacao))).slice(0, limite),
+    contar: async (/** @type {any} */ i) => ({ por_situacao: contar(i), motivos: [], atualizadas: daAba(i).filter((l) => l.situacao === 'GRAVADA' && l.alvo).length, iguais: daAba(i).filter((l) => l.avisos.some((/** @type {any} */ a) => a.codigo === 'JA_IGUAL')).length, desfeitas: daAba(i).filter((l) => comAviso(l, 'DESFEITA')).length, ficaram: daAba(i).filter((l) => comAviso(l, 'FICOU')).length }),
+    desfeitas: async (/** @type {any} */ _p, /** @type {string[]} */ ids) => new Map(ids.map((id) => [id, daAba(importacoes.get(id)).filter((l) => comAviso(l, 'DESFEITA')).length])),
+    anotarDesfazer: async () => {},
     contarVarias: async (/** @type {any} */ _p, /** @type {string[]} */ ids) => new Map(ids.map((id) => { const { LIDA: _l, ...c } = contar(importacoes.get(id)); return [id, c]; })),
     mapear: async (/** @type {any} */ _c, /** @type {any} */ i, /** @type {any} */ p) => { Object.assign(importacoes.get(i.id), p, { situacao: 'MAPEADA', simulacao: null, simulacao_digest: null }); for (const l of da(i)) Object.assign(l, { situacao: 'LIDA', corpo: null, motivos: [], avisos: [] }); return true; },
     guardarSimulacao: async (/** @type {any} */ _c, /** @type {any} */ i, /** @type {any} */ { digest, simulacao, linhas: conferidas }) => {
@@ -104,7 +109,9 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
   };
   const impressao = (/** @type {any} */ v) => { let h = 5381; for (const c of JSON.stringify(v)) h = (h * 33 + /** @type {number} */ (c.codePointAt(0))) >>> 0; return h.toString(16).padStart(64, '0'); };
   /** O que cada linha responde ao gravar; o teste troca para ver a falha. */
-  const rota = { gravar: async (/** @type {any} */ corpo) => { const id = novoId('p'); cadastro.push({ ...corpo, id, numero: 100 + cadastro.length }); return /** @type {any} */ ({ lancado: true, status: 201, registro: { id }, cota: null }); } };
+  const rota = { gravar: async (/** @type {any} */ corpo) => { const id = novoId('p'); cadastro.push({ ...corpo, id, numero: 100 + cadastro.length }); return /** @type {any} */ ({ lancado: true, status: 201, registro: { id }, cota: null }); },
+    /** Tirar do cadastro o que a linha criou. @param {any} linha */
+    desfazer: async (linha) => { const n = cadastro.findIndex((p) => p.id === linha.id); if (n >= 0) cadastro.splice(n, 1); return /** @type {any} */ ({ status: 200, ja: n < 0, cota: null }); } };
   const porta = {
     recusa: (/** @type {string} */ motivo, /** @type {string} */ m, /** @type {any} */ _campo = null, { especie = 'invalido' } = {}) => new Recusa(motivo, m, especie),
     importador: {
@@ -113,11 +120,12 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
       contexto: async (/** @type {any} */ _c, /** @type {any} */ _p, /** @type {any} */ _e, /** @type {any} */ d) => ({ listas: d === ESTOQUE ? DO_ESTOQUE : listas, documentos: [], moeda: 'BRL', hoje: new Date().toISOString().slice(0, 10), ultimo_dia: new Date().toISOString().slice(0, 10) }),
       diaNaFazenda: async (/** @type {any} */ _p, /** @type {any} */ _e, /** @type {Date} */ i) => i.toISOString().slice(0, 10),
       existentes: async () => { const m = new Map(); for (const p of cadastro.filter((x) => x.nome_produto)) for (const k of mesmo(p)) m.set(k.chave, [...(m.get(k.chave) ?? []), { id: p.id, rotulo: `nº ${p.numero}` }]); return m; },
-      gravados: async () => [], registros: async () => new Map(), ensaiar: async () => ({ status: 201, mensagem: null, campo: null }), gravarLinha: async (/** @type {any} */ _d, /** @type {any} */ { corpo, alvo }) => { if (!alvo) return rota.gravar(corpo); const p = cadastro.find((x) => x.id === alvo); const igual = Object.entries(corpo).every(([k, v]) => p[k] === v); Object.assign(p, corpo); return { lancado: true, igual, status: 200, registro: { id: alvo }, cota: null }; },
+      gravados: async () => [], desfazerLinha: async (/** @type {any} */ _d, /** @type {any} */ linha) => rota.desfazer(linha), registros: async () => new Map(), ensaiar: async () => ({ status: 201, mensagem: null, campo: null }), gravarLinha: async (/** @type {any} */ _d, /** @type {any} */ { corpo, alvo }) => { if (!alvo) return rota.gravar(corpo); const p = cadastro.find((x) => x.id === alvo); const igual = Object.entries(corpo).every(([k, v]) => p[k] === v); Object.assign(p, corpo); return { lancado: true, igual, status: 200, registro: { id: alvo }, cota: null }; },
     },
   };
   const importador = criarImportador(porta);
   const gravar = criarGravacao(porta, importador);
+  const desfazer = criarDesfazer(porta, importador);
   const EU = { podeFazer: () => true, clienteId: 'cli-1' };
   /** @type {string[]} */ const gravacoes = [];
   /** A data que a tela mostra nas semeadas: o prazo de sete dias conta do relógio de verdade. @type {Map<string, string>} */ const enviadas = new Map();
@@ -137,6 +145,7 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
     ['PUT', /^\/plataforma\/importacoes\/([^/]+)\/correspondencia$/, async (id, { empresa_id: e, ...p }) => importador.corresponder({}, EU, e, id, p)],
     ['POST', /^\/plataforma\/importacoes\/([^/]+)\/simular$/, async (id, c) => importador.simular({}, EU, c.empresa_id, id, { validar: () => [], escreverRota: null })],
     ['POST', /^\/plataforma\/importacoes\/([^/]+)\/gravar$/, async (id, c) => gravar({}, EU, c.empresa_id, id, { simulacao: c.simulacao, limite: porChamada, escreverRota: null })],
+    ['POST', /^\/plataforma\/importacoes\/([^/]+)\/desfazer$/, async (id, c) => desfazer({}, EU, c.empresa_id, id, { depois: c.depois, limite: porChamada, escreverRota: null })],
     ['POST', /^\/plataforma\/importacoes\/([^/]+)\/cancelar$/, async (id, c) => importador.cancelar({}, EU, c.empresa_id, id)],
     ['GET', /^\/plataforma\/importacoes\/([^/]+)\/linhas$/, async (id, _c, q) => importador.linhas({}, EU, String(q.get('empresa_id')), id, { situacao: q.get('situacao') ?? undefined, depois: numero(q.get('depois')), limite: numero(q.get('limite')) })],
   ];
@@ -176,5 +185,5 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
   };
   /** Como se outra tela tivesse cadastrado agora. @param {string} sigla */
   const cadastrarUnidade = (sigla) => { unidades.push(sigla); listas.unidade_medida = nomes(unidades); };
-  return { responder, semear, gravacoes, cadastro, importacoes, linhas, modelos, rota, campos: DESTINO.campos, cadastrarUnidade, semMudar: () => { delete DESTINO.mudar; } };
+  return { responder, semear, gravacoes, cadastro, importacoes, linhas, modelos, rota, campos: DESTINO.campos, cadastrarUnidade, semMudar: () => { delete DESTINO.mudar; }, semDesfazer: () => { delete DESTINO.desfazer; } };
 };

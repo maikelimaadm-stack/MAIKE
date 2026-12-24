@@ -113,6 +113,21 @@ describe('um módulo criado', () => {
     assert.ok(outra.importacao.avisos.some((a) => /já foi importado/.test(a)));
   });
 
+  test('desfazer tira os registros que ela criou, menos o que alguém já mexeu; sem poder excluir no módulo, não desfaz (D-PROD-859)', async () => {
+    const m = await paraTodos(A, { formato: 1, tipo: 'modulo', nome: 'Raio', titulo: ['c_lugar'], campos: [{ id: 'c_dia', tipo: 'data', rotulo: 'Dia', obrigatorio: true }, { id: 'c_lugar', tipo: 'texto_curto', rotulo: 'Lugar' }] });
+    const { id, importacao: i } = await ateSimular(A, doModulo(m), 'Dia;Lugar\n20/12/2026;Sede\n21/12/2026;Retiro\n22/12/2026;Curral');
+    const g = certo(await gravar(A, id, i));
+    assert.deepEqual(g.importacao.desfazer, { jeito: 'exclui', quantas: 3 });
+    const [um] = await registros(m);
+    await prisma().registroStudio.updateMany({ where: { id: um.id }, data: { versao: { increment: 1 } } });
+    const r = certo(await chamar(A.admin, 'POST', `${base}/${id}/desfazer`, { empresa_id: A.empresa.id, confirmo: true }));
+    assert.deepEqual([r.desfeitas, r.ficaram, r.terminou], [2, 1, true], JSON.stringify(await linhas(A, id)));
+    assert.deepEqual((await registros(m)).map((x) => x.excluido_em !== null), [false, true, true]);
+    // Repetir não procura de novo o que já saiu.
+    const outra = certo(await chamar(A.admin, 'POST', `${base}/${id}/desfazer`, { empresa_id: A.empresa.id, confirmo: true }));
+    assert.deepEqual([outra.desfeitas, outra.ficaram], [0, 1]);
+  });
+
   test('publicar de novo sem mexer nesses campos não derruba a conferência; tirar um deles manda conferir outra vez', async () => {
     const m = await paraTodos(A, { formato: 1, tipo: 'modulo', nome: 'Chuva', titulo: ['c_lugar'], campos: [{ id: 'c_dia', tipo: 'data', rotulo: 'Dia', obrigatorio: true }, { id: 'c_lugar', tipo: 'texto_curto', rotulo: 'Lugar' }, { id: 'c_mm', tipo: 'decimal', rotulo: 'Milímetros', obrigatorio: true }] });
     const texto = 'Dia;Lugar;Milímetros\n20/12/2026;Sede;12,5\n21/12/2026;Retiro;3\n22/12/2026;Sede;8';

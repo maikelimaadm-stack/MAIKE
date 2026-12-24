@@ -1,5 +1,6 @@
 /** Importar depósitos: a operação é a do cadastro de depósito, que vale para todas as fazendas do cliente. */
 import { TETO_DE_CADASTROS, mudarPelaTela, nomeParecido, porChave } from './comum.js';
+import { desfazerPelaTela } from './desfazer.js';
 
 /** @param {any} d */
 const chaves = (d) => nomeParecido(d.nome);
@@ -27,6 +28,7 @@ export const DESTINO_DEPOSITOS = Object.freeze({
   /** @param {any} db @param {import('./comum.js').Onde} onde @param {string[]} recibos */
   gravados: async (db, { clienteId }, recibos) => (await db.localEstoque.findMany({ where: { cliente_id: clienteId, id: { in: recibos } }, select: { id: true } })).map((/** @type {any} */ x) => x.id),
   chaves,
+  desfazer: desfazerPelaTela({ tabela: 'localEstoque', url: '/locais-estoque', tela: 'LOCAIS', comEmpresa: false }),
   mudar: mudarPelaTela({ url: '/locais-estoque', telas: ['LOCAIS'], tabela: 'localEstoque', nome: 'nome', identifica: ['nome'], montar: (v) => ({ corpo: { ...v } }), comEmpresa: false }),
   /** @param {Record<string, any>} v */
   montar: (v) => ({ corpo: { ...v } }),
