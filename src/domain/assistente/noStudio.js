@@ -15,7 +15,7 @@ export const noStudioValido = (v) => {
 /** @param {NoStudio} o @returns {string} */
 export const urlNoStudio = ({ tipo, id, modulo, teste }) => {
   if (tipo === 'registro') return `${createPageUrl('ModuloCriado')}?m=${modulo}${teste ? '&teste=1' : ''}`;
-  const onde = tipo === 'relatorio' ? `parte=relatorios&relatorio=d:${id}` : tipo === 'automacao' ? `parte=automacoes&automacao=${id}` : `definicao=${id}`;
+  const onde = tipo === 'relatorio' ? `parte=relatorios&relatorio=d:${id}` : tipo === 'painel' ? `parte=relatorios&ver=paineis&painel=d:${id}` : tipo === 'automacao' ? `parte=automacoes&automacao=${id}` : `definicao=${id}`;
   return `${createPageUrl('MakStudio')}?${onde}`;
 };
 

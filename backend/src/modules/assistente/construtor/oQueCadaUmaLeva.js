@@ -22,6 +22,10 @@ export const LEVA_NA_AUTOMACAO = Object.freeze({
   avisar: [['aviso'], []], propor: [['proposta'], []], remover_acao: [['id'], []], repetir: [['como'], []],
 });
 /** @type {Leva} */
+export const LEVA_NO_PAINEL = Object.freeze({
+  definir_dados: [['dados'], []], definir_periodo: [['periodo'], []], incluir_parte: [['parte'], []], mudar_parte: [['id', 'parte'], []], mover_parte: [['id', 'para'], []], tirar_parte: [['id'], []],
+});
+/** @type {Leva} */
 const NOS_CAMPOS = Object.freeze({
   adicionar_campo: [['campo'], ['antes_de', 'secao']], alterar_campo: [['campo', 'dados'], []], mover_campo: [['campo'], ['antes_de', 'secao']], remover_campo: [['campo'], []], reativar_campo: [['campo'], []],
   adicionar_opcao: [['campo', 'opcao'], []], alterar_opcao: [['campo', 'opcao', 'dados'], []], ordenar_opcoes: [['campo', 'ordem'], []],

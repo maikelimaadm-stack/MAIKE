@@ -389,12 +389,12 @@ describe('contratos', () => {
   });
 
   test('tudo o que se cria é válido e segue a chave do Studio', () => {
-    assert.deepEqual([...CONSTRUTORES.keys()], ['modulo', 'aplicativo', 'extensao', 'relatorio', 'automacao']);
+    assert.deepEqual([...CONSTRUTORES.keys()], ['modulo', 'aplicativo', 'extensao', 'relatorio', 'painel', 'automacao']);
     for (const c of CONSTRUTORES.values()) assert.deepEqual(problemasDoConstrutor(c), []);
     const de = (env) => [...construtoresDaPessoa('u1', env).keys()];
     assert.deepEqual(de({}), []);
     assert.deepEqual(de({ [CHAVE]: 'u2' }), []);
-    assert.deepEqual(de({ [CHAVE]: 'u2,u1' }), ['modulo', 'aplicativo', 'extensao', 'relatorio', 'automacao']);
+    assert.deepEqual(de({ [CHAVE]: 'u2,u1' }), ['modulo', 'aplicativo', 'extensao', 'relatorio', 'painel', 'automacao']);
     assert.deepEqual(de({ MAK_IA_CONSTRUTOR_ENABLED: 'true', MAK_IA_CONSTRUTOR_PILOTO: 'u1' }), [], 'com o Studio no servidor, a automação antiga não se cria pela conversa');
     assert.deepEqual([...construtoresDaPessoa(undefined, { [CHAVE]: '*' }).keys()], []);
     assert.equal(sempreOferece(construtoresDaPessoa('u1', { [CHAVE]: '*' })), true);

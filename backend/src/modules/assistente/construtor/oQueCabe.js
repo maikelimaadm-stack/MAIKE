@@ -10,7 +10,7 @@ import { ehObjeto, semAcento } from '../../../../../compartilhado/makStudio/inde
 /** O que a IA lê de uma vez: acima disto a resposta seria cortada no meio, e ela leria uma lista pela metade. */
 const LETRAS = 14_500;
 /** As listas que crescem com o que a conta tem. */
-const LISTAS = Object.freeze(['dados', 'fatos', 'lancamentos_que_deixa_prontos', 'cadastros', 'modulos', 'indicadores', 'relatorios_do_aviso', 'ja_existem', 'pessoas']);
+const LISTAS = Object.freeze(['dados', 'fatos', 'lancamentos_que_deixa_prontos', 'cadastros', 'modulos', 'indicadores', 'relatorios_do_aviso', 'relatorios', 'ja_existem', 'pessoas']);
 const MINIMO = 8;
 
 const emLinha = (/** @type {any} */ v) => (Array.isArray(v) ? v.map((x) => (ehObjeto(x) ? JSON.stringify(x) : x)).join(', ') : ehObjeto(v) ? JSON.stringify(v) : String(v));

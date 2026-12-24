@@ -40,8 +40,10 @@ export default function MakStudio() {
   const parte = PARTES_DO_STUDIO.find((p) => p.id === pedida) ?? PARTES_DO_STUDIO[0];
   const relatorio = parte.id === "relatorios" ? parametros.get("relatorio") : null;
   const automacao = parte.id === "automacoes" ? parametros.get("automacao") : null;
-  // `g:` é o relatório que só a pessoa guardou: a conversa não o muda.
-  useAbertoNoChat("MakStudio", automacao ? "automacao" : relatorio?.startsWith("d:") ? "relatorio" : null, automacao ?? relatorio?.slice(2));
+  // `g:` é o relatório ou o painel que só a pessoa guardou: a conversa não o muda.
+  const painel = parte.id === "relatorios" ? parametros.get("painel") : null;
+  const montando = relatorio ?? painel;
+  useAbertoNoChat("MakStudio", automacao ? "automacao" : montando?.startsWith("d:") ? (relatorio ? "relatorio" : "painel") : null, automacao ?? montando?.slice(2));
   const barra = <BarraDePartes partes={PARTES_DO_STUDIO} atual={parte.id} />;
   if (!parte.Tela) return <ModulosDoStudio barra={barra} />;
   const Area = parte.explicita ? AreaPermissaoExplicita : React.Fragment;

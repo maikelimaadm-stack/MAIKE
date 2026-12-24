@@ -29,7 +29,7 @@ const ESPECIES = ['campo', 'conta', 'formula', 'percentual', 'acumulado', 'anter
 
 const limpo = (/** @type {any} */ v) => semAcento(v).replace(/[.\s]+$/, '');
 /** @param {any} v @param {Array<{ id: string, nomes: any[] }>} lista */
-const codigoDe = (v, lista) => {
+export const codigoDe = (v, lista) => {
   if (typeof v !== 'string' || !v.trim() || lista.some((x) => x.id === v)) return v;
   const servem = lista.filter((x) => x.nomes.some((n) => limpo(n) === limpo(v)));
   return servem.length === 1 ? servem[0].id : v;

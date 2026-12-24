@@ -80,6 +80,7 @@ describe('AssistenteFlutuante — o que foi criado no MAK Studio (D-PROD-781)', 
     [{ tipo: 'modulo', id: 'd1' }, 'definicao=d1'],
     [{ tipo: 'extensao', id: 'd2' }, 'definicao=d2'],
     [{ tipo: 'relatorio', id: 'd3' }, 'parte=relatorios&relatorio=d:d3'],
+    [{ tipo: 'painel', id: 'd5' }, 'parte=relatorios&ver=paineis&painel=d:d5'],
     [{ tipo: 'automacao', id: 'd4' }, 'parte=automacoes&automacao=d4'],
   ])('%o: o botão abre na tela certa e as listas do Studio se atualizam', async (no_studio, endereco) => {
     const { cliente, navegar } = await criar(no_studio);
