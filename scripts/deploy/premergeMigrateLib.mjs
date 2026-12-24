@@ -454,6 +454,9 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // D-PROD-817: EXPAND (aplicar só pela liberação do proprietário) — as visões guardadas do MAK Studio: a tabela nova "VisaoStudio",
   // com RLS, 1 unique e 1 índice tenant-first, 2 CHECKs, 2 FKs RESTRICT (Cliente e Definicao) e 1 CASCADE (Empresa). Nada em tabela antiga.
   '20270204110000_studio_visoes': '5fe96eace25d7e55f117d6862e94ce0c01d9abdb2c45f02ca86bb749c0bc212e',
+  // D-PROD-818: CONTRACT que só ALARGA (entrada em MIGRATIONS_CONTRACT_APROVADAS; aplicar só pela liberação do proprietário) — PDF e
+  // planilha num campo do MAK Studio: "mime" de 32 para 100 letras e o CHECK do arquivo recriado com os três tipos novos.
+  '20270204120000_studio_documentos': 'd53854560054c561d42f097cbf753e8e4dfc4d21932a1fa2d13e5aa7dc248063',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([
@@ -603,7 +606,8 @@ export const DO_RLS_APROVADOS = Object.freeze([
  * registro; sem `alter_antigas`; no resto, 5 índices não únicos e 6 colunas anuláveis).
  * D-PROD-731 (formato de sempre, aditivo: as 14 colunas, os 3 CHECKs, o UNIQUE e o índice parcial das automações com
  * condição em 2 tabelas antigas; no resto, as 6 tabelas novas).
- * São trinta e três.
+ * D-PROD-818 (formato de sempre, só alarga: o tipo do arquivo e o CHECK dele nos registros do MAK Studio; sem resto).
+ * São trinta e quatro.
  */
 export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
   '20261110300000_patrimonio_simplifica': Object.freeze({
@@ -1477,6 +1481,21 @@ export const MIGRATIONS_CONTRACT_APROVADAS = Object.freeze({
       'ALTER TABLE "AvisoInterno" ADD CONSTRAINT "AvisoInterno_prioridade_check" CHECK ("prioridade" IN (\'normal\', \'alta\', \'critica\'))',
       'CREATE UNIQUE INDEX "Automacao_cliente_id_definicao_id_empresa_id_key" ON "Automacao"("cliente_id", "definicao_id", "empresa_id")',
       'CREATE INDEX "AvisoInterno_em_aberto_idx" ON "AvisoInterno"("cliente_id", "automacao_id") WHERE "resolvido_em" IS NULL',
+    ]),
+  }),
+  // D-PROD-818: PDF e planilha num campo do MAK Studio. A mudança só ALARGA: nenhuma linha muda de valor (toda linha de hoje cumpre o
+  // CHECK novo), nenhuma coluna ou tabela sai ou muda de nome, nenhum DML. Só é CONTRACT porque a allowlist EXPAND recusa, em tabela
+  // antiga, ALTER COLUMN e CHECK. Depois da guarda (hash pinado; confere que a tabela existe, que "mime" ainda tem 32 letras e que o
+  // CHECK é o anterior, e trava a tabela em ACCESS EXCLUSIVE), EXATAMENTE as 3 instruções abaixo, nesta ordem (texto pinado).
+  '20270204120000_studio_documentos': Object.freeze({
+    decisao: 'D-PROD-818',
+    guarda_sha256: '6761993703bffa7f877e7557944c5eaaf0d38bc3dea2be9a6c656bdc7d826cd6',
+    drop: Object.freeze([]),
+    literais_guarda: Object.freeze(['RegistroStudioArquivo']),
+    alter_antigas: Object.freeze([
+      'ALTER TABLE "RegistroStudioArquivo" ALTER COLUMN "mime" SET DATA TYPE VARCHAR(100)',
+      'ALTER TABLE "RegistroStudioArquivo" DROP CONSTRAINT "RegistroStudioArquivo_foto_check"',
+      'ALTER TABLE "RegistroStudioArquivo" ADD CONSTRAINT "RegistroStudioArquivo_foto_check" CHECK (("mime" IN (\'image/jpeg\', \'image/png\', \'image/webp\') AND "tamanho" BETWEEN 1 AND 716800) OR ("mime" IN (\'application/pdf\', \'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\', \'text/csv\') AND "tamanho" BETWEEN 1 AND 2621440))',
     ]),
   }),
 });

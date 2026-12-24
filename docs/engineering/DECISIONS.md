@@ -17999,6 +17999,22 @@ A D-PROD-846 ensinou as telas a não somar lados contrários e a fechar o plano 
 - **Reversão:** reverter o commit; as tabelas ficam, sem uso e sem estorvo. Apagá-las perde comentários e visões, e só com o sim dele.
 - **Prova:** `makStudioComentariosEVisoes.test.mjs`, `makStudioRegistrosLigados.test.mjs`, `makStudioComentariosD817.test.jsx`, `makStudioVisoesD817.test.jsx`, `makStudioHoraDaFazendaD817.test.jsx`.
 
+## D-PROD-818 — MAK Studio: PDF e planilha num campo
+
+**Data:** 2026-12-24 · **Tipo:** funcionalidade (servidor, web, Android e iPhone), com migração que só alarga · **Base:** D-PROD-741, 782 e 817
+
+- **Contexto:** o campo de um módulo só guardava foto. Contrato, nota e tabela de preço ficavam fora do registro.
+- **O campo Documento:** guarda PDF, planilha (XLSX e CSV) e imagem, até 2,5 MB cada, com o limite de quantos o campo aceita. Mostra nome e tamanho; dá para incluir, tirar e baixar. Vale a permissão do campo.
+- **Quem diz o que o arquivo é são os bytes dele**, nunca o nome nem o que o aparelho declara. Programa, página, planilha com macro, arquivo vazio ou de outro tipo são recusados na hora, no aparelho e no servidor, com o motivo.
+- **Nunca abre dentro do sistema:** é sempre baixado, com o tipo conferido, `nosniff` e sem ficar guardado no navegador. O nome sai sem pasta, sem letra invisível e com a extensão certa. No aplicativo do aparelho, que não guarda arquivo, a tela diz para baixar pelo site.
+- **Sem internet:** o documento espera na fila com o registro; com "só no Wi-Fi", o registro sobe e o documento espera.
+- **Banco:** `20270204120000_studio_documentos` (sha256 `d5385456…`), em `RegistroStudioArquivo`: o tipo do arquivo passa de 32 para 100 letras, e o CHECK volta aceitando também os três tipos novos. A foto continua com os mesmos 700 KB. É CONTRACT só porque a regra do repositório não deixa mexer em tabela antiga sem decisão própria; nenhuma linha muda. Ensaio e volta em `maike/modulo-unico/banco-studio-2/`.
+- **Conversa do MAK IA:** cria o campo a pedido ("um campo para anexar o contrato"). O arquivo em si se põe na tela.
+- **Alternativa recusada:** mostrar o PDF na tela. Abrir arquivo de fora dentro do site é o caminho comum de ataque, e baixar resolve.
+- **R14/R15/R16:** a mesma tela no site, no Android e no iPhone, com os componentes que já existem.
+- **Reversão:** reverter o commit; o que foi guardado fica no banco. Voltar a regra do banco só sem documento guardado, e só com o sim dele.
+- **Prova:** `makStudioDocumentos.test.mjs`, `makStudioDocumentosD818.test.jsx`, `premerge-migrate.test.mjs` (B100) e `migrations.test.mjs` (B46).
+
 ## D-PROD-819 — A prova final do MAK Studio, do começo ao fim, e o que ela achou
 
 **Data:** 2026-12-24 · **Tipo:** telas e ensaio, sem migração · **Base:** D-PROD-743, 802, 808, 816 e 840
