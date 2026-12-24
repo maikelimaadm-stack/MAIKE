@@ -50,7 +50,7 @@ export default function FormularioDoModulo({ tela, secao, aoMudarSecao, por, nov
         if (!campo.editavel) return campos;
         // No celular os três pontos ficam na linha do número do item; no computador, ao lado dos campos.
         const menu = (
-          <div key={`${l.linha_id}.acoes`} className={celular ? "col-span-12 mk-studio__item-cab" : "mk-studio__item-menu"}>
+          <div key={`${l.linha_id}.acoes`} className={celular ? "col-span-12 mk-studio__item-cab" : undefined}>
             {celular ? <span>{t("studio.itemNumero", "Item {{numero}}", { numero: n + 1 })}</span> : null}
             <MenuDaLinha
               rotulo={t("studio.opcoesDoItem", "Opções do item {{numero}}", { numero: n + 1 })}
@@ -61,7 +61,7 @@ export default function FormularioDoModulo({ tela, secao, aoMudarSecao, por, nov
             />
           </div>
         );
-        return celular ? [menu, ...campos] : [...campos, menu];
+        return celular ? [menu, ...campos] : <div key={l.linha_id} className="mk-studio__item"><div className="mg-b1-form-grid">{campos}</div>{menu}</div>;
       })}
     </React.Fragment>
   );
