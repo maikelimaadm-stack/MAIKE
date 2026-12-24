@@ -69,10 +69,16 @@ export const comOsCodigosDaPlataforma = (partida, alteracoes, existe) => {
   /** A conta de um relatório agrupado é entre as colunas dele; a de uma lista, entre os campos de cada linha. */
   const naFormula = agrupado({ grupos: ultima('agrupar')?.grupos ?? partida?.grupos, colunas }) ? doPedido : daLista;
 
+  /** "Por mês", sem dizer de quê: a data de que a lista conta o período. @param {any} g */
+  const comAData = (g) => {
+    const por = !ehObjeto(g) || typeof g.campo !== 'string' || g.por !== undefined || daLista(g.campo) !== g.campo || nomes.some((/** @type {any} */ x) => x.id === g.campo) ? null : semAcento(g.campo).replace(/^por /, '');
+    const data = existe.fontes?.[String(pedida ?? partida?.fonte)]?.data;
+    return por && Object.hasOwn(POR_QUANTO, por) && data ? { ...g, campo: data, por } : g;
+  };
   /** O grupo que vira colunas, como a IA o chama: "vencimento", "mês", "Vencimento por mês" ou o próprio grupo. @param {any} dito */
   const grupoDe = (dito) => {
     const v = ehObjeto(dito) && typeof dito.campo === 'string' ? idDoGrupo({ ...dito, campo: daLista(dito.campo) }) : dito;
-    const lista = [ultima('agrupar')?.grupos ?? partida?.grupos ?? []].flat().filter((g) => typeof g?.campo === 'string').map((g) => {
+    const lista = [ultima('agrupar')?.grupos ?? partida?.grupos ?? []].flat().map(comAData).filter((g) => typeof g?.campo === 'string').map((g) => {
       const campo = daLista(g.campo);
       const nome = campos.find((/** @type {any} */ c) => c.id === campo)?.nome ?? campo;
       const por = POR_QUANTO[g.por ?? 'dia'];
@@ -121,7 +127,8 @@ export const comOsCodigosDaPlataforma = (partida, alteracoes, existe) => {
       case 'propor': return { ...a, proposta: daProposta(a.proposta) };
       // Quem agrupa compara o grupo; o relatório filtra antes de agrupar.
       case 'definir_condicao': return andar(a, agrupa ? doPedido : daLista);
-      case 'agrupar': case 'definir_colunas': case 'coluna': return andar(a, daLista);
+      case 'agrupar': return andar(Array.isArray(a.grupos) ? { ...a, grupos: a.grupos.map(comAData) } : a, daLista);
+      case 'definir_colunas': case 'coluna': return andar(a, daLista);
       case 'ordenar': return andar(a, doPedido);
       case 'cruzar': return { ...a, ...(a.grupo === undefined ? {} : { grupo: grupoDe(a.grupo) }) };
       case 'definir_indicador': return { ...a, ...(a.indicador === undefined ? {} : { indicador: andar(comODeAntes(a.indicador, partida?.indicador), doPedido) }) };

@@ -52,6 +52,37 @@ const comOsCadastros = (conferir) => async (/** @type {any} */ d, /** @type {any
   return { problemas: [...await NA_PLATAFORMA.naoAchados(d, await paraLer(c.ctx), c.ctx.antes, c.nomes), ...problemas] };
 };
 
+const palavrasDe = (/** @type {any} */ t) => semAcento(t).split(/[^a-z0-9]+/).filter((p) => p.length > 2).map((p) => p.replace(/s$/, ''));
+/** Os que têm alguma palavra do que foi dito, os de mais palavras em comum primeiro. @param {any} dito @param {Array<{ id: string, nome: string }>} lista */
+const parecidos = (dito, lista) => {
+  const ditas = palavrasDe(dito);
+  const pontos = (/** @type {any} */ x) => { const dele = palavrasDe(`${x.nome} ${x.id}`); return ditas.filter((p) => dele.includes(p)).length; };
+  return lista.map((x) => ({ x, n: pontos(x) })).filter((p) => p.n).sort((a, b) => b.n - a.n).slice(0, 5).map((p) => p.x);
+};
+const comCodigo = (/** @type {any[]} */ l) => l.map((x) => `${x.nome} (${x.id})`).join(', ');
+/**
+ * O que não se achou volta com o que há de parecido: a IA acerta na segunda tentativa, em vez de adivinhar outro nome. Sem
+ * nada parecido, vão os nomes todos, uma vez só. @param {(d: any, c: any) => Promise<{ problemas: any[] }>} conferir
+ */
+const comDicas = (conferir) => async (/** @type {any} */ d, /** @type {any} */ c) => {
+  const r = await conferir(d, c);
+  const fontes = Object.entries(c.existe.fontes).map(([id, f]) => ({ id, nome: /** @type {any} */ (f).nome }));
+  const campos = c.existe.fontes[String(d?.fonte ?? d?.olhar?.fonte)]?.campos ?? [];
+  let listados = false;
+  const dica = (/** @type {any} */ p) => {
+    const dito = /: ([^:]+)$/.exec(p.mensagem)?.[1];
+    if (p.mensagem === 'período desconhecido') return `; use um de: ${TIPOS_PERIODO.join(', ')}. Uma semana é ultimos_dias com dias 7`;
+    if (p.codigo === 'dados_desconhecidos' && dito) { const l = parecidos(dito, fontes); return l.length ? `. Parecidos: ${comCodigo(l)}` : ''; }
+    if (!['campo_desconhecido', 'CAMPO_DESCONHECIDO'].includes(p.codigo) || !dito || !campos.length || /coluna/.test(p.mensagem)) return '';
+    const l = parecidos(dito, campos);
+    if (l.length) return `. Parecidos: ${comCodigo(l)}`;
+    if (listados) return '';
+    listados = true;
+    return `. Os campos são: ${comCodigo(campos)}`;
+  };
+  return { ...r, problemas: r.problemas.map((/** @type {any} */ p) => ({ ...p, mensagem: `${p.mensagem}${dica(p)}` })) };
+};
+
 /** As listas pelo nome e, das pedidas (ou da que a definição já usa), os campos. @param {any} v @param {any} c @param {string|undefined} [daDefinicao] */
 const dadosDoVocabulario = (v, { ctx }, daDefinicao) => {
   const pedidos = [...new Set([...(ctx.dados ?? []), ...(daDefinicao ? [daDefinicao] : [])])];
@@ -189,7 +220,7 @@ const EXEMPLO_RELATORIO = Object.freeze([
 /** @type {import('./contratoConstrutor.js').Construtor} */
 export const CONSTRUTOR_RELATORIO = ligarConstrutor({
   ...RELATORIO,
-  conferir: comOsCadastros(conferirCom(RELATORIO)),
+  conferir: comDicas(comOsCadastros(conferirCom(RELATORIO))),
   vocabulario: (/** @type {any} */ c) => {
     const v = RELATORIO.vocabulario(c);
     const { ctx } = c;
@@ -225,10 +256,14 @@ const EXEMPLO_AUTOMACAO = Object.freeze([
   { op: 'avisar', aviso: { titulo: 'Contas que vencem em 3 dias', texto: '{parceiro}: {saldo} em {vencimento}', categoria: 'financeiro', juntar: true } },
 ]);
 const SO_ADMINISTRADOR = Object.freeze({ codigo: 'so_administrador', caminho: '', mensagem: 'só o administrador cuida das automações', impede: 'rascunho' });
-const conferirNaPlataforma = comOsCadastros(conferirCom(AUTOMACAO));
+const conferirNaPlataforma = comDicas(comOsCadastros(conferirCom(AUTOMACAO)));
 /** O indicador citado que ainda é rascunho não existe para a regra: a IA fica sabendo o que falta, e não que ele não existe. @param {any} d @param {any} c */
 const conferirAutomacao = async (d, c) => {
-  const r = await conferirNaPlataforma(d, c);
+  const conferido = await conferirNaPlataforma(d, c);
+  // "{valor total}" não é código de campo: sem isto, o aviso chegaria com as chaves escritas.
+  const textos = (/** @type {any} */ a) => [['titulo', a?.titulo], ['texto', a?.texto], ...Object.entries(ehObjeto(a?.corpo) ? a.corpo : {}).map(([k, v]) => [`corpo.${k}`, /** @type {any} */ (v)?.texto])];
+  const soltas = (d?.entao ?? []).flatMap((/** @type {any} */ a, /** @type {number} */ i) => textos(a).flatMap(([k, t]) => (String(t ?? '').match(/\{[^{}]*\}/g) ?? []).filter((m) => !/^\{[a-z][a-z0-9_]*\}$/.test(m)).map((m) => ({ codigo: 'campo_desconhecido', caminho: `entao[${i}].${k}`, mensagem: `o texto cita ${m}, que não é um campo. Pode citar: ${comCodigo(camposDaRegra(d, c.existe))}`, impede: 'rascunho' }))));
+  const r = { ...conferido, problemas: [...conferido.problemas, ...soltas] };
   const citado = d?.olhar?.indicador;
   if (typeof citado !== 'string' || Object.hasOwn(c.existe.indicadores, citado)) return r;
   const rascunho = c.existem.find((/** @type {any} */ x) => x.tipo === TIPO_RELATORIO && (semAcento(x.nome) === semAcento(citado) || codigoDoIndicador('publicado', x.id) === citado));
