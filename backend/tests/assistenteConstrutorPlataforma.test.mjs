@@ -18,9 +18,10 @@ const { antiga, final, linhas, usar } = await import('./iaFalsaDoConstrutor.mjs'
 const { MAX_RESULTADO_CHARS_PADRAO, definirFabricaClienteAssistente } = await import('../src/modules/assistente/assistenteService.js');
 const { comOsCodigosDaPlataforma } = await import('../src/modules/assistente/construtor/peloNomeDaPlataforma.js');
 const { contaEmPalavras } = await import('../src/modules/assistente/construtor/contaEmPalavras.js');
+const { CONSTRUTOR_PAINEL } = await import('../src/modules/assistente/construtor/construtorPainel.js');
 const { CONSTRUTOR_REGRA, CONSTRUTOR_RELATORIO } = await import('../src/modules/assistente/construtor/construtorPlataforma.js');
 const { CONSTRUTOR_APLICATIVO, CONSTRUTOR_CAMPOS, CONSTRUTOR_MODULO } = await import('../src/modules/assistente/construtor/construtorStudio.js');
-const { LEVA_NA_AUTOMACAO, LEVA_NO_RELATORIO, LEVA_NO_STUDIO } = await import('../src/modules/assistente/construtor/oQueCadaUmaLeva.js');
+const { LEVA_NA_AUTOMACAO, LEVA_NO_PAINEL, LEVA_NO_RELATORIO, LEVA_NO_STUDIO } = await import('../src/modules/assistente/construtor/oQueCadaUmaLeva.js');
 
 const fetchOriginal = globalThis.fetch;
 /** @type {any} */
@@ -212,7 +213,7 @@ describe('nada do que a IA mandou some calado (D-PROD-832)', () => {
   });
 
   test('toda alteração que se ensina está na lista do que cada uma leva, e o exemplo dela passa', () => {
-    for (const [construtor, leva] of [[CONSTRUTOR_RELATORIO, LEVA_NO_RELATORIO], [CONSTRUTOR_REGRA, LEVA_NA_AUTOMACAO], [CONSTRUTOR_MODULO, LEVA_NO_STUDIO], [CONSTRUTOR_APLICATIVO, LEVA_NO_STUDIO], [CONSTRUTOR_CAMPOS, LEVA_NO_STUDIO]]) {
+    for (const [construtor, leva] of [[CONSTRUTOR_RELATORIO, LEVA_NO_RELATORIO], [CONSTRUTOR_REGRA, LEVA_NA_AUTOMACAO], [CONSTRUTOR_PAINEL, LEVA_NO_PAINEL], [CONSTRUTOR_MODULO, LEVA_NO_STUDIO], [CONSTRUTOR_APLICATIVO, LEVA_NO_STUDIO], [CONSTRUTOR_CAMPOS, LEVA_NO_STUDIO]]) {
       for (const a of construtor.alteracoes) {
         assert.ok(leva[a.op], `${construtor.tipo}: ${a.op}`);
         const [precisa, pode] = leva[a.op];
@@ -727,6 +728,76 @@ describe('a pagar não se soma com a receber, e a revisão pronta cumpre o plano
     assert.equal(feito(corpo('CORRETIVA', { plano_id: { campo: 'plano_id' } })).plano_id, undefined);
     assert.equal(feito(corpo('PREVENTIVA'), { fonte: 'outra' }).plano_id, undefined);
     assert.equal(feito(corpo('PREVENTIVA'), { mais: [{ op: 'agrupar', campos: ['bem'], contas: [] }] }).plano_id, undefined, 'no grupo não há um plano só');
+  });
+});
+
+describe('o painel montado pela conversa (D-PROD-838)', () => {
+  const relatorioPronto = async (nome, mais = []) => {
+    const { volta, acao } = await cartao('relatorio', [{ op: 'definir_nome', nome }, { op: 'escolher_dados', fonte: 'Produtos' }, { op: 'agrupar', grupos: ['Unidade de estoque'] }, { op: 'definir_colunas', colunas: [{ id: 'quantos', nome: 'Quantos', conta: 'contagem' }] }, ...mais]);
+    assert.equal(volta.proposto, true, JSON.stringify(volta));
+    await confirmar(acao.vale);
+    return (await definicoes()).at(-1);
+  };
+  const GRAFICO = [{ op: 'definir_grafico', grafico: { tipo: 'barras', colunas: ['quantos'] } }];
+
+  test('pelo nome, na ordem dela, com o cartão em palavras; confirmado, abre em Painéis', async () => {
+    const [comGrafico, semGrafico] = [await relatorioPronto('Produtos por unidade', GRAFICO), await relatorioPronto('Lista por unidade')];
+    await publicar(comGrafico); await publicar(semGrafico);
+    const ia = antiga([usar('vocabulario_construcao', { tipo: 'painel' }), final()]);
+    await perguntar('monta um painel da fazenda');
+    const v = ia.voltou(0);
+    assert.ok(ia.tamanho(0) < MAX_RESULTADO_CHARS_PADRAO, String(ia.tamanho(0)));
+    assert.deepEqual(v.relatorios.map((r) => [r.nome, r.grafico ?? false]).sort(), [['Lista por unidade', false], ['Produtos por unidade', true]]);
+    const [indicador] = v.indicadores;
+    assert.ok(indicador.id && indicador.nome);
+
+    const { volta, acao } = await cartao('painel', [
+      { op: 'definir_nome', nome: 'Minha fazenda' }, { op: 'definir_periodo', periodo: 'este mês' }, { op: 'incluir_parte', texto: 'Hoje' }, { op: 'incluir_parte', parte: { indicador: indicador.nome } },
+      { op: 'incluir_parte', parte: { relatorio: 'produtos por unidade', largura: 'metade' } }, { op: 'incluir_parte', parte: { tipo: 'relatório', relatorio: 'Lista por unidade' } },
+    ]);
+    assert.equal(volta.proposto, true, JSON.stringify(volta));
+    const l = linhas(acao);
+    assert.deepEqual([l.Nome, l['1º'], l['2º'], l['3º'], l['4º']], ['Minha fazenda', 'título: Hoje', `indicador: ${indicador.nome}`, 'relatório: Produtos por unidade, em gráfico, em meia largura', 'relatório: Lista por unidade, em tabela, na largura toda']);
+    assert.match(l.Período, /^este mês, em tudo/);
+    assert.match(l['Como fica'], /rascunho.*Painéis/);
+    assert.ok(!JSON.stringify(acao.linhas).includes(comGrafico.id), 'nenhum código no cartão');
+
+    const feito = await confirmar(acao.vale);
+    const painel = (await definicoes()).at(-1);
+    assert.deepEqual([painel.tipo, painel.situacao, feito.no_studio], ['painel', 'rascunho', { tipo: 'painel', id: painel.id }]);
+    await publicar(painel);
+    assert.deepEqual(certo(await chamar('GET', `/plataforma/paineis?empresa_id=${x.e1.id}`, x.token)).publicados.map((p) => p.nome), ['Minha fazenda']);
+
+    const muda = async (alteracoes) => { const r = await cartao('painel', alteracoes, { id: painel.id }); assert.equal(r.volta.proposto, true, JSON.stringify(r.volta)); return r.acao.linhas.map((x) => `${x.rotulo}: ${x.valor}`).join('\n'); };
+    const tirou = await muda([{ op: 'tirar_parte', id: 'Hoje' }]);
+    assert.match(tirou, /Sai: título: Hoje/);
+    assert.ok(!/Muda|Ordem|Entra/.test(tirou), `só o que saiu: ${tirou}`);
+    assert.match(await muda([{ op: 'mover_parte', id: 'Lista por unidade', para: 0 }]), /Ordem: Lista por unidade, Hoje, /);
+    assert.match(await muda([{ op: 'mudar_parte', id: 'produtos por unidade', mostra: 'tabela' }]), /Muda: relatório: Produtos por unidade, em gráfico, em meia largura → .*em tabela/);
+    assert.match(await muda([{ op: 'definir_periodo', periodo: null }]), /Período: este mês.* → cada relatório no período dele/);
+  });
+
+  test('o que não serve volta com o que fazer, sem cartão', async () => {
+    await relatorioPronto('Ainda rascunho');
+    const recusa = async (parte) => { const { volta, acao } = await cartao('painel', [{ op: 'definir_nome', nome: 'P' }, { op: 'incluir_parte', parte }]); assert.equal(acao, undefined); return JSON.stringify(volta.problemas); };
+    assert.match(await recusa({ relatorio: 'Ainda rascunho' }), /só entra num painel depois de publicado/);
+    assert.match(await recusa({ relatorio: 'Gasto de diesel' }), /não há o relatório .*entre os publicados/);
+    assert.match(await recusa({ indicador: 'valor do estoque inventado' }), /não há o indicador .*(Parecidos|procurar)/);
+    assert.match(await recusa({ relatorio: 'x', cor: 'verde' }), /cor/);
+    assert.match(JSON.stringify((await cartao('painel', [{ op: 'definir_nome', nome: 'Vazio' }])).volta.problemas), /inclua um relatório ou um indicador/);
+    assert.match(JSON.stringify((await cartao('painel', [{ op: 'definir_nome', nome: 'P' }, { op: 'incluir_parte', parte: { texto: 'A' }, posicao: 1 }])).volta.problemas), /incluir_parte: não leva .*posicao/);
+  });
+
+  test('o painel com um relatório que saiu de uso ainda aceita outra mudança', async () => {
+    const [um, dois] = [await relatorioPronto('Um', GRAFICO), await relatorioPronto('Dois', GRAFICO)];
+    await publicar(um); await publicar(dois);
+    const { acao } = await cartao('painel', [{ op: 'definir_nome', nome: 'Os dois' }, { op: 'incluir_parte', relatorio: 'Um' }, { op: 'incluir_parte', relatorio: 'Dois' }]);
+    await confirmar(acao.vale);
+    const painel = (await definicoes()).at(-1);
+    await prisma().definicao.update({ where: { id: dois.id }, data: { situacao: 'desativado' } });
+    const { volta } = await cartao('painel', [{ op: 'definir_nome', nome: 'Só um' }], { id: painel.id });
+    assert.equal(volta.proposto, true, JSON.stringify(volta));
+    assert.match(JSON.stringify(volta.falta_para_publicar), /saiu de uso|não há o relatório/);
   });
 });
 

@@ -135,6 +135,23 @@ export const normalizarRelatorio = (alteracoes) => {
   });
 };
 
+// ─── o painel ────────────────────────────────────────────────────────────────
+
+const MOSTRA = Object.freeze({ grafico: 'grafico', desenho: 'grafico', tabela: 'tabela', lista: 'tabela', numeros: 'tabela' });
+const LARGURA = Object.freeze({ meia: 'meia', metade: 'meia', 'meia largura': 'meia', inteira: 'inteira', inteiro: 'inteira', toda: 'inteira', cheia: 'inteira', 'largura toda': 'inteira' });
+/** A parte nova sem o tipo diz qual é pelo que cita; ao mudar, ela já tem o dela. @param {any} parte @param {boolean} nova */
+const acertarParte = (parte, nova) => {
+  if (!ehObjeto(parte)) return parte;
+  const tipo = parte.tipo ?? (!nova ? undefined : parte.relatorio !== undefined ? 'relatorio' : parte.indicador !== undefined ? 'indicador' : parte.texto !== undefined ? 'titulo' : undefined);
+  return { ...parte, ...(tipo === undefined ? {} : { tipo: typeof tipo === 'string' ? semAcento(tipo) : tipo }), ...(typeof parte.mostra === 'string' ? { mostra: peloMapa(MOSTRA, semAcento(parte.mostra)) } : {}), ...(typeof parte.largura === 'string' ? { largura: peloMapa(LARGURA, semAcento(parte.largura)) } : {}) };
+};
+/** @param {any[]} alteracoes */
+export const normalizarPainel = (alteracoes) => alteracoes.map((/** @type {any} */ bruta) => {
+  if (!ehObjeto(bruta)) return bruta;
+  const a = acertarPeriodo(naCaixa(comNome({ ...bruta }), { definir_dados: 'dados', definir_periodo: 'periodo', incluir_parte: 'parte', mudar_parte: 'parte' }, ['id']));
+  return a.parte === undefined ? a : { ...a, parte: acertarParte(a.parte, a.op === 'incluir_parte') };
+});
+
 // ─── a automação ─────────────────────────────────────────────────────────────
 
 const DIAS = Object.freeze({ segunda: 1, terca: 2, quarta: 3, quinta: 4, sexta: 5, sabado: 6, domingo: 7 });

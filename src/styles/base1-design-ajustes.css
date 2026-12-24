@@ -1908,6 +1908,50 @@ body.b1-tela .b1-fr-sheet__limpar {
   pointer-events: none;
 }
 
+/* ── O botão do MAK IA e o canto ocupado (D-PROD-836) ──────────────────────────────────────────────────────────────
+   O canto de baixo à direita já tem dono nas listas do celular (a pilha do "+") e no Mapa Geral (a coluna do "+"). Quem
+   ocupa avisa em `data-mk-canto` no <html> (useCantoDoMakIa.js) e o botão do MAK IA dá o lugar. */
+html[data-mk-canto] .mk-ia-botao {
+  transition: transform 0.2s ease, visibility 0.2s;
+}
+
+@media (max-width: 767px) {
+  html[data-mk-canto] .mk-ia-botao {
+    right: auto;
+    left: max(14px, var(--mk-safe-left, 0px));
+    bottom: calc(74px + var(--mk-tabbar-fundo));
+  }
+
+  /* rolando a lista para baixo, some com a pilha: ali ele cobriria o nome dos itens */
+  html[data-mk-canto="recolhido"] .mk-ia-botao {
+    transform: scale(0);
+    visibility: hidden;
+  }
+
+  /* no mapa, a esquerda de baixo é da linha do resumo: fica logo acima dela */
+  html[data-mk-canto^="mapa"] .mk-ia-botao {
+    bottom: calc(122px + var(--mk-tabbar-fundo));
+  }
+}
+
+/* tablet e computador: ao lado da coluna do mapa, sem cobrir a atribuição embaixo; editando, acima da barra do editor */
+@media (min-width: 768px) {
+  html[data-mk-canto^="mapa"] .mk-ia-botao {
+    right: 88px;
+    bottom: 48px;
+  }
+
+  html[data-mk-canto="mapa-editando"] .mk-ia-botao {
+    bottom: 80px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-mk-canto] .mk-ia-botao {
+    transition: none;
+  }
+}
+
 .mk-dial__fab {
   width: 56px;
   height: 56px;

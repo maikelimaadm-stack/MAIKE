@@ -668,7 +668,7 @@ export default function AssistenteFlutuante({ empresaId, tela = null, comNavInfe
           data-testid="assistente-botao"
           aria-label={t("settings.abrirOAssistente", "Abrir o assistente")}
           onClick={abrir}
-          className={`ds-botao ds-botao--icone ds-botao--grande fixed right-4 md:bottom-6 md:right-6 ${baseBotao} z-[44] flex h-14 w-14 items-center justify-center rounded-full border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] shadow-lg`}>
+          className={`mk-ia-botao ds-botao ds-botao--icone ds-botao--grande fixed right-4 md:bottom-6 md:right-6 ${baseBotao} z-[44] flex h-14 w-14 items-center justify-center rounded-full border border-[color:var(--ds-borda)] bg-[color:var(--ds-superficie)] shadow-lg`}>
           <EsferaMakIA estado="esperando" tamanho={52} testId="assistente-esfera-botao" />
           {avisos.novos.length ? (
             <span

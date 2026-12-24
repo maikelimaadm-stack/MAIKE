@@ -33,7 +33,7 @@ import { ligarConstrutor, mudancasDoResumo } from './contratoConstrutor.js';
 /** O mesmo pedido confere, resume e simula: a pessoa e o que ela vê se leem uma vez. @type {WeakMap<object, Promise<any>>} */
 const lidos = new WeakMap();
 /** @param {ContextoDoConstrutor} ctx */
-const contexto = (ctx) => {
+export const contexto = (ctx) => {
   const achado = lidos.get(ctx) ?? (async () => {
     // Sem fazenda: a definição vale para a conta, e pode citar o módulo criado de qualquer fazenda dela, como na tela.
     const [pessoa, lista] = await Promise.all([portaMaike.pessoaComModulos(ctx.contexto, null), ctx.ler?.('studio.definicao.listar')]);
@@ -46,7 +46,7 @@ const contexto = (ctx) => {
   return achado;
 };
 /** Quem lê os dados é a pessoa, na fazenda da conversa. @param {ContextoDoConstrutor} ctx */
-const paraLer = async (ctx) => ({ porta: portaMaike, pessoa: await portaMaike.pessoaComModulos(ctx.contexto, ctx.empresaId), empresaId: ctx.empresaId });
+export const paraLer = async (ctx) => ({ porta: portaMaike, pessoa: await portaMaike.pessoaComModulos(ctx.contexto, ctx.empresaId), empresaId: ctx.empresaId });
 /** O que a peça confere e, se ela deixar passar, os cadastros citados pelo código. @param {(d: any, c: any) => { problemas: any[] }} conferir */
 const comOsCadastros = (conferir) => async (/** @type {any} */ d, /** @type {any} */ c) => {
   const { problemas } = conferir(d, c);
@@ -61,12 +61,12 @@ const comOsCadastros = (conferir) => async (/** @type {any} */ d, /** @type {any
 const SEM_PESO = new Set(['uma', 'foi', 'dos', 'das', 'por', 'para', 'com', 'que', 'nos', 'nas']);
 const palavrasDe = (/** @type {any} */ t) => semAcento(t).split(/[^a-z0-9]+/).filter((p) => p.length > 2 && !SEM_PESO.has(p)).map((p) => p.replace(/s$/, ''));
 /** Os que têm alguma palavra do que foi dito, os de mais palavras em comum primeiro. @param {any} dito @param {Array<{ id: string, nome: string }>} lista */
-const parecidos = (dito, lista) => {
+export const parecidos = (dito, lista) => {
   const ditas = palavrasDe(dito);
   const pontos = (/** @type {any} */ x) => { const dele = palavrasDe(`${x.nome} ${x.id}`); return ditas.filter((p) => dele.includes(p)).length; };
   return lista.map((x) => ({ x, n: pontos(x) })).filter((p) => p.n).sort((a, b) => b.n - a.n).slice(0, 5).map((p) => p.x);
 };
-const comCodigo = (/** @type {any[]} */ l) => l.map((x) => `${x.nome} (${x.id})`).join(', ');
+export const comCodigo = (/** @type {any[]} */ l) => l.map((x) => `${x.nome} (${x.id})`).join(', ');
 /**
  * O que não se achou volta com o que há de parecido: a IA acerta na segunda tentativa, em vez de adivinhar outro nome. Sem
  * nada parecido, vão os nomes todos, uma vez só. @param {(d: any, c: any) => Promise<{ problemas: any[] }>} conferir
@@ -119,8 +119,8 @@ const completar = async (partida, alteracoes, _registro, ctx) => {
   return { alteracoes: comOsCodigosDaPlataforma(partida, alteracoes, { ...c.existe, relatorios: Object.fromEntries(relatoriosPublicados(c).map((d) => [d.id, d])) }) };
 };
 /** @param {any} d */
-const copiar = (d) => ({ definicao: { ...structuredClone(d), nome: copiaDe(d.nome) } });
-const jaExistem = (/** @type {any} */ c, /** @type {string} */ tipo) => c.existem.filter((/** @type {any} */ d) => d.tipo === tipo).map((/** @type {any} */ d) => ({ id: d.id, nome: d.nome, situacao: d.situacao }));
+export const copiar = (d) => ({ definicao: { ...structuredClone(d), nome: copiaDe(d.nome) } });
+export const jaExistem = (/** @type {any} */ c, /** @type {string} */ tipo) => c.existem.filter((/** @type {any} */ d) => d.tipo === tipo).map((/** @type {any} */ d) => ({ id: d.id, nome: d.nome, situacao: d.situacao }));
 const enxutos = (/** @type {any[]} */ indicadores) => indicadores.map((i) => ({ id: i.id, nome: i.nome, ...(i.com_periodo ? { com_periodo: true } : {}), ...(i.recortes.length ? { recortes: i.recortes } : {}) }));
 
 // ─── o cartão, em palavras ───────────────────────────────────────────────────

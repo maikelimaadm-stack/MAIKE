@@ -76,6 +76,7 @@ import { lerFiltrosMapaGeral, salvarFiltrosMapaGeral, normalizarFiltrosMapa, cam
 import { acoesDoFoco, camadasDoFoco, coloracaoDoFoco, focoEmVigor, focosPermitidos, painelDoFoco, tiposDoEditor } from "@/lib/mapaFoco";
 import { useAuth } from "@/lib/AuthContext";
 import { useFiltroDoAssistente } from "@/hooks/useFiltroDoAssistente";
+import { useCantoDoMakIa } from "@/hooks/useCantoDoMakIa";
 import { casarNomes } from "@/domain/assistente/filtroTela";
 import { contextoWebGLPerdido, mensagemFalhaMapa, navegadorTemWebGL, mensagemWebglDesligado } from "@/lib/maplibre/falhaWebGL";
 import { componenteSobDemanda } from "@/lib/paginaSobDemanda.jsx";
@@ -391,6 +392,8 @@ export default function MapaGeral({ ativo = true } = {}) {
   // D-PROD-364: a régua aberta ('linha' = distância, 'area' = área) ou fechada.
   // D-PROD-385: o editor no próprio mapa do Google (cadastro sem trocar de tela), o pasto tocado nele e o rascunho
   const [editorAberto, setEditorAberto] = useState(false);
+  // D-PROD-836: a coluna da direita (régua, "+" e Mover) mora no canto do botão do MAK IA; editando, há também a barra de baixo.
+  useCantoDoMakIa(!ativo ? null : editorAberto ? "mapa-editando" : "mapa");
   // D-PROD-385: a régua de qualquer aba abre o editor no mapa só para medir (sem trocar de tela)
   const [editorSoRegua, setEditorSoRegua] = useState(false);
   const [itemNoEditor, setItemNoEditor] = useState(/** @type {null | { tipo: 'area' | 'ponto' | 'linha' | 'deposito', item: any }} */ (null));

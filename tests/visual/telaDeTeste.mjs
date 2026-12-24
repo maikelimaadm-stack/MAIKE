@@ -20,25 +20,34 @@ export const test = base.extend({
   comSessao: [true, { option: true }],
   /** `true` = a conta tem o MAK Studio ligado (D-PROD-743); `em-uso` = com um módulo publicado e já lançado (D-PROD-744); `campos` = com campos criados em Produtos (D-PROD-749); `efeito` = com a saída de estoque pronta (D-PROD-775). */
   comStudio: [/** @type {boolean | 'em-uso' | 'campos' | 'efeito'} */ (false), { option: true }],
+  /** `true` = mostra o botão redondo do MAK IA (D-PROD-836); sem isto ele fica escondido e nenhuma outra imagem muda por ele. */
+  comMakIa: [false, { option: true }],
 
-  page: async ({ page, comSessao, comStudio, baseURL }, usar, info) => {
+  page: async ({ page, comSessao, comStudio, comMakIa, baseURL }, usar, info) => {
     const servidor = criarServidorSintetico({ comStudio });
     const erros = [];
     page.on('pageerror', (erro) => erros.push(String(erro)));
 
     await page.clock.install({ time: new Date(AGORA) });
     await page.addInitScript(
-      ({ sessao, tema }) => {
+      ({ sessao, tema, makIa }) => {
         // O vidro das barras depende da força do aparelho: aqui o aparelho é sempre o mesmo.
         Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 8 });
         Object.defineProperty(navigator, 'deviceMemory', { get: () => 8 });
         localStorage.setItem('mk-tema', tema);
+        if (!makIa) {
+          document.addEventListener('DOMContentLoaded', () => {
+            const estilo = document.createElement('style');
+            estilo.textContent = '[data-testid="assistente-botao"] { display: none !important; }';
+            document.head.append(estilo);
+          });
+        }
         if (!sessao) return;
         sessionStorage.setItem('maike_native_access_token', 'jwt.falso.visual');
         localStorage.setItem('empresa_selecionada_id', 'emp-1');
         localStorage.setItem('empresa_selecionada_cliente_id', 'cli-1');
       },
-      { sessao: comSessao, tema: info.project.metadata.tema ?? 'claro' },
+      { sessao: comSessao, makIa: comMakIa, tema: info.project.metadata.tema ?? 'claro' },
     );
 
     // Primeiro a regra geral (nada sai para a internet); as de baixo vencem por serem registradas depois.

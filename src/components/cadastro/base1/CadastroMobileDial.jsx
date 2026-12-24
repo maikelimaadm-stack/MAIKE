@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
+import { useCantoDoMakIa } from "@/hooks/useCantoDoMakIa";
 import { t } from "@/lib/i18n";
 
 // D-PROD-570 (R17): os ícones vêm da biblioteca única (o mesmo desenho de antes).
@@ -27,6 +28,8 @@ export default function CadastroMobileDial({ acoes, rotulo = t("common.acoes", "
   const [recolhido, setRecolhido] = useState(false);
   const baseRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const temPilha = Boolean(acoes?.length || extras);
+  // D-PROD-836: a pilha mora no canto do botão do MAK IA; ele vai para o outro lado e some junto com ela.
+  useCantoDoMakIa(!temPilha ? null : recolhido && !aberto ? "recolhido" : "lista");
 
   // D-PROD-568: mede a pilha e publica a altura para a folga da lista (sem medida, a folga fica a de antes).
   useLayoutEffect(() => {
