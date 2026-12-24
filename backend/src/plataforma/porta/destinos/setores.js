@@ -32,7 +32,7 @@ export const DESTINO_SETORES = Object.freeze({
   fora: [{ sinonimos: ['Número', 'Nº', 'ID'], motivo: 'o número do setor é dado pelo sistema' }],
   listas: async () => ({ tipo: listaDeNomes([{ valor: PROPRIO, nomes: [PROPRIO, 'Própria'] }, { valor: 'Arrendado', nomes: ['Arrendado', 'Arrendada', 'Arrendamento'] }, { valor: 'Parceria', nomes: ['Parceria'] }, { valor: 'Terceiros', nomes: ['Terceiros', 'Terceiro', 'De terceiros'] }]) }),
   /** @param {any} db @param {import('./comum.js').Onde} onde */
-  existentes: async (db, { clienteId, empresaId }) => porChave(await db.setor.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId }, select: { id: true, nome: true, numero_setor: true }, take: TETO_DE_CADASTROS }), chaves, (s) => `nº ${s.numero_setor}`),
+  existentes: async (db, { clienteId, empresaId }) => porChave(await db.setor.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId }, select: { id: true, nome: true, numero_setor: true, ativo: true }, take: TETO_DE_CADASTROS }), chaves, (s) => `nº ${s.numero_setor}${s.ativo === false ? ', inativo' : ''}`),
   /** @param {any} db @param {import('./comum.js').Onde} onde @param {string[]} recibos */
   gravados: (db, onde, recibos) => osQueExistem(db.setor, onde, recibos),
   chaves,

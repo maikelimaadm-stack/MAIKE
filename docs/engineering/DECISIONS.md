@@ -18242,7 +18242,7 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 
 1. **Sai só o que ela criou.** Quem já existia e a planilha mudou não volta: o histórico dele diz como era, e desfazer uma mudança em cima de outra apagaria correção de alguém.
 2. **Pela porta de cada cadastro**, com a permissão de excluir de quem pediu. Produto, depósito, máquina e entrada de estoque vão para a Lixeira pela regra da tela deles; o registro de um módulo criado é excluído no módulo. Parceiro e setor não têm exclusão: ficam inativos.
-3. **O que já entrou em outra história fica, com o motivo na linha:** o cadastro em uso, ou que alguém mudou depois. Resolvido o motivo, é só desfazer de novo.
+3. **O que já entrou em outra história fica, com o motivo na linha:** o cadastro em uso, citado num módulo ou num campo criado no Studio, ou que alguém mudou. O setor que já tem pasto não se inativa por aqui, embora a tela dele deixe. Resolvido o motivo, é só desfazer de novo.
 4. **Nada novo no banco.** A linha continua gravada e guarda, nos avisos, que foi desfeita ou por que ficou. O relatório conta as duas coisas, e a planilha que saiu inteira aparece como Desfeita. A trilha guarda quem desfez.
 5. **Em pedaços, como a gravação:** espera quando o limite de pedidos aperta, dá para pausar, e repetir não faz nada de novo.
 

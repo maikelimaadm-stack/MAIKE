@@ -135,6 +135,9 @@ export const criarImportador = (porta) => {
       const nomeDaAba = (/** @type {number|null} */ n) => lida.abas[n ?? 0]?.nome ?? '';
       const variasAbas = lida.abas.filter((a) => a.linhas.length).length > 1;
       const antes = await base.banco.jaImportado(pessoa, { empresa_id: empresaId, destino: d.id, arquivo_digest: digest });
+      const idsDeAntes = antes.map((x) => x.id);
+      const [entraram, sairam] = antes.length ? [await base.banco.contarVarias(pessoa, idsDeAntes), await base.banco.desfeitas(pessoa, idsDeAntes)] : [new Map(), new Map()];
+      const desfeita = (/** @type {string} */ de) => Boolean(sairam.get(de)) && sairam.get(de) === entraram.get(de)?.GRAVADA;
       const diasDeAntes = await Promise.all(antes.map((x) => (x.confirmado_em ? base.diaNaFazenda(pessoa, empresaId, x.confirmado_em) : null)));
       const id = await base.banco.criar(contexto, {
         operationId, separador,
@@ -148,7 +151,7 @@ export const criarImportador = (porta) => {
           avisos: [
             ...lida.avisos,
             ...lida.abas.filter((a) => a.ocultas?.length).map((a) => `a aba "${a.nome}" tem linhas ocultas na planilha, e elas entram na importação: ${numeros(a.ocultas ?? [])}`),
-            ...antes.map((x, n) => `${variasAbas ? `a aba "${nomeDaAba(x.aba)}" deste mesmo arquivo já foi importada` : 'este mesmo arquivo já foi importado'} em ${diasDeAntes[n]?.split('-').reverse().join('/')}`),
+            ...antes.map((x, n) => `${variasAbas ? `a aba "${nomeDaAba(x.aba)}" deste mesmo arquivo já foi importada` : 'este mesmo arquivo já foi importado'} em ${diasDeAntes[n]?.split('-').reverse().join('/')}${desfeita(x.id) ? ', e desfeito depois' : ''}`),
           ],
         },
         linhas: lida.abas.flatMap((a, aba) => a.linhas.map((l) => ({ aba, numero: l.numero, celulas: l.celulas }))),

@@ -40,7 +40,7 @@
   "desfazerEstoque": "O que ela lançou ({{quantos}}) é excluído, e a quantidade sai do estoque.",
   "desfazerExclui": "O que ela criou ({{quantos}}) sai do cadastro e fica 30 dias na Lixeira.",
   "desfazerFica": "O que já foi usado, ou alguém mudou depois, continua como está.",
-  "desfazerInativa": "O que ela criou ({{quantos}}) fica inativo, porque este cadastro não exclui.",
+  "desfazerInativa": "O que ela criou ({{quantos}}) fica inativo, porque este cadastro não exclui. Numa próxima planilha, conta como já cadastrado.",
   "desfazerModulo": "O que ela criou ({{quantos}}) sai de {{nome}}.",
   "desfazerNaoVolta": "Quem já existia e a planilha mudou não volta: o histórico dele diz como era.",
   "desfazerPergunta": "Desfazer esta importação?",

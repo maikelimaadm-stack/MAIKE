@@ -16,7 +16,7 @@
  *   preparar?: (contexto: any) => Promise<void>,
  *   cadastro?: string, op?: any, criado?: boolean, so_de_quem_enviou?: boolean, impede?: string|null, depois?: string,
  *   mudar?: { op: any, identifica: readonly string[], todas?: boolean, montar: (v: Record<string, any>, contexto: any) => any, conferir?: (corpo: any, alvo: string, contexto: any, existentes: Map<string, any>) => { erros?: any[], avisos?: string[] }, pedido: (db: any, onde: { clienteId: string, empresaId: string }, linha: { alvo: string, corpo: any, recibo: string, desde?: Date|null }) => Promise<Record<string, any>|symbol|null> },
- *   desfazer?: { jeito: 'exclui'|'inativa', op: any, pedido: (onde: { clienteId: string, empresaId: string }, linha: { id: string, recibo: string, desde: Date }) => Promise<any> },
+ *   desfazer?: { jeito: 'exclui'|'inativa', op: any, pedido: (onde: { clienteId: string, empresaId: string }, linha: { id: string, recibo: string }) => Promise<any> },
  *   campoDaRota?: (campo: string) => string, do_cliente?: boolean, campoDoPedido?: Record<string, string>, paraComparar?: (corpo: any) => any,
  *   junta?: { campo: string, quem: string, maximo: number, chave: (corpo: any) => string, corpo: (corpos: any[]) => any, impede?: (corpos: any[]) => string|null },
  * }} Destino `cadastro`: o cadastro do sistema que aceita campos criados; `op`: a operação, quando não é do catálogo; `impede`: por que ninguém pode

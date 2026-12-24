@@ -149,6 +149,40 @@ describe('desfazer uma importação (D-PROD-859)', () => {
     }
   });
 
+  test('o que já foi usado fica: setor com pasto, cadastro citado no Studio, e linha marcada depois da correção', async () => {
+    const q = randomUUID().slice(0, 6).toUpperCase();
+    const setores = await importar(`Nome\nCOM PASTO ${q}\nVAZIO ${q}`, { destino: 'setores' });
+    await prisma().areaPastagem.create({ data: { cliente_id: s.c, empresa_id: s.e1.id, setor_id: setores.linhas[0].registro_id, setor_nome: `COM PASTO ${q}`, numero_area: q, nome: `P ${q}`, tamanho_hectares: 1 } });
+    const r = await ok(desfazer(setores.id));
+    assert.deepEqual([r.desfeitas, r.ficaram], [1, 1]);
+    assert.equal((await linhas(setores.id, '&situacao=FICOU'))[0].avisos.find((a) => a.codigo === 'FICOU').mensagem, 'já foi usado em outro lugar');
+
+    const { id, linhas: feitas } = await importar(nomes(q, 'CITADO', 'CORRIGIDO', 'SOLTO'));
+    await prisma().setor.update({ where: { id: setores.linhas[0].registro_id }, data: { extras: { c_1: { id: feitas[0].registro_id, rotulo: 'CITADO' } } } });
+    await ok(chamar('PATCH', `/produtos/${feitas[1].registro_id}`, { empresa_id: s.e1.id, estoque_minimo: 3 }));
+    // O servidor tinha caído: a linha só foi marcada depois da correção.
+    await prisma().importacaoLinha.updateMany({ where: { importacao_id: id }, data: { gravada_em: new Date(Date.now() + 60_000) } });
+    const p = await ok(desfazer(id));
+    assert.deepEqual([p.desfeitas, p.ficaram], [1, 2], JSON.stringify(await linhas(id)));
+
+    // De novo com o setor que ficou inativo: a linha diz que ele existe, e que está inativo.
+    const { id: outra } = await ateSimular(`Nome\nVAZIO ${q}`, { destino: 'setores' });
+    assert.match((await linhas(outra))[0].motivos[0].mensagem, /, inativo\)/);
+  });
+
+  test('enquanto outra planilha grava no mesmo cadastro, espera; o mesmo arquivo de novo diz que foi desfeito', async () => {
+    const q = randomUUID().slice(0, 6).toUpperCase();
+    const { id } = await importar(nomes(q, 'UM'));
+    const { id: outra, digest } = await ateSimular(nomes(q, 'DOIS', 'TRES'));
+    await ok(gravar(outra, digest, { limite: 1 }));
+    await prisma().importacao.update({ where: { id: outra }, data: { gravando_ate: new Date(Date.now() + 60_000) } });
+    assert.equal((await desfazer(id)).corpo.details.motivo, 'outra_gravando');
+    await prisma().importacao.update({ where: { id: outra }, data: { gravando_ate: null } });
+    await ok(desfazer(id));
+    const { importacao } = await enviar(nomes(q, 'UM'));
+    assert.match(importacao.avisos.join(), /já foi importado em .*, e desfeito depois/);
+  });
+
   test('sem poder excluir, sem ter terminado, de outra fazenda: não desfaz', async () => {
     const q = randomUUID().slice(0, 6).toUpperCase();
     const { id } = await importar(nomes(q, 'SOZINHO'));

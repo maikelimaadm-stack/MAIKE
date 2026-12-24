@@ -55,14 +55,14 @@ export const importacoesNoBanco = Object.freeze({
     });
   },
   /** De cada aba deste mesmo arquivo já gravada neste cadastro, a última vez. @param {{ clienteId: string }} pessoa @param {{ empresa_id: string, destino: string, arquivo_digest: string }} p @returns {Promise<Array<{ aba: number|null, confirmado_em: Date|null }>>} */
-  jaImportado: (pessoa, p) => getPrismaClient().importacao.findMany({ where: { cliente_id: pessoa.clienteId, ...p, situacao: { in: ['GRAVANDO', 'CONCLUIDA'] } }, orderBy: [{ aba: 'asc' }, { createdAt: 'desc' }], distinct: ['aba'], select: { aba: true, confirmado_em: true } }),
+  jaImportado: (pessoa, p) => getPrismaClient().importacao.findMany({ where: { cliente_id: pessoa.clienteId, ...p, situacao: { in: ['GRAVANDO', 'CONCLUIDA'] } }, orderBy: [{ aba: 'asc' }, { createdAt: 'desc' }], distinct: ['aba'], select: { id: true, aba: true, confirmado_em: true } }),
 
   /** As células de uma aba, na ordem da planilha. @param {any} i @param {number} aba @returns {Promise<any[]>} */
   celulas: (i, aba) => getPrismaClient().importacaoLinha.findMany({ where: { ...daImportacao(i), aba }, orderBy: { numero: 'asc' }, select: { id: true, numero: true, celulas: true, recibo: true } }),
   /** @param {any} i @param {{ situacoes?: readonly string[]|null, com_aviso?: string|null, depois?: number, limite: number }} o @returns {Promise<any[]>} */
   linhas: async (i, { situacoes = null, com_aviso = null, depois = 0, limite }) => (await getPrismaClient().importacaoLinha.findMany({
     where: { ...daImportacao(i), aba: i.aba ?? 0, numero: { gt: Math.max(depois, i.cabecalho ?? 0) }, ...(situacoes ? { situacao: { in: [...situacoes] } } : {}), ...(com_aviso ? { avisos: { array_contains: [{ codigo: com_aviso }] } } : {}) },
-    orderBy: { numero: 'asc' }, take: limite, select: { gravada_em: true, id: true, numero: true, situacao: true, celulas: true, corpo: true, motivos: true, avisos: true, recibo: true, registro_id: true, tentativas: true },
+    orderBy: { numero: 'asc' }, take: limite, select: { id: true, numero: true, situacao: true, celulas: true, corpo: true, motivos: true, avisos: true, recibo: true, registro_id: true, tentativas: true },
   })).map(semOAlvo),
   /** Quantas linhas em cada situação, e os motivos que mais aparecem. @param {any} i */
   contar: async (i) => {
@@ -155,6 +155,8 @@ export const importacoesNoBanco = Object.freeze({
   }),
   /** Os recibos que podem já ter virado registro nesta importação. @param {any} i @returns {Promise<Set<string>>} */
   recibos: async (i) => new Set((await getPrismaClient().importacaoLinha.findMany({ where: { ...daImportacao(i), situacao: { in: ['PRONTA', 'GRAVADA'] } }, select: { recibo: true } })).map((l) => l.recibo)),
+  /** Há uma planilha gravando neste cadastro agora? @param {any} i @param {boolean} doCliente o cadastro vale para todas as fazendas */
+  alguemGravando: async (i, doCliente) => (await getPrismaClient().importacao.count({ where: { cliente_id: i.cliente_id, ...(doCliente ? {} : { empresa_id: i.empresa_id }), destino: i.destino, gravando_ate: { gt: new Date() } } })) > 0,
   /** Quantas desta página já foram desfeitas. @param {{ clienteId: string }} pessoa @param {string[]} ids @returns {Promise<Map<string, number>>} */
   desfeitas: async (pessoa, ids) => new Map((await getPrismaClient().importacaoLinha.groupBy({ by: ['importacao_id'], where: { cliente_id: pessoa.clienteId, importacao_id: { in: ids }, situacao: 'GRAVADA', avisos: { array_contains: [{ codigo: 'DESFEITA' }] } }, _count: { _all: true } })).map((g) => [g.importacao_id, g._count._all])),
   /** Quem desfez, e quanto. @param {any} contexto @param {any} i @param {{ desfeitas: number, ficaram: number }} depois */

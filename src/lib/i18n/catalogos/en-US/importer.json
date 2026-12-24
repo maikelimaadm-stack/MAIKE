@@ -40,7 +40,7 @@
   "desfazerEstoque": "What it posted ({{quantos}}) is deleted, and the quantity leaves the stock.",
   "desfazerExclui": "What it created ({{quantos}}) leaves the records and stays in the Trash for 30 days.",
   "desfazerFica": "Whatever has been used, or someone changed later, stays as it is.",
-  "desfazerInativa": "What it created ({{quantos}}) becomes inactive, because these records cannot be deleted.",
+  "desfazerInativa": "What it created ({{quantos}}) becomes inactive, because these records cannot be deleted. In a future spreadsheet, it counts as already registered.",
   "desfazerModulo": "What it created ({{quantos}}) leaves {{nome}}.",
   "desfazerNaoVolta": "What already existed and the spreadsheet changed is not restored: its history shows how it was.",
   "desfazerPergunta": "Undo this import?",

@@ -812,6 +812,18 @@ describe('desfazer (D-PROD-859)', () => {
     expect(await screen.findByText('3 desfeitas.')).toBeInTheDocument();
   }, 15000);
 
+  it('uma linha que derruba o sistema não segura as que vêm depois dela', async () => {
+    await abrirSemeada('gravada');
+    const { desfazer: tirar } = servidor.rota;
+    const [ruim] = servidor.cadastro.filter((p) => p.id !== 'p12');
+    servidor.rota.desfazer = async (l) => (l.id === ruim.id ? { status: 500, mensagem: 'x', cota: null } : tirar(l));
+    await desfazer();
+    await noDialogo('Desfazer');
+    expect(await screen.findByText('2 desfeitas.', undefined, { timeout: 6000 })).toBeInTheDocument();
+    await waitFor(() => expect(texto(screen.getByTestId('importacao-linhas'))).toMatch(/O sistema falhou nesta linha; desfaça de novo/));
+    expect(servidor.cadastro.map((p) => p.id)).toEqual(['p12', ruim.id]);
+  }, 15000);
+
   it('cancelada no meio também se desfaz, e o que ficou se lê mesmo sem as colunas', async () => {
     comecarCom({ porChamada: 1 });
     const id = await abrirSemeada('gravada');

@@ -40,7 +40,7 @@
   "desfazerEstoque": "Lo que ingresó ({{quantos}}) se elimina, y la cantidad sale del stock.",
   "desfazerExclui": "Lo que creó ({{quantos}}) sale del registro y queda 30 días en la Papelera.",
   "desfazerFica": "Lo que ya se usó, o alguien cambió después, queda como está.",
-  "desfazerInativa": "Lo que creó ({{quantos}}) queda inactivo, porque este registro no se elimina.",
+  "desfazerInativa": "Lo que creó ({{quantos}}) queda inactivo, porque este registro no se elimina. En una próxima planilla, cuenta como ya registrado.",
   "desfazerModulo": "Lo que creó ({{quantos}}) sale de {{nome}}.",
   "desfazerNaoVolta": "Lo que ya existía y la planilla cambió no vuelve: su historial dice cómo era.",
   "desfazerPergunta": "¿Deshacer esta importación?",

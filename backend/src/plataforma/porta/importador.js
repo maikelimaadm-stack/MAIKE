@@ -194,7 +194,7 @@ export const portaDoImportador = Object.freeze({
   },
   /**
    * Tira do cadastro o que uma linha criou. `ja`: já não estava lá; `fica`: por que não se mexe nele. Queda no meio volta como 500, e repetir resolve.
-   * @param {import('../importador/contratoDestino.js').Destino} d @param {{ id: string, recibo: string, desde: Date, empresaId: string, clienteId: string }} linha @param {import('./executorDeOperacoes.js').EscreverRota} escreverRota
+   * @param {import('../importador/contratoDestino.js').Destino} d @param {{ id: string, recibo: string, empresaId: string, clienteId: string }} linha @param {import('./executorDeOperacoes.js').EscreverRota} escreverRota
    * @returns {Promise<{ status: number, ja?: boolean, fica?: string, mensagem?: string, cota: import('./executorDeOperacoes.js').Cota|null }>}
    */
   desfazerLinha: async (d, linha, escreverRota) => {
@@ -203,6 +203,8 @@ export const portaDoImportador = Object.freeze({
       if (!p) return { status: 200, ja: true, cota: null };
       if ('fica' in p) return { status: 409, fica: p.fica, cota: null };
       const r = await escreverRota(d.desfazer.op.rota.metodo, p.url, /** @type {any} */ (p.corpo));
+      // Alguém passou a usar no meio do caminho: a chave do banco segura, e a rota responde como se fosse de outro cliente.
+      if (r.statusCode === 403 && corpoDaResposta(r)?.code === 'TENANT_SCOPE_VIOLATION') return { status: 409, fica: 'já foi usado em outro lugar', cota: r.cota ?? null };
       return { status: r.statusCode, ...(r.statusCode === 404 ? { ja: true } : {}), ...(r.statusCode >= 400 ? { mensagem: String(corpoDaResposta(r)?.message ?? 'o cadastro não deixou excluir').replace(/; nada foi gravado$/, '') } : {}), cota: r.cota ?? null };
     } catch {
       return { status: 500, mensagem: 'o sistema não respondeu', cota: null };

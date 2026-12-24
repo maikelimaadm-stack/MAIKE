@@ -123,6 +123,13 @@ describe('um módulo criado', () => {
     const r = certo(await chamar(A.admin, 'POST', `${base}/${id}/desfazer`, { empresa_id: A.empresa.id, confirmo: true }));
     assert.deepEqual([r.desfeitas, r.ficaram, r.terminou], [2, 1, true], JSON.stringify(await linhas(A, id)));
     assert.deepEqual((await registros(m)).map((x) => x.excluido_em !== null), [false, true, true]);
+    // O registro citado por outro módulo não sai.
+    const lugares = await ateSimular(A, doModulo(m), 'Dia;Lugar\n23/12/2026;Aguada');
+    certo(await gravar(A, lugares.id, lugares.importacao));
+    const aguada = (await registros(m)).at(-1);
+    await prisma().registroStudio.update({ where: { id: um.id }, data: { valores: { ...um.valores, c_onde: [{ id: aguada.id, rotulo: 'Aguada' }] } } });
+    const preso = certo(await chamar(A.admin, 'POST', `${base}/${lugares.id}/desfazer`, { empresa_id: A.empresa.id, confirmo: true }));
+    assert.deepEqual([preso.desfeitas, preso.ficaram], [0, 1]);
     // Repetir não procura de novo o que já saiu.
     const outra = certo(await chamar(A.admin, 'POST', `${base}/${id}/desfazer`, { empresa_id: A.empresa.id, confirmo: true }));
     assert.deepEqual([outra.desfeitas, outra.ficaram], [0, 1]);

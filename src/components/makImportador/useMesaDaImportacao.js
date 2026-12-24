@@ -195,7 +195,7 @@ export function useMesaDaImportacao({ id, empresaId }) {
         setVistas((v) => v && { ...v, feitas: conta.desfeitas + conta.ficaram });
         return p;
       },
-      andou: (p) => p.desfeitas + p.ficaram > 0,
+      andou: (p) => p.desfeitas + p.ficaram > 0 && p.parou !== "sistema",
       semPermissao: t("importer.semPermissaoDesfazer", "Você não pode mais excluir aqui. O que já saiu continua fora."),
       parouTudo: t("importer.paradaAoDesfazer", "O sistema parou de responder no meio. Espere um pouco e desfaça de novo."),
     }));

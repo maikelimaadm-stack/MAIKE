@@ -59,8 +59,8 @@ export const DESTINO_PARCEIROS = Object.freeze({
   }),
   /** @param {any} db @param {import('./comum.js').Onde} onde */
   existentes: async (db, { clienteId, empresaId }) => porChave(
-    await db.fornecedor.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId }, select: { id: true, nome: true, cpf: true, cnpj: true, numero_cadastro: true }, take: TETO_DE_CADASTROS }),
-    chaves, (p) => `nº ${p.numero_cadastro}`,
+    await db.fornecedor.findMany({ where: { cliente_id: clienteId, empresa_id: empresaId }, select: { id: true, nome: true, cpf: true, cnpj: true, numero_cadastro: true, ativo: true }, take: TETO_DE_CADASTROS }),
+    chaves, (p) => `nº ${p.numero_cadastro}${p.ativo === false ? ', inativo' : ''}`,
   ),
   /** @param {any} db @param {import('./comum.js').Onde} onde @param {string[]} recibos */
   gravados: (db, onde, recibos) => osQueExistem(db.fornecedor, onde, recibos),

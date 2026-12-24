@@ -4,16 +4,32 @@
  *
  * `pedido` devolve o que mandar; nulo, quando o registro já não está lá; ou `{ fica }`, com o motivo de não mexer nele.
  */
+import { Prisma } from '@prisma/client';
+
 import { getPrismaClient } from '../../../database/prismaClient.js';
 import { STATUS_CONFIRMADA } from '../../../modules/estoqueEntradas/entradaEstoqueRegras.js';
-import { vinculosQuePrendem } from '../../../modules/vinculos/vinculosRegra.js';
+import { contarFontes } from '../../../modules/vinculos/vinculosRegra.js';
 
 /** @typedef {import('./comum.js').Onde} Onde @typedef {{ url: string, corpo?: Record<string, any> }|{ fica: string }|null} Pedido */
-/** @typedef {{ jeito: 'exclui'|'inativa', op: any, pedido: (onde: Onde, linha: { id: string, recibo: string, desde: Date }) => Promise<Pedido> }} Desfazer */
+/** @typedef {{ jeito: 'exclui'|'inativa', op: any, pedido: (onde: Onde, linha: { id: string, recibo: string }) => Promise<Pedido> }} Desfazer */
 
 const MEXIDO = Object.freeze({ fica: 'alguém mudou depois que entrou; confira e exclua na tela dele' });
-/** Alguém editou este cadastro depois que a planilha o criou? Pela trilha: uma entrada de estoque também muda a data do produto, e não é correção de ninguém. @param {string} clienteId @param {string} entidade @param {string} id @param {Date} desde */
-const editado = async (clienteId, entidade, id, desde) => (await getPrismaClient().auditLog.count({ where: { cliente_id: clienteId, entidade, entidade_id: id, acao: 'update', createdAt: { gt: desde } } })) > 0;
+const USADO = Object.freeze({ fica: 'já foi usado em outro lugar' });
+/**
+ * Alguém editou este cadastro? Pela trilha: uma entrada de estoque também muda a data do produto, e não é correção de ninguém.
+ * Sem olhar a hora: criar não deixa "update", e a linha pode ter sido marcada bem depois de o cadastro nascer.
+ * @param {string} clienteId @param {string} entidade @param {string} id
+ */
+const editado = async (clienteId, entidade, id) => (await getPrismaClient().auditLog.count({ where: { cliente_id: clienteId, entidade, entidade_id: id, acao: 'update' } })) > 0;
+/** As tabelas que guardam campos criados no MAK Studio, onde um cadastro pode estar citado. */
+const COM_CAMPOS_CRIADOS = Object.freeze(['Setor', 'LocalEstoque', 'Produto', 'Fornecedor', 'BemPatrimonial']);
+/** O código aparece num registro de módulo criado, ou num campo criado de outro cadastro? As telas de excluir não olham isso. @param {string} clienteId @param {string} id @returns {Promise<boolean>} */
+const citadoNoStudio = async (clienteId, id) => {
+  const nosCadastros = COM_CAMPOS_CRIADOS.map((tabela) => Prisma.sql`EXISTS (SELECT 1 FROM ${Prisma.raw(`"${tabela}"`)} WHERE cliente_id = ${clienteId} AND extras IS NOT NULL AND position(${id} in extras::text) > 0)`);
+  const [r] = /** @type {any[]} */ (await getPrismaClient().$queryRaw(Prisma.sql`
+    SELECT EXISTS (SELECT 1 FROM "RegistroStudio" WHERE cliente_id = ${clienteId} AND excluido_em IS NULL AND position(${id} in valores::text) > 0) OR ${Prisma.join(nosCadastros, ' OR ')} AS citado`));
+  return r.citado;
+};
 
 /**
  * Pela tela do cadastro. @param {{ tabela: string, url: string, tela: string, jeito?: 'exclui'|'inativa', comEmpresa?: boolean, versaoNoEndereco?: boolean, empresaNoCorpo?: boolean }} o
@@ -25,15 +41,16 @@ export const desfazerPelaTela = ({ tabela, url, tela, jeito = 'exclui', comEmpre
   return Object.freeze({
     jeito,
     op: Object.freeze({ id: `${tabela}.desfazer`, rota: { metodo: inativa ? 'PATCH' : 'DELETE', url: `${url}/:id` }, permissao: { exige: inativa ? [[tela, 'editar'], [tela, 'salvar']] : [[tela, 'excluir']] } }),
-    pedido: async ({ clienteId, empresaId }, { id, desde }) => {
+    pedido: async ({ clienteId, empresaId }, { id }) => {
       const db = /** @type {any} */ (getPrismaClient());
       const r = await db[tabela].findFirst({ where: { cliente_id: clienteId, id, ...(comEmpresa ? { empresa_id: empresaId } : {}) } });
       if (!r) return null;
       if (inativa && r.ativo === false) return null;
-      if (await editado(clienteId, entidade, id, desde)) return MEXIDO;
+      if (await editado(clienteId, entidade, id)) return MEXIDO;
+      if (await citadoNoStudio(clienteId, id)) return USADO;
       if (inativa) {
         // A tela deixa inativar quem está em uso; desfazer uma planilha, não: ele já faz parte de outro lançamento.
-        if ((await vinculosQuePrendem(db, clienteId, entidade, r)).length) return { fica: 'já foi usado em outro lugar' };
+        if ((await contarFontes(db, clienteId, entidade, r)).length) return USADO;
         return { url: `${url}/${id}`, corpo: { ativo: false, ...(empresaNoCorpo ? { empresa_id: empresaId } : {}) } };
       }
       return { url: `${url}/${id}${versaoNoEndereco ? `?${new URLSearchParams({ empresa_id: empresaId, versao: String(r.versao) })}` : ''}` };
@@ -59,6 +76,7 @@ export const desfazerRegistro = (m, rota) => Object.freeze({
     const r = await getPrismaClient().registroStudio.findFirst({ where: { cliente_id: clienteId, empresa_id: empresaId, id, definicao_id: m.id, excluido_em: null }, select: { versao: true } });
     if (!r) return null;
     if (r.versao > 1) return MEXIDO;
+    if (await citadoNoStudio(clienteId, id)) return USADO;
     return { url: rota.url, corpo: { operation_id: `desfazer-${recibo}`, acao: 'excluir', ambiente: 'real', empresa_id: empresaId, modulo_id: m.id, versao_definicao: m.versao, registro_id: id, versao_registro: r.versao } };
   },
 });

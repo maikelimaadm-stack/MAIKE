@@ -22,6 +22,8 @@ export const criarDesfazer = (porta, importador) => {
     const { i, d } = await importador.abrir(contexto, pessoa, empresaId, id);
     if (!['CONCLUIDA', 'CANCELADA'].includes(i.situacao)) throw recusa('NAO_TERMINOU', 'termine ou cancele esta importação antes de desfazer', null, { especie: 'conflito' });
     if (!d.desfazer) throw recusa('NAO_DESFAZ', 'você não pode excluir deste cadastro', null, { especie: 'proibido' });
+    // Quem está gravando já olhou o que existe: tirar agora faria a outra planilha pular linhas por nada.
+    if (await base.banco.alguemGravando(i, d.do_cliente === true)) throw recusa('OUTRA_GRAVANDO', 'há outra importação gravando neste cadastro; espere ela terminar', null, { especie: 'conflito' });
     const feitas = { desfeitas: 0, ficaram: 0 };
     /** @type {string|null} */ let parou = null;
     /** @type {number|null} */ let esperar = null;
@@ -33,16 +35,17 @@ export const criarDesfazer = (porta, importador) => {
     const doRegistro = new Map();
     for (const l of vez) {
       if (agora() > ate) break;
-      const r = doRegistro.get(l.registro_id) ?? await base.desfazerLinha(d, { id: l.registro_id, recibo: l.recibo, desde: l.gravada_em ?? i.concluida_em, empresaId, clienteId: pessoa.clienteId }, escreverRota);
+      const r = doRegistro.get(l.registro_id) ?? await base.desfazerLinha(d, { id: l.registro_id, recibo: l.recibo, empresaId, clienteId: pessoa.clienteId }, escreverRota);
       if (r.status === 401 || r.status === 403) { parou = 'sem_permissao'; break; }
       if (r.status === 429) { parou = 'limite'; esperar = r.cota?.renova_s || ESPERA_DO_LIMITE_S; break; }
-      if (r.status >= 500) { parou = 'sistema'; break; }
       doRegistro.set(l.registro_id, r);
       const saiu = r.ja || r.status < 400;
-      const aviso = saiu ? { codigo: 'DESFEITA', mensagem: d.desfazer.jeito === 'inativa' ? 'desfeita: ficou inativa' : 'desfeita: saiu do cadastro' } : { codigo: 'FICOU', mensagem: r.fica ?? r.mensagem };
+      const aviso = saiu ? { codigo: 'DESFEITA', mensagem: d.desfazer.jeito === 'inativa' ? 'desfeita: ficou inativa' : 'desfeita: saiu do cadastro' } : { codigo: 'FICOU', mensagem: r.status >= 500 ? 'o sistema falhou nesta linha; desfaça de novo' : r.fica ?? r.mensagem };
       await base.banco.marcarLinhas(i, [l.id], { avisos: [...l.avisos.filter((/** @type {any} */ a) => !MARCAS.includes(a.codigo)), aviso] });
       feitas[saiu ? 'desfeitas' : 'ficaram'] += 1;
       ultima = l.numero;
+      // A linha que derruba o cadastro não segura as outras: fica com o motivo, e a próxima chamada segue depois dela.
+      if (r.status >= 500) { parou = 'sistema'; break; }
       if (r.cota && r.cota.restam < r.cota.de * RESERVA_DA_COTA) { parou = 'limite'; esperar = r.cota.renova_s || ESPERA_DO_LIMITE_S; break; }
     }
     if (feitas.desfeitas || feitas.ficaram) await base.banco.anotarDesfazer(contexto, i, feitas);

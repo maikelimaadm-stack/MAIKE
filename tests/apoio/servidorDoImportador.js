@@ -88,7 +88,7 @@ export const criarServidorDoImportador = ({ unidades = ['KG', 'L', 'UN'], catego
     linhas: async (/** @type {any} */ i, /** @type {any} */ { situacoes = null, com_aviso = null, depois = 0, limite }) => daAba(i).filter((l) => l.numero > depois && (!com_aviso || comAviso(l, com_aviso)) && (!situacoes || situacoes.includes(l.situacao))).slice(0, limite),
     contar: async (/** @type {any} */ i) => ({ por_situacao: contar(i), motivos: [], atualizadas: daAba(i).filter((l) => l.situacao === 'GRAVADA' && l.alvo).length, iguais: daAba(i).filter((l) => l.avisos.some((/** @type {any} */ a) => a.codigo === 'JA_IGUAL')).length, desfeitas: daAba(i).filter((l) => comAviso(l, 'DESFEITA')).length, ficaram: daAba(i).filter((l) => comAviso(l, 'FICOU')).length }),
     desfeitas: async (/** @type {any} */ _p, /** @type {string[]} */ ids) => new Map(ids.map((id) => [id, daAba(importacoes.get(id)).filter((l) => comAviso(l, 'DESFEITA')).length])),
-    anotarDesfazer: async () => {},
+    anotarDesfazer: async () => {}, alguemGravando: async () => false,
     contarVarias: async (/** @type {any} */ _p, /** @type {string[]} */ ids) => new Map(ids.map((id) => { const { LIDA: _l, ...c } = contar(importacoes.get(id)); return [id, c]; })),
     mapear: async (/** @type {any} */ _c, /** @type {any} */ i, /** @type {any} */ p) => { Object.assign(importacoes.get(i.id), p, { situacao: 'MAPEADA', simulacao: null, simulacao_digest: null }); for (const l of da(i)) Object.assign(l, { situacao: 'LIDA', corpo: null, motivos: [], avisos: [] }); return true; },
     guardarSimulacao: async (/** @type {any} */ _c, /** @type {any} */ i, /** @type {any} */ { digest, simulacao, linhas: conferidas }) => {

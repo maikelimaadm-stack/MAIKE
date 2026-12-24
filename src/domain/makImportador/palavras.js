@@ -69,7 +69,7 @@ export const perguntaDeDesfazer = (i) => {
   const quantos = contado(i.destino, i.desfazer.quantas);
   const mudou = (i.relatorio.atualizadas ?? 0) - (i.relatorio.iguais ?? 0) > 0;
   return [
-    i.desfazer.jeito === 'inativa' ? t('importer.desfazerInativa', 'O que ela criou ({{quantos}}) fica inativo, porque este cadastro não exclui.', { quantos })
+    i.desfazer.jeito === 'inativa' ? t('importer.desfazerInativa', 'O que ela criou ({{quantos}}) fica inativo, porque este cadastro não exclui. Numa próxima planilha, conta como já cadastrado.', { quantos })
       : i.destino === 'estoque_inicial' ? t('importer.desfazerEstoque', 'O que ela lançou ({{quantos}}) é excluído, e a quantidade sai do estoque.', { quantos })
         : i.destino_criado ? t('importer.desfazerModulo', 'O que ela criou ({{quantos}}) sai de {{nome}}.', { quantos, nome: i.destino_nome })
           : t('importer.desfazerExclui', 'O que ela criou ({{quantos}}) sai do cadastro e fica 30 dias na Lixeira.', { quantos }),
