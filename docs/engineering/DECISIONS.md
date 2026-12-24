@@ -17614,7 +17614,7 @@ Sem migração.
 
 ## D-PROD-872 — O MAK Studio num caminho só: escolher, mudar no formulário e usar
 
-**Data:** 2026-12-24 · **Tipo:** tela, sem mudança de servidor nem de banco · **Base:** D-PROD-743, 737, 738, 811, 814 e 819 · **Aprovação:** Maike, sobre as duas imagens
+**Data:** 2026-12-24 · **Tipo:** tela, e o nome dos botões no que a conversa diz; sem mudança de banco · **Base:** D-PROD-743, 737, 738, 811, 814 e 819 · **Aprovação:** Maike, sobre as duas imagens
 
 - **Contexto:** Maike achou o Studio confuso. Quem criava um módulo passava por uma tabela vazia, seis guias, três avisos e quatro passos (guardar, testar, publicar, abrir) até lançar.
 - **Primeira tela:** módulos, automações e relatórios abrem com uma pergunta, os prontos para escolher e, embaixo, o que a pessoa já tem, com um botão que diz o que fazer. A tabela de antes continua em "Ver em tabela" (`tabela=1`), com duplicar, arquivo e filtros.

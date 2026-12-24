@@ -102,7 +102,7 @@ describe('ver', () => {
     const vazio = await passo('consultar_controle', {});
     assert.ok(NOMES_DOS_REGISTROS.every((n) => nomes(vazio.ia.pedidos[0]).includes(n)));
     assert.deepEqual(vazio.volta.controles, []);
-    assert.match(vazio.volta.observacao, /Testar e lançar/);
+    assert.match(vazio.volta.observacao, /Usar agora/);
 
     const m = await modulo();
     const [sede] = [await area('Pasto da Sede', 1), await area('Pasto do Rio', 2)];
