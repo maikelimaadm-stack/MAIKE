@@ -21,7 +21,7 @@ import { LIMITES } from "../../../compartilhado/makStudio/constantes.js";
 import { camposVivos } from "../../../compartilhado/makStudio/definicao.js";
 import { CATALOGO_DO_MAIKE } from "../../../compartilhado/makStudio/hospedeiro/maike.js";
 
-/** @typedef {import("@/domain/makStudio/listaDoStudio").LinhaDoStudio} LinhaDoStudio @typedef {(fazer: (c: any) => any) => void} Comecar */
+/** @typedef {import("@/domain/makStudio/listaDoStudio").LinhaDoStudio} LinhaDoStudio @typedef {(fazer: (c: any) => any, copia?: boolean) => void} Comecar */
 const naoAbriu = (/** @type {unknown} */ e) => fraseDaRecusa(e, t("studio.naoDeuParaAbrir", "Não foi possível abrir. Confira a internet e tente de novo."));
 /** O módulo e o aplicativo dele, como estão no rascunho. @param {LinhaDoStudio} linha */
 const gravadasDa = async (linha) => (await abrirConjunto(linha)).pecas.map((p) => ({ chave: p.chave, id: String(p.definicao.id), documento: p.definicao.rascunho }));

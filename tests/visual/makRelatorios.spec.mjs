@@ -8,7 +8,7 @@ import { esperarMovimento, esperarTela, expect, semRolagemLateral, test } from '
 test.use({ comStudio: true });
 
 const abrir = async (/** @type {import('@playwright/test').Page} */ page) => {
-  await page.goto('/makstudio?parte=relatorios');
+  await page.goto('/makstudio?parte=relatorios&tabela=1');
   await esperarTela(page, page.getByText('Combustível por máquina'));
   await page.getByText('Combustível por máquina').filter({ visible: true }).first().dblclick();
   await esperarTela(page, page.getByText('PÁ CARREGADEIRA'));
@@ -16,7 +16,7 @@ const abrir = async (/** @type {import('@playwright/test').Page} */ page) => {
 };
 
 test('relatórios: a lista', async ({ page }) => {
-  await page.goto('/makstudio?parte=relatorios');
+  await page.goto('/makstudio?parte=relatorios&tabela=1');
   await esperarTela(page, page.getByText('Combustível por máquina'));
   await semRolagemLateral(page);
   await expect(page).toHaveScreenshot('mak-relatorios-lista.png');
@@ -36,7 +36,7 @@ test('relatórios: um aberto', async ({ page }) => {
 });
 
 test('relatórios: gastos por natureza', async ({ page }) => {
-  await page.goto('/makstudio?parte=relatorios');
+  await page.goto('/makstudio?parte=relatorios&tabela=1');
   await esperarTela(page, page.getByText('Gastos por natureza'));
   await page.getByText('Gastos por natureza').filter({ visible: true }).first().dblclick();
   await esperarTela(page, page.getByText('Nutrição animal').first());
@@ -48,7 +48,7 @@ test('relatórios: gastos por natureza', async ({ page }) => {
 
 test('relatórios: montar', async ({ page }) => {
   await abrir(page);
-  await page.getByRole('tab', { name: 'Montar' }).click();
+  await page.getByRole('tab', { name: 'Mudar' }).click();
   await esperarTela(page, page.getByTestId('relatorio-previa').getByText('PÁ CARREGADEIRA'));
   await semRolagemLateral(page);
   await esperarMovimento(page);
@@ -60,7 +60,7 @@ test('relatórios: montar', async ({ page }) => {
 
 test('relatórios: escolher o gráfico', async ({ page }) => {
   await abrir(page);
-  await page.getByRole('tab', { name: 'Montar' }).click();
+  await page.getByRole('tab', { name: 'Mudar' }).click();
   await esperarTela(page, page.getByTestId('relatorio-previa').getByText('PÁ CARREGADEIRA'));
   await page.getByTestId('relatorio-ordem').scrollIntoViewIfNeeded();
   await esperarMovimento(page);
@@ -69,7 +69,7 @@ test('relatórios: escolher o gráfico', async ({ page }) => {
 
 test('relatórios: a conta própria', async ({ page }) => {
   await abrir(page);
-  await page.getByRole('tab', { name: 'Montar' }).click();
+  await page.getByRole('tab', { name: 'Mudar' }).click();
   await esperarTela(page, page.getByTestId('relatorio-previa').getByText('PÁ CARREGADEIRA'));
   await page.getByTestId('relatorio-mais-coluna').click();
   await page.getByText('Conta própria…').click();
@@ -169,7 +169,7 @@ test('relatórios: o indicador que a pessoa criou, com meta', async ({ page }) =
   await esperarMovimento(page);
   await expect(page).toHaveScreenshot('mak-relatorios-indicador-meta.png');
   await page.getByTestId('indicador-relatorio').click();
-  await page.getByRole('tab', { name: 'Montar' }).click();
+  await page.getByRole('tab', { name: 'Mudar' }).click();
   await esperarTela(page, page.getByTestId('relatorio-ordem'));
   await page.getByText('Valor da meta').first().scrollIntoViewIfNeeded();
   await semRolagemLateral(page);
@@ -179,12 +179,12 @@ test('relatórios: o indicador que a pessoa criou, com meta', async ({ page }) =
 
 test('relatórios: cruzado, uma coluna para cada mês', async ({ page }) => {
   await page.goto('/makstudio?parte=relatorios');
-  await esperarTela(page, page.getByText('Combustível por máquina'));
-  await page.locator('.mg-act-novo, .mk-dial__fab').filter({ visible: true }).first().click();
-  // No celular, o botão abre a roda, e "Novo" é um item dela.
-  if (test.info().project.name.startsWith('celular')) await page.locator('.mk-dial.is-open .mk-dial__item', { hasText: 'Novo' }).click();
-  await page.getByText('Usar um pronto').filter({ visible: true }).first().click();
-  await page.getByText('Combustível mês a mês').click();
+  await esperarTela(page, page.getByRole('button', { name: 'Abrir: Gastos por natureza' }));
+  await semRolagemLateral(page);
+  await expect(page).toHaveScreenshot('mak-relatorios-inicio.png');
+  await page.getByRole('button', { name: /^Ver os \d+ prontos$/ }).click();
+  await page.getByTestId('relatorio-janela-prontos').getByText('Combustível mês a mês').click();
+  await page.getByRole('tab', { name: 'Mudar' }).click();
   await esperarTela(page, page.getByTestId('relatorio-previa').getByText('PÁ CARREGADEIRA'));
   await page.mouse.move(2, 2);
   await semRolagemLateral(page);
@@ -206,7 +206,7 @@ test('relatórios: cruzado, uma coluna para cada mês', async ({ page }) => {
 
 test('relatórios: o número com cor', async ({ page }) => {
   await abrir(page);
-  await page.getByRole('tab', { name: 'Montar' }).click();
+  await page.getByRole('tab', { name: 'Mudar' }).click();
   await esperarTela(page, page.getByTestId('relatorio-previa').getByText('PÁ CARREGADEIRA'));
   const coluna = page.getByTestId('relatorio-coluna').nth(1);
   if (test.info().project.name.startsWith('celular')) await coluna.click();
