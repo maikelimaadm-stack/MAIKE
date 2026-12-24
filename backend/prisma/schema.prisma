@@ -930,6 +930,9 @@ model ApontamentoAtividade {
   manutencoesBem   ManutencaoBem[]
   abastecimentosBem AbastecimentoBem[] // D-PROD-760
 
+  /// D-PROD-748: os campos a mais criados no MAK Studio, pela chave do campo. Só `porta/camposExtras.js` lê e grava.
+  extras Json?
+
   @@unique([cliente_id, id])
   @@index([cliente_id, processo_area_etapa_id, data])
   @@index([cliente_id, empresa_id])
@@ -1939,6 +1942,9 @@ model EntradaAnimais {
   linhas          EntradaAnimaisLinha[]
   // Etapa 3B-2: as partidas cuja origem é esta entrada (FK composta pelo tenant e pela fazenda).
   partidas        PartidaRebanho[]
+  /// D-PROD-748: os campos a mais criados no MAK Studio, pela chave do campo. Só `porta/camposExtras.js` lê e grava.
+  extras Json?
+
   @@unique([cliente_id, numero_entrada])
   @@unique([cliente_id, id])
   /// Etapa 3B-2: alvo da FK composta da origem da partida.
@@ -4400,6 +4406,9 @@ model AbastecimentoBem {
   versaoDe            AbastecimentoBem?             @relation("AbastecimentoBemVersoes", fields: [cliente_id, versao_de_id], references: [cliente_id, id], onDelete: Restrict, map: "AbastecimentoBem_versao_de_fkey")
   versoes             AbastecimentoBem[]            @relation("AbastecimentoBemVersoes")
   consumos            AbastecimentoBemConsumoLote[]
+
+  /// D-PROD-748: os campos a mais criados no MAK Studio, pela chave do campo. Só `porta/camposExtras.js` lê e grava.
+  extras Json?
 
   @@unique([cliente_id, id])
   @@unique([cliente_id, empresa_id, id])

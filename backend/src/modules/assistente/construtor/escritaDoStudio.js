@@ -90,7 +90,9 @@ const acertarCampo = (campo) => {
   if (Array.isArray(c.campos)) c.campos = comIds(c.campos.map(acertarCampo), 'c', (f) => f.rotulo ?? 'campo');
   return c;
 };
-export const EXTENSIVEIS = cadastrosExtensiveis(CATALOGO_DO_MAIKE);
+/** D-PROD-875: o servidor já aceita campos nos lançamentos; a conversa só oferece quando a tela deles entrar. */
+const SEM_TELA = Object.freeze(['abastecimento']);
+export const EXTENSIVEIS = cadastrosExtensiveis(CATALOGO_DO_MAIKE).filter((c) => !SEM_TELA.includes(c.id));
 const semPlural = (/** @type {any} */ v) => semAcento(String(v ?? '')).replace(/s\b/g, '').trim();
 /** "Produtos", "máquinas", "depósito": o código do cadastro, quando não deixa dúvida. @param {any} v */
 const cadastroCitado = (v) => EXTENSIVEIS.find((c) => c.id === v || semPlural(c.nome) === semPlural(v) || semPlural(c.nome).split(/, | ou /).includes(semPlural(v)))?.id ?? v;

@@ -5,8 +5,7 @@
  * entidade vêm do próprio plano do abastecimento, para não divergirem.
  */
 
-import { TIPO_CORRIGIR } from '../../modules/patrimonio/abastecimentoCorrecao.js';
-import { ENTIDADE, TIPO_CANCELAR, TIPO_CONFIRMAR } from '../../modules/patrimonio/abastecimentoPlano.js';
+import { ENTIDADE, TIPO_CANCELAR, TIPO_CONFIRMAR, TIPO_CORRIGIR } from '../../modules/patrimonio/abastecimentoPlano.js';
 import { CAMPO_RECIBO } from '../contratoCatalogo.js';
 
 const g = (acao) => /** @type {[string, string]} */ (['patrimonioAbastecimentos', acao]);

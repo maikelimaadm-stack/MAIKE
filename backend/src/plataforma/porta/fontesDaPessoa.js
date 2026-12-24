@@ -2,7 +2,8 @@
  * O catálogo de dados que só UMA pessoa vê, montado a cada pedido (D-PROD-797): os módulos criados no MAK Studio, os campos
  * que ela criou nos cadastros do sistema e as ligações entre uma coisa e outra. Nada disto fica guardado.
  *
- *  1. campo criado num cadastro vira coluna da lista daquele cadastro (Produtos, Máquinas e bens, Parceiros, Setores, Depósitos);
+ *  1. campo criado num cadastro vira coluna da lista daquele cadastro (Produtos, Máquinas e bens, Parceiros, Setores, Depósitos) ou
+ *     daquele lançamento (Abastecimentos);
  *  2. quem cita o cadastro ganha essas colunas também: o movimento do estoque mostra o campo criado no produto;
  *  3. módulo criado que aponta para um cadastro ou para outro módulo ganha as colunas do que ele aponta: a venda mostra a
  *     cidade do cliente. Um passo só: não segue a ligação da ligação.
@@ -22,6 +23,7 @@ const LISTA_DO_CADASTRO = Object.freeze(/** @type {Record<string, { fonte: strin
   setor: { fonte: 'cadastros.setores', nome: 'Setor' },
   local_estoque: { fonte: 'cadastros.depositos', nome: 'Depósito' },
   area: { fonte: 'pastos.areas', nome: 'Pasto' },
+  abastecimento: { fonte: 'patrimonio.abastecimentos', nome: 'Abastecimento' },
 }));
 const DE_MODULO = 'modulo:';
 

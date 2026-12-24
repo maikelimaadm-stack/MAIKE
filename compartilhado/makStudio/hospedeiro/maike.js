@@ -15,6 +15,7 @@
  *  - `listas`: listas que dependem do cadastro escolhido (ex.: os combustíveis que a máquina aceita).
  *  - `nomes`: como o sistema já chama os campos dele; um campo novo não repete nenhum;
  *  - `extensivel`: aceita campos a mais, criados no Studio (D-PROD-748); o valor fica na coluna `extras` do cadastro.
+ * Os lançamentos (D-PROD-875) só aceitam campos a mais: ficam em `preparado` para nenhum campo apontar para eles.
  * @type {Readonly<Record<string, import('../catalogo.js').AlvoNativo>>}
  */
 const ALVOS = Object.freeze({
@@ -44,6 +45,10 @@ const ALVOS = Object.freeze({
   centro_resultado: { nome: 'Centro de resultado', tela: 'CENTROS_RESULTADO', porEmpresa: true, dados: {}, listas: {}, estado: 'funcional' },
   categoria_financeira: { nome: 'Categoria financeira', tela: 'NATUREZAS_FINANCEIRAS', porEmpresa: true, dados: {}, listas: {}, estado: 'funcional' },
   usuario: { nome: 'Usuário do sistema', tela: 'EMPRESA', porEmpresa: false, dados: {}, listas: {}, estado: 'funcional' },
+  abastecimento: {
+    nome: 'Abastecimento', tela: 'PATRIMONIO_ABASTECIMENTOS', porEmpresa: true, dados: {}, listas: {}, extensivel: true, estado: 'preparado',
+    nomes: ['Nº', 'Data', 'Responsável', 'Máquina', 'Máquina/Veículo', 'Atividade', 'Setor', 'Área', 'Horímetro', 'Hodômetro', 'Medidor', 'Combustível', 'Produto', 'Saiu de', 'Litros', 'Quantidade', 'Completou o tanque', 'Tanque', 'Tanque cheio', 'Observação', 'Situação', 'Custo', 'Referência', 'Origem', 'Centro de custo', 'Leitura anterior', 'Avanço do medidor', 'Intervalo confiável', 'Lote'],
+  },
   lote: { nome: 'Lote do rebanho', tela: 'LOTES', porEmpresa: true, dados: {}, listas: {}, estado: 'preparado' },
   animal: { nome: 'Animal', tela: 'LOTES', porEmpresa: true, dados: {}, listas: {}, estado: 'preparado' },
 });

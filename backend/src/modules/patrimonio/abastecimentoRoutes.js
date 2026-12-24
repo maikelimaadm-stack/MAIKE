@@ -33,12 +33,15 @@
  * D-PROD-760 (abastecimento único): `tanque_id` deixa de ser obrigatório; entram a atividade (`maquina_servico_id`), o
  * responsável, o setor, a área e as confirmações. Quem lança pelo mapa (`pec-lancar-atividade`) também lança, corrige e
  * vê aqui; sem a tela de Abastecimentos nem "ver custo", as respostas saem sem valores.
+ * D-PROD-875: lançar e corrigir aceitam os campos criados no MAK Studio (`extras`), e a resposta os traz só para quem os vê.
+ *   Entram na resposta aqui, na rota: o recibo do reenvio é um só para todos e nunca os guarda.
  * D-PROD-383: o vínculo com a atividade saiu; `apontamento_id` só entra nulo (reenvio de versão antiga do app).
  */
 
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { TELAS, carregarAutorizacao, telaPermite } from '../../shared/auth/autorizacaoTela.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
+import { CORPO_DOS_EXTRAS, comExtras } from '../../plataforma/porta/camposExtras.js';
 import { LIMITE_MAXIMO, LIMITE_PADRAO } from '../../shared/pagination/keysetCursor.js';
 import { consumoDoBem } from './abastecimentoConsumo.js';
 import { corrigir } from './abastecimentoCorrecao.js';
@@ -132,7 +135,7 @@ const CONFIRMAR = {
     type: 'object',
     required: [...REQUERIDOS_PREVIA, 'tanque_cheio', 'operation_id'],
     additionalProperties: false,
-    properties: { ...CORPO_BASE, operation_id: OPERATION_ID },
+    properties: { ...CORPO_BASE, ...CORPO_DOS_EXTRAS, operation_id: OPERATION_ID },
   },
 };
 /** D-PROD-760: só o que a tela do lançamento muda; o tanque é do servidor e o posto externo não se corrige. */
@@ -143,7 +146,7 @@ const CORRIGIR = {
     type: 'object',
     required: ['empresa_id', 'versao', 'operation_id'],
     additionalProperties: false,
-    properties: { empresa_id: ID, versao: VERSAO, operation_id: OPERATION_ID, ...CORRIGIVEIS },
+    properties: { empresa_id: ID, versao: VERSAO, operation_id: OPERATION_ID, ...CORRIGIVEIS, ...CORPO_DOS_EXTRAS },
   },
 };
 const CANCELAR = {
@@ -185,6 +188,8 @@ const ctx = (request) => {
   exigirAuthContext(request.contexto.auth);
   return request.contexto;
 };
+/** A resposta com os campos criados que a pessoa vê. @template T @param {any} request @param {T} resposta */
+const comCampos = (request, resposta) => comExtras(ctx(request), 'abastecimento', resposta);
 const idDe = (request) => /** @type {any} */ (request.params).id;
 const corpo = (request) => /** @type {any} */ (request.body);
 const consulta = (request) => /** @type {any} */ (request.query);
@@ -202,17 +207,19 @@ export const registrarAbastecimentoRoutes = async (app) => {
     return telaPermite(aut, TELAS.PATRIMONIO_ABASTECIMENTOS, 'visualizar') || telaPermite(aut, TELAS.PROCESSOS_AREA, 'ver_custo') ? payload : semValores(payload);
   });
 
-  app.get('/patrimonio-abastecimentos', { ...autenticado, preHandler: [g.ver], schema: LISTAR }, async (request) => listar(ctx(request), consulta(request)));
+  app.get('/patrimonio-abastecimentos', { ...autenticado, preHandler: [g.ver], schema: LISTAR }, async (request) =>
+    comCampos(request, await listar(ctx(request), consulta(request))));
   app.get('/patrimonio-abastecimentos/:id', { ...autenticado, preHandler: [g.detalhar], schema: DETALHE }, async (request) =>
-    detalhar(ctx(request), idDe(request), consulta(request)));
+    comCampos(request, await detalhar(ctx(request), idDe(request), consulta(request))));
   app.post('/patrimonio-abastecimentos-previa', { ...autenticado, preHandler: [g.criar], schema: PREVIA }, async (request) => previa(ctx(request), corpo(request)));
   app.post('/patrimonio-abastecimentos', { ...autenticado, preHandler: [g.criar], schema: CONFIRMAR }, async (request, reply) => {
     const r = await confirmar(ctx(request), corpo(request));
-    return reply.status(r.status).send(r.body);
+    return reply.status(r.status).send(await comCampos(request, r.body));
   });
-  app.patch('/patrimonio-abastecimentos/:id', { ...autenticado, preHandler: [g.corrigir], schema: CORRIGIR }, async (request) => corrigir(ctx(request), idDe(request), corpo(request)));
+  app.patch('/patrimonio-abastecimentos/:id', { ...autenticado, preHandler: [g.corrigir], schema: CORRIGIR }, async (request) =>
+    comCampos(request, await corrigir(ctx(request), idDe(request), corpo(request))));
   app.post('/patrimonio-abastecimentos/:id/cancelar', { ...autenticado, preHandler: [g.cancelar], schema: CANCELAR }, async (request) =>
-    cancelar(ctx(request), idDe(request), corpo(request)));
+    comCampos(request, await cancelar(ctx(request), idDe(request), corpo(request))));
   app.get('/patrimonio-abastecimentos-consumo', { ...autenticado, preHandler: [g.ver], schema: CONSUMO }, async (request) => consumoDoBem(ctx(request), consulta(request)));
 
   app.get('/patrimonio-abastecimentos-opcoes/bens', { ...autenticado, preHandler: [g.ver], schema: OPCOES_BENS }, async (request) => opcoesBens(ctx(request), consulta(request)));

@@ -20,7 +20,10 @@ export const CAMPOS_CRIADOS = 'campos_criados';
 const CADASTRO_DA_OPERACAO = Object.freeze({
   'cadastros.produto.criar': 'produto', 'cadastros.parceiro.criar': 'parceiro', 'cadastros.local_estoque.criar': 'local_estoque', 'cadastros.setor.criar': 'setor', 'cadastros.bem.criar': 'bem_patrimonial',
   'maquinas.consultar': 'bem_patrimonial', 'maquinas.detalhar': 'bem_patrimonial',
+  'abastecimento.confirmar': 'abastecimento', 'abastecimento.corrigir': 'abastecimento', 'abastecimento.consultar': 'abastecimento', 'abastecimento.detalhar': 'abastecimento',
 });
+/** Correção (D-PROD-875): sem campo criado dito, nada deles vai no pedido. No registro novo vai vazio, para os que já vêm preenchidos. */
+const CORRECOES = Object.freeze(['abastecimento.corrigir']);
 const erro = (/** @type {string} */ mensagem) => new AppError('REQUEST_VALIDATION_FAILED', mensagem);
 
 /**
@@ -70,6 +73,7 @@ export const criarCamposDosCadastros = (contexto, empresaId, chamarRota) => {
         if (ditos !== undefined && Object.keys(ditos ?? {}).length) throw erro('este cadastro não tem campos criados; dá para propor um com propor_construcao, tipo extensao');
         return { corpo: resto, extras: null, linhas: () => [] };
       }
+      if (ditos === undefined && CORRECOES.includes(operacao)) return { corpo: resto, extras: null, linhas: () => [] };
       if (ditos !== undefined && !ehObjeto(ditos)) throw erro(`${CAMPOS_CRIADOS} tem de ser um objeto, com o nome de cada campo`);
       const leitor = criarLeitorDeCampos({ daFazenda, opcoesDe: async (campo_id, busca) => (await ler('/studio/opcoes', { modulo_id: x.id, campo_id, busca })).itens });
       const valores = await leitor.lerValores(x.campos, ditos ?? {}, {});

@@ -463,6 +463,11 @@ export const MIGRATIONS_APROVADAS = Object.freeze({
   // D-PROD-870: CONTRACT que só ACRESCENTA (entrada em MIGRATIONS_CONTRACT_APROVADAS; aplicar só pela liberação do proprietário) — o usuário
   // responsável pela manutenção: uma coluna anulável em ManutencaoBem, a FK para o usuário da mesma conta e o índice dela.
   '20270204140000_manutencao_responsavel': 'eecc2a2072f222c0014038a6a3701e49591f490642cbc96a5551d1f9166419a3',
+  // MAK Studio: EXPAND (aplicar só pela liberação do proprietário) — os campos a mais dos lançamentos: a coluna anulável "extras",
+  // sem DEFAULT, em AbastecimentoBem, ApontamentoAtividade e CADANIMAIS, uma migration por tabela.
+  '20270205100000_campos_extras_no_abastecimento': '550fab10e33ec26266fefab1915d27624cfdd47181db927a7374c07c62e80637',
+  '20270205110000_campos_extras_na_atividade': 'f45143d724424aea6445b3b049fe249d5ec4804a6c5afe3822d82635544c582e',
+  '20270205120000_campos_extras_na_entrada_de_animais': '13db9aadc2993be9a1b8df616a405aa6fcbd3155a85cd378d74aff67f2d6f52c',
 });
 /** Blocos DO auditados (RLS das tabelas novas): sha256 do corpo sem comentários e com espaços normalizados. */
 export const DO_RLS_APROVADOS = Object.freeze([

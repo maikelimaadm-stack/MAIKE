@@ -353,6 +353,9 @@ export const COLUNAS_EXIGIDAS = Object.freeze([
   ['LocalEstoque', 'extras'],
   ['Produto', 'extras'],
   ['Setor', 'extras'],
+  ['AbastecimentoBem', 'extras'],
+  ['ApontamentoAtividade', 'extras'],
+  ['CADANIMAIS', 'extras'],
   // D-PROD-817 (comentários e visões guardadas do MAK Studio): sem as migrations, o Studio segue igual, e as duas coisas não aparecem.
   ['RegistroStudioComentario', 'marcados'],
   ['VisaoStudio', 'dados'],
