@@ -9,7 +9,7 @@
  *            null                                     só o fato: um aviso com o resumo do que aconteceu; no horário, só a hora: o
  *                                                     lembrete, ou o lançamento de toda segunda
  *   se:      condição do motor comum, sobre os campos do que se olha; null = sempre
- *   entao:   { id, tipo: 'avisar', titulo, texto, categoria, prioridade, juntar, para }
+ *   entao:   { id, tipo: 'avisar', titulo, texto, categoria, prioridade, juntar, para, relatorio? }   `relatorio`: o publicado que o aviso abre
  *            { id, tipo: 'propor', titulo, operacao, corpo }   deixa pronto; só a confirmação de uma pessoa grava
  *   repetir: 'quando_comecar' (avisa quando a situação começa; se parar e voltar, avisa de novo) · 'todo_dia'
  *
@@ -35,6 +35,7 @@ export const CONTAS_DO_GRUPO = Object.freeze(['soma', 'media', 'minimo', 'maximo
 /** O servidor escolhe estes: a definição nunca os traz. */
 const DO_SERVIDOR = new Set(['empresa_id', 'cliente_id', 'operation_id', 'usuario_id', '__proto__', 'constructor', 'prototype']);
 const ID = /^[a-z][a-z0-9_]{0,39}$/;
+const DO_RELATORIO = /^[A-Za-z0-9_-]{1,64}$/;
 const MARCA = /\{([a-z][a-z0-9_]*)\}/g;
 
 /**
@@ -241,7 +242,8 @@ export const conferirAutomacao = (doc, { existe, publicado = false }) => {
     if (ids.has(a.id)) barra('repetido', `${onde}.id`, `ação repetida: ${a.id}`);
     ids.add(a.id);
     if (a.tipo === 'avisar') {
-      so(a, ['id', 'tipo', 'titulo', 'texto', 'categoria', 'prioridade', 'juntar', 'para'], onde);
+      so(a, ['id', 'tipo', 'titulo', 'texto', 'categoria', 'prioridade', 'juntar', 'para', 'relatorio'], onde);
+      if (a.relatorio !== undefined && (typeof a.relatorio !== 'string' || !DO_RELATORIO.test(a.relatorio))) barra('formato', `${onde}.relatorio`, 'o relatório que o aviso abre é o código dele');
       texto(a.titulo, lim.titulo, `${onde}.titulo`, 'o título do aviso');
       if (olhar || a.texto) texto(a.texto, lim.texto, `${onde}.texto`, 'o texto do aviso');
       if (!CATEGORIAS.includes(a.categoria)) barra('formato', `${onde}.categoria`, `categoria: ${CATEGORIAS.join(', ')}`);

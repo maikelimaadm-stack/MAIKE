@@ -7,7 +7,7 @@ import { createPageUrl } from "@/utils";
 export const useAbrirDestino = () => {
   const navegar = useNavigate();
   return (para) => {
-    if (para.tipo === "modulo") { navegar(createPageUrl(para.url)); return; }
+    if ("url" in para) { navegar(createPageUrl(para.url)); return; }
     const { tela, aba, ...registro } = para.destino;
     pedirRegistro(registro);
     navegar(`${createPageUrl(tela)}${aba ? `?aba=${aba}` : ""}`);

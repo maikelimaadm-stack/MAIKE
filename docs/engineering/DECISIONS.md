@@ -18074,3 +18074,16 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 - **Servidor:** nada novo; o ajuste `recorte` já existia no pedido.
 - **R14/R15/R16:** a mesma pílula dos filtros, e a janela com os seletores que o sistema já tem.
 - **Reversão:** reverter o commit; nada fica guardado.
+
+## D-PROD-850 — O aviso que abre um relatório
+
+**Contexto:** uma automação já avisa num horário, mas quem recebia "gasto da semana" tinha de procurar o relatório.
+
+**Decisão:**
+
+- **O aviso pode levar um relatório publicado** (`relatorio` na ação de avisar, com o código da definição). No aviso, o botão passa a ser "Abrir o relatório". Sem ele, continua abrindo o registro, quando há um só.
+- **Só os que valem para todos** entram na escolha: um relatório guardado só para a pessoa não abriria para os outros.
+- **A permissão é a do relatório.** O aviso leva o código, e nunca os números; quem não pode ver o relatório não o abre.
+- **Despublicado depois:** o aviso já enviado continua na lista, e a tela de montar diz que o relatório não está publicado.
+- **Sem migração:** usa `registro_tipo` e `registro_id`, que o aviso já tem. Na conversa, o MAK IA ainda não escolhe o relatório pelo nome.
+- **Reversão:** reverter o commit; antes, tirar o relatório das automações que o usam.
