@@ -28,8 +28,8 @@ export default function CadastroMobileDial({ acoes, rotulo = t("common.acoes", "
   const [recolhido, setRecolhido] = useState(false);
   const baseRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const temPilha = Boolean(acoes?.length || extras);
-  // D-PROD-836: a pilha mora no canto do botão do MAK IA; ele vai para o outro lado, sobe e some junto com ela.
-  useCantoDoMakIa(!temPilha ? null : recolhido && !aberto ? "recolhido" : acimaDaSelecao ? "selecao" : "lista");
+  // D-PROD-836: a pilha mora no canto do botão do MAK IA; ele vai para o outro lado e some junto com ela.
+  useCantoDoMakIa(!temPilha ? null : recolhido && !aberto ? "recolhido" : "lista");
 
   // D-PROD-568: mede a pilha e publica a altura para a folga da lista (sem medida, a folga fica a de antes).
   useLayoutEffect(() => {

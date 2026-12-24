@@ -211,8 +211,6 @@ export default function MapaGeral({ ativo = true } = {}) {
   // D-PROD-602: a folha de Visualização, aberta pela barra (computador e tablet) ou pelo olho da pilha (celular).
   const [visualizacaoAberta, setVisualizacaoAberta] = useState(false);
   const celular = useCelular();
-  // D-PROD-836: a coluna da direita (régua, "+" e Mover) mora no canto do botão do MAK IA.
-  useCantoDoMakIa(ativo ? "mapa" : null);
   const celularRef = useRef(celular);
   celularRef.current = celular;
   const [prefShowTaskIcons, setShowTaskIcons] = useState(true);
@@ -394,6 +392,8 @@ export default function MapaGeral({ ativo = true } = {}) {
   // D-PROD-364: a régua aberta ('linha' = distância, 'area' = área) ou fechada.
   // D-PROD-385: o editor no próprio mapa do Google (cadastro sem trocar de tela), o pasto tocado nele e o rascunho
   const [editorAberto, setEditorAberto] = useState(false);
+  // D-PROD-836: a coluna da direita (régua, "+" e Mover) mora no canto do botão do MAK IA; editando, há também a barra de baixo.
+  useCantoDoMakIa(!ativo ? null : editorAberto ? "mapa-editando" : "mapa");
   // D-PROD-385: a régua de qualquer aba abre o editor no mapa só para medir (sem trocar de tela)
   const [editorSoRegua, setEditorSoRegua] = useState(false);
   const [itemNoEditor, setItemNoEditor] = useState(/** @type {null | { tipo: 'area' | 'ponto' | 'linha' | 'deposito', item: any }} */ (null));

@@ -8,7 +8,7 @@
  */
 import { useLayoutEffect } from 'react';
 
-/** @typedef {'lista' | 'selecao' | 'recolhido' | 'mapa'} CantoOcupado */
+/** @typedef {'lista' | 'recolhido' | 'mapa' | 'mapa-editando'} CantoOcupado */
 
 /** O último a chegar vale; ao sair, volta a valer quem já estava (uma lista aberta por cima do mapa, que segue montado). */
 const ocupantes = /** @type {Array<{ canto: CantoOcupado }>} */ ([]);

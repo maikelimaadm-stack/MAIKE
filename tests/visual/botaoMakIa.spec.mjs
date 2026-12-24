@@ -29,12 +29,9 @@ test('mak ia na lista', async ({ page }) => {
   await esperarMovimento(page);
   await expect(page).toHaveScreenshot('mak-ia-lista.png');
 
-  // Com um item marcado, a barra de seleção entra embaixo e os dois sobem.
+  // Com um item marcado, os mesmos botões seguem livres.
   await page.getByText('Glifosato').filter({ visible: true }).first().click();
-  await expect(page.locator('.mk-selbar')).toBeVisible();
-  await todosRecebemOToque(page, '.mk-dial__base button, .mk-selbar button:enabled');
-  await esperarMovimento(page);
-  await expect(page).toHaveScreenshot('mak-ia-selecao.png');
+  await todosRecebemOToque(page, '.mk-dial__base button');
 });
 
 test('mak ia no mapa', async ({ page }) => {

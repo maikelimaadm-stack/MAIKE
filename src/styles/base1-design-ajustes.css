@@ -1922,11 +1922,6 @@ html[data-mk-canto] .mk-ia-botao {
     bottom: calc(74px + var(--mk-tabbar-fundo));
   }
 
-  /* com itens marcados, sobe com a pilha para cima da barra de seleção */
-  html[data-mk-canto="selecao"] .mk-ia-botao {
-    bottom: calc(132px + var(--mk-tabbar-fundo));
-  }
-
   /* rolando a lista para baixo, some com a pilha: ali ele cobriria o nome dos itens */
   html[data-mk-canto="recolhido"] .mk-ia-botao {
     transform: scale(0);
@@ -1934,16 +1929,20 @@ html[data-mk-canto] .mk-ia-botao {
   }
 
   /* no mapa, a esquerda de baixo é da linha do resumo: fica logo acima dela */
-  html[data-mk-canto="mapa"] .mk-ia-botao {
+  html[data-mk-canto^="mapa"] .mk-ia-botao {
     bottom: calc(122px + var(--mk-tabbar-fundo));
   }
 }
 
-/* tablet e computador: ao lado da coluna do mapa, sem cobrir a atribuição do mapa embaixo */
+/* tablet e computador: ao lado da coluna do mapa, sem cobrir a atribuição embaixo; editando, acima da barra do editor */
 @media (min-width: 768px) {
-  html[data-mk-canto="mapa"] .mk-ia-botao {
+  html[data-mk-canto^="mapa"] .mk-ia-botao {
     right: 88px;
     bottom: 48px;
+  }
+
+  html[data-mk-canto="mapa-editando"] .mk-ia-botao {
+    bottom: 80px;
   }
 }
 

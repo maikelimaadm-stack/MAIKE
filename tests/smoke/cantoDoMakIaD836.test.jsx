@@ -1,6 +1,6 @@
 /**
  * D-PROD-836 — o botão do MAK IA dá o lugar a quem já mora no canto de baixo à direita.
- *  R1. A pilha das listas no celular avisa enquanto está na tela (lista, seleção, recolhida) e desfaz ao sair.
+ *  R1. A pilha das listas no celular avisa enquanto está na tela (lista, recolhida) e desfaz ao sair.
  *  R2. O Mapa Geral avisa enquanto está à vista; escondido, não.
  *  R3. Uma lista por cima do mapa vale; ao fechar, volta a valer o mapa.
  *  R4. O CSS tira o botão do canto em todos os casos, e o botão leva a classe que o CSS move.
@@ -25,11 +25,9 @@ const Ocupa = ({ quem }) => {
 afterEach(cleanup);
 
 describe('D-PROD-836 — o canto do botão do MAK IA', () => {
-  it('R1: a pilha da lista avisa, sobe com a seleção e desfaz ao sair', () => {
+  it('R1: a pilha da lista avisa e desfaz ao sair', () => {
     const { rerender, unmount } = render(<CadastroMobileDial acoes={NOVO} />);
     expect(canto()).toBe('lista');
-    rerender(<CadastroMobileDial acoes={NOVO} acimaDaSelecao />);
-    expect(canto()).toBe('selecao');
     rerender(<CadastroMobileDial acoes={[]} />);
     expect(canto()).toBeNull();
     rerender(<CadastroMobileDial acoes={[]} extras={<button type="button">Pesquisar</button>} />);
@@ -58,15 +56,15 @@ describe('D-PROD-836 — o canto do botão do MAK IA', () => {
     expect(canto()).toBe('mapa');
     rerender(<><Ocupa key="mapa" quem={null} /></>);
     expect(canto()).toBeNull();
-    expect(ler('src/pages/MapaGeral.jsx')).toContain('useCantoDoMakIa(ativo ? "mapa" : null)');
+    expect(ler('src/pages/MapaGeral.jsx')).toContain('useCantoDoMakIa(!ativo ? null : editorAberto ? "mapa-editando" : "mapa")');
   });
 
-  it('R4: o CSS tira o botão do canto na lista, na seleção, na rolagem e no mapa', () => {
+  it('R4: o CSS tira o botão do canto na lista, na rolagem e no mapa', () => {
     expect(ler('src/components/assistente/AssistenteFlutuante.jsx')).toMatch(/data-testid="assistente-botao"[\s\S]{0,200}className=\{`mk-ia-botao /);
     const css = ler('src/styles/base1-design-ajustes.css');
     expect(css).toMatch(/html\[data-mk-canto\] \.mk-ia-botao \{\s*right: auto;\s*left: max\(14px/);
-    expect(css).toMatch(/html\[data-mk-canto="selecao"\] \.mk-ia-botao \{\s*bottom: calc\(132px/);
     expect(css).toMatch(/html\[data-mk-canto="recolhido"\] \.mk-ia-botao \{[^}]*visibility: hidden/);
-    expect(css).toMatch(/min-width: 768px\) \{\s*html\[data-mk-canto="mapa"\] \.mk-ia-botao \{\s*right: 88px/);
+    expect(css).toMatch(/min-width: 768px\) \{\s*html\[data-mk-canto\^="mapa"\] \.mk-ia-botao \{\s*right: 88px/);
+    expect(css).toMatch(/html\[data-mk-canto="mapa-editando"\] \.mk-ia-botao \{\s*bottom: 80px/);
   });
 });
