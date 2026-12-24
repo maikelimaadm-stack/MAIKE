@@ -23,7 +23,7 @@ const comoPreenche = (c, modulos) => {
   if (c.formula || c.total) return t("studio.contaSozinho", "Calcula sozinho");
   if (c.tipo === "numero_automatico") return t("studio.preencheSozinho", "Preenche sozinho");
   if (Array.isArray(c.campos)) return camposVivos(c).map((/** @type {any} */ f) => f.rotulo).join(", ");
-  if (c.tipo === "vinculo") return t("studio.fazCadastro", "Escolher em {{cadastro}}", { cadastro: descricaoDoTipo(c, modulos).toLocaleLowerCase() });
+  if (c.tipo === "vinculo") return t("studio.fazCadastro", "Escolher na lista: {{cadastro}}", { cadastro: descricaoDoTipo(c, modulos).toLocaleLowerCase() });
   return O_QUE_FAZ[c.tipo]?.() ?? descricaoDoTipo(c, modulos);
 };
 
