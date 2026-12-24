@@ -10,7 +10,7 @@ import { CATALOGO_VAZIO } from './catalogo.js';
 import { campoDe, camposVivos, etapasDe, moduloVazio, politicaOffline } from './definicao.js';
 import { CICLO_DO_STUDIO } from './definicoes.js';
 import { pedidosDeIntegracao, prepararRegistro, textoDoValor } from './registro.js';
-import { campoAutomatico, catalogoDeTipos, tipoDe, unidadeDoCampo } from './tipos.js';
+import { campoAutomatico, catalogoDeTipos, ehDocumento, tipoDe, unidadeDoCampo } from './tipos.js';
 
 /** @typedef {{ op: string, descricao: string, exemplo: Record<string, any> }} AlteracaoAceita */
 /** @type {readonly AlteracaoAceita[]} */
@@ -72,7 +72,7 @@ const exemploDoCampo = (c, hoje) => {
     case 'opcao': return c.opcoes?.find((/** @type {any} */ o) => o.inativa !== true)?.id ?? null;
     case 'opcoes': return (c.opcoes ?? []).filter((/** @type {any} */ o) => o.inativa !== true).slice(0, 1).map((/** @type {any} */ o) => o.id);
     case 'vinculo': { const v = { id: 'exemplo', rotulo: `${c.rotulo} (exemplo)` }; return c.multiplo === true ? [v] : v; }
-    case 'arquivos': return [{ arquivo_id: 'exemplo', ...(c.tipo === 'assinatura' ? { nome: 'assinatura.png', mime: 'image/png' } : { nome: 'exemplo.jpg', mime: 'image/jpeg' }), tamanho: 1 }];
+    case 'arquivos': return [{ arquivo_id: 'exemplo', ...(c.tipo === 'assinatura' ? { nome: 'assinatura.png', mime: 'image/png' } : ehDocumento(c) ? { nome: 'exemplo.pdf', mime: 'application/pdf' } : { nome: 'exemplo.jpg', mime: 'image/jpeg' }), tamanho: 1 }];
     case 'gps': return { lat: -15.6, lng: -56.1 };
     case 'linhas': return [{ linha_id: 'exemplo', valores: Object.fromEntries(c.campos.filter((/** @type {any} */ f) => !campoAutomatico(f) && f.aposentado !== true).map((/** @type {any} */ f) => [f.id, exemploDoCampo(f, hoje)])) }];
     default: return null;
@@ -128,7 +128,7 @@ const simularModulo = (def, { hoje, valores }) => {
 
 /** O que esta pessoa pode usar na montagem. @param {{ catalogo?: import('./catalogo.js').CatalogoDoHospedeiro, modulos?: ReadonlyMap<string, { nome: string, publicado: boolean }>, podeAbrir?: (tela: string|null) => boolean }} [contexto] */
 const vocabulario = ({ catalogo = CATALOGO_VAZIO, modulos = new Map(), podeAbrir = () => false } = {}) => ({
-  tipos: catalogoDeTipos().filter((t) => t.estado === 'funcional').map(({ id, nome, familia }) => ({ id, nome, familia })),
+  tipos: catalogoDeTipos().filter((t) => t.estado === 'funcional' && !t.apelido).map(({ id, nome, familia }) => ({ id, nome, familia })),
   cadastros: [
     ...Object.entries(catalogo.alvos).filter(([, a]) => a.estado === 'funcional' && podeAbrir(a.tela)).map(([id, a]) => ({ id, nome: a.nome, dados: Object.keys(a.dados), listas: Object.keys(a.listas) })),
     ...[...modulos].filter(([, m]) => m.publicado).map(([id, m]) => ({ id: `modulo:${id}`, nome: m.nome, dados: [], listas: [] })),

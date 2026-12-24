@@ -71,6 +71,11 @@ export const operacoesDoStudio = Object.freeze({
   })}`, {}, 'consultarStudio'),
   /** @param {OndeNoModulo & { registro_id: string, arquivo_id: string }} o */
   foto: ({ registro_id, arquivo_id, ...o }) => pedir(`/studio/registros/${encodeURIComponent(registro_id)}/arquivos/${encodeURIComponent(arquivo_id)}?${consulta(o)}`, {}, 'fotoStudio'),
+  /** O arquivo em bytes, sempre do servidor. @param {OndeNoModulo & { registro_id: string, arquivo_id: string }} o @returns {Promise<{ mime: string, conteudo: ArrayBuffer }>} */
+  baixar: async ({ registro_id, arquivo_id, ...o }) => {
+    const { tipo, bytes } = await pedir(`/studio/registros/${encodeURIComponent(registro_id)}/arquivos/${encodeURIComponent(arquivo_id)}/baixar?${consulta(o)}`, { arquivo: true, somenteRede: true }, 'baixarArquivoStudio');
+    return { mime: tipo, conteudo: bytes };
+  },
   /** @param {any} comando */
   executar: (comando) => pedir('/studio/registros', { method: 'POST', body: comando }, 'executarStudio'),
   /** O que o registro fez em outros módulos, agora. @param {OndeNoModulo & { registro_id: string }} o @returns {Promise<Array<{ chave: string, tipo: string, modo: string, estado: string, rascunho?: boolean }>>} */
@@ -111,7 +116,7 @@ export const registrarEnvioDoStudio = () => registrarTipoDeEnvio({
     paraTexto: async (conteudo) => {
       if (typeof conteudo === 'string') return conteudo;
       if (eBlob(conteudo)) return bytesParaBase64(await bytesDoBlob(conteudo));
-      throw new Error('a foto não foi lida do aparelho para o envio');
+      throw new Error('o arquivo não foi lido do aparelho para o envio');
     },
   }),
   rotulo: (/** @type {any} */ p) => `${p.rotulo ?? ''}${p._fotos ? ` (${t('common.fotos', 'Fotos').toLocaleLowerCase()})` : ''}`,

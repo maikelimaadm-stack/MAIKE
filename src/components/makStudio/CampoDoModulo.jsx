@@ -56,7 +56,7 @@ export default function CampoDoModulo({ campo, novo = false, onChange, emUso = u
   const { controle, valor, editavel, rotulo } = campo;
   if (emUso?.[controle]) return emUso[controle](campo, onChange);
   const cheio = !(valor === null || valor === undefined || valor === "" || (Array.isArray(valor) && !valor.length));
-  const soLer = !editavel || ["numero_automatico", "fotos", "assinatura", "posicao", "ponto"].includes(controle);
+  const soLer = !editavel || ["numero_automatico", "fotos", "documentos", "assinatura", "posicao", "ponto"].includes(controle);
   const comum = { "aria-label": rotulo, "data-testid": `previa-${campo.id}` };
   const texto = (/** @type {string} */ v) => <input {...comum} type="text" readOnly value={v} className={CTL} />;
   const opcoes = (campo.opcoes ?? []).map((/** @type {any} */ o) => ({ value: o.id, label: o.rotulo }));
@@ -72,6 +72,7 @@ export default function CampoDoModulo({ campo, novo = false, onChange, emUso = u
   const controleDoCampo = () => {
     if (controle === "numero_automatico") return texto(valor ? String(valor) : t("studio.automatico", "Automático"));
     if (controle === "fotos") return texto(t("studio.tirarOuEscolherFoto", "Tirar ou escolher foto"));
+    if (controle === "documentos") return texto(t("studio.incluirDocumento", "Incluir documento"));
     if (controle === "assinatura") return texto(t("studio.assinarNaTela", "Assinar na tela"));
     if (controle === "posicao") return texto(t("studio.posicaoDoAparelho", "Posição do aparelho"));
     if (controle === "ponto") return texto(t("studio.posicaoOuCoordenada", "Posição do aparelho ou coordenada"));

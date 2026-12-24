@@ -30,7 +30,7 @@ export const CAPACIDADES = Object.freeze({
   codigo_qr: { nome: 'Leitura de QR Code', estado: 'funcional', plataformas: ['web', 'android'], permissao: 'câmera', alternativa: 'digitar o código' },
   codigo_barras: { nome: 'Leitura de código de barras', estado: 'funcional', plataformas: ['web', 'android'], permissao: 'câmera', alternativa: 'digitar o código' },
   audio: { nome: 'Gravação de áudio', estado: 'preparado', plataformas: [], permissao: 'microfone', alternativa: 'escrever nas observações' },
-  documento: { nome: 'Seleção de documentos', estado: 'preparado', plataformas: [], permissao: null, alternativa: 'fotografar o documento' },
+  documento: { nome: 'Seleção de documentos', estado: 'funcional', plataformas: ['web', 'android', 'ios'], permissao: null, alternativa: 'fotografar o documento' },
   compartilhar: { nome: 'Compartilhamento', estado: 'preparado', plataformas: [], permissao: null, alternativa: 'exportar a lista' },
   imprimir: { nome: 'Impressão', estado: 'funcional', plataformas: ['web'], permissao: null, alternativa: 'abrir o registro no site e imprimir por lá' },
   bluetooth: { nome: 'Bluetooth', estado: 'preparado', plataformas: [], permissao: 'bluetooth', alternativa: 'digitar o valor' },

@@ -8,6 +8,7 @@ import { useCelular } from "@/components/common/MobileSheet";
 import SeletorPaginadoGestao from "@/components/financeiroGestao/SeletorPaginadoGestao";
 import VisualizadorDeFotos from "@/components/tarefas/VisualizadorDeFotos";
 import CampoDeAssinatura from "./CampoDeAssinatura";
+import DocumentosEmUso from "./DocumentosEmUso";
 import { CodigoEmUso, PontoEmUso } from "./PontoECodigo";
 import { comoFrase, fraseDaFalha } from "@/domain/makStudio/frasesDoUso";
 import { valorNoRegistro } from "@/domain/makStudio/usoNaTela";
@@ -310,9 +311,10 @@ export function PosicaoEmUso({ campo, onChange, uso }) {
   if (celular && (dentro || !campo.editavel)) {
     return <B1Linha rotulo={campo.rotulo} obrigatorio={campo.obrigatorio} valor={dentro ?? ""} erro={Boolean(campo.erro)} nota={campo.erro ?? campo.ajuda ?? null} aoTocar={campo.editavel && !marcando ? marcar : null} testId={`uso-${campo.id}`} />;
   }
+  // No computador o botão já mostra "Marcar": o nome do campo fica em cima, e não por cima dele.
   const botao = { ...comum, onClick: marcar, disabled: !campo.editavel || marcando };
   return (
-    <B1Field label={campo.rotulo} required={campo.obrigatorio} hasValue={Boolean(dentro) || !campo.editavel} locked={!campo.editavel} error={campo.erro ?? undefined} dica={campo.ajuda ?? undefined}>
+    <B1Field label={campo.rotulo} required={campo.obrigatorio} hasValue={Boolean(dentro) || !campo.editavel || !celular} locked={!campo.editavel} error={campo.erro ?? undefined} dica={campo.ajuda ?? undefined}>
       {celular
         ? <B1ValorEscolha {...botao} acao={acao} />
         : <button type="button" {...botao} className={`cmd-display ${CTL} text-left`}>{dentro ?? <span className="mk-studio__marcar">{campo.editavel ? acao : ""}</span>}</button>}
@@ -328,6 +330,7 @@ export function useCamposEmUso(uso) {
   return useMemo(() => ({
     cadastro: (campo, onChange) => <CadastroEmUso campo={campo} onChange={onChange} uso={uso} />,
     fotos: (campo, onChange) => <FotosEmUso campo={campo} onChange={onChange} uso={uso} />,
+    documentos: (campo, onChange) => <DocumentosEmUso campo={campo} onChange={onChange} uso={uso} />,
     assinatura: (campo, onChange) => <CampoDeAssinatura campo={campo} onChange={onChange} uso={uso} />,
     posicao: (campo, onChange) => <PosicaoEmUso campo={campo} onChange={onChange} uso={uso} />,
     ponto: (campo, onChange) => <PontoDoAparelho campo={campo} onChange={onChange} uso={uso} />,

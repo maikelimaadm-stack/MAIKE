@@ -69,7 +69,7 @@ const naoDa = () => [
   'Aparecer desenhado no Mapa Geral ou ser lançado tocando no mapa: ainda não dá. Ofereça o controle fora do mapa, com o campo Área ou pasto e, se servir, a Posição GPS de onde a pessoa está.',
   ...Object.entries(CATALOGO_DO_MAIKE.integracoes).filter(([t]) => !efeitoDeVerdade(t)).length
     ? [`${Object.entries(CATALOGO_DO_MAIKE.integracoes).filter(([t]) => !efeitoDeVerdade(t)).map(([, i]) => i.nome).join('; ')}: ainda não dá de verdade, só simulado. Não ponha sem a pessoa pedir; se pedir, diga que fica simulado e que assim o módulo só abre em teste.`] : [],
-  'Mandar mensagem e anexar PDF ou planilha num campo: ainda não dá. Assinar na tela, marcar um ponto e ler código de barras dá, com os tipos assinatura, ponto_geografico e codigo_lido. A ficha de um lançamento se imprime pelo computador, com ele aberto.',
+  'Mandar mensagem: ainda não dá. Anexar PDF ou planilha, assinar, marcar um ponto e ler código de barras dá: documento, assinatura, ponto_geografico e codigo_lido. A ficha de um lançamento se imprime pelo computador, com ele aberto.',
   `Campo novo numa tela que já existe: dá em ${EXTENSIVEIS.map((c) => c.nome).join(', ')}, pelo tipo ${TIPO_EXTENSAO}. Nas outras (Lotes, Abastecimento, Atividades, Áreas) ainda não; ofereça um controle novo ligado ao cadastro.`,
   NAO_PUBLICA,
 ];

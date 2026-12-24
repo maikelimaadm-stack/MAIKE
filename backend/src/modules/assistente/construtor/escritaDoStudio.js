@@ -303,7 +303,7 @@ const completarUma = (d, bruta, campos) => {
 // ─── o que se ensina ─────────────────────────────────────────────────────────
 
 export const COMO_ESCREVER = Object.freeze({
-  campo: 'tipo e rotulo sempre. Opcionais: obrigatorio, ajuda, unidade ("L", "kg", "ha"), minimo e maximo (texto: "0"), casas, max_caracteres, limite (de fotos), filtro, ordenavel, pesquisa (entra na busca), somente_leitura, visivel: false, padrao.',
+  campo: 'tipo e rotulo sempre. Opcionais: obrigatorio, ajuda, unidade ("L", "kg", "ha"), minimo e maximo (texto: "0"), casas, max_caracteres, limite (de fotos ou documentos), filtro, ordenavel, pesquisa (entra na busca), somente_leitura, visivel: false, padrao.',
   id: 'não mande id em campo novo: ele nasce do rótulo, "c_" mais o rótulo sem acento, com _ no lugar do espaço (Data da aplicação vira c_data_da_aplicacao). É esse id que se cita em título, regra e conta.',
   padrao: 'data: "hoje"; hora ou data e hora: "agora"; cadastro usuario: "usuario_atual"; outro cadastro: { "id": o que a consulta devolveu, "rotulo": o nome }; número como texto; lista: o id da opção.',
   lista: 'lista, lista_multipla, situacao e categoria levam opcoes: [{ "rotulo": "Formiga", "cor": "vermelho" }]; cor, se quiser: verde, amarelo, vermelho, azul, cinza. O id da opção é "o_" mais o rótulo do mesmo jeito.',

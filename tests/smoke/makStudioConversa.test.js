@@ -112,7 +112,8 @@ describe('conversa simulada', () => {
     const inicio = falar(c, ['Crie um checklist de máquinas']);
     const diz = (f) => { const r = c.dizer(inicio.mesa, f); expect(r.mesa.pecas).toBe(inicio.mesa.pecas); return [...r.resposta.nao_da, ...r.resposta.perguntas][0]; };
     expect(diz('Publique para todos')).toMatch(/Publicar é com você/);
-    expect(diz('Adicione um campo de contrato em PDF')).toMatch(/ainda não dá.*fotografar o documento/);
+    // D-PROD-818: o documento passou a existir.
+    expect(c.dizer(inicio.mesa, 'Adicione um campo de contrato em PDF').mesa.pecas[0].documento.campos.at(-1)).toMatchObject({ tipo: 'documento' });
     // Relatório e automação são do MAK IA: a frase sozinha passa adiante, e nunca vira campo.
     for (const f of ['Crie um relatório com esses lançamentos', 'Crie uma automação que avise quando chegar um checklist']) {
       expect(diz(f)).toMatch(/mande essa frase sozinha/);

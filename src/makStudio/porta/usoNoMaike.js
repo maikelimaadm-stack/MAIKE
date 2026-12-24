@@ -29,6 +29,7 @@ export const usoDoStudio = Object.freeze({
     consultar: operacoesDoStudio.consultar,
     registro: operacoesDoStudio.registro,
     foto: operacoesDoStudio.foto,
+    baixar: operacoesDoStudio.baixar,
     fila: async () => /** @type {any} */ (await registrosDoAparelhoDoTipo(TIPO_REGISTRO_STUDIO)),
     conteudoDaFila: payloadCompletoNaFila,
     referenciar: referenciaAoResultado,

@@ -8,6 +8,7 @@
 
 import { decimal } from '../../plataforma/index.js';
 import { podeVerCampo, valoresVisiveis } from '../acesso.js';
+import { nomeDoArquivo, tipoDoConteudo } from '../arquivos.js';
 import { LIMITES, cortar, iguais, textoLimpo } from '../constantes.js';
 import { prepararConsulta } from '../consulta.js';
 import { campoDe, camposVivos, etapasDe, politicaOffline } from '../definicao.js';
@@ -17,7 +18,7 @@ import { camposDeFoto, semAsQueVem } from '../fotosDepois.js';
 import { motorDe } from '../motor.js';
 import { assinaturaDoIndice, avisoServe, buscaDoRegistro, comEtapa, comRetirados, etapaSoPassando, foraDaRegra, indiceDoRegistro, mudancasSemPermissao, pedidosDeIntegracao, prepararRegistro, tituloDoRegistro } from '../registro.js';
 import { PERMISSAO_DA_ACAO, SITUACOES_DA_ACAO } from '../tela.js';
-import { campoAutomatico, lerValor, tipoDe, vazio } from '../tipos.js';
+import { campoAutomatico, ehDocumento, lerValor, tipoDe, vazio } from '../tipos.js';
 import { TIPO_EXTENSAO } from '../extensao.js';
 import { recebe } from './definicoes.js';
 import { campoDaExtensao } from './extras.js';
@@ -108,7 +109,8 @@ export const criarServicoDeRegistros = (porta) => {
         const mime = x ? tipoDoConteudo(x.conteudo) : null;
         const tamanho = x ? Math.floor((x.conteudo.replace(/=+$/, '').length * 3) / 4) : 0;
         if (!x || mime !== f.mime || tamanho !== f.tamanho) {
-          const mensagem = `a ${campo.tipo === 'assinatura' ? 'assinatura' : 'foto'} não chegou inteira`;
+          const mensagem = !ehDocumento(campo) ? `a ${campo.tipo === 'assinatura' ? 'assinatura' : 'foto'} não chegou inteira`
+            : x && !mime ? `"${f.nome}" não é um PDF, uma planilha (XLSX ou CSV) nem uma imagem` : `"${f.nome}" não chegou inteiro`;
           throw new RecusaDoStudio('registro_invalido', `${campo.rotulo}: ${mensagem}`, { erros: [{ campo: campo.id, codigo: 'arquivo', mensagem }] });
         }
         novos.push({ id: f.arquivo_id, registro_id: c.registro_id, campo_id: campo.id, mime, tamanho, conteudo: x.conteudo });
@@ -334,7 +336,7 @@ export const criarServicoDeRegistros = (porta) => {
       };
     }),
 
-    /** Uma foto do registro, para quem vê o campo dela. @param {any} quem @param {Onde & { registro_id: string, arquivo_id: string }} p */
+    /** Uma foto ou um documento do registro, para quem vê o campo dele; `nome`: com que se baixa. @param {any} quem @param {Onde & { registro_id: string, arquivo_id: string }} p */
     arquivo: (quem, p) => porta.transacao(quem, async (a, acesso) => {
       const { atual, grupos } = await abrir(acesso, a, p.modulo_id, p.empresa_id, p.ambiente, 'visualizar');
       const linha = await lerVivo(a, p);
@@ -342,7 +344,8 @@ export const criarServicoDeRegistros = (porta) => {
       const campo = f && campoDe(atual.documento, f.campo_id);
       if (!f || f.registro_id !== linha.id || !campo || !podeVerCampo(campo, grupos)) naoAchei('o arquivo');
       const { id, mime, tamanho, conteudo } = /** @type {any} */ (f);
-      return { id, mime, tamanho, conteudo };
+      const citado = linha.valores[/** @type {any} */ (campo).id]?.find?.((/** @type {any} */ x) => x?.arquivo_id === id);
+      return { id, mime, tamanho, conteudo, nome: nomeDoArquivo(citado?.nome, mime) };
     }),
 
     /**
@@ -463,13 +466,6 @@ const recorteDoAparelho = (def, p, acesso, agora) => {
   };
 };
 
-/** O tipo pela assinatura dos primeiros bytes (texto base64), nunca pelo que o pedido diz. @param {unknown} conteudo */
-const tipoDoConteudo = (conteudo) => {
-  if (typeof conteudo !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(conteudo)) return null;
-  if (conteudo.startsWith('/9j/')) return 'image/jpeg';
-  if (conteudo.startsWith('iVBORw0KGgo')) return 'image/png';
-  return conteudo.startsWith('UklGR') ? 'image/webp' : null;
-};
 /** @param {unknown} motivo */
 const exigirMotivo = (motivo) => {
   const m = cortar(String(motivo ?? '').trim(), 300);

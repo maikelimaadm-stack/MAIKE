@@ -5,7 +5,7 @@
  * O texto da célula vira o valor que o registro guarda, e a linha passa por `prepararRegistro`, a mesma conferência da
  * gravação. Aqui nada se completa nem se calcula: isso é da rota, que confere tudo de novo.
  */
-import { campoAutomatico, campoDe, camposVivos, casasDoCampo, etapasDe, lerValor, podeEditarCampo, podeVerCampo, prepararRegistro, tipoDe, tituloDoRegistro, vazio } from '../../../../../compartilhado/makStudio/index.js';
+import { campoAutomatico, campoDe, camposVivos, casasDoCampo, ehDocumento, etapasDe, lerValor, podeEditarCampo, podeVerCampo, prepararRegistro, tipoDe, tituloDoRegistro, vazio } from '../../../../../compartilhado/makStudio/index.js';
 import { listaDeNomes } from '../../../../../compartilhado/plataforma/importador/index.js';
 import { diaEHoraNoFuso } from '../../../modules/lancamentosTarefa/tarefaRegras.js';
 import { listarCadastro } from '../listaCadastros.js';
@@ -81,7 +81,7 @@ export const colunasDe = (doc, grupos, prefixo = '') => {
     const pede = c.obrigatorio === true && (vazio(c.padrao) || DO_DIA.includes(c.padrao)) && c.visivel_se === undefined && preenche(c, grupos);
     if (le && preenche(c, grupos)) campos.push(/** @type {any} */ ({ id: `${prefixo}${c.id}`, nome: String(c.rotulo), ...le, ...(pede ? { obrigatorio: true } : {}), criado: true }));
     else {
-      fora.push({ sinonimos: [String(c.rotulo)], motivo: c.copiado_de ? 'vem sozinho do cadastro escolhido' : campoAutomatico(c) ? 'o sistema calcula este campo' : FORA[base] ?? 'este campo não se preenche por planilha' });
+      fora.push({ sinonimos: [String(c.rotulo)], motivo: c.copiado_de ? 'vem sozinho do cadastro escolhido' : campoAutomatico(c) ? 'o sistema calcula este campo' : ehDocumento(c) ? 'documento se põe na tela, depois de importar' : FORA[base] ?? 'este campo não se preenche por planilha' });
       if (pede) impede ??= String(c.rotulo);
     }
   }

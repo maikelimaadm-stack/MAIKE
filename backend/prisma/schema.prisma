@@ -5501,13 +5501,14 @@ model RegistroStudioEfeito {
   @@index([cliente_id, registro_id])
 }
 
-// RegistroStudioArquivo — D-PROD-741. A foto de um registro (até 700 KB, já reduzida pelo aparelho). O id nasce no aparelho.
+// RegistroStudioArquivo — D-PROD-741. A foto de um registro (até 700 KB, já reduzida pelo aparelho) ou, D-PROD-818, um PDF ou
+// uma planilha (até 2,5 MB). O id nasce no aparelho.
 model RegistroStudioArquivo {
   id          String   @id @default(cuid())
   cliente_id  String   @db.VarChar(64)
   registro_id String   @db.VarChar(64)
   campo_id    String   @db.VarChar(64)
-  mime        String   @db.VarChar(32)
+  mime        String   @db.VarChar(100)
   tamanho     Int
   conteudo    Bytes
   createdAt   DateTime @default(now())

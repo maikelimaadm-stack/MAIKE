@@ -252,7 +252,6 @@ describe('o que não dá, e quem não pode', () => {
     const casos = [
       [[{ op: 'definir_dados', dados: { nome: 'Vazio' } }], /pelo menos um campo/],
       [[PRAGAS[1]], /falta preencher/],
-      [[{ op: 'definir_dados', dados: { nome: 'Com contrato' } }, { op: 'adicionar_campo', campo: { tipo: 'documento', rotulo: 'Contrato' } }], /ainda não pode ser publicado/],
       [[{ op: 'definir_dados', dados: { nome: 'X' } }, { op: 'mostrar_no_mapa' }], /não é da lista/],
       [PRAGAS, /já existe .*mande o id dele/],
     ];

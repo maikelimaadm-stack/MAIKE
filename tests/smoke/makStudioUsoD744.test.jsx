@@ -148,6 +148,9 @@ describe('lançar', () => {
     const foto = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...Array(296).fill(7)])], 'carga.jpg', { type: 'image/jpeg' });
     await act(async () => { fireEvent.change(screen.getByTestId('uso-c_foto-arquivo'), { target: { files: [foto] } }); });
     expect(await screen.findByText('1 de 3')).toBeInTheDocument();
+    // No computador, "Marcar" ocupa o campo: o nome fica em cima dele, e não atravessado.
+    expect(screen.getByTestId('uso-c_posicao')).toHaveTextContent('Marcar');
+    expect(screen.getByTestId('uso-c_posicao').closest('.mg-field')).toHaveClass('mg-has-value');
     await clicar(screen.getByTestId('uso-c_posicao'));
     expect(screen.getByTestId('uso-c_posicao')).toHaveTextContent('Marcada, a 6 m');
     await enviar();

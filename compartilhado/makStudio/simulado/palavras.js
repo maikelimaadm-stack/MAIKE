@@ -57,8 +57,7 @@ const SUGESTOES = [
   [/^(?!data\b|hora\b).*\b(assinatura|rubrica)\b/, { tipo: 'assinatura' }],
   [/\b(qr|codigo de barras?)\b/, { tipo: 'codigo_lido' }],
   [/\bponto (no|do) mapa\b/, { tipo: 'ponto_geografico' }],
-  [/\bpdf\b/, { tipo: 'documento' }],
-  [/\b(anexo|anexos|arquivo|arquivos)\b/, { tipo: 'anexo' }],
+  [/\b(pdf|anexo|anexos|arquivo|arquivos)\b/, { tipo: 'documento' }],
   [/\b(fotos?|fotografias?|imagem|imagens)\b/, { tipo: 'foto' }],
   [/\b(gps|localizacao|posicao|coordenadas?)\b/, { tipo: 'gps' }],
   [/\b(observacao|observacoes|obs)\b/, { tipo: 'observacoes' }],
@@ -93,5 +92,3 @@ const SUGESTOES = [
 ];
 /** @param {string} nome @returns {Record<string, any>} */
 export const comoNasce = (nome) => ({ ...(SUGESTOES.find(([r]) => r.test(achatar(nome)))?.[1] ?? { tipo: 'texto_curto' }) });
-/** Tipo que ainda não pode ser publicado → a capacidade do aparelho que falta. */
-export const CAPACIDADE_DO_TIPO = Object.freeze({ documento: 'documento', anexo: 'documento' });

@@ -1,5 +1,6 @@
 /** MAK Studio — a porta do núcleo: servidor e telas importam daqui. */
 export * from './constantes.js';
+export * from './arquivos.js';
 export * from './tipos.js';
 export * from './catalogo.js';
 export * from './motor.js';

@@ -242,7 +242,7 @@ describe('construtor para a conversa e fonte para as outras partes', () => {
   it('o vocabulário só traz o que a pessoa pode abrir', () => {
     const v = S.CONSTRUTOR_DO_MODULO.vocabulario({ catalogo, podeAbrir: (t) => t === 'PRODUTOS' });
     expect(v.cadastros.map((x) => x.id)).toEqual(['produto']);
-    expect(['assinatura', 'documento'].map((id) => v.tipos.some((t) => t.id === id))).toEqual([true, false]);
+    expect(['assinatura', 'documento', 'anexo'].map((id) => v.tipos.some((t) => t.id === id)), 'o anexo é outro nome do documento: a escolha mostra um só').toEqual([true, true, false]);
   });
   it('vira fonte sem o campo restrito e sem contato pessoal', () => {
     const def = saidaDeMadeira();

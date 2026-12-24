@@ -25,7 +25,7 @@ const Abrir = ICONE_DO_CONTROLE.setaAbaixo.web;
 const Fechar = ICONE_DO_CONTROLE.setaAcima.web;
 /** Lista de itens e o total dela dependem de campos dentro de campos: têm janelas próprias (`ListasDeItens`). */
 const PELA_CONVERSA = ["totalizador", "subtabela"];
-const TIPOS = catalogoDeTipos().filter((x) => x.estado === "funcional" && !PELA_CONVERSA.includes(String(x.id))).map((x) => ({ value: String(x.id), label: String(x.nome) }));
+const TIPOS = catalogoDeTipos().filter((x) => x.estado === "funcional" && !x.apelido && !PELA_CONVERSA.includes(String(x.id))).map((x) => ({ value: String(x.id), label: String(x.nome) }));
 /** O mesmo palpite da conversa: "Data" nasce data, "Quantidade" nasce número. @param {string} nome @param {Array<{ value: string }>} cadastros @param {readonly string[]} [aceitos] */
 const palpite = (nome, cadastros, aceitos) => {
   const { tipo, alvo, ...jeito } = comoNasce(nome);
