@@ -35,11 +35,13 @@ export function useOQueFalta({ pecas, mesa, irParaAba }) {
 /** A faixa com quantas coisas faltam, e a janela com cada uma. @param {{ de: ReturnType<typeof useOQueFalta>, comFaixa: boolean }} props `comFaixa`: num módulo ainda vazio, a faixa só diria o óbvio */
 export default function OQueFalta({ de, comFaixa }) {
   const { falta, vendo, abrir, fechar, ir } = de;
+  // O que só fica desligado ao pôr em uso é perguntado naquela hora; aqui, só o que impede de verdade.
+  const impede = falta.filter((p) => !p.soParaTodos);
   return (
     <>
-      {comFaixa && falta.length ? (
+      {comFaixa && impede.length ? (
         <div className="mk-studio__aviso" role="status" data-testid="studio-falta">
-          <span>{t("studio.faltamCoisas", { one: "Falta {{count}} coisa para publicar.", other: "Faltam {{count}} coisas para publicar." }, { count: falta.length })}</span>
+          <span>{t("studio.faltamCoisas", { one: "Falta {{count}} coisa para publicar.", other: "Faltam {{count}} coisas para publicar." }, { count: impede.length })}</span>
           <Botao rotulo={t("studio.verOQueFalta", "Ver o que falta")} onClick={abrir} testId="studio-ver-falta" />
         </div>
       ) : null}

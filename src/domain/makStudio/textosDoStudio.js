@@ -12,9 +12,9 @@ import { ehDocumento, tipoDe, unidadeDoCampo } from '../../../compartilhado/makS
 /** @typedef {import('./listaDoStudio').SituacaoDaLinha} SituacaoDaLinha */
 /** @type {Record<SituacaoDaLinha, string>} */
 export const ROTULO_DA_SITUACAO = {
-  get rascunho() { return t('studio.rascunho', 'Rascunho'); },
-  get teste() { return t('studio.emTeste', 'Em teste'); },
-  get publicado() { return t('studio.publicado', 'Publicado'); },
+  get rascunho() { return t('studio.montando', 'Montando'); },
+  get teste() { return t('studio.experimentando', 'Experimentando'); },
+  get publicado() { return t('studio.emUso', 'Em uso'); },
   get desativado() { return t('studio.desativado', 'Desativado'); },
   get arquivado() { return t('studio.arquivado', 'Arquivado'); },
 };

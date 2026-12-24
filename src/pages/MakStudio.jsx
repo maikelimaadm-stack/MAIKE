@@ -8,6 +8,7 @@ import BarraDePartes from "@/components/makStudio/BarraDePartes";
 import DetalheDaExtensao from "@/components/makStudio/DetalheDaExtensao";
 import DetalheDoStudio from "@/components/makStudio/DetalheDoStudio";
 import JanelaDeComeco from "@/components/makStudio/JanelaDeComeco";
+import InicioDoStudio from "@/components/makStudio/InicioDoStudio";
 import ListaDoStudio from "@/components/makStudio/ListaDoStudio";
 import { Botao, Nota } from "@/components/makStudio/PecasDoStudio";
 import { PARTES_DO_STUDIO } from "@/components/makStudio/partesDoStudio";
@@ -22,7 +23,10 @@ import { fraseDaRecusa, listarDoStudio } from "@/services/makStudioService";
 import { useAuth } from "@/lib/AuthContext";
 import { confirmar } from "@/lib/maikeConfirmar";
 import AreaPermissaoExplicita from "@/components/common/PermissaoExplicita";
+import { urlDoModuloCriado } from "@/lib/menuConfig";
+import { createPageUrl } from "@/utils";
 import { t } from "@/lib/i18n";
+import { MODELOS_DO_MAIKE } from "../../compartilhado/makStudio/hospedeiro/modelos/index.js";
 
 const SEM_MODULOS = /** @type {any[]} */ ([]);
 const querSair = () => confirmar({ titulo: t("studio.sairSemSalvar", "Sair sem salvar?"), descricao: t("studio.sairSemSalvarNota", "As mudanças que ainda não foram guardadas se perdem."), textoConfirmar: t("common.sair", "Sair"), perigo: true });
@@ -142,9 +146,11 @@ function ModulosDoStudio({ barra }) {
   };
 
   if (naLista) {
+    const doModelo = (/** @type {string} */ m) => mesa.comecar((c) => c.doModelo(MODELOS_DO_MAIKE.find((x) => x.id === m)));
     return (
       <>
-        <ListaDoStudio abrir={abrir} comecar={comecar} barra={barra} />
+        {parametros.has("tabela") ? <ListaDoStudio abrir={abrir} comecar={comecar} barra={barra} />
+          : <InicioDoStudio linhas={lista.data?.linhas} barra={barra} doModelo={doModelo} comecar={comecar} abrir={abrir} usar={(l) => navegar(createPageUrl(urlDoModuloCriado(String(l.modulo_id))))} verTabela={() => navegar("?tabela=1")} />}
         {janela ? <JanelaDeComeco como={janela} comecar={(fazer) => mesa.comecar(fazer)} escolherCadastro={escolherCadastro} aoFechar={() => setJanela(null)} /> : null}
       </>
     );
