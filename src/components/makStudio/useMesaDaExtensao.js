@@ -95,11 +95,11 @@ export function useMesaDaExtensao({ cadastro, linha, modulos, empresaId, aoGuard
 
   /** Vale para todos de uma vez. @returns {Promise<{ ok: boolean, mudou?: boolean, mensagem?: string }>} */
   const publicar = useCallback(() => naVez(async () => {
-    if (!linha) return { ok: false, mensagem: t("studio.crieUmCampoAntes", "Crie pelo menos um campo antes de publicar.") };
+    if (!linha) return { ok: false, mensagem: t("studio.crieUmCampoAntes", "Crie pelo menos um campo antes de usar.") };
     try {
       return { ok: true, mudou: await publicarExtensao(linha, empresaId) };
     } catch (e) {
-      return { ok: false, mensagem: fraseDaRecusa(e, t("studio.naoDeuParaPublicar", "Não deu para publicar agora. Confira a internet e tente de novo.")) };
+      return { ok: false, mensagem: fraseDaRecusa(e, t("studio.naoDeuParaPublicar", "Não deu para pôr em uso agora. Confira a internet e tente de novo.")) };
     } finally {
       await reler();
     }

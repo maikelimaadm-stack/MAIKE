@@ -1,9 +1,10 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import "@/styles/mak-studio.css";
 import "@/styles/mak-automacoes.css";
 import DetalheDaAutomacao, { AutomacaoFechada } from "./DetalheDaAutomacao";
 import JanelaDeProntas from "./JanelaDeProntas";
+import InicioDeAutomacoes from "./InicioDeAutomacoes";
 import ListaDeAutomacoes from "./ListaDeAutomacoes";
 import { useMesaDaAutomacao } from "./useMesaDaAutomacao";
 import { useParteAberta } from "@/components/makStudio/useParteAberta";
@@ -31,6 +32,7 @@ function Aberta({ id, nova, empresaId, aoGuardar, aoVoltar, aoArquivar, pendente
  */
 export default function ParteDeAutomacoes({ barra, empresaId }) {
   const navegar = useNavigate();
+  const emTabela = new URLSearchParams(useLocation().search).has("tabela");
   const parte = useParteAberta({ chave: "automacao", querSair });
   const chat = useChatDaTela();
   const [prontas, setProntas] = useState(false);
@@ -49,7 +51,8 @@ export default function ParteDeAutomacoes({ barra, empresaId }) {
   if (!parte.naLista) return <Aberta key={`${empresaId}.${parte.id ?? "nova"}`} id={parte.id} nova={parte.nova} empresaId={empresaId} pendente={parte.pendente} aoGuardar={parte.guardou} aoVoltar={(o) => void parte.voltar(o)} aoArquivar={parte.paraALista} />;
   return (
     <>
-      <ListaDeAutomacoes barra={barra} empresaId={empresaId} abrir={parte.abrir} comecar={comecar} duplicar={(id) => void duplicar(id)} />
+      {emTabela ? null : <InicioDeAutomacoes barra={barra} empresaId={empresaId} abrir={parte.abrir} comecar={comecar} comecarCom={comecarCom} verTabela={() => navegar("?parte=automacoes&tabela=1")} />}
+      {emTabela ? <ListaDeAutomacoes barra={barra} empresaId={empresaId} abrir={parte.abrir} comecar={comecar} duplicar={(id) => void duplicar(id)} /> : null}
       {prontas ? <JanelaDeProntas comecar={comecarCom} aoFechar={() => setProntas(false)} /> : null}
     </>
   );

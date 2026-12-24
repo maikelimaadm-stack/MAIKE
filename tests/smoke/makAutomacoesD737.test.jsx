@@ -59,13 +59,17 @@ const abrirTela = async (endereco = '/makstudio?parte=automacoes') => {
 const endereco = () => screen.getByTestId('endereco').textContent;
 const noDialogo = async (nome) => clicar(within(await screen.findByRole('alertdialog')).getByRole('button', { name: nome }));
 const comecar = async (pronta) => {
-  await clicar((await screen.findAllByRole('button', { name: /Nova/ }))[0]);
-  await clicar(await screen.findByText(pronta ? 'Usar uma pronta' : 'Começar em branco'));
+  await clicar(await screen.findByRole('button', { name: pronta ? /^Ver os \d+ prontos$/ : 'Criar do zero' }));
   if (pronta) await clicar(await within(await screen.findByTestId('automacao-janela-prontas')).findByText(pronta));
   return screen.findByTestId('automacao-detalhe');
 };
+/** A que já existe, ou uma pronta, abre em palavras; as etapas abrem em "Mudar". */
+const mudar = async () => { await clicar(await screen.findByTestId('automacao-mudar')); await screen.findByTestId('automacao-nome'); };
+/** A que nunca foi ligada liga num toque. */
+const ligar = async () => clicar(await screen.findByTestId('automacao-publicar'));
+/** A que já está em uso pergunta antes de trocar o que está valendo. */
 const publicar = async () => {
-  await clicar(await screen.findByTestId('automacao-publicar'));
+  await ligar();
   const janela = await screen.findByTestId('automacao-janela-publicar');
   await clicar(within(janela).getByTestId('automacao-confirmar-publicar'));
 };
@@ -75,22 +79,23 @@ describe('a lista', () => {
     const id = await servidor.semear(documentoPronto('ponto-de-reposicao'), { publicada: true, linha: { ativo: true, ultima_em: '2026-11-16T10:00:00.000Z', valendo_agora: 4 } });
     await servidor.semear(documentoPronto('abastecimento-grande'), { publicada: true, linha: { ativo: false, falhas: 8, ultimo_erro: 'a fonte não existe mais' } });
     await servidor.semear(documentoPronto('tarefa-atrasada'));
-    await abrirTela();
+    await abrirTela('/makstudio?parte=automacoes&tabela=1');
     const linha = (await screen.findByText('Produto no ponto de reposição')).closest('tr');
     expect(within(screen.getByTestId('studio-partes')).getByRole('button', { name: 'Automações' })).toHaveAttribute('aria-current', 'page');
     for (const x of ['Todo dia, às 6h', 'Avisa', 'Ligada', '4']) expect(linha).toHaveTextContent(x);
     expect(screen.getByText('Abastecimento acima de 300 litros').closest('tr')).toHaveTextContent('Parou');
-    expect(screen.getByText('Tarefa atrasada').closest('tr')).toHaveTextContent('Rascunho');
+    expect(screen.getByText('Tarefa atrasada').closest('tr')).toHaveTextContent('Falta ligar');
     expect(screen.queryByTestId('automacao-esperando')).toBeNull();
     await act(async () => { fireEvent.doubleClick(linha); });
     await screen.findByTestId('automacao-detalhe');
-    expect(endereco()).toContain(`parte=automacoes&automacao=${id}`);
+    expect(endereco()).toContain('parte=automacoes');
+    expect(endereco()).toContain(`automacao=${id}`);
     expect(servidor.gravacoes).toEqual([]);
   });
 
   it('duplicar começa outra igual, com outro nome, sem gravar nada até salvar', async () => {
     await servidor.semear(documentoPronto('ponto-de-reposicao'), { publicada: true, linha: { ativo: true } });
-    await abrirTela();
+    await abrirTela('/makstudio?parte=automacoes&tabela=1');
     await clicar((await screen.findByText('Produto no ponto de reposição')).closest('tr'));
     await clicar((await screen.findAllByRole('button', { name: /Mais opções/ }))[0]);
     await clicar(await screen.findByText('Duplicar'));
@@ -98,6 +103,7 @@ describe('a lista', () => {
     expect(within(tela).getByRole('heading', { name: 'Produto no ponto de reposição (cópia)' })).toBeTruthy();
     expect(endereco()).toContain('nova=1');
     expect(servidor.gravacoes).toEqual([]);
+    await mudar();
     await clicar(screen.getByTestId('automacao-salvar'));
     await waitFor(() => expect(servidor.gravacoes).toEqual(['POST /studio/definicoes']));
   });
@@ -169,13 +175,13 @@ describe('montar', () => {
   it('de uma pronta: simular não grava, publicar grava, testa, publica para todos e liga nesta fazenda', async () => {
     await abrirTela();
     await comecar('Produto no ponto de reposição');
-    await clicar(screen.getByTestId('automacao-simular'));
+    // Quem escolhe uma pronta vê logo o que ela acharia, sem pedir.
     const simulada = await screen.findByTestId('automacao-simulacao');
     await waitFor(() => expect(simulada).toHaveTextContent('Se rodasse agora, acharia 2 casos.'));
     expect(simulada).toHaveTextContent('Nos últimos 7 dias, teria avisado 3 vezes.');
     expect(simulada).toHaveTextContent('Diesel: 40 L');
     expect(servidor.gravacoes).toEqual([]);
-    await publicar();
+    await ligar();
     await waitFor(() => expect(endereco()).toContain('automacao=aut_1'));
     await waitFor(() => expect(screen.getByTestId('automacao-ligar')).toHaveAttribute('aria-checked', 'true'));
     expect(servidor.gravacoes).toEqual(['POST /studio/definicoes', 'POST /studio/definicoes/aut_1/publicar', 'POST /studio/definicoes/aut_1/publicar', 'POST /plataforma/automacoes/ligar']);
@@ -223,6 +229,7 @@ describe('montar', () => {
   it('enquanto salva, nada muda; o que foi salvo é o que fica', async () => {
     await abrirTela();
     await comecar('Tarefa atrasada');
+    await mudar();
     let soltar = () => {};
     segurar = (req) => (req.method === 'POST' && req.path === '/studio/definicoes' ? new Promise((r) => { soltar = r; }) : null);
     await digitar(screen.getByTestId('automacao-nome'), 'Nome um');
@@ -231,7 +238,9 @@ describe('montar', () => {
     await digitar(screen.getByTestId('automacao-nome'), 'Nome dois');
     await act(async () => { soltar(); });
     await waitFor(() => expect(endereco()).toContain('automacao=aut_1'));
-    await waitFor(() => expect(screen.getByTestId('automacao-nome').closest('[inert]')).toBeNull());
+    // Salva, ela volta a se ler em palavras.
+    await mudar();
+    expect(screen.getByTestId('automacao-nome').closest('[inert]')).toBeNull();
     expect(screen.getByTestId('automacao-nome')).toHaveValue('Nome um');
     await digitar(screen.getByTestId('automacao-nome'), 'Nome dois');
     expect(screen.getByTestId('automacao-nome')).toHaveValue('Nome dois');
@@ -250,9 +259,9 @@ describe('montar', () => {
     await abrirTela();
     await comecar('Tarefa atrasada');
     cair = (req) => req.method === 'POST' && req.path === '/studio/definicoes';
-    await publicar();
+    await ligar();
     await noDialogo(/Ok|Entendi|Fechar/i);
-    await publicar();
+    await ligar();
     await waitFor(() => expect(endereco()).toContain('automacao='));
     expect(await servidor.defs.listar(servidor.EU)).toHaveLength(1);
     expect(backend.chamadas.filter((c) => c.path === '/studio/definicoes' && c.method === 'POST')).toHaveLength(2);
@@ -260,9 +269,10 @@ describe('montar', () => {
 
   it('sair com mudança pergunta; ficar mantém o que foi mexido, sair não grava', async () => {
     const id = await servidor.semear(documentoPronto('tarefa-atrasada'), { publicada: true, linha: { ativo: true } });
-    await abrirTela();
+    await abrirTela('/makstudio?parte=automacoes&tabela=1');
     const linha = (await screen.findByText('Tarefa atrasada')).closest('tr');
     await act(async () => { fireEvent.doubleClick(linha); });
+    await mudar();
     await digitar(await screen.findByTestId('automacao-nome'), 'Tarefa muito atrasada');
     await screen.findByTestId('automacao-pendente');
     await clicar(screen.getByTestId('voltar-do-aparelho'));
@@ -280,6 +290,7 @@ describe('depois de publicada', () => {
   it('versões: voltar traz o rascunho antigo, tirar de uso para, arquivar sai da lista', async () => {
     const id = await servidor.semear(documentoPronto('tarefa-atrasada'), { publicada: true, linha: { ativo: true } });
     await abrirTela(`/makstudio?parte=automacoes&automacao=${id}`);
+    await mudar();
     await digitar(await screen.findByTestId('automacao-nome'), 'Outro nome');
     await publicar();
     await waitFor(() => expect(screen.queryByTestId('automacao-janela-publicar')).toBeNull());
@@ -300,7 +311,8 @@ describe('depois de publicada', () => {
     await waitFor(() => expect(screen.getByTestId('automacao-situacao')).toHaveTextContent('Fora de uso'));
     await clicar(screen.getByRole('button', { name: 'Arquivar' }));
     await noDialogo('Arquivar');
-    await screen.findByText('Nenhuma automação ainda');
+    await screen.findByText('Do que você quer ser avisado?');
+    expect(screen.queryByTestId('studio-meus')).toBeNull();
     expect(endereco()).toBe('?parte=automacoes');
   });
 
@@ -322,7 +334,7 @@ describe('nada do que a pessoa montou se perde (D-PROD-778)', () => {
     const { definicao } = await servidor.defs.abrir(servidor.EU, id);
     await servidor.defs.trocarRascunho(servidor.EU, { operation_id: `outra-${mudanca.nome}`, id, versao: definicao.versao, documento: { ...definicao.rascunho, ...mudanca } });
   };
-  const semeada = async (o) => { const id = await servidor.semear(documentoPronto('tarefa-atrasada'), o); await abrirTela(`/makstudio?parte=automacoes&automacao=${id}`); await screen.findByTestId('automacao-detalhe'); return id; };
+  const semeada = async (o) => { const id = await servidor.semear(documentoPronto('tarefa-atrasada'), o); await abrirTela(`/makstudio?parte=automacoes&automacao=${id}`); await screen.findByTestId('automacao-detalhe'); await mudar(); return id; };
   const nome = () => screen.getByTestId('automacao-nome');
   const guardado = async (id) => (await servidor.defs.abrir(servidor.EU, id)).definicao;
 
@@ -356,13 +368,14 @@ describe('nada do que a pessoa montou se perde (D-PROD-778)', () => {
     await act(async () => { await consultas.invalidateQueries({ queryKey: ['mak-automacoes'] }); });
     await waitFor(() => expect(nome()).toHaveValue('Pela conversa'));
     await deOutraPessoa(id, { nome: 'Trocada escondido' });
-    await publicar();
+    await ligar();
     expect(await screen.findByRole('alertdialog')).toHaveTextContent('Alguém mudou esta automação');
     expect((await guardado(id)).situacao).toBe('rascunho');
   });
   it('a resposta de criar se perde e a pessoa muda algo: salvar de novo não cria duas', async () => {
     await abrirTela();
     await comecar('Tarefa atrasada');
+    await mudar();
     cair = (req) => req.method === 'POST' && req.path === '/studio/definicoes';
     await clicar(screen.getByTestId('automacao-salvar'));
     await noDialogo(/Ok|Entendi|Fechar/i);
@@ -375,6 +388,7 @@ describe('nada do que a pessoa montou se perde (D-PROD-778)', () => {
   it.each([['muitos pedidos', 429, 'RATE_LIMITED'], ['erro do servidor', 500, 'INTERNAL_ERROR']])('e se a repetição também é recusada (%s), nem assim cria duas', async (_nome, status, code) => {
     await abrirTela();
     await comecar('Tarefa atrasada');
+    await mudar();
     const deCriar = (req) => req.method === 'POST' && req.path === '/studio/definicoes';
     cair = deCriar;
     await clicar(screen.getByTestId('automacao-salvar'));
@@ -404,6 +418,7 @@ describe('nada do que a pessoa montou se perde (D-PROD-778)', () => {
   it('trocar para Deixar pronto e voltar traz o aviso como estava', async () => {
     await abrirTela();
     await comecar('Revisão de máquina vencida');
+    await mudar();
     await clicar(within(screen.getByTestId('automacao-acao')).getByRole('radio', { name: 'Avisar' }));
     await digitar(screen.getByTestId('automacao-titulo'), 'Escrevi este aviso');
     await clicar(within(screen.getByTestId('automacao-acao')).getByRole('radio', { name: 'Deixar pronto' }));
@@ -418,7 +433,9 @@ describe('nada do que a pessoa montou se perde (D-PROD-778)', () => {
     segurar = async (req) => { await original?.(req); if (semLista.ligada && req.method === 'GET' && req.path === '/plataforma/automacoes') throw new TypeError('Failed to fetch'); };
     await abrirTela(`/makstudio?parte=automacoes&automacao=${id}`);
     const aviso = await screen.findByTestId('automacao-sem-lista');
-    expect(screen.queryByText('Rascunho')).toBeNull();
+    expect(screen.queryByText('Falta ligar')).toBeNull();
+    await mudar();
+    await digitar(nome(), 'Outro nome');
     await clicar(screen.getByTestId('automacao-publicar'));
     await noDialogo(/Ok|Entendi|Fechar/i);
     expect(screen.queryByTestId('automacao-janela-publicar')).toBeNull();

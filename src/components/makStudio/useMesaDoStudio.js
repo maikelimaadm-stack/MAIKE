@@ -76,6 +76,10 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
   linhaRef.current = linha;
   /** Muda quando a pessoa sai: o que estava gravando termina, sem trazê-la de volta nem mexer no que ela abriu depois. */
   const visita = useRef(0);
+  /** O que acabou de nascer nesta visita: vale até o endereço passar a ser o dele. */
+  const nascido = useRef(/** @type {string|null} */ (null));
+  /** A cópia e o que veio de um arquivo são trabalho da pessoa mesmo antes da primeira mudança. */
+  const [copiado, setCopiado] = useState(false);
   useEffect(() => () => { visita.current += 1; }, []);
 
   // A aba aberta mora aqui: a tela recomeça ao criar o aplicativo e no primeiro Salvar, e a pessoa fica onde estava.
@@ -153,6 +157,7 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
       const id = String(linhaRef.current?.id ?? criado ?? feito);
       await Promise.all([[CHAVE_DO_STUDIO], [CHAVE_DO_USO], ...CHAVES_DOS_MONTADORES].map((queryKey) => cliente.invalidateQueries({ queryKey })));
       if (!saiu()) {
+        nascido.current = id;
         setAba((a) => a && { ...a, de: id });
         aoGuardar(id);
       }
@@ -182,7 +187,8 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
     }
     aceitar(mesa);
     const depois = atual.current;
-    if (tinhaProposta) { lembrar(antes, depois, de); return null; }
+    // O que a conversa propôs espera o Confirmar dela; o que se escolheu na tela já fica guardado com a primeira mudança.
+    if (tinhaProposta && depois.cartao) { lembrar(antes, depois, de); return null; }
     const feito = await guardarAgora();
     if (feito.lancado) { if (visita.current === nesta) lembrar(antes, depois, de); return null; }
     // Só esta mudança sai: o que a conversa pôs na mesa enquanto isso continua.
@@ -223,8 +229,8 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
     })));
   }, [naVez, andarNoHistorico, por, empresaId, cliente]);
 
-  /** Começa algo novo: em branco, de um modelo, ou o aplicativo do módulo que está aberto. @param {(c: typeof conversa, mesa: Mesa) => Mesa} fazer */
-  const comecar = useCallback((fazer) => aceitar(fazer(conversaRef.current, atual.current.mesa)), [aceitar]);
+  /** Começa algo novo: em branco, de um modelo, ou o aplicativo do módulo que está aberto. @param {(c: typeof conversa, mesa: Mesa) => Mesa} fazer @param {boolean} [copia] */
+  const comecar = useCallback((fazer, copia = false) => { setCopiado(copia); aceitar(fazer(conversaRef.current, atual.current.mesa)); }, [aceitar]);
 
   /**
    * Publica o que está guardado agora no servidor; se há proposta, ela é guardada antes. @param {"teste"|"todos"} para
@@ -232,7 +238,7 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
    *   `emTeste`: há uma versão do `modulo` só para testar; `saiu`: a pessoa já não está aqui
    */
   const publicar = useCallback(async (/** @type {"teste"|"todos"} */ para) => /** @type {Promise<{ ok: boolean, numero?: number|null, mudou?: boolean, modulo?: string, emTeste?: boolean, saiu?: boolean, motivo?: string, mensagem?: string }>} */ (naVez(async () => {
-    let id = linhaRef.current?.id;
+    let id = linhaRef.current?.id ?? nascido.current ?? undefined;
     const nesta = visita.current;
     if (conversaRef.current.paraGuardar(atual.current.mesa).length) {
       const g = await guardarAgora();
@@ -243,12 +249,12 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
       const esta = (await listarDoStudio()).linhas.find((l) => l.id === id);
       if (!esta) return { ok: false, motivo: "recusado", mensagem: t("studio.naoAcheiOModulo", "Não achei este módulo. Volte para a lista e abra de novo.") };
       const agora = await abrirConjunto(esta);
-      if (para === "todos" && faltaTestar(agora)) return { ok: false, motivo: "falta_testar", mensagem: t("studio.testeAntes", "Falta testar o que está no rascunho. Toque em Testar, faça um lançamento e publique depois.") };
+      if (para === "todos" && faltaTestar(agora)) return { ok: false, motivo: "falta_testar", mensagem: t("studio.testeAntes", "As mudanças ainda não foram conferidas. Toque em Usar agora de novo.") };
       const feito = await publicarConjunto(agora, para, empresaId);
       const m = agora.pecas.find((p) => p.chave === "modulo")?.definicao;
       return { ok: true, saiu: visita.current !== nesta, ...feito, ...(m ? { modulo: String(m.id), emTeste: feito.numero !== null || m.versao_teste !== m.versao_real } : {}) };
     } catch (e) {
-      return { ok: false, motivo: "recusado", mensagem: fraseDaRecusa(e, t("studio.naoDeuParaPublicar", "Não deu para publicar agora. Confira a internet e tente de novo.")) };
+      return { ok: false, motivo: "recusado", mensagem: fraseDaRecusa(e, t("studio.naoDeuParaPublicar", "Não deu para pôr em uso agora. Confira a internet e tente de novo.")) };
     } finally {
       await Promise.all([[CHAVE_DO_STUDIO], [CHAVE_DO_USO], ...CHAVES_DOS_MONTADORES].map((queryKey) => cliente.invalidateQueries({ queryKey })));
     }
@@ -263,9 +269,11 @@ export function useMesaDoStudio({ linha, modulos, empresaId, aoGuardar }) {
     efeitosLigados: /** @type {string[]} */ (gravado?.pecas.find((p) => p.chave === "modulo")?.efeitos_ligados ?? []),
     /** Proposta de algo que ainda não existe no servidor. */
     nasce: estado.mesa.pecas.length > 0 && estado.mesa.pecas.every((p) => p.id === undefined),
+    /** Sair daqui perde trabalho: um pronto que só foi escolhido, sem nada mudado, não é trabalho. */
+    perde: pendentes.length > 0 && !(!estado.cartao && !copiado && !guardando && estado.mesa.pecas.every((p) => p.id === undefined)),
     /** Há mudança por guardar, e se a conversa já mostra o cartão dela. */
     pendente: pendentes.length > 0, comCartao: estado.cartao, guardando, dizer, mudar, mudarJuntos, guardar, publicar, comecar, andar, temPasso: historico.tem, pecas: estado.mesa.pecas,
-    descartar: () => { visita.current += 1; esquecer(); if (!linha) setAba(null); recomecar(gravado); if (linha) void aberto.refetch(); },
+    descartar: () => { visita.current += 1; nascido.current = null; esquecer(); if (!linha) setAba(null); recomecar(gravado); if (linha) void aberto.refetch(); },
     /** O que a última fala deixou na mesa, sem esperar a tela redesenhar. */
     agora: () => ({ modulo: daMesa(atual.current.mesa, "modulo"), aplicativo: daMesa(atual.current.mesa, "aplicativo"), base: atual.current.base, temAlgo: atual.current.mesa.pecas.length > 0 }),
   };

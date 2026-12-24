@@ -12,9 +12,9 @@ import { ehDocumento, tipoDe, unidadeDoCampo } from '../../../compartilhado/makS
 /** @typedef {import('./listaDoStudio').SituacaoDaLinha} SituacaoDaLinha */
 /** @type {Record<SituacaoDaLinha, string>} */
 export const ROTULO_DA_SITUACAO = {
-  get rascunho() { return t('studio.rascunho', 'Rascunho'); },
-  get teste() { return t('studio.emTeste', 'Em teste'); },
-  get publicado() { return t('studio.publicado', 'Publicado'); },
+  get rascunho() { return t('studio.montando', 'Montando'); },
+  get teste() { return t('studio.experimentando', 'Experimentando'); },
+  get publicado() { return t('studio.emUso', 'Em uso'); },
   get desativado() { return t('studio.desativado', 'Desativado'); },
   get arquivado() { return t('studio.arquivado', 'Arquivado'); },
 };
@@ -201,9 +201,9 @@ export const cartaoDaProposta = ({ modulo, aplicativo, base, falta, ligados = nu
     linha(t('studio.semInternet', 'Sem internet'), semInternetEmPalavras(modulo));
     for (const x of efeitosLigados(modulo)) linha(nomeDoEfeito(x.tipo), comoVale(x.tipo));
   }
-  if (falta.length) linha(t('studio.faltaParaPublicar', 'Falta para publicar'), falta.slice(0, 3).join('; '));
+  if (falta.length) linha(t('studio.faltaParaPublicar', 'Falta para usar'), falta.slice(0, 3).join('; '));
   return cartaoDaTela({
-    titulo: String((modulo ?? aplicativo)?.nome ?? ''), resumo: t('studio.ficaComoRascunho', 'Fica como rascunho até você tocar em Publicar.'), linhas,
+    titulo: String((modulo ?? aplicativo)?.nome ?? ''), resumo: t('studio.ficaComoRascunho', 'Só entra em uso quando você tocar em Usar agora.'), linhas,
     chamada: t('studio.confiraEConfirme', 'Confira e confirme para salvar o rascunho.'), feito: t('studio.salvoFaltaTestar', 'Salvo como rascunho. Falta testar para lançar'),
   });
 };

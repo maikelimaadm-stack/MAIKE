@@ -1,7 +1,9 @@
 import React from "react";
 import Base1PanelTabs from "@/components/cadastro/base1/Base1PanelTabs";
 import { B1TituloGrupo, DENSIDADE_BASE1 } from "@/components/cadastro/base1/B1Field";
+import { useCelular } from "@/components/common/MobileSheet";
 import CampoDoModulo from "./CampoDoModulo";
+import { MenuDaLinha } from "./PecasDoStudio";
 import { novoIdDoAparelho } from "@/lib/offline/idDoAparelho";
 import { ICONE_DA_ACAO } from "@/lib/icones/iconesDoSistema";
 import { t } from "@/lib/i18n";
@@ -9,8 +11,6 @@ import { LIMITES } from "../../../compartilhado/makStudio/constantes.js";
 import { escolherCadastro } from "../../../compartilhado/makStudio/tela.js";
 
 const Mais = ICONE_DA_ACAO.novo.web;
-const Tirar = ICONE_DA_ACAO.excluir.web;
-const Duplicar = ICONE_DA_ACAO.duplicar.web;
 
 /** O nome da seção, com o número dela. @param {any[]} secoes @param {number} i */
 const nomeDaSecao = (secoes, i) => `${i + 1}. ${secoes[i].rotulo ?? (secoes.length === 1 ? t("studio.dados", "Dados") : t("studio.outrosDados", "Outros dados"))}`;
@@ -22,6 +22,7 @@ const nomeDaSecao = (secoes, i) => `${i + 1}. ${secoes[i].rotulo ?? (secoes.leng
  *   `tela`: o que `formularioDoRegistro` descreve; `depoisDaSecao`: um aviso no pé da seção
  */
 export default function FormularioDoModulo({ tela, secao, aoMudarSecao, por, novos = [], emUso = undefined, depoisDaSecao = undefined, formId = undefined, aoEnviar = undefined, testId }) {
+  const celular = useCelular();
   const secoes = /** @type {any[]} */ (tela.secoes);
   const abas = secoes.map((s, i) => ({ id: s.id, label: nomeDaSecao(secoes, i) }));
   /** Os itens como estão na tela, com o que ainda está errado. @param {any} campo @returns {any[]} */
@@ -42,18 +43,26 @@ export default function FormularioDoModulo({ tela, secao, aoMudarSecao, por, nov
         ) : null}
       </B1TituloGrupo>
       {campo.erro ? <p className="col-span-12 mg-b1-field-msg" role="alert">{campo.erro}</p> : campo.ajuda ? <p className="col-span-12 mk-studio__nota">{campo.ajuda}</p> : null}
-      {campo.itens.map((/** @type {any} */ l, /** @type {number} */ n) => [...l.campos.map((/** @type {any} */ f) => (
-        <CampoDoModulo key={`${l.linha_id}.${f.id}`} campo={{ ...f, id: `${l.linha_id}.${f.id}`, origem: `${campo.id}.${f.id}`, valores_do_item: l.valores }} emUso={emUso} onChange={(v) => porNaLinha(campo, l, f, v)} />
-      )), campo.editavel ? (
-        <div key={`${l.linha_id}.acoes`} className="col-span-12 md:col-span-6 mk-studio__conta-acoes mk-studio__tirar-item">
-          <button type="button" className="tb-btn tb-btn-gray" disabled={!cabeMais(campo)} aria-label={t("studio.duplicarItem", "Duplicar o item {{numero}}", { numero: n + 1 })} onClick={() => por(campo, linhasDe(campo).flatMap((x, i) => (i === n ? [x, { linha_id: novoIdDoAparelho(), valores: { ...x.valores } }] : [x])))}>
-            <Duplicar className="h-4 w-4" aria-hidden /> {t("common.duplicar", "Duplicar")}
-          </button>
-          <button type="button" className="tb-btn tb-btn-gray" aria-label={t("studio.tirarItem", "Tirar o item {{numero}}", { numero: n + 1 })} onClick={() => por(campo, linhasDe(campo).filter((x) => x.linha_id !== l.linha_id))}>
-            <Tirar className="h-4 w-4" aria-hidden /> {t("studio.tirar", "Tirar")}
-          </button>
-        </div>
-      ) : null])}
+      {campo.itens.map((/** @type {any} */ l, /** @type {number} */ n) => {
+        const campos = l.campos.map((/** @type {any} */ f) => (
+          <CampoDoModulo key={`${l.linha_id}.${f.id}`} campo={{ ...f, id: `${l.linha_id}.${f.id}`, origem: `${campo.id}.${f.id}`, valores_do_item: l.valores }} emUso={emUso} onChange={(v) => porNaLinha(campo, l, f, v)} />
+        ));
+        if (!campo.editavel) return campos;
+        // No celular os três pontos ficam na linha do número do item; no computador, ao lado dos campos.
+        const menu = (
+          <div key={`${l.linha_id}.acoes`} className={celular ? "col-span-12 mk-studio__item-cab" : undefined}>
+            {celular ? <span>{t("studio.itemNumero", "Item {{numero}}", { numero: n + 1 })}</span> : null}
+            <MenuDaLinha
+              rotulo={t("studio.opcoesDoItem", "Opções do item {{numero}}", { numero: n + 1 })}
+              itens={[
+                { id: "duplicar", titulo: t("common.duplicar", "Duplicar"), simbolo: "doc.on.doc", desativado: !cabeMais(campo), fazer: () => por(campo, linhasDe(campo).flatMap((x, i) => (i === n ? [x, { linha_id: novoIdDoAparelho(), valores: { ...x.valores } }] : [x]))) },
+                { id: "tirar", titulo: t("studio.tirar", "Tirar"), simbolo: "trash", destrutivo: true, fazer: () => por(campo, linhasDe(campo).filter((x) => x.linha_id !== l.linha_id)) },
+              ]}
+            />
+          </div>
+        );
+        return celular ? [menu, ...campos] : <div key={l.linha_id} className="mk-studio__item"><div className="mg-b1-form-grid">{campos}</div>{menu}</div>;
+      })}
     </React.Fragment>
   );
   // Todos os campos podem estar ocultos ou restritos para esta pessoa.

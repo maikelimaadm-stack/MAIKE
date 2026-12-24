@@ -9,6 +9,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { API_FAKE, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
+import { irParaParte } from '../apoio/telasDoStudio.js';
 import { criarServidorDoStudio } from '../apoio/servidorDoStudio.js';
 
 const estado = vi.hoisted(() => ({ largura: 1280, conta: 'cli-1', rede: true }));
@@ -346,7 +347,7 @@ describe('calendário e fotos', () => {
 });
 
 describe('montar', () => {
-  const abrirRegras = async (id) => { await abrir('MakStudio', `/makstudio?definicao=${id}`); await clicar(await screen.findByRole('tab', { name: 'Regras' })); };
+  const abrirRegras = async (id) => { await abrir('MakStudio', `/makstudio?definicao=${id}`); await irParaParte('Regras'); };
   const guardou = () => waitFor(() => expect(screen.getAllByRole('switch')[0]).toBeEnabled());
   const escolher = async (rotulo, opcao) => { await clicar(screen.getByRole('combobox', { name: rotulo })); await clicar(await screen.findByRole('option', { name: opcao })); };
   const menu = async (testId, item) => { await clicar(within(screen.getByTestId(testId)).getByRole('button')); await clicar(await screen.findByRole('menuitem', { name: item })); };
@@ -386,7 +387,7 @@ describe('montar', () => {
   it('escolhe em que forma o módulo abre, com o campo de cada uma', async () => {
     const id = await semear({}, 'rascunho');
     await abrir('MakStudio', `/makstudio?definicao=${id}`);
-    await clicar(await screen.findByRole('tab', { name: 'Lista' }));
+    await irParaParte('Lista');
     await escolher('Abrir em', 'Quadro, em colunas'); await guardou();
     expect((await rascunho(id)).telas.listagem).toMatchObject({ modo: 'quadro', quadro_por: 'c_etapa' });
     await escolher('Uma coluna para cada', 'Tipo'); await guardou();

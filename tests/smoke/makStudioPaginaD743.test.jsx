@@ -8,6 +8,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { API_FAKE, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
+import { comecarPor, irParaParte } from '../apoio/telasDoStudio.js';
 import { criarServidorDoStudio } from '../apoio/servidorDoStudio.js';
 
 vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ clienteId: 'cli-1', user: { id: 'u1', nome: 'DONO' } }) }));
@@ -54,14 +55,14 @@ describe('lista', () => {
   it('mostra o módulo e o aplicativo dele como uma linha só, com a situação, e abre pelo endereço', async () => {
     const [id] = await servidor.semear({ pecas: servidor.doModelo('checklist-de-maquinas'), ate: 'todos', versoes: 2, alterado_em: '2026-11-12T12:00:00.000Z', registros: 48 });
     await servidor.semear({ pecas: servidor.doModelo('saida-de-madeira'), alterado_em: '2026-11-16T12:00:00.000Z' });
-    await abrirTela();
+    await abrirTela('/makstudio?tabela=1');
     const linha = (await screen.findByText('Checklist de máquina')).closest('tr');
     expect(linha).toHaveTextContent('Módulo e aplicativo');
-    expect(linha).toHaveTextContent('Publicado');
+    expect(linha).toHaveTextContent('Em uso');
     expect(linha).toHaveTextContent('48');
     expect(linha).toHaveTextContent('12/11/2026');
     const outra = screen.getByText('Saída de madeira').closest('tr');
-    expect(outra).toHaveTextContent('Rascunho');
+    expect(outra).toHaveTextContent('Montando');
     expect(outra).toHaveTextContent('–');
     await act(async () => { fireEvent.doubleClick(linha); });
     await screen.findByTestId('studio-detalhe');
@@ -86,7 +87,7 @@ describe('a moldura', () => {
   });
   it('parte que não existe abre os módulos', async () => {
     await abrirTela('/makstudio?parte=nada');
-    expect((await screen.findAllByRole('button', { name: /Novo/ })).length).toBeGreaterThan(0);
+    expect(await screen.findByText('O que você quer controlar?')).toBeInTheDocument();
     expect(within(screen.getByTestId('studio-partes')).getByRole('button', { name: 'Módulos' })).toHaveAttribute('aria-current', 'page');
   });
 });
@@ -96,7 +97,7 @@ describe('criar pela conversa', () => {
     await abrirTela('/makstudio?novo=1');
     await clicar(await screen.findByTestId('assistente-botao'));
     await falar('Crie um aplicativo offline de saída de madeira com comprador e aprovação acima de 10 mil reais');
-    await screen.findByText('Fica como rascunho até você tocar em Publicar.');
+    await screen.findByText('Só entra em uso quando você tocar em Usar agora.');
     expect(screen.getByTestId('assistente-painel')).toHaveTextContent('Valor total acima de R$');
     expect(screen.getByTestId('assistente-painel')).toHaveTextContent('Receita no Financeiro');
     expect(screen.getByTestId('studio-detalhe')).toHaveTextContent('Comprador');
@@ -115,7 +116,7 @@ describe('criar pela conversa', () => {
     // Antes da primeira frase, a conversa diz como responde nesta tela.
     expect(screen.getByTestId('assistente-nota-da-tela')).toHaveTextContent('Pedido simples muda a prévia na hora');
     await falar('Crie um checklist de máquinas');
-    await screen.findByText('Fica como rascunho até você tocar em Publicar.');
+    await screen.findByText('Só entra em uso quando você tocar em Usar agora.');
     await clicar(screen.getByRole('button', { name: 'Cancelar' }));
     expect(gravacoes()).toEqual([]);
   });
@@ -124,7 +125,7 @@ describe('criar pela conversa', () => {
     await abrirTela('/makstudio?novo=1');
     await clicar(await screen.findByTestId('assistente-botao'));
     await falar('Crie um checklist de máquinas');
-    await screen.findByText('Fica como rascunho até você tocar em Publicar.');
+    await screen.findByText('Só entra em uso quando você tocar em Usar agora.');
     cairAGravacao = true;
     await clicar(screen.getByRole('button', { name: 'Confirmar' }));
     await waitFor(() => expect(gravacoes().length).toBeGreaterThan(0));
@@ -136,14 +137,13 @@ describe('criar pela conversa', () => {
 });
 
 describe('em branco, como na primeira vez de verdade', () => {
-  it('nome, três campos e Publicar: a tela diz que criou, oferece o teste e abre o lançamento', async () => {
+  it('nome, três campos e Usar agora: num toque só ele entra em uso e abre o lançamento', async () => {
     await abrirTela();
-    await clicar(await screen.findByRole('button', { name: /Novo/ }));
-    await clicar(await screen.findByRole('menuitem', { name: 'Começar em branco' }));
+    await comecarPor('branco');
     fireEvent.change(await screen.findByTestId('studio-branco-nome'), { target: { value: 'Controle de madeira' } });
     await clicar(screen.getByRole('button', { name: 'Começar' }));
-    // Sem campo nenhum, abre em Campos.
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Campos' })).toHaveAttribute('aria-selected', 'true'));
+    await screen.findByTestId('studio-montar');
+    expect(gravacoes()).toEqual([]);
     for (const nome of ['Data', 'Quantidade', 'Responsável']) {
       await clicar(screen.getAllByRole('button', { name: /Novo campo/ })[0]);
       const janela = await screen.findByTestId('studio-janela-campo');
@@ -151,13 +151,14 @@ describe('em branco, como na primeira vez de verdade', () => {
       await clicar(within(janela).getByRole('button', { name: 'Salvar' }));
       await waitFor(() => expect(screen.queryByTestId('studio-janela-campo')).toBeNull());
     }
-    expect(gravacoes()).toEqual([]);
-    await clicar(screen.getByTestId('studio-publicar'));
-    await screen.findAllByText('Falta só um teste');
-    await clicar(screen.getAllByRole('button', { name: 'Testar e lançar' }).at(-1));
-    await waitFor(() => expect(screen.getByTestId('endereco')).toHaveTextContent('&teste=1&lancar=1'));
+    // O que se monta fica guardado sozinho, e não vale para ninguém antes do toque.
+    await waitFor(() => expect(screen.getByTestId('endereco')).toHaveTextContent('definicao='));
+    expect((await servidor.defs.listar(servidor.EU)).map((d) => [d.nome, d.versao_teste, d.versao_real])).toEqual([['Controle de madeira', null, null]]);
+    await clicarQuandoLigar('studio-publicar');
+    await waitFor(() => expect(screen.getByTestId('endereco')).toHaveTextContent('&lancar=1'));
+    expect(screen.getByTestId('endereco')).not.toHaveTextContent('teste=1');
     const [criado] = await servidor.defs.listar(servidor.EU);
-    expect([criado.nome, criado.versao_teste, criado.versao_real]).toEqual(['Controle de madeira', 1, null]);
+    expect([criado.nome, criado.versao_teste, criado.versao_real]).toEqual(['Controle de madeira', 1, 1]);
     // O rótulo fica como foi digitado, e o código sai dele; o tipo nasce do nome.
     const { definicao } = await servidor.defs.abrir(servidor.EU, criado.id);
     expect(definicao.rascunho.campos.map((c) => [c.id, c.rotulo, c.tipo])).toEqual([['c_data', 'Data', 'data'], ['c_quantidade', 'Quantidade', 'quantidade'], ['c_responsavel', 'Responsável', 'vinculo']]);
@@ -170,7 +171,7 @@ describe('mudar na tela', () => {
 
   it('campo novo pela aba Campos já fica guardado no rascunho', async () => {
     await abrirTela(`/makstudio?definicao=${id}`);
-    await clicar(await screen.findByRole('tab', { name: 'Campos' }));
+    await irParaParte('Campos');
     await clicar(screen.getAllByRole('button', { name: /Novo campo/ })[0]);
     const janela = await screen.findByTestId('studio-janela-campo');
     fireEvent.change(within(janela).getByTestId('studio-campo-nome'), { target: { value: 'Nota do transporte' } });
@@ -186,7 +187,7 @@ describe('mudar na tela', () => {
       { id: 'c_quantidade', tipo: 'quantidade', rotulo: 'Quantidade' }, { id: 'c_valor', tipo: 'monetario', rotulo: 'Valor por carga' }, { id: 'c_pago', tipo: 'sim_nao', rotulo: 'Pago' }, { id: 'c_maquina', tipo: 'vinculo', alvo: 'bem_patrimonial', rotulo: 'Caminhão' },
     ] } }], alterado_em: '2026-11-16T12:00:00.000Z' });
     await abrirTela(`/makstudio?definicao=${vazio}`);
-    await clicar(await screen.findByRole('tab', { name: 'Campos' }));
+    await irParaParte('Campos');
     const mudarEm = async (janela, rotulo, opcao) => { await clicar(within(janela).getByRole('combobox', { name: rotulo })); await clicar(await screen.findByRole('option', { name: opcao })); };
     const salvar = async (janela, testId) => { await clicar(within(janela).getByRole('button', { name: 'Salvar' })); await waitFor(() => expect(screen.queryByTestId(testId)).toBeNull()); };
 
@@ -219,54 +220,60 @@ describe('mudar na tela', () => {
     expect(definicao.rascunho.campos.find((c) => c.id === 'c_total_do_frete')).toMatchObject({ tipo: 'formula', grandeza: 'dinheiro', visivel_se: { campo: 'c_pago', op: 'igual', valor: true } });
   });
 
-  it('testar cria a versão 1 dos dois; publicar com a receita só simulada pergunta, desliga a receita e publica o resto', async () => {
+  it('experimentar cria a versão 1 dos dois; usar com a receita só simulada pergunta, desliga a receita e põe o resto em uso', async () => {
     await abrirTela(`/makstudio?definicao=${id}`);
-    await clicar(await screen.findByRole('button', { name: 'Testar' }));
+    await clicarQuandoLigar('studio-testar');
     await waitFor(() => expect(gravacoes().filter((c) => c.path.endsWith('/publicar'))).toHaveLength(2));
     expect((await servidor.defs.abrir(servidor.EU, id)).definicao.versao_teste).toBe(1);
-    // Testar já leva ao lançamento novo, na versão em teste.
+    // Experimentar já leva ao lançamento novo, na versão em teste.
     await waitFor(() => expect(screen.getByTestId('endereco')).toHaveTextContent(`m=${id}&teste=1&lancar=1`));
     cleanup();
     await abrirTela(`/makstudio?definicao=${id}`);
-    await screen.findByText('Em teste');
-    expect(screen.getByTestId('studio-proximo-passo')).toHaveTextContent('Já dá para lançar em teste');
-    await clicar(screen.getByRole('button', { name: 'Publicar' }));
+    await screen.findByText('Experimentando');
+    await clicarQuandoLigar('studio-publicar');
     expect((await servidor.defs.abrir(servidor.EU, id)).definicao.versao_real).toBeNull();
     expect(gravacoes().filter((c) => c.path.endsWith('/publicar'))).toHaveLength(2);
-    await screen.findAllByText('Publicar sem Receita no Financeiro?');
+    await screen.findAllByText('Usar sem Receita no Financeiro?');
     await clicar(screen.getAllByRole('button', { name: 'Cancelar' }).at(-1));
     expect((await servidor.defs.abrir(servidor.EU, id)).definicao.versao_real).toBeNull();
-    await clicar(screen.getByRole('button', { name: 'Publicar' }));
-    await clicar(await screen.findByRole('button', { name: 'Publicar assim' }));
-    await screen.findByText('Publicado');
+    await clicarQuandoLigar('studio-publicar');
+    await clicar(await screen.findByRole('button', { name: 'Usar assim' }));
+    await waitFor(() => expect(screen.getByTestId('endereco')).toHaveTextContent(`m=${id}&lancar=1`));
     const { definicao } = await servidor.defs.abrir(servidor.EU, id);
     expect(definicao.versao_real).toBe(definicao.versao_teste);
     expect(definicao.rascunho.integracoes.map((x) => x.ativa)).toEqual([false]);
   });
 
-  it('sem a receita simulada, testa, publica para todos e volta para uma versão', async () => {
+  it('sem a receita simulada, usa num toque, atualiza com pergunta e volta para uma versão', async () => {
     await abrirTela(`/makstudio?definicao=${id}`);
-    await clicar(await screen.findByRole('tab', { name: 'Regras' }));
+    await irParaParte('Regras');
     await clicar(screen.getByRole('switch', { name: 'Receita no Financeiro' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Publicar' })).toBeEnabled());
-    // Publicar sem ter testado oferece o teste, em vez de recusar.
-    expect(screen.getByTestId('studio-proximo-passo')).toHaveTextContent('Módulo criado e salvo como rascunho');
-    await clicar(screen.getByRole('button', { name: 'Publicar' }));
-    await screen.findAllByText('Falta só um teste');
-    await clicar(screen.getAllByRole('button', { name: 'Testar e lançar' }).at(-1));
-    await waitFor(() => expect(screen.getByTestId('endereco')).toHaveTextContent(`m=${id}&teste=1&lancar=1`));
+    await waitFor(() => expect(screen.getByTestId('studio-publicar')).toBeEnabled());
+    expect(screen.getByTestId('studio-publicar')).toHaveTextContent('Usar agora');
+    await clicar(screen.getByTestId('studio-publicar'));
+    await waitFor(() => expect(screen.getByTestId('endereco')).toHaveTextContent(`m=${id}&lancar=1`));
+    expect((await servidor.defs.abrir(servidor.EU, id)).definicao).toMatchObject({ versao_teste: 1, versao_real: 1 });
     cleanup();
     await abrirTela(`/makstudio?definicao=${id}`);
-    await screen.findByText('Em teste');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Publicar' })).toBeEnabled());
-    await clicar(screen.getByRole('button', { name: 'Publicar' }));
-    await clicar((await screen.findAllByRole('button', { name: 'Publicar' })).at(-1));
-    await screen.findByText('Publicado');
+    await screen.findByText('Em uso');
+    await waitFor(() => expect(screen.getByTestId('studio-publicar')).toHaveTextContent('Abrir e lançar'));
+    await irParaParte('Campos');
+    await clicar(screen.getAllByRole('button', { name: /Novo campo/ })[0]);
+    const janela = await screen.findByTestId('studio-janela-campo');
+    fireEvent.change(within(janela).getByTestId('studio-campo-nome'), { target: { value: 'Nota do transporte' } });
+    await clicar(within(janela).getByRole('button', { name: 'Salvar' }));
+    // Já em uso, a mudança fica guardada e só vale para quem usa depois do sim.
+    await waitFor(() => expect(screen.getByTestId('studio-publicar')).toHaveTextContent('Atualizar'));
+    await clicarQuandoLigar('studio-publicar');
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Por enquanto, só quem tem o MAK Studio ligado usa');
     expect((await servidor.defs.abrir(servidor.EU, id)).definicao.versao_real).toBe(1);
-    expect(await screen.findByTestId('studio-proximo-passo')).toHaveTextContent('Está no menu, em Módulos criados');
-    await clicar(screen.getByRole('tab', { name: 'Versões' }));
-    expect(await screen.findByTestId('studio-versoes')).toHaveTextContent('Versão 1');
-    // Publicado não quer dizer que já dá para usar: a tela diz.
+    await clicar(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Atualizar' }));
+    await waitFor(async () => expect((await servidor.defs.abrir(servidor.EU, id)).definicao.versao_real).toBe(2));
+    cleanup();
+    await abrirTela(`/makstudio?definicao=${id}`);
+    await irParaParte('Versões');
+    expect(await screen.findByTestId('studio-versoes')).toHaveTextContent('Versão 2');
+    // Em uso não quer dizer que todo mundo já usa: a tela diz.
     expect(screen.getByTestId('studio-em-uso')).toHaveTextContent('Por enquanto, só quem tem o MAK Studio ligado usa');
   });
 
@@ -286,19 +293,19 @@ describe('mudar na tela', () => {
 
   it('as abas Regras, Aplicativo e Versões abrem com o que está guardado', async () => {
     await abrirTela(`/makstudio?definicao=${id}`);
-    await clicar(await screen.findByRole('tab', { name: 'Regras' }));
+    await irParaParte('Regras');
     expect(screen.getByTestId('studio-aprovacao')).toHaveTextContent('10.000,00');
     expect(screen.getByTestId('studio-efeitos')).toHaveTextContent('Receita no Financeiro');
-    await clicar(screen.getByRole('tab', { name: 'Aplicativo' }));
+    await irParaParte('Aplicativo');
     expect(screen.getByTestId('studio-aplicativo')).toHaveTextContent('Android');
     expect(screen.getByTestId('studio-sem-internet')).toHaveTextContent('Consultar');
-    await clicar(screen.getByRole('tab', { name: 'Versões' }));
-    expect(screen.getByTestId('studio-rascunho')).toHaveTextContent('Ainda não foi para teste.');
+    await irParaParte('Versões');
+    expect(screen.getByTestId('studio-rascunho')).toHaveTextContent('Ainda não está em uso.');
   });
 });
 
 describe('sem perder o que estava sendo feito', () => {
-  const pedir = async (frase) => { await clicar(await screen.findByTestId('assistente-botao')); await falar(frase); await screen.findByText('Fica como rascunho até você tocar em Publicar.'); };
+  const pedir = async (frase) => { await clicar(await screen.findByTestId('assistente-botao')); await falar(frase); await screen.findByText('Só entra em uso quando você tocar em Usar agora.'); };
   const voltarDoAparelho = () => clicar(screen.getByTestId('voltar-do-aparelho'));
 
   it('o Voltar do aparelho com proposta nova pergunta antes; ficar mantém tudo', async () => {
@@ -335,8 +342,7 @@ describe('sem perder o que estava sendo feito', () => {
   it('o mesmo num módulo que já existe', async () => {
     const [id] = await servidor.semear({ pecas: servidor.doModelo('saida-de-madeira'), alterado_em: '2026-11-16T12:00:00.000Z' });
     await abrirTela();
-    const linha = (await screen.findByText('Saída de madeira')).closest('tr');
-    await act(async () => { fireEvent.doubleClick(linha); });
+    await clicar(await screen.findByRole('button', { name: 'Continuar: Saída de madeira' }));
     await screen.findByTestId('studio-detalhe');
     await pedir('Adicione um campo de comprador');
     await voltarDoAparelho();
@@ -349,7 +355,7 @@ describe('sem perder o que estava sendo feito', () => {
   it('gravou mas a resposta se perdeu: a mudança seguinte entra, sem "outra pessoa mudou"', async () => {
     const [id] = await servidor.semear({ pecas: servidor.doModelo('saida-de-madeira'), alterado_em: '2026-11-16T12:00:00.000Z' });
     await abrirTela(`/makstudio?definicao=${id}`);
-    await clicar(await screen.findByRole('tab', { name: 'Regras' }));
+    await irParaParte('Regras');
     const chave = () => screen.getByRole('switch', { name: 'Receita no Financeiro' });
     cairAGravacao = true;
     await clicar(chave());

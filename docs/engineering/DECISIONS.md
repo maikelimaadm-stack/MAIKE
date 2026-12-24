@@ -17612,6 +17612,24 @@ Sem migração.
 - **Prova:** `makStudioSaidaNoAr.test.mjs`, `makStudioDestinos.test.mjs`, `makStudioDestinosD813.test.jsx`, `assistenteConstrutorStudio.test.mjs`.
 - **Tamanho do app:** o JavaScript total foi a 2881 KB, somando as decisões 779 a 813, e o limite subiu de 2840 para 2960 de propósito. O que se baixa antes da primeira tela e o CSS continuam nos limites de antes: tudo do Studio só é baixado por quem o abre.
 
+## D-PROD-872 — O MAK Studio num caminho só: escolher, mudar no formulário e usar
+
+**Data:** 2026-12-24 · **Tipo:** tela, e o nome dos botões no que a conversa diz; sem mudança de banco · **Base:** D-PROD-743, 737, 738, 811, 814 e 819 · **Aprovação:** Maike, sobre as duas imagens
+
+- **Contexto:** Maike achou o Studio confuso. Quem criava um módulo passava por uma tabela vazia, seis guias, três avisos e quatro passos (guardar, testar, publicar, abrir) até lançar.
+- **Primeira tela:** módulos, automações e relatórios abrem com uma pergunta, os prontos para escolher e, embaixo, o que a pessoa já tem, com um botão que diz o que fazer. A tabela de antes continua em "Ver em tabela" (`tabela=1`), com duplicar, arquivo e filtros.
+- **Montar:** o módulo é o próprio formulário, e cada campo é o botão que o muda. O resto (ordem, lista, regras, celular, versões) fica em "Mais ajustes", com as mesmas telas de antes. O aplicativo de vários módulos continua com guias.
+- **Usar agora:** um toque confere e põe em uso, nessa ordem. O servidor continua exigindo a versão conferida antes da que vale para todos; a tela só deixou de pedir isso à pessoa. "Experimentar" lança sem valer. No que já está em uso, "Atualizar" pergunta antes, porque muda o que os outros veem.
+- **Guardar:** a primeira mudança feita na tela já guarda o módulo, sem pôr em uso. A proposta da conversa continua esperando o Confirmar; a cópia e o que vem de arquivo avisam antes de sair sem salvar.
+- **Automações e relatórios:** a automação se lê em palavras e as etapas abrem em "Mudar"; uma pronta já mostra o que acharia, e "Ligar" é um toque. O relatório pronto já abre com os números.
+- **Itens de uma lista:** duplicar e tirar foram para um menu na linha do item, em todos os módulos criados.
+- **Palavras:** Montando, Experimentando e Em uso no lugar de Rascunho, Em teste e Publicado.
+- **Alternativa recusada:** apagar as guias e as tabelas. Quem já sabe usar perderia o caminho; elas ficaram um toque atrás.
+- **`!important`:** o limite sobe em um. A linha do item precisa vencer a regra geral do formulário em doze colunas, que já usa `!important`.
+- **R14/R15/R16:** as mesmas telas no site, no Android e no iPhone, com os símbolos e menus do aparelho.
+- **Reversão:** reverter o commit; nenhum dado muda de forma, e o que foi criado abre nas telas de antes.
+- **Prova:** `makStudioMaisSimples.test.jsx`, `makStudioPaginaD743.test.jsx`, `makAutomacoesD737.test.jsx`, `makRelatoriosTelaD738.test.jsx` e `scripts/dev/e2e-studio-real.mjs` (os quatro roteiros, em 1366 e 390).
+
 ## D-PROD-871 — O responsável da manutenção na conversa
 
 **Data:** 2026-12-24 · **Tipo:** servidor (conversa do MAK IA), sem migração e sem tela nova · **Base:** D-PROD-870, 752 e 833

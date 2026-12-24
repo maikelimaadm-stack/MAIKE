@@ -424,7 +424,7 @@ export default function UsoDoModulo({ modulo, quem, lancar = false, aoAbrirLanca
   return (
     <div className="mk-uso" data-permissao-explicita="" data-testid="uso-do-modulo">
       <CadastroBase1Screen
-        workspaceTitle={quem.ambiente === "teste" ? t("studio.emTesteTitulo", "{{nome}} (em teste)", { nome: lista.nome }) : lista.nome}
+        workspaceTitle={quem.ambiente === "teste" ? t("studio.emTesteTitulo", "{{nome}} (experimentando)", { nome: lista.nome }) : lista.nome}
         searchPlaceholder={t("studio.buscarNoModulo", "Buscar {{nome}}…", { nome: nomes.varios })}
         createLabel={nomes.novo}
         createText={nomes.novo}

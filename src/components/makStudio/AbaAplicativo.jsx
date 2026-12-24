@@ -39,7 +39,7 @@ function Dados({ app, parado, nomes, mudar }) {
         <CampoSelect label={t("studio.abrePrimeiro", "Abre primeiro")} value={app.tela_inicial ?? ""} placeholder={t("studio.inicioDoAplicativo", "Início do aplicativo")} onChange={(v) => void dados({ tela_inicial: v || null })} options={nomes} readOnly={parado} span={12} dica={app.tela_inicial && temInicioProprio(app) ? t("studio.voltarLevaAoInicio", "O Voltar leva ao início do aplicativo.") : undefined} />
         <CampoSelect label={t("studio.comoFunciona", "Como funciona")} value={app.funcionamento} onChange={(v) => void dados({ funcionamento: v })} options={Object.keys(ROTULO_DO_FUNCIONAMENTO).map((k) => ({ value: k, label: ROTULO_DO_FUNCIONAMENTO[k] }))} readOnly={parado} span={12} />
       </form>
-      <Nota>{temInicioProprio(app) ? t("studio.temEntradaNoMenu", "Depois de publicado, aparece no menu, em Módulos criados, com a tela de início.") : t("studio.umItemSoNoMenu", "Com um item só, quem usa abre direto o módulo, em Módulos criados. Com mais de um item ou atalho, o aplicativo ganha a própria entrada no menu.")}</Nota>
+      <Nota>{temInicioProprio(app) ? t("studio.temEntradaNoMenu", "Quando estiver em uso, aparece no menu, em Módulos criados, com a tela de início.") : t("studio.umItemSoNoMenu", "Com um item só, quem usa abre direto o módulo, em Módulos criados. Com mais de um item ou atalho, o aplicativo ganha a própria entrada no menu.")}</Nota>
     </Cartao>
   );
 }
@@ -56,7 +56,7 @@ function Itens({ app, mesa, nomeDe, mudar }) {
           <Linha
             key={i.id}
             nome={nomeDe(i)}
-            detalhe={i.tela ? t("studio.telaDoSistema", "Tela do sistema") : mesa.modulos.get(i.modulo)?.publicado === false ? t("studio.moduloAindaNaoPublicado", "Módulo ainda não publicado") : t("studio.modulo", "Módulo")}
+            detalhe={i.tela ? t("studio.telaDoSistema", "Tela do sistema") : mesa.modulos.get(i.modulo)?.publicado === false ? t("studio.moduloAindaNaoPublicado", "Módulo ainda não está em uso") : t("studio.modulo", "Módulo")}
             rotuloDoMenu={t("finance.opcoesDe", "Opções de {{rotulo}}", { rotulo: nomeDe(i) })}
             itens={[
               { id: "subir", titulo: t("studio.subir", "Subir"), simbolo: "arrow.up", desativado: parado || n === 0, fazer: () => void mudar(moverItem(app, i.id, -1)) },
@@ -69,7 +69,7 @@ function Itens({ app, mesa, nomeDe, mudar }) {
       </Linhas>
       {entram.length ? (
         <div className="b1 mg-b1-form-grid" style={uma}>
-          <CampoSelect label={t("studio.incluirNoAplicativo", "Incluir módulo ou tela")} value="" placeholder="" onChange={(v) => { if (v) void mudar(incluirItem(app, v, mesa.modulos)); }} options={entram} readOnly={parado} span={12} dica={t("studio.soModuloPublicado", "Aparecem os módulos já publicados e as telas do sistema.")} />
+          <CampoSelect label={t("studio.incluirNoAplicativo", "Incluir módulo ou tela")} value="" placeholder="" onChange={(v) => { if (v) void mudar(incluirItem(app, v, mesa.modulos)); }} options={entram} readOnly={parado} span={12} dica={t("studio.soModuloPublicado", "Aparecem os módulos em uso e as telas do sistema.")} />
         </div>
       ) : null}
     </Cartao>

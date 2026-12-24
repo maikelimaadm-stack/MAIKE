@@ -147,7 +147,7 @@ export const criarExecutorDosRegistros = (contexto, empresaId, { chamarRota, lan
     const achados = porNome(todos, nome.replace(/^studio\./, ''), nomesDo);
     if (achados.length === 1) return achados[0];
     if (achados.length) throw erro(`"${dito}" serve para mais de um: ${listar(achados.map((m) => `${m.documento.nome} (${m.id})`))}. Pergunte qual e mande o id`);
-    throw erro(todos.length ? `não achei o controle "${dito}" entre os que esta pessoa usa nesta fazenda: ${listar(todos.map((m) => m.documento.nome))}. Um que ainda é rascunho não recebe lançamento: antes, tocar em Testar e lançar ou Publicar, no MAK Studio` : 'esta pessoa ainda não usa nenhum controle criado nesta fazenda. O que é rascunho só recebe lançamento depois de Testar e lançar ou Publicar, no MAK Studio');
+    throw erro(todos.length ? `não achei o controle "${dito}" entre os que esta pessoa usa nesta fazenda: ${listar(todos.map((m) => m.documento.nome))}. Um que ainda é rascunho não recebe lançamento: antes, tocar em Usar agora, no MAK Studio` : 'esta pessoa ainda não usa nenhum controle criado nesta fazenda. O que é rascunho só recebe lançamento depois de tocar em Usar agora, no MAK Studio');
   };
   const onde = (/** @type {ModuloEmUso} */ m) => ({ modulo_id: m.id, ambiente: m.ambiente });
   const leitorDe = (/** @type {ModuloEmUso} */ m) => criarLeitorDeCampos({ daFazenda, opcoesDe: async (campo_id, busca) => (await ler('/studio/opcoes', { ...onde(m), campo_id, busca })).itens });
@@ -214,7 +214,7 @@ export const criarExecutorDosRegistros = (contexto, empresaId, { chamarRota, lan
     consultar_controle: async (/** @type {any} */ e) => {
       if (!e.controle) {
         const todos = await modulos();
-        return queCabem(todos.length ? {} : { observacao: 'Nenhum controle criado em uso nesta fazenda. O que é rascunho aparece em studio.definicao.listar, e só recebe lançamento depois de Testar e lançar ou Publicar, no MAK Studio.' }, 'controles', todos.map((m) => ({
+        return queCabem(todos.length ? {} : { observacao: 'Nenhum controle criado em uso nesta fazenda. O que é rascunho aparece em studio.definicao.listar, e só recebe lançamento depois de tocar em Usar agora, no MAK Studio.' }, 'controles', todos.map((m) => ({
           ...cabecalho(m), ...(m.documento.descricao ? { descricao: String(m.documento.descricao).slice(0, 160) } : {}), campos: camposVivos(m.documento).length, pode_lancar: acoesPossiveis(m.documento, null, m.acoes).includes('criar'),
         })));
       }

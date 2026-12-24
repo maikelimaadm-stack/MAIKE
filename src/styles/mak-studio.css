@@ -100,8 +100,6 @@
 }
 .mk-studio__aviso > span { flex: 1 1 200px; }
 /* Onde o módulo está e o passo seguinte: cor de informação, porque não há nada errado. */
-.mk-studio__passo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border: 1px solid var(--ds-info-borda); border-radius: 12px; background: var(--ds-info-fundo); color: var(--ds-info); font-size: 13px; }
-.mk-studio__passo > span { flex: 1 1 200px; }
 
 .mk-studio__modelo { display: block; width: 100%; padding: 12px 14px; border: 1px solid var(--ds-borda); border-radius: 12px; background: var(--ds-superficie); text-align: left; }
 .mk-studio__modelo + .mk-studio__modelo { margin-top: 8px; }
@@ -117,7 +115,7 @@
   /* Os campos e os cartões ficam no fundo da página, sem uma segunda cor atrás. */
   .mk-studio { --b1l-fundo-tela: transparent; }
   /* O nome e a situação já estão no cabeçalho do celular. */
-  .mk-studio__nome, .mk-studio__topo > [data-testid="studio-situacao"] { display: none; }
+  .mk-studio__nome, .mk-studio__topo > :is([data-testid="studio-situacao"], [data-testid="automacao-situacao"], [data-testid="relatorio-situacao"]) { display: none; }
   .mk-studio__acoes { width: 100%; margin-left: 0; }
   .mk-studio__acoes > button { flex: 1 1 0; }
   .mk-studio__abas { gap: 2px; }
@@ -136,7 +134,11 @@
 .mg-b1-form-grid + .mk-uso__nota, .mk-studio__nota + .mg-b1-form-grid { margin-top: 14px; }
 .mk-uso__teste { flex-wrap: wrap; margin-bottom: 8px; }
 .mk-uso__teste > span { flex: 1 1 180px; }
-.mk-studio__tirar-item { align-self: end; justify-self: start; }
+/* Cada item da lista: o número e, nos três pontos, duplicar e tirar. */
+/* No computador, os três pontos ficam na linha dos campos do item. */
+.mg-b1-form-grid > .mk-studio__item:not(#mk-st) { display: flex; grid-column: 1 / -1 !important; align-items: center; gap: 10px; }
+.mk-studio__item > .mg-b1-form-grid { min-width: 0; flex: 1 1 auto; }
+.mk-studio__item-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--ds-texto-2); font-size: 13px; font-weight: 600; }
 /* Já lançado: é só informação, sem a cor de aviso. */
 .mk-uso__nota.is-feito { border-color: var(--ds-borda); background: transparent; color: var(--ds-texto-2); }
 .mk-uso__nota.is-erro { border-color: var(--ds-erro-borda); background: var(--ds-erro-fundo); color: var(--ds-erro); }
@@ -171,3 +173,54 @@
 .mk-ficha__teste { margin: 10px 0 0; padding: 6px; border: 2px solid; font-size: 20px; font-weight: 700; letter-spacing: 0.2em; text-align: center; }
 .mk-ficha__imagens { display: flex; flex-wrap: wrap; gap: 10px; }
 .mk-ficha__imagens > img { max-width: 82mm; max-height: 62mm; object-fit: contain; break-inside: avoid; }
+
+/* A primeira tela: a pergunta, os prontos e o que já foi criado, direto no fundo da página. */
+.mk-inicio__pergunta { margin: 6px 0 14px; }
+.mk-inicio__pergunta > h2 { margin: 0; color: var(--ds-texto); font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.mk-inicio__pergunta > p { margin: 4px 0 0; color: var(--ds-texto-2); font-size: 14px; }
+.mk-inicio__prontos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.mk-inicio__pronto { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 12px 14px; border: 1px solid var(--ds-borda); border-radius: 14px; background: var(--ds-superficie); text-align: left; }
+@media (hover: hover) { .mk-inicio__pronto:hover, .mk-montar__campo:hover { border-color: var(--ds-acento-texto); } }
+.mk-inicio__icone { display: grid; flex: none; width: 38px; height: 38px; place-items: center; border-radius: 10px; background: color-mix(in srgb, var(--ds-acento) 14%, transparent); color: var(--ds-acento-texto); }
+.mk-inicio__icone > svg { width: 20px; height: 20px; }
+.mk-inicio__texto { min-width: 0; }
+.mk-inicio__texto > b { display: block; color: var(--ds-texto); font-size: 14.5px; font-weight: 600; }
+.mk-inicio__texto > span { display: block; margin-top: 2px; color: var(--ds-texto-2); font-size: 12.5px; line-height: 1.35; }
+.mk-inicio__outros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.mk-inicio__meus { margin-top: 26px; }
+.mk-inicio__meus .mk-studio__linha { min-height: 58px; gap: 12px; }
+.mk-inicio__link { padding: 6px 0; border: 0; background: transparent; color: var(--ds-acento-texto); font-size: 13px; font-weight: 600; }
+
+/* Montar: o formulário como vai ficar, e cada campo é um botão. */
+.mk-montar__onde { margin: 0; color: var(--ds-texto); font-size: 15px; font-weight: 700; }
+.mk-montar__dica { margin: 0; color: var(--ds-texto-2); font-size: 14px; }
+.mk-montar__parte + .mk-montar__parte { margin-top: 22px; }
+.mk-montar__parte > h3 { margin: 0 0 8px; color: var(--ds-texto); font-size: 15px; font-weight: 700; }
+.mk-montar__campos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.mk-montar__campo { position: relative; display: block; min-height: 54px; padding: 8px 40px 8px 14px; border: 1px solid var(--ds-borda); border-radius: 14px; background: var(--ds-superficie); text-align: left; }
+.mk-montar__campo > svg { position: absolute; top: 50%; right: 14px; width: 15px; height: 15px; color: var(--ds-texto-2); transform: translateY(-50%); }
+.mk-montar__campo.is-largo { grid-column: 1 / -1; }
+.mk-montar__campo.is-novo { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 14px; border-style: dashed; background: transparent; color: var(--ds-acento-texto); font-size: 14px; font-weight: 600; }
+.mk-montar__campo.is-novo > svg { position: static; color: inherit; transform: none; }
+.mk-montar__nome { display: block; color: var(--ds-texto); font-size: 14px; font-weight: 600; }
+.mk-montar__nome > em { color: var(--ds-erro); font-style: normal; }
+.mk-montar__tipo { display: block; overflow: hidden; color: var(--ds-texto-2); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.mk-montar__ajuste { width: 100%; border-width: 1px 0 0; background: transparent; text-align: left; }
+.mk-montar__ajuste > svg { flex: none; width: 16px; height: 16px; color: var(--ds-texto-2); }
+
+@media (max-width: 767px) {
+  .mk-inicio__prontos { grid-template-columns: 1fr; gap: 8px; }
+  .mk-inicio__pronto { min-height: 64px; padding: 10px 12px; }
+  /* No celular, quatro bastam: os outros estão em "Ver os prontos", e os módulos da pessoa aparecem sem rolar tanto. */
+  .mk-inicio__pronto:nth-child(n+5) { display: none; }
+  .mk-montar__campos { grid-template-columns: 1fr; gap: 8px; }
+  /* Sem nada para desfazer, os dois botões só tomariam o lugar dos que importam. */
+  .mk-studio__acoes > .mk-studio__cab-acoes:not(:has(button:not(:disabled))) { display: none; }
+  .mk-studio__acoes { flex-wrap: wrap; }
+  /* O botão de incluir item fica no fim da linha do título da lista. */
+  .b1l-secao--dentro:has(> .tb-btn):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .mk-inicio__meus .mk-studio__linha { gap: 10px; }
+}
+
+/* Na primeira tela o MAK IA já é um dos botões; o redondo só cobriria o Abrir e o Continuar da lista. */
+body.is-studio-inicio [data-testid="assistente-botao"] { display: none; }

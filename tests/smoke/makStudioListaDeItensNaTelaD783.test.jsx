@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { API_FAKE, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
+import { irParaParte, menuDoItem } from '../apoio/telasDoStudio.js';
 import { criarServidorDoStudio } from '../apoio/servidorDoStudio.js';
 
 const estado = vi.hoisted(() => ({ conta: 'cli-1', largura: 1280, online: true }));
@@ -60,7 +61,7 @@ describe('montar', () => {
   const lido = async (id) => (await servidor.defs.abrir(servidor.EU, id)).definicao;
   const rascunho = async (id) => (await lido(id)).rascunho;
   const itensDe = async (id) => (await rascunho(id)).campos.find((c) => c.tipo === 'subtabela').campos;
-  const abrirCampos = async (id) => { await abrir('MakStudio', `/makstudio?definicao=${id}`); await clicar(await screen.findByRole('tab', { name: 'Campos' })); };
+  const abrirCampos = async (id) => { await abrir('MakStudio', `/makstudio?definicao=${id}`); await irParaParte('Campos'); };
   const menu = async (rotulo, item) => { await clicar(screen.getByRole('button', { name: rotulo })); await clicar(await screen.findByRole('menuitem', { name: item })); };
   const escolher = async (janela, rotulo, opcao) => { await clicar(within(janela).getByRole('combobox', { name: rotulo })); await clicar(estado.largura < 700 ? await screen.findByRole('menuitemradio', { name: opcao }) : await screen.findByRole('option', { name: opcao })); };
   const salvar = async (janela, testId) => { await clicar(within(janela).getByRole('button', { name: 'Salvar' })); await waitFor(() => expect(screen.queryByTestId(testId)).toBeNull()); };
@@ -113,18 +114,18 @@ describe('montar', () => {
     await escolher(campo, 'Valor 2', 'Frete');
     await salvar(campo, 'studio-janela-campo');
 
-    await clicar(screen.getByRole('tab', { name: 'Prévia' }));
+    await irParaParte('Prévia');
     const previa = await screen.findByTestId('studio-previa');
     const digitar = (rotulo, i, value) => act(async () => { const c = within(previa).getAllByLabelText(rotulo, { selector: 'input' })[i]; fireEvent.focus(c); fireEvent.change(c, { target: { value } }); fireEvent.blur(c); });
     await clicar(within(previa).getByRole('button', { name: /Item/ }));
     await digitar('Quantidade', 0, '3');
     await digitar('Preço', 0, '2,5');
-    await clicar(within(previa).getByRole('button', { name: 'Duplicar o item 1' }));
+    await menuDoItem(1, 'Duplicar', previa);
     await digitar('Frete', 0, '1');
     expect(within(previa).getByLabelText('Valor da carga')).toHaveValue('R$\u00a015,00');
     expect(within(previa).getByLabelText('A pagar')).toHaveValue('R$\u00a016,00');
     expect(within(previa).getAllByLabelText('Quantidade', { selector: 'input' }).map((x) => x.value)).toEqual(['3', '3']);
-    await clicar(within(previa).getByRole('button', { name: 'Tirar o item 1' }));
+    await menuDoItem(1, 'Tirar', previa);
     expect(within(previa).getByLabelText('A pagar')).toHaveValue('R$\u00a08,50');
   }, 40000);
 
@@ -195,11 +196,11 @@ describe('usar', () => {
       await digitar('Quantidade', '2');
       await digitar('Item', 'Sal');
       expect(campos('Valor')[0]).toHaveValue('R$\u00a020,00');
-      await clicar(screen.getByRole('button', { name: 'Duplicar o item 1' }));
+      await menuDoItem(1, 'Duplicar');
       await digitar('Quantidade', '3', 1);
-      await clicar(screen.getByRole('button', { name: 'Duplicar o item 2' }));
+      await menuDoItem(2, 'Duplicar');
       expect(campos('Total')[0]).toHaveValue('R$\u00a080,00');
-      await clicar(screen.getByRole('button', { name: 'Tirar o item 2' }));
+      await menuDoItem(2, 'Tirar');
       expect(campos('Total')[0]).toHaveValue('R$\u00a050,00');
       await enviar();
       await waitFor(() => expect(gravados()).toHaveLength(1));
@@ -282,7 +283,8 @@ describe('usar', () => {
     const itens = Array.from({ length: 200 }, (_, i) => ({ linha_id: `l${i}`, valores: {}, campos: [] }));
     render(<FormularioDoModulo tela={{ secoes: [{ id: 's', rotulo: 'S', grupos: [[{ id: 'c', rotulo: 'Itens', editavel: true, itens }]] }], valores: {} }} secao="s" aoMudarSecao={() => {}} por={() => {}} testId="f" />);
     expect(screen.getByRole('button', { name: 'Item' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Duplicar o item 7' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Tirar o item 7' })).toBeEnabled();
+    await clicar(screen.getByRole('button', { name: 'Opções do item 7' }));
+    expect(await screen.findByRole('menuitem', { name: 'Duplicar' })).toBeDisabled();
+    expect(screen.getByRole('menuitem', { name: 'Tirar' })).toBeEnabled();
   }, 40000);
 });

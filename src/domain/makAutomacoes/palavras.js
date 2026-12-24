@@ -122,7 +122,7 @@ export const ROTULO_DA_SITUACAO = Object.freeze({
   get ligada() { return t('automation.ligada', 'Ligada'); },
   get desligada() { return t('automation.desligada', 'Desligada'); },
   get parou() { return t('automation.parou', 'Parou'); },
-  get rascunho() { return t('automation.rascunho', 'Rascunho'); },
+  get rascunho() { return t('automation.faltaLigar', 'Falta ligar'); },
   get fora() { return t('automation.foraDeUso', 'Fora de uso'); },
 });
 
