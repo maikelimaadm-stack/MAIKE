@@ -1,4 +1,5 @@
 /** D-PROD-799 — o gráfico do relatório na tela: escolher, acompanhar o que muda no relatório e o que aparece desenhado. */
+import { readFileSync } from 'node:fs';
 import React from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -122,7 +123,10 @@ describe('o desenho', () => {
     const el = desenhar(grafico({ tipo: 'pizza', pontos: [{ valor: 'TP-02', valores: { custo: '75' } }, { valor: OUTROS, valores: { custo: '25' } }] }));
     expect(within(el).getAllByRole('listitem').map(texto)).toEqual(['TP-02R$ 75,00 · 75,0%', 'OutrosR$ 25,00 · 25,0%']);
     cleanup();
-    expect(desenhar(grafico({ tipo: 'pizza', pontos: [{ valor: 'TP-02', valores: { custo: '75' } }] })).querySelectorAll('circle').length).toBe(1);
+    expect(desenhar(grafico({ tipo: 'pizza', pontos: [{ valor: 'TP-02', valores: { custo: '75' } }] })).querySelectorAll('circle.mk-graf__anel').length).toBe(1);
+    // O contorno claro que separa as fatias não pode cobrir a cor do anel: no estilo, quem pinta o círculo é só o do ponto da linha.
+    const estilo = readFileSync('src/styles/mak-relatorios.css', 'utf8');
+    expect(estilo.match(/\.mk-graf circle(?!:not\(\.mk-graf__anel\))/)).toBeNull();
   });
   it('quando não dá para desenhar, diz por quê; e diz quantos ficaram de fora', () => {
     expect(texto(desenhar(grafico({ series: [], pontos: [], motivo: 'UNIDADES_MISTURADAS' })))).toMatch(/unidades ou moedas diferentes/);

@@ -8,7 +8,7 @@
 import { agregacoesDoTipo, ehNumerico } from '../../../compartilhado/plataforma/index.js';
 import { comData } from '@/domain/makStudio/documento';
 import { datasDoPeriodo, limitaData } from '../../../compartilhado/plataforma/leitura.js';
-import { DERIVADAS, LIMITES_RELATORIO, TOTAIS_DA_LISTA, agrupado, citados, colunasDoRelatorio, conferirRelatorio, especieDa, idDoGrupo } from '../../../compartilhado/plataforma/relatorios/definicao.js';
+import { DERIVADAS, LIMITES_DO_CRUZAMENTO, LIMITES_RELATORIO, TOTAIS_DA_LISTA, agrupado, citados, colunasDoRelatorio, conferirRelatorio, especieDa, idDoGrupo } from '../../../compartilhado/plataforma/relatorios/definicao.js';
 import { LIMITES_DO_GRAFICO, medidaDaColuna, seSomaNoGrafico } from '../../../compartilhado/plataforma/relatorios/grafico.js';
 import { aplicarNoRelatorio } from '../../../compartilhado/plataforma/relatorios/alteracoes.js';
 import { colunasDoIndicador } from '../../../compartilhado/plataforma/relatorios/indicador.js';
@@ -142,10 +142,10 @@ export const daParaComparar = (doc, existe) => Boolean(doc.periodo) && !(doc.gru
 // ── As linhas ──
 /** Os campos de unidade que o agrupamento precisa ter por causa das contas. @param {any} doc @param {OQueExiste} existe @returns {string[]} */
 const unidadesPedidas = (doc, existe) => [...new Set((doc.colunas ?? []).flatMap((/** @type {any} */ c) => { const de = c.conta !== undefined && c.conta !== 'contagem_distinta' ? achar(doc, existe, c.campo) : null; return de?.unidade_de && !ehDinheiro(de) ? [de.unidade_de] : []; }))];
-/** Os grupos que a pessoa escolheu: a unidade que entrou sozinha não aparece. Sem outro grupo, foi ela que a escolheu. @param {any} doc @param {OQueExiste} existe @returns {any[]} */
+/** Os grupos que a pessoa escolheu: a unidade que entrou sozinha não aparece. Sem outro grupo, ou quando é a das colunas, foi a pessoa que a escolheu. @param {any} doc @param {OQueExiste} existe @returns {any[]} */
 export const gruposVistos = (doc, existe) => {
   const [sozinhas, grupos] = [unidadesPedidas(doc, existe), doc.grupos ?? []];
-  const outros = grupos.filter((/** @type {any} */ g) => !sozinhas.includes(g.campo));
+  const outros = grupos.filter((/** @type {any} */ g) => !sozinhas.includes(g.campo) || (doc.cruzar && idDoGrupo(g) === doc.cruzar));
   return outros.length ? outros : grupos;
 };
 /** O agrupamento com as unidades certas. @param {any} doc @param {OQueExiste} existe @param {any[]} grupos os da pessoa @param {any[]} colunas @returns {any[]} */
@@ -163,7 +163,7 @@ const nomeDa = (conta, campo) => (conta === 'soma' && campo ? { nome: campo.nome
 /** O que vem de outro registro (o limite do cliente em cada venda) se repete de linha em linha: somar contaria várias vezes. */
 export const campoSeSoma = (/** @type {CampoVisto} */ c) => ehNumerico(c.tipo) && c.ligado !== true && !camposDeSaldo.includes(c.id);
 /** Somar leitura de medidor ou peso médio não quer dizer nada: começam pela média. */
-const camposDeSaldo = Object.freeze(['numero', 'peso_medio', 'medidor', 'medidor_inicial', 'medidor_final', 'leitura', 'proxima_leitura', 'faltam_medidor', 'custo_unitario', 'parcela', 'faltam_dias', 'carencia_dias']);
+const camposDeSaldo = Object.freeze(['numero', 'peso_medio', 'medidor', 'medidor_inicial', 'medidor_final', 'leitura', 'proxima_leitura', 'faltam_medidor', 'custo_unitario', 'parcela', 'faltam_dias', 'carencia_dias', 'custo_por_cabeca', 'custo_por_arroba', 'desvio']);
 /** A conta com que um campo entra num relatório agrupado. @param {CampoVisto} c */
 const contaInicial = (c) => (campoSeSoma(c) ? 'soma' : ehNumerico(c.tipo) ? 'media' : 'contagem_distinta');
 
@@ -205,7 +205,50 @@ export const contasQueSaem = (doc, alteracoes) => {
  * Troca os grupos da pessoa. Do registro para o grupo, os números viram soma e o resto sai; de volta, as contas viram os
  * próprios campos. @param {any} doc @param {OQueExiste} existe @param {any[]} grupos @returns {any[]}
  */
-export const agruparPor = (doc, existe, grupos) => levarIndicador(doc, existe, trocarGrupos(doc, existe, grupos));
+export const agruparPor = (doc, existe, grupos) => levarCruzado(doc, existe, levarIndicador(doc, existe, trocarGrupos(doc, existe, grupos)));
+/** O grupo que virou colunas. @param {any} doc @returns {any} */
+export const grupoCruzado = (doc) => (doc.cruzar ? (doc.grupos ?? []).find((/** @type {any} */ g) => idDoGrupo(g) === doc.cruzar) ?? null : null);
+/**
+ * Trocar "por mês" para "por ano" muda o id do grupo: as colunas continuam sendo dele. E se só ele sobra à vista, volta a ser
+ * linha: a unidade, que entrou sozinha, não é linha que alguém pediu. @param {any} doc @param {OQueExiste} existe @param {any[]} alteracoes @returns {any[]}
+ */
+const levarCruzado = (doc, existe, alteracoes) => {
+  const era = grupoCruzado(doc);
+  const r = era ? /** @type {any} */ (aplicarNoRelatorio(doc, alteracoes)) : null;
+  if (!r?.ok) return alteracoes;
+  const novo = r.definicao.grupos.find((/** @type {any} */ g) => g.campo === era.campo);
+  const grupo = novo && gruposVistos(r.definicao, existe).length > 1 ? idDoGrupo(novo) : null;
+  return grupo === (r.definicao.cruzar ?? null) ? alteracoes : [...alteracoes, { op: 'cruzar', grupo }];
+};
+/**
+ * Uma coluna para cada valor de um campo (D-PROD-841). O campo que ainda não junta as linhas entra no agrupamento; sem campo, sai
+ * o que estava cruzado. @param {any} doc @param {OQueExiste} existe @param {string} campo @returns {any[]}
+ */
+export const cruzarPor = (doc, existe, campo) => {
+  const vistos = gruposVistos(doc, existe);
+  const era = grupoCruzado(doc);
+  const jaTem = vistos.find((g) => g.campo === campo);
+  if ((!campo && !era) || (era && jaTem === era)) return [];
+  if (jaTem && !era) return [{ op: 'cruzar', grupo: idDoGrupo(jaTem) }];
+  const ficam = vistos.filter((g) => g !== era);
+  if (!campo) return agruparPor(doc, existe, ficam);
+  const novo = jaTem ?? grupoNovo(doc, existe, campo);
+  return [...agruparPor(doc, existe, jaTem ? ficam : [...ficam, novo]), { op: 'cruzar', grupo: idDoGrupo(novo) }];
+};
+/** O que impede de cruzar este relatório: a tela diz, em vez de o deixar parado. @param {any} doc @returns {'colunas'|'acumulado'|null} */
+export const porQueNaoCruza = (doc) => (doc.colunas.length > LIMITES_DO_CRUZAMENTO.medidas ? 'colunas' : doc.colunas.some((/** @type {any} */ c) => c.acumulado !== undefined) ? 'acumulado' : null);
+/** O que pode virar coluna: o que já junta as linhas, quando sobra outro para elas, e os outros campos. @param {any} doc @param {OQueExiste} existe @returns {Array<{ value: string, label: string }>} */
+export const camposParaCruzar = (doc, existe) => {
+  const vistos = gruposVistos(doc, existe);
+  if (!vistos.length) return [];
+  const era = grupoCruzado(doc);
+  const deLinha = vistos.filter((g) => g !== era);
+  const dosGrupos = [...(era ? [era] : []), ...(deLinha.length > 1 ? deLinha : [])].map((g) => ({ value: g.campo, label: achar(doc, existe, g.campo)?.nome ?? g.campo }));
+  const cabe = era || (doc.grupos ?? []).length < LIMITES_RELATORIO.grupos;
+  return [...dosGrupos, ...(cabe ? camposDeGrupo(doc, existe) : [])];
+};
+/** Cruzado, cada coluna leva poucos números: cheio, não se inclui outro. @param {any} doc */
+export const cabeOutraColuna = (doc) => doc.colunas.length < (doc.cruzar ? LIMITES_DO_CRUZAMENTO.medidas : LIMITES_RELATORIO.colunas);
 /** @param {any} doc @param {OQueExiste} existe @param {any[]} grupos @returns {any[]} */
 const trocarGrupos = (doc, existe, grupos) => {
   const era = agrupado(doc);
@@ -231,7 +274,7 @@ const trocarGrupos = (doc, existe, grupos) => {
     { op: 'agrupar', grupos: todos }, ...semSubtotalPreso(doc, existe, todos, colunas),
     ...(porData && doc.comparar ? mudarPeriodo({ ...doc, colunas }, doc.periodo, null) : []),
     ...(era ? [] : [{ op: 'definir_colunas', colunas }, { op: 'ordenar', por: porData ? [{ coluna: idDoGrupo(todos[0]), sentido: 'cresce' }] : [{ coluna: primeira.id, sentido: 'decresce' }] }]),
-    ...(era && doc.ordenar.some((/** @type {any} */ o) => !idsUsados(todos, colunas).has(o.coluna)) ? [{ op: 'ordenar', por: [] }] : []),
+    ...(era && doc.ordenar.some((/** @type {any} */ o) => !idsUsados(todos, colunas).has(o.coluna)) ? [{ op: 'ordenar', por: doc.ordenar.filter((/** @type {any} */ o) => idsUsados(todos, colunas).has(o.coluna)) }] : []),
   ];
 };
 /** @param {any} doc @param {OQueExiste} existe @param {string} campo */
@@ -263,12 +306,19 @@ export const contasDa = (doc, existe, c) => {
   const campo = achar(doc, existe, origem?.campo);
   if (!agrupado(doc)) return campo && ehNumerico(campo.tipo) ? ['', ...TOTAIS_DA_LISTA] : ['', 'contagem'];
   const comparaveis = daParaComparar(doc, existe) ? ['anterior', 'variacao'] : [];
-  if (!campo) return ['contagem', 'percentual', 'acumulado', ...comparaveis];
+  // Cruzado não tem acumulado, que depende da ordem das linhas; o que já existe continua na lista, para dar como trocar.
+  const daOrdem = !doc.cruzar || c.acumulado !== undefined ? ['acumulado'] : [];
+  // Cruzado e cheio, não entra a conta de onde a derivada sairia: só se oferece a que já tem de onde sair.
+  const cheio = !cabeOutraColuna(doc);
+  const cabem = (/** @type {string[]} */ quais) => quais.filter((k) => !cheio || c[k] !== undefined || Boolean(baseDa(doc, c, campo, k)));
+  if (!campo) return ['contagem', ...cabem(['percentual', ...daOrdem, ...comparaveis])];
   // A parte do total e o acumulado só saem do que se soma: enquanto existirem, esta continua soma.
   const presa = doc.colunas.some((/** @type {any} */ x) => x.percentual === c.id || x.acumulado === c.id);
   const contas = agregacoesDoTipo(campo.tipo).filter((a) => a !== 'media_ponderada' && a !== 'contagem' && (!presa || a === 'soma'));
-  return ehNumerico(campo.tipo) ? [...contas, 'percentual', 'acumulado', ...comparaveis] : contas;
+  return ehNumerico(campo.tipo) ? [...contas, ...cabem(['percentual', ...daOrdem, ...comparaveis])] : contas;
 };
+/** A coluna, antes desta, de onde uma conta derivada pode sair. @param {any} doc @param {any} c @param {CampoVisto|undefined} campo @param {string} conta */
+const baseDa = (doc, c, campo, conta) => doc.colunas.slice(0, doc.colunas.indexOf(c)).find((/** @type {any} */ x) => (x.campo ?? null) === (campo?.id ?? null) && (x.conta === (campo ? 'soma' : 'contagem') || (x.conta !== undefined && conta !== 'percentual' && conta !== 'acumulado')));
 /** @param {any} doc @param {OQueExiste} existe @param {string} id @param {string} conta @returns {any[]} */
 export const trocarConta = (doc, existe, id, conta) => {
   const i = doc.colunas.findIndex((/** @type {any} */ c) => c.id === id);
@@ -280,8 +330,7 @@ export const trocarConta = (doc, existe, id, conta) => {
   if (!DERIVADAS.includes(conta)) return comColunas(doc, existe, doc.colunas.map((/** @type {any} */ x) => (x.id === id ? { id, ...nomeDa(conta, campo), conta, ...(campo ? { campo: campo.id } : {}) } : x)));
   // A parte, o acumulado, o antes e a variação saem de uma conta que já está na tabela: sem ela, entra a que serve.
   const base = campo ? 'soma' : 'contagem';
-  const servem = (/** @type {any} */ x) => x.id !== id && (x.campo ?? null) === (campo?.id ?? null) && (x.conta === base || (x.conta !== undefined && conta !== 'percentual' && conta !== 'acumulado'));
-  const antes = doc.colunas.slice(0, i).find(servem);
+  const antes = baseDa(doc, c, campo, conta);
   const usados = idsUsados(doc.grupos, doc.colunas);
   const nova = antes ? null : { id: idLivre(campo ? `total_${campo.id}` : 'quantos', usados), ...nomeDa(base, campo), conta: base, ...(campo ? { campo: campo.id } : {}) };
   // Quem saía desta passa a sair da mesma conta que ela.
@@ -340,7 +389,8 @@ export const renomearColuna = (doc, id, nome) => {
 export const opcoesDeOrdem = (doc, existe) => {
   const daOrdem = new Set(doc.colunas.filter((/** @type {any} */ c) => c.acumulado !== undefined).map((/** @type {any} */ c) => c.id));
   semDependentes(doc.colunas, daOrdem);
-  const vistos = gruposVistos(doc, existe).map((g) => g.campo);
+  const cruzado = grupoCruzado(doc);
+  const vistos = gruposVistos(doc, existe).filter((g) => g !== cruzado).map((g) => g.campo);
   return colunasDoRelatorio(doc, existe).filter((c) => !daOrdem.has(c.id) && !(c.grupo && !vistos.includes(c.campo))).map((c) => ({ value: c.id, label: c.nome }));
 };
 /** O total no fim: na lista ele só existe nas colunas que têm uma conta. `cabe` falso: não há o que somar. @param {any} doc @param {OQueExiste} existe */

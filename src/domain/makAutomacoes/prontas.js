@@ -63,6 +63,20 @@ export const PRONTAS = Object.freeze([
     ],
   },
   {
+    id: 'compra-de-animais', get nome() { return t('automation.prontaCompra', 'Compra de animais'); }, get descricao() { return t('automation.prontaCompraNota', 'Avisa na hora, com quantas cabeças e o custo de cada uma.'); },
+    alteracoes: () => [
+      { op: 'quando_acontecer', fatos: ['cadastros.animais_entraram'] }, { op: 'olhar_dados', fonte: 'rebanho.entradas', so_do_fato: true }, { op: 'definir_condicao', condicao: { campo: 'motivo', op: 'igual', valor: 'Compra' } },
+      avisar(t('automation.prontaCompraTitulo', 'Compra de {{quem}}', { quem: '{fornecedor}' }), '{cabecas} · {categorias} · {custo_por_cabeca}', 'pecuaria', { juntar: false }),
+    ],
+  },
+  {
+    id: 'cocho-vazio', get nome() { return t('automation.prontaCocho', 'Cocho vazio'); }, get descricao() { return t('automation.prontaCochoNota', 'Avisa quando a leitura encontrar um cocho vazio.'); },
+    alteracoes: () => [
+      { op: 'quando_acontecer', fatos: ['cadastros.cocho_lido'] }, { op: 'olhar_dados', fonte: 'pastos.leituras_de_cocho', so_do_fato: true }, { op: 'definir_condicao', condicao: { campo: 'escore', op: 'igual', valor: 'VAZIO' } },
+      avisar(t('automation.prontaCochoTitulo', 'Cocho vazio: {{cocho}}', { cocho: '{cocho}' }), '{pasto} · {data}', 'pecuaria', { prioridade: 'alta', juntar: false }),
+    ],
+  },
+  {
     id: 'pagamento-grande', get nome() { return t('automation.prontaPagamento', 'Pagamento acima de 5 mil'); }, get descricao() { return t('automation.prontaPagamentoNota', 'Avisa logo depois da baixa, com quem recebeu.'); },
     alteracoes: () => [
       { op: 'quando_acontecer', fatos: ['financeiro.baixado'] }, { op: 'olhar_dados', fonte: 'financeiro.baixas', so_do_fato: true },

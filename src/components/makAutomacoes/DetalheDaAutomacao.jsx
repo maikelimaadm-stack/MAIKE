@@ -53,8 +53,9 @@ export default function DetalheDaAutomacao({ mesa, empresaId, aoVoltar, aoArquiv
 
   /** Muda o rascunho; quando muda o que ela olha, os textos e a categoria acompanham. @param {any[]} alteracoes @param {boolean} [acertar] */
   const mudar = (alteracoes, acertar = false) => {
+    const antes = mesa.doc;
     const novo = mesa.mudar(alteracoes);
-    if (acertar) mesa.mudar(acertarAcoes(novo, mesa.existe));
+    if (acertar) mesa.mudar(acertarAcoes(novo, mesa.existe, antes));
   };
   const oQueFalta = async (/** @type {string} */ titulo) => { setAba("montar"); await avisar(titulo, mesa.problemas[0].mensagem); };
   const simular = async () => {

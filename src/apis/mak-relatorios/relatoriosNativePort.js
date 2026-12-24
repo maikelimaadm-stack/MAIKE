@@ -17,6 +17,8 @@ const de = (/** @type {string} */ id) => `/${encodeURIComponent(id)}`;
 export const relatoriosDoStudio = Object.freeze({
   /** @param {string} empresaId @returns {Promise<{ publicados: any[], meus: any[], montados: any[] }>} */
   listar: (empresaId) => pedir(`/plataforma/relatorios?empresa_id=${encodeURIComponent(empresaId)}`, 'listarRelatorios'),
+  /** @param {string} empresaId @returns {Promise<any[]>} os que saíram da lista */
+  arquivados: async (empresaId) => (await pedir(`/plataforma/relatorios/arquivados?empresa_id=${encodeURIComponent(empresaId)}`, 'relatoriosArquivados')).arquivados,
   /** O que a pessoa pode citar e fazer. @returns {Promise<{ existe: any, pode: { ver: boolean, montar: boolean, publicar: boolean } }>} */
   montador: () => pedir('/plataforma/relatorios/montador', 'montadorDoRelatorio'),
   /** @param {QualRelatorio & { pagina?: number, por_pagina?: number }} p */

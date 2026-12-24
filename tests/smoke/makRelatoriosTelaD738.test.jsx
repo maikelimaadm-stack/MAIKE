@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { API_FAKE, escolherOpcao, instalarBackendFake } from './fixtures/gestaoBackendFake.js';
+import { API_FAKE, escolherOpcao, instalarBackendFake, rotulosDasOpcoes } from './fixtures/gestaoBackendFake.js';
 import { criarServidorDosRelatorios } from '../apoio/servidorDosRelatorios.js';
 import { documentoPronto } from '@/domain/makRelatorios/prontos';
 
@@ -320,6 +320,21 @@ describe('nada do que a pessoa montou se perde', () => {
   };
   const publicar = async () => { await clicar(screen.getByTestId('relatorio-publicar')); await clicar(within(await screen.findByTestId('relatorio-janela-publicar')).getByTestId('relatorio-confirmar-publicar')); };
   const abrirParaMontar = async (chave) => { await abrirTela(`/makstudio?parte=relatorios&relatorio=${encodeURIComponent(chave)}`); await screen.findByTestId('relatorio-detalhe'); await aba('Montar'); };
+  it('ordenar por duas coisas: a segunda só com a primeira, sem repetir, e trocar uma não perde a outra (D-PROD-844)', async () => {
+    await abrirParaMontar(await servidor.semear(documentoPronto('combustivel'), 'todos'));
+    const etapa = await screen.findByTestId('relatorio-ordem');
+    const ordens = () => waitFor(() => { const o = servidor.pedidos.at(-1).documento.ordenar; expect(o).toHaveLength(2); return o; });
+    const primeira = () => within(etapa).getByRole('combobox', { name: 'Ordenar por' });
+    const segunda = () => within(etapa).queryByRole('combobox', { name: 'Depois por' });
+    expect(segunda()).not.toBeNull();
+    const atual = primeira().textContent;
+    expect(await rotulosDasOpcoes(segunda())).not.toContain(atual);
+    await escolherOpcao(segunda(), 'Máquina ou veículo');
+    expect(within(etapa).getAllByRole('combobox', { name: 'Sentido' })[1]).toHaveTextContent('De A a Z');
+    expect((await ordens()).map((o) => o.sentido)).toEqual(['decresce', 'cresce']);
+    await escolherOpcao(primeira(), 'Como vier');
+    expect(segunda()).toBeNull();
+  });
 
   it('escolher de novo a mesma lista de dados não apaga as colunas', async () => {
     await abrirTela();

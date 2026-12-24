@@ -11,6 +11,8 @@ import { ehNumerico } from "../../../compartilhado/plataforma/index.js";
 const NADA_MARCADO = /** @type {Set<string>} */ (new Set());
 const nada = () => {};
 const LARGURA_DO_NUMERO = 140;
+/** Cruzado são muitas colunas do mesmo número: mais justas, para o total caber na tela. */
+const LARGURA_CRUZADA = 114;
 const LARGURA_DO_TEXTO = 190;
 const aDireita = (/** @type {ColunaPronta} */ c) => Boolean(c.porcento) || ehNumerico(c.tipo);
 
@@ -31,19 +33,23 @@ export const textosDaLinha = (colunas) => (/** @type {LinhaPronta} */ l) => {
 
 /** No celular, a linha tem o nome e o número principal em cima e o resto embaixo. @param {{ colunas: ColunaPronta[], textos: string[], l: LinhaPronta }} props */
 function LinhaCelular({ colunas, textos, l }) {
-  const dinheiro = colunas.findIndex((c) => !c.grupo && !c.porcento && ehDinheiro(c));
-  const principal = dinheiro >= 0 ? dinheiro : colunas.findIndex((c) => aDireita(c) && !c.porcento);
-  const variacao = colunas.findIndex((c) => c.porcento === "variacao");
+  // Cruzado, o número da linha é o total dela; os meses vão embaixo, com o nome.
+  const cruzado = colunas.some((c) => c.cruza);
+  const serve = (/** @type {ColunaPronta} */ c) => !c.porcento && (!cruzado || c.cruza?.total === true);
+  const dinheiro = colunas.findIndex((c) => !c.grupo && serve(c) && ehDinheiro(c));
+  const principal = dinheiro >= 0 ? dinheiro : colunas.findIndex((c) => aDireita(c) && serve(c));
+  const variacao = colunas.findIndex((c) => c.porcento === "variacao" && (!cruzado || c.cruza?.total === true));
   const nome = Math.max(0, colunas.findIndex((c, i) => i !== principal && textos[i] && !aDireita(c)));
   const resto = colunas.flatMap((c, i) => {
     if (i === nome || i === principal || i === variacao || !textos[i]) return [];
-    return [c.porcento === "parte" ? t("reports.parteDoTotal", "{{valor}} do total", { valor: textos[i] }) : aDireita(c) && !l.unidades[c.id] ? t("reports.nomeEValor", "{{nome}}: {{valor}}", { nome: c.nome, valor: textos[i] }) : textos[i]];
+    return [c.porcento === "parte" && !c.cruza ? t("reports.parteDoTotal", "{{valor}} do total", { valor: textos[i] }) : c.cruza || (aDireita(c) && !l.unidades[c.id]) ? t("reports.nomeEValor", "{{nome}}: {{valor}}", { nome: c.nome, valor: textos[i] }) : textos[i]];
   });
   return (
     <li className={l.tipo === "linha" ? undefined : "is-soma"} data-testid="relatorio-linha">
       <b>{textos[nome] || "–"}</b>
       {principal >= 0 ? <b className="mk-rel__num">{textos[principal] || "–"}</b> : null}
-      <span>{resto.join(" · ")}</span>
+      {/* Cruzado, cada mês com o valor dele, sem se separarem na quebra de linha. */}
+      {cruzado ? <span className="mk-rel__meses">{resto.map((x, i) => <span key={i}>{x}</span>)}</span> : <span>{resto.join(" · ")}</span>}
       {variacao >= 0 ? <span className="mk-rel__num">{textos[variacao]}</span> : null}
     </li>
   );
@@ -71,7 +77,7 @@ export default function TabelaDoRelatorio({ colunas: todas, linhas, total, carre
   return (
     <PortalComprasSkinContext.Provider value>
       <Base1Grid
-        columns={colunas.map((c, i) => ({ key: c.id, label: c.nome, sortable: Boolean(aoOrdenar) && ordenaveis.includes(c.id), align: aDireita(c) ? "right" : undefined, width: aDireita(c) ? LARGURA_DO_NUMERO : LARGURA_DO_TEXTO, text: (/** @type {any} */ p) => p.textos[i], render: (/** @type {any} */ p) => desenhar(p, i) }))}
+        columns={colunas.map((c, i) => ({ key: c.id, label: c.nome, sortable: Boolean(aoOrdenar) && ordenaveis.includes(c.id), align: aDireita(c) ? "right" : undefined, width: c.cruza ? LARGURA_CRUZADA : aDireita(c) ? LARGURA_DO_NUMERO : LARGURA_DO_TEXTO, text: (/** @type {any} */ p) => p.textos[i], render: (/** @type {any} */ p) => desenhar(p, i) }))}
         rows={prontas} loading={carregando} referenceHeaders colunaSelecao={false} selecaoSticky={false} emptyText={vazio}
         sort={ordem ? { key: ordem.coluna, dir: ordem.sentido === "decresce" ? "desc" : "asc" } : undefined} onSort={aoOrdenar ?? undefined}
         selected={NADA_MARCADO} onSelectClick={nada} onToggle={nada} onToggleAll={nada}

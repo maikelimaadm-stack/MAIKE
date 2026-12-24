@@ -8,7 +8,7 @@ import { escolherOpcao } from './fixtures/gestaoBackendFake.js';
 import EtapaEntao from '@/components/makAutomacoes/EtapaEntao';
 import EtapaQuando from '@/components/makAutomacoes/EtapaQuando';
 import EtapaSe from '@/components/makAutomacoes/EtapaSe';
-import { acertarAcoes, camposDaConta, comecarAJuntar, contaNova, contasDaTela, escolherOlhar, juntarPor, opcoesDoOlhar, trocarConta, trocarGatilho } from '@/domain/makAutomacoes/editor';
+import { acertarAcoes, avisoNovo, camposDaConta, comecarAJuntar, contaNova, contasDaTela, escolherOlhar, juntarPor, opcoesDoOlhar, trocarConta, trocarGatilho } from '@/domain/makAutomacoes/editor';
 import { quandoEmPalavras } from '@/domain/makAutomacoes/palavras';
 import { aplicarNaAutomacao, automacaoVazia, camposDaRegra, conferirAutomacao } from '../../compartilhado/plataforma/automacoes/index.js';
 
@@ -40,6 +40,22 @@ describe('juntar e somar', () => {
     expect(junto.olhar.agrupar).toEqual({ campos: ['produto', 'unidade'], contas: [{ id: 'soma_quantidade', nome: existe.fontes['estoque.camadas'].campos.find((c) => c.id === 'quantidade').nome, conta: 'soma', campo: 'quantidade' }] });
     expect(junto.se).toEqual({ campo: 'produto', op: 'contem', valor: 'DIESEL' });
     expect(camposDaRegra(junto, existe).map((c) => c.id)).toEqual(['produto', 'unidade', 'soma_quantidade']);
+  });
+  it('o aviso diz o saldo, e não quantos lotes; o texto que a pessoa escreveu fica', () => {
+    const d = olhando('estoque.camadas');
+    const contas = [contaNova(d, existe, 'contagem'), contaNova(d, existe, 'soma', 'quantidade'), contaNova(d, existe, 'maximo', 'quantidade')];
+    const [quantos, , maior] = contas;
+    const junto = (/** @type {any[]} */ c, de = d) => { const n = fazer(de, juntarPor(de, existe, { campos: ['produto'], contas: c })); const mais = acertarAcoes(n, existe, de); return mais.length ? fazer(n, mais) : n; };
+    expect(junto(contas).entao[0].texto).toBe('{produto}: {soma_quantidade}');
+    expect(avisoNovo(junto(contas), existe).texto).toBe('{produto}: {soma_quantidade}');
+    const so = junto([quantos]);
+    expect(so.entao[0].texto).toBe('{produto}: {quantos}');
+    // A soma que entra depois leva o texto junto, se ele ainda é o que a tela sugeriu.
+    expect(junto(contas, so).entao[0].texto).toBe('{produto}: {soma_quantidade}');
+    const meu = fazer(so, [{ op: 'avisar', aviso: { id: so.entao[0].id, texto: 'Há {quantos} lotes de {produto}' } }]);
+    expect(junto(contas, meu).entao[0].texto).toBe('Há {quantos} lotes de {produto}');
+    // Quando a condição compara outra conta, é dela que o aviso fala.
+    expect(avisoNovo({ ...junto(contas), se: { campo: maior.id, op: 'menor', valor: '200' } }, existe).texto).toBe(`{produto}: {${maior.id}}`);
   });
   it('trocar a conta por outra que também dá número mantém a condição; virar dia, não', () => {
     const d = olhando('patrimonio.abastecimentos');
