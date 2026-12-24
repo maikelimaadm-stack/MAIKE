@@ -62,7 +62,9 @@ export const TAMANHO_MAXIMO_VALE = 24000;
  */
 export const PELA_FERRAMENTA = Object.freeze(new Map([
   ...['criar', 'alterar'].map((x) => /** @type {[string, string]} */ ([`studio.definicao.${x}`, 'propor_construcao'])),
-  ...['criar', 'alterar', 'confirmar', 'aprovar', 'recusar', 'cancelar', 'excluir'].map((x) => /** @type {[string, string]} */ ([`studio.registro.${x}`, 'preparar_registro'])),
+  ...['criar', 'alterar', 'confirmar', 'aprovar', 'recusar', 'passar', 'cancelar', 'excluir'].map((x) => /** @type {[string, string]} */ ([`studio.registro.${x}`, 'preparar_registro'])),
+  ['studio.comentario.criar', 'comentar_registro'],
+  ['studio.visao.criar', 'guardar_visao'],
 ]));
 
 export const DEFINICOES_LANCAMENTO = Object.freeze([
@@ -98,7 +100,7 @@ export const DEFINICOES_LANCAMENTO = Object.freeze([
 
 export const NOMES_LANCAMENTO = Object.freeze(DEFINICOES_LANCAMENTO.map((d) => d.name));
 /** Ferramentas que devolvem um cartão em `acao`: rodam em ordem, e o vale vai só para a pessoa, nunca para a IA (D-PROD-751). */
-export const FERRAMENTAS_COM_CARTAO = Object.freeze(new Set(['preparar_lancamento', 'propor_construcao', 'preparar_registro']));
+export const FERRAMENTAS_COM_CARTAO = Object.freeze(new Set(['preparar_lancamento', 'propor_construcao', 'preparar_registro', 'comentar_registro', 'guardar_visao']));
 
 const erro = (mensagem) => new AppError('REQUEST_VALIDATION_FAILED', mensagem);
 
@@ -761,6 +763,12 @@ const noStudio = async (clienteId, vale, registro) => {
   if (vale.url === '/studio/registros') {
     const { modulo_id, registro_id, ambiente, acao } = /** @type {any} */ (vale.corpo);
     return acao === 'excluir' ? {} : { no_studio: { tipo: 'registro', id: registro_id, modulo: modulo_id, ...(ambiente === 'teste' ? { teste: true } : {}) } };
+  }
+  // D-PROD-839: o comentário e a visão abrem a lista do módulo em que ficaram.
+  if (vale.op === 'studio.comentario.criar' || vale.op === 'studio.visao.criar') {
+    const { modulo_id, ambiente } = /** @type {any} */ (vale.corpo);
+    const [tipo, id] = vale.op === 'studio.visao.criar' ? ['visao', registro?.id] : ['comentario', vale.url.split('/')[3]];
+    return { no_studio: { tipo, id: id ?? modulo_id, modulo: modulo_id, ...(ambiente === 'teste' ? { teste: true } : {}) } };
   }
   if (!vale.url.startsWith('/studio/definicoes')) return {};
   const id = vale.url.split('/')[3] ?? registro?.id;

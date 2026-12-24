@@ -68,7 +68,11 @@ export const valorEscrito = (c, v, r) => {
   if (base === 'periodo') return [v.de, v.ate].map((x) => String(x).split('-').reverse().join('/')).join(' a ');
   if (base === 'gps') return `${v.lat}, ${v.lng}`;
   if (c.tipo === 'assinatura') return 'assinado';
-  if (base === 'arquivos') { const nome = ehDocumento(c) ? 'documento' : 'foto'; return `${v.length} ${nome}${v.length === 1 ? '' : 's'}`; }
+  if (base === 'arquivos') {
+    // O documento se conhece pelo nome; a foto, não.
+    const nomes = ehDocumento(c) ? v.map((/** @type {any} */ a) => a.nome).filter(Boolean) : [];
+    return nomes.length ? listar(nomes) : `${v.length} ${ehDocumento(c) ? 'documento' : 'foto'}${v.length === 1 ? '' : 's'}`;
+  }
   if (base === 'linhas') return v.map((/** @type {any} */ l) => camposVivos(c).map((f) => [f.rotulo, valorEscrito(f, l.valores?.[f.id], r)]).filter(([, x]) => x).map((x) => x.join(': ')).join(', ')).join('; ');
   return textoDoValor(c, v);
 };
@@ -87,7 +91,7 @@ export const campoParaIA = (c) => ({
   ...(tipoDe(c.tipo)?.base === 'numero' && unidadeDoCampo(c) ? { unidade: unidadeDoCampo(c) } : {}),
   ...(c.opcoes ? { opcoes: c.opcoes.filter((/** @type {any} */ o) => o.inativa !== true).map((/** @type {any} */ o) => o.rotulo) } : {}),
   ...(c.tipo === 'vinculo' ? { de: CATALOGO_DO_MAIKE.alvos[c.alvo]?.nome ?? 'outro controle criado' } : {}), ...(c.multiplo === true ? { varios: true } : {}),
-  ...(vazio(c.padrao) ? {} : { ja_vem_preenchido: true }), ...(campoAutomatico(c) || c.copiado_de ? { preenchido_sozinho: true } : {}), ...(c.somente_leitura === true ? { nao_muda: true } : {}),
+  ...(vazio(c.padrao) ? {} : { ja_vem_preenchido: true }), ...(campoAutomatico(c) || c.copiado_de ? { preenchido_sozinho: true } : {}), ...(c.somente_leitura === true ? { nao_muda: true } : {}), ...(['arquivos', 'gps'].includes(String(tipoDe(c.tipo)?.base)) ? { so_na_tela: true } : {}),
   ...(campoIndexado(c) ? { filtra: operadoresDoFiltro(c).length > 3 ? 'intervalo' : 'igual' } : {}),
   ...(c.tipo === 'subtabela' ? { itens: camposVivos(c).map(campoParaIA) } : {}), ...(pessoal(c) ? { dado_pessoal: 'dá para preencher; o que está gravado só aparece na tela' } : {}),
 });

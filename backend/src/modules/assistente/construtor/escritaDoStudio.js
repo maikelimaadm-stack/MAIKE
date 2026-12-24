@@ -65,7 +65,7 @@ const acertarOpcoes = (opcoes) => (Array.isArray(opcoes) ? comIds(opcoes.map((o)
 /** O tipo e o cadastro do jeito que se fala. */
 const TIPOS = Object.freeze({
   texto: 'texto_curto', numero: 'decimal', moeda: 'monetario', dinheiro: 'monetario', booleano: 'sim_nao', boolean: 'sim_nao', logico: 'sim_nao', checkbox: 'marcacao', opcao: 'lista', opcoes: 'lista', selecao: 'lista', multipla_escolha: 'lista_multipla',
-  datetime: 'data_hora', imagem: 'foto', fotografia: 'foto', cadastro: 'vinculo', tabela: 'subtabela', itens: 'subtabela', localizacao: 'gps', qr_code: 'codigo_lido', codigo_de_barras: 'codigo_lido', total: 'totalizador', calculado: 'formula',
+  datetime: 'data_hora', imagem: 'foto', fotografia: 'foto', pdf: 'documento', planilha: 'documento', excel: 'documento', xlsx: 'documento', csv: 'documento', arquivo: 'documento', contrato: 'documento', nota_fiscal: 'documento', cadastro: 'vinculo', tabela: 'subtabela', itens: 'subtabela', localizacao: 'gps', qr_code: 'codigo_lido', codigo_de_barras: 'codigo_lido', total: 'totalizador', calculado: 'formula',
 });
 const ALVOS = Object.freeze({ maquina: 'bem_patrimonial', veiculo: 'bem_patrimonial', implemento: 'bem_patrimonial', bem: 'bem_patrimonial', talhao: 'area', pasto: 'area', piquete: 'area', deposito: 'local_estoque', cliente: 'parceiro', fornecedor: 'parceiro', setor: 'setor', fazenda: 'empresa', usuario: 'usuario', insumo: 'produto' });
 /** @param {any} v */

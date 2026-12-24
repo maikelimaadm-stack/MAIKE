@@ -23,6 +23,11 @@ const ACOES_DO_REGISTRO = [
   ['cancelar', 'cancelamento', 'Cancela um registro confirmado, com o motivo.', 'studio.registro.cancelado', 'Cancelar lançamento', 'Cancel record'],
   ['excluir', 'exclusao', 'Exclui um registro que não está valendo.', 'studio.registro.excluido', 'Excluir lançamento', 'Delete record'],
 ];
+/** O que se grava num módulo criado sem mexer no registro (D-PROD-839). Apagar fica na tela. @type {ReadonlyArray<[string, string, string, string, string, string]>} id, url, descrição, recibo e fato, nome, nome em inglês */
+const JUNTO_DO_REGISTRO = [
+  ['studio.comentario.criar', '/studio/registros/:id/comentarios', 'Escreve um comentário num registro e avisa quem foi marcado. O registro não muda.', 'studio.comentario', 'Comentar no lançamento', 'Comment on record'],
+  ['studio.visao.criar', '/studio/visoes', 'Guarda a lista de um módulo com um nome: a busca, os filtros, a ordem e as colunas.', 'studio.visao.criar', 'Guardar a visão', 'Save view'],
+];
 const recibo = (/** @type {string} */ tipo) => ({ tipo_operacao: tipo, campo: CAMPO_RECIBO });
 
 /** @type {import('../contratoCatalogo.js').ModuloDeclarado} */
@@ -35,6 +40,8 @@ export const MODULO_STUDIO = Object.freeze({
     { entidade: 'Definicao', descricao: 'Um módulo, aplicativo ou outro tipo criado sem programar: o rascunho, a situação e quem recebe.' },
     { entidade: 'DefinicaoVersao', descricao: 'Uma versão publicada, que nunca muda.' },
     { entidade: 'RegistroStudio', descricao: 'Um lançamento feito num módulo criado.' },
+    { entidade: 'RegistroStudioComentario', descricao: 'Um comentário num lançamento.' },
+    { entidade: 'VisaoStudio', descricao: 'A lista de um módulo como a pessoa a deixou, com um nome.' },
   ],
   operacoes: [
     { id: 'studio.definicao.listar', tipo: 'leitura', descricao: 'Lista o que já foi criado, com o tipo, a situação e as versões publicadas.', rota: { metodo: 'GET', url: '/studio/definicoes' }, permissao: perm('ver', 'visualizar') },
@@ -55,6 +62,9 @@ export const MODULO_STUDIO = Object.freeze({
     ...ACOES_DO_REGISTRO.map(([acao, tipo, descricao, fato]) => ({
       id: `studio.registro.${acao}`, tipo, descricao, rota: { metodo: 'POST', url: '/studio/registros' }, corpo_fixo: { acao }, permissao: NO_REGISTRO, recibo: recibo('studio.registro'), auditoria: [fato],
     })),
+    ...JUNTO_DO_REGISTRO.map(([id, url, descricao, tipo]) => ({
+      id, tipo: 'edicao', descricao, rota: { metodo: 'POST', url }, permissao: NO_REGISTRO, recibo: recibo(tipo), auditoria: [id === 'studio.visao.criar' ? 'studio.visao.criada' : 'studio.comentario.criado'],
+    })),
   ],
   eventos: [],
   // D-PROD-753: os três seguem lançáveis pela conversa, com o cartão.
@@ -65,6 +75,7 @@ export const MODULO_STUDIO = Object.freeze({
       'studio.definicao.alterar': { nomes: { 'pt-BR': 'Alterar no MAK Studio', en: 'Change in MAK Studio' } },
       'studio.definicao.publicar': { nomes: { 'pt-BR': 'Liberar para teste no MAK Studio', en: 'Release for testing in MAK Studio' } },
       ...Object.fromEntries(ACOES_DO_REGISTRO.map(([acao, , , , nome, en]) => [`studio.registro.${acao}`, { nomes: { 'pt-BR': nome, en } }])),
+      ...Object.fromEntries(JUNTO_DO_REGISTRO.map(([id, , , , nome, en]) => [id, { nomes: { 'pt-BR': nome, en } }])),
     },
   },
 });

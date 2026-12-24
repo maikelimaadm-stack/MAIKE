@@ -136,17 +136,17 @@ const semInternetEmPalavras = (d) => {
   return [
     Object.entries(FAZ_SEM_INTERNET).filter(([k]) => p[/** @type {'criar'} */ (k)]).map(([, v]) => v).join(', ') || 'só consulta',
     iguais(p.dados, comum.dados) ? '' : `guarda no aparelho ${RECORTES[p.dados.recorte] ?? p.dados.recorte}${p.dados.dias === null ? ', de qualquer data' : ` dos últimos ${p.dados.dias} dias`}`,
-    ...[['anexos', 'fotos'], ['gps', 'posição'], ['pesquisar', 'busca'], ['consultar', 'consulta'], ['historico', 'histórico'], ['mapa', 'mapa']].map(([k, nome]) => (/** @type {any} */ (p)[k] === /** @type {any} */ (comum)[k] ? '' : `${/** @type {any} */ (p)[k] ? 'com' : 'sem'} ${nome}`)),
-    p.sincronizar === 'manual' ? 'envia só quando a pessoa mandar' : '', p.arquivos_so_wifi ? 'fotos só pelo Wi-Fi' : '',
+    ...[['anexos', 'fotos e documentos'], ['gps', 'posição'], ['pesquisar', 'busca'], ['consultar', 'consulta'], ['historico', 'histórico'], ['mapa', 'mapa']].map(([k, nome]) => (/** @type {any} */ (p)[k] === /** @type {any} */ (comum)[k] ? '' : `${/** @type {any} */ (p)[k] ? 'com' : 'sem'} ${nome}`)),
+    p.sincronizar === 'manual' ? 'envia só quando a pessoa mandar' : '', p.arquivos_so_wifi ? 'fotos e documentos só pelo Wi-Fi' : '',
   ].filter(Boolean).join('; ');
 };
 /** O aplicativo só tira do que cada módulo já deixa. @param {any} offline */
 export const semInternetNoAplicativo = (offline) => {
-  const sem = [...Object.entries(FAZ_SEM_INTERNET), ['anexos', 'pôr foto'], ['gps', 'pegar a posição'], ['pesquisar', 'buscar']].filter(([k]) => offline[k] === false).map(([, v]) => v);
+  const sem = [...Object.entries(FAZ_SEM_INTERNET), ['anexos', 'pôr foto ou documento'], ['gps', 'pegar a posição'], ['pesquisar', 'buscar']].filter(([k]) => offline[k] === false).map(([, v]) => v);
   return [
     sem.length ? `não deixa ${sem.join(', ')}` : 'o que cada módulo já permite',
     offline.dados ? `guarda no aparelho ${RECORTES[offline.dados.recorte] ?? 'os lançamentos'}${offline.dados.dias ? ` dos últimos ${offline.dados.dias} dias` : ''}` : '',
-    offline.sincronizar === 'manual' ? 'envia só quando a pessoa mandar' : '', offline.arquivos_so_wifi ? 'fotos só pelo Wi-Fi' : '',
+    offline.sincronizar === 'manual' ? 'envia só quando a pessoa mandar' : '', offline.arquivos_so_wifi ? 'fotos e documentos só pelo Wi-Fi' : '',
   ].filter(Boolean).join('; ');
 };
 /** @param {any} fluxo @param {any[]} campos */
