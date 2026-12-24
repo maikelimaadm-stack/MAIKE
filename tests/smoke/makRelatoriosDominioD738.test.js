@@ -217,15 +217,15 @@ describe('grupos, subtotal e total', () => {
     const f = (id, op, a, b) => ({ id, nome: id, formula: { op, args: [a, b] } });
     const com = { ...d, colunas: [{ id: 'quantidade', campo: 'quantidade' }, { id: 'custo', campo: 'custo' }, f('preco', 'dividir', { campo: 'custo' }, { campo: 'quantidade' }), f('dobro', 'multiplicar', { valor: '2' }, { campo: 'custo' }), f('vezes', 'multiplicar', { campo: 'custo' }, { campo: 'quantidade' }), f('mais_um', 'somar', { campo: 'custo' }, { valor: '1' })] };
     const ida = agruparPor(com, existe, [{ campo: 'bem' }]);
-    expect(contasQueSaem(com, ida)).toEqual(['vezes', 'mais_um']);
+    expect(contasQueSaem(com, ida, existe)).toEqual(['vezes', 'mais_um']);
     const g = fazer(com, ida);
     expect([problemas(g), g.colunas.filter((c) => c.formula).map((c) => [c.nome, c.formula.args])]).toEqual([[], [['preco', [{ campo: 'total_custo' }, { campo: 'total_quantidade' }]], ['dobro', [{ valor: '2' }, { campo: 'total_custo' }]]]]);
     const volta = agruparPor(g, existe, []);
-    expect(contasQueSaem(g, volta)).toEqual([]);
+    expect(contasQueSaem(g, volta, existe)).toEqual([]);
     const l = fazer(g, volta);
     expect([problemas(l), l.colunas.find((c) => c.nome === 'preco').formula]).toEqual([[], com.colunas[2].formula]);
     // Trocar de grupo já agrupado não mexe em coluna nenhuma.
-    expect(contasQueSaem(g, agruparPor(g, existe, [{ campo: 'local' }]))).toEqual([]);
+    expect(contasQueSaem(g, agruparPor(g, existe, [{ campo: 'local' }]), existe)).toEqual([]);
   });
   it('na lista, tirar a coluna não tira a conta que usa o mesmo campo; no grupo, tira', () => {
     const d = de('patrimonio.abastecimentos');

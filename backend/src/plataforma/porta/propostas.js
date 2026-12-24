@@ -147,6 +147,18 @@ const resolverAvisos = (tx, clienteId, automacoes) => (automacoes.length ? tx.$e
      AND NOT EXISTS (SELECT 1 FROM "PropostaAutomacao" p WHERE p.cliente_id = a.cliente_id AND p.automacao_id = a.automacao_id AND p.situacao IN ('PENDENTE', 'CONFIRMANDO'))`) : 0);
 
 /**
+ * A regra desligada não olha mais: o que ela tinha avisado deixa de contar como em aberto. O lançamento que ela deixou pronto continua
+ * esperando a decisão de alguém, até vencer. @param {any} tx @param {string[]} automacoes
+ */
+export const resolverSituacoes = (tx, automacoes) => tx.$executeRaw(Prisma.sql`
+  UPDATE "AvisoInterno" SET resolvido_em = now(), "updatedAt" = now()
+   WHERE automacao_id = ANY(${automacoes}::text[]) AND resolvido_em IS NULL AND cardinality(situacoes) > 0 AND registro_tipo IS DISTINCT FROM 'PropostaAutomacao'`);
+/** De cada origem, só conta a última proposta. @param {any} tx @param {{ cliente_id: string, id: string }} automacao @param {string[]} origens @returns {Promise<Set<string>>} */
+export const origensVencidas = async (tx, { cliente_id, id }, origens) => new Set((/** @type {any[]} */ (await tx.$queryRaw(Prisma.sql`
+  SELECT DISTINCT ON (origem) origem, situacao FROM "PropostaAutomacao" WHERE cliente_id = ${cliente_id} AND automacao_id = ${id} AND origem = ANY(${origens}::text[]) ORDER BY origem, "createdAt" DESC, id DESC`)))
+  .filter((p) => p.situacao === 'VENCIDA').map((p) => p.origem));
+
+/**
  * A situação que pediu a proposta acabou, ou a automação mudou desde então: a que ninguém decidiu é encerrada, e a versão de agora deixa a dela.
  * @param {any} tx @param {{ cliente_id: string, id: string, definicao_versao: number }} automacao @param {string[]} valendo
  */

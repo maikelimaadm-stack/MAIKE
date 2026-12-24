@@ -130,6 +130,8 @@ const ehTotal = (celulas, sem_soma) => {
   const [primeira, ...resto] = celulas.filter((c) => !semValor(c));
   return typeof primeira === 'string' && primeira.length <= 40 && DE_TOTAL.has(chaveDoTexto(primeira)) && resto.length > 0 && resto.every((c) => (typeof c === 'string' ? pistaDoNumero(c) !== null : Boolean(c && ('n' in c || 'e' in c))));
 };
+/** Só números, sem nada que diga de quem são: a fórmula puxada além dos dados, ou a soma no pé sem a palavra "Total". @param {LinhaLida['celulas']} celulas */
+const soNumeros = (celulas) => celulas.every((c) => semValor(c) || (typeof c === 'string' ? pistaDoNumero(c) !== null : Boolean(c && ('n' in c || 'e' in c))));
 /** Uma célula só, depois da última linha com dados. Numa planilha de uma coluna, toda linha é assim, e não se sabe. @param {LinhaLida['celulas']} celulas */
 const ehRodape = (celulas) => { const cheias = celulas.filter((c) => !semValor(c)); return cheias.length === 1 && typeof cheias[0] === 'string' && (DE_RODAPE.test(cheias[0]) || DE_TOTAL.has(chaveDoTexto(cortar(cheias[0], 40)))); };
 
@@ -149,6 +151,9 @@ export const conferirLinhas = ({ linhas, cabecalho, mapa, destino, contexto, exi
   const titulos = linhas.find((l) => l.numero === cabecalho)?.celulas.map(chaveDoTexto).join('|');
   const ultimaCheia = linhas.reduce((n, l) => (l.celulas.filter((c) => !semValor(c)).length > 1 ? Math.max(n, l.numero) : n), cabecalho);
   const semSoma = new Set(usados.flatMap((c) => { const m = colunaDe.get(c.id); return m && !DE_NUMERO.has(c.tipo) ? [m.coluna] : []; }));
+  // A última linha com algum campo que não é número: depois dela, só números são sobra. Conferindo de novo só algumas, não se sabe.
+  const comNome = (/** @type {LinhaLida} */ l) => [...semSoma].some((n) => !semValor(l.celulas[n]));
+  const ultimaComNome = escolhidos ? Infinity : linhas.reduce((n, l) => (l.numero > cabecalho && comNome(l) ? Math.max(n, l.numero) : n), 0) || Infinity;
   /** @type {Map<string, JaExiste[]>} */
   const noArquivo = new Map();
   /** @type {Map<string, { campo: string, valor: string, linhas: number }>} */
@@ -162,7 +167,7 @@ export const conferirLinhas = ({ linhas, cabecalho, mapa, destino, contexto, exi
     saida.push(r);
     if (l.celulas.map((c) => (typeof c === 'string' ? chaveDoTexto(c) : '')).join('|') === titulos) { r.situacao = 'PULADA'; r.motivos.push({ codigo: 'CABECALHO_REPETIDO', mensagem: 'é o cabeçalho de novo' }); continue; }
     if (mapa.colunas.every((m) => semValor(l.celulas[m.coluna]))) { r.situacao = 'PULADA'; r.motivos.push({ codigo: 'LINHA_VAZIA', mensagem: 'nenhuma das colunas escolhidas está preenchida' }); continue; }
-    if (ehTotal(l.celulas, semSoma) || ultimaCheia > cabecalho && l.numero > ultimaCheia && ehRodape(l.celulas)) { r.situacao = 'PULADA'; r.motivos.push({ codigo: 'LINHA_DE_TOTAL', mensagem: 'parece o total ou o rodapé da planilha' }); continue; }
+    if (ehTotal(l.celulas, semSoma) || ultimaCheia > cabecalho && l.numero > ultimaCheia && ehRodape(l.celulas) || l.numero > ultimaComNome && soNumeros(l.celulas)) { r.situacao = 'PULADA'; r.motivos.push({ codigo: 'LINHA_DE_TOTAL', mensagem: 'parece o total ou o rodapé da planilha' }); continue; }
     /** @type {Record<string, any>} */
     const valores = {};
     /** @type {Set<string>} */

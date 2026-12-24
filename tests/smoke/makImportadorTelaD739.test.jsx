@@ -199,6 +199,13 @@ describe('conferir e gravar', () => {
     await waitFor(() => expect(linhas()[0]).toMatch(/^2Sal mineral 80KGNutrição300/));
     expect(servidor.cadastro).toHaveLength(1);
   });
+  it('cadastrou o que faltava: confere de novo sem voltar às colunas (D-PROD-856)', async () => {
+    await abrirSemeada('conferida');
+    servidor.cadastrarUnidade('ROLO');
+    await clicar(await screen.findByTestId('importacao-conferir-de-novo'));
+    await waitFor(() => expect(texto(screen.getByTestId('importacao-numeros'))).toBe('Prontas para gravar4Já existem ou repetidas2Com erro0'));
+    expect(screen.queryByTestId('importacao-conferir-de-novo')).toBeNull();
+  });
   it('grava em pedaços só depois do sim, e mostra o resultado', async () => {
     comecarCom({ porChamada: 1 });
     await abrirSemeada('conferida');

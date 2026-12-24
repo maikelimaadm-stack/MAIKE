@@ -46,6 +46,12 @@ const Incluir = ({ rotulo, opcoes, aoEscolher, testId }) => (
   <MenuSuspenso className="mk-aut__mais" rotulo={rotulo} titulo={rotulo} alinhar="start" testId={testId} icone={<><Mais className="h-4 w-4" aria-hidden /> {rotulo}</>} menu={{ itens: opcoes.map((o) => ({ id: o.value, titulo: o.label })), aoEscolher }} />
 );
 
+/** Contas próprias e comparações que esta mudança levaria embora: só com o sim. @param {any} doc @param {any} existe @param {any[]} alteracoes */
+const podeSair = async (doc, existe, alteracoes) => {
+  const saem = contasQueSaem(doc, alteracoes, existe);
+  return !saem.length || confirmar({ titulo: t("reports.juntarPergunta", "Mudar as linhas?"), descricao: t("reports.juntarNota", "Saem as contas que não dá para refazer: {{nomes}}.", { nomes: saem.join(", ") }), textoConfirmar: t("reports.mudarLinhas", "Mudar") });
+};
+
 /** De onde vêm as linhas. @param {PropsDaEtapa} props */
 export function EtapaDados({ mesa }) {
   const { doc, existe, campos, mudar } = mesa;
@@ -61,6 +67,7 @@ export function EtapaDados({ mesa }) {
   const soDe = recortes.length ? <div className="mk-rel__grupos">{recortes.map((k) => <Marca key={k} nome={t("reports.soDeUm", "Só de um: {{nome}}", { nome: String(campos.find((c) => c.id === k)?.nome ?? k) })} tirar={() => mudar([{ op: "recortar", recorte: Object.fromEntries(Object.entries(doc.recorte).filter(([x]) => x !== k)) }])} />)}</div> : null;
   const fonte = fonteDo(doc, existe);
   const porPeriodo = (/** @type {any} */ p) => mudar(mudarPeriodo(doc, comData(fonte, p), doc.comparar));
+  const comparar = async (/** @type {string|null} */ com) => { const alteracoes = mudarPeriodo(doc, doc.periodo, com); if (await podeSair(doc, existe, alteracoes)) mudar(alteracoes); };
   const porData = doc.periodo ? dataDoPeriodo(fonte, doc.periodo) : null;
   const rotuloDoPeriodo = porData && periodo.datas.length > 1 ? t("reports.periodoPor", "Período, por {{data}}", { data: porData.nome }) : t("automation.periodo", "Período");
   // Sem data para escolher, o período que ficou só dá para tirar.
@@ -72,7 +79,7 @@ export function EtapaDados({ mesa }) {
         <Escolha label={t("automation.olhar", "Olhar")} value={doc.fonte ?? ""} onChange={(v) => mudar(escolherDados(doc, existe, v))} required span={periodo.tem ? 4 : 12} options={[...(!doc.fonte ? [{ value: "", label: t("reports.escolha", "Escolha") }] : fonte ? [] : [{ value: doc.fonte, label: t("reports.dadosQueNaoVe", "Dados que você não vê mais") }]), ...opcoesDeDados(existe)]} />
         {periodo.tem ? <Escolha label={rotuloDoPeriodo} value={tipo || NENHUM} onChange={(v) => porPeriodo(periodoDoTipo(v === NENHUM ? "" : v, doc.periodo, hojeNoFuso(undefined)))} span={4} options={[...(periodo.livre || !doc.periodo ? [{ value: NENHUM, label: t("automation.semPeriodo", "Sem período") }] : []), ...periodos]} /> : null}
         {doc.periodo && periodo.datas.length > 1 ? <Escolha label={t("reports.porQualData", "Por qual data")} value={porData?.id ?? ""} onChange={(campo) => mudar(mudarPeriodo(doc, { ...doc.periodo, campo }, doc.comparar))} span={4} options={periodo.datas.map((c) => ({ value: c.id, label: c.nome }))} /> : null}
-        {doc.periodo && daParaComparar(doc, existe) ? <Escolha label={t("reports.compararCom", "Comparar com")} value={doc.comparar ?? NENHUM} onChange={(v) => mudar(mudarPeriodo(doc, doc.periodo, v === NENHUM ? null : v))} span={4} options={[{ value: NENHUM, label: nomeDaComparacao(null) }, ...COMPARACOES.map((c) => ({ value: c, label: nomeDaComparacao(c) }))]} /> : null}
+        {doc.periodo && daParaComparar(doc, existe) ? <Escolha label={t("reports.compararCom", "Comparar com")} value={doc.comparar ?? NENHUM} onChange={(v) => void comparar(v === NENHUM ? null : v)} span={4} options={[{ value: NENHUM, label: nomeDaComparacao(null) }, ...COMPARACOES.map((c) => ({ value: c, label: nomeDaComparacao(c) }))]} /> : null}
         {comDias ? <NumeroDaRegra label={t("automation.dias", "Dias")} valor={String(doc.periodo.dias ?? "")} span={4} onChange={(v) => { if (Number(v) > 0) porPeriodo({ ...doc.periodo, dias: Math.min(Number(v), 3660) }); }} /> : null}
         {comDatas && tipo === "intervalo" ? <DatasDoPeriodo periodo={doc.periodo} onChange={porPeriodo} span={4} /> : null}
         {doc.fonte ? <SoDeUm key={doc.fonte} aceitos={aceitos} recorte={recorte} empresaId={mesa.empresaId} onChange={(r) => mudar([{ op: "recortar", recorte: r }])} testId="relatorio-so-de" span={4} /> : null}
@@ -128,26 +135,24 @@ export function EtapaMostrar({ mesa }) {
   const ehData = (/** @type {string} */ id) => mesa.campos.find((c) => c.id === id)?.tipo === "data";
   const porGrupos = async (/** @type {any[]} */ g) => {
     const alteracoes = agruparPor(doc, existe, g);
-    const saem = contasQueSaem(doc, alteracoes);
-    if (saem.length && !(await confirmar({ titulo: t("reports.juntarPergunta", "Mudar as linhas?"), descricao: t("reports.juntarNota", "Saem as contas que não dá para refazer: {{nomes}}.", { nomes: saem.join(", ") }), textoConfirmar: t("reports.mudarLinhas", "Mudar") }))) return;
-    mudar(alteracoes);
+    if (await podeSair(doc, existe, alteracoes)) mudar(alteracoes);
   };
   const porParte = (/** @type {any} */ g, /** @type {string} */ por) => porGrupos(grupos.map((x) => (x === g ? { campo: g.campo, por } : x)));
   // Um dos grupos pode virar colunas (D-PROD-841): ele sai das linhas e aparece à parte.
   const cruzado = grupoCruzado(doc);
   const deLinha = grupos.filter((g) => g !== cruzado);
   const paraCruzar = camposParaCruzar(doc, existe);
-  const cruzar = (/** @type {string} */ campo) => {
+  const cruzar = async (/** @type {string} */ campo) => {
     const motivo = campo && !cruzado ? porQueNaoCruza(doc) : null;
     if (motivo) toast.info(motivo === "colunas" ? t("reports.cruzarTresNumeros", "Com uma coluna para cada, cabem até 3 números. Tire algum antes.") : t("reports.cruzarSemAcumulado", "O acumulado depende da ordem das linhas e não separa em colunas. Troque a conta dele antes."));
-    else mudar(cruzarPor(doc, existe, campo));
+    else { const alteracoes = cruzarPor(doc, existe, campo); if (await podeSair(doc, existe, alteracoes)) mudar(alteracoes); }
   };
   const umaColuna = t("reports.umaColunaPara", "Uma coluna para cada");
   const paraIncluir = cabeOutraColuna(doc) ? [...camposDeColuna(doc, existe), ...(doc.grupos.length ? [{ value: QUANTOS, label: t("reports.quantosRegistros", "Quantos registros") }] : []), ...(operacoesPossiveis(partesPossiveis(doc, existe, null)).length ? [{ value: CONTA_PROPRIA, label: t("reports.contaPropriaMais", "Conta própria…") }] : [])] : [];
   const incluir = (/** @type {string} */ v) => { if (v === CONTA_PROPRIA) setConta({ id: null }); else mudar(incluirColuna(doc, existe, v)); };
   const tirar = async (/** @type {string} */ id) => {
     const { alteracoes, juntas } = tirarColuna(doc, existe, id);
-    if (juntas.length && !(await confirmar({ titulo: t("reports.tirarColunaPergunta", "Tirar esta coluna?"), descricao: t("reports.tirarColunaNota", "Saem junto as que dependem dela: {{nomes}}.", { nomes: juntas.join(", ") }), textoConfirmar: t("automation.tirar", "Tirar") }))) return false;
+    if (juntas.length && !(await confirmar({ titulo: t("reports.tirarColunaPergunta", "Tirar esta coluna?"), descricao: t("reports.tirarColunaJunto", "Sai junto o que depende dela: {{nomes}}.", { nomes: juntas.join(", ") }), textoConfirmar: t("automation.tirar", "Tirar") }))) return false;
     mudar(alteracoes);
     return true;
   };

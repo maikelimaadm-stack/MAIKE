@@ -41,6 +41,19 @@ const queCabem = (fatos, leitura, limite) => {
   return { lote, situacoes };
 };
 
+/**
+ * A proposta que venceu sem ninguém ver não é uma resposta: se a situação continua, ela volta (D-PROD-856). A recusada é.
+ * @param {any} g @param {any} doc @param {any[]} achadas @param {Record<string, any>} antes @param {(acao: any, s: any) => string} origemDe
+ */
+const semAsQueVenceram = async (g, doc, achadas, antes, origemDe) => {
+  const pares = doc.entao.filter((/** @type {any} */ a) => a.tipo === 'propor').flatMap((/** @type {any} */ a) => achadas.filter((s) => antes[s.marca]?.[a.id]).map((s) => ({ acao: a.id, marca: s.marca, origem: origemDe(a, s) })));
+  const venceram = pares.length ? await g.venceram(pares.map((/** @type {any} */ p) => p.origem)) : new Set();
+  if (!venceram.size) return antes;
+  const novo = { ...antes };
+  for (const p of pares) if (venceram.has(p.origem)) { novo[p.marca] = Object.fromEntries(Object.entries(novo[p.marca]).filter(([acao]) => acao !== p.acao)); }
+  return novo;
+};
+
 /** @param {any} porta @param {any} regra @param {Date} agora */
 const rodarUma = (porta, regra, agora) => porta.agendador.comTrava(regra, agora, TEMPO_DA_REGRA_MS, async (/** @type {any} */ g) => {
   const inicio = Date.now();
@@ -89,7 +102,7 @@ const rodarUma = (porta, regra, agora) => porta.agendador.comTrava(regra, agora,
 
   // O que cada ação tem a fazer, antes de gravar qualquer coisa: o teto do dia decide o que sai agora.
   const campos = camposDaRegra(doc, existe);
-  const antes = doFato ? {} : linha.situacoes;
+  const antes = doFato ? {} : await semAsQueVenceram(g, doc, achadas, linha.situacoes, origemDe);
   const modulo = existe.fontes[doc.olhar?.fonte]?.modulo ?? existe.indicadores[doc.olhar?.indicador]?.modulo ?? 'automacoes';
   // Sem dados, não há o que esconder de ninguém: vale a origem dos fatos, sem nenhum citado.
   const fonte = origemDaRegra(doc, porta, pessoa);

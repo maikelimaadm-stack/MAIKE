@@ -485,6 +485,7 @@
   "valeAte": "valid until {{data}}",
   "valeComTodas": "Applies when all are true",
   "valeComUma": "Applies when any is true",
+  "valeNasOutras": "On the other farms where it is on, the change also takes effect.",
   "valor": "Value",
   "vazio": "Empty",
   "veiculo": "Vehicle",

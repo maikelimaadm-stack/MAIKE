@@ -18187,3 +18187,21 @@ Quarta revisão da aba Importar. Cada ponto abaixo era um valor errado que entra
 - **Compra não se soma com venda,** nem gasto com receita: as duas listas do financeiro entram na regra de separar os lados, na tela e na conversa.
 - **O aviso sobre uma lista calculada** abre o registro dela pelo número (`_numero`), como as outras.
 - **Quatro relatórios prontos:** gastos por natureza, centro de custo mês a mês, insumos por pasto e peças por máquina.
+
+## D-PROD-856 — O que a sexta revisão achou nas quatro abas do MAK Studio
+
+**Contexto.** Uma revisão usou automações, relatórios, indicadores e importar planilha como quem usa no dia a dia, e achou 23 erros.
+
+**Decisão.**
+
+1. **O que zerou continua na conta.** A lista de estoque só traz o que tem saldo, e o tanque que zerava sumia da soma: o aviso de saldo baixo se resolvia sozinho no pior momento. A fonte agora diz quais grupos zeraram (`zerados`), e a regra os soma como zero. Produto inativo não conta.
+2. **Período que corre é notícia de cada período.** "Este mês" e "este ano" levam o começo do período na chave da situação, como já era em "mês passado": a mesma condição em dezembro é outro aviso.
+3. **Proposta vencida volta** se a situação continua; a recusada, não. Desligar uma automação resolve os avisos que ela deixou abertos.
+4. **A média de um preço é pela quantidade** também em máquinas, mão de obra, custo por cabeça, custo por arroba e custo do lote (`pesa`).
+5. **O que se paga não se soma com o que se recebe**, também quando a pessoa tira a condição do lado, inclui o valor depois ou cria uma conta própria. A tela separa os dois lados ou tira o total, e avisa. Com os lados separando as linhas não há pizza.
+6. **O antes e a variação são da conta que estava na coluna**, e não sempre da soma.
+7. **Nada sai calado.** Juntar, cruzar e comparar perguntam antes de levar embora uma conta própria, uma comparação ou o indicador.
+8. **Importar planilha.** Linhas só de números depois do último registro são a soma do pé, e ficam de fora; os títulos não tiram lugar das 5.000 linhas; data sem ano diz que falta o ano; o modelo guarda qual das colunas de mesmo título é a dele; e dá para conferir de novo depois de cadastrar o que faltava.
+9. **Códigos internos não aparecem** nas mensagens de campo ou módulo que saiu.
+
+**Consequência.** Nenhuma migração. Automação ligada em "este mês" avisa de novo no começo de cada mês, que é o que se esperava dela.

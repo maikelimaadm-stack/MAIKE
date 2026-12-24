@@ -6,6 +6,19 @@ const VER = /** @type {Array<[string, string]>} */ ([['ESTOQUE', 'visualizar']])
 /** Só o que está valendo: sai o movimento excluído ('Estornada') e o lançamento interno que o desfez ('estorno_*'). */
 const VALENDO = Object.freeze({ status: 'Ativa', OR: [{ tipo_detalhado: null }, { NOT: { tipo_detalhado: { startsWith: 'estorno_' } } }] });
 
+const COM_SALDO = Object.freeze({ status: { in: ['Disponivel', 'Esgotado'] } });
+/** Uma linha de cada produto em cada depósito onde ele acabou; o produto inativo não falta a ninguém. @param {any} pedido @returns {Promise<string[]>} */
+const quaisZeraram = async ({ tx, clienteId, empresaId, recorte, limite = 50_000 }) => {
+  const grupos = await tx.estoqueLoteNota.groupBy({
+    by: ['produto_id', 'local_estoque_id'], _max: { id: true }, _sum: { quantidade_disponivel: true }, orderBy: [{ produto_id: 'asc' }, { local_estoque_id: 'asc' }], take: limite,
+    where: { cliente_id: clienteId, empresa_id: empresaId, ...COM_SALDO, ...(recorte?.produto_id ? { produto_id: recorte.produto_id } : {}), ...(recorte?.local_id ? { local_estoque_id: recorte.local_id } : {}) },
+    having: { quantidade_disponivel: { _sum: { equals: 0 } } },
+  });
+  if (!grupos.length) return [];
+  const ativos = new Set((await tx.produto.findMany({ where: { cliente_id: clienteId, id: { in: [...new Set(grupos.map((/** @type {any} */ g) => g.produto_id))] }, ativo: true }, select: { id: true } })).map((/** @type {any} */ p) => p.id));
+  return grupos.filter((/** @type {any} */ g) => ativos.has(g.produto_id)).map((/** @type {any} */ g) => g._max.id);
+};
+
 /** O estoque é guardado em quilo ou em litro: produto em saco tem o saldo em quilo (a regra única de `unidadeEstoqueEfetiva`). */
 export const UNIDADE_DO_ESTOQUE = Object.freeze({ valores: Object.freeze({ L: 'L' }), outros: 'KG' });
 
@@ -35,7 +48,8 @@ export const FONTES_ESTOQUE = [
   {
     id: 'estoque.camadas', modulo: 'estoque', nome: 'Saldo do estoque por lote', versao: 1, natureza: 'retrato',
     descricao: 'O que há agora em cada depósito, por produto e lote, com o custo de cada lote. É a mesma base do Saldo do Estoque.',
-    modelo: 'EstoqueLoteNota', abre: { tipo: 'MovimentacaoEstoque', id: 'movimentacao_entrada_id' }, exige: VER, filtro_base: { status: { in: ['Disponivel', 'Esgotado'] }, quantidade_disponivel: { not: 0 } },
+    modelo: 'EstoqueLoteNota', abre: { tipo: 'MovimentacaoEstoque', id: 'movimentacao_entrada_id' }, exige: VER, filtro_base: { ...COM_SALDO, quantidade_disponivel: { not: 0 } },
+    zerados: { filtro: COM_SALDO, campos: ['produto_id', 'produto', 'categoria', 'local_id', 'local', 'unidade'], quais: quaisZeraram },
     campos: [
       { id: 'produto_id', nome: 'Produto (código interno)', tipo: 'texto', cadastro: 'produto', caminho: 'produto_id' },
       { id: 'produto', nome: 'Produto', tipo: 'texto', caminho: 'produto_nome' },
@@ -47,7 +61,7 @@ export const FONTES_ESTOQUE = [
       { id: 'documento', nome: 'Documento', tipo: 'texto', caminho: 'numero_documento' },
       { id: 'quantidade', nome: 'Saldo', tipo: 'decimal', casas: 4, unidade_de: 'unidade', caminho: 'quantidade_disponivel' },
       { id: 'unidade', nome: 'Unidade', tipo: 'opcao', opcoes: ['KG', 'L'], converte: UNIDADE_DO_ESTOQUE, busca: { modelo: 'Produto', por: 'produto_id', caminho: 'unidade_principal_estoque' } },
-      { id: 'custo_unitario', nome: 'Custo unitário', tipo: 'decimal', casas: 8, grandeza: 'dinheiro', caminho: 'custo_unitario' },
+      { id: 'custo_unitario', nome: 'Custo unitário', tipo: 'decimal', casas: 8, grandeza: 'dinheiro', pesa: 'quantidade', caminho: 'custo_unitario' },
       {
         id: 'valor', nome: 'Valor em estoque', tipo: 'decimal', casas: 4, grandeza: 'dinheiro',
         conta: { op: 'multiplicar', args: [{ campo: 'quantidade' }, { campo: 'custo_unitario' }] },

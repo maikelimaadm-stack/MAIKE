@@ -71,7 +71,7 @@ export const painelPronto = (fonte, existe) => {
       ...(data ? cartao('mes', t('reports.valorPorMes', '{{oQue}} por mês', { oQue: doQue }), { periodo: noPeriodo(f, UM_ANO), grupos: junto([{ campo: data, por: 'mes' }]), ordenar: [{ coluna: `${data}_mes`, sentido: 'cresce' }], grafico: { tipo: 'colunas', colunas: ['valor'] } }) : []),
       ...separadores(f).slice(0, CARTOES - 1).flatMap((c) => cartao(c.id, t('reports.graficoDe', '{{oQue}} por {{eixo}}', { oQue: doQue, eixo: c.nome.toLowerCase() }), {
         grupos: junto([{ campo: c.id }]), ordenar: [{ coluna: 'valor', sentido: 'decresce' }],
-        ...(c.tipo === 'opcao' && junto([{ campo: c.id }]).length === 1 && (c.opcoes?.length ?? 99) <= LIMITES_DO_GRAFICO.pontos.pizza ? { grafico: { tipo: 'pizza', colunas: ['valor'] } } : { limite: BARRAS, grafico: { tipo: 'barras', colunas: ['valor'] } }),
+        ...(c.tipo === 'opcao' && junto([{ campo: c.id }]).length === 1 && (c.opcoes?.length ?? 99) <= LIMITES_DO_GRAFICO.pontos.pizza ? { grafico: { tipo: 'pizza', colunas: ['valor'] } } : { ...(junto([{ campo: c.id }]).length === 1 ? { limite: BARRAS } : {}), grafico: { tipo: 'barras', colunas: ['valor'] } }),
       })),
     ],
   };

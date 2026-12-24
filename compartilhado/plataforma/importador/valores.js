@@ -108,6 +108,9 @@ const leiturasDaData = (t) => {
   return dma === mda ? { unica: /** @type {string} */ (dma) } : { dma, mda };
 };
 
+/** "25/04" ou "25-abr": a planilha mostrava a data sem o ano, e foi assim que ela saiu. */
+const SEM_ANO = /^\d{1,2}(?:[-/.]\d{1,2}|[-/. ]+(?:de )?[a-zç]{3,10}\.?)$/i;
+
 /** @param {string} t @returns {'dma'|'mda'|'tanto_faz'|'ambiguo'|null} */
 export const pistaDaData = (t) => {
   const l = leiturasDaData(t);
@@ -324,7 +327,7 @@ export const converter = (campo, c, formato, contexto) => {
     case 'data': {
       if (typeof c === 'object') return 'd' in c && ehDia(c.d.slice(0, 10)) ? conferirDia(campo, c.d.slice(0, 10), false, contexto) : erro('DATA_INVALIDA', 'não é uma data');
       const l = leiturasDaData(c);
-      if (!l) return erro('DATA_INVALIDA', 'não é uma data que exista');
+      if (!l) return SEM_ANO.test(c.trim()) ? erro('DATA_SEM_ANO', 'falta o ano; na planilha, mostre a coluna com o ano (25/04/2026) e salve de novo') : erro('DATA_INVALIDA', 'não é uma data que exista');
       const curto = !/\d{4}/.test(c);
       if (l.unica) return conferirDia(campo, l.unica, curto, contexto);
       if (!formato && l.dma && l.mda) return erro('FORMATO_AMBIGUO', 'diga se a data desta coluna começa pelo dia ou pelo mês');

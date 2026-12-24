@@ -64,16 +64,18 @@ function LinhaCelular({ colunas, todas, textos, l, destaques, aoAbrir = null }) 
   const dinheiro = colunas.findIndex((c) => !c.grupo && serve(c) && ehDinheiro(c));
   const principal = dinheiro >= 0 ? dinheiro : colunas.findIndex((c) => aDireita(c) && serve(c));
   const variacao = colunas.findIndex((c) => c.porcento === "variacao" && (!cruzado || c.cruza?.total === true));
-  const nome = Math.max(0, colunas.findIndex((c, i) => i !== principal && textos[i] && !aDireita(c)));
+  const nome = Math.max(0, colunas.findIndex((c, i) => i !== principal && (textos[i] || c.grupo) && !aDireita(c)));
+  // "120 L" se entende sozinho; dois valores em reais, ou duas quantidades em litros, não.
+  const sozinho = (/** @type {ColunaPronta} */ c) => !ehDinheiro(c) && Boolean(l.unidades[c.id]) && !colunas.some((x) => x.id !== c.id && l.unidades[x.id] === l.unidades[c.id]);
   const resto = colunas.flatMap((c, i) => {
     if (i === nome || i === principal || i === variacao || !textos[i]) return [];
-    const texto = c.porcento === "parte" && !c.cruza ? t("reports.parteDoTotal", "{{valor}} do total", { valor: textos[i] }) : c.cruza || (aDireita(c) && !l.unidades[c.id]) ? t("reports.nomeEValor", "{{nome}}: {{valor}}", { nome: c.nome, valor: textos[i] }) : textos[i];
+    const texto = c.porcento === "parte" && !c.cruza ? t("reports.parteDoTotal", "{{valor}} do total", { valor: textos[i] }) : c.cruza || (aDireita(c) && !sozinho(c)) ? t("reports.nomeEValor", "{{nome}}: {{valor}}", { nome: c.nome, valor: textos[i] }) : textos[i];
     return [<Pintado key={c.id} cor={corDa(destaques, c, l)}>{texto}</Pintado>];
   });
   return (
     <li className={l.tipo === "linha" ? undefined : "is-soma"} data-testid="relatorio-linha">
       {linha && aoAbrir ? <Abrir linha={linha} aoAbrir={aoAbrir} className="mk-rel__toque" /> : null}
-      <b>{textos[nome] || "–"}</b>
+      <b>{textos[nome] || (colunas[nome]?.grupo ? t("reports.naoInformado", "Não informado") : "–")}</b>
       {principal >= 0 ? <b className="mk-rel__num"><Pintado cor={corDa(destaques, colunas[principal], l)}>{textos[principal] || "–"}</Pintado></b> : null}
       {/* Cruzado, cada mês com o valor dele, sem se separarem na quebra de linha. */}
       {cruzado ? <span className="mk-rel__meses">{resto.map((x, i) => <span key={i}>{x}</span>)}</span> : <span>{resto.map((x, i) => <React.Fragment key={x.key}>{i ? " · " : ""}{x}</React.Fragment>)}</span>}
@@ -122,6 +124,7 @@ export default function TabelaDoRelatorio({ colunas: todas, linhas, total, carre
 export function TabelaDaPrevia({ resultado }) {
   const colunas = colunasNaTela(resultado.colunas);
   const escrever = textosDaLinha(colunas, resultado.colunas);
+  const mais = (resultado.linhas_no_total ?? 0) - resultado.linhas.length;
   const linha = (/** @type {LinhaPronta} */ l, /** @type {number|string} */ k) => <tr key={k} className={l.tipo === "linha" ? undefined : "is-soma"}>{escrever(l).map((x, i) => <td key={colunas[i].id} className={aDireita(colunas[i]) ? "mk-rel__num" : undefined}><Pintado cor={corDa(resultado.destaques, colunas[i], l)}>{x || "–"}</Pintado></td>)}</tr>;
   return (
     <div className="mk-rel__previa">
@@ -129,6 +132,7 @@ export function TabelaDaPrevia({ resultado }) {
         <thead><tr>{colunas.map((c) => <th key={c.id} scope="col" className={aDireita(c) ? "mk-rel__num" : undefined}>{c.nome}</th>)}</tr></thead>
         <tbody>{resultado.linhas.map(linha)}{resultado.total ? linha(resultado.total, "total") : null}</tbody>
       </table>
+      {mais > 0 ? <small className="mk-studio__nota" data-testid="relatorio-previa-mais">{resultado.total ? t("reports.maisLinhasETotal", { one: "Mais {{count}} linha. O total é de todas.", other: "Mais {{count}} linhas. O total é de todas." }, { count: mais }) : t("reports.maisLinhas", { one: "Mais {{count}} linha.", other: "Mais {{count}} linhas." }, { count: mais })}</small> : null}
     </div>
   );
 }

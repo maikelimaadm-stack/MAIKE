@@ -1180,4 +1180,64 @@ describe('o que a revisão independente achou', () => {
     assert.ok(so.destinatarios.includes(s.usuario.id) && !so.destinatarios.includes(saiu.id), JSON.stringify(so.destinatarios));
     assert.deepEqual((await avisosDe(dois.linha.id))[0].destinatarios, [fica.id]);
   });
+
+  test('D-PROD-856: o que acabou continua na soma: não some, não resolve o aviso, e avisa quem zerou de uma vez', async () => {
+    const doDiesel = [{ op: 'definir_condicao', condicao: { e: [{ campo: 'total', op: 'menor', valor: '10' }, { campo: 'produto_id', op: 'igual', valor: s.diesel.id }] } }];
+    await saldoDoDiesel('5');
+    const r = await publicar(saldoAbaixo(10, doDiesel));
+    await rodar();
+    await saldoDoDiesel('0');
+    await r.devida();
+    await rodar();
+    assert.deepEqual((await avisosDe(r.linha.id)).map((a) => a.resolvido_em), [null], 'zerado ainda é baixo');
+    const novo = await publicar(saldoAbaixo(10, doDiesel));
+    await rodar();
+    assert.deepEqual((await avisosDe(novo.linha.id)).map((a) => a.texto), ['Diesel S10 (L): 0 L']);
+    await prisma().produto.update({ where: { id: s.diesel.id }, data: { ativo: false } });
+    await novo.devida();
+    await rodar();
+    assert.ok((await avisosDe(novo.linha.id))[0].resolvido_em, 'produto inativo não falta');
+    await prisma().produto.update({ where: { id: s.diesel.id }, data: { ativo: true } });
+  });
+
+  test('D-PROD-856: "este mês" também é outro mês; dentro dele, avisa uma vez', async () => {
+    const doc = montar(
+      { op: 'no_horario', hora: 7 }, { op: 'olhar_dados', fonte: 'patrimonio.abastecimentos', periodo: { tipo: 'mes_ate_hoje' } }, { op: 'agrupar', campos: [], contas: [{ id: 'n', nome: 'Quantos', conta: 'contagem', campo: 'data' }] },
+      { op: 'definir_condicao', condicao: { campo: 'n', op: 'menor', valor: '99999' } }, { op: 'avisar', aviso: { ...AVISO, titulo: 'Mês', texto: '{n}' } },
+    );
+    const pessoa = await portaMaike.pessoaComModulos({ requestId: recibo(), aparelhoId: null, auth: { clienteId: s.c, usuarioId: s.usuario.id, login: s.usuario.login } }, s.e1.id);
+    const existe = portaMaike.existePara(pessoa);
+    const [a, b, c] = await portaMaike.emLeitura(pessoa, s.e1.id, async (f) => {
+      const r = [];
+      for (const hoje of ['2027-06-10', '2027-06-20', '2027-07-01']) r.push((await lerSituacoes({ doc, existe, porta: portaMaike, pessoa, f, hoje })).situacoes[0].chave);
+      return r;
+    });
+    assert.deepEqual([a === b, b === c], [true, false]);
+  });
+
+  test('D-PROD-856: a proposta que venceu volta se a situação continua; a recusada, não', async () => {
+    await saldoDoDiesel('5');
+    const r = await publicar(proporDoDiesel());
+    await rodar();
+    await prisma().propostaAutomacao.updateMany({ data: { vence_em: new Date(Date.now() - 1000) } });
+    await r.devida();
+    await rodar();
+    assert.deepEqual((await propostas()).map((p) => p.situacao), ['VENCIDA', 'PENDENTE']);
+    await r.devida();
+    await rodar();
+    assert.equal((await propostas()).length, 2, 'uma em aberto por vez');
+    await prisma().propostaAutomacao.updateMany({ where: { situacao: 'PENDENTE' }, data: { situacao: 'RECUSADA' } });
+    await r.devida();
+    await rodar();
+    assert.deepEqual((await propostas()).map((p) => p.situacao), ['VENCIDA', 'RECUSADA']);
+  });
+
+  test('D-PROD-856: desligada, o que ela avisava deixa de contar como em aberto', async () => {
+    await saldoDoDiesel('5');
+    const r = await publicar(saldoAbaixo(10_000_000));
+    await rodar();
+    await chamar('PATCH', `/plataforma/automacoes/${r.linha.id}`, s.token, { empresa_id: s.e1.id, operation_id: recibo(), ativo: false });
+    const avisos = await avisosDe(r.linha.id);
+    assert.ok(avisos.length && avisos.every((a) => a.resolvido_em));
+  });
 });

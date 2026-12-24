@@ -95,9 +95,9 @@ describe('do toque para o rascunho', () => {
     const semQuantidade = fazer(porUnidade, tirarColuna(porUnidade, existe, 'q').alteracoes);
     expect([semQuantidade.grupos.map((g) => g.campo), semQuantidade.cruzar]).toEqual([['bem', 'unidade'], 'unidade']);
   });
-  it('custo por cabeça e desvio não se somam: entram pela média', () => {
+  it('custo por cabeça e desvio não se somam: custo por cabeça entra pela média das cabeças (D-PROD-856)', () => {
     const compras = { ...relatorioVazio('x'), fonte: 'rebanho.entradas', grupos: [{ campo: 'fornecedor' }], colunas: [{ id: 'n', conta: 'contagem' }] };
-    for (const campo of ['custo_por_cabeca', 'custo_por_arroba']) expect(fazer(compras, incluirColuna(compras, existe, campo)).colunas.at(-1)).toMatchObject({ campo, conta: 'media' });
+    for (const campo of ['custo_por_cabeca', 'custo_por_arroba']) expect(fazer(compras, incluirColuna(compras, existe, campo)).colunas.at(-1)).toMatchObject({ campo, conta: 'media_ponderada', peso: campo === 'custo_por_cabeca' ? 'cabecas' : 'arrobas' });
   });
   it('só oferece o que cabe: três números, sem acumulado, sem ordenar pelo que virou coluna', () => {
     expect(camposParaCruzar(DOC, existe).map((o) => o.value)).not.toContain('bem');

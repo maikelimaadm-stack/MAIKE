@@ -45,7 +45,7 @@ export default function JanelaDeModelos({ empresaId, aoFechar }) {
             <details className="mk-imp__quais">
               <summary>{t("importer.verColunas", "Ver as colunas")}</summary>
               <ul>
-                {m.documento.colunas.map((/** @type {any} */ c) => <li key={c.titulo}><span>{c.titulo}</span> → <b>{nomeDoCampo(m.destino, c.campo)}</b></li>)}
+                {m.documento.colunas.map((/** @type {any} */ c) => <li key={c.campo}><span>{c.de ? t("importer.tituloRepetido", "{{titulo}} ({{vez}}ª)", { titulo: c.titulo, vez: c.vez }) : c.titulo}</span> → <b>{nomeDoCampo(m.destino, c.campo)}</b></li>)}
                 {Object.entries(m.documento.padroes ?? {}).map(([campo, v]) => <li key={`p-${campo}`}><span>{t("importer.igualEmTodas", "Igual em todas as linhas")}</span> → <b>{t("reports.nomeEValor", "{{nome}}: {{valor}}", { nome: nomeDoCampo(m.destino, campo), valor: String(v) })}</b></li>)}
               </ul>
             </details>
