@@ -17,13 +17,13 @@ import { ErroPlataforma, ehDia } from '../../../../compartilhado/plataforma/inde
 import { horasDo } from '../../../../compartilhado/plataforma/automacoes/index.js';
 import { REGRAS } from './regrasPublicadas.js';
 import { DO_STUDIO, fatosDoStudio } from './leiturasStudio.js';
-import { encerrarEstas, encerrarPropostas, montarProposta, mesmoPedido, origensVencidas, resolverSituacoes, vencerPropostas } from './propostas.js';
+import { TAMANHO_DO_RESUMO, encerrarDosRegistros, encerrarEstas, encerrarPropostas, montarProposta, mesmoPedido, origensVencidas, resolverSituacoes, vencerPropostas } from './propostas.js';
 
 const PAGINAS = 5;
 /** A regra que ficou parada (com erro, ou esperando a correção) retoma os fatos do ponto em que estava, até este tanto. */
 const DIAS_PARA_RETOMAR = 7;
 /** Resumo curto de uma chave: não passa da coluna e não guarda valor de ninguém. @param {string} texto */
-export const resumoDaChave = (texto) => createHash('sha256').update(texto, 'utf8').digest('hex').slice(0, 32);
+export const resumoDaChave = (texto) => createHash('sha256').update(texto, 'utf8').digest('hex').slice(0, TAMANHO_DO_RESUMO);
 const cortar = (/** @type {any} */ v, /** @type {number} */ n) => String(v ?? '').slice(0, n);
 
 /** Dia da semana de um dia civil: 1 = segunda, 7 = domingo. @param {string} dia */
@@ -254,8 +254,8 @@ export const agendador = Object.freeze({
       venceram: (origens) => origensVencidas(tx, linha, origens),
       /** Proposta que ninguém decidiu e cuja situação acabou: encerrada. @param {string[]} valendo */
       encerrar: (valendo) => encerrarPropostas(tx, linha, valendo),
-      /** @param {string[]} origens */
-      encerrarEstas: (origens) => encerrarEstas(tx, linha, origens),
+      /** @param {string[]} registros @param {string[]} valem */
+      encerrarDosRegistros: (registros, valem) => encerrarDosRegistros(tx, linha, registros, valem),
       anotar: async (/** @type {any} */ e) => { await tx.automacaoExecucao.create({ data: { ...base, versao: linha.definicao_versao, ...e } }); },
       andar: async (/** @type {any} */ dados) => {
         await tx.automacao.update({ where: onde, data: { ...dados, ultima_em: agora, falhas: 0, ultimo_erro: null, proxima_em: proximaVez(doc.quando, agora, await fusoDe(tx, linha.cliente_id, linha.empresa_id)) } });

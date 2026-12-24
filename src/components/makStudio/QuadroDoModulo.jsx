@@ -13,7 +13,7 @@ import { t } from "@/lib/i18n";
 const Passar = ICONE_DA_ACAO.trocarImplemento.web;
 const Novo = ICONE_DA_ACAO.novo.web;
 /** Mais do que isso numa coluna pesa no aparelho e ninguém lê: o resto vem a pedido. */
-const POR_COLUNA = 50;
+const [NO_COMPUTADOR, NO_CELULAR] = [50, 20];
 
 /**
  * O que foi lançado em colunas: uma por etapa, ou por opção de uma lista. No computador se arrasta; em todo lugar, o menu
@@ -24,6 +24,7 @@ const POR_COLUNA = 50;
  */
 export default function QuadroDoModulo({ definicao, lista, campoId, linhas, marcados, aoMarcar, aoAbrir, destinos, aoMover, vazio, aoIncluir = () => null }) {
   const celular = useCelular();
+  const POR_COLUNA = celular ? NO_CELULAR : NO_COMPUTADOR;
   /** Onde a pessoa soltou, até a gravação responder: sem isso o cartão voltaria e sairia de novo. */
   const [movidos, setMovidos] = useState(/** @type {Record<string, string>} */ ({}));
   const [limites, setLimites] = useState(/** @type {Record<string, number>} */ ({}));

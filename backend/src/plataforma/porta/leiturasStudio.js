@@ -3,11 +3,14 @@
  * de fatos. A lista é montada por pessoa, com a permissão dela no módulo e nos campos, relida a cada vez; só entram a
  * versão publicada para todos e os registros reais, nunca os de teste. SOMENTE LEITURA.
  */
-import { EVENTOS_DO_STUDIO, assinaturaDoIndice, diaDoRegistro, fatosDoModulo, fonteDoModulo, indiceDoRegistro, linhaDaFonte, podeVerCampo } from '../../../../compartilhado/makStudio/index.js';
+import { Prisma } from '@prisma/client';
+
+import { EVENTOS_DO_STUDIO, assinaturaDoIndice, corteDaCondicao, diaDoRegistro, etapasDe, fatosDoModulo, fonteDoModulo, indiceDoRegistro, leitorDasLinhas, podeVerCampo } from '../../../../compartilhado/makStudio/index.js';
 import { ENTIDADE_DO_REGISTRO, comNomesDeHoje, recebe } from '../../../../compartilhado/makStudio/servico/index.js';
 import { somarDias } from '../../../../compartilhado/plataforma/index.js';
 import { normalizarFusoIana } from '../../modules/rebanhoLedger/rebanhoLedgerTempo.js';
 import { CATALOGO } from '../../catalogoSistema/catalogoSistema.js';
+import { grandeDemais } from '../catalogoDados/leitorFonte.js';
 import { LIMITE_MAXIMO, codificarCursor, decodificarCursor } from '../../centralEventos/centralEventos.js';
 import { lerAcesso } from './acesso.js';
 import { lancamentoDe } from './lancarNoModulo.js';
@@ -15,6 +18,8 @@ import { acessoDoStudio, temTabelasDoStudio } from './acessoStudio.js';
 import { studioLigadoPara } from './studioLigado.js';
 
 const PAGINA = 2_000;
+/** Aqui só sai do banco o que o relatório usa: cabe mais do que nas outras listas (100 mil registros em 2 segundos, D-PROD-867). */
+const LIMITE_DO_MODULO = 120_000;
 const CADASTROS = CATALOGO.cadastros.map((/** @type {any} */ c) => c.id);
 /** Há registro com o índice de uma versão que o montava de outro jeito? @param {any} db @param {string} cliente_id @param {any} m */
 const indiceAtrasado = async (db, cliente_id, m) => {
@@ -24,6 +29,22 @@ const indiceAtrasado = async (db, cliente_id, m) => {
   return docs.length < usadas.length || docs.some((/** @type {any} */ v) => assinaturaDoIndice(v.documento) !== assinaturaDoIndice(m.documento));
 };
 const meiaNoite = (/** @type {string} */ dia) => new Date(`${dia}T00:00:00.000Z`);
+/** @param {import('../../../../compartilhado/makStudio/fonte.js').CorteNoIndice} c */
+const noBanco = ({ campo_id, codigo, numero, data }) => ({
+  campo_id, ...(codigo ? { codigo: { in: codigo } } : {}), ...(numero ? { numero } : {}), ...(data ? { data: Object.fromEntries(Object.entries(data).map(([k, dia]) => [k, meiaNoite(dia)])) } : {}),
+});
+
+/** Cada campo do módulo que se pede ao banco leva dois argumentos; a função aceita cem. */
+const CAMPOS_POR_VEZ = 50;
+/**
+ * Do documento guardado, só o que estas colunas usam: o resto não sai do banco. @param {any} documento @param {string[]|null} colunas
+ */
+const valoresPedidos = (documento, colunas) => {
+  const etapa = etapasDe(documento)?.campo;
+  const pedidos = colunas && documento.campos.map((/** @type {any} */ c) => String(c.id)).filter((/** @type {string} */ id) => id === etapa || colunas.some((x) => x === id || x === `${id}_nome` || x === `${id}_dia`));
+  if (!pedidos || pedidos.length > CAMPOS_POR_VEZ) return Prisma.sql`valores`;
+  return pedidos.length ? Prisma.sql`jsonb_build_object(${Prisma.join(pedidos.map((/** @type {string} */ id) => Prisma.sql`${id}::text, valores->${id}::text`))})` : Prisma.sql`'{}'::jsonb`;
+};
 
 /**
  * Os módulos que a pessoa vê nesta fazenda, com o documento em vigor. Sem fazenda (montar ou publicar, que valem para o
@@ -62,22 +83,27 @@ export const fontesDoStudio = async (tx, contexto, empresaId) => {
     const grupos = acesso.gruposDoModulo(m.id);
     const fonte = /** @type {any} */ (fonteDoModulo(m, grupos, CADASTROS));
     /** @param {import('../catalogoDados/contratoFonte.js').PedidoDeLeitura} pedido */
-    const ler = async ({ tx: db, clienteId, empresaId: fazenda, periodo, recorte, limite, registros = null }) => {
+    const ler = async ({ tx: db, clienteId, empresaId: fazenda, periodo, recorte, limite, registros = null, hoje, condicao = null, campos = null }) => {
       if (clienteId !== acesso.clienteId || fazenda !== empresaId) throw new Error('fonte do MAK Studio lida fora do cliente ou da fazenda em que foi montada');
       const daData = periodo?.campo ?? fonte.data;
       const noIndice = m.documento.campos.some((/** @type {any} */ c) => c.id === daData && c.tipo === 'data' && (c.filtro === true || c.ordenavel === true));
       const ate = periodo && somarDias(periodo.ate, 1);
       const diaDe = await diaDaFazenda(db, clienteId, fazenda);
       const recortes = Object.entries(recorte);
+      const corte = condicao ? corteDaCondicao(m.documento, condicao, hoje) : null;
       // Enquanto o índice de uma versão nova não fica pronto, quem confere é o próprio registro: mais lento, mas não falta nenhum.
-      const semIndice = ((periodo && noIndice) || recortes.length > 0) && (await indiceAtrasado(db, clienteId, m));
+      const semIndice = ((periodo && noIndice) || recortes.length > 0 || corte) && (await indiceAtrasado(db, clienteId, m));
+      const daqui = { cliente_id: clienteId, definicao_id: m.id, empresa_id: fazenda, ambiente: 'real' };
+      // Com o escopo inteiro também no índice: é por ele que o índice começa, e sem ele o banco varria a tabela (D-PROD-867).
+      const indice = (/** @type {Record<string, any>} */ x) => ({ indice: { some: { ...daqui, ...x } } });
+      const doCorte = (/** @type {any} */ c) => (c.e ? { AND: c.e.map(doCorte) } : c.ou ? { OR: c.ou.map(doCorte) } : c.situacao ? { situacao: { in: c.situacao } } : indice(noBanco(c.indice)));
       const where = {
-        cliente_id: clienteId, definicao_id: m.id, empresa_id: fazenda, ambiente: 'real', excluido_em: null,
+        ...daqui, excluido_em: null,
         // Quem pede pelo código veio de outro registro: a venda continua sendo daquele cliente, mesmo cancelado.
         ...(registros ? { id: { in: registros } } : { situacao: { not: 'cancelado' } }),
         AND: semIndice ? [] : [
-          ...(periodo && noIndice ? [{ indice: { some: { campo_id: daData, data: { ...(periodo.de ? { gte: meiaNoite(periodo.de) } : {}), lt: meiaNoite(ate) } } } }] : []),
-          ...recortes.map(([campo_id, codigo]) => ({ indice: { some: { campo_id, codigo } } })),
+          ...(periodo && noIndice ? [indice({ campo_id: daData, data: { ...(periodo.de ? { gte: meiaNoite(periodo.de) } : {}), lt: meiaNoite(ate) } })] : []),
+          ...recortes.map(([campo_id, codigo]) => indice({ campo_id, codigo })), ...(corte ? [doCorte(corte)] : []),
         ],
       };
       const outros = {
@@ -85,32 +111,37 @@ export const fontesDoStudio = async (tx, contexto, empresaId) => {
         lerVersoes: (/** @type {any[]} */ quais) => db.definicaoVersao.findMany({ where: { cliente_id: clienteId, OR: quais }, select: { documento: true } }),
         lerRegistros: (/** @type {string[]} */ ids) => db.registroStudio.findMany({ where: { cliente_id: clienteId, id: { in: ids } }, select: { id: true, definicao_id: true, numero: true, valores: true } }),
       };
+      // Primeiro quais são, de uma vez; depois cada página pelo código, sem repetir a procura.
+      const todos = await db.registroStudio.findMany({ where, select: { id: true }, orderBy: { id: 'asc' } });
+      // O índice já disse o dia: cada um deles é uma linha, e o que não cabe nem se lê.
+      if (!semIndice && (!periodo || noIndice) && todos.length >= limite) throw grandeDemais(fonte.nome, limite - 1);
+      const lerLinha = leitorDasLinhas(m.documento, grupos, diaDe, campos);
+      const soOs = valoresPedidos(m.documento, campos && [...campos, ...(daData ? [daData] : []), ...Object.keys(recorte)]);
       /** @type {any[]} */
       const linhas = [];
-      for (let depois = null; ;) {
-        const pagina = await db.registroStudio.findMany({
-          where, select: { id: true, numero: true, situacao: true, valores: true, criado_em: true, alterado_em: true }, orderBy: { id: 'asc' }, take: PAGINA, ...(depois ? { cursor: { id: depois }, skip: 1 } : {}),
-        });
+      for (let i = 0; i < todos.length; i += PAGINA) {
+        const ids = todos.slice(i, i + PAGINA).map((/** @type {any} */ r) => r.id);
+        const pagina = (await db.$queryRaw`SELECT id, numero, situacao, (${soOs})::text AS texto, criado_em, alterado_em FROM "RegistroStudio" WHERE cliente_id = ${clienteId} AND id = ANY(${ids}::text[]) ORDER BY id`)
+          .map(({ texto, ...r }) => ({ ...r, valores: JSON.parse(texto) }));
         const valores = await comNomesDeHoje(outros, m.documento, 'real', pagina.map((/** @type {any} */ r) => r.valores));
-        for (const [i, r] of pagina.entries()) {
+        for (const [k, r] of pagina.entries()) {
           const dia = periodo ? diaDoRegistro(m.documento, r, daData, diaDe) : null;
           if (periodo && (!dia || dia >= ate || (periodo.de && dia < periodo.de))) continue;
           if (semIndice && recortes.length) {
             const doRegistro = indiceDoRegistro(m.documento, r.valores);
             if (!recortes.every(([campo_id, codigo]) => doRegistro.some((l) => l.campo_id === campo_id && l.codigo === codigo))) continue;
           }
-          linhas.push({ _id: r.id, ...linhaDaFonte(m.documento, { ...r, valores: valores[i], criado_em: r.criado_em.toISOString(), alterado_em: r.alterado_em.toISOString() }, grupos, diaDe) });
+          linhas.push({ _id: r.id, ...lerLinha({ ...r, valores: valores[k], criado_em: r.criado_em.toISOString(), alterado_em: r.alterado_em.toISOString() }) });
           if (linhas.length >= limite) return linhas;
         }
-        if (pagina.length < PAGINA) return linhas;
-        depois = pagina[pagina.length - 1].id;
       }
+      return linhas;
     };
     const fatos = fatosDoModulo(m.id, m.documento, grupos).map((f) => ({ ...f, nome: `${fonte.nome}: ${f.nome}`, modulo: 'studio', registro: fonte.id, de: fonte.nome }));
     const lancar = acesso.acoesDoModulo(m.id).includes('novo') ? { id: m.id, versao: m.versao, documento: m.documento, grupos, ...lancamentoDe(m.documento, grupos) } : null;
     // O que a pessoa vê no próprio registro: vale também para o aposentado, que um lançamento antigo ainda cita, e para o que não vai a relatório.
     const no_registro = m.documento.campos.filter((/** @type {any} */ c) => podeVerCampo(c, grupos)).map((/** @type {any} */ c) => String(c.id));
-    return Object.freeze({ ...fonte, no_registro, documento: m.documento, lancar, registro: fonte.id, fatos, exportavel: acesso.acoesDoModulo(m.id).includes('exportar'), por_registro: true, ler });
+    return Object.freeze({ ...fonte, limite: LIMITE_DO_MODULO, no_registro, documento: m.documento, lancar, registro: fonte.id, fatos, exportavel: acesso.acoesDoModulo(m.id).includes('exportar'), por_registro: true, ler });
   });
 };
 
