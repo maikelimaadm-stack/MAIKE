@@ -1,11 +1,12 @@
-import React from "react";
+import React, { useContext } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Botao, Nota } from "@/components/makStudio/PecasDoStudio";
-import { CartaoDoRelatorio, emFila } from "./PainelDaFonte";
+import { NoPapel } from "./FolhaDoPainel";
+import { CartaoDoRelatorio, NumerosDeAntes, emFila } from "./PainelDaFonte";
 import { CartoesDeIndicadores } from "./PecasDoRelatorio";
 import { useIndicadoresQueVe, useRelatoriosDaFazenda } from "./usePaineis";
 import { CHAVE_DOS_RELATORIOS, semInternet } from "./useMesaDoRelatorio";
-import { blocosDoPainel, pedidoDaParte, soDeDoIndicador, tituloDaParte } from "@/domain/makRelatorios/meuPainel";
+import { blocosDoPainel, pedidoDaParte, quandoDoIndicador, soDeDoIndicador, tituloDaParte } from "@/domain/makRelatorios/meuPainel";
 import { comAEscolha, segueAEscolha } from "@/domain/makRelatorios/painel";
 import { fraseDaRecusa, indicadoresDaFazenda } from "@/services/makRelatoriosService";
 import { t } from "@/lib/i18n";
@@ -16,7 +17,7 @@ const SEM_RECORTE = Object.freeze({});
 /** Os indicadores seguidos, na ordem do painel. `ids`: os do painel inteiro, numa consulta só. @param {{ empresaId: string, quais: any[], ids: string[], partes: any[], periodo: any, recorte: Record<string, string>, acaoDe: null|((parte: any, nome: string) => React.ReactNode) }} props */
 function Indicadores({ empresaId, quais, ids, partes, periodo, recorte, acaoDe }) {
   const { data, error, refetch, isPlaceholderData: antigo } = useQuery({
-    queryKey: [CHAVE_DOS_RELATORIOS, "indicadores-do-painel", empresaId, JSON.stringify([periodo, ids, recorte])], retry: false, staleTime: 60_000, refetchOnWindowFocus: false, placeholderData: keepPreviousData,
+    queryKey: [CHAVE_DOS_RELATORIOS, "indicadores-do-painel", empresaId, JSON.stringify([periodo, ids, recorte])], retry: false, retryOnMount: !useContext(NoPapel), staleTime: 60_000, refetchOnWindowFocus: false, placeholderData: keepPreviousData,
     queryFn: () => emFila(async () => {
       if (!Object.keys(recorte).length) return indicadoresDaFazenda(empresaId, periodo, "periodo_anterior", ids);
       // Os que não se separam por isso continuam da fazenda toda, e o nome diz.
@@ -27,8 +28,8 @@ function Indicadores({ empresaId, quais, ids, partes, periodo, recorte, acaoDe }
   if (error && !data) return <div className="mk-studio__cartao is-inteira" role="alert"><Nota>{fraseDaRecusa(error, semInternet())}</Nota><Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void refetch()} /></div>;
   if (!data) return <div className="mk-studio__cartao is-inteira" role="status"><Nota>{t("reports.fazendoAsContas", "Fazendo as contas…")}</Nota></div>;
   const porId = new Map(data.map((i) => [i.id, i]));
-  const lista = partes.flatMap((p) => { const i = porId.get(p.indicador); return i ? [{ ...i, escolhido: periodo, acao: acaoDe?.(p, i.nome) }] : []; });
-  return <div className="is-inteira" aria-busy={antigo}><CartoesDeIndicadores indicadores={lista} /></div>;
+  const lista = partes.flatMap((p) => { const i = porId.get(p.indicador); return i ? [{ ...i, escolhido: periodo, quando: quandoDoIndicador(i, periodo), acao: acaoDe?.(p, i.nome) }] : []; });
+  return <div className="is-inteira" aria-busy={antigo}><CartoesDeIndicadores indicadores={lista} /><NumerosDeAntes erro={error} tentar={refetch} /></div>;
 }
 
 /**

@@ -15,7 +15,7 @@ import { avisarQueMudouOPainel } from "./useMesaDoPainel";
 import { semInternet, useMontadorDoRelatorio } from "./useMesaDoRelatorio";
 import { periodoDoTipo } from "@/domain/makRelatorios/editor";
 import { situacaoDo } from "@/domain/makRelatorios/lista";
-import { blocosDoPainel, vizinhosDaParte } from "@/domain/makRelatorios/meuPainel";
+import { blocosDoPainel, chaveDaParte, vizinhosDaParte } from "@/domain/makRelatorios/meuPainel";
 import { excluirGuardado, fraseDaRecusa, mudarSituacao, voltarParaVersao } from "@/services/makPaineisService";
 import { ICONE_DA_ACAO, sfDaAcao } from "@/lib/icones/iconesDoSistema";
 import { hojeNoFuso } from "@/lib/diaCivil";
@@ -44,6 +44,7 @@ export default function DetalheDoPainel({ mesa, empresaId, aoVoltar, aoSair }) {
   const [torto, setTorto] = useState(/** @type {any} */ (null));
   const { doc, mudar } = mesa;
   const { fora } = blocosDoPainel(doc, mesa.relatorios, mesa.indicadores);
+  const invertido = Boolean(torto) && doc.periodo?.tipo === "intervalo";
   const { definicao = null } = mesa.gravado ?? {};
   const guardado = Boolean(mesa.gravado) && !definicao;
   const situacao = definicao ? situacaoDo(definicao) : guardado ? "so_eu" : "rascunho";
@@ -52,7 +53,8 @@ export default function DetalheDoPainel({ mesa, empresaId, aoVoltar, aoSair }) {
   usePublishMobileShell({ editing: false, pendente: mesa.pendente, migalha: nome, subtitle: t("reports.painel", "Painel"), onBack: aoVoltar });
 
   const semFalta = async (/** @type {boolean} */ paraTodos) => {
-    const [falta] = mesa.problemasDe(paraTodos);
+    // Com as datas ao contrário na tela, o que se guardaria é o período de antes.
+    const [falta] = invertido ? [{ mensagem: t("reports.periodoInvertido", "O fim vem antes do começo.") }] : mesa.problemasDe(paraTodos);
     if (!falta) return true;
     setAba("montar");
     await avisar(t("reports.falta", "Falta alguma coisa"), falta.mensagem);
@@ -69,6 +71,10 @@ export default function DetalheDoPainel({ mesa, empresaId, aoVoltar, aoSair }) {
     const r = await mesa.publicar();
     if (r.ok) notifySuccess(t("reports.publicado", "Publicado para todos")); else await avisar(t("automation.naoPublicou", "Não foi publicada"), r.mensagem ?? "");
   };
+  const descartar = () => { setTorto(null); mesa.descartar(); };
+  const carregarAtual = async () => {
+    if (await confirmar({ titulo: t("reports.carregarAtualPergunta", "Carregar a versão atual?"), descricao: t("reports.carregarAtualNota", "O que você montou e não guardou se perde."), textoConfirmar: t("reports.carregar", "Carregar"), perigo: true })) descartar();
+  };
   const excluir = async () => {
     if (!(await confirmar({ titulo: t("reports.excluirPergunta", "Excluir {{nome}}?", { nome }), descricao: t("reports.excluirPainelNota", "O painel sai da sua lista. Os relatórios dele continuam."), textoConfirmar: t("common.excluir", "Excluir"), perigo: true }))) return;
     try { await excluirGuardado(/** @type {string} */ (mesa.chave)); } catch (e) { await avisar(t("reports.naoExcluiu", "Não foi excluído"), fraseDaRecusa(e, semInternet())); return; }
@@ -80,8 +86,10 @@ export default function DetalheDoPainel({ mesa, empresaId, aoVoltar, aoSair }) {
   const acaoDe = (p, nomeDela) => {
     const { antes, depois } = vizinhosDaParte(doc, fora, p.id);
     const para = (/** @type {number} */ onde) => () => mudar([{ op: "mover_parte", id: p.id, para: onde }]);
+    // Sem gráfico no relatório, só há a tabela para mostrar.
+    const semGrafico = p.tipo === "relatorio" && mesa.relatorios.find((l) => l.id === chaveDaParte(p))?.grafico === false;
     const jeito = p.tipo !== "relatorio" ? [] : [
-      p.mostra === "tabela" ? { id: "grafico", titulo: t("reports.mostrarGrafico", "Mostrar o gráfico"), fazer: () => mudar([{ op: "mudar_parte", id: p.id, parte: { mostra: "grafico" } }]) } : { id: "tabela", titulo: t("reports.mostrarTabela", "Mostrar a tabela"), fazer: () => mudar([{ op: "mudar_parte", id: p.id, parte: { mostra: "tabela" } }]) },
+      ...(semGrafico ? [] : [p.mostra === "tabela" ? { id: "grafico", titulo: t("reports.mostrarGrafico", "Mostrar o gráfico"), fazer: () => mudar([{ op: "mudar_parte", id: p.id, parte: { mostra: "grafico" } }]) } : { id: "tabela", titulo: t("reports.mostrarTabela", "Mostrar a tabela"), fazer: () => mudar([{ op: "mudar_parte", id: p.id, parte: { mostra: "tabela" } }]) }]),
       p.largura === "inteira" ? { id: "meia", titulo: t("reports.meiaLargura", "Meia largura"), fazer: () => mudar([{ op: "mudar_parte", id: p.id, parte: { largura: "meia" } }]) } : { id: "inteira", titulo: t("reports.larguraInteira", "Largura inteira"), fazer: () => mudar([{ op: "mudar_parte", id: p.id, parte: { largura: "inteira" } }]) },
     ];
     return (
@@ -117,12 +125,12 @@ export default function DetalheDoPainel({ mesa, empresaId, aoVoltar, aoSair }) {
           <div className="mk-studio__aviso" role="alert" data-testid="painel-mudou-por-fora">
             <span>{t("reports.painelMudouPorFora", "Este painel mudou por fora. O que você montou continua aqui.")}</span>
             <Botao rotulo={t("common.ficarComAMinha", "Ficar com a minha")} onClick={mesa.manter} disabled={ocupada} />
-            <Botao rotulo={t("reports.carregarAtual", "Carregar a versão atual")} onClick={mesa.descartar} disabled={ocupada} />
+            <Botao rotulo={t("reports.carregarAtual", "Carregar a versão atual")} onClick={() => void carregarAtual()} disabled={ocupada} />
           </div>
         ) : mesa.pendente && mesa.chave ? (
           <div className="mk-studio__aviso" role="status" data-testid="painel-pendente">
             <span>{t("reports.mudancasSemGuardar", "Há mudanças que ainda não foram guardadas. O que está guardado não muda.")}</span>
-            <Botao rotulo={t("automation.descartar", "Descartar")} onClick={mesa.descartar} disabled={ocupada} />
+            <Botao rotulo={t("automation.descartar", "Descartar")} onClick={descartar} disabled={ocupada} />
           </div>
         ) : null}
         {abas.length > 1 ? <div className="mk-studio__abas" role="tablist" aria-label={t("reports.partesDoPainel", "Partes do painel")}>{abas.map((a) => <button key={a.id} type="button" role="tab" id={`painel-aba-${a.id}`} aria-selected={aba === a.id} aria-controls="painel-corpo" onClick={() => setAba(a.id)}>{a.rotulo}</button>)}</div> : null}
@@ -135,7 +143,7 @@ export default function DetalheDoPainel({ mesa, empresaId, aoVoltar, aoSair }) {
                   <Escolha label={t("automation.periodo", "Período")} value={escolhaDoPeriodo(doc.periodo) || DE_CADA_UM} onChange={trocarPeriodo} span={6} options={[{ value: DE_CADA_UM, label: t("reports.oDeCadaUm", "O de cada um") }, ...escolhasDePeriodo(doc.periodo)]} />
                   {doc.periodo?.tipo === "intervalo" ? <DatasDoPeriodo periodo={torto ?? doc.periodo} span={6} onChange={(periodo) => { const invertido = periodo.de > periodo.ate; setTorto(invertido ? periodo : null); if (!invertido) mudar([{ op: "definir_periodo", periodo }]); }} /> : null}
                 </Campos>
-                {torto && doc.periodo?.tipo === "intervalo" ? <p role="alert" className="mg-b1-field-msg">{t("reports.periodoInvertido", "O fim vem antes do começo.")}</p> : null}
+                {invertido ? <p role="alert" className="mg-b1-field-msg">{t("reports.periodoInvertido", "O fim vem antes do começo.")}</p> : null}
               </Cartao>
               <div className="mk-studio__acoes">
                 <Botao rotulo={t("reports.incluir", "Incluir")} comMais onClick={() => setIncluindo(true)} testId="painel-incluir" />
@@ -156,7 +164,7 @@ export default function DetalheDoPainel({ mesa, empresaId, aoVoltar, aoSair }) {
           ) : <Cartao titulo={t("automation.uso", "Uso")}><Linhas><Linha nome={t("reports.excluir", "Excluir")} detalhe={t("reports.soVoceAbrePainel", "Só você abre este painel.")} lado={<Botao rotulo={t("reports.excluir", "Excluir")} onClick={() => void excluir()} disabled={ocupada} testId="painel-excluir" />} /></Linhas></Cartao>}
         </div>
       </div>
-      {incluindo ? <JanelaDeIncluir doc={doc} relatorios={mesa.relatorios} indicadores={mesa.indicadores} nomeDosDados={(f) => montador.data?.existe.fontes[f ?? ""]?.nome ?? ""} mudar={mudar} aoFechar={() => setIncluindo(false)} /> : null}
+      {incluindo ? <JanelaDeIncluir doc={doc} relatorios={mesa.relatorios} indicadores={mesa.indicadores} listas={mesa.listas} nomeDosDados={(f) => montador.data?.existe.fontes[f ?? ""]?.nome ?? ""} mudar={mudar} aoFechar={() => setIncluindo(false)} /> : null}
       {titulo ? (
         <B1Janela
           aberto onFechar={() => setTitulo(null)} titulo={t("reports.tituloNoPainel", "Título no painel")} testId="painel-janela-titulo"

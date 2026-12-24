@@ -34,6 +34,9 @@ const Mais = ICONE_DA_ACAO.maisOpcoes.web;
 /** Os módulos criados vêm primeiro: é para eles que não há outra tela com números. @param {any} existe */
 const dadosDoPainel = (existe) => { const todos = opcoesDeDados(existe); const criado = (/** @type {{ value: string }} */ o) => existe.fontes[o.value].modulo === "studio"; return [...todos.filter(criado), ...todos.filter((o) => !criado(o))]; };
 
+/** O que a folha impressa mostra. */
+const CHEGAM_ANTES = ["painel", "indicadores-do-painel", "linhas", "indicadores-que-ve", "montador", "nomes-do-recorte"];
+
 /** O painel do endereço, com a mesa dele. @param {{ chave: string|null, novo: any, empresaId: string, aoGuardar: (chave: string) => void, aoVoltar: (o?: { descartar?: boolean }) => void, aoSair: () => void, pendente: React.MutableRefObject<boolean> }} props */
 function Aberto({ chave, novo, empresaId, aoGuardar, aoVoltar, aoSair, pendente }) {
   const mesa = useMesaDoPainel({ chave, novo, empresaId, aoGuardar });
@@ -74,8 +77,8 @@ export default function ParteDosPaineis({ alto, empresaId, abrir, comecarCom }) 
   const [arquivados, setArquivados] = useState(false);
   const [folhaEm, setFolhaEm] = useState("");
   const aoFim = useCallback(() => setFolhaEm(""), []);
-  /** Enquanto há número chegando, a folha sairia pela metade. */
-  const chegando = useIsFetching({ predicate: (q) => q.queryKey[0] === CHAVE_DOS_RELATORIOS && ["painel", "indicadores-do-painel"].includes(String(q.queryKey[1])) }) > 0;
+  /** Enquanto há número, lista ou nome chegando, a folha sairia pela metade. */
+  const chegando = useIsFetching({ predicate: (q) => q.queryKey[0] === CHAVE_DOS_RELATORIOS && CHEGAM_ANTES.includes(String(q.queryKey[1])) }) > 0;
   /** O que ela acabou de montar é o que aparece quando volta. */
   const montado = useRef(/** @type {string|null} */ (null));
   if (parte.id) montado.current = parte.id;
@@ -109,6 +112,8 @@ export default function ParteDosPaineis({ alto, empresaId, abrir, comecarCom }) 
   );
   const doTodos = linha?.id.startsWith("d:");
   const podeMontar = linha && (!doTodos || paineis.data?.pode.montar);
+  /** Sem a lista, não se sabe se ela tem painéis: o pronto só aparece se foi ele que ela pediu. */
+  const naoVeio = paineis.error && !paineis.data;
   const folha = folhaEm ? { nome, em: folhaEm, aoFim } : null;
   const mais = [
     ...(nome && podeImprimirEExportar() ? [{ id: "imprimir", titulo: t("common.imprimir", "Imprimir"), simbolo: sfDaAcao("imprimir"), desativado: chegando || Boolean(folha) }] : []),
@@ -126,8 +131,9 @@ export default function ParteDosPaineis({ alto, empresaId, abrir, comecarCom }) 
     <CadastroWorkspace title="MAK Studio" {...BASE1_WORKSPACE_LIST_VISUAL}>
       {alto}
       <div className="mk-studio mk-rel">
+        {naoVeio ? <div className="mk-studio__cartao" role="alert"><Nota>{fraseDaRecusa(paineis.error, semInternet())}</Nota><Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void paineis.refetch()} /></div> : null}
         {paineis.isPending ? <div className="mk-studio__cartao" role="status"><Nota>{t("common.carregando", "Carregando…")}</Nota></div>
-          : linha ? <Vendo key={`${empresaId}.${linha.id}.${JSON.stringify(linha.documento.periodo)}`} linha={linha} empresaId={empresaId} alto={escolha} lado={lado} folha={folha} /> : (
+          : naoVeio && !pedida ? null : linha ? <Vendo key={`${empresaId}.${linha.id}.${JSON.stringify(linha.documento.periodo)}`} linha={linha} empresaId={empresaId} alto={escolha} lado={lado} folha={folha} /> : (
             <PainelDaFonte key={`${empresaId}.${fonte}`} fonte={fonte} empresaId={empresaId} alto={escolha} lado={paineis.data ? lado : null} folha={folha} ajustar={(c) => (c.chave ? abrir(c.chave) : comecarCom({ ...c.documento, painel: true }))} />
           )}
       </div>

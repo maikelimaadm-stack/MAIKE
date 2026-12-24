@@ -98,7 +98,7 @@ export function Variacao({ id, variacao }) {
   const sentido = sentidoDaVariacao(id, variacao);
   return <span className={sentido ? `mk-rel__var is-${sentido}` : "mk-rel__var"}>{porcento(String(variacao), true)}</span>;
 }
-/** Os indicadores do alto do relatório, e os de um painel. @param {{ indicadores: any[] }} props `acao` de cada um: o menu dele, para quem monta o painel */
+/** Os indicadores do alto do relatório, e os de um painel. @param {{ indicadores: any[] }} props `acao` de cada um: o menu dele, para quem monta o painel; `quando`: de que período ele é, se não é o do painel */
 export const CartoesDeIndicadores = ({ indicadores }) => (indicadores.length ? (
   <ul className="mk-rel__indicadores" data-testid="relatorio-indicadores">
     {indicadores.map((i) => (
@@ -106,6 +106,7 @@ export const CartoesDeIndicadores = ({ indicadores }) => (indicadores.length ? (
         {i.acao ? <div className="mk-pnl__ajustar">{i.acao}</div> : null}
         <span>{i.nome}</span>
         <div><b>{indicadorNaTela(i) || t("reports.semValor", "Sem dados")}</b><Variacao id={i.id} variacao={i.comparacao?.variacao_percentual} /></div>
+        {i.quando ? <small>{i.quando}</small> : null}
         {(i.comparacao?.valor ?? null) !== null ? <small>{t("reports.antesValor", "Antes: {{valor}}", { valor: indicadorNaTela(i, i.comparacao.valor) })}</small> : null}
         {i.meta ? <small className={sentidoDaMeta(i) ? `mk-rel__var is-${sentidoDaMeta(i)}` : undefined}>{t("reports.metaValor", "Meta: {{valor}}", { valor: valorDoIndicador(i, "meta") })}</small> : null}
         {avisosDoIndicador(i).map((a) => <small key={a} className="mk-studio__nota">{a}</small>)}

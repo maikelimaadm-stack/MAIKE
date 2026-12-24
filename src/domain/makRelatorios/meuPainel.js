@@ -2,6 +2,7 @@
 import { comLinha } from './lista';
 import { comAEscolha, paraAFrente, pedidoDoCartao } from './painel';
 import { periodoNaTela } from './palavras';
+import { periodoDoIndicador } from './indicador';
 
 /** @typedef {import('./lista').LinhaDoRelatorio} LinhaDoRelatorio @typedef {import('./palavras').SituacaoDoRelatorio} SituacaoDoRelatorio */
 /** @typedef {{ id: string, nome: string, situacao: SituacaoDoRelatorio, documento: any }} LinhaDoPainel */
@@ -40,10 +41,11 @@ export const blocosDoPainel = (doc, relatorios, indicadores) => {
   /** @type {any[]} */
   const fora = [];
   for (const parte of doc.partes) {
+    const ultimo = blocos[blocos.length - 1];
     if (parte.tipo === 'titulo') blocos.push({ id: parte.id, tipo: 'titulo', parte });
     else if (parte.tipo === 'indicador') {
       if (!ve.has(parte.indicador)) fora.push(parte);
-      else if (blocos.at(-1)?.tipo === 'indicadores') blocos.at(-1).partes.push(parte);
+      else if (ultimo?.tipo === 'indicadores') ultimo.partes.push(parte);
       else blocos.push({ id: parte.id, tipo: 'indicadores', partes: [parte] });
     } else if (parte.tipo === 'relatorio') {
       const linha = porChave.get(chaveDaParte(parte)) ?? null;
@@ -57,6 +59,8 @@ export const blocosDoPainel = (doc, relatorios, indicadores) => {
 export const pedidoDaParte = (l, periodo, recorte) => pedidoDoCartao({ id: l.id, chave: l.id, grupo: null, titulo: l.nome, por_tempo: l.por_tempo, periodo: l.periodo, so_de: l.so_de }, periodo, recorte);
 /** O nome no cartão; quando ele não segue o período do painel, diz qual é o dele. @param {LinhaDoRelatorio} l @param {any} periodo @param {Record<string, string>} [recorte] */
 export const tituloDaParte = (l, periodo, recorte = {}) => comAEscolha(l.periodo && (!periodo || paraAFrente(l.periodo)) ? `${l.nome} · ${periodoNaTela(l.periodo)}` : l.nome, l.so_de, recorte);
+/** De quando é o indicador, onde o painel não diz: ele não tem período, ou o indicador é sempre o de agora. @param {any} i @param {any} periodo o do painel @returns {string} */
+export const quandoDoIndicador = (i, periodo) => (i.periodo === null || (i.periodo && !periodo) ? periodoDoIndicador({ ...i, escolhido: periodo }) : '');
 /** O mesmo contrato para um indicador. @param {any} i */
 export const soDeDoIndicador = (i) => ({ recorte: {}, aceita: (i.recortes ?? []).map((/** @type {any} */ r) => r.campo) });
 /** Por que cadastros alguma parte do painel se separa. @param {ReturnType<typeof blocosDoPainel>['blocos']} blocos @param {readonly any[]} indicadores @returns {string[]} */

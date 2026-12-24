@@ -43,6 +43,7 @@
   "desfazerInativa": "What it created ({{quantos}}) becomes inactive, because these records cannot be deleted. In a future spreadsheet, it counts as already registered.",
   "desfazerModulo": "What it created ({{quantos}}) leaves {{nome}}.",
   "desfazerNaoVolta": "What already existed and the spreadsheet changed is not restored: its history shows how it was.",
+  "desfazerParou": "Stopped halfway. Tap Undo to remove the rest.",
   "desfazerPergunta": "Undo this import?",
   "desfeita": "Undone",
   "desfez": "Import undone",
