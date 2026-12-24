@@ -38,7 +38,7 @@ export default function DetalheDoRelatorio({ mesa, empresaId, aoVoltar, aoSair }
   const cliente = useQueryClient();
   const chat = useChatDaTela();
   const celular = useCelular();
-  const [aba, setAba] = useState(mesa.chave ? "ver" : "montar");
+  const [aba, setAba] = useState(mesa.chave || mesa.doc.fonte ? "ver" : "montar");
   const [publicando, setPublicando] = useState(false);
   const ver = useVerRelatorio({ mesa, empresaId });
   const { definicao = null } = mesa.gravado ?? {};
@@ -52,7 +52,7 @@ export default function DetalheDoRelatorio({ mesa, empresaId, aoVoltar, aoSair }
   const [trocar, setTrocar] = useState(true);
   usePublishMobileShell({ editing: false, pendente: mesa.pendente && Boolean(mesa.gravado || mesa.doc.fonte), migalha: nome, subtitle: situacao === "todos" || situacao === "so_eu" ? t("reports.quemAbreValor", "Quem abre: {{quem}}", { quem: ROTULO_DA_SITUACAO[situacao].toLowerCase() }) : ROTULO_DA_SITUACAO[situacao], onBack: aoVoltar });
   const abas = [
-    { id: "ver", rotulo: t("automation.ver", "Ver") }, { id: "montar", rotulo: t("automation.montar", "Montar") },
+    { id: "ver", rotulo: t("automation.ver", "Ver") }, { id: "montar", rotulo: t("studio.mudar", "Mudar") },
     { id: "versoes", rotulo: definicao ? t("automation.versoes", "Versões") : t("automation.uso", "Uso") },
   ].filter((a) => a.id !== "versoes" || mesa.gravado);
 
@@ -109,7 +109,7 @@ export default function DetalheDoRelatorio({ mesa, empresaId, aoVoltar, aoSair }
         <div className="mk-studio__topo">
           <h2 className="mk-studio__nome">{nome}</h2>
           <SeloDoRelatorio situacao={situacao} />
-          <div className="mk-studio__acoes">{aba === "ver" && !mesa.pendente ? <>{acoesDeVer}{publicarAqui}</> : <>{guardarAqui}{publicarAqui}</>}</div>
+          <div className="mk-studio__acoes">{aba === "ver" && (!mesa.pendente || !mesa.chave) ? <>{acoesDeVer}{mesa.chave ? null : guardarAqui}{publicarAqui}</> : <>{guardarAqui}{publicarAqui}</>}</div>
         </div>
         {mesa.mudouPorFora ? (
           <div className="mk-studio__aviso" role="alert" data-testid="relatorio-mudou-por-fora">

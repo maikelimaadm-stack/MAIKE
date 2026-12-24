@@ -9,6 +9,7 @@ import { useParteAberta } from "@/components/makStudio/useParteAberta";
 import DetalheDoRelatorio from "./DetalheDoRelatorio";
 import JanelaDeProntos from "./JanelaDeProntos";
 import ListaDeIndicadores from "./ListaDeIndicadores";
+import InicioDeRelatorios from "./InicioDeRelatorios";
 import ListaDeRelatorios from "./ListaDeRelatorios";
 import ParteDosPaineis from "./ParteDosPaineis";
 import { useMesaDoRelatorio } from "./useMesaDoRelatorio";
@@ -64,9 +65,11 @@ export default function ParteDeRelatorios({ barra, empresaId }) {
   );
   if (vendo === "paineis") return <ParteDosPaineis alto={alto("")} empresaId={empresaId} abrir={parte.abrir} comecarCom={comecarCom} />;
   if (vendo === "indicadores") return <ListaDeIndicadores alto={alto} empresaId={empresaId} abrirRelatorio={parte.abrir} criar={() => comecarCom({ ...relatorioVazio(t("reports.novoIndicador", "Novo indicador")), indicador: { coluna: "" } })} />;
+  const emTabela = new URLSearchParams(search).has("tabela");
   return (
     <>
-      <ListaDeRelatorios alto={alto("")} empresaId={empresaId} abrir={parte.abrir} comecar={comecar} duplicar={(chave) => void duplicar(chave)} />
+      {emTabela ? null : <InicioDeRelatorios alto={alto("")} empresaId={empresaId} abrir={parte.abrir} comecar={comecar} comecarCom={comecarCom} verTabela={() => navegar("?parte=relatorios&tabela=1")} />}
+      {emTabela ? <ListaDeRelatorios alto={alto("")} empresaId={empresaId} abrir={parte.abrir} comecar={comecar} duplicar={(chave) => void duplicar(chave)} /> : null}
       {prontos ? <JanelaDeProntos comecar={comecarCom} aoFechar={() => setProntos(false)} /> : null}
     </>
   );

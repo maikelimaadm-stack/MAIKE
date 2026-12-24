@@ -1,5 +1,7 @@
 /* D-PROD-737 — automações no MAK Studio: só o que as peças do sistema e do Studio não têm. Cores e medidas dos tokens. */
 .mk-aut__mesa { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); align-items: start; gap: 12px; }
+/* Só o resumo: em palavras e o que ela acharia, sem as etapas ao lado. */
+.mk-aut__mesa.is-resumo { grid-template-columns: minmax(0, 640px); }
 .mk-aut__etapas, .mk-aut__painel { min-width: 0; }
 .mk-aut__titulo { display: flex; align-items: center; gap: 8px; }
 .mk-aut__titulo > small { color: var(--ds-texto-2); font-size: 13px; font-weight: 400; }

@@ -136,7 +136,8 @@
 .mg-b1-form-grid + .mk-uso__nota, .mk-studio__nota + .mg-b1-form-grid { margin-top: 14px; }
 .mk-uso__teste { flex-wrap: wrap; margin-bottom: 8px; }
 .mk-uso__teste > span { flex: 1 1 180px; }
-.mk-studio__tirar-item { align-self: end; justify-self: start; }
+/* Cada item da lista: o número e, nos três pontos, duplicar e tirar. */
+.mk-studio__item-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--ds-texto-2); font-size: 13px; font-weight: 600; }
 /* Já lançado: é só informação, sem a cor de aviso. */
 .mk-uso__nota.is-feito { border-color: var(--ds-borda); background: transparent; color: var(--ds-texto-2); }
 .mk-uso__nota.is-erro { border-color: var(--ds-erro-borda); background: var(--ds-erro-fundo); color: var(--ds-erro); }
@@ -215,6 +216,9 @@
   .mk-studio__acoes > .mk-studio__cab-acoes:not(:has(button:not(:disabled))) { display: none; }
   .mk-studio__acoes { flex-wrap: wrap; }
   /* O botão de incluir item fica no fim da linha do título da lista. */
-  .b1l-secao--dentro:has(> .tb-btn) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .b1l-secao--dentro:has(> .tb-btn):not(#mj#mj#mj#mj#mj#mj#mj#mj#mj) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .mk-inicio__meus .mk-studio__linha { gap: 10px; }
 }
+
+/* Na primeira tela o MAK IA já é um dos botões; o redondo só cobriria o Abrir e o Continuar da lista. */
+body:has([data-testid="studio-inicio"]) [data-testid="assistente-botao"] { display: none; }

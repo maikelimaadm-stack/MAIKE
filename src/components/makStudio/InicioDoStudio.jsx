@@ -1,8 +1,5 @@
 import React from "react";
-import CadastroWorkspace from "@/components/cadastro/CadastroWorkspace";
-import { BASE1_WORKSPACE_LIST_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
-import MenuSuspenso from "@/components/common/MenuSuspenso";
-import { Botao, Nota } from "./PecasDoStudio";
+import PrimeiraTela, { AbrirOuMudar } from "./PrimeiraTela";
 import useChatDaTela from "@/hooks/useChatDaTela";
 import { ICONE_DA_ACAO, ICONE_DO_MODULO, sfDaAcao } from "@/lib/icones/iconesDoSistema";
 import { numeroNaTela } from "@/lib/regional/formato";
@@ -12,7 +9,7 @@ import { MODELOS_DO_MAIKE } from "../../../compartilhado/makStudio/hospedeiro/mo
 import { modelosQueServem } from "../../../compartilhado/makStudio/modelos.js";
 
 /** @typedef {import("@/domain/makStudio/listaDoStudio").LinhaDoStudio} LinhaDoStudio */
-const [Novo, Conversa, Mais] = [ICONE_DA_ACAO.novo.web, ICONE_DA_ACAO.criarPelaConversa.web, ICONE_DA_ACAO.maisOpcoes.web];
+const [Novo, Conversa] = [ICONE_DA_ACAO.novo.web, ICONE_DA_ACAO.criarPelaConversa.web];
 /** Os que abrem a tela, na ordem; os outros vêm em "Ver todos". */
 const PRIMEIROS = ["checklist-de-maquinas", "saida-de-madeira", "ordem-de-servico", "frete", "compra-de-insumo", "visita-tecnica"];
 /** O que se anota em cada um, em poucas palavras. @type {Record<string, () => string>} */
@@ -34,65 +31,36 @@ const comoEsta = (l) => {
 
 /**
  * A primeira tela do MAK Studio: a pergunta, os prontos para escolher e, embaixo, o que a pessoa já criou.
- * @param {{ linhas: LinhaDoStudio[]|undefined, barra: React.ReactNode, doModelo: (id: string) => void, comecar: (como: any) => void, abrir: (l: LinhaDoStudio) => void, usar: (l: LinhaDoStudio) => void, verTabela: () => void }} props
+ * @param {{ linhas: LinhaDoStudio[]|undefined, barra: React.ReactNode, doModelo: (id: string) => void, comecar: (como: any) => void, abrir: (l: LinhaDoStudio) => void, usar: (l: LinhaDoStudio) => void, verTabela: () => void, erro?: React.ReactNode }} props
  */
-export default function InicioDoStudio({ linhas, barra, doModelo, comecar, abrir, usar, verTabela }) {
+export default function InicioDoStudio({ linhas, barra, doModelo, comecar, abrir, usar, verTabela, erro = null }) {
   const chat = useChatDaTela();
   const servem = modelosQueServem(MODELOS_DO_MAIKE, { catalogo: CATALOGO_DO_MAIKE });
   const prontos = PRIMEIROS.map((id) => servem.find((m) => m.id === id)).filter(Boolean);
   const meus = (linhas ?? []).filter((l) => l.situacao !== "arquivado");
   const Modulo = ICONE_DO_MODULO["modulos-criados"].web;
   return (
-    <CadastroWorkspace title="MAK Studio" {...BASE1_WORKSPACE_LIST_VISUAL}>
-      <div className="mk-studio" data-testid="studio-inicio">
-        {barra}
-        <div className="mk-studio__corpo">
-          <div className="mk-inicio__pergunta">
-            <h2>{t("studio.oQueControlar", "O que você quer controlar?")}</h2>
-            <p>{t("studio.escolhaUmPronto", "Escolha um pronto, mude o que quiser e já use.")}</p>
-          </div>
-          <div className="mk-inicio__prontos">
-            {prontos.map((/** @type {any} */ m) => {
-              const Icone = iconeDo(m);
-              return (
-                <button key={m.id} type="button" className="mk-inicio__pronto" onClick={() => doModelo(m.id)}>
-                  <span className="mk-inicio__icone"><Icone aria-hidden /></span>
-                  <span className="mk-inicio__texto"><b>{m.nome}</b><span>{O_QUE_ANOTA[m.id]?.() ?? m.descricao}</span></span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="mk-inicio__outros">
-            <Botao rotulo={t("studio.verTodosOsProntos", "Ver os {{n}} prontos", { n: servem.length })} onClick={() => comecar("modelo")} />
-            <button type="button" className="tb-btn tb-btn-gray" onClick={() => comecar("branco")}><Novo className="h-4 w-4" aria-hidden /> {t("studio.criarDoZero", "Criar do zero")}</button>
-            {chat.existe ? <button type="button" className="tb-btn tb-btn-gray" onClick={() => comecar("conversa")}><Conversa className="h-4 w-4" aria-hidden /> {t("studio.pedirAoMakIa", "Pedir ao MAK IA")}</button> : null}
-            <MenuSuspenso
-              className="tb-btn tb-btn-icon"
-              rotulo={t("studio.outrosJeitos", "Outros jeitos de começar")}
-              icone={<Mais className="h-4 w-4" aria-hidden />}
-              menu={{ itens: [{ id: "arquivo", titulo: t("studio.trazerDeArquivo", "Trazer de um arquivo"), simbolo: sfDaAcao("importar") }, { id: "cadastro", titulo: t("studio.camposNumCadastro", "Campos num cadastro"), simbolo: sfDaAcao("camposNumCadastro") }], aoEscolher: comecar }}
-            />
-          </div>
-          {meus.length ? (
-            <section className="mk-inicio__meus" data-testid="studio-meus">
-              <div className="mk-studio__cab"><h3>{t("studio.seusModulos", "Seus módulos")}</h3><button type="button" className="mk-inicio__link" onClick={verTabela}>{t("studio.verEmTabela", "Ver em tabela")}</button></div>
-              <ul className="mk-studio__linhas">
-                {meus.map((l) => {
-                  const pronto = l.situacao === "publicado" && l.modulo_id;
-                  return (
-                    <li key={l.id} className="mk-studio__linha">
-                      <span className="mk-inicio__icone"><Modulo aria-hidden /></span>
-                      <div className="mk-studio__texto"><b>{l.nome}</b><span>{comoEsta(l)}</span></div>
-                      {pronto ? <Botao rotulo={t("studio.mudar", "Mudar")} nome={`${t("studio.mudar", "Mudar")}: ${l.nome}`} onClick={() => abrir(l)} /> : null}
-                      <button type="button" className={pronto ? "tb-btn tb-btn-green" : "tb-btn tb-btn-gray"} onClick={() => (pronto ? usar(l) : abrir(l))}>{pronto ? t("studio.abrirModulo", "Abrir") : t("studio.continuar", "Continuar")}</button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ) : linhas ? null : <Nota>{t("common.carregando", "Carregando…")}</Nota>}
-        </div>
-      </div>
-    </CadastroWorkspace>
+    <PrimeiraTela
+      alto={barra}
+      pergunta={t("studio.oQueControlar", "O que você quer controlar?")}
+      nota={t("studio.escolhaUmPronto", "Escolha um pronto, mude o que quiser e já use.")}
+      prontos={prontos.map((/** @type {any} */ m) => ({ id: m.id, nome: m.nome, nota: O_QUE_ANOTA[m.id]?.() ?? m.descricao, Icone: iconeDo(m) }))}
+      quantos={servem.length}
+      aoEscolher={doModelo}
+      verTodos={() => comecar("modelo")}
+      botoes={[
+        { id: "branco", rotulo: t("studio.criarDoZero", "Criar do zero"), Icone: Novo, fazer: () => comecar("branco") },
+        ...(chat.existe ? [{ id: "conversa", rotulo: t("studio.pedirAoMakIa", "Pedir ao MAK IA"), Icone: Conversa, fazer: () => comecar("conversa") }] : []),
+      ]}
+      mais={[
+        { id: "arquivo", titulo: t("studio.trazerDeArquivo", "Trazer de um arquivo"), simbolo: sfDaAcao("importar"), fazer: () => comecar("arquivo") },
+        { id: "cadastro", titulo: t("studio.camposNumCadastro", "Campos num cadastro"), simbolo: sfDaAcao("camposNumCadastro"), fazer: () => comecar("cadastro") },
+      ]}
+      titulo={t("studio.seusModulos", "Seus módulos")}
+      meus={linhas ? meus.map((l) => ({ id: l.id, nome: l.nome, nota: comoEsta(l), Icone: Modulo, lado: <AbrirOuMudar nome={l.nome} pronto={l.situacao === "publicado" && Boolean(l.modulo_id)} abrir={() => usar(l)} mudar={() => abrir(l)} /> })) : null}
+      erro={erro}
+      verTabela={verTabela}
+      testId="modulos"
+    />
   );
 }
