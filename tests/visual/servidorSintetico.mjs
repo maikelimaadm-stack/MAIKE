@@ -239,6 +239,7 @@ const semearRelatorios = async () => {
 /** D-PROD-739: as planilhas da imagem aprovada: uma esperando, uma gravada e uma cancelada. */
 const semearImportador = async () => {
   const servidor = criarServidorDoImportador({ comEstoque: true });
+  servidor.modelos.push({ id: 'mod-1', destino: 'produtos', nome: 'Lista do fornecedor', criado_por: 'u1', updatedAt: new Date('2026-11-10T12:00:00Z'), documento: { colunas: [{ titulo: 'Descrição', campo: 'nome_produto' }, { titulo: 'UN', campo: 'unidade_medida' }, { titulo: 'Fabricante', campo: 'marca' }], padroes: { estoque_minimo: '10' } } });
   const TITULOS = 'Descrição;Und;Grupo;Fabricante;EAN;Mínimo;Preço';
   const bons = [['Sal mineral 80', 'KG', 'Nutrição', 'Boa Safra', '7891234567895', '300', '4,75'], ['Milho moído', 'KG', 'Nutrição', '', '', '1500,5', '1,20'], ['Diesel S10', 'L', 'Combustível', 'Rio Verde', '', '2000', '6,10'], ['Vermífugo oral', 'L', 'Veterinário', 'Campo Bom', '', '20', '89,90'], ['Arame liso', 'UN', 'Cercas', 'Forte', '', '15', '720,00']];
   const outros = Array.from({ length: 24 }, (_, i) => [`Parafuso ${i + 1}`, 'UN', 'Cercas', 'Forte', '', '10', '0,50']);

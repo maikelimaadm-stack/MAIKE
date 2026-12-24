@@ -25,6 +25,17 @@ test('importar: a lista', async ({ page }) => {
   await foto(page, 'mak-importar-lista.png');
 });
 
+test('importar: os modelos de planilha', async ({ page }) => {
+  await page.goto('/makstudio?parte=importar');
+  await esperarTela(page, page.getByText('produtos-2026.csv'));
+  await page.getByRole('button', { name: 'Mais opções' }).filter({ visible: true }).first().click();
+  await page.getByText('Modelos de planilha').filter({ visible: true }).first().click();
+  await esperarTela(page, page.getByTestId('importacao-modelo').getByText('Lista do fornecedor'));
+  await page.getByText('Ver as colunas').click();
+  await page.mouse.move(2, 2);
+  await foto(page, 'mak-importar-modelos.png');
+});
+
 test('importar: a janela de enviar', async ({ page }) => {
   await page.goto('/makstudio?parte=importar');
   await esperarTela(page, page.getByText('produtos-2026.csv'));
