@@ -4,6 +4,7 @@
  */
 import { copia, criarAplicar, ehObjeto, recusar } from '../alteracoes.js';
 import { idDoGrupo } from './definicao.js';
+import { metasDe } from './indicador.js';
 
 /** Uma lista de objetos, ou a recusa: o resto da lista de alterações conta com isso. @param {any} v @param {string} oque */
 const listaDe = (v, oque) => { if (!Array.isArray(v) || !v.every(ehObjeto)) recusar(`${oque}: envie uma lista`); return v; };
@@ -70,7 +71,12 @@ export const OPERACOES_DO_RELATORIO = Object.freeze({
   definir_grafico: (d, a) => { if (a.grafico === null || a.grafico === undefined) delete d.grafico; else d.grafico = copia(a.grafico); },
   definir_indicador: (d, a) => { if (a.indicador === null || a.indicador === undefined) delete d.indicador; else d.indicador = copia(a.indicador); },
   destacar: (d, a) => { porDestaques(d, copia(listaDe(a.destaques ?? [], 'destaques'))); },
-  escolher_indicadores: (d, a) => { if (!Array.isArray(a.ids ?? [])) recusar('ids: envie uma lista'); d.indicadores = a.ids ?? []; },
+  escolher_indicadores: (d, a) => { if (!Array.isArray(a.ids ?? [])) recusar('ids: envie uma lista'); 
+    d.indicadores = a.ids ?? [];
+    // Quem só troca os indicadores não perde a meta dos que ficaram.
+    const metas = a.metas === undefined ? metasDe(d.metas, d.indicadores).metas : a.metas;
+    if (ehObjeto(metas) ? Object.keys(metas).length : metas) d.metas = copia(metas); else delete d.metas;
+  },
 });
 
 /** As alterações explicadas para quem monta (tela ou IA). */
@@ -90,7 +96,7 @@ export const ALTERACOES_DO_RELATORIO = Object.freeze([
   { op: 'definir_grafico', descricao: 'Desenha o relatório agrupado: colunas, barras, linha (para datas) ou pizza (uma coluna que se soma). O primeiro grupo é o eixo; com dois, o segundo separa as cores de uma coluna só. Nulo tira', exemplo: { grafico: { tipo: 'colunas', colunas: ['total'] } } },
   { op: 'definir_indicador', descricao: 'O total de uma coluna vira um indicador da pessoa, com o filtro e o período deste relatório, para ver na lista de indicadores e usar em automação. `meta`: { valor, quando: ate (não passar) ou a_partir (chegar lá) }. Nulo tira', exemplo: { indicador: { coluna: 'total', meta: { valor: '5000', quando: 'ate' } } } },
   { op: 'destacar', descricao: 'Dá cor ao número de uma coluna em cada linha: verde, amarelo ou vermelho, a_partir de um valor ou abaixo dele; com mais de uma faixa, vale a mais perto do número. A lista vai inteira, e vazia tira tudo', exemplo: { destaques: [{ coluna: 'total', quando: 'a_partir', valor: '5000', cor: 'amarelo' }, { coluna: 'total', quando: 'a_partir', valor: '10000', cor: 'vermelho' }] } },
-  { op: 'escolher_indicadores', descricao: 'Até 6 indicadores oficiais no alto, no mesmo período', exemplo: { ids: ['estoque.valor'] } },
+  { op: 'escolher_indicadores', descricao: 'Até 6 indicadores oficiais no alto, no mesmo período. `metas`, se quiser: a meta de cada um, { valor, quando: ate (não passar) ou a_partir (chegar lá) }; sem `metas`, ficam as que já tinham', exemplo: { ids: ['estoque.valor'], metas: { 'estoque.valor': { valor: '50000', quando: 'ate' } } } },
 ]);
 
 /** Tudo ou nada, numa cópia. */

@@ -13,6 +13,7 @@
  *   ordenar:  [{ coluna, sentido: 'cresce'|'decresce' }]   coluna ou campo de grupo
  *   subtotais (do primeiro grupo), totais, limite (só as primeiras linhas; o total continua sendo de tudo)
  *   indicadores: até 6 oficiais, no mesmo período, no alto do relatório
+ *   metas?: { [indicador]: { valor, quando } }   a meta de cada um deles (`indicador.js`)
  *   grafico?: { tipo, colunas }   o mesmo resultado desenhado (`grafico.js`)
  *   indicador?: { coluna, meta? }   o total desta coluna entra na lista de indicadores (`indicador.js`)
  *   destaques?: [{ coluna, quando, valor, cor }]   o número que ganha cor (`destaques.js`)
@@ -25,7 +26,7 @@ import { camposDoMotor, conferirLeitura, doMapa, limitaData, nomeDoRecorte } fro
 import { grandezaDoCampo } from '../campos.js';
 import { conferirGrafico } from './grafico.js';
 import { conferirDestaques } from './destaques.js';
-import { conferirIndicador } from './indicador.js';
+import { conferirIndicador, conferirMetas, metasDe } from './indicador.js';
 import {
   DERIVADAS, LIMITES_DO_CRUZAMENTO, TOTAIS_DA_LISTA, agrupado, bemFormada, camposDasColunas, citados, colunasDoRelatorio, depoisDaOrdem, especieDa, idDoGrupo, seSoma,
 } from './colunas.js';
@@ -68,20 +69,20 @@ export const camposUsados = (doc, achar) => {
 /**
  * Todos os problemas de uma vez. `impede: 'rascunho'` = o documento não tem a forma certa; `'publicacao'` = falta algo, ou
  * cita o que não existe ou a pessoa não vê.
- * @param {any} doc @param {{ existe: OQueExiste, publicado?: boolean }} contexto  `publicado`: o que já foi publicado segue abrindo, mesmo com o "entre" trocado, que hoje se acusa em quem monta @returns {{ ok: boolean, guardavel: boolean, problemas: Problema[] }}
+ * @param {any} doc @param {{ existe: OQueExiste, publicado?: boolean, daTela?: boolean }} contexto  `daTela`: o aplicativo instalado pode ser mais antigo que o servidor, e a parte que ele ainda não conhece não impede de ver nem de guardar (D-PROD-854) · `publicado`: o que já foi publicado segue abrindo, mesmo com o "entre" trocado, que hoje se acusa em quem monta @returns {{ ok: boolean, guardavel: boolean, problemas: Problema[] }}
  */
-export const conferirRelatorio = (doc, { existe, publicado = false }) => {
+export const conferirRelatorio = (doc, { existe, publicado = false, daTela = false }) => {
   const lim = LIMITES_RELATORIO;
   /** @type {Problema[]} */
   const problemas = [];
   const barra = (/** @type {string} */ codigo, /** @type {string} */ caminho, /** @type {string} */ mensagem) => { problemas.push({ codigo, caminho, mensagem, impede: 'rascunho' }); };
   const falta = (/** @type {string} */ codigo, /** @type {string} */ caminho, /** @type {string} */ mensagem) => { problemas.push({ codigo, caminho, mensagem, impede: 'publicacao' }); };
   const fim = () => ({ ok: !problemas.length, guardavel: !problemas.some((p) => p.impede === 'rascunho'), problemas });
-  const so = (/** @type {any} */ o, /** @type {string[]} */ chaves, /** @type {string} */ caminho) => { for (const k of Object.keys(o)) if (!chaves.includes(k)) barra('formato', caminho ? `${caminho}.${k}` : k, `"${k}" não é aceito aqui`); };
+  const so = (/** @type {any} */ o, /** @type {string[]} */ chaves, /** @type {string} */ caminho) => { if (!daTela) for (const k of Object.keys(o)) if (!chaves.includes(k)) barra('formato', caminho ? `${caminho}.${k}` : k, `"${k}" não é aceito aqui`); };
 
   if (!ehObjeto(doc) || doc.tipo !== TIPO_RELATORIO || doc.formato !== FORMATO_RELATORIO) { barra('formato', '', 'não é um relatório deste formato'); return fim(); }
   if (fundoDemais(doc)) { barra('limite', '', 'o relatório tem partes dentro de partes demais'); return fim(); }
-  so(doc, [...Object.keys(relatorioVazio()), 'icone', 'categoria', 'grafico', 'painel', 'indicador', 'cruzar', 'destaques'], '');
+  so(doc, [...Object.keys(relatorioVazio()), 'icone', 'categoria', 'grafico', 'painel', 'indicador', 'cruzar', 'destaques', 'metas'], '');
   for (const k of ['icone', 'categoria']) if (doc[k] !== undefined && (typeof doc[k] !== 'string' || doc[k].length > lim.titulo)) barra('formato', k, `${k}: um texto de até ${lim.titulo} letras`);
   if (typeof doc.nome !== 'string') barra('formato', 'nome', 'o nome deve ser texto');
   else if (!doc.nome.trim()) falta('falta', 'nome', 'falta o nome');
@@ -214,6 +215,7 @@ export const conferirRelatorio = (doc, { existe, publicado = false }) => {
     }
   });
   if (new Set(doc.indicadores).size !== doc.indicadores.length) barra('repetido', 'indicadores', 'indicador repetido');
+  if (doc.metas !== undefined) conferirMetas(doc, { barra });
   return fim();
 };
 
@@ -246,5 +248,6 @@ export const paraQuemAbre = (doc, existe) => {
   const grafico = doc.grafico ? { grafico: desenha.length ? { ...doc.grafico, colunas: desenha } : null } : {};
   const proprio = doc.indicador && fora.has(doc.indicador.coluna) ? { indicador: null } : {};
   const cores = lista(doc.destaques).length ? { destaques: doc.destaques.filter((/** @type {any} */ d) => !fora.has(d?.coluna)) } : {};
-  return { doc: escondidas ? { ...doc, colunas, indicadores, ...grafico, ...proprio, ...cores, ordenar: lista(doc.ordenar).filter((o) => doc.limite || !fora.has(o?.coluna)) } : doc, escondidas };
+  const { metas, ...semMetas } = doc;
+  return { doc: escondidas ? { ...semMetas, colunas, indicadores, ...grafico, ...proprio, ...cores, ...metasDe(metas, indicadores), ordenar: lista(doc.ordenar).filter((o) => doc.limite || !fora.has(o?.coluna)) } : doc, escondidas };
 };

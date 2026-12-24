@@ -331,5 +331,6 @@
   "verde": "Verde",
   "vermelho": "Rojo",
   "vezes": "× por",
-  "voltarNota": "El borrador pasa a ser el de la versión {{numero}}. Lo que todos abren no cambia hasta que usted publique."
+  "voltarNota": "El borrador pasa a ser el de la versión {{numero}}. Lo que todos abren no cambia hasta que usted publique.",
+  "metaDe": "Meta de {{nome}}"
 }

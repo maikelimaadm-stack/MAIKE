@@ -112,6 +112,16 @@ describe('gerar', () => {
     assert.deepEqual(r.indicadores, daRota.indicadores);
   });
 
+  test('a meta do indicador do alto vale no período e no recorte do relatório, e some quando quem vê escolhe outro (D-PROD-854)', async () => {
+    const documento = { ...LOTES, indicadores: ['estoque.valor'], metas: { 'estoque.valor': { valor: '1', quando: 'ate' } } };
+    const [i] = (await ok(gerar(documento))).indicadores;
+    assert.deepEqual([i.meta.valor, i.meta.quando, i.meta.bateu, i.proprio], ['1', 'ate', !(Number(i.valor) > 1), undefined]);
+    assert.equal((await ok(gerar(documento, { ajustes: { recorte: { produto_id: s.diesel.id } } }))).indicadores[0].meta, undefined);
+    const chegar = { ...documento, metas: { 'estoque.valor': { valor: '1', quando: 'a_partir' } } };
+    assert.equal((await ok(gerar(chegar))).indicadores[0].meta.bateu, Number(i.valor) >= 1);
+    for (const metas of [[], { 'estoque.valor': { valor: '1,5', quando: 'ate' } }, { 'estoque.valor': { valor: '1', quando: 'ate', x: 1 } }, { 'estoque.itens_zerados': { valor: '1', quando: 'ate' } }]) await recusa(gerar({ ...documento, metas }), 400, 'relatorio_nao_abre');
+  });
+
   test('para a conversa: quantas linhas, as primeiras e o total, no idioma da fazenda', async () => {
     const documento = { ...LISTA, grupos: [{ campo: 'vencimento', por: 'mes' }], ordenar: [], colunas: [{ id: 'total', nome: 'Total', conta: 'soma', campo: 'valor' }] };
     const r = await ok(chamar('POST', '/plataforma/relatorios/simular', { empresa_id: s.e1.id, documento }));

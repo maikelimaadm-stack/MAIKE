@@ -440,6 +440,11 @@ export const mostrarTotal = (doc, existe, totais) => [
   { op: 'mostrar', totais },
   ...(totais && !totalDo({ ...doc, totais }, existe).ligado ? colunasQueSomam(doc, existe).map((c) => ({ op: 'coluna', coluna: { ...c, total: 'soma' } })) : []),
 ];
+/** Põe, troca ou tira a meta de um indicador do alto (D-PROD-854). @param {any} doc @param {string} id @param {{ valor: string, quando: string }|null} meta @returns {any[]} */
+export const mudarMeta = (doc, id, meta) => {
+  const { [id]: _era, ...outras } = doc.metas ?? {};
+  return [{ op: 'escolher_indicadores', ids: doc.indicadores, metas: { ...outras, ...(meta ? { [id]: meta } : {}) } }];
+};
 /** Os indicadores que cabem neste relatório. @param {any} doc @param {OQueExiste} existe @returns {Array<{ value: string, label: string }>} */
 export const indicadoresQueCabem = (doc, existe) => Object.entries(existe.indicadores)
   .filter(([id, i]) => !doc.indicadores.includes(id) && !(i.com_periodo && !doc.periodo && periodoDo(doc, existe).datas.length) && Object.keys(doc.recorte ?? {}).every((k) => i.recortes.includes(k)))

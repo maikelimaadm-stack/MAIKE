@@ -67,17 +67,19 @@ const DA_META = Object.freeze({ campos: { valor: { tipo: 'decimal' }, meta: { ti
 /**
  * Como o valor está em relação à meta. A meta do mês não se compara com o valor do dia, nem a da fazenda com o de uma máquina só,
  * nem a em reais com o que saiu em dólar.
- * @param {IndicadorPronto} i @param {string|null} valor @param {{ pedido?: any, recorte: Record<string, string>, moeda: string, moedaDaFazenda: string }} o
+ * @param {IndicadorPronto} i @param {string|null} valor @param {{ doRelatorio?: { valor: string, quando: string }, pedido?: any, recorte: Record<string, string>, moeda: string, moedaDaFazenda: string }} o  `doRelatorio`: a meta escrita no relatório que o mostra, já no período e no recorte dele (D-PROD-854)
  */
-const metaDe = (i, valor, { pedido, recorte, moeda, moedaDaFazenda }) => {
-  if (!i.objetivo || (pedido && i.periodo && !mesmoPeriodo(pedido, i.periodo.padrao)) || Object.keys(recorte).length || moeda !== moedaDaFazenda) return null;
-  if (valor === null) return { ...i.objetivo, percentual: null, bateu: null };
-  const contas = { valor, meta: i.objetivo.valor };
-  const op = i.objetivo.quando === 'ate' ? 'menor_igual' : 'maior_igual';
+const metaDe = (i, valor, { doRelatorio, pedido, recorte, moeda, moedaDaFazenda }) => {
+  const dele = (pedido && i.periodo && !mesmoPeriodo(pedido, i.periodo.padrao)) || Object.keys(recorte).length ? null : i.objetivo;
+  const objetivo = doRelatorio ?? dele;
+  if (!objetivo || moeda !== moedaDaFazenda) return null;
+  if (valor === null) return { ...objetivo, percentual: null, bateu: null };
+  const contas = { valor, meta: objetivo.valor };
+  const op = objetivo.quando === 'ate' ? 'menor_igual' : 'maior_igual';
   const bateu = avaliarFormula({ op: 'se', condicao: { campo: 'valor', op, valor: { campo: 'meta' } }, args: [{ valor: '1' }, { valor: '0' }] }, contas, DA_META);
   // De uma meta zero ou negativa não há porcentagem que se entenda.
-  const parte = Number(i.objetivo.valor) <= 0 ? { ok: false, valor: null } : avaliarFormula({ op: 'percentual', args: [{ campo: 'valor' }, { campo: 'meta' }] }, contas, DA_META);
-  return { ...i.objetivo, percentual: parte.ok ? parte.valor : null, bateu: bateu.ok ? Number(bateu.valor) === 1 : null };
+  const parte = Number(objetivo.valor) <= 0 ? { ok: false, valor: null } : avaliarFormula({ op: 'percentual', args: [{ campo: 'valor' }, { campo: 'meta' }] }, contas, DA_META);
+  return { ...objetivo, percentual: parte.ok ? parte.valor : null, bateu: bateu.ok ? Number(bateu.valor) === 1 : null };
 };
 
 /**
@@ -85,11 +87,11 @@ const metaDe = (i, valor, { pedido, recorte, moeda, moedaDaFazenda }) => {
  * @param {{
  *   tx: any, clienteId: string, empresaId: string, hoje: string, moeda: string, casasDaMoeda: (moeda: string|null) => number,
  *   indicadores: ReadonlyMap<string, IndicadorPronto>, catalogo: ReadonlyMap<string, any>, permite: (e: [string, string]) => boolean,
- *   ids: string[], periodo?: any, comparar?: string|null, recorte?: Record<string, string>, parametros?: Record<string, string>, limite?: number,
+ *   ids: string[], periodo?: any, comparar?: string|null, recorte?: Record<string, string>, parametros?: Record<string, string>, limite?: number, objetivos?: Record<string, { valor: string, quando: string }>,
  * }} p
  */
 export const calcularIndicadores = async (p) => {
-  const { tx, clienteId, empresaId, hoje, indicadores, catalogo, recorte = {}, parametros = {} } = p;
+  const { tx, clienteId, empresaId, hoje, indicadores, catalogo, recorte = {}, parametros = {}, objetivos = {} } = p;
   if (!p.ids.length || p.ids.length > MAXIMO_POR_CHAMADA) throw new ErroPlataforma('LIMITE_EXCEDIDO', `de 1 a ${MAXIMO_POR_CHAMADA} indicadores por vez`, 'ids');
   for (const id of p.ids) if (!indicadores.has(id)) throw new ErroPlataforma('INDICADOR_DESCONHECIDO', `indicador desconhecido: ${id}`, 'ids');
 
@@ -214,7 +216,8 @@ export const calcularIndicadores = async (p) => {
     }
     itens.push({
       ...base, situacao: r.valor === null ? 'SEM_VALOR' : 'OK', valor: r.valor, motivo: r.motivo, casas, unidade: i.unidade ?? (unidadeCanonica(i.grandeza) || r.unidade || null), moeda,
-      periodo, comparacao, avisos: r.avisos, ...(i.proprio ? { proprio: true, meta: metaDe(i, r.valor, { pedido: p.periodo, recorte, moeda: moeda ?? p.moeda, moedaDaFazenda: p.moeda }) } : {}),
+      periodo, comparacao, avisos: r.avisos, ...(i.proprio ? { proprio: true } : {}),
+      ...(i.proprio || Object.hasOwn(objetivos, i.id) ? { meta: metaDe(i, r.valor, { doRelatorio: Object.hasOwn(objetivos, i.id) ? objetivos[i.id] : undefined, pedido: p.periodo, recorte, moeda: moeda ?? p.moeda, moedaDaFazenda: p.moeda }) } : {}),
     });
   }
   return { empresa_id: empresaId, hoje, versao_motor: VERSAO_MOTOR, recorte, indicadores: itens };

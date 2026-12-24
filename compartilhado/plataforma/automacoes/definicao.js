@@ -130,17 +130,17 @@ export const camposDaFonteUsados = (doc, existe, acao) => {
 /**
  * Todos os problemas de uma vez. `impede: 'rascunho'` = o documento não tem a forma certa; `'publicacao'` = falta algo, ou
  * cita o que não existe ou a pessoa não vê.
- * @param {any} doc @param {{ existe: OQueExiste, publicado?: boolean }} contexto  `publicado`: a que já foi publicada segue rodando, mesmo com o "entre" trocado
+ * @param {any} doc @param {{ existe: OQueExiste, publicado?: boolean, daTela?: boolean }} contexto  `publicado`: a que já foi publicada segue rodando, mesmo com o "entre" trocado
  * @returns {{ ok: boolean, guardavel: boolean, problemas: Problema[] }}
  */
-export const conferirAutomacao = (doc, { existe, publicado = false }) => {
+export const conferirAutomacao = (doc, { existe, publicado = false, daTela = false }) => {
   const lim = LIMITES_AUTOMACAO;
   /** @type {Problema[]} */
   const problemas = [];
   const barra = (/** @type {string} */ codigo, /** @type {string} */ caminho, /** @type {string} */ mensagem) => { problemas.push({ codigo, caminho, mensagem, impede: 'rascunho' }); };
   const falta = (/** @type {string} */ codigo, /** @type {string} */ caminho, /** @type {string} */ mensagem) => { problemas.push({ codigo, caminho, mensagem, impede: 'publicacao' }); };
   const fim = () => ({ ok: !problemas.length, guardavel: !problemas.some((p) => p.impede === 'rascunho'), problemas });
-  const so = (/** @type {any} */ o, /** @type {string[]} */ chaves, /** @type {string} */ caminho) => { for (const k of Object.keys(o)) if (!chaves.includes(k)) barra('formato', caminho ? `${caminho}.${k}` : k, `"${k}" não é aceito aqui`); };
+  const so = (/** @type {any} */ o, /** @type {string[]} */ chaves, /** @type {string} */ caminho) => { if (!daTela) for (const k of Object.keys(o)) if (!chaves.includes(k)) barra('formato', caminho ? `${caminho}.${k}` : k, `"${k}" não é aceito aqui`); };
   const texto = (/** @type {any} */ v, /** @type {number} */ max, /** @type {string} */ caminho, /** @type {string} */ oque) => {
     if (v !== undefined && typeof v !== 'string') barra('formato', caminho, `${oque} deve ser texto`);
     else if (!v?.trim()) falta('falta', caminho, `falta ${oque}`);

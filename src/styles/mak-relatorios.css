@@ -7,6 +7,7 @@
 .mk-rel__indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 .mk-rel__indicadores > li { min-width: 0; padding: 12px 14px; border-radius: 12px; background: var(--ds-superficie); box-shadow: var(--ds-s1); }
 .mk-rel__indicadores span, .mk-rel__indicadores small { color: var(--ds-texto-2); font-size: 12.5px; }
+.mk-rel__indicadores small.mk-rel__var { white-space: normal; }
 .mk-rel__indicadores div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 2px 0; }
 .mk-rel__indicadores b { overflow-wrap: anywhere; color: var(--ds-texto); font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .mk-rel .mk-rel__var, .mk-rel__var { color: var(--ds-texto-2); font-size: 13px; font-weight: 600; white-space: nowrap; }

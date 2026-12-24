@@ -30,7 +30,7 @@ const nomeDoArquivo = (/** @type {string} */ nome) => nome.normalize("NFD").repl
 
 const SEM_RECORTE = Object.freeze(/** @type {Record<string, string>} */ ({}));
 /** Abre para ela? O que ela não vê sai das colunas e dos indicadores, como o servidor faz; a falta de outra coisa impede. @param {any} doc @param {any} existe */
-const abreParaEla = (doc, existe) => { const { ok, guardavel } = conferirRelatorio(doc, { existe }); return ok || (guardavel && conferirRelatorio(paraQuemAbre(doc, existe).doc, { existe }).ok); };
+const abreParaEla = (doc, existe) => { const { ok, guardavel } = conferirRelatorio(doc, { existe, daTela: true }); return ok || (guardavel && conferirRelatorio(paraQuemAbre(doc, existe).doc, { existe, daTela: true }).ok); };
 
 /**
  * O relatório que está na tela, para ver, baixar e imprimir. Trocar o período ou a ordem aqui não muda o que está guardado.

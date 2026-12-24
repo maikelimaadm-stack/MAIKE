@@ -52,6 +52,8 @@ export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajus
   /** O relatório de onde a linha saiu: é ele que diz quais registros são dela. */
   const deOnde = doc;
   if (dentro) doc = documentoDoDetalhe(doc, existe, dentro);
+  // A meta é do período e do recorte que quem montou escolheu; ao ver outro, ela seria de outra conta.
+  const daMesmaConta = JSON.stringify([doc.periodo, doc.recorte ?? {}]) === JSON.stringify([documento.periodo, documento.recorte ?? {}]);
   const { catalogo, indicadores } = porta.oQueExiste(pessoa);
   const fonte = catalogo.get(doc.fonte);
   const usados = (/** @type {any} */ d) => camposUsados(d, (id) => existe.fontes[d.fonte].campos.find((/** @type {any} */ c) => c.id === id));
@@ -80,7 +82,7 @@ export const gerarRelatorio = async ({ porta, pessoa, empresaId, documento, ajus
     const anteriores = comparacao ? await ler(comparacao) : null;
     const oficiais = doc.indicadores.length ? (await calcularIndicadores({
       ...f, catalogo, indicadores, clienteId: pessoa.clienteId, permite: pessoa.permite, casasDaMoeda: porta.casasDaMoeda,
-      ids: doc.indicadores, periodo: doc.periodo ?? null, comparar: doc.comparar ?? null, recorte: doc.recorte ?? {}, parametros: {},
+      ids: doc.indicadores, periodo: doc.periodo ?? null, comparar: doc.comparar ?? null, recorte: doc.recorte ?? {}, parametros: {}, objetivos: (daMesmaConta && doc.metas) || {},
     })).indicadores : [];
     return { hoje: f.hoje, moeda: f.moeda, periodo, comparacao, linhas, anteriores, indicadores: oficiais, ...(com_regional ? { regional: await porta.regional(f, f.moeda) } : {}) };
   });
