@@ -13,7 +13,7 @@
  * Quanto cabe numa importação. Quem lê pode apertar; afrouxar pede olhar o tempo e a memória do servidor. `letras`: a soma
  * do que está em todas as células, porque o arquivo guarda um texto repetido uma vez só e a célula, uma vez cada.
  */
-export const LIMITES = Object.freeze({ bytes: 3 * 1024 * 1024, linhas: 5000, colunas: 60, abas: 20, texto: 4000, letras: 10_000_000 });
+export const LIMITES = Object.freeze({ bytes: 3 * 1024 * 1024, linhas: 5000, lidas: 5020, colunas: 60, abas: 20, texto: 4000, letras: 10_000_000 });
 
 export const ERROS_DE_CELULA = Object.freeze({
   FORMULA: 'a célula tem uma fórmula sem resultado; copie e cole como valor',

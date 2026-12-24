@@ -118,7 +118,7 @@ export const lerCsv = (bytes, { separador = null, limites = LIMITES } = {}) => {
     while (celulas.length && celulas[celulas.length - 1] === null) celulas.pop();
     if (!celulas.length) return;
     if (celulas.length > limites.colunas) throw new ErroPlataforma('COLUNAS_DEMAIS', `a linha ${numero} tem ${celulas.length} colunas; o limite é ${limites.colunas}`);
-    if (linhas.length >= limites.linhas) throw new ErroPlataforma('LINHAS_DEMAIS', `o arquivo passa de ${limites.linhas} linhas preenchidas; divida em partes`);
+    if (linhas.length >= (limites.lidas ?? limites.linhas)) throw new ErroPlataforma('LINHAS_DEMAIS', `o arquivo passa de ${limites.linhas} linhas preenchidas; divida em partes`);
     linhas.push({ numero, celulas });
   });
   if (aberta !== null) throw new ErroPlataforma('ARQUIVO_DANIFICADO', `há uma aspa aberta e nunca fechada na linha ${aberta}; confira o arquivo`);

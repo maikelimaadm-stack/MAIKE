@@ -259,7 +259,7 @@ export const lerXlsx = (parte, { limites = LIMITES } = {}) => {
   const abas = [];
   const avisos = [];
   if (refs.some((x) => x.tipo === 'vbaProject')) avisos.push('o arquivo tem macros; elas foram ignoradas');
-  let cabem = limites.linhas;
+  let cabem = limites.lidas ?? limites.linhas;
   let letras = 0;
   const gastar = (/** @type {import('./celulas.js').Celula} */ c) => {
     letras += typeof c === 'string' ? c.length : c && 'n' in c ? c.n.length : 0;

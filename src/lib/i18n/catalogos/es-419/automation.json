@@ -485,6 +485,7 @@
   "valeAte": "vale hasta {{data}}",
   "valeComTodas": "Vale cuando todas se cumplan",
   "valeComUma": "Vale cuando una de ellas se cumpla",
+  "valeNasOutras": "En las otras fincas donde está activada, el cambio también pasa a valer.",
   "valor": "Valor",
   "vazio": "Vacío",
   "veiculo": "Vehículo",

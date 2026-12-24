@@ -64,8 +64,8 @@ export default function AbaVersoes({ mesa, empresaId }) {
   const situacao = async (/** @type {"publicado"|"desativado"|"arquivado"} */ para) => {
     const textos = {
       publicado: null,
-      desativado: [t("studio.desativarPergunta", "Desativar {{nome}}?", { nome: conjunto.linha.nome }), cadastro ? t("studio.desativarCamposNota", "Os campos novos somem da ficha e da tabela. O que já foi preenchido continua guardado, e dá para ativar de novo.") : t("studio.desativarNota", "Ninguém lança mais por ele. Os registros continuam guardados, e dá para ativar de novo."), t("studio.desativar", "Desativar")],
-      arquivado: [t("studio.arquivarPergunta", "Arquivar {{nome}}?", { nome: conjunto.linha.nome }), t("studio.arquivarNota", "Ele sai de uso e para de receber versões. Os registros continuam guardados."), t("studio.arquivar", "Arquivar")],
+      desativado: [t("studio.desativarPergunta", "Desativar {{nome}}?", { nome: conjunto.linha.nome }), cadastro ? t("studio.desativarCamposNota", "Os campos novos somem da ficha e da tabela. O que já foi preenchido continua guardado, e dá para ativar de novo.") : t("studio.desativarNota", "Ninguém lança mais por ele, e param as automações e os relatórios que o usam. Os registros continuam guardados, e dá para ativar de novo."), t("studio.desativar", "Desativar")],
+      arquivado: [t("studio.arquivarPergunta", "Arquivar {{nome}}?", { nome: conjunto.linha.nome }), t("studio.arquivarNota", "Ele sai de uso, e param as automações e os relatórios que o usam. Os registros continuam guardados."), t("studio.arquivar", "Arquivar")],
     }[para];
     if (textos && !(await confirmar({ titulo: textos[0], descricao: textos[1], textoConfirmar: textos[2], perigo: true }))) return;
     await fazer(() => mudarSituacaoDoConjunto(conjunto, para, empresaId), { publicado: t("studio.ativado", "Ativado"), desativado: t("studio.desativado", "Desativado"), arquivado: t("studio.arquivado", "Arquivado") }[para]);

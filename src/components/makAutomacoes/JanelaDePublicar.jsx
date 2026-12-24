@@ -7,8 +7,8 @@ import { linhasDoResumo, simulacaoEmFrases } from "./PainelDaAutomacao";
 import { listEmpresas } from "@/services/empresaService";
 import { t } from "@/lib/i18n";
 
-/** O que vai valer, ligada ou não nesta fazenda. @param {{ mesa: import("./useMesaDaAutomacao").MesaDaAutomacao, empresaId: string, ligada: boolean, aoFechar: () => void, aoPublicar: (ligar: boolean) => void }} props */
-export default function JanelaDePublicar({ mesa, empresaId, ligada, aoFechar, aoPublicar }) {
+/** O que vai valer, ligada ou não nesta fazenda. @param {{ mesa: import("./useMesaDaAutomacao").MesaDaAutomacao, empresaId: string, ligada: boolean, jaPublicada: boolean, aoFechar: () => void, aoPublicar: (ligar: boolean) => void }} props */
+export default function JanelaDePublicar({ mesa, empresaId, ligada, jaPublicada, aoFechar, aoPublicar }) {
   const [ligar, setLigar] = useState(ligada);
   const empresas = useQuery({ queryKey: ["empresas"], queryFn: () => listEmpresas(), staleTime: 5 * 60 * 1000 });
   const fazenda = empresas.data?.find((/** @type {any} */ e) => e.id === empresaId)?.nome ?? "";
@@ -34,6 +34,7 @@ export default function JanelaDePublicar({ mesa, empresaId, ligada, aoFechar, ao
         <span><b>{t("automation.ligarNestaFazenda", "Ligar nesta fazenda")}</b><small>{nota}</small></span>
         <B1Switch checked={ligar} onChange={setLigar} disabled={Boolean(ocupada)} ariaLabel={t("automation.ligarNestaFazenda", "Ligar nesta fazenda")} />
       </div>
+      {jaPublicada && (empresas.data?.length ?? 0) > 1 ? <p className="mk-studio__nota" data-testid="automacao-outras-fazendas">{t("automation.valeNasOutras", "Nas outras fazendas em que ela está ligada, a mudança também passa a valer.")}</p> : null}
       <p className="mk-studio__nota">{t("automation.nuncaLancaSozinha", "Ela só avisa ou deixa pronto. Nunca lança nada sozinha.")}</p>
     </B1Janela>
   );

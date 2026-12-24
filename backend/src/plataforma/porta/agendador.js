@@ -17,7 +17,7 @@ import { ErroPlataforma, ehDia } from '../../../../compartilhado/plataforma/inde
 import { horasDo } from '../../../../compartilhado/plataforma/automacoes/index.js';
 import { REGRAS } from './regrasPublicadas.js';
 import { DO_STUDIO, fatosDoStudio } from './leiturasStudio.js';
-import { encerrarPropostas, montarProposta, vencerPropostas } from './propostas.js';
+import { encerrarPropostas, montarProposta, origensVencidas, resolverSituacoes, vencerPropostas } from './propostas.js';
 
 const PAGINAS = 5;
 /** A regra que ficou parada (com erro, ou esperando a correção) retoma os fatos do ponto em que estava, até este tanto. */
@@ -182,7 +182,7 @@ export const agendador = Object.freeze({
       }
     }
     const paradas = linhas.filter((l) => l.ativo && !vivas.has(`${l.cliente_id}|${l.definicao_id}|${l.empresa_id}`)).map((l) => l.id);
-    if (paradas.length) await prisma.automacao.updateMany({ where: { id: { in: paradas } }, data: { ativo: false } });
+    if (paradas.length) await prisma.$transaction(async (tx) => { await tx.automacao.updateMany({ where: { id: { in: paradas } }, data: { ativo: false } }); await resolverSituacoes(tx, paradas); });
   },
 
   /** @param {Date} agora @param {number} limite */
@@ -240,6 +240,8 @@ export const agendador = Object.freeze({
           UPDATE "AvisoInterno" SET resolvido_em = ${agora}, "updatedAt" = ${agora}
            WHERE cliente_id = ${linha.cliente_id} AND automacao_id = ${linha.id} AND resolvido_em IS NULL AND cardinality(situacoes) > 0 AND NOT (situacoes && ${valendo}::text[])`);
       },
+      /** Destas, as que tiveram a última proposta vencida. @param {string[]} origens @returns {Promise<Set<string>>} */
+      venceram: (origens) => origensVencidas(tx, linha, origens),
       /** Proposta que ninguém decidiu e cuja situação acabou: encerrada. @param {string[]} valendo */
       encerrar: (valendo) => encerrarPropostas(tx, linha, valendo),
       anotar: async (/** @type {any} */ e) => { await tx.automacaoExecucao.create({ data: { ...base, versao: linha.definicao_versao, ...e } }); },

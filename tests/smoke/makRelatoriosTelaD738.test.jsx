@@ -237,7 +237,7 @@ describe('montar', () => {
     await clicar(screen.getByTestId('relatorio-condicao-mais'));
     expect(screen.getByTestId('relatorio-em-palavras')).toHaveTextContent('Filtro');
     await clicar(within(screen.getAllByTestId('relatorio-coluna')[1]).getByRole('button', { name: /^Tirar/ }));
-    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Saem junto');
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Sai junto');
     await noDialogo('Tirar');
     expect(colunas()).toEqual(['QuantidadeSoma']);
   });

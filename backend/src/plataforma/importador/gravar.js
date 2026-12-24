@@ -65,7 +65,7 @@ export const criarGravacao = (porta, importador) => {
     if (i.situacao === 'SIMULADA' && !i.simulacao?.por_situacao?.PRONTA) throw recusa('NADA_PARA_GRAVAR', 'nenhuma linha está pronta para gravar; veja os motivos e corrija a planilha', null, conflito);
     if (i.situacao === 'SIMULADA' && i.simulacao_digest === simulacao) {
       if (Date.now() - i.simulada_em.getTime() > SIMULACAO_VALE_MS) throw recusa('SIMULACAO_VENCIDA', 'esta conferência tem mais de um dia; confira de novo antes de gravar', null, conflito);
-      const todas = await base.banco.linhas(i, { situacoes: ['PRONTA'], limite: LIMITES.linhas });
+      const todas = await base.banco.linhas(i, { situacoes: ['PRONTA'], limite: LIMITES.lidas });
       if ((await importador.reconferir(contexto, pessoa, empresaId, i, d, todas)).size) throw recusa('CADASTRO_MUDOU', 'uma lista usada por esta planilha (como categoria, unidade ou tipo) mudou depois da conferência; confira de novo', null, conflito);
     }
     const r = await base.banco.pegarVez(contexto, i, simulacao, d.do_cliente === true);
@@ -85,7 +85,7 @@ export const criarGravacao = (porta, importador) => {
       let entregas;
       if (d.junta) {
         const grupos = new Map();
-        for (const l of await base.banco.linhas(r.vez, { situacoes: ['PRONTA'], limite: LIMITES.linhas })) { const k = d.junta.chave(l.corpo); if (grupos.has(k)) grupos.get(k).push(l); else grupos.set(k, [l]); }
+        for (const l of await base.banco.linhas(r.vez, { situacoes: ['PRONTA'], limite: LIMITES.lidas })) { const k = d.junta.chave(l.corpo); if (grupos.has(k)) grupos.get(k).push(l); else grupos.set(k, [l]); }
         let quantas = 0;
         entregas = [...grupos.values()].filter((g) => { const cabe = quantas === 0 || quantas + g.length <= limite; quantas += g.length; return cabe; });
       } else entregas = (await base.banco.linhas(r.vez, { situacoes: ['PRONTA'], limite })).map((/** @type {any} */ l) => [l]);

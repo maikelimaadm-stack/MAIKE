@@ -4,6 +4,7 @@ import { AppError } from '../../shared/errors/AppError.js';
 import { TIPO_AUTOMACAO } from '../../../../compartilhado/plataforma/automacoes/index.js';
 import { agendador, recomeco } from './agendador.js';
 import { emGravacao } from './gravacao.js';
+import { resolverSituacoes } from './propostas.js';
 import { REGRAS } from './regrasPublicadas.js';
 
 const naoAchei = () => new AppError('PLATAFORMA_NAO_ENCONTRADO', 'automação não encontrada', { details: { motivo: 'automacao_nao_encontrada' } });
@@ -20,6 +21,7 @@ const ligar = async (contexto, { id, empresaId, ativo, operationId }) => (await 
   const doc = ativo && !atual.ativo ? await REGRAS.documento(tx, atual.cliente_id, atual.definicao_id, atual.definicao_versao) : null;
   if (ativo && !atual.ativo && !doc?.quando) throw naoAchei();
   const nova = await tx.automacao.update({ where: onde, data: { ativo, ...(ativo ? {} : { falhas: 0, ultimo_erro: null }), ...(doc ? await recomeco(tx, atual, doc.quando, new Date()) : {}) } });
+  if (!ativo && atual.ativo) await resolverSituacoes(tx, [id]);
   await anotar({ acao: ativo ? 'automacao.ligar' : 'automacao.desligar', entidade: 'Automacao', id, antes: { ativo: atual.ativo }, depois: { ativo } });
   return publica(nova);
 }))).resposta;

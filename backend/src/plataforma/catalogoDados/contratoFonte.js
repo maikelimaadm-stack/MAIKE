@@ -34,6 +34,7 @@
  * conforme o produto; o valor está na moeda do título). O motor recusa somar linhas de unidades diferentes.
  * `pesa`: o número é por unidade de OUTRO (o preço de cada quilo): a média dele leva em conta quantos foram, e pede a unidade desse
  * outro separada (D-PROD-855).
+ * `zerados`: num retrato que só traz o que tem saldo, como achar o que acabou, para a automação que soma (D-PROD-856).
  * `cadastro`: o campo é o id de um item do catálogo do sistema (`produto`, `bem_patrimonial`): dá para recortar por ele.
  *
  * A validação é fail-closed, contra os metadados do banco: fonte com problema derruba o catálogo na subida.
@@ -62,7 +63,7 @@ const PROIBIDOS = /(^|_)(cpf|cnpj|rg|senha|token|telefone|email|endereco|data_na
  * @typedef {{
  *   id: string, modulo: string, nome: string, descricao: string, versao: number, natureza: string, modelo?: string,
  *   ler?: (pedido: PedidoDeLeitura) => Promise<Array<Record<string, any>>>, chave?: string[],
- *   exige: Exigencia[], exportavel?: boolean, filtro_base?: Record<string, any>, data?: string, periodo_livre?: boolean, por_registro?: boolean, registro?: string, abre?: { tipo?: string, id?: string, numero?: string, titulo?: string, so_se?: readonly [string, any] }, fatos?: any[], campos: CampoDaFonte[],
+ *   exige: Exigencia[], exportavel?: boolean, filtro_base?: Record<string, any>, zerados?: { filtro: Record<string, any>, campos: readonly string[], quais: (pedido: any) => Promise<string[]> }, data?: string, periodo_livre?: boolean, por_registro?: boolean, registro?: string, abre?: { tipo?: string, id?: string, numero?: string, titulo?: string, so_se?: readonly [string, any] }, fatos?: any[], campos: CampoDaFonte[],
  * }} Fonte
  * @typedef {Map<string, { fields: ReadonlyArray<any> }>} Modelos  metadados do banco, por nome do modelo
  * @typedef {{ telas: Record<string, any>, acoes: readonly string[], modelos: Modelos, cadastros: readonly string[] }} Referencias

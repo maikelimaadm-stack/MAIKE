@@ -38,7 +38,7 @@ function Numeros({ empresaId, pedido }) {
         return (
           <li key={c.id}>
             <span>{c.nome}</span>
-            <div><b>{(coluna && linha && celulaNaTela(coluna, linha)) || (r ? "0" : "…")}</b><Variacao id={c.id} variacao={linha?.valores[`${c.id}_var`]} /></div>
+            <div><b>{(coluna && linha && celulaNaTela(coluna, linha)) || (!r ? "…" : linha ? t("reports.semDados", "Sem dados") : "0")}</b><Variacao id={c.id} variacao={linha?.valores[`${c.id}_var`]} /></div>
           </li>
         );
       })}
@@ -53,7 +53,9 @@ function Cartao({ empresaId, cartao, periodo, ajustar }) {
   return (
     <section className="mk-pnl__cartao" data-testid="painel-cartao" aria-label={cartao.titulo} aria-busy={antigo || (!r && !error)}>
       {ajustar ? <button type="button" className="tb-btn tb-btn-icon mk-pnl__ajustar" aria-label={t("reports.ajustarNome", "Ajustar {{nome}}", { nome: cartao.titulo })} title={t("reports.ajustar", "Ajustar")} onClick={() => ajustar(cartao)}><Editar className="h-4 w-4" aria-hidden /></button> : null}
-      {r?.grafico ? <GraficoDoRelatorio grafico={r.grafico} colunas={r.colunas} titulo={cartao.titulo} aoAbrirLinha={antigo ? null : setLinha} /> : (
+      {r?.grafico ? <GraficoDoRelatorio grafico={r.grafico} colunas={r.colunas} titulo={cartao.titulo} aoAbrirLinha={antigo ? null : setLinha} /> : null}
+      {r?.grafico && r.cortadas ? <Nota>{t("reports.soAsPrimeiras", { one: "São as primeiras; {{count}} ficou de fora.", other: "São as primeiras; {{count}} ficaram de fora." }, { count: r.cortadas })}</Nota> : null}
+      {r?.grafico ? null : (
         <div className="mk-graf">
           <h4>{cartao.titulo}</h4>
           {error ? <><Nota>{fraseDaRecusa(error, semInternet())}</Nota><Botao rotulo={t("common.tentarNovamente", "Tentar novamente")} onClick={() => void refetch()} /></>

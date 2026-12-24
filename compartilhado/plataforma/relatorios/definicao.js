@@ -130,6 +130,8 @@ export const conferirRelatorio = (doc, { existe, publicado = false, daTela = fal
   });
 
   const emGrupo = agrupado(doc);
+  /** Na tela, o código de um campo que saiu não diz nada. @param {any} c */
+  const queSaiu = (c) => (daTela ? `a coluna "${c.nome ?? 'sem nome'}" usa um campo que saiu ou que você não pode ver: tire a coluna` : `este campo não existe ou você não pode ver: ${c.campo}`);
   if (!doc.colunas.length) falta('falta', 'colunas', 'escolha ao menos uma coluna');
   const daFonte = fonte ? camposDoMotor(fonte.campos) : {};
   doc.colunas.forEach((/** @type {any} */ c, /** @type {number} */ i) => {
@@ -145,7 +147,7 @@ export const conferirRelatorio = (doc, { existe, publicado = false, daTela = fal
       if (c.total !== undefined && !TOTAIS_DA_LISTA.includes(c.total)) barra('formato', `${onde}.total`, `total: ${TOTAIS_DA_LISTA.join(', ')}`);
       if (!fonte) return;
       const de = achar(c.campo);
-      if (!de) falta('campo_desconhecido', `${onde}.campo`, `este campo não existe ou você não pode ver: ${c.campo}`);
+      if (!de) falta('campo_desconhecido', `${onde}.campo`, queSaiu(c));
       else if (emGrupo) falta('grupo', onde, `"${de.nome}" não cabe num relatório agrupado: agrupe por ele, ou diga a conta (soma, média…)`);
       else if (c.total && c.total !== 'contagem' && !agregacoesDoTipo(de.tipo).includes(c.total)) falta('conta', `${onde}.total`, `"${c.total}" não serve para "${de.nome}"`);
       return;
@@ -156,12 +158,12 @@ export const conferirRelatorio = (doc, { existe, publicado = false, daTela = fal
       if (c.conta === 'contagem') { if (c.campo !== undefined) barra('formato', `${onde}.campo`, 'a contagem não leva campo'); return; }
       if (!fonte) return;
       const de = achar(c.campo);
-      if (!de) { falta('campo_desconhecido', `${onde}.campo`, `este campo não existe ou você não pode ver: ${c.campo}`); return; }
+      if (!de) { falta('campo_desconhecido', `${onde}.campo`, queSaiu(c)); return; }
       if (!agregacoesDoTipo(de.tipo).includes(c.conta)) { falta('conta', `${onde}.conta`, `"${c.conta}" não serve para "${de.nome}"`); return; }
       if (c.conta === 'media_ponderada') { const p = achar(c.peso); if (!p || !ehNumerico(p.tipo)) { falta('campo_desconhecido', `${onde}.peso`, 'a média ponderada pede o campo do peso, que é um número'); return; } }
-      // O preço de cada quilo não se mistura com o de cada saco: quem vale por unidade de outro campo pede a unidade dele.
-      const mede = achar(de.pesa);
-      if (mede?.unidade_de && c.conta !== 'contagem_distinta' && !doc.grupos.some((/** @type {any} */ g) => g?.campo === mede.unidade_de)) falta('unidade', 'grupos', `agrupe também por "${achar(mede.unidade_de)?.nome ?? mede.unidade_de}": "${de.nome}" é por unidade`);
+      // O preço de cada quilo não se mistura com o de cada saco: a média pela quantidade pede a unidade dela. Dinheiro já se separa por moeda.
+      const mede = c.conta === 'media_ponderada' ? achar(c.peso) : null;
+      if (mede?.unidade_de && !grandezaDoCampo(mede).dinheiro && !doc.grupos.some((/** @type {any} */ g) => g?.campo === mede.unidade_de)) falta('unidade', 'grupos', `agrupe também por "${achar(mede.unidade_de)?.nome ?? mede.unidade_de}": "${de.nome}" é por unidade`);
       // Quilo com litro não se soma: a coluna da unidade tem de separar os grupos. Dinheiro, não: a moeda é conferida na conta.
       if (de.unidade_de && de.grandeza !== 'dinheiro' && c.conta !== 'contagem_distinta' && !doc.grupos.some((/** @type {any} */ g) => g?.campo === de.unidade_de)) falta('unidade', 'grupos', `agrupe também por "${achar(de.unidade_de)?.nome ?? de.unidade_de}": "${de.nome}" tem a unidade nesse campo`);
       return;

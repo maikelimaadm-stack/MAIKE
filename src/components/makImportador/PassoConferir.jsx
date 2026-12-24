@@ -128,6 +128,7 @@ export default function PassoConferir({ mesa, empresaId }) {
         { rotulo: celular ? t("importer.repetidas", "Repetidas") : t("importer.existemOuRepetidas", "Já existem ou repetidas"), valor: repetidas }, { rotulo: t("importer.comErro", "Com erro"), valor: comErro, tom: "ruim" },
       ]} />
       <Olhe frases={avisos} testId="importacao-avisos" />
+      {situacao === "espera" && importacao.simulacao?.nao_cadastrados?.length ? <div className="mk-studio__aviso" role="status"><span>{t("importer.cadastrouOQueFaltava", "Cadastrou o que faltava? Confira de novo antes de gravar.")}</span><Botao rotulo={mesa.ocupada === "conferir" ? t("importer.conferindo", "Conferindo…") : t("importer.conferirDeNovo", "Conferir de novo")} onClick={() => void trocarParecidas(Boolean(rascunho?.parecidas))} disabled={Boolean(mesa.ocupada) || mesa.semPoderMudar} testId="importacao-conferir-de-novo" /></div> : null}
       <div className="mk-rel__troca">
         <Segmento rotulo={t("importer.quaisLinhas", "Quais linhas")} value={qual} onChange={(v) => setVendo(/** @type {any} */ (v))} testId="importacao-quais" opcoes={[{ value: "FORA", label: gravou ? t("importer.ficaramDeFora", "Ficaram de fora") : t("importer.ficamDeFora", "Ficam de fora") }, { value: "DENTRO", label: gravou ? t("importer.gravadas", "Gravadas") : t("importer.prontas", "Prontas") }]} />
         {gravou ? null : <small>{t("importer.nadaGravadoAinda", "Nada foi gravado ainda. Só as prontas entram.")}</small>}
