@@ -42,13 +42,13 @@ before(async () => {
   const [m] = await guardarPecas(servico, { operation_id: op(), empresa_id: A.empresa.id, pecas: pecasDoModelo(DESCONTO_DE_FUNCIONARIOS) });
   modulo = certo(await cena.publicar(A.admin, certo(await cena.publicar(A.admin, m.definicao)).definicao, 'todos')).definicao;
 
-  const parcela = (k, data) => ({ c_pessoa: { id: ana.id }, c_tipo: 'o_compra_no_nome_dele', c_motivo: 'Farmácia', c_data: data, c_total: '777.77', c_parcelado: true, c_parcela: String(k), c_parcelas: '3', c_autorizado: true });
+  const parcela = (k, data) => ({ c_pessoa: { id: ana.id }, c_tipo: 'o_compra', c_motivo: 'Farmácia', c_data: data, c_total: '777.77', c_parcelado: true, c_parcela: String(k), c_parcelas: '3', c_autorizado: true });
   const arquivo_id = randomUUID();
   compra = await lancar({ ...parcela(1, '2026-12-10'), c_fotos: [{ arquivo_id, nome: 'nota.jpg', mime: 'image/jpeg', tamanho: FOTO.length }] }, A.admin, { arquivos: [{ arquivo_id, mime: 'image/jpeg', conteudo: FOTO.toString('base64') }] });
   foto = arquivo_id;
   await lancar(parcela(2, '2027-01-01'));
   await lancar(parcela(3, '2027-02-01'));
-  await lancar({ c_pessoa: { id: ana.id }, c_tipo: 'o_vale_ou_adiantamento', c_data: '2026-12-15', c_total: '200', c_autorizado: true });
+  await lancar({ c_pessoa: { id: ana.id }, c_tipo: 'o_vale', c_data: '2026-12-15', c_total: '200', c_autorizado: true });
   await lancar({ c_pessoa: { id: beto.id }, c_tipo: 'o_falta', c_data: '2026-12-16', c_dia: '2026-12-14', c_dias: '1', c_total: '90' });
   semValores = await A.pessoa([linha(`studio:${modulo.id}`, ['visualizar', 'novo', 'editar', 'exportar'], { grupos: {} }), ...TELAS]);
 });
@@ -119,8 +119,8 @@ describe('quem não pode ver valores', () => {
   });
 
   test('lança sem valor, o registro fica com a pendência, e quem pode completa', async () => {
-    recusou(await enviar(semValores.token, { valores: { c_pessoa: { id: beto.id }, c_tipo: 'o_dano_ou_perda', c_motivo: 'Vidro do trator', c_data: '2026-12-20', c_total: '10' } }), 400, 'registro_invalido');
-    const r = await lancar({ c_pessoa: { id: beto.id }, c_tipo: 'o_dano_ou_perda', c_motivo: 'Vidro do trator', c_data: '2026-12-20' }, semValores.token);
+    recusou(await enviar(semValores.token, { valores: { c_pessoa: { id: beto.id }, c_tipo: 'o_dano', c_motivo: 'Vidro do trator', c_data: '2026-12-20', c_total: '10' } }), 400, 'registro_invalido');
+    const r = await lancar({ c_pessoa: { id: beto.id }, c_tipo: 'o_dano', c_motivo: 'Vidro do trator', c_data: '2026-12-20' }, semValores.token);
     const x = await enviar(A.admin, { acao: 'alterar', registro_id: r.id, versao_registro: r.versao, valores: { c_total: '350.4' } });
     assert.equal(x.status, 200, JSON.stringify(x.corpo));
     assert.equal(x.corpo.registro.valores.c_valor, '350.4');

@@ -8,12 +8,14 @@ import * as S from '../../compartilhado/makStudio/index.js';
 import { consultarRegistros, prepararConsulta } from '../../compartilhado/makStudio/consulta.js';
 import { fonteDoModulo } from '../../compartilhado/makStudio/fonte.js';
 import { decimal } from '../../compartilhado/plataforma/index.js';
+import { listaDoModulo } from '../../compartilhado/makStudio/tela.js';
+import { linhaDoCelular } from '@/domain/makStudio/usoNaTela';
 
 const def = modelo.pecas[0].documento;
 const ANA = { id: 'p-ana', rotulo: 'Ana' };
 const BIA = { id: 'p-bia', rotulo: 'Bia' };
-const preparar = (valores, grupos = null) => S.prepararRegistro(def, { c_pessoa: ANA, c_tipo: 'o_vale_ou_adiantamento', c_autorizado: true, ...valores }, { hoje: '2026-12-24', agora: '2026-12-24T12:00:00.000Z', usuario: { id: 'u1', rotulo: 'Dono' }, grupos });
-const parcela = (total, k, n, mais = {}) => preparar({ c_tipo: 'o_compra_no_nome_dele', c_motivo: 'Farmácia', c_total: total, c_parcelado: true, c_parcela: String(k), c_parcelas: String(n), ...mais });
+const preparar = (valores, grupos = null) => S.prepararRegistro(def, { c_pessoa: ANA, c_tipo: 'o_vale', c_autorizado: true, ...valores }, { hoje: '2026-12-24', agora: '2026-12-24T12:00:00.000Z', usuario: { id: 'u1', rotulo: 'Dono' }, grupos });
+const parcela = (total, k, n, mais = {}) => preparar({ c_tipo: 'o_compra', c_motivo: 'Farmácia', c_total: total, c_parcelado: true, c_parcela: String(k), c_parcelas: String(n), ...mais });
 const soma = (lista) => decimal.escreverDecimal(lista.reduce((t, v) => decimal.somar(t, decimal.lerDecimal(v)), decimal.lerDecimal('0')), 2);
 
 describe('a conta do mês', () => {
@@ -53,6 +55,15 @@ describe('a conta do mês', () => {
   });
 });
 
+describe('a linha do celular', () => {
+  const linha = (grupos) => linhaDoCelular(def, listaDoModulo(def, grupos).colunas, { titulo: 'Ana · Compra', valores: S.valoresVisiveis(def, parcela('300', 1, 3, { c_data: '2026-12-10' }).valores, grupos) }).detalhe.replace(/\s/g, ' ');
+  it('diz o dia, o valor do mês e do que se trata, sem números soltos; sem poder ver valores, só o dia e o assunto', () => {
+    expect(linha(null)).toBe('10/12 · R$ 100,00 · Farmácia');
+    expect(linha({})).toMatch(/^10\/12 · Farmácia/);
+    expect(linha({})).not.toMatch(/100|300/);
+  });
+});
+
 describe('os avisos', () => {
   const avisos = (v, grupos) => preparar(v, grupos).avisos.map((a) => a.mensagem);
   it('sem autorização avisa, e não impede; dano avisa sempre; falta, nunca', () => {
@@ -60,7 +71,7 @@ describe('os avisos', () => {
     expect(avisos({ c_total: '10', c_autorizado: false })[0]).toMatch(/autorize o desconto antes/);
     expect(avisos({ c_total: '10', c_autorizado: null })).toHaveLength(1);
     expect(avisos({ c_total: '10' })).toEqual([]);
-    expect(avisos({ c_total: '10', c_tipo: 'o_dano_ou_perda', c_motivo: 'Vidro' })[0]).toMatch(/combinado antes/);
+    expect(avisos({ c_total: '10', c_tipo: 'o_dano', c_motivo: 'Vidro' })[0]).toMatch(/combinado antes/);
     expect(avisos({ c_total: '10', c_tipo: 'o_falta', c_autorizado: false })).toEqual([]);
   });
 });

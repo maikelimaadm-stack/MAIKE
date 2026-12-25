@@ -40,7 +40,7 @@ const usarAgora = async () => { await waitFor(() => expect(screen.getByTestId('s
 it('escolher um pronto e tocar em Usar agora já abre o lançamento, com o módulo em uso', async () => {
   await abrir();
   expect(await screen.findByText('O que você quer controlar?')).toBeInTheDocument();
-  await escolher(/^Visita técnica/);
+  await escolher(/^Frete/);
   expect(gravacoes()).toEqual([]);
   await usarAgora();
   await waitFor(() => expect(screen.getByTestId('endereco')).toHaveTextContent('/modulocriado?m=mod_1&lancar=1'));
@@ -50,7 +50,7 @@ it('escolher um pronto e tocar em Usar agora já abre o lançamento, com o módu
 
 it('a primeira mudança já fica guardada, sem botão de salvar', async () => {
   await abrir();
-  await escolher(/^Visita técnica/);
+  await escolher(/^Frete/);
   await clicar(screen.getAllByRole('button', { name: 'Novo campo' })[0]);
   const janela = await screen.findByTestId('studio-janela-campo');
   await act(async () => { fireEvent.change(within(janela).getByTestId('studio-campo-nome'), { target: { value: 'Turno' } }); });
