@@ -21,6 +21,7 @@ export const LANCAMENTOS = Object.freeze({
     novo: [['LANCAR_ATIVIDADE', 'novo'], ['PROCESSOS_AREA', 'novo'], ['PROCESSOS_AREA', 'salvar']],
     editar: [['LANCAR_ATIVIDADE', 'editar'], ['PROCESSOS_AREA', 'editar'], ['PROCESSOS_AREA', 'salvar']],
   },
+  entrada_animais: { visualizar: [['LOTES', 'visualizar']], novo: [['LOTES', 'novo']], editar: [['LOTES', 'editar']] },
 });
 /** O que a pessoa pode num cadastro do sistema; `salvar`, a permissão antiga, vale por criar e editar, como nas rotas. @param {import('./acesso.js').AcessoDaPorta} a @param {string} alvo */
 const acoesDoCadastro = (a, alvo) => {

@@ -22,6 +22,7 @@ const CADASTRO_DA_OPERACAO = Object.freeze({
   'maquinas.consultar': 'bem_patrimonial', 'maquinas.detalhar': 'bem_patrimonial',
   'abastecimento.confirmar': 'abastecimento', 'abastecimento.corrigir': 'abastecimento', 'abastecimento.consultar': 'abastecimento', 'abastecimento.detalhar': 'abastecimento',
   'cadastros.atividade.confirmar': 'atividade', 'atividades.varios_pastos.confirmar': 'atividade', 'atividades.consultar': 'atividade',
+  'cadastros.lote.criar': 'entrada_animais',
 });
 /** Correção (D-PROD-875): sem campo criado dito, nada deles vai no pedido. No registro novo vai vazio, para os que já vêm preenchidos. */
 const CORRECOES = Object.freeze(['abastecimento.corrigir']);

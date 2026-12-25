@@ -3,7 +3,7 @@
  * que ela criou nos cadastros do sistema e as ligações entre uma coisa e outra. Nada disto fica guardado.
  *
  *  1. campo criado num cadastro vira coluna da lista daquele cadastro (Produtos, Máquinas e bens, Parceiros, Setores, Depósitos) ou
- *     daquele lançamento (Abastecimentos, Atividades);
+ *     daquele lançamento (Abastecimentos, Atividades, Entradas de animais);
  *  2. quem cita o cadastro ganha essas colunas também: o movimento do estoque mostra o campo criado no produto;
  *  3. módulo criado que aponta para um cadastro ou para outro módulo ganha as colunas do que ele aponta: a venda mostra a
  *     cidade do cliente. Um passo só: não segue a ligação da ligação.
@@ -12,6 +12,7 @@
  */
 import { studioLigadoPara } from './studioLigado.js';
 import { colunasDosExtras, PREFIXO_DOS_EXTRAS } from './camposExtras.js';
+import { lerEntradasDeAnimais } from './entradasDeAnimais.js';
 import { lerDepositos } from './fontes/depositos.js';
 import { diaDaFazenda, fontesDoStudio } from './leiturasStudio.js';
 
@@ -25,8 +26,11 @@ const LISTA_DO_CADASTRO = Object.freeze(/** @type {Record<string, { fonte: strin
   area: { fonte: 'pastos.areas', nome: 'Pasto' },
   abastecimento: { fonte: 'patrimonio.abastecimentos', nome: 'Abastecimento' },
   atividade: { fonte: 'atividades.lancamentos', nome: 'Atividade' },
+  entrada_animais: { fonte: 'rebanho.entradas', nome: 'Entrada de animais' },
 }));
 const DE_MODULO = 'modulo:';
+/** As listas que se leem por função própria: com campo criado, a mesma leitura traz também a coluna deles. @type {Record<string, any>} */
+const COM_EXTRAS = { local_estoque: lerDepositos({ com_extras: true }), entrada_animais: lerEntradasDeAnimais({ com_extras: true }) };
 
 /** O que uma coluna ligada herda da coluna de lá. @param {any} c */
 const daColuna = ({ tipo, casas, grandeza, unidade, opcoes, opcoes_da_pessoa, calculado, leitura }) => Object.fromEntries(Object.entries({ tipo, casas, grandeza, unidade, opcoes, opcoes_da_pessoa, calculado, leitura }).filter(([, v]) => v !== undefined));
@@ -66,7 +70,7 @@ export const fontesDaPessoa = async (db, contexto, empresaId, catalogo) => {
   for (const [alvo, colunas] of extras) {
     const { fonte } = LISTA_DO_CADASTRO[alvo];
     const base = catalogo.get(fonte);
-    mudadas.set(fonte, comColunas(alvo === 'local_estoque' ? { ...base, ler: lerDepositos({ com_extras: true }) } : base, colunas));
+    mudadas.set(fonte, comColunas(Object.hasOwn(COM_EXTRAS, alvo) ? { ...base, ler: COM_EXTRAS[alvo] } : base, colunas));
   }
   const comExtras = new Map(mudadas);
   if (extras.size) {

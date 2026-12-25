@@ -91,7 +91,7 @@ const acertarCampo = (campo) => {
   return c;
 };
 /** D-PROD-875: o servidor já aceita campos nos lançamentos; a conversa só oferece quando a tela deles entrar. */
-const SEM_TELA = Object.freeze(['abastecimento', 'atividade']);
+const SEM_TELA = Object.freeze(['abastecimento', 'atividade', 'entrada_animais']);
 export const EXTENSIVEIS = cadastrosExtensiveis(CATALOGO_DO_MAIKE).filter((c) => !SEM_TELA.includes(c.id));
 const semPlural = (/** @type {any} */ v) => semAcento(String(v ?? '')).replace(/s\b/g, '').trim();
 /** "Produtos", "máquinas", "depósito": o código do cadastro, quando não deixa dúvida. @param {any} v */

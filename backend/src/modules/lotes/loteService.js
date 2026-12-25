@@ -9,6 +9,7 @@ import { exigirVersaoEsperada, separarVersaoEsperada } from '../../shared/sincro
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { consultarMudancas } from '../../shared/sincronizacao/mudancasIncrementais.js';
+import { extrasParaGravar } from '../../plataforma/porta/camposExtras.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { reservarNumero, ESCOPO_TENANT } from '../sequencias/entidadeCodigoService.js';
 import { AppError, loteNotFound, loteDeleteBlocked, loteUpdateBlocked, setorNotFound, areaNotFound } from '../../shared/errors/AppError.js';
@@ -43,6 +44,8 @@ import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 export const ENTIDADE_SEQUENCIA = 'Lote';
 
 export const escopoDaNumeracao = () => ESCOPO_TENANT;
+/** D-PROD-878: os campos criados no MAK Studio ficam na entrada (o lançamento), nunca no grupo do pasto. */
+export const ALVO_DOS_EXTRAS = 'entrada_animais';
 
 const textoOuNulo = (valor) => {
   if (typeof valor !== 'string') return valor === undefined ? undefined : null;
@@ -537,7 +540,7 @@ export const criar = async (contexto, corpo) => {
         ? { cliente_id: auth.clienteId, excluido: true, registro: null }
         : null;
     },
-    criar: (id) => criarNaTransacao(contexto, auth, prisma, campos, id, linhas, pagamento),
+    criar: (id) => criarNaTransacao(contexto, auth, prisma, campos, id, linhas, pagamento, entrada),
   });
   return registro;
 };
@@ -550,8 +553,9 @@ export const criar = async (contexto, corpo) => {
  * @param {string|null} idDoAparelho
  * @param {Array<Record<string, any>>} [linhas] etapa 2: as linhas por categoria (vazio = entrada no formato antigo)
  * @param {ReturnType<typeof pagamentoDoCorpo>} [pagamento] etapa 2: o pagamento da compra (conta a pagar, se a empresa usa o financeiro)
+ * @param {Record<string, any>} [entrada] o corpo, de onde saem os campos criados no MAK Studio (D-PROD-878)
  */
-const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, linhas = [], pagamento = null) => {
+const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, linhas = [], pagamento = null, entrada = {}) => {
   const criado = await prisma.$transaction(async (tx) => {
     const empresaId = String(campos.empresa_id);
     const motivo = String(campos.tipo);
@@ -587,6 +591,7 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
 
     // Etapa 2: a conta a pagar da compra, pelos núcleos da Central de Lançamentos, nesta mesma transação
     // (empresa sem perfil financeiro → null: a entrada só guarda o custo).
+    const extras = await extrasParaGravar(tx, contexto, ALVO_DOS_EXTRAS, entrada, { empresa_id: empresaId });
     const operacaoFinanceiraId = pagamento
       ? await gerarContaAPagarDaEntrada(tx, contexto, {
         clienteId: auth.clienteId,
@@ -643,6 +648,7 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
       motivo_outros: campos.motivo_outros ?? null,
       observacoes: campos.observacoes ?? null,
       campos_personalizados: campos.campos_personalizados ?? {},
+      ...extras.dados,
     });
 
     // Etapa 2: as linhas por categoria (a entrada é relida com elas). Etapa 3B-2: sempre gravadas (corpo antigo = uma).
@@ -655,7 +661,7 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
         acao: 'create',
         entidade: 'Lote',
         entidadeId: registro.id,
-        dadosNovos: publico,
+        dadosNovos: { ...publico, ...extras.depois },
       },
       tx
     );
@@ -670,6 +676,7 @@ const criarNaTransacao = async (contexto, auth, prisma, campos, idDoAparelho, li
   return criado;
 };
 
+const SO_EXTRAS = Object.freeze(['extras', 'extras_versao', 'versao_esperada', 'estado_esperado']);
 /** @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto @param {string} id @param {Record<string, unknown>} corpo */
 export const atualizar = async (contexto, id, corpo) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -688,9 +695,13 @@ export const atualizar = async (contexto, id, corpo) => {
     if (!anterior || anterior.excluido_em) throw loteNotFound();
     // D-PROD-316: a versão que a pessoa viu ainda é a atual (sob a trava da linha), senão 409 com quem alterou.
     // D-PROD-342: com o pedido, a repetição da MESMA edição (resposta perdida com o sinal fraco) não é conflito.
-    await exigirVersaoEsperada(tx, { clienteId: auth.clienteId, entidade: 'Lote', registro: anterior, versaoEsperada: separarVersaoEsperada(entrada).versaoEsperada, rotulo: 'O lote', pedido: camposDe(entrada) });
-
+    // D-PROD-878: campo criado ainda por gravar nunca conta como repetição; e a repetição de quem só mudou eles não grava nada.
     const campos = camposDe(entrada);
+    const extras = await extrasParaGravar(tx, contexto, ALVO_DOS_EXTRAS, entrada, { id, empresa_id: anterior.empresa_id });
+    const mudouExtras = Object.keys(extras.dados).length > 0;
+    if (entrada?.extras !== undefined && !mudouExtras && Object.keys(entrada).every((k) => SO_EXTRAS.includes(k))) return comoLotePublico(anterior);
+    await exigirVersaoEsperada(tx, { clienteId: auth.clienteId, entidade: 'Lote', registro: anterior, versaoEsperada: separarVersaoEsperada(entrada).versaoEsperada, rotulo: 'O lote', pedido: mudouExtras ? {} : campos });
+
     /** @type {Record<string, unknown>} */
     const patch = { ...campos };
 
@@ -759,6 +770,7 @@ export const atualizar = async (contexto, id, corpo) => {
       patch.setor_nome = setor.setor_nome;
     }
 
+    Object.assign(patch, extras.dados);
     const registro = Object.keys(patch).length
       ? await atualizarLotePorId(tx, auth.clienteId, id, patch)
       : anterior;
@@ -776,8 +788,8 @@ export const atualizar = async (contexto, id, corpo) => {
         acao: 'update',
         entidade: 'Lote',
         entidadeId: id,
-        dadosAnteriores: comoLotePublico(anterior),
-        dadosNovos: publico,
+        dadosAnteriores: { ...comoLotePublico(anterior), ...extras.antes },
+        dadosNovos: { ...publico, ...extras.depois },
       },
       tx
     );

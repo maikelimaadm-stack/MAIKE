@@ -73,7 +73,8 @@ const planejar = async () => {
   return (await A.ok(A.req('POST', '/processos-area', x.token, { modelo_processo_id: m.id, area_ids: [x.area1.id], data_inicio: '2027-06-01' }), 201))[0];
 };
 const naEtapa = (p, extra = {}, tok = x.token) => {
-  const { empresa_id: _e, area_id: _a, tipo_atividade_id: _t, ...c } = corpo(extra);
+  const c = /** @type {any} */ (corpo(extra));
+  for (const k of ['empresa_id', 'area_id', 'tipo_atividade_id']) delete c[k];
   return A.req('POST', `/processos-area/${p.id}/etapas/${p.etapas[0].id}/apontamentos`, tok, c);
 };
 const camposDe = (processo) => processo.etapas.flatMap((e) => e.apontamentos.map((a) => a.extras));
@@ -118,8 +119,8 @@ describe('D-PROD-877 — campos criados na atividade', () => {
   });
 
   test('em vários pastos o valor se repete igual em cada um, também o número', async () => {
-    const { id: _id, ...igual } = await prisma().areaPastagem.findUnique({ where: { id: x.area1.id } });
-    const outro = await prisma().areaPastagem.create({ data: { ...igual, numero_area: 'PT-OUTRO', nome: 'PASTO OUTRO', coordenadas: undefined } });
+    const igual = await prisma().areaPastagem.findUnique({ where: { id: x.area1.id } });
+    const outro = await prisma().areaPastagem.create({ data: { ...igual, id: undefined, numero_area: 'PT-OUTRO', nome: 'PASTO OUTRO', coordenadas: undefined } });
     const r = await A.ok(A.req('POST', `${AVULSOS}/lote`, x.token, { empresa_id: x.e1.id, area_ids: [x.area1.id, outro.id], tipo_atividade_id: tipo.id, data: '2027-06-10', quantidade: 10, operation_id: opId(), produtos: linhas().produtos, ...com(TUDO) }), 201);
     assert.deepEqual(r.apontamentos.map((a) => a.extras), [TUDO, TUDO]);
     assert.deepEqual(r.apontamentos.map((a) => a.quantidade), [5, 5], 'só a quantidade se reparte');

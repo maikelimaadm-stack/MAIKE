@@ -29,12 +29,13 @@
 import { getPrismaClient } from '../../database/prismaClient.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError, loteNotFound, setorNotFound, areaNotFound } from '../../shared/errors/AppError.js';
+import { extrasParaGravar } from '../../plataforma/porta/camposExtras.js';
 import { registrarEvento } from '../auditoria/auditService.js';
 import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
 import { buscarLote, atualizarLotePorId } from './loteRepository.js';
 import { exigirFornecedorAssociavel } from '../fornecedores/fornecedorDominio.js';
 import { casasDaMoedaDaEmpresa } from './contaAPagarDaEntrada.js';
-import { camposDe, conferirCompra, exigirSemContaAPagarAtiva, linhasDaEntrada } from './loteService.js';
+import { ALVO_DOS_EXTRAS, camposDe, conferirCompra, exigirSemContaAPagarAtiva, linhasDaEntrada } from './loteService.js';
 import { origemDerivadaDeManejo } from './loteOrigem.js';
 import { comChavesAntigas, comNomesNovos, NOMES_ANTIGOS_DA_ENTRADA } from './nomesDaEntrada.js';
 import { movimentosQueCitam, temLegadoPorNome, outraFonteVinculada, auditoriaExplicada } from './loteExclusaoService.js';
@@ -176,7 +177,9 @@ export const lerCorrecaoEntrada = (corpo) => {
     throw invalido('a origem da entrada não pode virar origem de manejo', { field: 'campos.origem', reason: 'classe_de_origem_imutavel' });
   }
   if (!Object.keys(campos).length && !Object.keys(administrativos).length) throw invalido('nenhum campo para corrigir', { field: 'campos' });
-  return { operationKey, motivo, esperado, campos, administrativos };
+  // D-PROD-878: os campos criados no MAK Studio, na mesma correção; quem os confere é a definição deles.
+  const extras = corpo.extras === undefined ? {} : { extras: corpo.extras, ...(corpo.extras_versao === undefined ? {} : { extras_versao: corpo.extras_versao }) };
+  return { operationKey, motivo, esperado, campos, administrativos, extras };
 };
 
 const isoDe = (d) => (d instanceof Date ? d.toISOString() : String(d));
@@ -193,7 +196,7 @@ export const corrigirEntradaLote = async (contexto, id, corpo, comoLotePublico) 
   const e = lerCorrecaoEntrada(corpo);
   // Etapa 3D: a impressão digital usa as chaves com os nomes antigos (mesma ordem): a correção gravada antes dos
   // renomes e repetida depois (resposta perdida, fila do aparelho) continua sendo a MESMA operação.
-  const fingerprint = fingerprintDePayload({ id, campos: comChavesAntigas(e.campos), administrativos: comChavesAntigas(e.administrativos), motivo: e.motivo, esperado: e.esperado });
+  const fingerprint = fingerprintDePayload({ id, campos: comChavesAntigas(e.campos), administrativos: comChavesAntigas(e.administrativos), motivo: e.motivo, esperado: e.esperado, ...e.extras });
   const r = await getPrismaClient().$transaction(async (tx) =>
     executarComIdempotencia(tx, {
       clienteId: auth.clienteId,
@@ -267,6 +270,7 @@ const executarCorrecao = async (tx, contexto, id, e, comoLotePublico) => {
     if (setor && area.setor_id !== setor.id && ('setor_id' in c || 'area_destino_id' in c)) throw invalido('a área de entrada não pertence ao setor informado', { field: 'campos.area_destino_id', reason: 'area_fora_do_setor' });
   }
 
+  const extras = await extrasParaGravar(tx, contexto, ALVO_DOS_EXTRAS, e.extras, { id, empresa_id: lote.empresa_id });
   const anteriorPublico = comoLotePublico(lote);
   /** @type {Record<string, unknown>} */
   const resposta = { lote_id: id };
@@ -345,6 +349,7 @@ const executarCorrecao = async (tx, contexto, id, e, comoLotePublico) => {
     setor_nome: setor?.nome ?? null,
     area_destino_id: area?.id ?? null,
     area_destino_nome: area?.nome ?? null,
+    ...extras.dados,
   });
   // Etapa 3B-1 (D-PROD-410): no modelo pasto × categoria o nome do grupo é calculado e o identificador muda só pelo
   // comando do identificador; o cadastro da entrada não reescreve posição.
@@ -354,8 +359,8 @@ const executarCorrecao = async (tx, contexto, id, e, comoLotePublico) => {
     acao: 'correcao_entrada',
     entidade: 'Lote',
     entidadeId: id,
-    dadosAnteriores: anteriorPublico,
-    dadosNovos: { ...publico, motivo_correcao: e.motivo, operation_id: e.operationKey, ...(resposta.evento_id ? { evento_id: resposta.evento_id } : {}) },
+    dadosAnteriores: { ...anteriorPublico, ...extras.antes },
+    dadosNovos: { ...publico, ...extras.depois, motivo_correcao: e.motivo, operation_id: e.operationKey, ...(resposta.evento_id ? { evento_id: resposta.evento_id } : {}) },
   }, tx);
   ponto('correcao_entrada:apos_auditoria');
   return { httpStatus: 200, body: { ...resposta, lote: publico } };
