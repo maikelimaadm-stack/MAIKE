@@ -21,6 +21,7 @@ const CADASTRO_DA_OPERACAO = Object.freeze({
   'cadastros.produto.criar': 'produto', 'cadastros.parceiro.criar': 'parceiro', 'cadastros.local_estoque.criar': 'local_estoque', 'cadastros.setor.criar': 'setor', 'cadastros.bem.criar': 'bem_patrimonial',
   'maquinas.consultar': 'bem_patrimonial', 'maquinas.detalhar': 'bem_patrimonial',
   'abastecimento.confirmar': 'abastecimento', 'abastecimento.corrigir': 'abastecimento', 'abastecimento.consultar': 'abastecimento', 'abastecimento.detalhar': 'abastecimento',
+  'cadastros.atividade.confirmar': 'atividade', 'atividades.varios_pastos.confirmar': 'atividade', 'atividades.consultar': 'atividade',
 });
 /** Correção (D-PROD-875): sem campo criado dito, nada deles vai no pedido. No registro novo vai vazio, para os que já vêm preenchidos. */
 const CORRECOES = Object.freeze(['abastecimento.corrigir']);
@@ -81,12 +82,12 @@ export const criarCamposDosCadastros = (contexto, empresaId, chamarRota) => {
       return {
         corpo: resto, extras: { extras: valores, extras_versao: x.versao },
         /** @param {any} resposta o cadastro como o ensaio o gravou, com os valores que já vêm e as contas */
-        linhas: (resposta) => { const gravado = resposta?.extras ?? valores; return x.campos.map((c) => ({ rotulo: String(c.rotulo), valor: valorEscrito(c, gravado[c.id], r) })).filter((l) => l.valor); },
+        linhas: (resposta) => { const gravado = (resposta?.apontamentos?.[0] ?? resposta)?.extras ?? valores; return x.campos.map((c) => ({ rotulo: String(c.rotulo), valor: valorEscrito(c, gravado[c.id], r) })).filter((l) => l.valor); },
       };
     },
     /** Uma consulta que devolve o cadastro com os campos criados em código: a IA os recebe pelo nome, sem o dado pessoal. @param {string} operacao @param {any} resposta */
     traduzir: async (operacao, resposta) => {
-      const linhas = Array.isArray(resposta?.items) ? resposta.items : resposta?.extras ? [resposta] : [];
+      const linhas = Array.isArray(resposta) ? resposta : Array.isArray(resposta?.items) ? resposta.items : resposta?.extras ? [resposta] : [];
       if (!CADASTRO_DA_OPERACAO[operacao] || !linhas.some((/** @type {any} */ l) => l?.extras)) return resposta;
       const x = await extensaoDe(operacao).catch(() => null);
       const r = x && await daFazenda();
@@ -96,6 +97,7 @@ export const criarCamposDosCadastros = (contexto, empresaId, chamarRota) => {
         const cheios = (x?.campos ?? []).filter((c) => !vazio(extras?.[c.id]) && !pessoal(c));
         return cheios.length ? { ...resto, [CAMPOS_CRIADOS]: Object.fromEntries(cheios.map((c) => [c.rotulo, valorEscrito(c, extras[c.id], r)])) } : resto;
       };
+      if (Array.isArray(resposta)) return resposta.map(um);
       return Array.isArray(resposta.items) ? { ...resposta, items: resposta.items.map(um) } : um(resposta);
     },
   };

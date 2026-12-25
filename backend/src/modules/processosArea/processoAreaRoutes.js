@@ -19,6 +19,8 @@ import { listar, listarPagina, criar, atualizar, cancelar, excluir, trocarProdut
 import { FILTRO_SO_ATRASADOS, FILTRO_TODOS, ORDEM_DA_GRADE, ORDEM_DA_LISTA, SITUACAO_TODAS } from './paginaDeProcessos.js';
 import { lancar, editarApontamento, excluirApontamento, reabrirEtapa, pularEtapa, desfazerPulo } from './apontamentoAtividadeService.js';
 import { registrarMaquinasServicoRoutes } from './maquinasServicoRoutes.js';
+import { CORPO_DOS_EXTRAS } from '../../plataforma/porta/camposExtras.js';
+import { comCamposCriados } from './camposCriadosDaAtividade.js';
 import { registrarDiarioMaquinaRoutes } from './diarioMaquinaRoutes.js';
 import { registrarDiarioMaquinaCorrecaoRoutes } from './diarioMaquinaCorrecaoRoutes.js';
 import { lancarAvulso, lancarAvulsoLote, editarAvulso, excluirAvulso, listarAvulsos, PASTOS_POR_LOTE_MAX } from './apontamentoAvulsoService.js';
@@ -288,6 +290,7 @@ const LANCAR_SCHEMA = {
       mao_de_obra: MAO_DE_OBRA,
       operation_id: OPERATION_ID,
       ...OPERADOR_DO_LANCAMENTO,
+      ...CORPO_DOS_EXTRAS,
     },
   },
 };
@@ -308,6 +311,7 @@ const EDITAR_APONTAMENTO_SCHEMA = {
       mao_de_obra: MAO_DE_OBRA,
       operation_id: OPERATION_ID,
       ...OPERADOR_DO_LANCAMENTO,
+      ...CORPO_DOS_EXTRAS,
     },
   },
 };
@@ -417,6 +421,7 @@ const AVULSO_CRIAR_SCHEMA = {
       mao_de_obra: MAO_DE_OBRA,
       operation_id: OPERATION_ID,
       ...OPERADOR_DO_LANCAMENTO,
+      ...CORPO_DOS_EXTRAS,
     },
   },
 };
@@ -442,6 +447,7 @@ const AVULSO_LOTE_SCHEMA = {
       mao_de_obra: MAO_DE_OBRA,
       operation_id: OPERATION_ID,
       ...OPERADOR_DO_LANCAMENTO,
+      ...CORPO_DOS_EXTRAS,
     },
   },
 };
@@ -461,6 +467,7 @@ const AVULSO_EDITAR_SCHEMA = {
       mao_de_obra: MAO_DE_OBRA,
       operation_id: OPERATION_ID,
       ...OPERADOR_DO_LANCAMENTO,
+      ...CORPO_DOS_EXTRAS,
     },
   },
 };
@@ -496,7 +503,8 @@ export const registrarProcessoAreaRoutes = async (app) => {
     if (!rota.startsWith('/processos-area') || rota.startsWith('/processos-area/opcoes')) return payload;
     if (payload === null || typeof payload !== 'object') return payload;
     const aut = await carregarAutorizacao(request.contexto);
-    return telaPermite(aut, TELAS.PROCESSOS_AREA, 'ver_custo') ? payload : semValores(payload);
+    // D-PROD-875: os campos criados entram depois do corte, que só conhece os valores do sistema; o recibo do reenvio não os guarda.
+    return comCamposCriados(request.contexto, telaPermite(aut, TELAS.PROCESSOS_AREA, 'ver_custo') ? payload : semValores(payload));
   });
 
   // Leitura para qualquer usuário logado, como /modelos-processo.

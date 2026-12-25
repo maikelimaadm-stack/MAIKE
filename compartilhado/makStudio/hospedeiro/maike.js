@@ -49,6 +49,10 @@ const ALVOS = Object.freeze({
     nome: 'Abastecimento', tela: 'PATRIMONIO_ABASTECIMENTOS', porEmpresa: true, dados: {}, listas: {}, extensivel: true, estado: 'preparado',
     nomes: ['Nº', 'Data', 'Responsável', 'Máquina', 'Máquina/Veículo', 'Atividade', 'Setor', 'Área', 'Horímetro', 'Hodômetro', 'Medidor', 'Combustível', 'Produto', 'Saiu de', 'Litros', 'Quantidade', 'Completou o tanque', 'Tanque', 'Tanque cheio', 'Observação', 'Situação', 'Custo', 'Referência', 'Origem', 'Centro de custo', 'Leitura anterior', 'Avanço do medidor', 'Intervalo confiável', 'Lote'],
   },
+  atividade: {
+    nome: 'Atividade', tela: 'LANCAR_ATIVIDADE', porEmpresa: true, dados: {}, listas: {}, extensivel: true, estado: 'preparado',
+    nomes: ['Data', 'Atividade', 'Operação', 'Tipo de atividade', 'Onde foi feita', 'Pasto', 'Área', 'Setor', 'Centro de custo', 'Quantidade', 'Feito', 'O que foi feito', 'Observação', 'Operador', 'Operador responsável', 'Produto', 'Produtos', 'Insumos', 'Depósito', 'Lote', 'Unidade', 'Máquina', 'Máquinas', 'Implemento', 'Leitura inicial', 'Leitura final', 'Horas', 'Diárias', 'Serviço', 'Mão de obra', 'Funcionário', 'Pessoa', 'Custo', 'Etapa', 'Planejamento', 'Terminou a etapa', 'Situação', 'Lançado por'],
+  },
   lote: { nome: 'Lote do rebanho', tela: 'LOTES', porEmpresa: true, dados: {}, listas: {}, estado: 'preparado' },
   animal: { nome: 'Animal', tela: 'LOTES', porEmpresa: true, dados: {}, listas: {}, estado: 'preparado' },
 });
