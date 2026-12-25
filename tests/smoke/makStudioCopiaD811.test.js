@@ -44,10 +44,11 @@ describe('modelos prontos novos', () => {
     expect(registro.numero).toBe(1);
     const e = S.etapasDe(def.rascunho);
     if (!e) return;
-    // Sem passagens, vai direto à última; com elas, pelo caminho montado.
+    // Sem passagens, vai direto à última; com elas, pelo caminho montado. O processo que nenhuma etapa encerra vai à última da lista.
+    const ultima = e.fim[0] ?? S.campoDe(def.rascunho, e.campo).opcoes.at(-1).id;
     let versao_registro = registro.versao;
-    for (const etapa of e.passagens ? ['o_em_andamento', e.fim[0]] : [e.fim[0]]) versao_registro = (await s.registros.executar(EU, { ...comum, operation_id: `passar-${etapa}`, acao: 'passar', registro_id, versao_registro, etapa })).registro.versao;
-    expect((await s.registros.ler(EU, { ...comum, registro_id })).registro.valores[e.campo]).toBe(e.fim[0]);
+    for (const etapa of e.passagens ? ['o_em_andamento', ultima] : [ultima]) versao_registro = (await s.registros.executar(EU, { ...comum, operation_id: `passar-${etapa}`, acao: 'passar', registro_id, versao_registro, etapa })).registro.versao;
+    expect((await s.registros.ler(EU, { ...comum, registro_id })).registro.valores[e.campo]).toBe(ultima);
   });
 
   it('os que têm etapa final cobram o que foi feito antes de encerrar', () => {
@@ -79,6 +80,7 @@ describe('modelos prontos novos', () => {
       ['Crie um módulo de visita técnica', 'visita-tecnica'], ['Quero um controle de ocorrências', 'ocorrencia'], ['Crie um controle de chuva', 'controle-de-chuva'], ['Crie um módulo de fretes', 'frete'],
       ['Crie um módulo de compra de insumos', 'compra-de-insumo'], ['Quero um controle de horas extras', 'folga-e-hora-extra'], ['Crie um controle de pragas', 'controle-de-pragas'], ['Crie um módulo de ordens de serviço', 'ordem-de-servico'],
       ['Crie um checklist de máquinas', 'checklist-de-maquinas'], ['Crie um módulo de romaneio de frete', 'romaneio-de-carga'], ['Crie um módulo de saída de madeira', 'saida-de-madeira'],
+      ['Quero um controle de desconto de funcionários', 'desconto-de-funcionarios'], ['Crie um módulo de descontos dos funcionários', 'desconto-de-funcionarios'], ['Crie um módulo de desconto de fornecedores', null],
       ['Crie um módulo de ordem de compra', null], ['Crie um módulo de visita de clientes', null], ['Crie um módulo de serviços', null],
     ]) expect([frase, usado(frase)]).toEqual([frase, id]);
   });

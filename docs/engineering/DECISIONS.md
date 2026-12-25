@@ -18532,3 +18532,18 @@ O indicador que não segue o período do painel passa a dizer de quando é ("Sit
 - **R14/R15/R16:** o mesmo caminho no site, no Android e no iPhone, sem build novo.
 - **Reversão:** reverter o commit; nada muda no banco.
 - **Prova:** `listasEmPaginas.test.mjs`, `listasEmPaginasD874.test.js`, `planejamentoEmPaginasD874.test.jsx`. Medidas em [`LISTAS-EM-PAGINAS-D874-REPORT.md`](./LISTAS-EM-PAGINAS-D874-REPORT.md).
+
+## D-PROD-876 — MAK Studio: modelo pronto de desconto de funcionários
+
+**Data:** 2026-12-24 · **Tipo:** configuração (um modelo a mais, só dados: site, Android e iPhone), sem migração, sem rota e sem mudança de tela · **Base:** D-PROD-742, 782, 785 e 811
+
+- **Contexto:** o proprietário pediu "Controle de desconto de funcionários". O sistema não tem folha de pagamento, e o modelo mais perto era o de folga e hora extra.
+- **O que é:** o vale, a falta, o dano ou perda e a compra no nome de cada funcionário, com parcelas, autorização, assinatura e foto do papel. O funcionário vem de Parceiros. É o primeiro da tela inicial do Studio, no lugar da visita técnica, que continua em "Ver os prontos".
+- **Cada registro é o desconto de um mês.** A compra em três vezes são três registros: salvar o primeiro, duplicar e mudar a parcela e o mês. Assim a lista, o painel, o relatório e a planilha somam só a parcela do mês, sem regra nova no motor. As parcelas são de centavos inteiros, e a última leva a sobra: juntas dão o valor cheio. O valor cheio e o número da parcela não entram em relatório, onde somariam a mais.
+- **Alternativa recusada:** um registro só com o número de parcelas. O total do mês dependeria de dois filtros de data, e quem esquecesse um veria um valor errado sem perceber. Criar as parcelas sozinho ao salvar pede peça nova no motor e fica para uma decisão própria.
+- **Quem não pode ver valores** lança mesmo assim, e o registro fica com a pendência. O valor, o desconto do mês e as fotos do papel são do grupo "Valores": não saem na lista, na soma, no histórico, na busca, no filtro, no relatório nem na cópia do aparelho.
+- **Lei:** a CLT (art. 462) só aceita desconto de adiantamento, de lei ou de acordo coletivo, e o de dano se foi combinado antes ou se houve intenção; a Lei 5.889/1973 (art. 9º, § 1º) pede autorização prévia do trabalhador rural. O módulo avisa e manda conferir com o contador; não impede nem garante.
+- **Fora:** não lança no Financeiro nem em folha, não calcula limite de desconto e não confere falta justificada.
+- **R14/R15/R16:** a tela é a mesma de todo módulo criado, no site, no Android e no iPhone, sem build novo para o site.
+- **Reversão:** tirar o modelo da lista. Quem já o usou fica com o módulo, que é dele.
+- **Prova:** `makStudioDescontoD876.test.js`, `makStudioDescontoDeFuncionarios.test.mjs` e o roteiro `desconto` de `scripts/dev/e2e-studio-real.mjs`.
