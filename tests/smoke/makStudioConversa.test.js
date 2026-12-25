@@ -34,7 +34,7 @@ describe('o lugar do campo no formulário', () => {
 describe('modelos prontos', () => {
   it('todos servem no MAIKE sem nenhum problema, e somem onde falta um cadastro que eles citam', () => {
     for (const m of modelos) expect([m.id, S.problemasDoModelo(m, { catalogo })]).toEqual([m.id, []]);
-    expect(S.modelosQueServem(modelos, { catalogo }).map((m) => [m.nome, m.tem.map((t) => t.tipo)])).toEqual(['Saída de madeira', 'Checklist de máquinas', 'Romaneio de carga', 'Ordem de serviço', 'Frete', 'Compra de insumo', 'Visita técnica', 'Ocorrência', 'Controle de pragas', 'Controle de chuva', 'Folga e hora extra'].map((nome) => [nome, ['modulo', 'aplicativo']]));
+    expect(S.modelosQueServem(modelos, { catalogo }).map((m) => [m.nome, m.tem.map((t) => t.tipo)])).toEqual(['Saída de madeira', 'Checklist de máquinas', 'Romaneio de carga', 'Ordem de serviço', 'Frete', 'Compra de insumo', 'Visita técnica', 'Ocorrência', 'Controle de pragas', 'Controle de chuva', 'Folga e hora extra', 'Desconto de funcionário'].map((nome) => [nome, ['modulo', 'aplicativo']]));
     expect(S.modelosQueServem(modelos)).toEqual([]);
   });
   it('usar um modelo é copiar: mudar a cópia não mexe nele', () => {

@@ -2,9 +2,9 @@
 /**
  * Prova final do MAK Studio: servidor, banco e tela de verdade, dados inventados e IA falsa. Cada roteiro começa numa conta nova.
  *
- *   E2E_ATO=madeira|checklist|pragas|automacoes  E2E_LARGURA=1366|390  node scripts/dev/e2e-studio-real.mjs
+ *   E2E_ATO=madeira|checklist|pragas|desconto|automacoes  E2E_LARGURA=1366|390  node scripts/dev/e2e-studio-real.mjs
  *
- * madeira, checklist e pragas: criar, experimentar, usar, lançar, usar sem internet e enviar quando ela volta, relatório, indicador e
+ * madeira, checklist, pragas e desconto: criar, experimentar, usar, lançar, usar sem internet e enviar quando ela volta, relatório, indicador e
  * a pessoa com permissão de só ver. automacoes: diesel abaixo do limite, revisão a cada 250 horas e preço 15% maior, montadas na
  * tela, sem aviso antes e com aviso depois do que acontece na fazenda. SÓ roda contra PostgreSQL local.
  */
@@ -77,6 +77,20 @@ const MODULOS = {
       await a.foto('c_fotos');
     },
     marca: 'Pasto da Sede', outraMarca: { quantidade: '7' }, buscaOutra: /^7(,0+)?( L)?$/,
+  },
+  desconto: {
+    modelo: 'Desconto de funcionário', novo: 'Novo desconto', lista: 'Descontos de funcionários', campoNovo: 'Turno',
+    preencher: async (a, s, { motivo = 'Farmácia', total = '300' } = {}) => {
+      await a.cadastro('c_pessoa', s.motorista.nome);
+      await a.lista('O que é', /^Compra/);
+      await a.texto('Do que se trata', motivo);
+      await a.numero(/^Valor total/, total);
+      const interruptor = (nome) => a.page.getByTestId('uso-formulario').getByRole('switch', { name: nome });
+      await a.tocar(interruptor('Em parcelas'));
+      await a.numero(/^De quantas/, '3');
+      await a.tocar(interruptor('Autorizou por escrito'));
+    },
+    marca: 'Farmácia', outraMarca: { motivo: 'Mercado' }, buscaOutra: 'Mercado', escondido: /300,00|100,00/,
   },
 };
 
@@ -344,10 +358,12 @@ const executar = async () => {
       await v.page.goto(`${e2e.WEB}/modulocriado?m=${id}`);
       await v.visivel(v.page.getByText(m.marca)).waitFor();
       await v.shot('lista');
+      if (m.escondido) e2e.igual(await v.page.getByText(m.escondido).count(), 0, 'valores na lista de quem não pode ver valores');
       e2e.igual(await v.page.getByRole('button', { name: m.novo }).filter({ visible: true }).count(), 0, 'botão de lançar para quem só vê');
       await v.abrirLinha(m.marca);
       await v.page.getByTestId('uso-registro').waitFor();
       await v.shot('registro');
+      if (m.escondido) e2e.igual(await v.page.getByText(m.escondido).count(), 0, 'valores no registro de quem não pode ver valores');
       e2e.igual(await v.page.getByRole('button', { name: 'Editar', exact: true }).filter({ visible: true }).count(), 0, 'botão de editar para quem só vê');
       const token = await e2e.login(vis.credenciais);
       const r = await e2e.apiDo(token)('POST', '/studio/registros', { operation_id: op(), acao: 'criar', modulo_id: id, versao_definicao: 1, empresa_id: s.empresa.id, ambiente: 'real', registro_id: randomUUID(), valores: {} });
