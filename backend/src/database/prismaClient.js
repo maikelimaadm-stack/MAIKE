@@ -25,6 +25,7 @@ import { env } from '../config/env.js';
  */
 const SEM_OS_EXTRAS = Object.freeze({
   produto: { extras: true }, bemPatrimonial: { extras: true }, fornecedor: { extras: true }, setor: { extras: true }, localEstoque: { extras: true },
+  entradaAnimais: { extras: true }, apontamentoAtividade: { extras: true }, abastecimentoBem: { extras: true },
 });
 
 /** @type {PrismaClient | null} */

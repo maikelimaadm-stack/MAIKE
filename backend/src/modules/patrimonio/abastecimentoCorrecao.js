@@ -9,12 +9,15 @@
  * - O que não mexe no estoque (a leitura, o responsável, a atividade, o setor, a área, a observação) só atualiza a linha.
  * - As conferências são as do lançamento novo (`planejarAbastecimento` sem `tanque_id`), sem o próprio registro na conta.
  * - Não se corrigem: o cancelado, o de atividade concluída e o de posto externo (cancele e lance de novo).
+ * - D-PROD-875: quando só mudam os campos criados no MAK Studio, grava só eles (`corrigirSoExtras`): nada de estoque, medidor,
+ *   vínculo ou atividade é lido nem escrito, e por isso valem também no posto externo e na atividade concluída.
  * - Quem alterou e o antes/depois ficam na auditoria.
  * - Travas: MaquinaServico → Empresa → bens (por id) → o registro → LocalEstoque → produtos → lotes → movimentos.
  */
 
 import { randomUUID } from 'node:crypto';
 
+import { extrasCrus, extrasParaGravar, porExtrasCrus } from '../../plataforma/porta/camposExtras.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
 import { executarComIdempotencia, fingerprintDePayload } from '../../shared/idempotency/operacaoIdempotenteService.js';
@@ -25,13 +28,12 @@ import { numerarMovimentos, travarProdutosEstoque } from '../estoqueFisico/estoq
 import { exigirEmpresaDoTenant } from '../gestao/gestaoComum.js';
 import { hojeDaEmpresa } from '../rebanhoLedger/rebanhoLedgerTempo.js';
 import { ehContador } from './abastecimentoMedidor.js';
-import { ENTIDADE, ORIGEM_ESTOQUE, STATUS_CANCELADO, STATUS_CONFIRMADO, erroDoBloqueio, normalizarConfirmacao, paraAuditoria, planejarAbastecimento } from './abastecimentoPlano.js';
+import { ENTIDADE, ORIGEM_ESTOQUE, STATUS_CANCELADO, STATUS_CONFIRMADO, TIPO_CORRIGIR, erroDoBloqueio, normalizarConfirmacao, paraAuditoria, planejarAbastecimento } from './abastecimentoPlano.js';
 import { aceitarNoTanque, carregarDetalhe, carregarEstado, devolverSaida, fatiasDaSaida, naoEncontrado, sairDoEstoque, travarAtividadeDoRegistro } from './abastecimentoService.js';
 import { resolverVinculos } from './abastecimentoVinculos.js';
 import { atualizarComVersao, comoData, diaDe, versaoConflito } from './patrimonioComum.js';
 import { UNIDADE_DO_MEDIDOR } from './patrimonioDominio.js';
 
-export const TIPO_CORRIGIR = 'corrigir_abastecimento_bem';
 const MOTIVO_VERSAO = 'Corrigido no próprio registro';
 
 /** @param {any} v */
@@ -66,6 +68,38 @@ const soltarVinculos = (base, mudancas) => {
   return {};
 };
 
+/** @param {any} antes @param {number|undefined} versao */
+const exigirEmVigor = (antes, versao) => {
+  if (!antes) throw naoEncontrado();
+  if (antes.status !== STATUS_CONFIRMADO) {
+    throw new AppError('ABASTECIMENTO_STATUS_INVALIDO', 'o abastecimento já foi cancelado; nada foi alterado', { details: { field: 'status', reason: 'status_invalido', status: antes.status, esperado: STATUS_CONFIRMADO } });
+  }
+  if (versao !== undefined && antes.versao !== versao) throw versaoConflito(antes.versao, versao);
+};
+
+/**
+ * D-PROD-875 — só os campos criados no MAK Studio mudaram: grava a coluna deles e a versão, e mais nada. Trava só o registro,
+ * que é a última da ordem de sempre.
+ * @param {any} tx @param {any} contexto @param {string} id @param {{ cli: string, empresaId: string, mudancas: Record<string, any>, versao?: number }} p
+ */
+const corrigirSoExtras = async (tx, contexto, id, { cli, empresaId, mudancas, versao }) => {
+  await tx.$queryRaw`SELECT id FROM "AbastecimentoBem" WHERE cliente_id = ${cli} AND empresa_id = ${empresaId} AND id = ${id} FOR UPDATE`;
+  const antes = await tx.abastecimentoBem.findFirst({ where: { cliente_id: cli, empresa_id: empresaId, id, versao_de_id: null } });
+  exigirEmVigor(antes, versao);
+  const extras = await extrasParaGravar(tx, contexto, 'abastecimento', mudancas, { id, empresa_id: empresaId });
+  if (Object.keys(extras.dados).length) {
+    await atualizarComVersao(tx.abastecimentoBem, { clienteId: cli, id, versao: antes.versao, data: extras.dados });
+    const base = { id, empresa_id: empresaId, numero: antes.numero };
+    await registrarEvento(
+      contexto,
+      { acao: 'abastecimento_bem.corrigir', entidade: ENTIDADE, entidadeId: id, dadosAnteriores: { ...base, versao: antes.versao, ...extras.antes }, dadosNovos: { ...base, versao: antes.versao + 1, ...extras.depois } },
+      tx
+    );
+  }
+  return carregarDetalhe(tx, cli, empresaId, id);
+};
+const SO_EXTRAS = Object.freeze(['extras', 'extras_versao']);
+
 /**
  * A correção dentro da transação de quem chama (a rota do abastecimento e a do diário da máquina).
  * @param {any} tx @param {any} contexto @param {string} id
@@ -79,17 +113,14 @@ export const corrigirNaTransacao = async (tx, contexto, id, { mudancas, versao, 
   if (!base || (pedida && base.empresa_id !== pedida)) throw naoEncontrado();
   if (!Object.keys(mudancas).length) throw new AppError('REQUEST_VALIDATION_FAILED', 'diga o que muda no abastecimento; nada foi alterado', { details: { field: 'corpo', reason: 'nada_a_corrigir' } });
   const empresaId = base.empresa_id;
+  if (mudancas.extras !== undefined && Object.keys(mudancas).every((k) => SO_EXTRAS.includes(k))) return corrigirSoExtras(tx, contexto, id, { cli, empresaId, mudancas, versao });
   await travarAtividadeDoRegistro(tx, cli, id, mudancas.maquina_servico_id ?? null);
   const tempo = await hojeDaEmpresa(tx, cli, empresaId);
   const bens = [...new Set([base.bem_id, mudancas.bem_id ?? base.bem_id])].sort();
   await tx.$queryRaw`SELECT id FROM "BemPatrimonial" WHERE cliente_id = ${cli} AND empresa_id = ${empresaId} AND id = ANY(${bens}::text[]) ORDER BY id FOR UPDATE`;
   await tx.$queryRaw`SELECT id FROM "AbastecimentoBem" WHERE cliente_id = ${cli} AND empresa_id = ${empresaId} AND id = ${id} FOR UPDATE`;
   const antes = await tx.abastecimentoBem.findFirst({ where: { cliente_id: cli, empresa_id: empresaId, id, versao_de_id: null } });
-  if (!antes) throw naoEncontrado();
-  if (antes.status !== STATUS_CONFIRMADO) {
-    throw new AppError('ABASTECIMENTO_STATUS_INVALIDO', 'o abastecimento já foi cancelado; nada foi alterado', { details: { field: 'status', reason: 'status_invalido', status: antes.status, esperado: STATUS_CONFIRMADO } });
-  }
-  if (versao !== undefined && antes.versao !== versao) throw versaoConflito(antes.versao, versao);
+  exigirEmVigor(antes, versao);
   if (antes.origem !== ORIGEM_ESTOQUE) {
     throw new AppError('ABASTECIMENTO_CORRECAO_BLOQUEADA', 'o abastecimento em posto externo não se corrige aqui: cancele e lance de novo; nada foi alterado', { details: { field: 'id', reason: 'posto_externo' } });
   }
@@ -119,6 +150,9 @@ export const corrigirNaTransacao = async (tx, contexto, id, { mudancas, versao, 
   const vinculos = await resolverVinculos(tx, cli, empresaId, entrada, antes);
   if (estado.aceitar) await aceitarNoTanque(tx, cli, estado.tanque.id, estado.produto.id);
 
+  const extras = await extrasParaGravar(tx, contexto, 'abastecimento', entrada, { id, empresa_id: empresaId });
+  const extrasDeAntes = mexeEstoque ? await extrasCrus(tx, 'abastecimento', { clienteId: cli, id }) : null;
+
   const saida = mexeEstoque ? await sairDoEstoque(tx, contexto, { empresaId, id, entrada, estado, quantidade: dec(plano.quantidade) }) : null;
   const tipoMedidor = estado.bem.medidor_tipo ?? 'SEM_MEDIDOR';
   const contador = ehContador(tipoMedidor);
@@ -145,6 +179,7 @@ export const corrigirNaTransacao = async (tx, contexto, id, { mudancas, versao, 
       observacao: entrada.observacao,
       referencia_externa: entrada.referencia_externa,
       ...vinculos,
+      ...extras.dados,
       ...(saida
         ? { local_estoque_id: estado.local.id, movimentacao_estoque_id: saida.movimento.id, custo_total: paraBanco(saida.valor_total, CASAS_CUSTO), custo_unitario: paraBanco(saida.valor_unitario, CASAS_CUSTO) }
         : {}),
@@ -169,6 +204,7 @@ export const corrigirNaTransacao = async (tx, contexto, id, { mudancas, versao, 
       },
       select: { id: true },
     });
+    await porExtrasCrus(tx, 'abastecimento', { clienteId: cli, id: versaoId }, extrasDeAntes);
     await tx.abastecimentoBemConsumoLote.updateMany({ where: { cliente_id: cli, abastecimento_id: id }, data: { abastecimento_id: versaoId } });
     fatias = fatiasDaSaida(cli, empresaId, id, saida);
     await tx.abastecimentoBemConsumoLote.createMany({ data: fatias });
@@ -177,7 +213,7 @@ export const corrigirNaTransacao = async (tx, contexto, id, { mudancas, versao, 
   const depois = await tx.abastecimentoBem.findFirst({ where: { cliente_id: cli, id } });
   await registrarEvento(
     contexto,
-    { acao: 'abastecimento_bem.corrigir', entidade: ENTIDADE, entidadeId: id, dadosAnteriores: paraAuditoria(antes, devolvida.fatias), dadosNovos: paraAuditoria(depois, fatias) },
+    { acao: 'abastecimento_bem.corrigir', entidade: ENTIDADE, entidadeId: id, dadosAnteriores: { ...paraAuditoria(antes, devolvida.fatias), ...extras.antes }, dadosNovos: { ...paraAuditoria(depois, fatias), ...extras.depois } },
     tx
   );
   return { ...(await carregarDetalhe(tx, cli, empresaId, id)), ...(saida?.avisos?.length ? { avisos: saida.avisos } : {}) };

@@ -18533,6 +18533,26 @@ O indicador que não segue o período do painel passa a dizer de quando é ("Sit
 - **Reversão:** reverter o commit; nada muda no banco.
 - **Prova:** `listasEmPaginas.test.mjs`, `listasEmPaginasD874.test.js`, `planejamentoEmPaginasD874.test.jsx`. Medidas em [`LISTAS-EM-PAGINAS-D874-REPORT.md`](./LISTAS-EM-PAGINAS-D874-REPORT.md).
 
+## D-PROD-875 — Campos criados no MAK Studio também nos lançamentos: servidor de Abastecimentos
+
+**Data:** 2026-12-24 · **Tipo:** funcionalidade (servidor), com três migrações que só acrescentam, já aplicadas em produção · **Base:** D-PROD-748, 749, 760 e 774
+
+- **Contexto:** os cinco cadastros já aceitam campos criados pela pessoa. Lançamento não aceitava. A ordem é Abastecimentos, Atividades e Entrada de animais, cada um com servidor e depois tela.
+- **Banco:** `extras` (JSON, pode ficar vazia) em `AbastecimentoBem`, `ApontamentoAtividade` e `EntradaAnimais`: `20270205100000`, `20270205110000` e `20270205120000`. Nenhuma linha muda. Aplicadas em 24/12 depois do sim do dono, com ensaio e volta.
+- **O valor fica no próprio lançamento e nenhuma conta o lê.** Estoque, custo, medidor, tanque e consumo são iguais com ou sem ele, com teste que compara tudo.
+- **Mudar só um campo criado** grava só ele e a versão: nada de estoque é devolvido nem lançado de novo. Por isso vale também no posto externo e na atividade concluída, onde o resto não se corrige. No cancelado, não.
+- **Corrigir a quantidade junto:** o registro fica com o valor novo e a versão anterior guarda o que havia.
+- **Lixeira:** o que é excluído pela atividade volta com os campos, também o restrito e o de um campo que já saiu.
+- **Quem vê:** a resposta ganha os campos na rota, por pessoa. O recibo do reenvio, que é um só para todos, não os guarda. O histórico diz qual campo mudou, sem o texto, como já fazia com a observação.
+- **Permissão:** um lançamento se abre por mais de uma tela (Abastecimentos e o Mapa), e a pessoa pode o que qualquer uma deixa: a mesma regra das rotas, com teste que compara.
+- **A coluna é conferida tabela por tabela:** a falta de uma não desliga os campos das outras.
+- **Nenhum campo aponta para um lançamento:** ele só recebe campos. E o MAK IA só oferece criar campo em Abastecimentos quando a tela entrar.
+- **Relatórios:** o campo vira coluna em Abastecimentos.
+- **Alternativa recusada:** uma tabela à parte com os valores. Seriam duas gravações por lançamento e uma leitura a mais em cada lista.
+- **R14/R15/R16:** o servidor é um só para o site, o Android e o iPhone; aplicativo antigo segue igual e não apaga nada.
+- **Prova:** `backend/tests/abastecimentoCamposExtras.test.mjs`.
+- **Reversão:** reverter o commit; a coluna pode ficar.
+
 ## D-PROD-876 — MAK Studio: modelo pronto de desconto de funcionários
 
 **Data:** 2026-12-24 · **Tipo:** configuração (um modelo a mais, só dados: site, Android e iPhone), sem migração, sem rota e sem mudança de tela · **Base:** D-PROD-742, 782, 785 e 811

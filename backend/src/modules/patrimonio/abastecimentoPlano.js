@@ -50,6 +50,7 @@ export const ENTIDADE = 'AbastecimentoBem';
  */
 export const TIPO_CONFIRMAR = 'confirmar_abastecimento_bem_v2';
 export const TIPO_CANCELAR = 'cancelar_abastecimento_bem_v2';
+export const TIPO_CORRIGIR = 'corrigir_abastecimento_bem';
 /** Naturezas com tanque (MAQUINA, VEICULO, EQUIPAMENTO), da matriz da P1-01. */
 export const NATUREZAS_COM_TANQUE = Object.freeze(Object.entries(CAPACIDADES_POR_NATUREZA).filter(([, c]) => c.tanques).map(([n]) => n));
 export const CASAS_QUANTIDADE_ABASTECIMENTO = 4;
@@ -206,6 +207,9 @@ export const normalizarPrevia = (corpo) => {
   return { ...basesDoCorpo(c, { exigeCusto: false }), operation_id: null };
 };
 
+/** D-PROD-875: os campos criados no MAK Studio; só existem na entrada quando vêm, e nenhuma conta daqui os lê. @param {Record<string, any>} c */
+const extrasDoCorpo = (c) => (c.extras === undefined ? {} : { extras: c.extras, ...(c.extras_versao === undefined ? {} : { extras_versao: c.extras_versao }) });
+
 /** Corpo da confirmação (A4) → Entrada canônica. */
 export const normalizarConfirmacao = (corpo) => {
   const c = /** @type {Record<string, any>} */ (corpo ?? {});
@@ -213,7 +217,7 @@ export const normalizarConfirmacao = (corpo) => {
   if (typeof c.operation_id !== 'string' || !PADRAO_OPERATION_ID.test(c.operation_id)) {
     throw invalido('operation_id inválido', { field: 'operation_id', reason: 'formato' });
   }
-  return { ...basesDoCorpo(c, { exigeCusto: true }), operation_id: c.operation_id };
+  return { ...basesDoCorpo(c, { exigeCusto: true }), ...extrasDoCorpo(c), operation_id: c.operation_id };
 };
 
 /** Corpo do cancelamento (A5). Motivo obrigatório (3..500, aparado). */
@@ -253,8 +257,9 @@ export const fingerprintDaConfirmacao = (e) => ({
   custo_total: e.custo_total,
   // D-PROD-282 em todas as telas: a escolha dos lotes só entra quando vem (o reenvio de antes continua casando).
   ...(e.lotes ? { lotes: e.lotes } : {}),
-  // D-PROD-760: os vínculos também só entram quando vêm.
+  // D-PROD-760: os vínculos também só entram quando vêm. D-PROD-875: e os campos criados.
   ...vinculosDoCorpo(e),
+  ...extrasDoCorpo(e),
 });
 
 /** @param {any} e Entrada normalizada do cancelamento */

@@ -10,6 +10,7 @@
 
 import { randomUUID } from 'node:crypto';
 
+import { extrasCrus } from '../../plataforma/porta/camposExtras.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { CASAS_QUANTIDADE, Dec } from '../financeiro/decimalFinanceiro.js';
 import { hojeDaEmpresa } from '../rebanhoLedger/rebanhoLedgerTempo.js';
@@ -204,12 +205,15 @@ export const excluirNoDiario = async (tx, contexto, id) => {
   if (antes.status !== 'CONFIRMADO') return { ok: true };
   const mais = await tx.abastecimentoBem.findFirst({ where: { cliente_id: cli, id }, select: { produto: { select: { nome_produto: true } }, bem: { select: { nome: true } }, maquinaServico: { select: { tipo_atividade_nome: true, area_nome: true } } } });
   const { linhas, saidas } = await linhasParaRefazer(tx, cli, [{ ...antes, quantidade_estoque: antes.quantidade, produto: mais.produto }]);
+  // D-PROD-875: o diário não mostra os campos criados no MAK Studio, mas eles vão e voltam com o registro.
+  const extras = await extrasCrus(tx, 'abastecimento', { clienteId: cli, id });
   await guardarNaLixeira(contexto, tx, {
     entidade: 'AbastecimentoBem',
     id,
     nome: nomeNaLixeira(['Abastecimento', mais.bem.nome, mais.maquinaServico?.tipo_atividade_nome, mais.maquinaServico?.area_nome], antes.data_operacional),
     empresaId: antes.empresa_id,
     dados: { corpo: { ...corpoDoRegistro(antes), ...(linhas[0].lotes ? { lotes: linhas[0].lotes } : {}) }, original: { usuario_id: antes.criado_por_usuario_id, createdAt: antes.createdAt, saidas } },
+    ...(extras ? { copias: { extras } } : {}),
   });
   await cancelarAbastecimentoTravado(tx, contexto, { cli, empresaId: antes.empresa_id, antes, hoje, motivo: MOTIVO_EXCLUSAO, usuarioId: auth.usuarioId ?? null, extraAuditoria: { excluido_no_diario: true } });
   return { ok: true };

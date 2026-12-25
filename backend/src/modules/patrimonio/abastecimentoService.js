@@ -53,6 +53,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { getPrismaClient } from '../../database/prismaClient.js';
+import { extrasParaGravar } from '../../plataforma/porta/camposExtras.js';
 import { aplicarExclusaoComRecalculo, planejarExclusaoComRecalculo } from '../estoqueRecalculo/estoqueExclusaoRecalculo.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError } from '../../shared/errors/AppError.js';
@@ -535,19 +536,21 @@ export const confirmarNaTransacao = async (tx, contexto, entrada, restauracao = 
   if (estado.aceitar) await aceitarNoTanque(tx, cli, estado.tanque.id, estado.produto.id);
   const quantidade = dec(plano.quantidade);
   const id = randomUUID();
+  const extras = await extrasParaGravar(tx, contexto, 'abastecimento', entrada, { empresa_id: empresaId }); // D-PROD-875
   const numeroEVinculo = {
     centro_custo_id: plano.centro_custo?.id ?? null,
     medidor_leitura_anterior: plano.medidor_leitura_anterior,
     medidor_delta: plano.medidor_delta,
     intervalo_confiavel: plano.intervalo_confiavel,
     ...vinculos,
+    ...extras.dados,
   };
   if (!doEstoque) {
     const linha = await gravarAbastecimento(tx, cli, empresaId, entrada, estado, plano, auth, {
       id, origem: ORIGEM_EXTERNO, local_estoque_id: null, movimentacao_estoque_id: null,
       custo_total: /** @type {string} */ (plano.custo_total), custo_unitario: /** @type {string} */ (plano.custo_unitario), ...numeroEVinculo,
     });
-    await registrarEvento(contexto, { acao: 'abastecimento_bem.confirmar', entidade: ENTIDADE, entidadeId: id, dadosNovos: paraAuditoria(linha, []) }, tx); // R13
+    await registrarEvento(contexto, { acao: 'abastecimento_bem.confirmar', entidade: ENTIDADE, entidadeId: id, dadosNovos: { ...paraAuditoria(linha, []), ...extras.depois } }, tx); // R13
     await restauracao?.aoGravar(tx, id);
     return carregarDetalhe(tx, cli, empresaId, id);
   }
@@ -561,7 +564,7 @@ export const confirmarNaTransacao = async (tx, contexto, entrada, restauracao = 
   await numerarMovimentos(tx, cli, [saida.movimento.id]); // R12b
   await registrarEvento(
     contexto,
-    { acao: 'abastecimento_bem.confirmar', entidade: ENTIDADE, entidadeId: id, dadosNovos: paraAuditoria(linha, fatias) },
+    { acao: 'abastecimento_bem.confirmar', entidade: ENTIDADE, entidadeId: id, dadosNovos: { ...paraAuditoria(linha, fatias), ...extras.depois } },
     tx
   ); // R13
   // D-PROD-282: lote vencido consumido (pelo FEFO ou escolhido) — aviso na resposta, nunca recusa.

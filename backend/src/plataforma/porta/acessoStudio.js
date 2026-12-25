@@ -6,8 +6,20 @@ import { CADASTROS } from './leituraCadastros.js';
 /** O módulo criado fica na mesma licença da tela do construtor, numa linha própria. @param {string} id */
 const alvoDoModulo = (id) => ({ modulo: TELAS.MAK_STUDIO.modulo, tela: `studio:${id}` });
 
+/**
+ * Um lançamento se abre por mais de uma tela, e a pessoa pode o que qualquer uma delas deixa: as mesmas regras das rotas
+ * (`guardasRotas.js`, com teste que compara). @type {Readonly<Record<string, Record<string, readonly [string, string][]>>>}
+ */
+export const LANCAMENTOS = Object.freeze({
+  abastecimento: {
+    visualizar: [['PATRIMONIO_ABASTECIMENTOS', 'visualizar'], ['LANCAR_ATIVIDADE', 'visualizar']],
+    novo: [['PATRIMONIO_ABASTECIMENTOS', 'novo'], ['PATRIMONIO_ABASTECIMENTOS', 'salvar'], ['LANCAR_ATIVIDADE', 'novo']],
+    editar: [['PATRIMONIO_ABASTECIMENTOS', 'cancelar'], ['LANCAR_ATIVIDADE', 'editar']],
+  },
+});
 /** O que a pessoa pode num cadastro do sistema; `salvar`, a permissão antiga, vale por criar e editar, como nas rotas. @param {import('./acesso.js').AcessoDaPorta} a @param {string} alvo */
 const acoesDoCadastro = (a, alvo) => {
+  if (Object.hasOwn(LANCAMENTOS, alvo)) return Object.entries(LANCAMENTOS[alvo]).filter(([, quem]) => quem.some((e) => a.permite(e))).map(([acao]) => acao);
   if (!Object.hasOwn(CADASTROS, alvo)) return [];
   const tem = a.acoesDe(TELAS[/** @type {keyof typeof TELAS} */ (CADASTROS[alvo].tela)], ['visualizar', 'novo', 'editar', 'salvar']);
   return ['visualizar', 'novo', 'editar'].filter((x) => tem.includes(x) || (x !== 'visualizar' && tem.includes('salvar')));

@@ -5,6 +5,8 @@
  *  - ler: a rota chama `comExtras` com o que o cadastro já devolveu, e cada linha ganha `extras`, só com o que a pessoa vê;
  *  - gravar: o cadastro chama `extrasParaGravar` DENTRO da transação dele e junta `dados` ao que ia gravar. Assim a versão,
  *    a data de alteração e o histórico são os do próprio cadastro, e uma recusa desfaz tudo.
+ *  - refazer (D-PROD-875): um lançamento que guarda a versão de antes ou volta da lixeira leva o valor como está no banco
+ *    (`extrasCrus` e `porExtrasCrus`), também o restrito e o do campo retirado, que ninguém da tela vê;
  *  - relatório: `colunasDosExtras` dá as colunas e quem as preenche; o catálogo de dados só traz a coluna para elas.
  *
  * Quem não usa o Studio, cadastro sem campo criado e pedido sem `extras` seguem exatamente como antes.
@@ -30,6 +32,7 @@ const ALVOS = Object.freeze({
   parceiro: { modelo: 'fornecedor', tabela: 'Fornecedor', empresa: true, so_nomes: true },
   setor: { modelo: 'setor', tabela: 'Setor', empresa: true, so_nomes: false },
   local_estoque: { modelo: 'localEstoque', tabela: 'LocalEstoque', empresa: false, so_nomes: false },
+  abastecimento: { modelo: 'abastecimentoBem', tabela: 'AbastecimentoBem', empresa: true, so_nomes: true },
 });
 /** @typedef {keyof typeof ALVOS} CadastroComExtras */
 
@@ -42,22 +45,24 @@ export const CORPO_DOS_EXTRAS = Object.freeze({
 /** @param {RecusaDoStudio} e */
 const recusar = (e) => new AppError(e.especie === 'proibido' ? 'ACAO_NAO_PERMITIDA' : 'REQUEST_VALIDATION_FAILED', `${e.message}; nada foi gravado`, { details: { field: 'extras', reason: e.codigo, ...e.detalhes } });
 
-/** A coluna já existe? O "sim" vale para sempre; o "não" é perguntado de novo. */
-let temColuna = false;
-/** @param {any} db */
-const pronto = async (db) => {
-  if (!temColuna) {
+/** As tabelas que já têm a coluna: cada uma se pergunta à parte, e a falta de uma não desliga as outras. O "sim" vale para sempre; o "não" é perguntado de novo. @type {Set<string>} */
+const comColuna = new Set();
+/** @param {any} db @param {CadastroComExtras} alvo */
+const temColuna = async (db, alvo) => {
+  const { tabela } = ALVOS[alvo];
+  if (!comColuna.has(tabela)) {
     const tabelas = Object.values(ALVOS).map((a) => a.tabela);
-    const [linha] = await db.$queryRaw`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_schema = current_schema() AND column_name = 'extras' AND table_name IN (${Prisma.join(tabelas)})`;
-    temColuna = linha?.n === tabelas.length && (await temTabelasDoStudio(db));
+    for (const l of await db.$queryRaw`SELECT table_name::text AS nome FROM information_schema.columns WHERE table_schema = current_schema() AND column_name = 'extras' AND table_name IN (${Prisma.join(tabelas)})`) comColuna.add(l.nome);
   }
-  return temColuna;
+  return comColuna.has(tabela);
 };
+/** @param {any} db @param {CadastroComExtras} alvo */
+const pronto = async (db, alvo) => (await temColuna(db, alvo)) && temTabelasDoStudio(db);
 
 /** A extensão que vale para esta pessoa, com o armazém preso a ela; `null` = nada muda no cadastro. @param {any} contexto @param {CadastroComExtras} alvo @param {any} db */
 const abrir = async (contexto, alvo, db) => {
   const { clienteId, usuarioId } = exigirAuthContext(contexto?.auth);
-  if (!studioLigadoPara(usuarioId) || !(await pronto(db))) return null;
+  if (!studioLigadoPara(usuarioId) || !(await pronto(db, alvo))) return null;
   // Quase todo cadastro não tem campo criado: uma pergunta só, antes de reler a pessoa.
   const id = criarArmazemDoBanco(/** @type {any} */ ({ tx: db, acesso: { clienteId } }), PECAS).idDaChave(/** @type {string} */ (chaveDaExtensao({ alvo })));
   if (!(await db.definicao.findUnique({ where: { cliente_id_id: { cliente_id: clienteId, id }, tipo: TIPO_EXTENSAO, versao_real: { not: null } }, select: { id: true } }))) return null;
@@ -90,7 +95,7 @@ export const PREFIXO_DOS_EXTRAS = 'x_';
 export const colunasDosExtras = async (contexto, db, empresaId, diaDe) => {
   const { clienteId, usuarioId } = exigirAuthContext(contexto?.auth);
   const achados = new Map();
-  if (!studioLigadoPara(usuarioId) || !(await pronto(db))) return achados;
+  if (!studioLigadoPara(usuarioId) || !(await temTabelasDoStudio(db))) return achados;
   if (!(await db.definicao.findFirst({ where: { cliente_id: clienteId, tipo: TIPO_EXTENSAO, versao_real: { not: null }, situacao: 'publicado' }, select: { id: true } }))) return achados;
   for (const alvo of /** @type {CadastroComExtras[]} */ (Object.keys(ALVOS))) {
     const x = (await abrir(contexto, alvo, db))?.x;
@@ -106,13 +111,14 @@ export const colunasDosExtras = async (contexto, db, empresaId, diaDe) => {
 };
 
 /**
- * Junta os campos a mais ao que o cadastro devolveu: uma linha, uma lista ou uma página (`items`).
+ * Junta os campos a mais ao que o cadastro devolveu: uma linha, uma lista ou uma página (`items` ou `itens`).
  * @template T @param {any} contexto @param {CadastroComExtras} alvo @param {T} resposta @returns {Promise<T>}
  */
 export const comExtras = async (contexto, alvo, resposta) => {
   const r = /** @type {any} */ (resposta);
+  const lista = r?.id ? null : Array.isArray(r?.items) ? 'items' : Array.isArray(r?.itens) ? 'itens' : null;
   /** @type {any[]} */
-  const linhas = Array.isArray(r) ? r : Array.isArray(r?.items) ? r.items : r?.id ? [r] : [];
+  const linhas = Array.isArray(r) ? r : lista ? r[lista] : r?.id ? [r] : [];
   if (!linhas.length) return resposta;
   const db = /** @type {any} */ (getPrismaClient());
   const aberta = await abrir(contexto, alvo, db);
@@ -122,7 +128,7 @@ export const comExtras = async (contexto, alvo, resposta) => {
   const lidas = await db[modelo].findMany({ where: { cliente_id: clienteId, id: { in: linhas.map((l) => l.id) } }, select: { id: true, extras: true, ...(empresa ? { empresa_id: true } : {}) } });
   const guardados = new Map(lidas.filter((/** @type {any} */ l) => valeEm(x, empresa ? l.empresa_id : null)).map((/** @type {any} */ l) => [l.id, l.extras]));
   const juntar = (/** @type {any} */ l) => (guardados.has(l.id) ? { ...l, extras: lerExtras(x, guardados.get(l.id)), extras_versao: x.atual.numero } : l);
-  return /** @type {any} */ (Array.isArray(r) ? r.map(juntar) : Array.isArray(r?.items) ? { ...r, items: r.items.map(juntar) } : juntar(r));
+  return /** @type {any} */ (Array.isArray(r) ? r.map(juntar) : lista ? { ...r, [lista]: linhas.map(juntar) } : juntar(r));
 };
 
 /** Nada a gravar. */
@@ -157,4 +163,18 @@ export const extrasGuardados = async (db, alvo, { clienteId, empresaId }) => {
   const { modelo, empresa } = ALVOS[alvo];
   const linhas = await db[modelo].findMany({ where: { cliente_id: clienteId, ...(empresa ? { empresa_id: empresaId } : {}), extras: { not: Prisma.DbNull } }, select: { id: true, extras: true } });
   return new Map(linhas.map((/** @type {any} */ l) => [l.id, l.extras]));
+};
+
+/**
+ * O valor como está no banco, em texto JSON, para a lixeira e para a versão anterior de um lançamento; `null` = nada preenchido.
+ * Não passa por permissão: só vai de um registro para a cópia dele, nunca para a resposta. @param {any} tx @param {CadastroComExtras} alvo @param {{ clienteId: string, id: string }} onde @returns {Promise<string|null>}
+ */
+export const extrasCrus = async (tx, alvo, { clienteId, id }) => {
+  if (!(await temColuna(tx, alvo))) return null;
+  const [linha] = await tx.$queryRaw`SELECT "extras"::text AS cru FROM ${Prisma.raw(`"${ALVOS[alvo].tabela}"`)} WHERE "cliente_id" = ${clienteId} AND "id" = ${id}`;
+  return linha?.cru ?? null;
+};
+/** Põe no registro o que `extrasCrus` leu de outro; sem valor, não faz nada. @param {any} tx @param {CadastroComExtras} alvo @param {{ clienteId: string, id: string }} onde @param {string|null|undefined} cru */
+export const porExtrasCrus = async (tx, alvo, { clienteId, id }, cru) => {
+  if (cru && (await temColuna(tx, alvo))) await tx.$executeRaw`UPDATE ${Prisma.raw(`"${ALVOS[alvo].tabela}"`)} SET "extras" = ${cru}::jsonb WHERE "cliente_id" = ${clienteId} AND "id" = ${id}`;
 };
