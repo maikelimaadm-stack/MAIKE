@@ -1,0 +1,138 @@
+- img "MAK Gestão"
+- img
+- text: Carregando...
+- banner:
+  - img "MAK Gestão"
+  - 'button "Trocar empresa: SEDE"': SEDE
+  - heading "Descontos de funcionários" [level=1]
+- complementary:
+  - button "Buscar telas"
+  - navigation "Menu lateral":
+    - link "Início":
+      - /url: /inicio
+    - text: Módulos
+    - list:
+      - listitem:
+        - button "Mapa"
+      - listitem:
+        - button "Manejo"
+      - listitem:
+        - button "Suporte do Mapa"
+      - listitem:
+        - button "Gestão Rural"
+      - listitem:
+        - button "Patrimônio e Frota"
+      - listitem:
+        - button "Módulos criados" [expanded]
+        - group:
+          - link "Descontos de funcionários":
+            - /url: /modulocriado?m=df6aca735b3b140fcb631b441920883a8
+      - listitem:
+        - button "Administração" [expanded]
+        - group "Cadastros":
+          - text: Cadastros
+          - link "Empresas":
+            - /url: /empresa
+          - link "Mapa e ícones":
+            - /url: /configuracoesgerais
+        - group "Acesso":
+          - text: Acesso
+          - link "Usuários":
+            - /url: /usuarios
+          - link "Permissões":
+            - /url: /permissoes
+        - group "Construir":
+          - text: Construir
+          - link "MAK Studio":
+            - /url: /makstudio
+        - group "Excluídos":
+          - text: Excluídos
+          - link "Lixeira":
+            - /url: /lixeira
+  - 'button "Conta: DONO DA FAZENDA"'
+  - button "Recolher menu lateral"
+- main:
+  - heading "Descontos de funcionários" [level=1]
+  - button "Adicionar ou tirar filtros": Filtro
+  - toolbar "Filtros rápidos":
+    - button "Ordenar"
+    - button "Funcionário"
+    - button "O que é"
+    - button "Descontar em"
+    - button "Etapa"
+  - button "Novo desconto"
+  - button "Abrir pesquisa"
+  - group "Modo de visualização":
+    - button "Registro"
+    - button "Tabela" [pressed]
+    - button "Cartões"
+  - button "Mais opções"
+  - tablist "Como ver":
+    - tab "Lista" [selected]
+    - tab "Quadro"
+    - tab "Calendário"
+    - tab "Painel"
+  - table:
+    - rowgroup:
+      - row "Selecionar todos Descontar em Abrir menu da coluna Descontar em Redimensionar Descontar em Funcionário Abrir menu da coluna Funcionário Redimensionar Funcionário O que é Abrir menu da coluna O que é Redimensionar O que é Valor do desconto Abrir menu da coluna Valor do desconto Redimensionar Valor do desconto Do que se trata Abrir menu da coluna Do que se trata Redimensionar Do que se trata Autorizou por escrito Abrir menu da coluna Autorizou por escrito Redimensionar Autorizou por escrito Situação Abrir menu da coluna Situação Redimensionar Situação":
+        - columnheader "Selecionar todos":
+          - checkbox "Selecionar todos"
+        - columnheader "Descontar em Abrir menu da coluna Descontar em Redimensionar Descontar em":
+          - button "Descontar em"
+          - button "Abrir menu da coluna Descontar em":
+            - img
+          - separator "Redimensionar Descontar em"
+        - columnheader "Funcionário Abrir menu da coluna Funcionário Redimensionar Funcionário":
+          - button "Funcionário"
+          - button "Abrir menu da coluna Funcionário":
+            - img
+          - separator "Redimensionar Funcionário"
+        - columnheader "O que é Abrir menu da coluna O que é Redimensionar O que é":
+          - button "O que é"
+          - button "Abrir menu da coluna O que é":
+            - img
+          - separator "Redimensionar O que é"
+        - columnheader "Valor do desconto Abrir menu da coluna Valor do desconto Redimensionar Valor do desconto":
+          - button "Valor do desconto"
+          - button "Abrir menu da coluna Valor do desconto":
+            - img
+          - separator "Redimensionar Valor do desconto"
+        - columnheader "Do que se trata Abrir menu da coluna Do que se trata Redimensionar Do que se trata":
+          - button "Do que se trata"
+          - button "Abrir menu da coluna Do que se trata":
+            - img
+          - separator "Redimensionar Do que se trata"
+        - columnheader "Autorizou por escrito Abrir menu da coluna Autorizou por escrito Redimensionar Autorizou por escrito":
+          - button "Autorizou por escrito"
+          - button "Abrir menu da coluna Autorizou por escrito":
+            - img
+          - separator "Redimensionar Autorizou por escrito"
+        - columnheader "Situação Abrir menu da coluna Situação Redimensionar Situação":
+          - button "Situação"
+          - button "Abrir menu da coluna Situação":
+            - img
+          - separator "Redimensionar Situação"
+    - rowgroup:
+      - row "Selecionar linha 24/12/2026 JOÃO PEREIRA Compra R$ 100,00 Farmácia Sim Aberto":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "24/12/2026"
+        - cell "JOÃO PEREIRA"
+        - cell "Compra"
+        - cell "R$ 100,00"
+        - cell "Farmácia"
+        - cell "Sim"
+        - cell "Aberto"
+  - text: 1 desconto Valor do desconto R$ 100,00
+- button "Abrir o assistente"
+- region "Notifications alt+T":
+  - list
+  - list:
+    - listitem:
+      - status:
+        - text: Salvo
+        - button "Fechar"
+    - listitem:
+      - status:
+        - text: Desconto de funcionário está em uso Fica no menu, em Módulos criados.
+        - button "Fechar"

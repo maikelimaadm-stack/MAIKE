@@ -1,0 +1,13 @@
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+1366 de-uma-pessoa: TimeoutError: locator.fill: Timeout 20000ms exceeded.
+Call log:
+  - waiting for getByPlaceholder(/^Buscar/).visible().first()
+
+1366 este-mes: TimeoutError: locator.click: Timeout 20000ms exceeded.
+Call log:
+  - waiting for getByRole('button', { name: 'Este mês' }).visible().first()
+
+390 este-mes: TimeoutError: locator.click: Timeout 20000ms exceeded.
+Call log:
+  - waiting for getByRole('button', { name: 'Este mês' }).visible().first()
+

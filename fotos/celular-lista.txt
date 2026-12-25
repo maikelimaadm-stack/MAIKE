@@ -1,0 +1,69 @@
+- img "MAK Gestão"
+- img
+- text: Carregando...
+- banner:
+  - button "Voltar":
+    - img
+  - button "Trocar empresa": Descontos de funcionários SEDE
+  - button "Conta": D
+- main:
+  - button "Adicionar ou tirar filtros": Filtro
+  - toolbar "Filtros rápidos":
+    - button "Funcionário"
+    - button "O que é"
+    - button "Descontar em"
+    - button "Etapa"
+  - tablist "Como ver":
+    - tab "Lista" [selected]
+    - tab "Quadro"
+    - tab "Calendário"
+    - tab "Painel"
+  - listbox:
+    - text: Ana Lima
+    - option "Ana Lima · Compra 01/02 · R$ 100,00 · Farmácia Aberto Abrir Ana Lima":
+      - text: Ana Lima · Compra 01/02 · R$ 100,00 · Farmácia Aberto
+      - button "Abrir Ana Lima"
+    - option "Ana Lima · Compra 01/01 · R$ 100,00 · Farmácia Aberto Abrir Ana Lima":
+      - text: Ana Lima · Compra 01/01 · R$ 100,00 · Farmácia Aberto
+      - button "Abrir Ana Lima"
+    - option "Ana Lima · Compra 10/12 · R$ 100,00 · Farmácia Aberto Abrir Ana Lima":
+      - text: Ana Lima · Compra 10/12 · R$ 100,00 · Farmácia Aberto
+      - button "Abrir Ana Lima"
+    - option "Ana Lima · Vale 05/12 · R$ 200,00 · Vale do dia 5 Aberto Abrir Ana Lima":
+      - text: Ana Lima · Vale 05/12 · R$ 200,00 · Vale do dia 5 Aberto
+      - button "Abrir Ana Lima"
+    - text: Beto Souza
+    - option "Beto Souza · Compra 01/01 · R$ 125,00 · Botina e chapéu Aberto Abrir Beto Souza":
+      - text: Beto Souza · Compra 01/01 · R$ 125,00 · Botina e chapéu Aberto
+      - button "Abrir Beto Souza"
+    - option "Beto Souza · Falta 12/12 · R$ 92,50 · Faltou sem avisar Aberto Abrir Beto Souza":
+      - text: Beto Souza · Falta 12/12 · R$ 92,50 · Faltou sem avisar Aberto
+      - button "Abrir Beto Souza"
+    - option "Beto Souza · Compra 10/12 · R$ 125,00 · Botina e chapéu Aberto Abrir Beto Souza":
+      - text: Beto Souza · Compra 10/12 · R$ 125,00 · Botina e chapéu Aberto
+      - button "Abrir Beto Souza"
+    - text: Carla Dias
+    - option "Carla Dias · Dano 15/12 · R$ 120,00 · Vidro da caminhonete Aberto Abrir Carla Dias":
+      - text: Carla Dias · Dano 15/12 · R$ 120,00 · Vidro da caminhonete Aberto
+      - button "Abrir Carla Dias"
+    - option "Carla Dias · Vale 05/12 · R$ 350,00 · Vale do dia 5 Aberto Abrir Carla Dias":
+      - text: Carla Dias · Vale 05/12 · R$ 350,00 · Vale do dia 5 Aberto
+      - button "Abrir Carla Dias"
+- navigation "Navegação inferior":
+  - link "Início":
+    - /url: /inicio
+  - link "Mapa Geral":
+    - /url: /mapageral
+    - text: Mapa
+  - button "Módulos"
+  - link "Entrada de animais":
+    - /url: /cadastrolotes
+    - text: Entradas
+  - link "Bebedouros":
+    - /url: /bebedouros
+- button "Abrir o assistente"
+- region "Notifications alt+T"
+- button "Pesquisar"
+- 'button "Visualização: Lista. Tocar troca para Tabela"'
+- button "Mais opções"
+- button "Ações"

@@ -1,0 +1,44 @@
+- img "MAK Gestão"
+- img
+- text: Carregando...
+- banner:
+  - button "Voltar":
+    - img
+  - button "Trocar empresa": MAK Studio SEDE
+  - button "Conta": D
+- main:
+  - navigation "Partes do MAK Studio":
+    - button "Módulos"
+    - button "Automações"
+    - button "Relatórios"
+    - button "Importar"
+  - heading "O que você quer controlar?" [level=2]
+  - paragraph: Escolha um pronto, mude o que quiser e já use.
+  - button "Desconto de funcionário Vale, falta, dano e compra, com o total de cada um no mês"
+  - button "Checklist de máquinas Óleo, pneus, freios e o que precisa de conserto"
+  - button "Saída de madeira Motorista, veículo, volume, valor e foto"
+  - button "Ordem de serviço O serviço, quem faz, o prazo e o custo"
+  - button "Ver os 12 prontos"
+  - button "Criar do zero"
+  - button "Pedir ao MAK IA"
+  - button "Mais opções"
+  - heading "Seus módulos" [level=3]
+  - button "Ver em tabela"
+  - list:
+    - listitem:
+      - text: Desconto de funcionário 9 registros
+      - 'button "Mudar: Desconto de funcionário"': Mudar
+      - 'button "Abrir: Desconto de funcionário"': Abrir
+- navigation "Navegação inferior":
+  - link "Início":
+    - /url: /inicio
+  - link "Mapa Geral":
+    - /url: /mapageral
+    - text: Mapa
+  - button "Módulos"
+  - link "Entrada de animais":
+    - /url: /cadastrolotes
+    - text: Entradas
+  - link "Bebedouros":
+    - /url: /bebedouros
+- region "Notifications alt+T"

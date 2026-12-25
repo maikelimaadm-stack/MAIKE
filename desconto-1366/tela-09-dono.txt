@@ -1,0 +1,400 @@
+- img "MAK Gestão"
+- img
+- text: Carregando...
+- banner:
+  - img "MAK Gestão"
+  - 'button "Trocar empresa: SEDE"': SEDE
+  - heading "MAK Studio" [level=1]
+- complementary:
+  - button "Buscar telas"
+  - navigation "Menu lateral":
+    - link "Início":
+      - /url: /inicio
+    - text: Módulos
+    - list:
+      - listitem:
+        - button "Mapa"
+      - listitem:
+        - button "Manejo"
+      - listitem:
+        - button "Suporte do Mapa"
+      - listitem:
+        - button "Gestão Rural"
+      - listitem:
+        - button "Patrimônio e Frota"
+      - listitem:
+        - button "Módulos criados"
+      - listitem:
+        - button "Administração" [expanded]
+        - group "Cadastros":
+          - text: Cadastros
+          - link "Empresas":
+            - /url: /empresa
+          - link "Mapa e ícones":
+            - /url: /configuracoesgerais
+        - group "Acesso":
+          - text: Acesso
+          - link "Usuários":
+            - /url: /usuarios
+          - link "Permissões":
+            - /url: /permissoes
+        - group "Construir":
+          - text: Construir
+          - link "MAK Studio":
+            - /url: /makstudio
+        - group "Excluídos":
+          - text: Excluídos
+          - link "Lixeira":
+            - /url: /lixeira
+  - 'button "Conta: DONO DA FAZENDA"'
+  - button "Recolher menu lateral"
+- main:
+  - heading "MAK Studio" [level=1]
+  - navigation "Partes do MAK Studio":
+    - button "Módulos"
+    - button "Automações"
+    - button "Relatórios"
+    - button "Importar planilha"
+  - radiogroup "Relatórios ou indicadores":
+    - radio "Relatórios"
+    - radio "Indicadores" [checked]
+    - radio "Painéis"
+  - text: "cada um no período dele, comparando com: período anterior"
+  - button "Adicionar ou tirar filtros": Filtro
+  - toolbar "Filtros rápidos":
+    - button "Ordenar"
+    - combobox "Escolher o período": Período
+    - combobox "Comparar com"
+    - button "Área"
+  - button "Novo"
+  - button "Abrir pesquisa"
+  - group "Modo de visualização":
+    - button "Registro"
+    - button "Tabela" [pressed]
+    - button "Cartões"
+  - button "Mais opções"
+  - table:
+    - rowgroup:
+      - row "Selecionar todos Indicador Abrir menu da coluna Indicador Redimensionar Indicador Área Abrir menu da coluna Área Redimensionar Área Valor Abrir menu da coluna Valor Redimensionar Valor Período Abrir menu da coluna Período Redimensionar Período Antes Abrir menu da coluna Antes Redimensionar Antes Variação Abrir menu da coluna Variação Redimensionar Variação":
+        - columnheader "Selecionar todos":
+          - checkbox "Selecionar todos"
+        - columnheader "Indicador Abrir menu da coluna Indicador Redimensionar Indicador":
+          - button "Indicador"
+          - button "Abrir menu da coluna Indicador":
+            - img
+          - separator "Redimensionar Indicador"
+        - columnheader "Área Abrir menu da coluna Área Redimensionar Área":
+          - button "Área"
+          - button "Abrir menu da coluna Área":
+            - img
+          - separator "Redimensionar Área"
+        - columnheader "Valor Abrir menu da coluna Valor Redimensionar Valor":
+          - button "Valor"
+          - button "Abrir menu da coluna Valor":
+            - img
+          - separator "Redimensionar Valor"
+        - columnheader "Período Abrir menu da coluna Período Redimensionar Período":
+          - button "Período"
+          - button "Abrir menu da coluna Período":
+            - img
+          - separator "Redimensionar Período"
+        - columnheader "Antes Abrir menu da coluna Antes Redimensionar Antes":
+          - button "Antes"
+          - button "Abrir menu da coluna Antes":
+            - img
+          - separator "Redimensionar Antes"
+        - columnheader "Variação Abrir menu da coluna Variação Redimensionar Variação":
+          - button "Variação"
+          - button "Abrir menu da coluna Variação":
+            - img
+          - separator "Redimensionar Variação"
+    - rowgroup:
+      - row "Selecionar linha Área trabalhada Atividades 0 ha Este mês 0 ha –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "Área trabalhada"
+        - cell "Atividades"
+        - cell "0 ha"
+        - cell "Este mês"
+        - cell "0 ha"
+        - cell "–"
+      - row "Selecionar linha Valor em estoque Estoque R$ 2.500,00 Situação de agora – –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "Valor em estoque"
+        - cell "Estoque"
+        - cell "R$ 2.500,00"
+        - cell "Situação de agora"
+        - cell "–"
+        - cell "–"
+      - row "Selecionar linha Lotes vencidos com saldo Estoque 0 Situação de agora – –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "Lotes vencidos com saldo"
+        - cell "Estoque"
+        - cell "0"
+        - cell "Situação de agora"
+        - cell "–"
+        - cell "–"
+      - row "Selecionar linha Produtos abaixo do estoque mínimo Estoque 0 Situação de agora – –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "Produtos abaixo do estoque mínimo"
+        - cell "Estoque"
+        - cell "0"
+        - cell "Situação de agora"
+        - cell "–"
+        - cell "–"
+      - row "Selecionar linha A pagar em aberto Financeiro R$ 2.500,00 Situação de agora – –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "A pagar em aberto"
+        - cell "Financeiro"
+        - cell "R$ 2.500,00"
+        - cell "Situação de agora"
+        - cell "–"
+        - cell "–"
+      - row "Selecionar linha A pagar vencido Financeiro R$ 0,00 Situação de agora – –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "A pagar vencido"
+        - cell "Financeiro"
+        - cell "R$ 0,00"
+        - cell "Situação de agora"
+        - cell "–"
+        - cell "–"
+      - row "Selecionar linha A pagar no período Financeiro R$ 0,00 Este mês R$ 0,00 –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "A pagar no período"
+        - cell "Financeiro"
+        - cell "R$ 0,00"
+        - cell "Este mês"
+        - cell "R$ 0,00"
+        - cell "–"
+      - row "Selecionar linha A receber em aberto Financeiro R$ 0,00 Situação de agora – –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "A receber em aberto"
+        - cell "Financeiro"
+        - cell "R$ 0,00"
+        - cell "Situação de agora"
+        - cell "–"
+        - cell "–"
+      - row "Selecionar linha A receber vencido Financeiro R$ 0,00 Situação de agora – –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "A receber vencido"
+        - cell "Financeiro"
+        - cell "R$ 0,00"
+        - cell "Situação de agora"
+        - cell "–"
+        - cell "–"
+      - row "Selecionar linha A receber no período Financeiro R$ 0,00 Este mês R$ 0,00 –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "A receber no período"
+        - cell "Financeiro"
+        - cell "R$ 0,00"
+        - cell "Este mês"
+        - cell "R$ 0,00"
+        - cell "–"
+      - row "Selecionar linha Pago no período Financeiro R$ 0,00 Este mês R$ 0,00 –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "Pago no período"
+        - cell "Financeiro"
+        - cell "R$ 0,00"
+        - cell "Este mês"
+        - cell "R$ 0,00"
+        - cell "–"
+      - row "Selecionar linha Recebido no período Financeiro R$ 0,00 Este mês R$ 0,00 –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "Recebido no período"
+        - cell "Financeiro"
+        - cell "R$ 0,00"
+        - cell "Este mês"
+        - cell "R$ 0,00"
+        - cell "–"
+      - row "Selecionar linha Custo de combustível Máquinas R$ 0,00 Este mês R$ 0,00 –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "Custo de combustível"
+        - cell "Máquinas"
+        - cell "R$ 0,00"
+        - cell "Este mês"
+        - cell "R$ 0,00"
+        - cell "–"
+      - 'row "Selecionar linha Litros por hora Máquinas Não há com o que comparar: a base desta conta é zero.– Últimos 90 dias – –"':
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "Litros por hora"
+        - cell "Máquinas"
+        - 'cell "Não há com o que comparar: a base desta conta é zero.–"':
+          - 'img "Não há com o que comparar: a base desta conta é zero."'
+          - text: –
+        - cell "Últimos 90 dias"
+        - cell "–"
+        - cell "–"
+      - 'row "Selecionar linha Quilômetros por litro Máquinas Não há com o que comparar: a base desta conta é zero.– Últimos 90 dias – –"':
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "Quilômetros por litro"
+        - cell "Máquinas"
+        - 'cell "Não há com o que comparar: a base desta conta é zero.–"':
+          - 'img "Não há com o que comparar: a base desta conta é zero."'
+          - text: –
+        - cell "Últimos 90 dias"
+        - cell "–"
+        - cell "–"
+      - row "Selecionar linha Horas paradas em manutenção Máquinas 0 h Este mês 0 h –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "Horas paradas em manutenção"
+        - cell "Máquinas"
+        - cell "0 h"
+        - cell "Este mês"
+        - cell "0 h"
+        - cell "–"
+      - row "Selecionar linha Disponibilidade das máquinas (%) Máquinas 100% Este mês 100% 0,0%":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "Disponibilidade das máquinas (%)"
+        - cell "Máquinas"
+        - cell "100%"
+        - cell "Este mês"
+        - cell "100%"
+        - cell "0,0%"
+      - row "Selecionar linha UA por hectare pastejado Pastos 0 UA/ha Situação de agora – –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "UA por hectare pastejado"
+        - cell "Pastos"
+        - cell "0 UA/ha"
+        - cell "Situação de agora"
+        - cell "–"
+        - cell "–"
+      - row "Selecionar linha UA por hectare da área total Pastos 0 UA/ha Situação de agora – –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "UA por hectare da área total"
+        - cell "Pastos"
+        - cell "0 UA/ha"
+        - cell "Situação de agora"
+        - cell "–"
+        - cell "–"
+      - row "Selecionar linha Cabeças no pasto Rebanho 0 Situação de agora – –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "Cabeças no pasto"
+        - cell "Rebanho"
+        - cell "0"
+        - cell "Situação de agora"
+        - cell "–"
+        - cell "–"
+      - row "Selecionar linha Unidades animais Rebanho 0 UA Situação de agora – –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "Unidades animais"
+        - cell "Rebanho"
+        - cell "0 UA"
+        - cell "Situação de agora"
+        - cell "–"
+        - cell "–"
+      - row "Selecionar linha Peso médio por cabeça Rebanho Falta um valor para fazer esta conta.– Situação de agora – –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "Peso médio por cabeça"
+        - cell "Rebanho"
+        - cell "Falta um valor para fazer esta conta.–":
+          - img "Falta um valor para fazer esta conta."
+          - text: –
+        - cell "Situação de agora"
+        - cell "–"
+        - cell "–"
+      - row "Selecionar linha Mortes Rebanho 0 Últimos 365 dias 0 –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "Mortes"
+        - cell "Rebanho"
+        - cell "0"
+        - cell "Últimos 365 dias"
+        - cell "0"
+        - cell "–"
+      - row "Selecionar linha Nascimentos Rebanho 0 Últimos 365 dias 0 –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "Nascimentos"
+        - cell "Rebanho"
+        - cell "0"
+        - cell "Últimos 365 dias"
+        - cell "0"
+        - cell "–"
+      - row "Selecionar linha Rebanho médio Rebanho Não há registros neste período.– Últimos 365 dias – –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "Rebanho médio"
+        - cell "Rebanho"
+        - cell "Não há registros neste período.–":
+          - img "Não há registros neste período."
+          - text: –
+        - cell "Últimos 365 dias"
+        - cell "–"
+        - cell "–"
+      - row "Selecionar linha Matrizes em média Rebanho Não há registros neste período.– Últimos 365 dias – –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "Matrizes em média"
+        - cell "Rebanho"
+        - cell "Não há registros neste período.–":
+          - img "Não há registros neste período."
+          - text: –
+        - cell "Últimos 365 dias"
+        - cell "–"
+        - cell "–"
+      - row "Selecionar linha Mortalidade (%) Rebanho Não há registros neste período.– Últimos 365 dias – –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "Mortalidade (%)"
+        - cell "Rebanho"
+        - cell "Não há registros neste período.–":
+          - img "Não há registros neste período."
+          - text: –
+        - cell "Últimos 365 dias"
+        - cell "–"
+        - cell "–"
+      - row "Selecionar linha Natalidade (%) Rebanho Não há registros neste período.– Últimos 365 dias – –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "Natalidade (%)"
+        - cell "Rebanho"
+        - cell "Não há registros neste período.–":
+          - img "Não há registros neste período."
+          - text: –
+        - cell "Últimos 365 dias"
+        - cell "–"
+        - cell "–"
+      - row "Selecionar linha Meu relatório de desconto studio R$ 200,00 Este mês, até hoje R$ 0,00 –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "Meu relatório de desconto"
+        - cell "studio"
+        - cell "R$ 200,00"
+        - cell "Este mês, até hoje"
+        - cell "R$ 0,00"
+        - cell "–"
+      - row "Selecionar linha Tarefas com prazo vencido Tarefas 0 Situação de agora – –":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "Tarefas com prazo vencido"
+        - cell "Tarefas"
+        - cell "0"
+        - cell "Situação de agora"
+        - cell "–"
+        - cell "–"
+  - text: 30 indicadores
+  - combobox "Quantidade de registros por carregamento": "100"
+  - button "Carregar mais registros" [disabled]
+- button "Abrir o assistente"
+- region "Notifications alt+T"

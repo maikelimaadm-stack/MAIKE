@@ -1,0 +1,82 @@
+- img "MAK Gestão"
+- img
+- text: Carregando...
+- banner:
+  - img "MAK Gestão"
+  - 'button "Trocar empresa: SEDE"': SEDE
+  - heading "Descontos de funcionários" [level=1]
+- complementary:
+  - button "Buscar telas"
+  - navigation "Menu lateral":
+    - link "Início":
+      - /url: /inicio
+    - text: Módulos
+    - list:
+      - listitem:
+        - button "Mapa"
+      - listitem:
+        - button "Manejo"
+      - listitem:
+        - button "Suporte do Mapa"
+      - listitem:
+        - button "Gestão Rural"
+      - listitem:
+        - button "Patrimônio e Frota"
+      - listitem:
+        - button "Módulos criados" [expanded]
+        - group:
+          - link "Descontos de funcionários":
+            - /url: /modulocriado?m=df6aca735b3b140fcb631b441920883a8
+      - listitem:
+        - button "Administração"
+  - 'button "Conta: DONO DA FAZENDA"'
+  - button "Recolher menu lateral"
+- main:
+  - heading "Descontos de funcionários" [level=1]
+  - button "Novo desconto"
+  - button "Abrir pesquisa"
+  - group "Modo de visualização":
+    - button "Registro"
+    - button "Tabela"
+    - button "Cartões" [pressed]
+  - button "Mais opções"
+  - tablist "Como ver":
+    - tab "Lista"
+    - tab "Quadro"
+    - tab "Calendário"
+    - tab "Painel" [selected]
+  - 'button "Período: Este mês, até hoje"': Este mês, até hoje
+  - list:
+    - listitem: Quantos 2
+    - listitem: Valor do desconto R$ 200,00
+  - region "Valor do desconto por mês":
+    - figure "Valor do desconto por mês":
+      - text: Valor do desconto por mês
+      - img "Valor do desconto por descontar em": 0 50 100 150 200 200 dez/26
+  - region "Valor do desconto por o que é":
+    - figure "Valor do desconto por o que é":
+      - text: Valor do desconto por o que é
+      - img "Valor do desconto por o que é"
+      - list:
+        - listitem:
+          - button "Ver os registros de Compra": Compra
+          - text: R$ 200,00 · 100,0%
+  - region "Valor do desconto por etapa":
+    - figure "Valor do desconto por etapa":
+      - text: Valor do desconto por etapa
+      - img "Valor do desconto por etapa"
+      - list:
+        - listitem:
+          - button "Ver os registros de A descontar": A descontar
+          - text: R$ 200,00 · 100,0%
+  - region "Valor do desconto por turno":
+    - figure "Valor do desconto por turno":
+      - text: Valor do desconto por turno
+      - img "Valor do desconto por turno"
+      - list:
+        - listitem:
+          - button "Ver os registros de Não informado": Não informado
+          - text: R$ 200,00 · 100,0%
+  - text: 2 descontos Valor do desconto R$ 200,00
+- button "Abrir o assistente"
+- region "Notifications alt+T"

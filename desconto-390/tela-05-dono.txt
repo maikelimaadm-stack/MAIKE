@@ -1,0 +1,49 @@
+- img "MAK Gestão"
+- img
+- text: Carregando...
+- banner:
+  - button "Voltar":
+    - img
+  - button "Trocar empresa": Descontos de funcionários SEDE
+  - button "Conta": D
+- main:
+  - button "Adicionar ou tirar filtros": Filtro
+  - toolbar "Filtros rápidos":
+    - button "Funcionário"
+    - button "O que é"
+    - button "Descontar em"
+    - button "Etapa"
+  - tablist "Como ver":
+    - tab "Lista" [selected]
+    - tab "Quadro"
+    - tab "Calendário"
+    - tab "Painel"
+  - listbox:
+    - text: JOÃO PEREIRA
+    - option "JOÃO PEREIRA · Compra 24/12 · R$ 100,00 · Farmácia Aberto Abrir JOÃO PEREIRA":
+      - text: JOÃO PEREIRA · Compra 24/12 · R$ 100,00 · Farmácia Aberto
+      - button "Abrir JOÃO PEREIRA"
+- navigation "Navegação inferior":
+  - link "Início":
+    - /url: /inicio
+  - link "Mapa Geral":
+    - /url: /mapageral
+    - text: Mapa
+  - button "Módulos"
+  - link "Entrada de animais":
+    - /url: /cadastrolotes
+    - text: Entradas
+  - link "Bebedouros":
+    - /url: /bebedouros
+- button "Abrir o assistente"
+- region "Notifications alt+T":
+  - list
+  - list:
+    - listitem:
+      - status:
+        - text: Salvo
+        - button "Fechar"
+- button "Pesquisar"
+- 'button "Visualização: Lista. Tocar troca para Tabela"'
+- button "Mais opções"
+- button "Ações"

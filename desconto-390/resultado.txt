@@ -1,0 +1,26 @@
+◇ injected env (0) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+[desconto-celular] criar
+[desconto-celular] montar: um campo novo
+[desconto-celular] experimentar: lançar sem valer
+[desconto-celular] usar agora
+[desconto-celular] lançar de verdade
+[desconto-celular] confirmar
+[desconto-celular] sem internet: lançar, reabrir e enviar uma vez só
+[desconto-celular] painel do módulo
+[desconto-celular] relatório e indicador
+[desconto-celular] quem só vê
+
+[desconto-celular] ✓ criar (11932 ms)
+[desconto-celular] ✓ montar: um campo novo (1262 ms)
+[desconto-celular] ✓ experimentar: lançar sem valer (5565 ms)
+[desconto-celular] ✓ usar agora (3258 ms)
+[desconto-celular] ✓ lançar de verdade (4440 ms)
+[desconto-celular] ✓ confirmar (2632 ms)
+[desconto-celular] ✓ sem internet: lançar, reabrir e enviar uma vez só (15573 ms)
+[desconto-celular] ✓ painel do módulo (1194 ms)
+[desconto-celular] ✓ relatório e indicador (5643 ms)
+[desconto-celular] ✓ quem só vê (3496 ms)
+
+Capturas e logs em saida/desconto-390
+
+desconto-celular: do começo ao fim, com servidor, banco e tela de verdade.

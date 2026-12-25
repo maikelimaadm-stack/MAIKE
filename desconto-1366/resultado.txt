@@ -1,0 +1,26 @@
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+[desconto-computador] criar
+[desconto-computador] montar: um campo novo
+[desconto-computador] experimentar: lançar sem valer
+[desconto-computador] usar agora
+[desconto-computador] lançar de verdade
+[desconto-computador] confirmar
+[desconto-computador] sem internet: lançar, reabrir e enviar uma vez só
+[desconto-computador] painel do módulo
+[desconto-computador] relatório e indicador
+[desconto-computador] quem só vê
+
+[desconto-computador] ✓ criar (12059 ms)
+[desconto-computador] ✓ montar: um campo novo (1296 ms)
+[desconto-computador] ✓ experimentar: lançar sem valer (5298 ms)
+[desconto-computador] ✓ usar agora (2659 ms)
+[desconto-computador] ✓ lançar de verdade (3591 ms)
+[desconto-computador] ✓ confirmar (2212 ms)
+[desconto-computador] ✓ sem internet: lançar, reabrir e enviar uma vez só (15506 ms)
+[desconto-computador] ✓ painel do módulo (1254 ms)
+[desconto-computador] ✓ relatório e indicador (6258 ms)
+[desconto-computador] ✓ quem só vê (3852 ms)
+
+Capturas e logs em saida/desconto-1366
+
+desconto-computador: do começo ao fim, com servidor, banco e tela de verdade.

@@ -1,0 +1,104 @@
+- img "MAK Gestão"
+- img
+- text: Carregando...
+- banner:
+  - img "MAK Gestão"
+  - 'button "Trocar empresa: SEDE"': SEDE
+  - button "Descontos de funcionários"
+  - heading "Desconto 1" [level=1]
+- complementary:
+  - button "Buscar telas"
+  - navigation "Menu lateral":
+    - link "Início":
+      - /url: /inicio
+    - text: Módulos
+    - list:
+      - listitem:
+        - button "Mapa"
+      - listitem:
+        - button "Manejo"
+      - listitem:
+        - button "Suporte do Mapa"
+      - listitem:
+        - button "Gestão Rural"
+      - listitem:
+        - button "Patrimônio e Frota"
+      - listitem:
+        - button "Módulos criados" [expanded]
+        - group:
+          - link "Descontos de funcionários":
+            - /url: /modulocriado?m=d66184e220f7c4bb38cc2caeadcfce8af
+      - listitem:
+        - button "Administração"
+  - 'button "Conta: DONO DA FAZENDA"'
+  - button "Recolher menu lateral"
+- main:
+  - heading "Descontos de funcionários" [level=1]
+  - button "Novo desconto"
+  - button "Editar"
+  - button "Duplicar"
+  - button "Excluir"
+  - button "Abrir pesquisa"
+  - group "Modo de visualização":
+    - button "Registro" [pressed]
+    - button "Tabela"
+    - button "Cartões"
+  - button "Mais opções"
+  - text: "Aberto Etapa: A descontar"
+  - button "Passar para Descontado"
+  - complementary "Guias do formulário":
+    - searchbox "Buscar guia"
+    - button "Recolher guias":
+      - img
+    - tablist:
+      - tab "1. Desconto" [selected]
+      - tab "2. Assinatura e papel"
+  - tabpanel "1. Desconto":
+    - heading "1. Desconto" [level=3]
+    - text: Número
+    - textbox "Número": "1"
+    - text: Descontar em *
+    - textbox "Descontar em": 10/12/2026
+    - paragraph: Vale o mês deste dia. Para descontar noutro mês, ponha o dia 1º dele.
+    - text: Funcionário *
+    - textbox "Funcionário": Ana Lima
+    - paragraph: A lista vem de Parceiros. Quem não aparece precisa ser cadastrado lá.
+    - text: O que é *
+    - textbox "O que é": Compra
+    - paragraph: Vale inclui adiantamento; dano inclui perda; compra é a feita no nome do funcionário.
+    - text: Do que se trata *
+    - textbox "Do que se trata": Farmácia
+    - text: Valor total *
+    - textbox "Valor total": R$ 300,00
+    - text: Em parcelas
+    - textbox "Em parcelas": Sim
+    - text: Parcela *
+    - textbox "Parcela": "1"
+    - text: De quantas *
+    - textbox "De quantas": "3"
+    - paragraph: "Salve a primeira e use Duplicar para as outras: mude a parcela e o mês."
+    - text: Valor do desconto
+    - textbox "Valor do desconto": R$ 100,00
+    - paragraph: É o que sai neste mês.
+    - text: Autorizou por escrito
+    - textbox "Autorizou por escrito": Sim
+    - text: Etapa
+    - textbox "Etapa": A descontar
+  - heading "Comentários" [level=3]
+  - text: Escrever um comentário
+  - textbox "Escrever um comentário"
+  - button "Comentar" [disabled]
+  - paragraph: Nenhum comentário ainda.
+  - heading "Histórico" [level=3]
+  - button "Ver o histórico"
+  - button "Primeiro registro":
+    - img
+  - button "Registro anterior":
+    - img
+  - text: 7/9
+  - button "Próximo registro":
+    - img
+  - button "Último registro":
+    - img
+- button "Abrir o assistente"
+- region "Notifications alt+T"

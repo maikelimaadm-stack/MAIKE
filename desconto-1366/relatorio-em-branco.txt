@@ -1,0 +1,80 @@
+- img "MAK Gestão"
+- img
+- text: Carregando...
+- banner:
+  - img "MAK Gestão"
+  - 'button "Trocar empresa: SEDE"': SEDE
+  - button "MAK Studio"
+  - heading "Novo relatório" [level=1]
+- complementary:
+  - button "Buscar telas"
+  - navigation "Menu lateral":
+    - link "Início":
+      - /url: /inicio
+    - text: Módulos
+    - list:
+      - listitem:
+        - button "Mapa"
+      - listitem:
+        - button "Manejo"
+      - listitem:
+        - button "Suporte do Mapa"
+      - listitem:
+        - button "Gestão Rural"
+      - listitem:
+        - button "Patrimônio e Frota"
+      - listitem:
+        - button "Módulos criados"
+      - listitem:
+        - button "Administração" [expanded]
+        - group "Cadastros":
+          - text: Cadastros
+          - link "Empresas":
+            - /url: /empresa
+          - link "Mapa e ícones":
+            - /url: /configuracoesgerais
+        - group "Acesso":
+          - text: Acesso
+          - link "Usuários":
+            - /url: /usuarios
+          - link "Permissões":
+            - /url: /permissoes
+        - group "Construir":
+          - text: Construir
+          - link "MAK Studio":
+            - /url: /makstudio
+        - group "Excluídos":
+          - text: Excluídos
+          - link "Lixeira":
+            - /url: /lixeira
+  - 'button "Conta: DONO DA FAZENDA"'
+  - button "Recolher menu lateral"
+- main:
+  - heading "MAK Studio" [level=1]
+  - heading "Novo relatório" [level=2]
+  - text: Falta guardar
+  - button "Guardar só para mim"
+  - button "Publicar para todos"
+  - tablist "Partes do relatório":
+    - tab "Ver"
+    - tab "Mudar" [selected]
+  - tabpanel "Mudar":
+    - heading "Dados de onde vem" [level=3]
+    - text: Nome *
+    - textbox "Nome *": Novo relatório
+    - text: Olhar *
+    - combobox "Olhar"
+    - complementary:
+      - heading "Em palavras" [level=3]
+      - term: Dados
+      - definition: ainda não escolhidos
+      - term: Colunas
+      - definition: nenhuma ainda
+      - list:
+        - listitem: Escolha a lista de dados
+        - listitem: Escolha ao menos uma coluna
+      - heading "Prévia" [level=3]
+      - text: Com os dados de agora
+      - paragraph: Aparece quando não faltar nada.
+- button "Abrir o assistente"
+- region "Notifications alt+T"

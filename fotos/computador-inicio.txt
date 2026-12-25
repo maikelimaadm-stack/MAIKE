@@ -1,0 +1,77 @@
+- img "MAK Gestão"
+- img
+- text: Carregando...
+- banner:
+  - img "MAK Gestão"
+  - 'button "Trocar empresa: SEDE"': SEDE
+  - heading "MAK Studio" [level=1]
+- complementary:
+  - button "Buscar telas"
+  - navigation "Menu lateral":
+    - link "Início":
+      - /url: /inicio
+    - text: Módulos
+    - list:
+      - listitem:
+        - button "Mapa"
+      - listitem:
+        - button "Manejo"
+      - listitem:
+        - button "Suporte do Mapa"
+      - listitem:
+        - button "Gestão Rural"
+      - listitem:
+        - button "Patrimônio e Frota"
+      - listitem:
+        - button "Módulos criados"
+      - listitem:
+        - button "Administração" [expanded]
+        - group "Cadastros":
+          - text: Cadastros
+          - link "Empresas":
+            - /url: /empresa
+          - link "Mapa e ícones":
+            - /url: /configuracoesgerais
+        - group "Acesso":
+          - text: Acesso
+          - link "Usuários":
+            - /url: /usuarios
+          - link "Permissões":
+            - /url: /permissoes
+        - group "Construir":
+          - text: Construir
+          - link "MAK Studio":
+            - /url: /makstudio
+        - group "Excluídos":
+          - text: Excluídos
+          - link "Lixeira":
+            - /url: /lixeira
+  - 'button "Conta: DONO DA FAZENDA"'
+  - button "Recolher menu lateral"
+- main:
+  - heading "MAK Studio" [level=1]
+  - navigation "Partes do MAK Studio":
+    - button "Módulos"
+    - button "Automações"
+    - button "Relatórios"
+    - button "Importar planilha"
+  - heading "O que você quer controlar?" [level=2]
+  - paragraph: Escolha um pronto, mude o que quiser e já use.
+  - button "Desconto de funcionário Vale, falta, dano e compra, com o total de cada um no mês"
+  - button "Checklist de máquinas Óleo, pneus, freios e o que precisa de conserto"
+  - button "Saída de madeira Motorista, veículo, volume, valor e foto"
+  - button "Ordem de serviço O serviço, quem faz, o prazo e o custo"
+  - button "Frete Transportador, percurso, peso e o que falta pagar"
+  - button "Compra de insumo Produtos, lote, validade e total do pedido"
+  - button "Ver os 12 prontos"
+  - button "Criar do zero"
+  - button "Pedir ao MAK IA"
+  - button "Mais opções"
+  - heading "Seus módulos" [level=3]
+  - button "Ver em tabela"
+  - list:
+    - listitem:
+      - text: Desconto de funcionário 9 registros
+      - 'button "Mudar: Desconto de funcionário"': Mudar
+      - 'button "Abrir: Desconto de funcionário"': Abrir
+- region "Notifications alt+T"

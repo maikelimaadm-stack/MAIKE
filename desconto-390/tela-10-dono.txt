@@ -1,0 +1,133 @@
+- img "MAK Gestão"
+- img
+- text: Carregando...
+- banner:
+  - button "Voltar":
+    - img
+  - button "Trocar empresa": MAK Studio SEDE
+  - button "Conta": D
+- main:
+  - navigation "Partes do MAK Studio":
+    - button "Módulos"
+    - button "Automações"
+    - button "Relatórios"
+    - button "Importar"
+  - radiogroup "Relatórios ou indicadores":
+    - radio "Relatórios"
+    - radio "Indicadores" [checked]
+    - radio "Painéis"
+  - text: "cada um no período dele, comparando com: período anterior"
+  - button "Adicionar ou tirar filtros": Filtro
+  - toolbar "Filtros rápidos":
+    - button "Escolher o período": Período
+    - button "Comparar com"
+    - button "Área"
+  - listbox:
+    - 'option "Área trabalhada Este mês · Antes: 0 ha 0 ha Abrir Área trabalhada"':
+      - text: "Área trabalhada Este mês · Antes: 0 ha 0 ha"
+      - button "Abrir Área trabalhada"
+    - option "Valor em estoque Situação de agora R$ 2.500,00 Abrir Valor em estoque":
+      - text: Valor em estoque Situação de agora R$ 2.500,00
+      - button "Abrir Valor em estoque"
+    - option "Lotes vencidos com saldo Situação de agora 0 Abrir Lotes vencidos com saldo":
+      - text: Lotes vencidos com saldo Situação de agora 0
+      - button "Abrir Lotes vencidos com saldo"
+    - option "Produtos abaixo do estoque mínimo Situação de agora 0 Abrir Produtos abaixo do estoque mínimo":
+      - text: Produtos abaixo do estoque mínimo Situação de agora 0
+      - button "Abrir Produtos abaixo do estoque mínimo"
+    - option "A pagar em aberto Situação de agora R$ 2.500,00 Abrir A pagar em aberto":
+      - text: A pagar em aberto Situação de agora R$ 2.500,00
+      - button "Abrir A pagar em aberto"
+    - option "A pagar vencido Situação de agora R$ 0,00 Abrir A pagar vencido":
+      - text: A pagar vencido Situação de agora R$ 0,00
+      - button "Abrir A pagar vencido"
+    - 'option "A pagar no período Este mês · Antes: R$ 0,00 R$ 0,00 Abrir A pagar no período"':
+      - text: "A pagar no período Este mês · Antes: R$ 0,00 R$ 0,00"
+      - button "Abrir A pagar no período"
+    - option "A receber em aberto Situação de agora R$ 0,00 Abrir A receber em aberto":
+      - text: A receber em aberto Situação de agora R$ 0,00
+      - button "Abrir A receber em aberto"
+    - option "A receber vencido Situação de agora R$ 0,00 Abrir A receber vencido":
+      - text: A receber vencido Situação de agora R$ 0,00
+      - button "Abrir A receber vencido"
+    - 'option "A receber no período Este mês · Antes: R$ 0,00 R$ 0,00 Abrir A receber no período"':
+      - text: "A receber no período Este mês · Antes: R$ 0,00 R$ 0,00"
+      - button "Abrir A receber no período"
+    - 'option "Pago no período Este mês · Antes: R$ 0,00 R$ 0,00 Abrir Pago no período"':
+      - text: "Pago no período Este mês · Antes: R$ 0,00 R$ 0,00"
+      - button "Abrir Pago no período"
+    - 'option "Recebido no período Este mês · Antes: R$ 0,00 R$ 0,00 Abrir Recebido no período"':
+      - text: "Recebido no período Este mês · Antes: R$ 0,00 R$ 0,00"
+      - button "Abrir Recebido no período"
+    - 'option "Custo de combustível Este mês · Antes: R$ 0,00 R$ 0,00 Abrir Custo de combustível"':
+      - text: "Custo de combustível Este mês · Antes: R$ 0,00 R$ 0,00"
+      - button "Abrir Custo de combustível"
+    - 'option "Litros por hora Últimos 90 dias · Não há com o que comparar: a base desta conta é zero. – Abrir Litros por hora"':
+      - text: "Litros por hora Últimos 90 dias · Não há com o que comparar: a base desta conta é zero. –"
+      - button "Abrir Litros por hora"
+    - 'option "Quilômetros por litro Últimos 90 dias · Não há com o que comparar: a base desta conta é zero. – Abrir Quilômetros por litro"':
+      - text: "Quilômetros por litro Últimos 90 dias · Não há com o que comparar: a base desta conta é zero. –"
+      - button "Abrir Quilômetros por litro"
+    - 'option "Horas paradas em manutenção Este mês · Antes: 0 h 0 h Abrir Horas paradas em manutenção"':
+      - text: "Horas paradas em manutenção Este mês · Antes: 0 h 0 h"
+      - button "Abrir Horas paradas em manutenção"
+    - 'option "Disponibilidade das máquinas (%) Este mês · Antes: 100% 100% 0,0% Abrir Disponibilidade das máquinas (%)"':
+      - text: "Disponibilidade das máquinas (%) Este mês · Antes: 100% 100% 0,0%"
+      - button "Abrir Disponibilidade das máquinas (%)"
+    - option "UA por hectare pastejado Situação de agora 0 UA/ha Abrir UA por hectare pastejado":
+      - text: UA por hectare pastejado Situação de agora 0 UA/ha
+      - button "Abrir UA por hectare pastejado"
+    - option "UA por hectare da área total Situação de agora 0 UA/ha Abrir UA por hectare da área total":
+      - text: UA por hectare da área total Situação de agora 0 UA/ha
+      - button "Abrir UA por hectare da área total"
+    - option "Cabeças no pasto Situação de agora 0 Abrir Cabeças no pasto":
+      - text: Cabeças no pasto Situação de agora 0
+      - button "Abrir Cabeças no pasto"
+    - option "Unidades animais Situação de agora 0 UA Abrir Unidades animais":
+      - text: Unidades animais Situação de agora 0 UA
+      - button "Abrir Unidades animais"
+    - option "Peso médio por cabeça Situação de agora · Falta um valor para fazer esta conta. – Abrir Peso médio por cabeça":
+      - text: Peso médio por cabeça Situação de agora · Falta um valor para fazer esta conta. –
+      - button "Abrir Peso médio por cabeça"
+    - 'option "Mortes Últimos 365 dias · Antes: 0 0 Abrir Mortes"':
+      - text: "Mortes Últimos 365 dias · Antes: 0 0"
+      - button "Abrir Mortes"
+    - 'option "Nascimentos Últimos 365 dias · Antes: 0 0 Abrir Nascimentos"':
+      - text: "Nascimentos Últimos 365 dias · Antes: 0 0"
+      - button "Abrir Nascimentos"
+    - option "Rebanho médio Últimos 365 dias · Não há registros neste período. – Abrir Rebanho médio":
+      - text: Rebanho médio Últimos 365 dias · Não há registros neste período. –
+      - button "Abrir Rebanho médio"
+    - option "Matrizes em média Últimos 365 dias · Não há registros neste período. – Abrir Matrizes em média":
+      - text: Matrizes em média Últimos 365 dias · Não há registros neste período. –
+      - button "Abrir Matrizes em média"
+    - option "Mortalidade (%) Últimos 365 dias · Não há registros neste período. – Abrir Mortalidade (%)":
+      - text: Mortalidade (%) Últimos 365 dias · Não há registros neste período. –
+      - button "Abrir Mortalidade (%)"
+    - option "Natalidade (%) Últimos 365 dias · Não há registros neste período. – Abrir Natalidade (%)":
+      - text: Natalidade (%) Últimos 365 dias · Não há registros neste período. –
+      - button "Abrir Natalidade (%)"
+    - 'option "Meu relatório de desconto Este mês, até hoje · Antes: R$ 0,00 R$ 200,00 Abrir Meu relatório de desconto"':
+      - text: "Meu relatório de desconto Este mês, até hoje · Antes: R$ 0,00 R$ 200,00"
+      - button "Abrir Meu relatório de desconto"
+    - option "Tarefas com prazo vencido Situação de agora 0 Abrir Tarefas com prazo vencido":
+      - text: Tarefas com prazo vencido Situação de agora 0
+      - button "Abrir Tarefas com prazo vencido"
+- navigation "Navegação inferior":
+  - link "Início":
+    - /url: /inicio
+  - link "Mapa Geral":
+    - /url: /mapageral
+    - text: Mapa
+  - button "Módulos"
+  - link "Entrada de animais":
+    - /url: /cadastrolotes
+    - text: Entradas
+  - link "Bebedouros":
+    - /url: /bebedouros
+- button "Abrir o assistente"
+- region "Notifications alt+T"
+- button "Pesquisar"
+- 'button "Visualização: Lista. Tocar troca para Tabela"'
+- button "Mais opções"
+- button "Ações"

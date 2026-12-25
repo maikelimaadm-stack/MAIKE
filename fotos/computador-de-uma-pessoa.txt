@@ -1,0 +1,188 @@
+- img "MAK Gestão"
+- img
+- text: Carregando...
+- banner:
+  - img "MAK Gestão"
+  - 'button "Trocar empresa: SEDE"': SEDE
+  - heading "Descontos de funcionários" [level=1]
+- complementary:
+  - button "Buscar telas"
+  - navigation "Menu lateral":
+    - link "Início":
+      - /url: /inicio
+    - text: Módulos
+    - list:
+      - listitem:
+        - button "Mapa"
+      - listitem:
+        - button "Manejo"
+      - listitem:
+        - button "Suporte do Mapa"
+      - listitem:
+        - button "Gestão Rural"
+      - listitem:
+        - button "Patrimônio e Frota"
+      - listitem:
+        - button "Módulos criados" [expanded]
+        - group:
+          - link "Descontos de funcionários":
+            - /url: /modulocriado?m=d66184e220f7c4bb38cc2caeadcfce8af
+      - listitem:
+        - button "Administração"
+  - 'button "Conta: DONO DA FAZENDA"'
+  - button "Recolher menu lateral"
+- main:
+  - heading "Descontos de funcionários" [level=1]
+  - button "Adicionar ou tirar filtros": Filtro
+  - toolbar "Filtros rápidos":
+    - button "Ordenar"
+    - button "Funcionário"
+    - button "O que é"
+    - button "Descontar em"
+    - button "Etapa"
+  - button "Novo desconto"
+  - button "Abrir pesquisa"
+  - group "Modo de visualização":
+    - button "Registro"
+    - button "Tabela" [pressed]
+    - button "Cartões"
+  - button "Mais opções"
+  - tablist "Como ver":
+    - tab "Lista" [selected]
+    - tab "Quadro"
+    - tab "Calendário"
+    - tab "Painel"
+  - table:
+    - rowgroup:
+      - row "Selecionar todos Descontar em Abrir menu da coluna Descontar em Redimensionar Descontar em Funcionário Abrir menu da coluna Funcionário Redimensionar Funcionário O que é Abrir menu da coluna O que é Redimensionar O que é Valor do desconto Abrir menu da coluna Valor do desconto Redimensionar Valor do desconto Do que se trata Abrir menu da coluna Do que se trata Redimensionar Do que se trata Autorizou por escrito Abrir menu da coluna Autorizou por escrito Redimensionar Autorizou por escrito Situação Abrir menu da coluna Situação Redimensionar Situação":
+        - columnheader "Selecionar todos":
+          - checkbox "Selecionar todos"
+        - columnheader "Descontar em Abrir menu da coluna Descontar em Redimensionar Descontar em":
+          - button "Descontar em"
+          - button "Abrir menu da coluna Descontar em":
+            - img
+          - separator "Redimensionar Descontar em"
+        - columnheader "Funcionário Abrir menu da coluna Funcionário Redimensionar Funcionário":
+          - button "Funcionário"
+          - button "Abrir menu da coluna Funcionário":
+            - img
+          - separator "Redimensionar Funcionário"
+        - columnheader "O que é Abrir menu da coluna O que é Redimensionar O que é":
+          - button "O que é"
+          - button "Abrir menu da coluna O que é":
+            - img
+          - separator "Redimensionar O que é"
+        - columnheader "Valor do desconto Abrir menu da coluna Valor do desconto Redimensionar Valor do desconto":
+          - button "Valor do desconto"
+          - button "Abrir menu da coluna Valor do desconto":
+            - img
+          - separator "Redimensionar Valor do desconto"
+        - columnheader "Do que se trata Abrir menu da coluna Do que se trata Redimensionar Do que se trata":
+          - button "Do que se trata"
+          - button "Abrir menu da coluna Do que se trata":
+            - img
+          - separator "Redimensionar Do que se trata"
+        - columnheader "Autorizou por escrito Abrir menu da coluna Autorizou por escrito Redimensionar Autorizou por escrito":
+          - button "Autorizou por escrito"
+          - button "Abrir menu da coluna Autorizou por escrito":
+            - img
+          - separator "Redimensionar Autorizou por escrito"
+        - columnheader "Situação Abrir menu da coluna Situação Redimensionar Situação":
+          - button "Situação"
+          - button "Abrir menu da coluna Situação":
+            - img
+          - separator "Redimensionar Situação"
+    - rowgroup:
+      - row "Selecionar linha 01/02/2027 Ana Lima Compra R$ 100,00 Farmácia Sim Aberto":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "01/02/2027"
+        - cell "Ana Lima"
+        - cell "Compra"
+        - cell "R$ 100,00"
+        - cell "Farmácia"
+        - cell "Sim"
+        - cell "Aberto"
+      - row "Selecionar linha 01/01/2027 Beto Souza Compra R$ 125,00 Botina e chapéu Sim Aberto":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "01/01/2027"
+        - cell "Beto Souza"
+        - cell "Compra"
+        - cell "R$ 125,00"
+        - cell "Botina e chapéu"
+        - cell "Sim"
+        - cell "Aberto"
+      - row "Selecionar linha 01/01/2027 Ana Lima Compra R$ 100,00 Farmácia Sim Aberto":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "01/01/2027"
+        - cell "Ana Lima"
+        - cell "Compra"
+        - cell "R$ 100,00"
+        - cell "Farmácia"
+        - cell "Sim"
+        - cell "Aberto"
+      - row "Selecionar linha 15/12/2026 Carla Dias Dano R$ 120,00 Vidro da caminhonete Sim Aberto":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "15/12/2026"
+        - cell "Carla Dias"
+        - cell "Dano"
+        - cell "R$ 120,00"
+        - cell "Vidro da caminhonete"
+        - cell "Sim"
+        - cell "Aberto"
+      - row "Selecionar linha 12/12/2026 Beto Souza Falta R$ 92,50 Faltou sem avisar Não Aberto":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "12/12/2026"
+        - cell "Beto Souza"
+        - cell "Falta"
+        - cell "R$ 92,50"
+        - cell "Faltou sem avisar"
+        - cell "Não"
+        - cell "Aberto"
+      - row "Selecionar linha 10/12/2026 Beto Souza Compra R$ 125,00 Botina e chapéu Sim Aberto":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "10/12/2026"
+        - cell "Beto Souza"
+        - cell "Compra"
+        - cell "R$ 125,00"
+        - cell "Botina e chapéu"
+        - cell "Sim"
+        - cell "Aberto"
+      - row "Selecionar linha 10/12/2026 Ana Lima Compra R$ 100,00 Farmácia Sim Aberto":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "10/12/2026"
+        - cell "Ana Lima"
+        - cell "Compra"
+        - cell "R$ 100,00"
+        - cell "Farmácia"
+        - cell "Sim"
+        - cell "Aberto"
+      - row "Selecionar linha 05/12/2026 Carla Dias Vale R$ 350,00 Vale do dia 5 Sim Aberto":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "05/12/2026"
+        - cell "Carla Dias"
+        - cell "Vale"
+        - cell "R$ 350,00"
+        - cell "Vale do dia 5"
+        - cell "Sim"
+        - cell "Aberto"
+      - row "Selecionar linha 05/12/2026 Ana Lima Vale R$ 200,00 Vale do dia 5 Sim Aberto":
+        - cell "Selecionar linha":
+          - checkbox "Selecionar linha"
+        - cell "05/12/2026"
+        - cell "Ana Lima"
+        - cell "Vale"
+        - cell "R$ 200,00"
+        - cell "Vale do dia 5"
+        - cell "Sim"
+        - cell "Aberto"
+  - text: 9 descontos Valor do desconto R$ 1.312,50
+- button "Abrir o assistente"
+- region "Notifications alt+T"

@@ -1,0 +1,116 @@
+- img "MAK Gestão"
+- img
+- text: Carregando...
+- banner:
+  - img "MAK Gestão"
+  - 'button "Trocar empresa: SEDE"': SEDE
+  - button "MAK Studio"
+  - heading "Desconto de funcionário" [level=1]
+- complementary:
+  - button "Buscar telas"
+  - navigation "Menu lateral":
+    - link "Início":
+      - /url: /inicio
+    - text: Módulos
+    - list:
+      - listitem:
+        - button "Mapa"
+      - listitem:
+        - button "Manejo"
+      - listitem:
+        - button "Suporte do Mapa"
+      - listitem:
+        - button "Gestão Rural"
+      - listitem:
+        - button "Patrimônio e Frota"
+      - listitem:
+        - button "Administração" [expanded]
+        - group "Cadastros":
+          - text: Cadastros
+          - link "Empresas":
+            - /url: /empresa
+          - link "Mapa e ícones":
+            - /url: /configuracoesgerais
+        - group "Acesso":
+          - text: Acesso
+          - link "Usuários":
+            - /url: /usuarios
+          - link "Permissões":
+            - /url: /permissoes
+        - group "Construir":
+          - text: Construir
+          - link "MAK Studio":
+            - /url: /makstudio
+        - group "Excluídos":
+          - text: Excluídos
+          - link "Lixeira":
+            - /url: /lixeira
+  - 'button "Conta: DONO DA FAZENDA"'
+  - button "Recolher menu lateral"
+- main:
+  - heading "MAK Studio" [level=1]
+  - heading "Desconto de funcionário" [level=2]
+  - text: Montando
+  - button "Desfazer" [disabled]
+  - button "Refazer" [disabled]
+  - button "Experimentar"
+  - button "Usar agora"
+  - paragraph: Toque num campo para mudar. Quando estiver do seu jeito, toque em Usar agora.
+  - heading "Desconto" [level=3]
+  - button "Mudar Número": Número Preenche sozinho
+  - button "Mudar Descontar em":
+    - text: Descontar em
+    - emphasis: "*"
+    - text: Escolher o dia
+  - button "Mudar Funcionário":
+    - text: Funcionário
+    - emphasis: "*"
+    - text: "Escolher na lista: parceiro"
+  - button "Mudar O que é":
+    - text: O que é
+    - emphasis: "*"
+    - text: Escolher uma opção
+  - button "Mudar Do que se trata": Do que se trata Escrever
+  - button "Mudar Dia da falta": Dia da falta Escolher o dia
+  - button "Mudar Dias de falta": Dias de falta Digitar o número
+  - button "Mudar Valor total":
+    - text: Valor total
+    - emphasis: "*"
+    - text: Digitar o número
+  - button "Mudar Em parcelas": Em parcelas Sim ou não
+  - button "Mudar Parcela":
+    - text: Parcela
+    - emphasis: "*"
+    - text: Digitar o número
+  - button "Mudar De quantas":
+    - text: De quantas
+    - emphasis: "*"
+    - text: Digitar o número
+  - button "Mudar Valor do desconto": Valor do desconto Calcula sozinho
+  - button "Mudar Autorizou por escrito": Autorizou por escrito Sim ou não
+  - button "Mudar Etapa": Etapa Escolher uma opção
+  - button "Novo campo"
+  - heading "Assinatura e papel" [level=3]
+  - button "Mudar Assinatura do funcionário": Assinatura do funcionário Assinar na tela
+  - button "Mudar Foto do vale, da nota ou da autorização": Foto do vale, da nota ou da autorização Tirar ou escolher fotos
+  - button "Mudar Observações": Observações Escrever
+  - button "Novo campo"
+  - heading "Mais ajustes" [level=3]
+  - paragraph: Já vem tudo arrumado. Mexa só se precisar.
+  - list:
+    - listitem:
+      - button "Nome e ícone Desconto de funcionário"
+    - listitem:
+      - button "Ordem, partes e listas Mudar de lugar, retirar, ligar a outro módulo e quem vê"
+    - listitem:
+      - 'button "Ver como fica ao preencher Digite à vontade: nada é gravado"'
+    - listitem:
+      - button "O que aparece na lista Colunas, filtros, somas, quadro e calendário"
+    - listitem:
+      - button "Avisos e aprovação Avisar, impedir, pedir aprovação e lançar em outro módulo"
+    - listitem:
+      - button "No celular Uso sem internet, tela de início e atalhos"
+    - listitem:
+      - button "Voltar ao que era antes Cada mudança que entrou em uso fica guardada"
+- button "Abrir o assistente"
+- region "Notifications alt+T"
