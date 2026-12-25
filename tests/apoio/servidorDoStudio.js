@@ -99,6 +99,30 @@ export const criarServidorDoStudio = ({ agora = '2026-11-16T13:00:00.000Z', cada
       }
     };
   };
+  /**
+   * D-PROD-875 — o mesmo num lançamento, que tem o próprio servidor de mentira: `rotear` faz o que é dele, sem ver os campos
+   * criados, e aqui eles entram na resposta e são conferidos antes de gravar.
+   * @param {string} alvo @param {string} caminho @param {(req: any) => Promise<any>} rotear @param {Record<string, any>} [extras] o que cada registro já tem
+   */
+  const lancamentoComExtras = (alvo, caminho, rotear, extras = {}) => async (/** @type {{ method: string, path: string, body?: any }} */ req) => {
+    const m = new RegExp(`^${caminho}(?:/([^/]+))?(?:/cancelar)?$`).exec(req.path);
+    if (!m) return rotear(req);
+    try {
+      return await armazem.transacao(/** @type {any} */ (EU), async (a, acesso) => {
+        const x = await abrirExtensao(a, acesso, alvo);
+        const pronta = (/** @type {any} */ l) => (x && l?.id ? JSON.parse(JSON.stringify({ ...l, extras: lerExtras(x, extras[l.id] ?? {}), extras_versao: x.atual.numero })) : l);
+        const { extras: valores, extras_versao: versao, ...dele } = req.body ?? {};
+        const feito = valores ? await prepararExtras(a, x, { versao, valores, antes: extras[m[1]] ?? {}, novo: !m[1], empresaId: dele.empresa_id, agora }) : null;
+        const r = await rotear({ ...req, ...(req.body ? { body: dele } : {}) });
+        if (!r || r.status >= 300) return r;
+        if (feito) extras[r.body.id] = feito.guardar ?? {};
+        return { ...r, body: Array.isArray(r.body?.items) ? { ...r.body, items: r.body.items.map(pronta) } : pronta(r.body) };
+      });
+    } catch (e) {
+      if (!(e instanceof RecusaDoStudio)) throw e;
+      return { status: 400, body: { code: 'REQUEST_VALIDATION_FAILED', message: e.message, details: { field: 'extras', reason: e.codigo, ...e.detalhes }, request_id: 'req_teste' } };
+    }
+  };
   /** @param {string} id @param {any} [o] */
   const doModelo = (id, o) => pecasDoModelo(/** @type {any} */ (MODELOS_DO_MAIKE.find((m) => m.id === id)), o);
 
@@ -156,5 +180,5 @@ export const criarServidorDoStudio = ({ agora = '2026-11-16T13:00:00.000Z', cada
     }
     return null;
   };
-  return { responder, semear, semearExtensao, cadastroComExtras, doModelo, gravacoes, propostas, defs, registros, comentarios, visoes, armazem, EU };
+  return { responder, semear, semearExtensao, cadastroComExtras, lancamentoComExtras, doModelo, gravacoes, propostas, defs, registros, comentarios, visoes, armazem, EU };
 };

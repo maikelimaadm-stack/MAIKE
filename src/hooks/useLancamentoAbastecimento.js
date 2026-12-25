@@ -5,6 +5,7 @@
  * recusa aparece no campo dela, e o que pede certeza (medidor quebrado, leitura muito acima, abastecimento parecido)
  * vira uma pergunta. Sem sinal, fica no aparelho e sobe depois com o mesmo código, sem duplicar. Com `registro`, corrige
  * o próprio abastecimento (só com internet: a versão gravada tem de ser a que a tela leu).
+ * D-PROD-875: os campos criados no MAK Studio (`mais`) entram no mesmo envio; o bloco deles diz o que mudou (`maisRef`).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -29,6 +30,7 @@ import {
   validarLancamento,
 } from '@/lib/abastecimentoLancamento';
 import { CHAVE_OPCOES_ABASTECIMENTO, QUERY_RAIZ_ABASTECIMENTOS, avisarAbastecimentoGravado } from '@/hooks/useFluxoAbastecimento';
+import { useMaisCampos } from '@/hooks/useMaisCampos';
 import { corrigirAbastecimento, lancarAbastecimento, opcoesDoLancamento, ultimaLeituraDoBem } from '@/services/abastecimentoService';
 import { avisarGuardado } from '@/services/lancamentosNoAparelhoService';
 import { t } from '@/lib/i18n';
@@ -83,6 +85,8 @@ export function useLancamentoAbastecimento({ empresaId, hoje, aberto = true, maq
   const [erros, setErros] = useState(/** @type {Record<string, string>} */ ({}));
   const [gravando, setGravando] = useState(false);
   const gravandoRef = useRef(false);
+  const { mais } = useMaisCampos('abastecimento');
+  const maisRef = useRef(/** @type {import('@/components/makStudio/maisCampos').ControleDoBloco|null} */ (null));
 
   // As opções chegaram: o que só tem uma já vem escolhido, sem mexer no que a pessoa já preencheu.
   const chegaram = opcoesQuery.isSuccess;
@@ -116,20 +120,27 @@ export function useLancamentoAbastecimento({ empresaId, hoje, aberto = true, maq
     if (abaixo) setErros((e) => ({ ...e, medidor_leitura: abaixo }));
   };
 
-  /** @param {Record<string, any>} corpo */
-  const enviar = (corpo) => {
+  /** Corrigindo, o que a pessoa mudou nos campos da tela. @param {Record<string, any>} corpo */
+  const oQueMudou = (corpo) => mudancasDaCorrecao(corpo, corpoDoLancamento(String(empresaId), lancamentoDoRegistro(registro), opcoes));
+
+  /** @param {Record<string, any>} corpo @param {Record<string, any>} doStudio o que mudou nos campos criados */
+  const enviar = (corpo, doStudio) => {
     const maquina = opcoes.maquinas.find((m) => String(m.id) === String(corpo.bem_id)) ?? null;
     const produto = opcoes.combustiveis.find((c) => String(c.id) === String(corpo.produto_id)) ?? null;
-    if (!registro) return lancarAbastecimento(corpo, { bem: maquina, produto, unidade: produto?.unidade ?? null, responsavel: opcoes.responsaveis.find((r) => String(r.id) === String(corpo.responsavel_id)) ?? null });
-    const mudancas = mudancasDaCorrecao(corpo, corpoDoLancamento(String(empresaId), lancamentoDoRegistro(registro), opcoes));
-    return mudancas ? corrigirAbastecimento(empresaId, registro, mudancas) : Promise.resolve(null);
+    if (!registro) return lancarAbastecimento({ ...corpo, ...doStudio }, { bem: maquina, produto, unidade: produto?.unidade ?? null, responsavel: opcoes.responsaveis.find((r) => String(r.id) === String(corpo.responsavel_id)) ?? null });
+    const mudancas = oQueMudou(corpo);
+    return mudancas || doStudio.extras ? corrigirAbastecimento(empresaId, registro, { ...mudancas, ...doStudio }) : Promise.resolve(null);
   };
 
   const gravar = async () => {
     if (!empresaId || gravandoRef.current) return;
-    const { erros: achados, semLeitura } = validarLancamento(form, opcoes, { hoje, ultima });
+    // O que falta nos campos criados já fica vermelho lá.
+    const doStudio = maisRef.current ? maisRef.current.conferir() : {};
+    // Corrigindo só os campos criados, o resto fica como está: um registro antigo sem responsável ou sem leitura não impede.
+    const soDoStudio = Boolean(registro && doStudio?.extras && !oQueMudou(corpoDoLancamento(empresaId, form, opcoes)));
+    const { erros: achados, semLeitura } = soDoStudio ? { erros: {}, semLeitura: false } : validarLancamento(form, opcoes, { hoje, ultima });
     setErros(achados);
-    if (Object.keys(achados).length) {
+    if (Object.keys(achados).length || !doStudio) {
       notifyWarning(t("common.atencao", "Atenção"), t("machinery.reviseOsCamposDestacados", "Revise os campos destacados."));
       return;
     }
@@ -149,7 +160,7 @@ export function useLancamentoAbastecimento({ empresaId, hoje, aberto = true, maq
       // Cada volta é uma confirmação que a pessoa deu; o servidor não gravou nada nas anteriores.
       for (;;) {
         try {
-          const r = /** @type {any} */ (await enviar(corpoDoLancamento(empresaId, form, opcoes, confirmacoes)));
+          const r = /** @type {any} */ (await enviar(corpoDoLancamento(empresaId, form, opcoes, confirmacoes), doStudio));
           if (!r) notifySuccess(t("machinery.nadaMudouNoRegistro", "Nada mudou"), t("machinery.oAbastecimentoContinuaComoEstava", "O abastecimento continua como estava."));
           else if (avisarGuardado(r)) {
             queryClient.invalidateQueries({ queryKey: [QUERY_RAIZ_ABASTECIMENTOS] });
@@ -189,5 +200,5 @@ export function useLancamentoAbastecimento({ empresaId, hoje, aberto = true, maq
     }
   };
 
-  return { form, mudar, conferirLeitura, erros, opcoes, opcoesQuery, ultima, tipoMedidor, unidadeMedidor, gravar, gravando, corrigindo: Boolean(registro), daAtividade: Boolean(maquinaServicoId) };
+  return { form, mudar, conferirLeitura, erros, opcoes, opcoesQuery, ultima, tipoMedidor, unidadeMedidor, gravar, gravando, corrigindo: Boolean(registro), daAtividade: Boolean(maquinaServicoId), registro, mais, maisRef };
 }

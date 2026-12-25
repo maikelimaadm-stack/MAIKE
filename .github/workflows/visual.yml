@@ -22,6 +22,7 @@ on:
       - 'vite.config.js'
       - 'playwright.config.mjs'
       - 'tests/visual/**'
+      - 'tests/smoke/fixtures/abastecimentosFakeCore.js'
       - 'tests/smoke/fixtures/estoqueConsultaFake.js'
       - 'tests/smoke/fixtures/lancamentosFakeCore.js'
       - 'tests/apoio/servidorDoStudio.js'

@@ -1,5 +1,5 @@
 /**
- * D-PROD-749 — os cadastros do MAIKE cujas telas já mostram os campos criados no MAK Studio. O servidor aceita cinco; cada um
+ * D-PROD-749 — os cadastros do MAIKE cujas telas já mostram os campos criados no MAK Studio, e os lançamentos (D-PROD-875). Cada um
  * entra aqui junto com a tela dele, para ninguém criar um campo que não teria onde aparecer.
  */
 import { t } from '@/lib/i18n';
@@ -11,6 +11,7 @@ export const CADASTROS_DO_STUDIO = Object.freeze([
   { alvo: 'parceiro', pagina: 'Parceiros', get nome() { return t('navigation.parceiros', 'Parceiros'); } },
   { alvo: 'setor', pagina: 'CadastroSetores', get nome() { return t('navigation.setores', 'Setores'); } },
   { alvo: 'local_estoque', pagina: 'LocaisEstoque', get nome() { return t('navigation.locaisDeEstoque', 'Locais de Estoque'); } },
+  { alvo: 'abastecimento', pagina: 'Abastecimentos', get nome() { return t('navigation.abastecimentos', 'Abastecimentos'); } },
 ]);
 /** @param {string|null|undefined} alvo */
 export const cadastroDoStudio = (alvo) => CADASTROS_DO_STUDIO.find((c) => c.alvo === alvo) ?? null;

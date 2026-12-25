@@ -355,6 +355,8 @@ export const confirmarAbastecimento = async (corpo) => {
 const CORPO_LANCAMENTO = Object.freeze([
   'empresa_id', 'bem_id', 'produto_id', 'local_estoque_id', 'data_operacional', 'quantidade', 'medidor_leitura', 'tanque_cheio', 'observacao', 'lotes',
   'maquina_servico_id', 'responsavel_id', 'setor_id', 'area_id', 'sem_leitura', 'confirmar_salto', 'confirmar_repetido',
+  // D-PROD-875: os campos criados no MAK Studio; quem confere o conteúdo é o servidor.
+  'extras', 'extras_versao',
 ]);
 
 /**

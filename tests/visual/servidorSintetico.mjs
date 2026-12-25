@@ -5,6 +5,7 @@
  * real, e nada muda com o dia: as datas partem de `AGORA`, a mesma hora que o navegador do teste enxerga.
  * Estoque e Financeiro vêm dos servidores falsos que os testes já usam (`tests/smoke/fixtures`), sem cópia.
  */
+import { criarEstadoAbastecimentos, rotearAbastecimentos, semearAbastecimento } from '../smoke/fixtures/abastecimentosFakeCore.js';
 import { rotearEstoque } from '../smoke/fixtures/estoqueConsultaFake.js';
 import { itensDaLixeira, rotearLixeira } from '../smoke/fixtures/lixeiraFake.js';
 import { aplicarNaAutomacao, automacaoVazia } from '../../compartilhado/plataforma/automacoes/index.js';
@@ -385,6 +386,29 @@ const OUTROS_CADASTROS = [
     ],
   },
 ];
+/** D-PROD-875: os abastecimentos da fazenda, com os campos criados para eles. @param {any} studio */
+const semearAbastecimentosComCampos = async (studio) => {
+  await studio.semearExtensao('abastecimento', 'Abastecimentos', [
+    { id: 'c_bomba', tipo: 'texto_curto', rotulo: 'Número da bomba' },
+    { id: 'c_turno', tipo: 'lista', rotulo: 'Turno', opcoes: [{ id: 'o_dia', rotulo: 'Dia' }, { id: 'o_noite', rotulo: 'Noite' }] },
+    { id: 'c_nivel', tipo: 'volume', rotulo: 'Nível do tanque da sede' },
+  ]);
+  const estado = criarEstadoAbastecimentos();
+  estado.hoje = '2026-11-16';
+  for (const b of estado.bens) b.nome = b.nome.toUpperCase();
+  estado.produtos[0].nome = 'DIESEL S10';
+  for (const p of estado.produtos) Object.assign(p, { nome: p.nome.toUpperCase(), estoque_atual: '1800.0000' });
+  for (const id of Object.keys(estado.locais)) estado.locais[id] = estado.locais[id].toUpperCase();
+  for (const l of estado.lotes) l.disponivel = '900.0000';
+  const extras = /** @type {Record<string, any>} */ ({});
+  for (const [corpo, valores] of /** @type {Array<[any, any]>} */ ([
+    [{ bem_id: 'b2', produto_id: 'p2', local_estoque_id: 'l2', data_operacional: '2026-11-12', quantidade: '42', medidor_leitura: '35480', tanque_cheio: true, responsavel_id: 'f2' }, { c_bomba: '02', c_turno: 'o_noite' }],
+    [{ bem_id: 'b1', produto_id: 'p1', local_estoque_id: 'l1', data_operacional: '2026-11-13', quantidade: '95', medidor_leitura: '1532', tanque_cheio: true, responsavel_id: 'f1' }, { c_bomba: '01', c_turno: 'o_dia', c_nivel: '4200' }],
+    [{ bem_id: 'b3', produto_id: 'p1', local_estoque_id: 'l1', data_operacional: '2026-11-14', quantidade: '30', responsavel_id: 'f2' }, {}],
+    [{ bem_id: 'b1', produto_id: 'p1', local_estoque_id: 'l1', data_operacional: '2026-11-15', quantidade: '110', medidor_leitura: '1544.5', tanque_cheio: true, responsavel_id: 'f1' }, { c_bomba: '01', c_turno: 'o_dia', c_nivel: '3850' }],
+  ])) extras[(await semearAbastecimento(estado, corpo)).id] = valores;
+  return studio.lancamentoComExtras('abastecimento', '/patrimonio-abastecimentos', (/** @type {any} */ req) => (req.path.startsWith('/patrimonio-abastecimentos') ? rotearAbastecimentos(estado, req) : null), extras);
+};
 /** D-PROD-749: campos criados em Produtos, como na imagem aprovada. */
 const semearCampos = async () => {
   const studio = criarServidorDoStudio({ agora: AGORA, cadastros: { parceiro: { f1: { id: 'f1', rotulo: 'AGROPECUÁRIA CENTRAL', ativo: true, dados: {}, listas: {} }, f2: { id: 'f2', rotulo: 'INSUMOS DO VALE', ativo: true, dados: {}, listas: {} } } } });
@@ -411,8 +435,9 @@ const semearCampos = async () => {
   const bens = studio.cadastroComExtras('bem_patrimonial', '/bens-patrimoniais', BENS, { emPaginas: true });
   for (const c of OUTROS_CADASTROS) await studio.semearExtensao(c.alvo, c.nome, c.campos);
   const outros = OUTROS_CADASTROS.map((c) => studio.cadastroComExtras(c.alvo, c.caminho, c.linhas, { emPaginas: c.emPaginas }));
+  const abastecimentos = await semearAbastecimentosComCampos(studio);
   const dosOutros = async (/** @type {any} */ req) => { for (const r of outros) { const x = await r(req); if (x) return x; } return null; };
-  return { ...studio, responder: async (/** @type {any} */ req) => (listas[req.path] ? { status: 200, body: listas[req.path] } : (await studio.responder(req)) ?? (await produtos(req)) ?? (await bens(req)) ?? dosOutros(req)) };
+  return { ...studio, responder: async (/** @type {any} */ req) => (listas[req.path] ? { status: 200, body: listas[req.path] } : (await studio.responder(req)) ?? (await produtos(req)) ?? (await bens(req)) ?? (await dosOutros(req)) ?? abastecimentos(req)) };
 };
 
 /**

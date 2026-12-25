@@ -1,4 +1,5 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from "react";
+import { useCelular } from "@/components/common/MobileSheet";
 import CampoDoModulo from "./CampoDoModulo";
 import { useCamposEmUso } from "./CamposEmUso";
 import { colunaDaTabela, valorDaCelula } from "./TabelaDoModulo";
@@ -70,10 +71,11 @@ export const prepararMaisCampos = (extensao) => {
  * a pessoa mexeu: assim duas pessoas que mudam campos diferentes não apagam uma à outra.
  */
 const BlocoMaisCampos = forwardRef(
-  /** @param {{ mais: MaisCamposDoCadastro, registro: any|null, editando: boolean, className?: string }} props @param {React.ForwardedRef<ControleDoBloco>} ref */
-  function BlocoMaisCampos({ mais, registro, editando, className = undefined }, ref) {
+  /** @param {{ mais: MaisCamposDoCadastro, registro: any|null, editando: boolean, className?: string, solto?: boolean }} props `solto`: dentro do cartão de um lançamento; no celular os campos viram linhas do próprio cartão, sem caixa em volta @param {React.ForwardedRef<ControleDoBloco>} ref */
+  function BlocoMaisCampos({ mais, registro, editando, className = undefined, solto = false }, ref) {
     const { extensao, def, modulo } = mais;
     const quem = useQuemUsa();
+    const celular = useCelular();
     const existe = Boolean(registro?.id);
     const [digitado, setDigitado] = useState(/** @type {Record<string, any>} */ ({}));
     const [tentou, setTentou] = useState(false);
@@ -109,7 +111,7 @@ const BlocoMaisCampos = forwardRef(
 
     const doQueSaiu = avisoDosQueSairam(sairam);
     return (
-      <div className={cn("mg-b1-form-grid w-full min-h-0", className)} data-testid="mais-campos">
+      <div className={solto && celular ? "contents" : cn("mg-b1-form-grid w-full min-h-0", solto && "col-span-12", className)} data-testid="mais-campos">
         {tela.secoes.flatMap((/** @type {any} */ s) => s.grupos.flat()).map((/** @type {any} */ c) => <CampoDoModulo key={c.id} campo={c} emUso={emUso} onChange={(v) => por(c, v)} />)}
         {doQueSaiu ? <p className="col-span-12 mg-b1-field-msg" role="status">{doQueSaiu}</p> : null}
       </div>

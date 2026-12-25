@@ -14,6 +14,7 @@ import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { useAcoesTelaAbastecimento, useEmpresaRealSelecionadaId } from "@/hooks/usePatrimonioSessao";
 import { QUERY_RAIZ_ABASTECIMENTOS as QUERY_RAIZ, useFluxoAbastecimento } from "@/hooks/useFluxoAbastecimento";
 import { useLancamentoAbastecimento } from "@/hooks/useLancamentoAbastecimento";
+import { useCadastroComMaisCampos } from "@/hooks/useMaisCampos";
 import { useAuth } from "@/lib/AuthContext";
 import { confirmar } from "@/lib/maikeConfirmar";
 import { notifyWarning } from "@/lib/maikeNotify";
@@ -81,6 +82,8 @@ export default function AbastecimentosTela() {
   const [consumoBem, setConsumoBem] = useState(/** @type {any} */ (null));
 
   const listEnabled = Boolean(empresaId) && acoes.ver && !periodoInvertido;
+  // D-PROD-875: os campos que a pessoa criou no MAK Studio entram no lançamento, na consulta, na tabela, nos filtros e na exportação.
+  const { pronto: colunasProntas, mais, colunas, valor: valorDaColuna } = useCadastroComMaisCampos("abastecimento", ABASTECIMENTOS_COLUNAS, valorDoCampoAbastecimento);
 
   const fetchPage = useCallback(
     ({ limit, cursor, q }) =>
@@ -106,8 +109,8 @@ export default function AbastecimentosTela() {
     duplicateLabelField: "numero",
     searchPlaceholder: t("machinery.buscarNOuReferencia", "Buscar nº ou referência…"),
     exportFileName: "abastecimentos.csv",
-    exportColumns: ABASTECIMENTOS_COLUNAS,
-    getExportFieldValue: valorDoCampoAbastecimento,
+    exportColumns: colunas,
+    getExportFieldValue: valorDaColuna,
     getRecordTitle: (item) => (item?.id ? t("machinery.abastecimentoN", "Abastecimento nº {{numero}}", { numero: item.numero ?? "" }) : t("machinery.novoAbastecimento", "Novo abastecimento")),
     getRecordCode: (item) => (item?.id && item?.numero != null ? String(item.numero) : undefined),
     getSearchHaystack: (a) => [a.numero, a.referencia_externa, rotuloDoBem(a.bem), a.produto?.nome].filter((v) => v != null).join(" "),
@@ -310,6 +313,7 @@ export default function AbastecimentosTela() {
         <ConsultaAbastecimento
           key={`${idAberto}-${detalhe.versao ?? 0}-${controller.formEpoch}`}
           detalhe={detalhe}
+          mais={mais}
           fuso={fuso}
           podeCancelar={acoes.cancelar}
           onCancelar={() => setCancelando(detalhe)}
@@ -356,7 +360,7 @@ export default function AbastecimentosTela() {
         searchPlaceholder={t("machinery.buscarNOuReferencia", "Buscar nº ou referência…")}
         createLabel={t("machinery.novoAbastecimento", "Novo abastecimento")}
         formId={idAberto && !corrigindo ? undefined : FORMULARIO_LANCAMENTO_ID}
-        columnsForCardsToolbar={ABASTECIMENTOS_COLUNAS}
+        columnsForCardsToolbar={colunas}
         controller={{ ...controller, saving: gravando }}
         listErrorMessage={listErrorMessage}
         recordCode={registroAtual?.numero != null ? String(registroAtual.numero) : undefined}
@@ -372,8 +376,9 @@ export default function AbastecimentosTela() {
           descriptionMany: () => t("machinery.abastecimentoNaoSeExcluiUseCancelarAbastecimento", "Abastecimento não se exclui: use Cancelar abastecimento."),
         }}
         recordForm={conteudoRegistro}
-        listSlot={
+        listSlot={colunasProntas ? (
           <TabelaAbastecimentos
+            mais={mais}
             rows={controller.visibleRows}
             onEdit={abrirDaLista}
             isLoading={controller.isLoading}
@@ -389,7 +394,7 @@ export default function AbastecimentosTela() {
             cardsPerRow={controller.cardsPrefs.cardsPerRow}
             configureColumnsAnchorRef={controller.configureColumnsAnchorRef}
           />
-        }
+        ) : null}
       />
 
       {cancelando ? (

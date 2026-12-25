@@ -111,14 +111,15 @@ export function ConsumoDoAbastecimento({ consumo }) {
  * FINAL (por L ou por kg), lotes, movimento e estorno; situação, cancelamento e
  * consumo. D-PROD-162: sem tipo de combustível e sem fator. D-PROD-211: origem
  * (estoque da fazenda ou posto externo, que não tem local nem movimento), o centro de custo (snapshot) e, com
- * contador, a leitura anterior, o avanço do medidor e o intervalo confiável.
- * @param {{ detalhe: any, podeCancelar: boolean, onCancelar: () => void, onVerConsumo: () => void, onCorrigir?: (() => void)|null, fuso?: string|null }} props `onCorrigir` (D-PROD-760): só quando este registro se corrige
+ * contador, a leitura anterior, o avanço do medidor e o intervalo confiável. D-PROD-875: no fim, os campos criados no MAK Studio que estão preenchidos.
+ * @param {{ detalhe: any, podeCancelar: boolean, onCancelar: () => void, onVerConsumo: () => void, mais?: import("@/components/makStudio/maisCampos").MaisCamposDoCadastro|null, onCorrigir?: (() => void)|null, fuso?: string|null }} props `onCorrigir` (D-PROD-760): só quando este registro se corrige
  */
-export default function ConsultaAbastecimento({ detalhe: d, podeCancelar, onCancelar, onVerConsumo, onCorrigir = null, fuso = null }) {
+export default function ConsultaAbastecimento({ detalhe: d, podeCancelar, onCancelar, onVerConsumo, mais = null, onCorrigir = null, fuso = null }) {
   const unidade = UNIDADE_MEDIDOR[String(d?.medidor?.tipo ?? "")] ?? "";
   const fatias = Array.isArray(d?.fatias) ? d.fatias : [];
   // A unidade GRAVADA no abastecimento (snapshot): a do Produto pode ter mudado depois.
   const porUnidade = rotuloDaUnidade(d?.unidade);
+  const criados = mais ? mais.preenchidos(d) : [];
   const externo = ehExterno(d);
   const snapshot = d?.medidor?.leitura ? snapshotDoMedidor(d) : null;
   return (
@@ -195,6 +196,7 @@ export default function ConsultaAbastecimento({ detalhe: d, podeCancelar, onCanc
         <Campo rotulo={t("machinery.registradoPor", "Registrado por")}>
           {d.criado_por?.login ?? "—"} {d.created_date ? t("machinery.em", "em {{created_date}}", { created_date: formatarInstante(d.created_date, undefined, fuso) }) : ""}
         </Campo>
+        {criados.map((c) => <Campo key={c.id} rotulo={c.rotulo} testId={`consulta-extra-${c.id}`}>{c.texto}</Campo>)}
       </dl>
 
       {fatias.length ? (
