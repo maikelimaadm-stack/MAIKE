@@ -13,6 +13,7 @@ if (!window.matchMedia) {
 }
 
 const opcoes = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/AuthContext", () => ({ useAuth: () => ({ clienteId: "cli-1", user: { id: "u-1", nome: "Dono" } }) }));
 vi.mock("@/services/abastecimentoService", async (importOriginal) => ({ .../** @type {any} */ (await importOriginal()), opcoesDoLancamento: opcoes }));
 
 const { TelaReceita, TelaInsumos, TelaAbastecimento } = await import("@/components/lancar-atividade/maquinas-servico");
