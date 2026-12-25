@@ -32,11 +32,11 @@ const Apoio = ({ texto, alerta = false, testId = undefined }) =>
 /**
  * O formulário único do abastecimento (D-PROD-760), o mesmo no menu e no mapa: data, responsável, máquina, atividade,
  * setor e área; depois o medidor, o combustível, de onde saiu, a quantidade e se completou o tanque. No mapa a máquina, a
- * atividade, o setor e a área já vêm escolhidos e travados. O estado e a gravação são de `useLancamentoAbastecimento`.
+ * atividade, o setor e a área já vêm escolhidos e travados. Os campos criados no MAK Studio, se houver, ficam num cartão no fim. O estado e a gravação são de `useLancamentoAbastecimento`.
  * @param {{ lancamento: ReturnType<typeof import("@/hooks/useLancamentoAbastecimento").useLancamentoAbastecimento>, empresaId: string, hoje: string }} props
  */
 export default function LancamentoAbastecimento({ lancamento, empresaId, hoje }) {
-  const { form, mudar, conferirLeitura, erros, opcoes, opcoesQuery, ultima, tipoMedidor, unidadeMedidor, gravar, corrigindo, daAtividade } = lancamento;
+  const { form, mudar, conferirLeitura, erros, opcoes, opcoesQuery, ultima, tipoMedidor, unidadeMedidor, gravar, corrigindo, daAtividade, registro, mais, maisRef } = lancamento;
   const produto = combustivelDo(form, opcoes);
   const depositos = produto?.depositos ?? [];
   const atividades = atividadesDaMaquina(form, opcoes);
@@ -218,6 +218,12 @@ export default function LancamentoAbastecimento({ lancamento, empresaId, hoje })
             <CampoTextoLongo label={t("machinery.observacao", "Observação")} value={form.observacao} onChange={(v) => mudar((f) => ({ ...f, observacao: v }), ["observacao"])} maxLength={LIMITE_OBSERVACAO} />
             <Apoio texto={erros.observacao} alerta />
           </CartaoForm>
+
+          {mais ? (
+            <CartaoForm titulo={t("studio.maisCampos", "Mais campos")} testId="lancamento-cartao-mais">
+              <mais.Bloco ref={maisRef} mais={mais} registro={registro} editando solto />
+            </CartaoForm>
+          ) : null}
         </form>
       </div>
     </CadastroFormShell>

@@ -18,6 +18,7 @@ const LOTES = vi.hoisted(() => ({
 const estado = vi.hoisted(() => ({ controlaLote: true }));
 const lerLotes = vi.hoisted(() => vi.fn(async () => LOTES));
 const lancar = vi.hoisted(() => vi.fn(async () => ({ id: 'ab-1', numero: '1', quantidade: '50.0000', unidade: 'L', avisos: [] })));
+vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ clienteId: 'cli-1', user: { id: 'u1', nome: 'Dono' } }) }));
 vi.mock('@/services/estoqueConsultaService', () => ({ listarLotesDisponiveis: lerLotes }));
 vi.mock('@/services/mapaCacheService', async (importOriginal) => ({ ...(await importOriginal()), refreshMapaCacheEntry: vi.fn(async () => []) }));
 vi.mock('@/services/abastecimentoService', async (importOriginal) => ({

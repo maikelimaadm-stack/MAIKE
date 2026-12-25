@@ -18603,3 +18603,16 @@ O indicador que não segue o período do painel passa a dizer de quando é ("Sit
 - **R14/R15/R16:** o servidor é um só para o site, o Android e o iPhone; aplicativo antigo segue igual e não apaga nada.
 - **Prova:** `backend/tests/entradaAnimaisCamposExtras.test.mjs`.
 - **Reversão:** reverter o commit; a coluna pode ficar.
+
+## D-PROD-879 — Campos criados no MAK Studio nos lançamentos: tela de Abastecimentos
+
+**Data:** 2026-12-25 · **Tipo:** visual (site, Android e iPhone), sem migração e sem rota · **Base:** D-PROD-749, 764, 774 e 875
+
+- **O que é:** o Studio passa a oferecer Abastecimentos em "Campos a mais nas telas do sistema", e o que a pessoa cria ali aparece no lançamento, na lista, no filtro, no registro aberto e na correção.
+- **No lançamento:** um cartão "Mais campos" depois do abastecimento, com os mesmos campos do Studio. Sem campo criado, ou sem o direito de ver algum, o cartão não existe e a tela é a de sempre.
+- **Na lista do celular:** o combustível vem primeiro e os campos criados seguem na mesma linha, porque a quantidade já ocupa o lado direito.
+- **Correção:** mudou só um campo criado, vai só ele no pedido. É o que deixa corrigir o de posto externo e o de atividade concluída.
+- **Sem internet:** o lançamento guardado no aparelho leva os campos e a versão em que foram preenchidos.
+- **R14/R15/R16:** o mesmo componente no site, no Android e no iPhone; os textos passam pelo i18n (R18).
+- **Reversão:** reverter o commit; o servidor continua aceitando os campos e nada se perde.
+- **Prova:** `tests/smoke/camposExtrasAbastecimentoD875.test.jsx` e as fotos de `tests/visual/camposExtrasAbastecimento.spec.mjs`.

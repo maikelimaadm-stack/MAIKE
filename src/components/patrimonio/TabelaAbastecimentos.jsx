@@ -1,4 +1,4 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useMemo } from "react";
 import CadastroBase1Grade from "@/components/cadastro/base1/CadastroBase1Grade";
 import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1VisualPreset";
 import { comparar, ehCanonico } from "@/lib/dinheiroDecimal";
@@ -15,6 +15,7 @@ import {
   textoDoIntervaloConfiavel,
 } from "@/lib/abastecimentoRegras";
 import { ROTULO_STATUS_ABASTECIMENTO } from "@/services/abastecimentoService";
+import { useGradeComMaisCampos } from "@/hooks/useMaisCampos";
 import { t } from "@/lib/i18n";
 
 /**
@@ -168,32 +169,44 @@ export function SeloAbastecimento({ status, testId = undefined }) {
   );
 }
 
+/** @param {any} item @param {string} colId */
+function renderCell(item, colId) {
+  if (colId === "numero") return <span className="font-mono" data-testid={`abastecimento-numero-${item.id}`}>{item.numero ?? "–"}</span>;
+  if (colId === "bem") return <span data-testid={`abastecimento-bem-${item.id}`}>{rotuloDoBem(item.bem) || "–"}</span>;
+  if (colId === "status") return <SeloAbastecimento status={item.status} testId={`abastecimento-situacao-${item.id}`} />;
+  return valorDoCampoAbastecimento(item, colId) || "–";
+}
+
 /**
  * Lista de abastecimentos (tabela no desktop, cards no celular). Ordem padrão:
  * Nº desc (coluna oculta), a mesma em que o servidor pagina: o Nº é reservado
  * na criação e acompanha `createdAt desc`. Ordenar por Data no padrão poria no
  * topo só a data mais recente das linhas JÁ carregadas (a data pode ser
  * retroativa) e a página seguinte "pularia" para o topo. Ordenar por Data é
- * escolha do operador no cabeçalho (o nº desempata no mesmo dia).
+ * escolha do operador no cabeçalho (o nº desempata no mesmo dia). D-PROD-875: `mais` são os campos criados no MAK Studio.
  * @param {any} props
  */
 export default function TabelaAbastecimentos(props) {
-  const renderCell = useCallback((/** @type {any} */ item, /** @type {string} */ colId) => {
-    if (colId === "numero") return <span className="font-mono" data-testid={`abastecimento-numero-${item.id}`}>{item.numero ?? "–"}</span>;
-    if (colId === "bem") return <span data-testid={`abastecimento-bem-${item.id}`}>{rotuloDoBem(item.bem) || "–"}</span>;
-    if (colId === "status") return <SeloAbastecimento status={item.status} testId={`abastecimento-situacao-${item.id}`} />;
-    const v = valorDoCampoAbastecimento(item, colId);
-    return v || "–";
-  }, []);
+  const mais = props.mais ?? null;
+  const grade = useGradeComMaisCampos({ colunas: ABASTECIMENTOS_COLUNAS, valor: valorDoCampoAbastecimento, celula: renderCell, mais });
+  // No celular a linha corta cedo: o combustível vem primeiro e os campos criados logo depois dele.
+  const linhaDoCelular = useMemo(() => {
+    const { naLinha } = grade;
+    return naLinha && ((/** @type {any} */ item) => [valorDoCampoAbastecimento(item, "produto"), naLinha(item)].filter(Boolean).join(" · "));
+  }, [grade]);
+  const camposDoCard = useMemo(() => (linhaDoCelular ? props.cardFields?.filter((/** @type {string} */ id) => id !== "produto") : props.cardFields), [linhaDoCelular, props.cardFields]);
+  const compararParaOrdenar = useCallback((/** @type {any} */ a, /** @type {any} */ b, /** @type {string} */ id) => (mais?.temColuna(id) ? mais.comparar(a, b, id) : compararAbastecimentosParaOrdenar(a, b, id)), [mais]);
   return (
     <CadastroBase1Grade
+      key={grade.chave}
       rows={props.rows}
-      columns={ABASTECIMENTOS_COLUNAS}
+      columns={grade.colunas}
       storageKey={ABASTECIMENTOS_STORAGE_KEY}
       droppableId="colunas-abastecimentos"
-      getFieldValue={valorDoCampoAbastecimento}
-      compararParaOrdenar={compararAbastecimentosParaOrdenar}
-      renderCell={renderCell}
+      getFieldValue={grade.valor}
+      compararParaOrdenar={compararParaOrdenar}
+      renderCell={grade.celula}
+      cardsSubtitle={linhaDoCelular}
       defaultSortKey="numero"
       defaultSortDir="desc"
       emptyText={props.emptyText}
@@ -207,7 +220,7 @@ export default function TabelaAbastecimentos(props) {
       onSelectionChange={props.onSelectionChange}
       onFiltersActiveChange={props.onFiltersActiveChange}
       viewMode={props.viewMode}
-      cardFields={props.cardFields}
+      cardFields={camposDoCard}
       cardsPerRow={props.cardsPerRow}
       cardsTitleColId="bem"
       cardsCodeColId="status"

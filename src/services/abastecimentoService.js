@@ -158,6 +158,7 @@ const abastecimentoParaALista = (p, empresaId) =>
         referencia_externa: p.corpo.referencia_externa,
         origem: p.corpo.origem ?? 'ESTOQUE',
         custo_total: p.corpo.custo_total ?? null,
+        ...(p.corpo.extras ? { extras: p.corpo.extras } : {}),
         ...p.tela,
       }
     : null;
