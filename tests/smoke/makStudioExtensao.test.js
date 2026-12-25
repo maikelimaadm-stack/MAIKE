@@ -14,9 +14,9 @@ const comCampos = (campos, o = {}) => ({ ...extensaoVazia('Campos de Produtos', 
 const texto = (id, rotulo, o = {}) => ({ id, tipo: 'texto_curto', rotulo, ...o });
 
 describe('o que uma extensão aceita', () => {
-  it('os cinco cadastros e o lançamento de abastecimento, e só eles; para um lançamento nenhum campo aponta', () => {
+  it('os cinco cadastros e os lançamentos de abastecimento, de atividade e de entrada de animais, e só eles; para um lançamento nenhum campo aponta', () => {
     expect(codigos(comCampos([{ id: 'c_v', tipo: 'vinculo', alvo: 'abastecimento', rotulo: 'Abastecimento' }]))).not.toEqual([]);
-    expect(cadastrosExtensiveis(catalogo).map((a) => a.id).sort()).toEqual(['abastecimento', 'bem_patrimonial', 'local_estoque', 'parceiro', 'produto', 'setor']);
+    expect(cadastrosExtensiveis(catalogo).map((a) => a.id).sort()).toEqual(['abastecimento', 'atividade', 'bem_patrimonial', 'entrada_animais', 'local_estoque', 'parceiro', 'produto', 'setor']);
     expect(conferir(camposDoProduto())).toMatchObject({ ok: true, guardavel: true });
     expect(conferir({ ...camposDoProduto(), alvo: 'empresa' })).toMatchObject({ guardavel: false });
     expect(conferir({ ...camposDoProduto(), alvo: undefined }).guardavel).toBe(false);

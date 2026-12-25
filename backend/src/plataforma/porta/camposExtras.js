@@ -33,6 +33,8 @@ const ALVOS = Object.freeze({
   setor: { modelo: 'setor', tabela: 'Setor', empresa: true, so_nomes: false },
   local_estoque: { modelo: 'localEstoque', tabela: 'LocalEstoque', empresa: false, so_nomes: false },
   abastecimento: { modelo: 'abastecimentoBem', tabela: 'AbastecimentoBem', empresa: true, so_nomes: true },
+  atividade: { modelo: 'apontamentoAtividade', tabela: 'ApontamentoAtividade', empresa: true, so_nomes: false },
+  entrada_animais: { modelo: 'entradaAnimais', tabela: 'CADANIMAIS', empresa: true, so_nomes: false },
 });
 /** @typedef {keyof typeof ALVOS} CadastroComExtras */
 

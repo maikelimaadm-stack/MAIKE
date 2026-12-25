@@ -93,7 +93,7 @@ export const FONTES_CAMPO = [
     id: 'rebanho.entradas', modulo: 'rebanho', nome: 'Compras e entradas de animais', versao: 1, natureza: 'fato', data: 'data',
     descricao: 'Cada entrada de animais na fazenda: de quem, quantas cabeças, peso, arrobas e o que se pagou. Nascimento não entra aqui.',
     // O valor pago é da tela de entradas: quem só vê o mapa vê as cabeças, e não o preço.
-    ler: lerEntradasDeAnimais, por_registro: true, registro: 'EventoRebanho', chave: ['entrada_id'], exige: MAPA,
+    ler: lerEntradasDeAnimais(), por_registro: true, registro: 'EventoRebanho', chave: ['entrada_id'], exige: MAPA,
     campos: [
       { id: 'data', nome: 'Data', tipo: 'data' },
       { id: 'motivo', nome: 'Motivo', tipo: 'opcao', opcoes: TIPOS_DE_ENTRADA },

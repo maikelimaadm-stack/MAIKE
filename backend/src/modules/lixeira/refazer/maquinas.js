@@ -124,7 +124,8 @@ const religarServico = async (contexto, tx, cli, { de, para, encerradas }) => {
 };
 
 /** O que a atividade restaurada conserva do original. @param {any} contexto @param {string} cli @param {string} excluidoId */
-const conservarAtividade = (contexto, cli, excluidoId) => async (/** @type {any} */ tx, /** @type {string} */ id, /** @type {any} */ { corpo, original }) => {
+const conservarAtividade = (contexto, cli, excluidoId) => async (/** @type {any} */ tx, /** @type {string} */ id, /** @type {any} */ { corpo, original, extras }) => {
+  if (extras) await porExtrasCrus(tx, 'atividade', { clienteId: cli, id }, JSON.stringify(extras)); // D-PROD-875
   const doNovo = { cliente_id: cli, apontamento_atividade_id: id };
   const novo = await tx.apontamentoAtividade.findFirst({
     where: { cliente_id: cli, id },

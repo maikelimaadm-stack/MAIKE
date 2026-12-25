@@ -4,7 +4,7 @@
  * Só declara rotas que a tela Lançar atividade já usa. Num pasto só, o lançamento continua em `cadastros.atividade.confirmar`.
  */
 
-import { TIPO_AVULSO_LOTE } from '../../modules/processosArea/apontamentoAvulsoService.js';
+import { TIPO_AVULSO_LOTE } from '../../modules/processosArea/tiposDaAtividade.js';
 import { CAMPO_RECIBO, leitura } from '../contratoCatalogo.js';
 
 /** @param {[string, string] | null} guarda @param {Array<[string, string]>} exige */

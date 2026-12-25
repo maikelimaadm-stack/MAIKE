@@ -18568,3 +18568,38 @@ O indicador que não segue o período do painel passa a dizer de quando é ("Sit
 - **R14/R15/R16:** a tela é a mesma de todo módulo criado, no site, no Android e no iPhone, sem build novo para o site.
 - **Reversão:** tirar o modelo da lista. Quem já o usou fica com o módulo, que é dele.
 - **Prova:** `makStudioDescontoD876.test.js`, `makStudioDescontoDeFuncionarios.test.mjs` e o roteiro `desconto` de `scripts/dev/e2e-studio-real.mjs`.
+
+## D-PROD-877 — Campos criados no MAK Studio também nos lançamentos: servidor de Atividades
+
+**Data:** 2026-12-24 · **Tipo:** funcionalidade (servidor), sem migração (a coluna entrou com a D-PROD-875) · **Base:** D-PROD-531, 560, 730, 874 e 875
+
+- **Contexto:** segunda entrega dos lançamentos. Vale tudo o que está na D-PROD-875; aqui fica só o que é da atividade.
+- **As quatro portas são o mesmo registro:** a avulsa, a de vários pastos, a da etapa de um planejamento e a restaurada da lixeira gravam em `ApontamentoAtividade`.
+- **Vários pastos:** o valor se repete igual em cada pasto, também quando é número. Só a quantidade, os produtos, as horas e a mão de obra se repartem.
+- **Mudar só um campo criado** grava só ele. Não confere data, tamanho do pasto, estoque nem máquina, e vale também no planejamento concluído; no cancelado, não.
+- **Uma saída só para as respostas:** a atividade aparece na lista das avulsas, dentro das etapas do planejamento e nas páginas da D-PROD-874. Os campos entram num lugar só, na saída da rota, depois do corte dos valores em R$. O recibo do reenvio não os guarda.
+- **Lixeira:** a atividade volta como lançamento novo, e a da etapa pode ter saído de vez do banco. O valor vai como está para o item da lixeira, na mesma gravação, e volta inteiro.
+- **Permissão:** duas telas abrem o mesmo registro, Lançar atividade e Planejamentos; a pessoa pode o que qualquer uma deixa, com teste que compara com as rotas.
+- **Relatório e conversa:** o campo vira coluna em Atividades no pasto. A conversa preenche ao lançar e lê pelo nome; só oferece criar campo em Atividades quando a tela entrar.
+- **O nome dos comandos no recibo** saiu dos serviços da atividade e da manutenção para `tiposDaAtividade.js` e `tiposDaManutencao.js`: o catálogo do sistema lia os serviços inteiros por causa de quatro textos, e agora os dois se citariam.
+- **Alternativa recusada:** repartir o campo de número entre os pastos. Vento ou temperatura não se dividem, e o sistema não tem como saber qual número é um total.
+- **R14/R15/R16:** o servidor é um só para o site, o Android e o iPhone; aplicativo antigo segue igual e não apaga nada.
+- **Prova:** `backend/tests/atividadeCamposExtras.test.mjs`.
+- **Reversão:** reverter o commit; a coluna pode ficar.
+
+## D-PROD-878 — Campos criados no MAK Studio na entrada de animais: servidor de Lotes
+
+**Data:** 2026-12-25 · **Tipo:** configuração (servidor), sem migração (a coluna é a da D-PROD-875) · **Base:** D-PROD-748, 875 e 877
+
+- **O campo é da entrada**, o lançamento da tela Lotes, e não do grupo do pasto: o gado se mistura, transfere e abate, e o valor continua onde foi digitado. Nascimento não é entrada digitada e não tem campo. O alvo `lote`, só declarado para um vínculo futuro, continua à parte.
+- **`campos_personalizados` fica como está.** É outra coluna, de antes, e nada daqui lê, copia nem apaga o que ela guarda.
+- **Onde entram:** lançar, editar e corrigir a entrada; a lista, a ficha e a sincronização os devolvem, por pessoa e só a quem vê a tela Lotes.
+- **Só eles podem mudar depois que o gado andou.** Nada do livro do rebanho é lido nem escrito, e a mudança não impede excluir ou corrigir a entrada depois. Na correção das cabeças vão no mesmo pedido, e a recusa desfaz os dois.
+- **Versão:** um valor por gravar nunca conta como "já aplicado", e por isso a versão velha dá conflito. O reenvio de quem só mudou um campo não grava nada e devolve a entrada como está.
+- **O recibo da correção não os guarda;** o histórico guarda o antes e o depois, menos do restrito.
+- **Lixeira:** nada a fazer, porque a entrada excluída é a mesma linha que volta.
+- **Relatórios:** viram coluna em Compras e entradas de animais, lidos na mesma consulta.
+- **Aparelho:** publicar outra versão dos campos não muda a data das entradas. A tela terá de baixar a lista inteira quando a versão ou os grupos da pessoa mudarem. O MAK IA só oferece criar campo aqui quando ela entrar.
+- **R14/R15/R16:** o servidor é um só para o site, o Android e o iPhone; aplicativo antigo segue igual e não apaga nada.
+- **Prova:** `backend/tests/entradaAnimaisCamposExtras.test.mjs`.
+- **Reversão:** reverter o commit; a coluna pode ficar.

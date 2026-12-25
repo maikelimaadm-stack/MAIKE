@@ -4,7 +4,7 @@
  * Concluir, corrigir e mexer nos planos ficam de fora até a rota permitir: sem recibo ou sem a empresa no corpo.
  */
 
-import { TIPO_MANUTENCAO_LANCAR } from '../../modules/manutencao/manutencaoBemService.js';
+import { TIPO_MANUTENCAO_LANCAR } from '../../modules/manutencao/tiposDaManutencao.js';
 import { CAMPO_RECIBO, leitura } from '../contratoCatalogo.js';
 
 /** @param {[string, string] | null} guarda @param {Array<[string, string]>} exige */

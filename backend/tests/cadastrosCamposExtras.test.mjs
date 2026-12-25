@@ -207,6 +207,6 @@ test('só um arquivo do servidor lê ou grava a coluna, e nenhuma outra consulta
   const achados = readdirSync('backend/src', { recursive: true }).map(String).filter((f) => f.endsWith('.js') && /extras: true|"extras"|\.extras\b/.test(readFileSync(`backend/src/${f}`, 'utf8')));
   // O terceiro é texto gerado (os nomes dos campos das rotas), sem consulta nenhuma.
   const donos = ['database/prismaClient.js', 'plataforma/porta/camposExtras.js', 'conhecimentoProduto/conhecimento.gerado.js'];
-  const outros = achados.filter((f) => !donos.includes(f) && /(produto|bemPatrimonial|fornecedor|setor|localEstoque|abastecimentoBem)[\s\S]{0,200}extras: true|"extras"/.test(readFileSync(`backend/src/${f}`, 'utf8')));
+  const outros = achados.filter((f) => !donos.includes(f) && /(produto|bemPatrimonial|fornecedor|setor|localEstoque|abastecimentoBem|apontamentoAtividade)[\s\S]{0,200}extras: true|"extras"/.test(readFileSync(`backend/src/${f}`, 'utf8')));
   assert.deepEqual(outros, []);
 });

@@ -16,6 +16,7 @@
  *   hojeDaEmpresa) → o bem (FOR UPDATE, com leitura do medidor; D-PROD-702) → o estoque (helpers da E1).
  */
 
+import { TIPO_MANUTENCAO_LANCAR } from './tiposDaManutencao.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
 import { AppError, processoAreaInvalido } from '../../shared/errors/AppError.js';
 import { registrarEvento } from '../auditoria/auditService.js';
@@ -37,7 +38,6 @@ import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
 import { linhasParaRefazer, nomeNaLixeira } from '../processosArea/dadosParaLixeira.js';
 import { VALOR_ATE_4_CASAS, exigirCasasDaMoeda, textoDinheiro } from '../../shared/casasDaMoeda.js';
 
-export const TIPO_MANUTENCAO_LANCAR = 'manutencao_bem_lancar';
 export const TIPO_MANUTENCAO_CORRIGIR = 'manutencao_bem_corrigir';
 export const TIPOS_MANUTENCAO = Object.freeze(['PREVENTIVA', 'CORRETIVA']);
 export const SITUACOES_MANUTENCAO = Object.freeze(['ABERTA', 'CONCLUIDA']);

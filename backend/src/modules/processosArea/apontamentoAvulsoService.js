@@ -26,6 +26,9 @@
  *   produtos, a mão de obra e as horas de cada máquina repartidos pelo tamanho de cada pasto (o último fica com o resto).
  * - Depende da migration 20261221100000_atividades_sem_areas. Antes dela, o "Sem áreas" é a recusa
  *   `avulso_sem_areas_indisponivel` e o resto segue igual, sem ler nem gravar as colunas novas (`semAreasBanco.js`).
+ *
+ * D-PROD-875 — os campos criados no MAK Studio (`extras`): em vários pastos o valor se repete igual em cada um, nunca é
+ * repartido. Quando só eles mudam, a edição grava só eles: nada de pasto, estoque, máquina ou data é lido nem conferido.
  */
 
 import { Prisma } from '@prisma/client';
@@ -73,11 +76,10 @@ import { encerrarServicoAoExcluir } from './servicoAoExcluir.js';
 import { exigirDataAteOsRegistros } from './servicoAoMudarData.js';
 import { dadosDoApontamento, nomeNaLixeira } from './dadosParaLixeira.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
+import { extrasCrus, extrasParaGravar } from '../../plataforma/porta/camposExtras.js';
+import { soCamposCriados } from './camposCriadosDaAtividade.js';
+import { TIPO_AVULSO_EDITAR, TIPO_AVULSO_LANCAR, TIPO_AVULSO_LOTE } from './tiposDaAtividade.js';
 
-export const TIPO_AVULSO_LANCAR = 'apontamento_avulso_lancar';
-export const TIPO_AVULSO_EDITAR = 'apontamento_avulso_editar';
-/** D-PROD-560 — o lançamento em vários pastos de uma vez. */
-export const TIPO_AVULSO_LOTE = 'apontamento_avulso_lancar_lote';
 /** D-PROD-560 — vários pastos de uma vez: de 2 a 20. */
 export const PASTOS_POR_LOTE_MAX = 20;
 const CASAS = 4;
@@ -287,6 +289,7 @@ export const lancarAvulso = async (contexto, entrada, restauracao = null) => {
     const linhasMaoObra = await prepararMaoDeObra(tx, cli, processo, etapa, maoObra);
     // Máquinas do serviço: o operador do lançamento (opcional; as colunas só vão quando ele vem).
     const operador = await operadorDoLancamento(tx, cli, empresaId, entrada);
+    const extras = await extrasParaGravar(tx, contexto, 'atividade', entrada, { empresa_id: empresaId });
 
     const usuario = await buscarNomeDoUsuario(tx, cli, auth.usuarioId);
     const nome = String(usuario?.nome || usuario?.login || auth.login || auth.usuarioId).trim().slice(0, 255);
@@ -310,6 +313,7 @@ export const lancarAvulso = async (contexto, entrada, restauracao = null) => {
         usuario_id: auth.usuarioId,
         usuario_nome: nome,
         ...operador,
+        ...extras.dados,
       },
       select: { id: true },
     });
@@ -339,6 +343,7 @@ export const lancarAvulso = async (contexto, entrada, restauracao = null) => {
           ...(novas.length ? { produtos: retratoDasLinhas(novas) } : {}),
           ...(linhasMaquina.length ? { maquinas: retratoDasMaquinas(linhasMaquina) } : {}),
           ...(linhasMaoObra.length ? { mao_de_obra: retratoDaMaoDeObra(linhasMaoObra) } : {}),
+          ...extras.depois,
         },
       },
       tx
@@ -370,6 +375,14 @@ export const editarAvulso = async (contexto, apontamentoId, entrada) => {
     await travarAvulso(tx, cli, apontamentoId);
     const apontamento = /** @type {Record<string, any> | null} */ (await buscarAvulso(tx, cli, apontamentoId, semAreas));
     if (!apontamento || apontamento.excluido_em) throw apontamentoAtividadeNotFound();
+    const extras = await extrasParaGravar(tx, contexto, 'atividade', entrada, { id: apontamento.id, empresa_id: apontamento.empresa_id });
+    if (soCamposCriados(entrada)) {
+      if (Object.keys(extras.dados).length) {
+        await tx.apontamentoAtividade.update({ where: { cliente_id_id: { cliente_id: cli, id: apontamento.id } }, data: extras.dados, select: { id: true } });
+        await registrarEvento(contexto, { acao: 'update', entidade: 'ApontamentoAtividade', entidadeId: apontamento.id, dadosAnteriores: { avulso: true, ...extras.antes }, dadosNovos: { avulso: true, ...extras.depois } }, tx);
+      }
+      return comoAvulsoPublico(apontamento);
+    }
     const tipo = await tx.tipoAtividade.findFirst({ where: { cliente_id: cli, id: apontamento.tipo_atividade_id }, select: { id: true, nome: true, medido_em: true } });
     if (!tipo) throw processoAreaInvalido('avulso_tipo_nao_encontrado');
     const onde = rotuloDoOnde(apontamento);
@@ -406,7 +419,7 @@ export const editarAvulso = async (contexto, apontamentoId, entrada) => {
     const operador = await operadorDoLancamento(tx, cli, apontamento.empresa_id, entrada, { edicao: true });
 
     /** @type {Record<string, any>} */
-    const campos = { data: paraBanco(data), quantidade, ...operador };
+    const campos = { data: paraBanco(data), quantidade, ...operador, ...extras.dados };
     if (entrada.observacao !== undefined) {
       campos.observacao = typeof entrada.observacao === 'string' && entrada.observacao.trim() ? entrada.observacao.trim().toUpperCase() : null;
     }
@@ -463,6 +476,7 @@ export const editarAvulso = async (contexto, apontamentoId, entrada) => {
           data: comoDataPura(apontamento.data),
           quantidade: quantidadeGravada(apontamento.quantidade),
           ...(vigentes.length ? { produtos: retratoDasLinhas(vigentes) } : {}),
+          ...extras.antes,
         },
         dadosNovos: {
           avulso: true,
@@ -470,6 +484,7 @@ export const editarAvulso = async (contexto, apontamentoId, entrada) => {
           quantidade,
           ...('operador_id' in operador ? { operador_id: operador.operador_id } : {}),
           ...(trocaProdutos ? { produtos: retratoDasLinhas(novas) } : {}),
+          ...extras.depois,
         },
       },
       tx
@@ -500,6 +515,7 @@ export const excluirAvulso = async (contexto, apontamentoId) => {
     const vigentes = apontamento.produtos ?? [];
     const vigentesMaquina = apontamento.maquinas ?? [];
     const vigentesMaoObra = apontamento.maoObra ?? [];
+    const extras = await extrasCrus(tx, 'atividade', { clienteId: cli, id: apontamento.id });
     await guardarNaLixeira(contexto, tx, {
       entidade: 'ApontamentoAtividade',
       id: apontamento.id,
@@ -509,6 +525,7 @@ export const excluirAvulso = async (contexto, apontamentoId) => {
         onde: { empresa_id: apontamento.empresa_id, area_id: apontamento.area_id, centro_custo_id: apontamento.centro_custo_id ?? null, tipo_atividade_id: apontamento.tipo_atividade_id },
         maquinasEncerradas,
       }),
+      ...(extras ? { copias: { extras } } : {}),
     });
     if (vigentesMaquina.length) {
       await hojeDaEmpresa(tx, cli, apontamento.empresa_id); // Empresa FOR SHARE antes do Bem (a ordem do abastecimento)
@@ -701,6 +718,8 @@ export const lancarAvulsoLote = async (contexto, entrada) => {
     const linhasMaoObra = await prepararMaoDeObra(tx, cli, processoTotal, etapa, maoObra);
     // Máquinas do serviço: o mesmo operador em todos os pastos.
     const operador = await operadorDoLancamento(tx, cli, empresaId, entrada);
+    // D-PROD-875: conferidos uma vez, e o mesmo valor vai em cada pasto.
+    const extras = await extrasParaGravar(tx, contexto, 'atividade', entrada, { empresa_id: empresaId });
     const preparoTotal = novas.length ? await prepararEstoque(tx, cli, processoTotal, etapa, novas, []) : null;
 
     // As partes de cada pasto.
@@ -766,6 +785,7 @@ export const lancarAvulsoLote = async (contexto, entrada) => {
           usuario_id: auth.usuarioId,
           usuario_nome: nome,
           ...operador,
+          ...extras.dados,
         },
         select: { id: true },
       });
@@ -794,6 +814,7 @@ export const lancarAvulsoLote = async (contexto, entrada) => {
             ...(novasDoPasto.length ? { produtos: retratoDasLinhas(novasDoPasto) } : {}),
             ...(maquinasDoPasto.length ? { maquinas: retratoDasMaquinas(maquinasDoPasto) } : {}),
             ...(maoObraDoPasto.length ? { mao_de_obra: retratoDaMaoDeObra(maoObraDoPasto) } : {}),
+            ...extras.depois,
           },
         },
         tx

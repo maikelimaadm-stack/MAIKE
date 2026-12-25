@@ -5,9 +5,10 @@
 import { SCHEMA_ID_DO_APARELHO } from '../../shared/idempotency/idDoAparelho.js';
 import { SCHEMA_VERSAO_ESPERADA } from '../../shared/sincronizacao/versaoDoRegistro.js';
 import { exigirAuthContext } from '../../shared/auth/authContext.js';
-import { listar, criar, atualizar, excluir, buscarPorId, elegibilidadeExclusao, comoLotePublico, mudancas } from './loteService.js';
+import { listar, criar, atualizar, excluir, buscarPorId, elegibilidadeExclusao, comoLotePublico, mudancas, ALVO_DOS_EXTRAS } from './loteService.js';
 import { schemaMudancas, schemaConferencia, conferirExistentes } from '../../shared/sincronizacao/mudancasIncrementais.js';
 import { elegibilidadeCorrecaoEntrada, corrigirEntradaLote, CAMPOS_ADMINISTRATIVOS_DA_ENTRADA } from './loteCorrecaoEntradaService.js';
+import { CORPO_DOS_EXTRAS, comExtras } from '../../plataforma/porta/camposExtras.js';
 import { autorizar, nomearGuarda, porTela, telaPermite, mapaPermite, TELAS } from '../../shared/auth/autorizacaoTela.js';
 import { GUARDAS } from '../../shared/auth/guardasRotas.js';
 import { comNomesNovos } from './nomesDaEntrada.js';
@@ -141,6 +142,7 @@ const CRIAR_SCHEMA = {
     properties: {
       ...CAMPOS_CRIACAO,
       id: SCHEMA_ID_DO_APARELHO,
+      ...CORPO_DOS_EXTRAS,
       linhas: { type: 'array', minItems: 1, maxItems: 30, items: LINHA_DA_ENTRADA },
       pagamento: PAGAMENTO_DA_ENTRADA,
     },
@@ -160,6 +162,7 @@ const ATUALIZAR_SCHEMA = {
     additionalProperties: false,
     properties: {
       ...CAMPOS_ATUALIZACAO,
+      ...CORPO_DOS_EXTRAS,
       // D-PROD-316: a versão do lote que a pessoa viu (o `updated_date`); diferente da atual → 409, nada gravado.
       versao_esperada: SCHEMA_VERSAO_ESPERADA,
       // R2A-R1 (D-PROD-99a): compare-and-swap dos campos de saldo/posição. Etapa 3C: aceito e ignorado (o saldo não
@@ -197,6 +200,7 @@ const CORRIGIR_ENTRADA_SCHEMA = {
     properties: {
       operation_id: { type: 'string', minLength: 1, maxLength: 128 },
       motivo: { type: 'string', minLength: 1, maxLength: 500, pattern: '\\S' },
+      ...CORPO_DOS_EXTRAS,
       estado_esperado: {
         type: 'object',
         required: ['updated_date'],
@@ -259,17 +263,23 @@ const aceitarNomesAntigosNaCorrecao = async (request) => {
 /** @param {unknown} corpo @returns {Record<string, unknown>} */
 const corpoValidado = (corpo) => /** @type {Record<string, unknown>} */ (corpo);
 
+/**
+ * D-PROD-878: a entrada com os campos criados no MAK Studio que a pessoa vê. Entram aqui, na rota: o recibo da correção é um
+ * só para todos e nunca os guarda. @template T @param {any} request @param {T} resposta
+ */
+const comCampos = (request, resposta) => comExtras(request.contexto, ALVO_DOS_EXTRAS, resposta);
+
 /** @param {import('fastify').FastifyInstance} app */
 export const registrarLoteRoutes = async (app) => {
   app.get('/lotes', { onRequest: [app.autenticar] }, async (request) => {
     exigirAuthContext(request.contexto.auth);
-    return listar(request.contexto);
+    return comCampos(request, await listar(request.contexto));
   });
 
   // D-PROD-309: o que mudou desde a última sincronização (mesma permissão da listagem).
   app.get('/lotes/mudancas', { onRequest: [app.autenticar], schema: schemaMudancas() }, async (request) => {
     exigirAuthContext(request.contexto.auth);
-    return mudancas(request.contexto, /** @type {any} */ (request.query ?? {}));
+    return comCampos(request, await mudancas(request.contexto, /** @type {any} */ (request.query ?? {})));
   });
   // D-PROD-557: dos ids que o aparelho guardou, quais não existem mais (saíram sem passar pelo histórico).
   app.post('/lotes/mudancas/conferir', { onRequest: [app.autenticar], schema: schemaConferencia() }, async (request) => {
@@ -281,7 +291,7 @@ export const registrarLoteRoutes = async (app) => {
   app.get('/lotes/:id', { onRequest: [app.autenticar], schema: EXCLUIR_SCHEMA }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     const { id } = /** @type {{id: string}} */ (request.params);
-    return buscarPorId(request.contexto, id);
+    return comCampos(request, await buscarPorId(request.contexto, id));
   });
 
   app.get('/lotes/:id/elegibilidade-exclusao', { onRequest: [app.autenticar], schema: EXCLUIR_SCHEMA }, async (request) => {
@@ -300,20 +310,20 @@ export const registrarLoteRoutes = async (app) => {
   app.post('/lotes/:id/correcao-entrada', { onRequest: [app.autenticar], preValidation: [aceitarNomesAntigosNaCorrecao], preHandler: [porTela(TELAS.LOTES, 'editar')], schema: CORRIGIR_ENTRADA_SCHEMA }, async (request, reply) => {
     exigirAuthContext(request.contexto.auth);
     const { id } = /** @type {{id: string}} */ (request.params);
-    const r = await corrigirEntradaLote(request.contexto, id, corpoValidado(request.body), comoLotePublico);
-    return reply.status(r.status).send(r.body);
+    const r = /** @type {{ status: number, body: any }} */ (await corrigirEntradaLote(request.contexto, id, corpoValidado(request.body), comoLotePublico));
+    return reply.status(r.status).send({ ...r.body, lote: await comCampos(request, r.body.lote) });
   });
 
   app.post('/lotes', { onRequest: [app.autenticar], preValidation: [aceitarNomesAntigos], preHandler: [GUARDAS.loteEntrada.criar], schema: CRIAR_SCHEMA }, async (request, reply) => {
     exigirAuthContext(request.contexto.auth);
     const lote = await criar(request.contexto, corpoValidado(request.body));
-    return reply.status(201).send(lote);
+    return reply.status(201).send(await comCampos(request, lote));
   });
 
   app.patch('/lotes/:id', { onRequest: [app.autenticar], preValidation: [aceitarNomesAntigos], preHandler: [autorizarPatchLote], schema: ATUALIZAR_SCHEMA }, async (request) => {
     exigirAuthContext(request.contexto.auth);
     const { id } = /** @type {{id: string}} */ (request.params);
-    return atualizar(request.contexto, id, corpoValidado(request.body));
+    return comCampos(request, await atualizar(request.contexto, id, corpoValidado(request.body)));
   });
 
   app.delete('/lotes/:id', { onRequest: [app.autenticar], preHandler: [porTela(TELAS.LOTES, 'excluir')], schema: EXCLUIR_SCHEMA }, async (request, reply) => {

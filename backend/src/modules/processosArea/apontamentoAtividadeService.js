@@ -81,6 +81,8 @@ import { encerrarServicoAoExcluir } from './servicoAoExcluir.js';
 import { exigirDataAteOsRegistros } from './servicoAoMudarData.js';
 import { dadosDoApontamento, nomeNaLixeira } from './dadosParaLixeira.js';
 import { guardarNaLixeira } from '../lixeira/lixeiraGuardar.js';
+import { extrasCrus, extrasParaGravar } from '../../plataforma/porta/camposExtras.js';
+import { soCamposCriados } from './camposCriadosDaAtividade.js';
 
 /** ATIVIDADES-E1: no máximo 20 linhas de produto por lançamento. */
 export const PRODUTOS_POR_APONTAMENTO_MAX = 20;
@@ -215,7 +217,7 @@ const recalcularSituacoes = async (tx, clienteId, processoId) => {
  * O esqueleto de todo comando: trava o processo, lê, executa, recalcula as situações e devolve o processo público.
  * @param {{requestId: string, auth: import('../../shared/auth/authContext.js').AuthContext}} contexto
  * @param {string} processoId
- * @param {(p: {tx: import('@prisma/client').Prisma.TransactionClient, auth: import('../../shared/auth/authContext.js').AuthContext, processo: Record<string, any>}) => Promise<{entidade: string, entidadeId: string, acao: string, dadosAnteriores?: unknown, dadosNovos?: unknown}>} executar
+ * @param {(p: {tx: import('@prisma/client').Prisma.TransactionClient, auth: import('../../shared/auth/authContext.js').AuthContext, processo: Record<string, any>}) => Promise<{entidade: string, entidadeId: string, acao: string, dadosAnteriores?: unknown, dadosNovos?: unknown}|null>} executar `null`: nada mudou, sem registro no histórico
  */
 const comandoNoProcesso = async (contexto, processoId, executar, idempotencia = null) => {
   const auth = exigirAuthContext(contexto?.auth);
@@ -229,7 +231,7 @@ const comandoNoProcesso = async (contexto, processoId, executar, idempotencia = 
 
     const hoje = await hojeParaMostrar(tx, auth.clienteId, processo.empresa_id);
     const publico = comoProcessoAreaPublico(await buscarProcessoArea(auth.clienteId, processoId, tx), hoje);
-    await registrarEvento(contexto, evento, tx);
+    if (evento) await registrarEvento(contexto, evento, tx);
     if (situacao !== processo.situacao) {
       await registrarEvento(
         contexto,
@@ -497,6 +499,7 @@ export const lancar = async (contexto, processoId, etapaId, entrada, restauracao
     const linhasMaoObra = await prepararMaoDeObra(tx, auth.clienteId, processo, etapa, maoObra);
     // Máquinas do serviço: o operador do lançamento (opcional; as colunas só vão quando ele vem).
     const operador = await operadorDoLancamento(tx, auth.clienteId, processo.empresa_id, entrada);
+    const extras = await extrasParaGravar(tx, contexto, 'atividade', entrada, { empresa_id: processo.empresa_id }); // D-PROD-875
 
     const usuario = await buscarNomeDoUsuario(tx, auth.clienteId, auth.usuarioId);
     const nome = String(usuario?.nome || usuario?.login || auth.login || auth.usuarioId).trim().slice(0, 255);
@@ -512,6 +515,7 @@ export const lancar = async (contexto, processoId, etapaId, entrada, restauracao
       usuario_id: auth.usuarioId,
       usuario_nome: nome,
       ...operador,
+      ...extras.dados,
     });
     const alvo = { cli: auth.clienteId, empresaId: processo.empresa_id, apontamentoId: id };
     await gravarMaquinas(tx, alvo, linhasMaquina);
@@ -537,6 +541,7 @@ export const lancar = async (contexto, processoId, etapaId, entrada, restauracao
         ...(novas.length ? { produtos: retratoDasLinhas(novas) } : {}),
         ...(linhasMaquina.length ? { maquinas: retratoDasMaquinas(linhasMaquina) } : {}),
         ...(linhasMaoObra.length ? { mao_de_obra: retratoDaMaoDeObra(linhasMaoObra) } : {}),
+        ...extras.depois,
       },
     };
   }, idempotencia);
@@ -558,6 +563,16 @@ export const editarApontamento = async (contexto, processoId, apontamentoId, ent
     ? { operationId: String(entrada.operation_id), tipo: TIPO_EDITAR, payload: { apontamentoId, ...entrada, operation_id: undefined } }
     : null;
   return comandoNoProcesso(contexto, processoId, async ({ tx, auth, processo }) => {
+    // D-PROD-875: só os campos criados no MAK Studio. Não mexe em data, estoque nem situação, e por isso vale também no
+    // planejamento concluído.
+    if (soCamposCriados(entrada)) {
+      if (processo.situacao === 'CANCELADO') throw processoAreaInvalido('cancelado');
+      const { apontamento: so } = apontamentoDoProcesso(processo, apontamentoId);
+      const { dados, antes, depois } = await extrasParaGravar(tx, contexto, 'atividade', entrada, { id: so.id, empresa_id: processo.empresa_id });
+      if (!Object.keys(dados).length) return null;
+      await atualizarApontamentoPorId(tx, auth.clienteId, so.id, dados);
+      return { acao: 'update', entidade: 'ApontamentoAtividade', entidadeId: so.id, dadosAnteriores: { id: so.id, ...antes }, dadosNovos: { id: so.id, ...depois } };
+    }
     exigirProcessoAberto(processo);
     const { etapa, apontamento } = apontamentoDoProcesso(processo, apontamentoId);
     const vigentes = apontamento.produtos ?? [];
@@ -592,8 +607,9 @@ export const editarApontamento = async (contexto, processoId, apontamentoId, ent
     // Máquinas do serviço: o operador muda só quando vem (`null` tira).
     const operador = await operadorDoLancamento(tx, auth.clienteId, processo.empresa_id, entrada, { edicao: true });
 
+    const extras = await extrasParaGravar(tx, contexto, 'atividade', entrada, { id: apontamento.id, empresa_id: processo.empresa_id });
     /** @type {Record<string, any>} */
-    const campos = { data: paraBanco(data), quantidade, concluiu_etapa: concluiu, ...operador };
+    const campos = { data: paraBanco(data), quantidade, concluiu_etapa: concluiu, ...operador, ...extras.dados };
     if (entrada.observacao !== undefined) campos.observacao = textoOuNulo(entrada.observacao);
     await atualizarApontamentoPorId(tx, auth.clienteId, apontamento.id, campos);
     const alvo = { cli: auth.clienteId, empresaId: processo.empresa_id, apontamentoId: apontamento.id };
@@ -646,6 +662,7 @@ export const editarApontamento = async (contexto, processoId, apontamentoId, ent
         ...(vigentes.length ? { produtos: retratoDasLinhas(vigentes) } : {}),
         ...(trocaMaquinas && vigentesMaquina.length ? { maquinas: retratoDasMaquinas(vigentesMaquina) } : {}),
         ...(trocaMaoObra && vigentesMaoObra.length ? { mao_de_obra: retratoDaMaoDeObra(vigentesMaoObra) } : {}),
+        ...extras.antes,
       },
       dadosNovos: {
         ...comoRetrato(apontamento),
@@ -657,6 +674,7 @@ export const editarApontamento = async (contexto, processoId, apontamentoId, ent
         ...(trocaProdutos ? { produtos: retratoDasLinhas(novas) } : {}),
         ...(trocaMaquinas ? { maquinas: retratoDasMaquinas(linhasMaquina) } : {}),
         ...(trocaMaoObra ? { mao_de_obra: retratoDaMaoDeObra(linhasMaoObra) } : {}),
+        ...extras.depois,
       },
     };
   }, idempotencia);
@@ -674,6 +692,7 @@ export const excluirApontamento = async (contexto, processoId, apontamentoId) =>
     const { etapa, apontamento } = apontamentoDoProcesso(processo, apontamentoId);
     // D-PROD-700: com registro em vigor no diário da máquina, recusa; sem ele, as máquinas saem do serviço.
     const { ehServico, maquinasEncerradas } = await encerrarServicoAoExcluir(tx, auth.clienteId, apontamento.id);
+    const extras = await extrasCrus(tx, 'atividade', { clienteId: auth.clienteId, id: apontamento.id });
     await guardarNaLixeira(contexto, tx, {
       entidade: 'ApontamentoEtapa',
       id: apontamento.id,
@@ -684,6 +703,7 @@ export const excluirApontamento = async (contexto, processoId, apontamentoId) =>
         etapa_id: etapa.id,
         ...(await dadosDoApontamento(tx, auth.clienteId, apontamento, { onde: { concluiu_etapa: Boolean(apontamento.concluiu_etapa) }, maquinasEncerradas })),
       },
+      ...(extras ? { copias: { extras } } : {}),
     });
     // ATIVIDADES-E1/E2: sem linha de produto, máquina ou mão de obra (nunca teve), sai de verdade. Com linha, é LÓGICO:
     // o histórico do estoque e do custo fica.

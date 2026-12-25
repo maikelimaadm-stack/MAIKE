@@ -49,6 +49,14 @@ const ALVOS = Object.freeze({
     nome: 'Abastecimento', tela: 'PATRIMONIO_ABASTECIMENTOS', porEmpresa: true, dados: {}, listas: {}, extensivel: true, estado: 'preparado',
     nomes: ['Nº', 'Data', 'Responsável', 'Máquina', 'Máquina/Veículo', 'Atividade', 'Setor', 'Área', 'Horímetro', 'Hodômetro', 'Medidor', 'Combustível', 'Produto', 'Saiu de', 'Litros', 'Quantidade', 'Completou o tanque', 'Tanque', 'Tanque cheio', 'Observação', 'Situação', 'Custo', 'Referência', 'Origem', 'Centro de custo', 'Leitura anterior', 'Avanço do medidor', 'Intervalo confiável', 'Lote'],
   },
+  atividade: {
+    nome: 'Atividade', tela: 'LANCAR_ATIVIDADE', porEmpresa: true, dados: {}, listas: {}, extensivel: true, estado: 'preparado',
+    nomes: ['Data', 'Atividade', 'Operação', 'Tipo de atividade', 'Onde foi feita', 'Pasto', 'Área', 'Setor', 'Centro de custo', 'Quantidade', 'Feito', 'O que foi feito', 'Observação', 'Operador', 'Operador responsável', 'Produto', 'Produtos', 'Insumos', 'Depósito', 'Lote', 'Unidade', 'Máquina', 'Máquinas', 'Implemento', 'Leitura inicial', 'Leitura final', 'Horas', 'Diárias', 'Serviço', 'Mão de obra', 'Funcionário', 'Pessoa', 'Custo', 'Etapa', 'Planejamento', 'Terminou a etapa', 'Situação', 'Lançado por'],
+  },
+  entrada_animais: {
+    nome: 'Entrada de animais', tela: 'LOTES', porEmpresa: true, dados: {}, listas: {}, extensivel: true, estado: 'preparado',
+    nomes: ['Entrada', 'Nº da entrada', 'Data de entrada', 'Setor', 'Área de entrada', 'Lote operacional', 'Cabeças', 'Categoria', 'Categoria de manejo', 'Sexo', 'Peso médio', 'Peso na origem', 'Peso chegada', 'Raça', 'Idade média', 'Sistema produtivo', 'Tipo de entrada', 'Motivo', 'Motivo do ajuste', 'Fornecedor', 'Cidade de origem', 'Estado de origem', 'Nota fiscal', 'Chave NF-e', 'Nº GTA', 'GTA', 'Origem', 'Valor total', 'Valor por cabeça', 'Frete', 'Forma do preço', 'Valor do preço', 'Comissão', 'Outras despesas', 'Divisor da arroba', 'Identificador', 'Observações', 'Situação', 'Pagamento'],
+  },
   lote: { nome: 'Lote do rebanho', tela: 'LOTES', porEmpresa: true, dados: {}, listas: {}, estado: 'preparado' },
   animal: { nome: 'Animal', tela: 'LOTES', porEmpresa: true, dados: {}, listas: {}, estado: 'preparado' },
 });

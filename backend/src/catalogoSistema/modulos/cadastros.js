@@ -10,7 +10,7 @@
 
 import { CAMPO_ID_DO_APARELHO, CAMPO_RECIBO, ESCOPO_TENANT } from '../contratoCatalogo.js';
 import { TIPO_OPERACAO_CRIAR as TIPO_LEITURA_COCHO } from '../../modules/leiturasCocho/leituraCochoService.js';
-import { TIPO_AVULSO_LANCAR } from '../../modules/processosArea/apontamentoAvulsoService.js';
+import { TIPO_AVULSO_LANCAR } from '../../modules/processosArea/tiposDaAtividade.js';
 
 /** @param {[string, string]} guarda @param {Array<[string, string]>} exige */
 const perm = (guarda, exige) => ({ guarda, exige });
