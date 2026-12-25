@@ -13,6 +13,8 @@ import {
   pendenciasOfflineDoRegistro,
 } from '@/lib/offline/offlineEntityRuntime';
 import { ApiError, API_ERROR_CODES } from '../_core/ApiError.js';
+import { getOfflineTenant } from '@/lib/offline/offlineTenant';
+import { esquecerMarca } from '@/lib/offline/respostasOffline';
 import { registrarLeiturasOffline } from '@/lib/offline/leiturasOffline';
 import { comNomesNovosDaEntrada } from '@/domain/rebanho/nomesDaEntrada';
 
@@ -69,6 +71,9 @@ const CAMPOS_DE_CRIACAO = Object.freeze([
   'valor_outras_despesas',
   'divisor_arroba',
   'linhas',
+  // D-PROD-881: os campos criados no MAK Studio, com a versão em que foram preenchidos.
+  'extras',
+  'extras_versao',
 ]);
 
 const CAMPOS_DE_ATUALIZACAO = Object.freeze(
@@ -172,6 +177,27 @@ export const operacoesDeCorrecaoEntrada = Object.freeze({
     );
   },
 });
+
+/** Os campos criados com que a lista guardada neste aparelho foi baixada. */
+const CHAVE_DOS_CAMPOS = 'maike_lotes_campos_criados';
+const lerChave = () => { try { return window.localStorage.getItem(CHAVE_DOS_CAMPOS); } catch { return null; } };
+
+/**
+ * D-PROD-881: o aparelho só baixa os lotes que mudaram, e publicar um campo ou mudar quem o vê não muda lote nenhum. Quando os
+ * campos desta pessoa não são os da última leitura, a lista vem inteira uma vez. Sem internet, vale a cópia.
+ * @param {string|null} [campos] a versão dos campos e os grupos da pessoa; nulo = sem campo criado
+ */
+export const listarComCamposCriados = async (campos = null) => {
+  const tenant = getOfflineTenant();
+  if (campos && tenant && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+    const desta = `${tenant}|${campos}`;
+    if (lerChave() !== desta) {
+      await esquecerMarca(tenant, CAMINHO);
+      try { window.localStorage.setItem(CHAVE_DOS_CAMPOS, desta); } catch { /* sem guardar, a próxima leitura vem inteira de novo */ }
+    }
+  }
+  return lotePort.list();
+};
 
 export const lotePort = createOfflineEntityAdapter({
   entityName: ENTIDADE_OFFLINE,

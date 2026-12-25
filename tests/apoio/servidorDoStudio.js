@@ -116,6 +116,7 @@ export const criarServidorDoStudio = ({ agora = '2026-11-16T13:00:00.000Z', cada
         const r = await rotear({ ...req, ...(req.body ? { body: dele } : {}) });
         if (!r || r.status >= 300) return r;
         if (feito) extras[r.body.id] = feito.guardar ?? {};
+        if (Array.isArray(r.body)) return { ...r, body: r.body.map(pronta) };
         return { ...r, body: Array.isArray(r.body?.items) ? { ...r.body, items: r.body.items.map(pronta) } : pronta(r.body) };
       });
     } catch (e) {

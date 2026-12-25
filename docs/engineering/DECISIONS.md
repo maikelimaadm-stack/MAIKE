@@ -18630,3 +18630,17 @@ O indicador que não segue o período do painel passa a dizer de quando é ("Sit
 - **R14/R15/R16:** o mesmo componente no site, no Android e no iPhone; os textos passam pelo i18n (R18).
 - **Reversão:** reverter o commit; o servidor continua aceitando os campos e nada se perde.
 - **Prova:** `tests/smoke/camposExtrasAtividadeD880.test.jsx` e as fotos de `tests/visual/camposExtrasAtividade.spec.mjs`.
+
+## D-PROD-881 — Campos criados no MAK Studio nos lançamentos: tela da Entrada de animais
+
+**Data:** 2026-12-25 · **Tipo:** visual (site, Android e iPhone), sem migração e sem rota · **Base:** D-PROD-749, 774, 878 e 880
+
+- **O que é:** o Studio passa a oferecer a Entrada de animais em "Campos a mais nas telas do sistema". O que a pessoa cria ali vira coluna da tabela, filtro, coluna da planilha e a guia "Mais campos" do registro. Com isso, os três lançamentos do desenho estão completos.
+- **Onde o campo fica:** na entrada, e não no lote com nome nem no grupo do pasto, que juntam e dividem animais.
+- **Entrada que já teve movimentação:** a edição abre só para os campos criados, e a tela diz isso. Sem campo criado, ela continua fechada como antes.
+- **Correção:** mudou só um campo criado, vai só ele e não se pede motivo. Mudou também a entrada, vão os dois no mesmo comando.
+- **Lista guardada no aparelho:** ela só baixa o que mudou, e publicar um campo ou mudar quem o vê não muda entrada nenhuma. Quando a versão dos campos ou os grupos da pessoa não são os da última leitura, a lista vem inteira uma vez. Sem internet, vale a cópia.
+- **Total da tabela:** passa a seguir as colunas à vista, para continuar debaixo da coluna dele com as novas no fim.
+- **R14/R15/R16:** o mesmo componente no site, no Android e no iPhone; os textos passam pelo i18n (R18).
+- **Reversão:** reverter o commit; o servidor continua aceitando os campos e nada se perde.
+- **Prova:** `tests/smoke/camposExtrasLotesD881.test.jsx`, `tests/smoke/lotesListaInteiraD881.test.js` e as fotos de `tests/visual/camposExtrasCadastros.spec.mjs`.

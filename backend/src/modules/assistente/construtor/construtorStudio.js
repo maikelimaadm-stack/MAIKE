@@ -232,7 +232,7 @@ const EXTENSAO = Object.freeze({
       ja_existem: ctx.extensoes.map((/** @type {any} */ x) => ({ id: x.id, cadastro: x.alvo, situacao: x.situacao })),
       nao_da: [
         'Mudar, esconder ou tornar obrigatório um campo que já é do MAIKE, e foto, documento, posição, itens e assinatura em cadastro: ainda não dá.',
-        'Lotes e Áreas ainda não aceitam campo novo; ofereça um controle novo ligado ao cadastro.',
+        'Campo de lote fica na entrada de animais (`entrada_animais`). Áreas ainda não aceitam campo novo; ofereça um controle novo ligado ao cadastro.',
         'Publicar os campos pela conversa: só na tela do MAK Studio.',
       ],
     };

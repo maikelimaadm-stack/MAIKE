@@ -1,4 +1,4 @@
-/** Campos criados no MAK Studio em Máquinas, Parceiros, Setores e Depósitos (D-PROD-774): a tabela e a ficha, com o serviço real em memória. */
+/** Campos criados no MAK Studio em Máquinas, Parceiros, Setores e Depósitos (D-PROD-774) e na Entrada de animais (D-PROD-881): a tabela e a ficha, com o serviço real em memória. */
 import { esperarMovimento, esperarTela, expect, semRolagemLateral, test } from './telaDeTeste.mjs';
 
 test.use({ comStudio: 'campos' });
@@ -8,6 +8,7 @@ const CADASTROS = [
   { id: 'maquinas', endereco: '/benspatrimoniais', valor: /AP-1020/, ultima: /Seguro vence em/, registro: 'TRATOR TP-02', form: 'b1-form', guia: '6. Mais campos' },
   { id: 'parceiros', endereco: '/parceiros', valor: /contato@exemplo\.com/i, ultima: /Parceiro desde/, registro: 'AGROPECUÁRIA CENTRAL', form: 'b1-form', guia: '7. Mais campos' },
   { id: 'setores', endereco: '/cadastrosetores', valor: /M-4410/, ultima: /Última vistoria/, registro: 'SEDE', form: 'b1-form-setor' },
+  { id: 'lotes', endereco: '/cadastrolotes', valor: /VIAGEM 118/, ultima: /Protocolo de chegada/, registro: 'Compra · Boa Vista · 10/08/2026', form: 'correcao-entrada-aviso', guia: 'Mais campos' },
   { id: 'depositos', endereco: '/locaisestoque', valor: /JOÃO/, ultima: /Última limpeza/, registro: 'GALPÃO SEDE', form: 'b1-form-local-estoque' },
 ];
 

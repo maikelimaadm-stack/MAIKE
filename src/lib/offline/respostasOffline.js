@@ -207,6 +207,19 @@ export const esquecerResposta = async (tenant, caminho) => {
   await comLoja('readwrite', (loja) => loja.delete(chaveDe(tenant, caminho)));
 };
 
+/**
+ * D-PROD-881: tira a marca da sincronização incremental e deixa o corpo. A próxima leitura baixa a lista inteira; sem internet,
+ * a cópia continua servindo. Nunca lança. @param {string|null} tenant @param {string} caminho
+ */
+export const esquecerMarca = async (tenant, caminho) => {
+  if (!tenant || !caminho) return;
+  await comLoja('readwrite', (loja) => {
+    const atual = loja.get(chaveDe(tenant, caminho));
+    atual.onsuccess = () => { if (atual.result?.marca) loja.put({ ...atual.result, marca: null }); };
+    return atual;
+  });
+};
+
 /** Apaga as respostas do tenant (logout). Nunca lança. */
 export const esquecerRespostasDoTenant = async (tenant) => {
   if (!tenant) return;

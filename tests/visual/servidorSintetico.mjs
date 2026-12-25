@@ -459,6 +459,17 @@ const semearCampos = async () => {
   const bens = studio.cadastroComExtras('bem_patrimonial', '/bens-patrimoniais', BENS, { emPaginas: true });
   for (const c of OUTROS_CADASTROS) await studio.semearExtensao(c.alvo, c.nome, c.campos);
   const outros = OUTROS_CADASTROS.map((c) => studio.cadastroComExtras(c.alvo, c.caminho, c.linhas, { emPaginas: c.emPaginas }));
+  // D-PROD-881: a Entrada de animais, com o que veio na viagem.
+  await studio.semearExtensao('entrada_animais', 'Entrada de animais', [
+    { id: 'c_viagem', tipo: 'texto_curto', rotulo: 'Número da viagem' },
+    { id: 'c_rastreado', tipo: 'lista', rotulo: 'Rastreado', opcoes: [{ id: 'o_sim', rotulo: 'Sim' }, { id: 'o_nao', rotulo: 'Não' }] },
+    { id: 'c_protocolo', tipo: 'texto_curto', rotulo: 'Protocolo de chegada' },
+  ]);
+  const doLote = { l1: { c_viagem: 'VIAGEM 118', c_rastreado: 'o_sim', c_protocolo: 'VERMÍFUGO E VACINA' }, l2: { c_viagem: 'VIAGEM 124', c_rastreado: 'o_nao' } };
+  Object.assign(listas, {
+    '/lotes': LOTES.map((l) => ({ ...l, rotulo: l.nome, extras: doLote[/** @type {'l1'} */ (l.id)] ?? {}, extras_versao: 1 })),
+    '/lotes/l1/elegibilidade-correcao-entrada': { lote_id: 'l1', elegivel: true, motivo: null },
+  });
   const abastecimentos = await semearAbastecimentosComCampos(studio);
   const atividades = await semearAtividadesComCampos(studio);
   const dosOutros = async (/** @type {any} */ req) => { for (const r of outros) { const x = await r(req); if (x) return x; } return null; };
@@ -516,7 +527,7 @@ export const criarServidorSintetico = ({ comStudio = false } = {}) => {
    * @returns {Promise<{ status: number, body: unknown }>}
    */
   return async (req) => {
-    const fixa = req.method === 'GET' && !(comStudio === 'campos' && req.path.startsWith('/produtos')) ? LEITURAS[req.path] : undefined;
+    const fixa = req.method === 'GET' && !(comStudio === 'campos' && (req.path.startsWith('/produtos') || req.path === '/lotes')) ? LEITURAS[req.path] : undefined;
     if (fixa) return { status: 200, body: studio && req.path === '/auth/contexto' ? { .../** @type {any} */ (fixa(req.query)), mak_studio: true } : fixa(req.query) };
     const lixeira = rotearLixeira(naLixeira, req, { agora: AGORA });
     if (lixeira) return lixeira;

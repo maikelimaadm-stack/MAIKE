@@ -93,11 +93,11 @@ const daEmpresa = (items, empresaId) =>
 /**
  * Lotes da empresa.
  *
- * @param {{empresaId?: string, incluirSistema?: boolean}} [opcoes]
+ * @param {{empresaId?: string, incluirSistema?: boolean, campos?: string|null}} [opcoes] `campos` (D-PROD-881): a assinatura dos campos criados
  * @returns {Promise<any[]>}
  */
-export const listarLotes = async ({ empresaId, incluirSistema = true } = {}) => {
-  const todos = await listLotes();
+export const listarLotes = async ({ empresaId, incluirSistema = true, campos = null } = {}) => {
+  const todos = await listLotes({ campos });
   return daEmpresa(todos, empresaId).filter(
     (lote) => incluirSistema || !ORIGENS_SISTEMA.includes(lote.origem)
   );
@@ -199,6 +199,13 @@ export const atualizarLote = async (id, dados, { registroAnterior, versaoVista }
 };
 
 /**
+ * D-PROD-881: grava só os campos criados no MAK Studio. É o único caminho aberto na entrada que já teve movimentação, por isso
+ * nada mais vai junto. @param {string} id @param {{ extras: Record<string, any>, extras_versao?: number }} doStudio @param {string|null} [versaoVista]
+ */
+export const gravarCamposCriadosDoLote = (id, { extras, extras_versao }, versaoVista = null) =>
+  updateLote(id, { extras, extras_versao, ...(versaoVista ? { versao_esperada: versaoVista } : {}) });
+
+/**
  * R1: a entrada original deste lote pode ser corrigida? Resposta do SERVIDOR
  * (`{elegivel, motivo, detalhes, updated_date}`); nunca decidida no navegador.
  * @param {string} id
@@ -213,17 +220,18 @@ const operacoesDeCorrecaoPendentes = new Map();
  * Retentativa da MESMA correção depois de falha de rede reusa a operation_id:
  * o servidor devolve a resposta guardada em vez de aplicar duas vezes.
  * @param {string} id
- * @param {{campos: Record<string, unknown>, motivo: string, updatedDate: string}} correcao
+ * @param {{campos: Record<string, unknown>, motivo: string, updatedDate: string, extras?: Record<string, any>, extras_versao?: number}} correcao
  */
-export const corrigirEntradaDoLote = async (id, { campos, motivo, updatedDate }) => {
-  const assinatura = JSON.stringify([id, campos, motivo, updatedDate]);
+export const corrigirEntradaDoLote = async (id, { campos, motivo, updatedDate, extras, extras_versao }) => {
+  const doStudio = extras ? { extras, extras_versao } : {};
+  const assinatura = JSON.stringify([id, campos, motivo, updatedDate, ...(extras ? [doStudio] : [])]);
   let operationId = operacoesDeCorrecaoPendentes.get(assinatura);
   if (!operationId) {
     operationId = `correcao-entrada-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
     operacoesDeCorrecaoPendentes.set(assinatura, operationId);
   }
   try {
-    const r = await corrigirEntradaLote(id, { operation_id: operationId, motivo, estado_esperado: { updated_date: updatedDate }, campos });
+    const r = await corrigirEntradaLote(id, { operation_id: operationId, motivo, estado_esperado: { updated_date: updatedDate }, campos, ...doStudio });
     operacoesDeCorrecaoPendentes.delete(assinatura);
     return r;
   } catch (erro) {

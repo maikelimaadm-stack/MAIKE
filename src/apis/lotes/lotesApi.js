@@ -6,7 +6,7 @@
  */
 
 import { runProviderCall, assertArgument } from '../_core/normalizeApiError.js';
-import { lotePort, operacoesDeExclusao, operacoesDeCorrecaoEntrada } from './loteNativePort.js';
+import { listarComCamposCriados, lotePort, operacoesDeExclusao, operacoesDeCorrecaoEntrada } from './loteNativePort.js';
 import { comNomesNovosDaEntrada } from '@/domain/rebanho/nomesDaEntrada';
 import {
   listMovimentacoesMapaNativas,
@@ -52,8 +52,9 @@ const ctx = (operation) => ({ operation, resource: RESOURCE });
 
 // Etapa 3D (D-PROD-415): a cópia do aparelho guardada antes desta versão (e o item ainda na fila) só tem os nomes
 // antigos da entrada; a lista sai com os nomes novos.
-export const listLotes = async () =>
-  comoLista(await runProviderCall(() => lotePort.list(), ctx('listLotes'))).map(comNomesNovosDaEntrada);
+/** @param {{ campos?: string|null }} [opcoes] `campos` (D-PROD-881): os campos criados que esta pessoa vê; mudaram, a lista vem inteira */
+export const listLotes = async ({ campos = null } = {}) =>
+  comoLista(await runProviderCall(() => listarComCamposCriados(campos), ctx('listLotes'))).map(comNomesNovosDaEntrada);
 
 export const createLote = async (dados) => {
   const contexto = ctx('createLote');

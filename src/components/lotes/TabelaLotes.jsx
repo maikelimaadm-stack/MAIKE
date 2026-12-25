@@ -5,6 +5,7 @@ import { BASE1_LISTA_INTEGRADA_VISUAL } from "@/components/cadastro/base1/base1V
 import campoEngine from "@/services/campoEngine";
 import { ehLoteDerivadoDeManejo, entradaHistoricaDoLote } from "@/domain/lotes/saldoLote";
 import { decimalNoCampo, numeroNaTela } from "@/lib/regional/formato";
+import { useGradeComMaisCampos } from "@/hooks/useMaisCampos";
 import { t } from "@/lib/i18n";
 import { mostrarGravado, mostrarListaGravada } from "@/lib/i18n/gravados";
 
@@ -232,6 +233,7 @@ export default function TabelaLotes({
   configureColumnsAnchorRef,
   filtroExterno = null,
   onFiltroExternoAplicado = undefined,
+  mais = null,
 }) {
   const globalSearch = searchQuery || searchTerm;
 
@@ -264,7 +266,7 @@ export default function TabelaLotes({
     };
   }, []);
 
-  const colunasDisponiveis = useMemo(() => {
+  const colunasDaTela = useMemo(() => {
     const formFieldToColumnId = {
       quantidade_cabecas: "cabecas",
       peso_medio_kg: "peso",
@@ -290,12 +292,12 @@ export default function TabelaLotes({
     });
   }, [layoutAggregationConfig]);
 
-  const getFieldValue = useCallback(
+  const valorDaTela = useCallback(
     (lote, colunaId) => {
-      const coluna = colunasDisponiveis.find((item) => item.id === colunaId);
+      const coluna = colunasDaTela.find((item) => item.id === colunaId);
       return campoEngine.getValorCampo(lote, coluna || { id: colunaId }, {});
     },
-    [colunasDisponiveis],
+    [colunasDaTela],
   );
 
   const renderCell = useCallback(
@@ -308,14 +310,25 @@ export default function TabelaLotes({
           numeroNaTela(entradaHistoricaDoLote(lote), { maximumFractionDigits: 0 })
         );
       }
-      const coluna = colunasDisponiveis.find((item) => item.id === colunaId);
+      const coluna = colunasDaTela.find((item) => item.id === colunaId);
       const valor = campoEngine.getValorCampo(lote, coluna || { id: colunaId }, {});
       // O filtro, a ordem e o CSV seguem com o valor gravado; só a célula muda de idioma.
       if (colunaId === "categoria") return mostrarGravado(valor, "categoria");
       return colunaId === "sexo" || colunaId === "motivo" || colunaId === "sistema_produtivo" ? mostrarListaGravada(valor) : valor;
     },
-    [colunasDisponiveis],
+    [colunasDaTela],
   );
+  // D-PROD-881: os campos criados no MAK Studio, no fim da tabela.
+  const { chave, colunas: colunasDisponiveis, valor: getFieldValue, celula, naLinha } = useGradeComMaisCampos({ colunas: colunasDaTela, valor: valorDaTela, celula: renderCell, mais });
+  // Os de escolha já começam na faixa; no celular, onde cabem poucos, na frente (`naLinha` só existe nele).
+  const { filtros, camposDaFaixa } = useMemo(() => {
+    const criadas = mais?.colunas ?? [];
+    const deEscolha = criadas.filter((c) => c.filtroRapido).map((c) => c.id);
+    return {
+      filtros: !deEscolha.length ? FILTROS_RAPIDOS : naLinha ? [...deEscolha, ...FILTROS_RAPIDOS] : [...FILTROS_RAPIDOS, ...deEscolha],
+      camposDaFaixa: criadas.length ? [...CAMPOS_DA_FAIXA, ...criadas.map((c) => c.id)] : CAMPOS_DA_FAIXA,
+    };
+  }, [mais, naLinha]);
 
   const { ordenadas: colunasVisiveisLayout } = useMemo(
     () => readColumnLayout(colunasDisponiveis),
@@ -329,10 +342,11 @@ export default function TabelaLotes({
 
   const gridFooter = useMemo(() => {
     if (!Object.keys(agregacoes).length) return null;
-    return (
+    // Os ids vêm da tabela, na ordem em que as colunas aparecem: o total fica sempre debaixo da dele.
+    return (/** @type {string[]} */ ids) => (
       <tr className="bg-[var(--ds-superficie-2)]">
         <td className="bg-[var(--ds-superficie-2)]" />
-        {colunasVisiveisLayout.map((coluna, index) => (
+        {ids.map((id) => colunasDisponiveis.find((c) => c.id === id)).filter((c) => c !== undefined).map((coluna, index) => (
           <td
             key={`total-${coluna.id}`}
             className={`px-2 py-0 text-[11px] bg-[var(--ds-superficie-2)] text-[var(--ds-texto)] tabular-nums ${coluna.align === "right" ? "text-right" : coluna.align === "center" ? "text-center" : "text-left"}`}
@@ -346,7 +360,7 @@ export default function TabelaLotes({
         ))}
       </tr>
     );
-  }, [agregacoes, colunasVisiveisLayout]);
+  }, [agregacoes, colunasDisponiveis]);
 
   const notifyVisibleDataChange = useCallback(
     (rows, selectedIds) => {
@@ -438,12 +452,15 @@ export default function TabelaLotes({
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-[var(--ds-superficie)] select-none">
       <CadastroBase1Grade
+        key={chave}
         rows={lotes}
         columns={colunasDisponiveis}
         storageKey={STORAGE_KEY}
         droppableId="colunas-cadastro-lotes"
         getFieldValue={getFieldValue}
-        renderCell={renderCell}
+        renderCell={celula}
+        compararParaOrdenar={mais?.comparar}
+        cardsSubtitle={naLinha}
         defaultSortKey="nome"
         emptyText={t("livestock.nenhumLoteEncontrado", "Nenhum lote encontrado")}
         isLoading={isLoading}
@@ -461,9 +478,9 @@ export default function TabelaLotes({
         cardsPerRow={cardsPerRow}
         cardsTitleColId="nome"
         cardsCodeColId="codigo"
-        quickFilterIds={FILTROS_RAPIDOS}
+        quickFilterIds={filtros}
         quickSortOptions={/** @type {any} */ (ORDENS_DA_FAIXA)}
-        quickFilterFieldOrder={/** @type {any} */ (CAMPOS_DA_FAIXA)}
+        quickFilterFieldOrder={/** @type {any} */ (camposDaFaixa)}
         referenceHeaders={BASE1_LISTA_INTEGRADA_VISUAL.grade.referenceHeaders}
         gridFooter={gridFooter}
         onDisplayChange={handleDisplayChange}

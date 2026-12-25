@@ -8,6 +8,7 @@ import RegistroAnexosDialog from "@/components/common/RegistroAnexosDialog";
 import { useCadastroBase1FullListController } from "@/hooks/useCadastroBase1FullListController";
 import { useEmpresaSelecionadaId } from "@/hooks/useEmpresaSelecionadaId";
 import { useFiltroDoAssistente } from "@/hooks/useFiltroDoAssistente";
+import { useCadastroComMaisCampos } from "@/hooks/useMaisCampos";
 import {
   listarLotes,
   criarLote,
@@ -17,6 +18,7 @@ import {
   listarIdsDeLotesComRegistros,
   consultarCorrecaoEntrada,
   corrigirEntradaDoLote,
+  gravarCamposCriadosDoLote,
 } from "@/services/loteCadastroService";
 import { ESTADOS_CORRECAO, mensagemDoMotivoCorrecao, somenteCamposAlterados } from "@/domain/lotes/correcaoEntrada";
 import { TIPOS_EXCLUSAO, TEXTO_CONFIRMACAO_LOGICA, mensagemDoMotivoExclusao } from "@/domain/lotes/exclusaoLote";
@@ -60,10 +62,14 @@ export default function CadastroLotes() {
   // entrada (compra, ajuste, inventário, nascimento), com os dados lançados.
   // Lotes gerados por manejo no mapa (destino de movimentação, mudança de
   // categoria…) não são entrada e não aparecem aqui; continuam no mapa.
+  // D-PROD-881: os campos criados no MAK Studio. `camposCriados` muda quando eles são publicados de novo ou quando os grupos da
+  // pessoa mudam: a lista guardada no aparelho vem inteira uma vez.
+  const { pronto: colunasProntas, mais, colunas, valor: valorDaColuna } = useCadastroComMaisCampos("entrada_animais", COLUNAS_DISPONIVEIS, getLoteFieldValue);
+  const camposCriados = mais ? `${mais.extensao.versao}|${JSON.stringify(mais.extensao.grupos ?? null)}` : null;
   const fetchAll = useCallback(async () => {
-    const todos = await listarLotes({ empresaId: empresaSelecionadaId, incluirSistema: true });
+    const todos = await listarLotes({ empresaId: empresaSelecionadaId, incluirSistema: true, campos: camposCriados });
     return todos.filter(ehEntradaNoRebanho);
-  }, [empresaSelecionadaId]);
+  }, [empresaSelecionadaId, camposCriados]);
 
   // Lote com qualquer registro depois da entrada não é editado nem excluído
   // pelo Cadastro (D-PROD-87). O servidor também recusa; a tela nem libera.
@@ -81,13 +87,13 @@ export default function CadastroLotes() {
     storageKey: STORAGE_KEY,
     // Campos padrão dos cards: o essencial (D-PROD-164). O usuário troca em "Campos dos cartões".
     columnIds: ["nome", "categoria_manejo", "sexo", "cabecas", "peso", "setor", "area", "data", "sistema_produtivo"],
-    listEnabled: Boolean(empresaSelecionadaId),
-    queryKey: ["lotes-cadastro", empresaSelecionadaId],
+    listEnabled: Boolean(empresaSelecionadaId) && colunasProntas,
+    queryKey: camposCriados ? ["lotes-cadastro", empresaSelecionadaId, camposCriados] : ["lotes-cadastro", empresaSelecionadaId],
     fetchAll,
     duplicateLabelField: "nome",
     exportFileName: "entradas-de-animais.csv",
-    exportColumns: COLUNAS_DISPONIVEIS,
-    getExportFieldValue: getLoteFieldValue,
+    exportColumns: colunas,
+    getExportFieldValue: valorDaColuna,
     getRecordTitle: (/** @type {any} */ item) => {
       if (item?._isDuplicate) return t("livestock.duplicarEntradaDeAnimais", "Duplicar entrada de animais");
       if (item?.id) return rotuloDoRegistro(item) || item.numero_entrada || t("livestock.entradaDeAnimais", "Entrada de animais");
@@ -236,19 +242,22 @@ export default function CadastroLotes() {
      * correção (o servidor grava ledger, lote e auditoria na mesma transação).
      * Fora disso, a edição segue pelo PATCH, só com o que mudou. Recusa → nada
      * é enviado além e o formulário fica como está.
-     * @param {{ id: string, data: Record<string, any>, oldData?: Record<string, any>, correcao?: {campos: Record<string, unknown>, motivo: string} }} vars
+     * D-PROD-881: mudou só um campo criado (`doStudio`), vai só ele: é o que a entrada com movimentação aceita.
+     * @param {{ id: string, data: Record<string, any>, oldData?: Record<string, any>, correcao?: {campos: Record<string, unknown>, motivo: string}, doStudio?: { extras?: Record<string, any>, extras_versao?: number } }} vars
      */
-    mutationFn: async ({ id, data, oldData, correcao }) => {
+    mutationFn: async ({ id, data, oldData, correcao, doStudio }) => {
       const base = oldData ?? {};
       // R1-R2: correção da entrada = UMA requisição (comando atômico no servidor),
       // com operacionais e administrativos juntos. Nunca seguida de PATCH.
       if (correcao) {
-        const r = /** @type {any} */ (await corrigirEntradaDoLote(id, { ...correcao, updatedDate: base.updated_date }));
+        const r = /** @type {any} */ (await corrigirEntradaDoLote(id, { ...correcao, ...doStudio, updatedDate: base.updated_date }));
         return r?.lote ?? base;
       }
       const patch = somenteCamposAlterados(base, data);
-      if (!Object.keys(patch).length) return base;
-      return atualizarLote(id, { ...patch, campos_personalizados: data.campos_personalizados || base.campos_personalizados || {} }, { registroAnterior: base });
+      if (!Object.keys(patch).length) {
+        return doStudio?.extras ? gravarCamposCriadosDoLote(id, { extras: doStudio.extras, extras_versao: doStudio.extras_versao }, base.updated_date) : base;
+      }
+      return atualizarLote(id, { ...patch, ...doStudio, campos_personalizados: data.campos_personalizados || base.campos_personalizados || {} }, { registroAnterior: base });
     },
     onSuccess: async (updated, { id, data, correcao }) => {
       await queryClient.invalidateQueries({ queryKey: ["lote-correcao-entrada"] });
@@ -335,18 +344,18 @@ export default function CadastroLotes() {
 
   submitRef.current = (data) => {
     const editing = /** @type {any} */ (controller.editingItem);
-    const { __correcaoEntrada, ...dados } = /** @type {any} */ (data);
+    const { __correcaoEntrada, __camposCriados, ...dados } = /** @type {any} */ (data);
     if (editing?.id && !editing._isDuplicate) {
       // Duplo clique: trava síncrona (o estado da mutação só muda no próximo render).
       if (enviandoEdicaoRef.current) return;
       enviandoEdicaoRef.current = true;
       updateMutation.mutate(
-        { id: editing.id, data: dados, oldData: editing, correcao: __correcaoEntrada },
+        { id: editing.id, data: dados, oldData: editing, correcao: __correcaoEntrada, doStudio: __camposCriados },
         { onSettled: () => { enviandoEdicaoRef.current = false; } },
       );
       return;
     }
-    createMutation.mutate(dados);
+    createMutation.mutate({ ...dados, ...__camposCriados });
   };
   deleteRef.current = (ids) => deleteMutation.mutate(ids);
 
@@ -418,7 +427,8 @@ export default function CadastroLotes() {
     saving,
     handleEditSelected: () => {
       const alvo = loteAlvoDaEdicao();
-      if (alvo?.id && temHistorico(alvo)) {
+      // D-PROD-881: com campo criado, a edição abre só para ele.
+      if (alvo?.id && !mais && temHistorico(alvo)) {
         avisarHistorico("editada");
         return false;
       }
@@ -459,7 +469,7 @@ export default function CadastroLotes() {
         searchPlaceholder={t("livestock.buscarEntradas", "Buscar entradas…")}
         formId={FORMULARIO_LOTE_ID}
         attachDisabledReason=""
-        columnsForCardsToolbar={COLUNAS_DISPONIVEIS}
+        columnsForCardsToolbar={colunas}
         controller={screenController}
         listErrorMessage={listErrorMessage}
         recordCode={recordCode}
@@ -496,10 +506,13 @@ export default function CadastroLotes() {
             onSubmit={controller.handleSubmit}
             onCancel={controller.cancelForm}
             correcaoEntrada={correcaoEntrada}
+            mais={mais}
+            soMaisCampos={Boolean(mais && controller.isEditing && editingBloqueado)}
           />
         }
-        listSlot={
+        listSlot={colunasProntas ? (
           <TabelaLotes
+            mais={mais}
             lotes={controller.visibleRows}
             onEdit={controller.handleEdit}
             isLoading={controller.isLoading}
@@ -516,7 +529,7 @@ export default function CadastroLotes() {
             filtroExterno={filtroParaLista}
             onFiltroExternoAplicado={aoAplicarFiltroDoAssistente}
           />
-        }
+        ) : null}
       />
 
       <RegistroAnexosDialog

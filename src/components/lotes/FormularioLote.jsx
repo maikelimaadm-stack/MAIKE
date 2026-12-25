@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from "react";
+import React, { useEffect, useState, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import CadastroFormShell from "@/components/cadastro/base1/CadastroFormShell";
 import { Input } from "@/components/ui/input";
@@ -219,6 +219,9 @@ export default function FormularioLote({
   // R1: elegibilidade da correção da ENTRADA, vinda do servidor
   // ({estado: consultando|elegivel|bloqueado|erro, mensagem?}).
   correcaoEntrada = null,
+  // D-PROD-881: os campos criados no MAK Studio. `soMaisCampos`: a entrada já teve movimentação e só eles podem mudar.
+  mais = null,
+  soMaisCampos = false,
 }) {
   const embedded = variant === "embedded";
   const isDuplicating = !!initialData?._isDuplicate;
@@ -230,6 +233,7 @@ export default function FormularioLote({
   const corrigindoEntrada = Boolean(isEditing && !isDuplicating && correcaoEntrada?.estado === ESTADOS_CORRECAO.ELEGIVEL);
   const quantidadesSomenteLeitura = !shouldPersistEntrySnapshot && !corrigindoEntrada;
   const [motivoCorrecao, setMotivoCorrecao] = useState("");
+  const maisRef = useRef(/** @type {import("@/components/makStudio/maisCampos").ControleDoBloco|null} */ (null));
   const empresaSelecionadaId = useEmpresaSelecionadaId();
   // D-PROD-567: a entrada nova abre em hoje da FAZENDA (fuso da empresa) e não aceita dia futuro, como o servidor.
   const { hoje: hojeDaFazenda, fuso: fusoDaFazenda } = useHojeDaFazenda(empresaSelecionadaId);
@@ -237,6 +241,8 @@ export default function FormularioLote({
   const padraoDoFusoAplicado = useRef(false);
   const [errors, setErrors] = useState({});
   const [activeTab, setActiveTab] = useState("geral");
+  // Só os campos criados mudam: a guia deles abre junto com a edição.
+  useEffect(() => { if (soMaisCampos) setActiveTab("mais"); }, [soMaisCampos]);
   const [layoutConfigOpen, setLayoutConfigOpen] = useState(false);
   const [noticeDialog, setNoticeDialog] = useState({ open: false, title: "", description: "" });
   const [formLayoutConfig, setFormLayoutConfig] = useState(() => {
@@ -635,8 +641,18 @@ export default function FormularioLote({
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (isReadOnly) return;
-    if (!validateForm()) return;
+    if (isReadOnly && !soMaisCampos) return;
+    // O que falta nos campos criados já fica vermelho lá, e a guia deles abre.
+    const doStudio = maisRef.current ? maisRef.current.conferir() : {};
+    if (!soMaisCampos && !validateForm()) return;
+    if (!doStudio) {
+      setNoticeDialog({ open: true, title: t("studio.maisCampos", "Mais campos"), description: t("livestock.confiraOsCamposDeMaisCampos", "Confira os campos marcados em Mais campos.") });
+      return;
+    }
+    if (soMaisCampos) {
+      onSubmit({ __camposCriados: doStudio });
+      return;
+    }
 
     const area = areas.find((item) => item.id === formData.area_destino_id);
     const categoriaManejo = categoriasManejo.find((item) => item.id === formData.categoria_manejo_id);
@@ -677,7 +693,8 @@ export default function FormularioLote({
       categoria_manejo_entrada_nome: categoriaManejo?.nome || ""
     };
     // Etapa 2: ninguém digita nome de lote (o rótulo é automático); o que o servidor calcula não volta.
-    for (const campo of ["nome", "rotulo", "contas", "linhas"]) delete dataToSave[campo];
+    for (const campo of ["nome", "rotulo", "contas", "linhas", "extras", "extras_versao"]) delete dataToSave[campo];
+    if (doStudio.extras) dataToSave.__camposCriados = doStudio;
 
     // Etapa 2: a compra — forma e valor do preço, despesas e divisor da arroba, como número (vazio = null).
     if (ehCompra) {
@@ -749,6 +766,15 @@ export default function FormularioLote({
         peso_medio_kg: pesoMedio,
         peso_entrada_kg: pesoMedio,
       });
+    }
+
+    // D-PROD-881: mudou só um campo criado, vai só ele. A entrada não é corrigida, então não há motivo a pedir.
+    if (!shouldPersistEntrySnapshot && doStudio.extras) {
+      const outros = { ...camposAdministrativosAlterados(initialData, dataToSave, formData), ...(corrigindoEntrada ? camposDaCorrecaoDeEntrada(initialData, formData) : {}) };
+      if (!Object.keys(outros).length) {
+        onSubmit({ __camposCriados: doStudio });
+        return;
+      }
     }
 
     if (!shouldPersistEntrySnapshot && corrigindoEntrada) {
@@ -951,6 +977,8 @@ export default function FormularioLote({
     if (panel.hidden) return false;
     return (activeLayoutConfig.layout?.[panel.id] || []).length > 0;
   });
+  // D-PROD-881: a guia dos campos criados não entra na configuração da tela: quem a muda é o MAK Studio.
+  const guias = mais ? [...tabs, { id: "mais", label: t("studio.maisCampos", "Mais campos") }] : tabs;
 
   // Etapa 2: o que vai abaixo dos campos de cada painel — as linhas da entrada (no painel do pasto de destino), as
   // contas da compra (no painel do preço) e o atalho QUARENTENA (no painel do identificador).
@@ -1135,6 +1163,7 @@ export default function FormularioLote({
               {correcaoEntrada.estado === ESTADOS_CORRECAO.ERRO && (
                 <>{tn("livestock.naoFoiPossivelVerificarSeAEntrada", "Não foi possível verificar se a entrada pode ser corrigida{{valor}}. Os campos da entrada ficam bloqueados.", { valor: correcaoEntrada.mensagem ? ` (${correcaoEntrada.mensagem})` : "" })}</>
               )}
+              {soMaisCampos ? <p className="mt-1 font-semibold" data-testid="entrada-so-mais-campos">{t("livestock.soOsDeMaisCamposPodemMudar", "Só os campos de Mais campos podem mudar.")}</p> : null}
               {corrigindoEntrada && !isReadOnly && (
                 <label className="mt-1.5 flex flex-col gap-0.5" data-field="motivo_correcao">
                   <span className="font-semibold">{t("livestock.motivoDaCorrecaoObrigatorioSeMudarAlgum", "Motivo da correção (obrigatório se mudar algum campo da entrada)")}</span>
@@ -1161,14 +1190,16 @@ export default function FormularioLote({
 
           {useBase1Visual ? (
             <Base1PanelTabs
-              tabs={tabs}
+              tabs={guias}
               value={activeTab}
               onChange={setActiveTab}
               preferenceKey="motorbase1_lotes_panel_style"
               animate={!isReadOnly}
               animationKey={initialData?.id ?? initialData?.numero_entrada ?? "novo"}
               className="min-h-[360px] py-1 px-2"
-              renderPanel={(panelId) => (
+              renderPanel={(panelId) => (panelId === "mais" && mais ? (
+                <mais.Bloco ref={maisRef} mais={mais} registro={initialData ?? null} editando={!isReadOnly || soMaisCampos} />
+              ) : (
                 <fieldset
                   className={
                     isReadOnly
@@ -1195,7 +1226,7 @@ export default function FormularioLote({
                   />
                   {extrasDoPainel(panelId)}
                 </fieldset>
-              )}
+              ))}
             />
           ) : (
             <>
