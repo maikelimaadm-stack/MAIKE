@@ -82,7 +82,7 @@ const MODULOS = {
     modelo: 'Desconto de funcionário', novo: 'Novo desconto', lista: 'Descontos de funcionários', campoNovo: 'Turno',
     preencher: async (a, s, { motivo = 'Farmácia', total = '300' } = {}) => {
       await a.cadastro('c_pessoa', s.motorista.nome);
-      await a.lista('O que é', /Compra no nome/);
+      await a.lista('O que é', /^Compra/);
       await a.texto('Do que se trata', motivo);
       await a.numero(/^Valor total/, total);
       const interruptor = (nome) => a.page.getByTestId('uso-formulario').getByRole('switch', { name: nome });

@@ -20,17 +20,17 @@ export const DESCONTO_DE_FUNCIONARIOS = modelo({
   titulo: 'pessoa tipo', grupos_acesso: [{ id: 'g_valores', nome: 'Valores' }],
   campos: [
     NUMERO, campo('vinculo', 'pessoa', 'Funcionário', { alvo: 'parceiro', obrigatorio: true, pesquisa: true, ajuda: 'A lista vem de Parceiros. Quem não aparece precisa ser cadastrado lá.' }),
-    campo('lista', 'tipo', 'O que é', { ...OBRIGATORIO, ...FILTRO, ...opcoes('Vale ou adiantamento|azul', 'Falta|amarelo', 'Dano ou perda|vermelho', 'Compra no nome dele|verde', 'Outro|cinza') }),
+    campo('lista', 'tipo', 'O que é', { ...OBRIGATORIO, ...FILTRO, ...opcoes('Vale|azul', 'Falta|amarelo', 'Dano|vermelho', 'Compra|verde', 'Outro|cinza'), ajuda: 'Vale inclui adiantamento; dano inclui perda; compra é a feita no nome do funcionário.' }),
     { ...DATA, rotulo: 'Descontar em', ajuda: 'Vale o mês deste dia. Para descontar noutro mês, ponha o dia 1º dele.' },
-    campo('texto_curto', 'motivo', 'Do que se trata', { pesquisa: true, obrigatorio_se: quando('tipo', 'em', ['o_dano_ou_perda', 'o_compra_no_nome_dele', 'o_outro']) }),
+    campo('texto_curto', 'motivo', 'Do que se trata', { pesquisa: true, obrigatorio_se: quando('tipo', 'em', ['o_dano', 'o_compra', 'o_outro']) }),
     campo('data', 'dia', 'Dia da falta', { visivel_se: E_FALTA }), campo('quantidade', 'dias', 'Dias de falta', { casas: 1, minimo: '0.5', visivel_se: E_FALTA, relatorio: false, ajuda: 'Meio dia é 0,5.' }),
     // Só a parcela do mês entra em relatório e painel: o valor cheio, repetido em cada parcela, somaria a mais.
     campo('monetario', 'total', 'Valor total', { ...VALORES, obrigatorio: true, minimo: '0.01', relatorio: false }),
     campo('sim_nao', 'parcelado', 'Em parcelas', { visivel_se: quando('tipo', 'diferente', 'o_falta') }),
     campo('inteiro', 'parcela', 'Parcela', { obrigatorio: true, padrao: '1', minimo: '1', visivel_se: PARCELADO, relatorio: false }),
     campo('inteiro', 'parcelas', 'De quantas', { obrigatorio: true, minimo: '2', maximo: '60', visivel_se: PARCELADO, relatorio: false, ajuda: 'Salve a primeira e use Duplicar para as outras: mude a parcela e o mês.' }),
-    campo('formula', 'valor', 'Desconto do mês', {
-      ...VALORES, grandeza: 'dinheiro', casas: 2, ordenavel: true,
+    campo('formula', 'valor', 'Valor do desconto', {
+      ...VALORES, ajuda: 'É o que sai neste mês.', grandeza: 'dinheiro', casas: 2, ordenavel: true,
       formula: { op: 'se', condicao: PARCELADO, args: [{ op: 'se', condicao: quando('parcela', 'igual', '=parcelas'), args: [ULTIMA, PARCELA] }, valorDe('total')] },
     }),
     campo('sim_nao', 'autorizado', 'Autorizou por escrito', { filtro: true }),
@@ -40,13 +40,14 @@ export const DESCONTO_DE_FUNCIONARIOS = modelo({
     { ...FOTOS, ...VALORES, rotulo: 'Foto do vale, da nota ou da autorização', limite: 3 }, OBS,
   ],
   secoes: { Desconto: 'numero data|pessoa|tipo motivo|dia dias|total parcelado|parcela parcelas|valor|autorizado etapa', 'Assinatura e papel': 'assinatura|fotos|obs' },
-  colunas: 'data pessoa tipo motivo parcela parcelas valor autorizado etapa', filtros: 'pessoa data tipo etapa', totais: 'valor', lista: { agrupar: 'c_pessoa' },
+  // Parcela e etapa ficam no registro, no filtro e no quadro: com elas na lista, a linha do celular trocava o valor por números soltos.
+  colunas: 'data pessoa tipo valor motivo autorizado', filtros: 'pessoa data tipo etapa', totais: 'valor', lista: { agrupar: 'c_pessoa' },
   // Sem etapa que encerra: quem marcou "Descontado" por engano pode voltar.
   fluxo: { etapas: { campo: 'c_etapa', inicial: 'o_a_descontar', fim: [] } },
   regras: [
     ['recusar', quando('parcela', 'maior', '=parcelas'), 'A parcela não pode passar do número de vezes'],
     ['avisar', quando('parcela', 'maior', '1'), 'Confira "Descontar em": precisa ser o mês desta parcela', 'c_data'],
-    ['avisar', { e: [quando('tipo', 'em', ['o_vale_ou_adiantamento', 'o_compra_no_nome_dele', 'o_outro']), quando('autorizado', 'diferente', true)] }, 'A lei pede que o funcionário autorize o desconto antes. Confira com o contador', 'c_autorizado'],
-    ['avisar', quando('tipo', 'igual', 'o_dano_ou_perda'), 'Dano só se desconta se isso foi combinado antes ou se houve intenção. Confira com o contador', 'c_autorizado'],
+    ['avisar', { e: [quando('tipo', 'em', ['o_vale', 'o_compra', 'o_outro']), quando('autorizado', 'diferente', true)] }, 'A lei pede que o funcionário autorize o desconto antes. Confira com o contador', 'c_autorizado'],
+    ['avisar', quando('tipo', 'igual', 'o_dano'), 'Dano só se desconta se isso foi combinado antes ou se houve intenção. Confira com o contador', 'c_autorizado'],
   ],
 });

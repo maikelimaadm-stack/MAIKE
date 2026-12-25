@@ -28,13 +28,13 @@ try {
   const [a, b] = mes.split('-').map(Number);
   const outro = (n) => new Date(Date.UTC(a, b - 1 + n, 1)).toISOString().slice(0, 10);
   const lancar = async (p, tipo, data, total, mais = {}) => certo(await api('POST', '/studio/registros', { operation_id: op(), modulo_id: m, versao_definicao: 1, empresa_id: s.empresa.id, ambiente: 'real', registro_id: randomUUID(), acao: 'criar', valores: { c_pessoa: { id: p.id }, c_tipo: tipo, c_data: data, c_total: total, c_autorizado: tipo !== 'o_falta', ...mais } }), 'lançar').registro;
-  const compra = (p, motivo, total, n) => Promise.all(Array.from({ length: n }, (_, i) => i)).then(async (l) => { for (const i of l) await lancar(p, 'o_compra_no_nome_dele', i ? outro(i) : `${mes}-10`, total, { c_motivo: motivo, c_parcelado: true, c_parcela: String(i + 1), c_parcelas: String(n) }); });
+  const compra = (p, motivo, total, n) => Promise.all(Array.from({ length: n }, (_, i) => i)).then(async (l) => { for (const i of l) await lancar(p, 'o_compra', i ? outro(i) : `${mes}-10`, total, { c_motivo: motivo, c_parcelado: true, c_parcela: String(i + 1), c_parcelas: String(n) }); });
   await compra(ana, 'Farmácia', '300', 3);
   await compra(beto, 'Botina e chapéu', '250', 2);
-  await lancar(ana, 'o_vale_ou_adiantamento', `${mes}-05`, '200', { c_motivo: 'Vale do dia 5' });
-  await lancar(carla, 'o_vale_ou_adiantamento', `${mes}-05`, '350', { c_motivo: 'Vale do dia 5' });
+  await lancar(ana, 'o_vale', `${mes}-05`, '200', { c_motivo: 'Vale do dia 5' });
+  await lancar(carla, 'o_vale', `${mes}-05`, '350', { c_motivo: 'Vale do dia 5' });
   await lancar(beto, 'o_falta', `${mes}-12`, '92.5', { c_dia: `${mes}-11`, c_dias: '1', c_motivo: 'Faltou sem avisar' });
-  await lancar(carla, 'o_dano_ou_perda', `${mes}-15`, '120', { c_motivo: 'Vidro da caminhonete' });
+  await lancar(carla, 'o_dano', `${mes}-15`, '120', { c_motivo: 'Vidro da caminhonete' });
   const browser = await e2e.abrirNavegador(chromium);
   const reg = { errosPagina: [], respostasApi: [], contador: { n: 0 } };
   for (const largura of [1366, 390]) {
@@ -45,8 +45,6 @@ try {
     const tentar = async (nome, fn) => { try { await fn(); } catch (e) { console.error(`${largura} ${nome}: ${String(e).slice(0, 300)}`); } await page.waitForTimeout(900); await diz(nome); await t.shot(nome); };
     await tentar('inicio', async () => { await page.goto(`${e2e.WEB}/makstudio`); await page.getByTestId('studio-inicio').waitFor(); });
     await tentar('lista', async () => { await page.goto(`${e2e.WEB}/modulocriado?m=${m}`); await visivel(page.getByText('Farmácia')).waitFor(); });
-    await tentar('painel', async () => { await visivel(page.getByRole('button', { name: 'Painel' }).or(page.getByRole('tab', { name: 'Painel' }))).click(); await visivel(page.getByTestId('painel-numeros')).waitFor(); await page.waitForTimeout(2500); });
-    await tentar('painel-embaixo', async () => { await visivel(page.getByRole('region', { name: /por funcionário/ })).scrollIntoViewIfNeeded(); });
     await tentar('de-uma-pessoa', async () => {
       await page.goto(`${e2e.WEB}/modulocriado?m=${m}`); await visivel(page.getByText('Farmácia')).waitFor();
       if (movel) { await visivel(page.getByRole('button', { name: /Pesquisar|Buscar/ })).click().catch(() => {}); }
@@ -54,19 +52,23 @@ try {
     });
     await tentar('filtro-do-mes', async () => { await visivel(page.getByRole('button', { name: /^Descontar em/ })).click(); });
     await tentar('este-mes', async () => { await visivel(page.getByRole('button', { name: 'Este mês' })).click(); await page.waitForTimeout(600); await visivel(page.getByRole('button', { name: 'Aplicar' })).click(); });
+    await tentar('registro', async () => { await page.goto(`${e2e.WEB}/modulocriado?m=${m}`); await visivel(page.getByText('Farmácia')).waitFor(); if (movel) await visivel(page.getByRole('option').filter({ hasText: 'Ana Lima' }).filter({ hasText: '10/12' }).getByRole('button', { name: /^Abrir/ })).click(); else await visivel(page.getByTestId('b1-row').filter({ hasText: 'Ana Lima' }).filter({ hasText: '10/12' })).dblclick(); await page.getByTestId('uso-registro').waitFor(); });
+    await tentar('volta', async () => { await page.goto(`${e2e.WEB}/modulocriado?m=${m}`); await visivel(page.getByText('Farmácia')).waitFor(); });
+    await tentar('painel', async () => { await visivel(page.getByRole('button', { name: 'Painel' }).or(page.getByRole('tab', { name: 'Painel' }))).click(); await visivel(page.getByTestId('painel-numeros')).waitFor(); await page.waitForTimeout(2500); });
+    await tentar('painel-embaixo', async () => { await visivel(page.getByRole('region', { name: /por funcionário/ })).scrollIntoViewIfNeeded(); });
     await tentar('novo', async () => {
       await page.goto(`${e2e.WEB}/modulocriado?m=${m}&lancar=1`); await page.getByTestId('uso-formulario').waitFor();
       const f = page.getByTestId('uso-formulario');
       const escolher = async (c, nome) => { await visivel(c).click(); await visivel(page.getByRole('option', { name: nome }).or(page.getByRole('menuitemradio', { name: nome }))).click(); await page.waitForTimeout(400); };
       await diz('novo-vazio'); await t.shot('novo-vazio');
       await escolher(page.getByTestId('uso-c_pessoa'), 'Ana Lima');
-      await escolher(page.getByRole('combobox', { name: 'O que é' }), /Compra no nome/);
+      await escolher(page.getByRole('combobox', { name: 'O que é' }), /^Compra/);
       const escrever = async (n, v) => { const el = visivel(f.getByRole('textbox', { name: n })); await el.fill(v); await el.blur(); };
       await escrever('Do que se trata', 'Farmácia'); await escrever(/^Valor total/, '300');
       await visivel(f.getByRole('switch', { name: 'Em parcelas' })).click(); await escrever(/^De quantas/, '3'); await visivel(f.getByRole('switch', { name: 'Autorizou por escrito' })).click();
       await page.evaluate(() => { document.activeElement?.blur?.(); });
     });
-    await tentar('novo-embaixo', async () => { await visivel(page.getByText('Desconto do mês')).scrollIntoViewIfNeeded(); });
+    await tentar('novo-embaixo', async () => { await visivel(page.getByText('Valor do desconto')).scrollIntoViewIfNeeded(); });
     await t.fechar();
   }
   await browser.close(); await s.prisma.$disconnect(); codigo = 0;
