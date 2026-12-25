@@ -19,6 +19,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const m = vi.hoisted(() => ({ processos: /** @type {any[]} */ ([]), pedidos: /** @type {any[]} */ ([]), falharDepoisDe: Infinity, csv: vi.fn(), aviso: vi.fn(), folha: vi.fn(), inteira: vi.fn() }));
 
+vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ clienteId: 'cli-1', user: { id: 'u-1', nome: 'Dono' } }) }));
 vi.mock("@/lib/maikeNotify", async (orig) => ({ ...(await orig()), notifyWarning: (...a) => m.aviso(...a) }));
 vi.mock("@/components/cadastro/base1/cadastroExportCsv", () => ({ exportCadastroCsv: (...a) => m.csv(...a) }));
 vi.mock("@/components/cadastro/base1/ImpressaoCadastroBase1", async (orig) => ({ ...(await orig()), default: (p) => { m.folha(p); return null; } }));

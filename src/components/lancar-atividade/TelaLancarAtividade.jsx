@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import "@/styles/lancar-atividade.css";
 import { useAuth } from "@/lib/AuthContext";
@@ -79,6 +79,9 @@ import { t, tn } from "@/lib/i18n";
  * máquina mostra "OPERADOR · SERVIÇO · área". `lancamento.pastoFixo`: o pasto fica no cartão da atividade, sem "Onde
  * foi feita"; `lancamento.iniciar`: só a atividade, a data e o operador (sem quantidade nem recursos);
  * `lancamento.semMaquinas`: sem o cartão das máquinas.
+ *
+ * D-PROD-880: os campos criados no MAK Studio (`mais`) ficam num cartão no fim, antes da observação. Em vários pastos, o
+ * valor vai igual para cada um. Corrigindo só eles, só eles vão no pedido: é o que o servidor aceita na etapa terminada.
  *
  * No celular as peças pequenas (serviço, pasto, área feita, chave, botões de texto) são as linhas do modelo Base1; as
  * linhas de produto, máquina e pessoa são as mesmas em todo lugar.
@@ -289,11 +292,12 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
   // O operador responsável: ao lançar, quem está lançando; ao editar, o gravado (ou quem lançou). Quem lança é uma
   // pessoa da sessão, não um funcionário do cadastro: fica como "usuario:<id>", o mesmo id da linha "Você" da lista.
   const { user } = useAuth();
-  const [operador, setOperador] = useState(() => {
+  const [operadorDeAntes] = useState(() => {
     if (!editando) return { id: user?.id ? `usuario:${user.id}` : "", nome: String(user?.nome || "") };
     if (apontamento?.operador_id) return { id: String(apontamento.operador_id), nome: String(apontamento.operador_nome || "") };
     return { id: apontamento?.usuario_id ? `usuario:${apontamento.usuario_id}` : "", nome: String(apontamento?.usuario_nome || "") };
   });
+  const [operador, setOperador] = useState(operadorDeAntes);
   const operadores = useMemo(() => {
     /** @type {Array<{ id: string, rotulo: string, detalhe: string|null }>} */
     const lista = [];
@@ -329,6 +333,10 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
   const [invalidos, setInvalidos] = useState(/** @type {string[]} */ ([]));
   const [erro, setErro] = useState(/** @type {string|null} */ (null));
   const [operationId] = useState(novaOperationId);
+  const mais = iniciar ? null : dados.mais ?? null;
+  const maisRef = useRef(/** @type {import("@/components/makStudio/maisCampos").ControleDoBloco|null} */ (null));
+  // A tela de um produto ou máquina abre no lugar do formulário: o que se digitou nos campos criados espera aqui.
+  const maisDigitado = useRef(/** @type {Record<string, any>|null} */ (null));
   /** @type {[null | { lista: "produtos"|"maquinas"|"mao_de_obra", indice: number|null, rascunho: any, erros: string[], aviso: string|null }, Function]} */
   const [tela, setTela] = useState(/** @type {any} */ (null));
 
@@ -515,9 +523,22 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
     const vaiPessoas = editando ? assinaturaDaMaoDeObra(pessoas) !== assinaturaDaMaoDeObra(pessoasFixas) : pessoas.length > 0;
     if (vaiMaquinas) maquinas.forEach((m, k) => faltandoNaMaquina(m, k, contaDaMaquina(m, leituras.get(String(m.bem_id)), CONTA_EDITAVEL), HORAS_OPCIONAIS).length && faltando.push(`maquinas.${k}`));
     if (vaiPessoas) pessoas.forEach((p, k) => faltandoNaPessoa(p, k).length && faltando.push(`mao_de_obra.${k}`));
+    // O que falta nos campos criados já fica vermelho lá.
+    const doStudio = maisRef.current ? maisRef.current.conferir() : {};
+    const mexeuNoResto = !editando || vaiProdutos || vaiMaquinas || vaiPessoas || mudouData || numero !== parseDecimalPtBR(numeroNoCampo(apontamento?.quantidade)) || observacao !== (apontamento?.observacao || "")
+      || operador !== operadorDeAntes || (planejado && terminou !== (apontamento?.concluiu_etapa === true));
+    if (doStudio?.extras && !mexeuNoResto) faltando.length = 0;
     setInvalidos(faltando);
     if (dataFutura) setErro(t("activities.aDataNaoPodeSerDepoisDe", "A data não pode ser depois de hoje ({{hoje}}).", { hoje: diaBr(hoje) }));
     if (faltando.length) return;
+    if (!doStudio) {
+      setErro(t("activities.confiraOsCamposDeMaisCampos", "Confira os campos marcados em Mais campos."));
+      return;
+    }
+    if (doStudio.extras && !mexeuNoResto) {
+      enviar(doStudio);
+      return;
+    }
     /** @type {Record<string, any>} */
     const corpo = { data, quantidade: numero, observacao: observacao.trim() ? observacao.trim().toUpperCase() : null, ...operadorDoLancamento(operador, editando ? apontamento?.operador_id : null) };
     if (planejado) corpo.concluiu_etapa = terminou;
@@ -554,6 +575,11 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
     if (vaiPessoas) corpo.mao_de_obra = pessoas.map((p) => ({ parceiro_id: p.parceiro_id, unidade: p.unidade, quantidade: p.quantidade }));
     // D-PROD-567: a chave de repetição vai sempre (também sem recursos): a resposta perdida e o ✓ de novo não gravam duas vezes.
     corpo.operation_id = operationId;
+    enviar({ ...corpo, ...doStudio });
+  };
+
+  /** Grava e fecha; a recusa fica na tela. @param {Record<string, any>} corpo */
+  const enviar = (corpo) => {
     const onde_ = novoSemPlano ? { onde, areaId: semAreas ? "" : areaIds[0] ?? "", areaIds: semAreas ? [] : areaIds, centroCustoId: semAreas ? centro.id : null } : {};
     dados.salvar.mutate(
       { ...lancamento, ...onde_, dados: corpo },
@@ -806,6 +832,12 @@ function CorpoDoLancamento({ lancamento, dados, fazenda, onFechar, onGravado }) 
       </Cartao>
       ) : null}
 
+      {mais ? (
+        <Cartao titulo={t("studio.maisCampos", "Mais campos")} testId="atividade-mais-campos">
+          <mais.Bloco ref={maisRef} mais={mais} registro={editando ? apontamento : null} editando solto className="mk-ati__mais" rascunho={maisDigitado} />
+          {varios ? <Nota>{t("activities.oMesmoValorVaiParaCadaPasto", "O mesmo valor vai para cada pasto, sem dividir.")}</Nota> : null}
+        </Cartao>
+      ) : null}
       <CardObservacoes value={observacao} onChange={setObservacao} />
       {invalidos.length ? <LancLoteAviso tom="vermelho" role="alert" data-testid="atividade-faltando">{t("activities.confiraOQueEstaMarcadoEmVermelho", "Confira o que está marcado em vermelho.")}</LancLoteAviso> : null}
       {erro ? <LancLoteAviso tom="vermelho" role="alert" data-testid="atividade-erro">{erro}</LancLoteAviso> : null}

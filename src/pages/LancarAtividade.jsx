@@ -58,7 +58,7 @@ export default function LancarAtividade() {
         ) : null}
       </div>
       <div className="mk-ll">
-        <ListaDeLancadas itens={itens} filtro={filtro} onFiltro={setFiltro} onAbrir={setLancada} comPasto carregando={dados.carregandoProcessos} falhou={dados.falhouLancadas} onTentarDeNovo={dados.tentarDeNovo} onLancar={permissoes.lancar ? () => setNovaAberta(true) : null} />
+        <ListaDeLancadas mais={dados.mais} itens={itens} filtro={filtro} onFiltro={setFiltro} onAbrir={setLancada} comPasto carregando={dados.carregandoProcessos} falhou={dados.falhouLancadas} onTentarDeNovo={dados.tentarDeNovo} onLancar={permissoes.lancar ? () => setNovaAberta(true) : null} />
       </div>
 
       <LancLoteDialogo open={Boolean(lancada)} onOpenChange={(v) => (v ? null : setLancada(null))} titulo={t("activities.lancamento", "Lançamento")} largo somenteLeitura popupDesde="tablet">

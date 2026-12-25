@@ -58,6 +58,7 @@ import { useCadastroBase1Controller } from "@/hooks/useCadastroBase1Controller";
 import { paginaDaCopiaDeProcessos } from "@/domain/atividades/paginaDaCopiaDeProcessos";
 import { ORDEM_DA_GRADE, ORDEM_DA_LISTA, compararNaLista } from "@/domain/atividades/paginaDeProcessos";
 import { useEmpresaRealSelecionadaId } from "@/hooks/useGestaoSessao";
+import { useMaisCampos } from "@/hooks/useMaisCampos";
 import { useAcoesDaTela } from "@/components/processos-area/useAcoesDaTela";
 import { t } from "@/lib/i18n";
 
@@ -117,6 +118,7 @@ const textosDaConfirmacao = ({ tipo, etapa, apontamento }) => {
 export default function ProcessosArea() {
   const queryClient = useQueryClient();
   const empresaId = useEmpresaRealSelecionadaId();
+  const { mais: maisDaAtividade } = useMaisCampos("atividade");
   // D-PROD-567: os botões de gravar seguem a permissão da tela (`pec-processos`, a guarda do servidor).
   const acoesDaConta = useAcoesDaTela("pec-processos");
   const podeGravar = Boolean(empresaId);
@@ -761,6 +763,7 @@ export default function ProcessosArea() {
             onCancel={controller.cancelForm}
             acoesEtapas={acoesEtapas}
             ocupadoEtapas={etapaMutation.isPending}
+            maisDaAtividade={maisDaAtividade}
             produtosDaFazenda={produtosDaFazenda}
           />
         }

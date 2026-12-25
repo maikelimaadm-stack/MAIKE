@@ -140,6 +140,7 @@ function ListaDoMapa({ dados, fazenda, onFechar, filtroDoMapa }) {
           <div className="mk-atp__titulo">{t("activities.lancamentos", "Lançamentos")}</div>
         </div>
         <ListaDeLancadas
+          mais={dados.mais}
           itens={itens}
           filtro={filtro}
           onFiltro={setFiltro}

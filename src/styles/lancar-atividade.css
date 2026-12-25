@@ -93,6 +93,11 @@
 
 /* Lançadas: filtro, mês com o total de ha e a linha com o dia à esquerda. */
 .mk-ati__filtro { padding: 0 0 4px; }
+.mk-ati__filtro-criado { display: inline-flex; align-items: center; gap: 4px; }
+/* D-PROD-880: com o filtro de um campo criado a faixa pode ter duas linhas, e a lista não encosta nela. */
+.mk-ati__filtro:has(> .mk-ati__filtro-criado) { padding-bottom: 12px; }
+/* Os campos criados na janela do lançamento, que é estreita: dois por linha, para o nome e o valor caberem. */
+.mk-ati__mais { --b1-colunas: 2; }
 .mk-ati__mes { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 2px 4px; }
 .mk-ati__mes > .mk-mv__card-tit { margin: 0; }
 .mk-ati__mes-total { font-size: 12px; color: var(--ds-texto-2); white-space: nowrap; }

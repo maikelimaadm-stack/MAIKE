@@ -168,7 +168,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
     return (
       <>
         <CascaDetalhe titulo={t("activities.lancadas", "Lançadas")} sub={nome} onVoltar={() => ir("quadros", "voltar")} chaveTela="lancadas" anim={anim} data-testid="atividade-tela-lancadas">
-          <ListaDeLancadas itens={lancadas} filtro={filtro} onFiltro={setFiltro} onAbrir={(i) => ir({ lancada: i }, "empurrar")} carregando={dados.carregandoProcessos} filtros={FILTROS_ORIGEM} falhou={dados.falhouLancadas} onTentarDeNovo={dados.tentarDeNovo} />
+          <ListaDeLancadas mais={dados.mais} itens={lancadas} filtro={filtro} onFiltro={setFiltro} onAbrir={(i) => ir({ lancada: i }, "empurrar")} carregando={dados.carregandoProcessos} filtros={FILTROS_ORIGEM} falhou={dados.falhouLancadas} onTentarDeNovo={dados.tentarDeNovo} />
         </CascaDetalhe>
         {lancamentoAberto}
       </>
@@ -632,6 +632,7 @@ export default function AtividadesNoPasto({ area, dados, fazenda, onSair, animIn
           ) : null}
           {abaAtiva === "historico" ? (
             <ListaDeLancadas
+              mais={dados.mais}
               itens={lancadas}
               filtro={filtro}
               onFiltro={setFiltro}
@@ -1155,7 +1156,7 @@ export function TelaDaLancada({ item, dados, sub, anim = null, onVoltar, onEdita
   if (permissoes.editar && !item._aguardando) botoes.push({ chave: "editar", rotulo: t("common.editar", "Editar"), tom: "verde", desabilitado: excluindo, onClick: () => onEditar(item) });
   return (
     <CascaDetalhe titulo={t("activities.lancamento", "Lançamento")} sub={sub} onVoltar={onVoltar} chaveTela={`lancada-${item.chave}`} anim={anim} rodape={botoes.length ? <RodapeBotoes itens={botoes} /> : null} data-testid="atividade-tela-lancada">
-      <DetalheDaLancada item={item} erro={erro} />
+      <DetalheDaLancada item={item} erro={erro} mais={dados.mais} />
     </CascaDetalhe>
   );
 }

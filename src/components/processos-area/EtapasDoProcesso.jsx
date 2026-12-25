@@ -156,15 +156,18 @@ function MenuDaLinha({ itens, rotulo, desativado = false, testId }) {
   );
 }
 
+/** Os campos criados no MAK Studio que o lançamento tem preenchidos (D-PROD-880), um atrás do outro. @param {import("@/components/makStudio/maisCampos").MaisCamposDoCadastro|null} mais @param {any} apontamento */
+const textoDosCriados = (mais, apontamento) => (mais?.preenchidos(apontamento) ?? []).map((c) => `${c.rotulo}: ${c.texto}`).join(" · ");
+
 /**
  * D-PROD-568 — as etapas no celular: em vez da tabela de 8 colunas com rolagem para o lado, uma lista agrupada (um
  * bloco por etapa, no fundo cinza): "Nº · TIPO", embaixo "situação · data prevista · feito", o atraso em vermelho e o
  * "⋯" com as ações da etapa. Os lançamentos da etapa vêm logo abaixo, no mesmo bloco, cada um com o "⋯" (Editar,
  * Excluir). As mesmas ações e permissões da tabela do computador.
  * @param {{ processo: any, etapas: any[], acoes: AcoesDasEtapas | null, ocupado: boolean, datasCalculadas: Array<string|null>,
- *   ehProxima: (etapa: any) => boolean, podeEditar: boolean, podeExcluir: boolean, comCusto: boolean }} props
+ *   ehProxima: (etapa: any) => boolean, podeEditar: boolean, podeExcluir: boolean, comCusto: boolean, mais: import("@/components/makStudio/maisCampos").MaisCamposDoCadastro|null }} props
  */
-function EtapasNoCelular({ processo, etapas, acoes, ocupado, datasCalculadas, ehProxima, podeEditar, podeExcluir, comCusto }) {
+function EtapasNoCelular({ processo, etapas, acoes, ocupado, datasCalculadas, ehProxima, podeEditar, podeExcluir, comCusto, mais }) {
   const areaTrabalhada = processo?.area_trabalhada_ha;
   return (
     <div className="ds-lista" data-testid="processo-etapas-celular">
@@ -250,6 +253,7 @@ function EtapasNoCelular({ processo, etapas, acoes, ocupado, datasCalculadas, eh
                       {[a?.usuario_nome, a?.observacao ? String(a.observacao).toUpperCase() : null].filter(Boolean).join(" · ") || "—"}
                     </span>
                     {recursos.length ? <span className="ds-linha__detalhe">{recursos.join(" · ")}</span> : null}
+                    {textoDosCriados(mais, a) ? <span className="ds-linha__detalhe" data-testid={`processo-etapa-celular-${n}-apontamento-${k}-criados`}>{textoDosCriados(mais, a)}</span> : null}
                     {comCusto ? (
                       <span className="ds-linha__detalhe tabular-nums">
                         {tn("activities.custo2", "Custo {{total}}", { total: formatarReais(a?.custo?.total) || "—" })}
@@ -288,10 +292,10 @@ function EtapasNoCelular({ processo, etapas, acoes, ocupado, datasCalculadas, eh
  *   área trabalhada). Com o planejamento ABERTO e a etapa nem feita nem pulada, "Produtos previstos" abre a janela que
  *   inclui, troca a dose e tira (`acoes.onProdutosPrevistos`); nos outros casos, só leitura.
  *
- * @param {{ processo: any, acoes?: AcoesDasEtapas | null, ocupado?: boolean, datasCalculadas?: Array<string|null> }} props
+ * @param {{ processo: any, acoes?: AcoesDasEtapas | null, ocupado?: boolean, datasCalculadas?: Array<string|null>, mais?: import("@/components/makStudio/maisCampos").MaisCamposDoCadastro|null }} props
  *   `datasCalculadas`: a data prevista do app, só quando a etapa não trouxe a do servidor.
  */
-export default function EtapasDoProcesso({ processo, acoes = null, ocupado = false, datasCalculadas = [] }) {
+export default function EtapasDoProcesso({ processo, acoes = null, ocupado = false, datasCalculadas = [], mais = null }) {
   const celular = useCelular();
   const etapas = naOrdem(processo?.etapas);
   const proximaId = processo?.proxima_etapa?.id ?? null;
@@ -343,6 +347,7 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
           podeEditar={podeEditar}
           podeExcluir={podeExcluir}
           comCusto={comCusto}
+          mais={mais}
         />
       ) : (
       <div className="min-w-0 overflow-x-auto">
@@ -524,6 +529,11 @@ export default function EtapasDoProcesso({ processo, acoes = null, ocupado = fal
                                   {Array.isArray(a?.mao_de_obra) && a.mao_de_obra.length ? (
                                     <span className="block normal-case text-[11px] text-[var(--mg-text-2,#475569)]" data-testid={`processo-etapa-${n}-apontamento-${k}-mao-de-obra`}>
                                       {a.mao_de_obra.map(textoDaPessoa).join(" · ")}
+                                    </span>
+                                  ) : null}
+                                  {textoDosCriados(mais, a) ? (
+                                    <span className="block normal-case text-[11px] text-[var(--mg-text-2,#475569)]" data-testid={`processo-etapa-${n}-apontamento-${k}-criados`}>
+                                      {textoDosCriados(mais, a)}
                                     </span>
                                   ) : null}
                                 </td>

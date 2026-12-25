@@ -127,8 +127,11 @@ export const corpoDoApontamento = (dados) => {
   const maoDeObra = maoDeObraDeEnvio(dados?.mao_de_obra);
   if (maoDeObra.length) corpo.mao_de_obra = maoDeObra;
   if (produtos.length || maquinas.length || maoDeObra.length || temTexto(dados?.operation_id)) corpo.operation_id = dados?.operation_id ?? null;
-  return corpo;
+  return { ...corpo, ...extrasDeEnvio(dados) };
 };
+
+/** D-PROD-877: os campos criados no MAK Studio, como a tela os montou; quem confere o conteúdo é o servidor. @param {Record<string, any>} dados @returns {Record<string, unknown>} */
+const extrasDeEnvio = (dados) => (dados?.extras ? { extras: dados.extras, extras_versao: dados.extras_versao } : {});
 
 /** Tem texto (não nulo e não vazio)? @param {unknown} valor */
 const temTexto = (valor) => valor !== null && valor !== undefined && String(valor).trim() !== '';
@@ -252,7 +255,7 @@ export const corpoDaEdicaoDoApontamento = (dados) => {
   if (tem('maquinas')) corpo.maquinas = maquinasDeEnvio(dados.maquinas);
   if (tem('mao_de_obra')) corpo.mao_de_obra = maoDeObraDeEnvio(dados.mao_de_obra);
   if (tem('produtos') || tem('maquinas') || tem('mao_de_obra')) corpo.operation_id = dados?.operation_id ?? null;
-  return corpo;
+  return { ...corpo, ...extrasDeEnvio(dados) };
 };
 
 /**

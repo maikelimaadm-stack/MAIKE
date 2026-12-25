@@ -71,13 +71,14 @@ export const prepararMaisCampos = (extensao) => {
  * a pessoa mexeu: assim duas pessoas que mudam campos diferentes não apagam uma à outra.
  */
 const BlocoMaisCampos = forwardRef(
-  /** @param {{ mais: MaisCamposDoCadastro, registro: any|null, editando: boolean, className?: string, solto?: boolean }} props `solto`: dentro do cartão de um lançamento; no celular os campos viram linhas do próprio cartão, sem caixa em volta @param {React.ForwardedRef<ControleDoBloco>} ref */
-  function BlocoMaisCampos({ mais, registro, editando, className = undefined, solto = false }, ref) {
+  /** @param {{ mais: MaisCamposDoCadastro, registro: any|null, editando: boolean, className?: string, solto?: boolean, rascunho?: { current: Record<string, any>|null } }} props `rascunho`: guarda o que se digitou na tela que troca de lugar com outra e volta; `solto`: dentro do cartão de um lançamento; no celular os campos viram linhas do próprio cartão, sem caixa em volta @param {React.ForwardedRef<ControleDoBloco>} ref */
+  function BlocoMaisCampos({ mais, registro, editando, className = undefined, solto = false, rascunho = undefined }, ref) {
     const { extensao, def, modulo } = mais;
     const quem = useQuemUsa();
     const celular = useCelular();
     const existe = Boolean(registro?.id);
-    const [digitado, setDigitado] = useState(/** @type {Record<string, any>} */ ({}));
+    const [digitado, setDigitado] = useState(/** @type {Record<string, any>} */ (rascunho?.current ?? {}));
+    useEffect(() => { if (rascunho) rascunho.current = digitado; }, [rascunho, digitado]);
     const [tentou, setTentou] = useState(false);
     // Salvou ou cancelou: vale o que está no cadastro.
     useEffect(() => { if (!editando) { setDigitado({}); setTentou(false); } }, [editando]);

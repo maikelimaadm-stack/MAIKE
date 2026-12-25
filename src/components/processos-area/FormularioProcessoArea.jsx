@@ -144,7 +144,7 @@ function EtapasComDatas({ etapas, dataInicio, comObservacao = false, previstos =
  *   initialData?: any, modelos?: any[], areas?: any[], processos?: any[], isEditing?: boolean,
  *   onSubmit: (dados: object) => void, onCancel?: () => void, variant?: string, toolbarActions?: boolean,
  *   isSubmitting?: boolean, readOnly?: boolean,
- *   acoesEtapas?: import("@/components/processos-area/EtapasDoProcesso").AcoesDasEtapas | null, ocupadoEtapas?: boolean,
+ *   acoesEtapas?: import("@/components/processos-area/EtapasDoProcesso").AcoesDasEtapas | null, ocupadoEtapas?: boolean, maisDaAtividade?: import("@/components/makStudio/maisCampos").MaisCamposDoCadastro|null,
  *   produtosDaFazenda?: any[],
  * }} props
  */
@@ -162,6 +162,7 @@ export default function FormularioProcessoArea({
   readOnly = false,
   acoesEtapas = null,
   ocupadoEtapas = false,
+  maisDaAtividade = null,
   produtosDaFazenda = [],
 }) {
   const embedded = variant === "embedded";
@@ -506,6 +507,7 @@ export default function FormularioProcessoArea({
           processo={initialData}
           acoes={acoesEtapas}
           ocupado={ocupadoEtapas}
+          mais={maisDaAtividade}
           datasCalculadas={datasPrevistasDasEtapas(formData.data_inicio, etapas)}
         />
       ) : (

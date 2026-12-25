@@ -1,9 +1,10 @@
-import React from "react";
+import React, { useMemo, useRef, useState } from "react";
 import "@/styles/lancar-atividade.css";
 import "@/styles/atividades-sem-areas.css";
 import { ICONE_DO_CONTROLE } from "@/lib/icones/iconesDoSistema";
 import { Cartao, Nota } from "@/components/lotes/LancLotePadrao";
 import { LancLoteAdicionar, LancLoteAviso } from "@/components/lotes/LancamentoLoteUi";
+import B1Escolha from "@/components/cadastro/base1/B1Escolha";
 import ErroDeLeitura from "@/components/lancar-atividade/ErroDeLeitura";
 import { textoDaMaquina, textoDaPessoa } from "@/components/processos-area/SecoesRecursos";
 import {
@@ -24,6 +25,10 @@ import { t } from "@/lib/i18n";
 
 // R17: os ícones vêm da biblioteca única.
 const ChevronRight = ICONE_DO_CONTROLE.seguinte.web;
+const ChevronDown = ICONE_DO_CONTROLE.setaAbaixo.web;
+
+/** A opção que não filtra. */
+const TODOS = "#todos";
 
 /**
  * D-PROD-540 — "Lançadas" (desenho aprovado): o filtro Todas / Planejado / Sem planejamento e as lançadas por mês,
@@ -38,13 +43,21 @@ const ChevronRight = ICONE_DO_CONTROLE.seguinte.web;
  *
  * D-PROD-567: `falhou` (a leitura deu erro): no lugar de "Nada lançado ainda", a nota de erro com "Tentar de novo".
  *
+ * D-PROD-880: os campos criados no MAK Studio aparecem na linha (até três valores) e os de escolha viram filtro.
+ *
  * O mesmo desenho no celular, no tablet e no computador: o filtro em chips, um cartão por mês e uma linha por lançada.
  *
  * @param {{ itens: any[], filtro: string, onFiltro: (f: string) => void, onAbrir: (item: any) => void, comPasto?: boolean, carregando?: boolean,
- *   filtros?: ReadonlyArray<{ valor: string, rotulo: string }>, onLancar?: (() => void) | null, falhou?: boolean, onTentarDeNovo?: (() => void) | null }} props
+ *   filtros?: ReadonlyArray<{ valor: string, rotulo: string }>, onLancar?: (() => void) | null, falhou?: boolean, onTentarDeNovo?: (() => void) | null,
+ *   mais?: import("@/components/makStudio/maisCampos").MaisCamposDoCadastro|null }} props
  */
-export default function ListaDeLancadas({ itens, filtro, onFiltro, onAbrir, comPasto = false, carregando = false, filtros = FILTROS_LANCADAS, onLancar = null, falhou = false, onTentarDeNovo = null }) {
-  const meses = lancadasPorMes(filtrarLancadas(itens, filtro));
+export default function ListaDeLancadas({ itens, filtro, onFiltro, onAbrir, comPasto = false, carregando = false, filtros = FILTROS_LANCADAS, onLancar = null, falhou = false, onTentarDeNovo = null, mais = null }) {
+  const [dosCriados, setDosCriados] = useState(/** @type {Record<string, string>} */ ({}));
+  const filtrosCriados = useMemo(() => (mais?.colunas ?? []).filter((c) => c.filtroRapido).map((c) => ({
+    id: c.id, rotulo: c.label, valores: [...new Set(itens.map((i) => String(mais?.valor(i.apontamento, c.id) || "")).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+  })).filter((f) => f.valores.length > 0), [mais, itens]);
+  const escolhidos = filtrosCriados.filter((f) => dosCriados[f.id]);
+  const meses = lancadasPorMes(filtrarLancadas(itens, filtro).filter((i) => escolhidos.every((f) => mais?.valor(i.apontamento, f.id) === dosCriados[f.id])));
   /** "12 lançamentos · 60 ha" do mês. @param {{ ha: number, itens: any[] }} m */
   const totalDoMes = (m) => [m.ha > 0 ? `${numeroBr(m.ha)} ha` : null, t("activities.nLancamentos", { one: "{{count}} lançamento", other: "{{count}} lançamentos" }, { count: m.itens.length })].filter(Boolean).join(" · ");
   return (
@@ -55,6 +68,7 @@ export default function ListaDeLancadas({ itens, filtro, onFiltro, onAbrir, comP
             {f.rotulo}
           </button>
         ))}
+        {filtrosCriados.map((f) => <FiltroDoCampo key={f.id} filtro={f} valor={dosCriados[f.id] ?? ""} onEscolher={(v) => setDosCriados((d) => ({ ...d, [f.id]: v }))} />)}
       </div>
       {carregando ? <Nota>{t("activities.lendoOsLancamentos", "Lendo os lançamentos…")}</Nota> : null}
       {falhou ? <ErroDeLeitura texto={t("activities.naoDeuParaLerAsAtividadesConfira", "Não deu para ler as atividades. Confira a internet.")} onTentarDeNovo={onTentarDeNovo} /> : null}
@@ -78,6 +92,7 @@ export default function ListaDeLancadas({ itens, filtro, onFiltro, onAbrir, comP
                     <span className={`mk-ati-sa__etiqueta${temPasto(i) ? "" : " is-centro"}`} data-testid="atividade-lancada-etiqueta">{etiquetaDaLancada(i)}</span>
                   ) : null}
                   {origemDaLancada(i)}
+                  <EtiquetasCriadas valores={mais?.naLinha(i.apontamento) ?? []} />
                 </span>
               </span>
               <span className="mk-ati__linha-qtd">{quantidadeDaLancada(i)}</span>
@@ -116,12 +131,46 @@ export const textoDaMaquinaDaLancada = (m, medidoEm = "HA") => {
   return [nome, feito, horas].filter(Boolean).join(" — ");
 };
 
+/** Os campos criados preenchidos, numa linha deles no celular e ao lado da origem no computador. @param {{ valores: string[] }} props */
+const EtiquetasCriadas = ({ valores }) => (valores.length ? (
+  <span className="mk-ati-sa__criadas">
+    {valores.map((v, k) => <span key={k} className="mk-ati-sa__etiqueta" data-testid="atividade-lancada-criado">{v}</span>)}
+  </span>
+) : null);
+
+/**
+ * O filtro de um campo criado: a pílula com o nome dele, que abre a escolha do sistema. Escolhido, a pílula diz o valor.
+ * @param {{ filtro: { id: string, rotulo: string, valores: string[] }, valor: string, onEscolher: (v: string) => void }} props
+ */
+function FiltroDoCampo({ filtro, valor, onEscolher }) {
+  const [aberto, setAberto] = useState(false);
+  const botao = useRef(/** @type {HTMLButtonElement|null} */ (null));
+  return (
+    <>
+      <button ref={botao} type="button" aria-haspopup="dialog" aria-label={filtro.rotulo} className={`mk-mv__setor mk-ati__filtro-criado${valor ? " is-on" : ""}`} onClick={() => setAberto(true)} data-testid={`atividade-filtro-${filtro.id}`}>
+        {valor || filtro.rotulo}
+        <ChevronDown size={14} aria-hidden />
+      </button>
+      <B1Escolha
+        aberto={aberto}
+        onFechar={() => setAberto(false)}
+        ancora={() => botao.current}
+        titulo={filtro.rotulo}
+        valor={valor || TODOS}
+        opcoes={[{ id: TODOS, rotulo: t("common.todos", "Todos") }, ...filtro.valores.map((v) => ({ id: v, rotulo: v }))]}
+        onEscolher={(v) => onEscolher(v === TODOS ? "" : v)}
+        semPesquisa={filtro.valores.length <= 8}
+      />
+    </>
+  );
+}
+
 /**
  * O detalhe da lançada: origem, pasto ou centro de custo, data, operador responsável, área, produtos, máquinas e mão
- * de obra; a nota do Excluir.
- * @param {{ item: any, erro?: string|null }} props
+ * de obra, os campos criados no MAK Studio que estão preenchidos; a nota do Excluir.
+ * @param {{ item: any, erro?: string|null, mais?: import("@/components/makStudio/maisCampos").MaisCamposDoCadastro|null }} props
  */
-export function DetalheDaLancada({ item, erro = null }) {
+export function DetalheDaLancada({ item, erro = null, mais = null }) {
   const linhas = [
     { rotulo: t("activities.origem", "Origem"), valor: origemDaLancada(item) },
     temPasto(item) ? { rotulo: t("activities.pasto", "Pasto"), valor: String(item.area_nome || "—").toUpperCase() } : { rotulo: t("activities.centroDeCusto", "Centro de custo"), valor: String(item.centro_custo_nome || "—").toUpperCase() },
@@ -132,13 +181,14 @@ export function DetalheDaLancada({ item, erro = null }) {
     { rotulo: t("activities.maquinas", "Máquinas"), valor: (item.maquinas ?? []).map((/** @type {any} */ m) => textoDaMaquinaDaLancada(m, item.medido_em)).join("\n") || t("machinery.nenhuma", "Nenhuma") },
     { rotulo: t("activities.maoDeObra", "Mão de obra"), valor: (item.mao_de_obra ?? []).map(textoDaPessoa).join("\n") || t("activities.ninguem2", "Ninguém") },
     ...(item.observacao ? [{ rotulo: t("activities.observacao", "Observação"), valor: String(item.observacao) }] : []),
+    ...(mais ? mais.preenchidos(item.apontamento).map((c) => ({ rotulo: c.rotulo, valor: c.texto })) : []),
   ];
   return (
     <>
       <Cartao titulo={String(item.tipo_nome || "Atividade").toUpperCase()} testId="atividade-lancada-detalhe">
         <dl className="mk-ati__dados">
-          {linhas.map((l) => (
-            <div key={l.rotulo}>
+          {linhas.map((l, n) => (
+            <div key={`${n}-${l.rotulo}`}>
               <dt>{l.rotulo}</dt>
               <dd>{l.valor}</dd>
             </div>

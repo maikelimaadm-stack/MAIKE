@@ -409,6 +409,30 @@ const semearAbastecimentosComCampos = async (studio) => {
   ])) extras[(await semearAbastecimento(estado, corpo)).id] = valores;
   return studio.lancamentoComExtras('abastecimento', '/patrimonio-abastecimentos', (/** @type {any} */ req) => (req.path.startsWith('/patrimonio-abastecimentos') ? rotearAbastecimentos(estado, req) : null), extras);
 };
+/** D-PROD-880: as atividades lançadas na fazenda, com os campos criados para elas. @param {any} studio */
+const semearAtividadesComCampos = async (studio) => {
+  await studio.semearExtensao('atividade', 'Atividades', [
+    { id: 'c_equipe', tipo: 'texto_curto', rotulo: 'Equipe' },
+    { id: 'c_clima', tipo: 'lista', rotulo: 'Clima no dia', opcoes: [{ id: 'o_sol', rotulo: 'Sol' }, { id: 'o_nublado', rotulo: 'Nublado' }, { id: 'o_chuva', rotulo: 'Chuva' }] },
+    { id: 'c_altura', tipo: 'texto_curto', rotulo: 'Altura do capim' },
+  ]);
+  const TIPOS = [['t-rocada', 'ROÇADA'], ['t-adubacao', 'ADUBAÇÃO'], ['t-cerca', 'CONSERTO DE CERCA']].map(([id, nome]) => ({ ...comum, id, nome, medido_em: 'HA', pede_maquina: false, pede_produto: false, pastagem: true }));
+  const lancada = (/** @type {string} */ id, /** @type {number} */ tipo, /** @type {any} */ area, /** @type {string} */ data, /** @type {number} */ quantidade, /** @type {any} */ extras) => ({
+    ...comum, id, area_id: area.id, area_nome: area.nome, tipo_atividade_id: TIPOS[tipo].id, tipo_atividade_nome: TIPOS[tipo].nome, data, quantidade, medido_em: 'HA', operador_id: 'u1', operador_nome: 'DONO',
+    usuario_id: 'u1', usuario_nome: 'DONO', observacao: null, produtos: [], maquinas: [], mao_de_obra: [], extras, extras_versao: 1,
+  });
+  const listas = /** @type {Record<string, any>} */ ({
+    '/tipos-atividade': TIPOS,
+    '/processos-area': [],
+    '/processos-area/avulsos': [
+      lancada('at-4', 0, AREAS[0], '2026-11-15', 6.5, { c_equipe: 'EQUIPE DO JOÃO', c_clima: 'o_sol', c_altura: '35 CM' }),
+      lancada('at-3', 1, AREAS[1], '2026-11-13', 9.1, { c_equipe: 'EQUIPE DA SEDE', c_clima: 'o_nublado' }),
+      lancada('at-2', 2, AREAS[2], '2026-11-10', 2, {}),
+      lancada('at-1', 0, AREAS[2], '2026-10-28', 12.7, { c_equipe: 'EQUIPE DO JOÃO', c_clima: 'o_chuva', c_altura: '42 CM' }),
+    ],
+  });
+  return (/** @type {any} */ req) => (req.method === 'GET' && listas[req.path] ? { status: 200, body: listas[req.path] } : null);
+};
 /** D-PROD-749: campos criados em Produtos, como na imagem aprovada. */
 const semearCampos = async () => {
   const studio = criarServidorDoStudio({ agora: AGORA, cadastros: { parceiro: { f1: { id: 'f1', rotulo: 'AGROPECUÁRIA CENTRAL', ativo: true, dados: {}, listas: {} }, f2: { id: 'f2', rotulo: 'INSUMOS DO VALE', ativo: true, dados: {}, listas: {} } } } });
@@ -436,8 +460,9 @@ const semearCampos = async () => {
   for (const c of OUTROS_CADASTROS) await studio.semearExtensao(c.alvo, c.nome, c.campos);
   const outros = OUTROS_CADASTROS.map((c) => studio.cadastroComExtras(c.alvo, c.caminho, c.linhas, { emPaginas: c.emPaginas }));
   const abastecimentos = await semearAbastecimentosComCampos(studio);
+  const atividades = await semearAtividadesComCampos(studio);
   const dosOutros = async (/** @type {any} */ req) => { for (const r of outros) { const x = await r(req); if (x) return x; } return null; };
-  return { ...studio, responder: async (/** @type {any} */ req) => (listas[req.path] ? { status: 200, body: listas[req.path] } : (await studio.responder(req)) ?? (await produtos(req)) ?? (await bens(req)) ?? (await dosOutros(req)) ?? abastecimentos(req)) };
+  return { ...studio, responder: async (/** @type {any} */ req) => (listas[req.path] ? { status: 200, body: listas[req.path] } : (await studio.responder(req)) ?? (await produtos(req)) ?? (await bens(req)) ?? (await dosOutros(req)) ?? atividades(req) ?? abastecimentos(req)) };
 };
 
 /**

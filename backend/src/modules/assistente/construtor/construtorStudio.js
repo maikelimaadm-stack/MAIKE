@@ -70,7 +70,7 @@ const naoDa = () => [
   ...Object.entries(CATALOGO_DO_MAIKE.integracoes).filter(([t]) => !efeitoDeVerdade(t)).length
     ? [`${Object.entries(CATALOGO_DO_MAIKE.integracoes).filter(([t]) => !efeitoDeVerdade(t)).map(([, i]) => i.nome).join('; ')}: ainda não dá de verdade, só simulado. Não ponha sem a pessoa pedir; se pedir, diga que fica simulado e que assim o módulo só abre em teste.`] : [],
   'Mandar mensagem: ainda não dá. Anexar PDF ou planilha, assinar, marcar um ponto e ler código de barras dá (veja os tipos). A ficha de um lançamento se imprime no computador.',
-  `Campo novo numa tela que já existe: dá em ${EXTENSIVEIS.map((c) => c.nome).join(', ')}, pelo tipo ${TIPO_EXTENSAO}. Nas outras (Lotes, Atividades, Áreas) ainda não; ofereça um controle novo ligado ao cadastro.`,
+  `Campo novo numa tela que já existe: dá em ${EXTENSIVEIS.map((c) => c.nome).join(', ')}, pelo tipo ${TIPO_EXTENSAO}. Nas outras (Lotes, Áreas) ainda não; ofereça um controle novo ligado ao cadastro.`,
   NAO_PUBLICA,
 ];
 /** A definição guardada, só com o que se cita ao mudar. @param {any} d */
@@ -232,7 +232,7 @@ const EXTENSAO = Object.freeze({
       ja_existem: ctx.extensoes.map((/** @type {any} */ x) => ({ id: x.id, cadastro: x.alvo, situacao: x.situacao })),
       nao_da: [
         'Mudar, esconder ou tornar obrigatório um campo que já é do MAIKE, e foto, documento, posição, itens e assinatura em cadastro: ainda não dá.',
-        'Lotes, Atividades e Áreas ainda não aceitam campo novo; ofereça um controle novo ligado ao cadastro.',
+        'Lotes e Áreas ainda não aceitam campo novo; ofereça um controle novo ligado ao cadastro.',
         'Publicar os campos pela conversa: só na tela do MAK Studio.',
       ],
     };

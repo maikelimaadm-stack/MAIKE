@@ -31,6 +31,10 @@
   text-overflow: ellipsis;
   vertical-align: middle;
 }
+/* D-PROD-880: os campos criados no MAK Studio, na linha da lista. */
+.mk-ati-sa__criadas { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; max-width: 100%; margin-left: 6px; vertical-align: middle; }
+.mk-ati-sa__criadas > .mk-ati-sa__etiqueta { margin: 0; }
+@media (max-width: 767px) { .mk-ati-sa__criadas { display: flex; margin: 4px 0 0; } }
 .mk-ati-sa__etiqueta.is-centro {
   background: var(--ds-aviso-fundo);
   color: var(--ds-aviso-texto);

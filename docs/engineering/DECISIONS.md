@@ -18616,3 +18616,17 @@ O indicador que não segue o período do painel passa a dizer de quando é ("Sit
 - **R14/R15/R16:** o mesmo componente no site, no Android e no iPhone; os textos passam pelo i18n (R18).
 - **Reversão:** reverter o commit; o servidor continua aceitando os campos e nada se perde.
 - **Prova:** `tests/smoke/camposExtrasAbastecimentoD875.test.jsx` e as fotos de `tests/visual/camposExtrasAbastecimento.spec.mjs`.
+
+## D-PROD-880 — Campos criados no MAK Studio nos lançamentos: tela de Atividades
+
+**Data:** 2026-12-25 · **Tipo:** visual (site, Android e iPhone), sem migração e sem rota · **Base:** D-PROD-749, 764, 877 e 879
+
+- **O que é:** o Studio passa a oferecer Atividades em "Campos a mais nas telas do sistema". O que a pessoa cria ali aparece no lançamento, na lista das lançadas, no registro aberto, na correção e nos lançamentos do planejamento.
+- **No lançamento:** um cartão "Mais campos" antes da observação. "Iniciar atividade" não mostra o cartão, porque ali ainda não se lança o que foi feito. O que se digitou fica guardado enquanto a tela de um produto ou de uma máquina está aberta.
+- **Vários pastos:** o mesmo valor vai para cada pasto, sem dividir, e a tela diz isso.
+- **Na lista:** até três valores em etiquetas na linha. O campo de escolha vira uma pílula de filtro só quando algum lançamento tem valor nele.
+- **Correção:** mudou só um campo criado, vai só ele no pedido. É o que o servidor aceita na etapa terminada, sem refazer estoque nem custo.
+- **Sem internet:** o lançamento guardado no aparelho leva os campos e a versão em que foram preenchidos, e já aparece na lista com eles.
+- **R14/R15/R16:** o mesmo componente no site, no Android e no iPhone; os textos passam pelo i18n (R18).
+- **Reversão:** reverter o commit; o servidor continua aceitando os campos e nada se perde.
+- **Prova:** `tests/smoke/camposExtrasAtividadeD880.test.jsx` e as fotos de `tests/visual/camposExtrasAtividade.spec.mjs`.

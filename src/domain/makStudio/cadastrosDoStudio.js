@@ -12,6 +12,7 @@ export const CADASTROS_DO_STUDIO = Object.freeze([
   { alvo: 'setor', pagina: 'CadastroSetores', get nome() { return t('navigation.setores', 'Setores'); } },
   { alvo: 'local_estoque', pagina: 'LocaisEstoque', get nome() { return t('navigation.locaisDeEstoque', 'Locais de Estoque'); } },
   { alvo: 'abastecimento', pagina: 'Abastecimentos', get nome() { return t('navigation.abastecimentos', 'Abastecimentos'); } },
+  { alvo: 'atividade', pagina: 'LancarAtividade', get nome() { return t('activities.atividades', 'Atividades'); } },
 ]);
 /** @param {string|null|undefined} alvo */
 export const cadastroDoStudio = (alvo) => CADASTROS_DO_STUDIO.find((c) => c.alvo === alvo) ?? null;

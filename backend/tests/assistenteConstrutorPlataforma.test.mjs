@@ -418,7 +418,7 @@ describe('campos novos num cadastro que já existe', () => {
     const [acao] = (await perguntar('põe um campo de registro no ministério nos produtos')).acoes ?? [];
     const v = ia.voltou(0);
     assert.ok(ia.tamanho(0) < MAX_RESULTADO_CHARS_PADRAO, String(ia.tamanho(0)));
-    assert.deepEqual(v.cadastros_que_aceitam.map((c) => c.cadastro).sort(), ['abastecimento', 'bem_patrimonial', 'local_estoque', 'parceiro', 'produto', 'setor']);
+    assert.deepEqual(v.cadastros_que_aceitam.map((c) => c.cadastro).sort(), ['abastecimento', 'atividade', 'bem_patrimonial', 'local_estoque', 'parceiro', 'produto', 'setor']);
     assert.ok(!v.tipos.foto && !v.tipos.subtabela);
     assert.equal(ia.voltou(1).proposto, true, JSON.stringify(ia.voltou(1)));
     const l = linhas(acao);

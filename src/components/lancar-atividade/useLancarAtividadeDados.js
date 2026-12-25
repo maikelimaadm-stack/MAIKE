@@ -29,6 +29,7 @@ import {
   listarProdutosParaProcesso,
   listarTiposAtividade,
 } from "@/services/tarefaCadastroService";
+import { useMaisCampos } from "@/hooks/useMaisCampos";
 import { t } from "@/lib/i18n";
 
 export { RAIZ_ATIVIDADES };
@@ -55,6 +56,7 @@ const atividadeParaALista = (p, fazenda) => {
     maquinas: (corpo.maquinas ?? []).map((/** @type {any} */ m) => ({ ...m, bem_nome: tela.nomes?.[m.bem_id], implemento_nome: tela.nomes?.[m.implemento_bem_id] })),
     mao_de_obra: (corpo.mao_de_obra ?? []).map((/** @type {any} */ l) => ({ ...l, parceiro_nome: tela.nomes?.[l.parceiro_id] })),
     operador_nome: corpo.operador_nome ?? "",
+    ...(corpo.extras ? { extras: corpo.extras } : {}),
   };
 };
 
@@ -116,6 +118,8 @@ export function useLancarAtividadeDados(fazenda) {
   const habilitado = Boolean(fazenda);
   // D-PROD-567: o "hoje" da fazenda (o fuso da empresa), o mesmo que o servidor usa para recusar a data futura.
   const { hoje, fuso } = useHojeDaFazenda(fazenda);
+  // D-PROD-880: os campos criados no MAK Studio, para o formulário, a lista e o detalhe.
+  const { mais } = useMaisCampos("atividade");
 
   const processosQuery = useQuery({
     queryKey: [RAIZ_ATIVIDADES, "processos", fazenda],
@@ -251,6 +255,7 @@ export function useLancarAtividadeDados(fazenda) {
     implementos,
     funcionarios,
     mostrarCusto,
+    mais,
     buscarHistorico,
     salvar,
     excluir,
