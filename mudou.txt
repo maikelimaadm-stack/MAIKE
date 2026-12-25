@@ -1,0 +1,10 @@
+tests/visual/referencias/celular-claro/campos-lotes-ficha.png
+tests/visual/referencias/celular-claro/campos-lotes-tabela.png
+tests/visual/referencias/celular-escuro/campos-lotes-ficha.png
+tests/visual/referencias/celular-escuro/campos-lotes-tabela.png
+tests/visual/referencias/computador-claro/campos-lotes-ficha.png
+tests/visual/referencias/computador-claro/campos-lotes-tabela.png
+tests/visual/referencias/computador-escuro/campos-lotes-ficha.png
+tests/visual/referencias/computador-escuro/campos-lotes-tabela.png
+tests/visual/referencias/tablet-claro/campos-lotes-ficha.png
+tests/visual/referencias/tablet-claro/campos-lotes-tabela.png

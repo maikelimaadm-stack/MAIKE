@@ -1,0 +1,211 @@
+
+> maike-mapa-manejo@0.0.0 test:visual
+> playwright test camposExtrasCadastros -g lotes --update-snapshots=all --reporter=line
+
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/node_modules/@capacitor/core/dist/index.js is dynamically imported by /__w/MAIKE/MAIKE/src/lib/app/atualizacaoAutomatica.js but also statically imported by /__w/MAIKE/MAIKE/node_modules/@capacitor-community/sqlite/dist/esm/index.js, /__w/MAIKE/MAIKE/node_modules/@capacitor-community/sqlite/dist/esm/web.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/app/dist/esm/index.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/app/dist/esm/web.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/browser/dist/esm/index.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/browser/dist/esm/web.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/dialog/dist/esm/index.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/dialog/dist/esm/web.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/filesystem/dist/esm/index.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/filesystem/dist/esm/web.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/geolocation/dist/esm/index.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/geolocation/dist/esm/web.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/google-maps/dist/esm/implementation.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/google-maps/dist/esm/map.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/google-maps/dist/esm/web.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/haptics/dist/esm/index.js, /__w/MAIKE/MAIKE/node_modules/@capacitor/haptics/dist/esm/web.js, /__w/MAIKE/MAIKE/node_modules/@capgo/capacitor-updater/dist/esm/index.js, /__w/MAIKE/MAIKE/node_modules/@capgo/capacitor-updater/dist/esm/web.js, /__w/MAIKE/MAIKE/src/hooks/useVozDoAssistente.js, /__w/MAIKE/MAIKE/src/lib/app/avisoDeEnvio.js, /__w/MAIKE/MAIKE/src/lib/app/avisoDeTarefas.js, /__w/MAIKE/MAIKE/src/lib/armazenamento/plataforma.js, /__w/MAIKE/MAIKE/src/lib/mapaNativo/camadaNativa.js, /__w/MAIKE/MAIKE/src/lib/mapaNativo/mapaGoogleNativo.js, /__w/MAIKE/MAIKE/src/lib/mapaNativo/religarMapaIos.js, /__w/MAIKE/MAIKE/src/lib/nativo/abasNativasIos.js, /__w/MAIKE/MAIKE/src/lib/nativo/plataforma.js, dynamic import will not move module into another chunk.
+[WebServer] 
+
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/lib/query-client.js is dynamically imported by /__w/MAIKE/MAIKE/src/services/sincronizacaoCompletaService.js but also statically imported by /__w/MAIKE/MAIKE/src/App.jsx, /__w/MAIKE/MAIKE/src/hooks/useEmpresaDaFolhaImpressa.js, /__w/MAIKE/MAIKE/src/lib/AuthContext.jsx, /__w/MAIKE/MAIKE/src/lib/offline/sincronizacao/gatilhosDeSincronizacao.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/lib/auth/nativeTokenStorage.js is dynamically imported by /__w/MAIKE/MAIKE/src/components/mapa/invalidarCachesMapa.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/_core/nativeHttpClient.js, /__w/MAIKE/MAIKE/src/apis/session/nativeSessionApi.js, /__w/MAIKE/MAIKE/src/apis/session/sessionApi.js, /__w/MAIKE/MAIKE/src/lib/AuthContext.jsx, /__w/MAIKE/MAIKE/src/lib/app/errosDoApp.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/lib/offline/offlineTenant.js is dynamically imported by /__w/MAIKE/MAIKE/src/components/mapa/invalidarCachesMapa.js, /__w/MAIKE/MAIKE/src/components/mapa/invalidarCachesMapa.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/_core/nativeHttpClient.js, /__w/MAIKE/MAIKE/src/apis/lotes/loteNativePort.js, /__w/MAIKE/MAIKE/src/apis/mak-studio/makStudioNativePort.js, /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js, /__w/MAIKE/MAIKE/src/apis/session/nativeSessionApi.js, /__w/MAIKE/MAIKE/src/components/lotes/hojeDaFazenda.js, /__w/MAIKE/MAIKE/src/hooks/useEmpresaAtiva.js, /__w/MAIKE/MAIKE/src/hooks/useFilaDeEnvio.js, /__w/MAIKE/MAIKE/src/lib/offline/offlineEntityRuntime.js, /__w/MAIKE/MAIKE/src/pages/Configuracoes.jsx, /__w/MAIKE/MAIKE/src/services/dadosOfflineService.js, /__w/MAIKE/MAIKE/src/services/estoqueAguardandoEnvioService.js, /__w/MAIKE/MAIKE/src/services/fotosDeTarefaAguardandoService.js, /__w/MAIKE/MAIKE/src/services/mapaCacheService.js, /__w/MAIKE/MAIKE/src/services/sessionService.js, dynamic import will not move module into another chunk.
+[WebServer] 
+
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/empresa/empresaNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/empresa/empresaApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/permissoes/permissaoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/permissoes/permissoesApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/usuarios/usuarioNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/usuarios/usuariosApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/areas/areaPastagemNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/areas/areasApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/areas/areaImportacaoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/areas/areasApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/mapaGeografia/mapaGeografiaNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/mapaGeografia/mapaGeografiaApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/pontos-suplementacao/pontoSuplementacaoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/pontos-suplementacao/pontosSuplementacaoApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/referencias/referenciasNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/referencias/referenciasApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/setores/setorNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/setores/setoresApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/bebedouros/bebedouroNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/bebedouros/bebedourosApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/bebedouros-historico/bebedouroHistoricoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/bebedouros-historico/bebedourosHistoricoApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/bebedouros-sanidade/bebedouroSanidadeNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/bebedouros-sanidade/bebedourosSanidadeApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/lotes/loteNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/lotes/lotesApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/movimentacoes-mapa/movimentacaoMapaNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/movimentacoes-mapa/movimentacoesMapaApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/movimentacoes-pecuaria/movimentacaoPecuariaNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/movimentacoes-pecuaria/movimentacoesPecuariaApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/suplementacao-eventos/suplementacaoEventoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/suplementacao-eventos/suplementacaoEventosApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/suplementacao-lotes/suplementacaoLoteNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/suplementacao-lotes/suplementacaoLotesApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/fornecedores/fornecedorNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/fornecedores/fornecedoresApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/categorias-manejo/categoriaManejoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/categorias-manejo/categoriasManejoApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/movimentacoes-estoque/movimentacaoEstoqueNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/movimentacoes-estoque/movimentacoesEstoqueApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/estoque-lotes-nota/estoqueLoteNotaNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/estoque-lotes-nota/estoqueLotesNotaApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/locais-estoque/localEstoqueNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/locais-estoque/locaisEstoqueApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/produtos/produtoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/produtos/produtosApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/tarefas/grupoAtividadeNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/tarefas/tarefasApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/tarefas/tipoTarefaNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/tarefas/tarefasApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/tarefas/tipoAtividadeNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/tarefas/tarefasApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/tarefas/modeloProcessoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/tarefas/tarefasApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/tarefas/processoAreaNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/tarefas/tarefasApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/tarefas/lancamentoTarefaNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/tarefas/tarefaAcoesNativePort.js, /__w/MAIKE/MAIKE/src/apis/tarefas/tarefasApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/tarefas/historicoLancamentoTarefaNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/tarefas/tarefasApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/tarefas/tarefaAcoesNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/tarefas/tarefasApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/tarefas/maquinasServicoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/tarefas/index.js, /__w/MAIKE/MAIKE/src/apis/tarefas/manutencaoBemNativePort.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/tarefas/manutencaoBemNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/tarefas/index.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/leituras-cocho/leituraCochoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/leituras-cocho/leiturasCochoApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/medicoes-forragem/medicaoForragemNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/medicoes-forragem/medicoesForragemApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/estacoes/estacaoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/estacoes/estacoesApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/aplicacoes-medicamento/aplicacaoMedicamentoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/aplicacoes-medicamento/aplicacoesMedicamentoApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/eventos-sanitarios/eventoSanitarioNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/eventos-sanitarios/eventosSanitariosApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/manejos-tecnico-rebanho/manejoTecnicoRebanhoNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/manejos-tecnico-rebanho/manejosTecnicoRebanhoApi.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/services/mapaCacheService.js is dynamically imported by /__w/MAIKE/MAIKE/src/components/mapa/invalidarCachesMapa.js, /__w/MAIKE/MAIKE/src/pages/Configuracoes.jsx, /__w/MAIKE/MAIKE/src/services/suplementacaoEstoqueService.js but also statically imported by /__w/MAIKE/MAIKE/src/components/lotes/ExcluirMovimentacao.jsx, /__w/MAIKE/MAIKE/src/components/lotes/HistoricoMovimentacoes.jsx, /__w/MAIKE/MAIKE/src/components/lotes/usePaginasDoHistorico.js, /__w/MAIKE/MAIKE/src/components/mapa/DetalhesDepositoSuplementacao.jsx, /__w/MAIKE/MAIKE/src/components/mapa/DetalhesLote.jsx, /__w/MAIKE/MAIKE/src/components/mapa/DetalhesPontoSuplementacao.jsx, /__w/MAIKE/MAIKE/src/components/mapa/DetalhesTarefaMapa.jsx, /__w/MAIKE/MAIKE/src/components/mapa/FormularioTransferenciaDeposito.jsx, /__w/MAIKE/MAIKE/src/components/mapa/HistoricoTarefaPanel.jsx, /__w/MAIKE/MAIKE/src/components/mapa/deposito/CancelarTransferenciaDeposito.jsx, /__w/MAIKE/MAIKE/src/components/mapa/detalhes-lote/AcoesCochoPasto.jsx, /__w/MAIKE/MAIKE/src/components/mapa/importacaoAreas/ImportarAreasDialog.jsx, /__w/MAIKE/MAIKE/src/components/mapa/lerChaveDoMapa.js, /__w/MAIKE/MAIKE/src/components/pastagem/FormularioMedicaoForragem.jsx, /__w/MAIKE/MAIKE/src/components/pastagem/PainelForragemArea.jsx, /__w/MAIKE/MAIKE/src/components/suplementacao/AcoesDoLancamentoAguardando.jsx, /__w/MAIKE/MAIKE/src/components/suplementacao/CancelarLancamentoCocho.jsx, /__w/MAIKE/MAIKE/src/components/suplementacao/FormularioLancamentoSuplementacao.jsx, /__w/MAIKE/MAIKE/src/components/suplementacao/FormularioLeituraCocho.jsx, /__w/MAIKE/MAIKE/src/components/suplementacao/HistoricoDepositoSuplementacao.jsx, /__w/MAIKE/MAIKE/src/components/suplementacao/HistoricoSuplementacaoLote.jsx, /__w/MAIKE/MAIKE/src/components/suplementacao/HistoricoSuplementacaoPonto.jsx, /__w/MAIKE/MAIKE/src/hooks/useForragemDaFazenda.js, /__w/MAIKE/MAIKE/src/lib/invalidarEstoque.js, /__w/MAIKE/MAIKE/src/pages/MapaGeral.jsx, /__w/MAIKE/MAIKE/src/services/bebedouroRebanhoService.js, /__w/MAIKE/MAIKE/src/services/dadosOfflineService.js, /__w/MAIKE/MAIKE/src/services/loteCadastroService.js, /__w/MAIKE/MAIKE/src/services/sessionService.js, /__w/MAIKE/MAIKE/src/services/suplementacaoCancelamentoService.js, /__w/MAIKE/MAIKE/src/services/suplementacaoService.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/lib/nativo/abasNativasIos.js is dynamically imported by /__w/MAIKE/MAIKE/src/lib/nativo/dialogoNativo.js but also statically imported by /__w/MAIKE/MAIKE/src/Layout.jsx, /__w/MAIKE/MAIKE/src/components/cadastro/base1/B1Escolha.jsx, /__w/MAIKE/MAIKE/src/components/cadastro/base1/B1LinhaFoto.jsx, /__w/MAIKE/MAIKE/src/components/cadastro/base1/FiltrosRapidos.jsx, /__w/MAIKE/MAIKE/src/components/makStudio/CamposEmUso.jsx, /__w/MAIKE/MAIKE/src/lib/nativo/comportamentoNativoIos.js, /__w/MAIKE/MAIKE/src/lib/nativo/listaDoSistema.js, /__w/MAIKE/MAIKE/src/lib/nativo/menuDoSistema.js, /__w/MAIKE/MAIKE/src/lib/nativo/useAbasNativasIos.js, /__w/MAIKE/MAIKE/src/lib/nativo/useTopoNativoIos.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/offline/index.js is dynamically imported by /__w/MAIKE/MAIKE/src/lib/offline/sincronizacao/gatilhosDeSincronizacao.js but also statically imported by /__w/MAIKE/MAIKE/src/services/dadosOfflineService.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/lib/offline/sincronizacao/gatilhosDeSincronizacao.js is dynamically imported by /__w/MAIKE/MAIKE/src/services/historicoAguardandoEnvioService.js but also statically imported by /__w/MAIKE/MAIKE/src/lib/app/atualizarSiteAgora.js, /__w/MAIKE/MAIKE/src/services/dadosOfflineService.js, /__w/MAIKE/MAIKE/src/services/fotosDeTarefaAguardandoService.js, /__w/MAIKE/MAIKE/src/services/sincronizacaoCompletaService.js, /__w/MAIKE/MAIKE/src/services/sincronizacaoService.js, /__w/MAIKE/MAIKE/src/services/tarefasGuardadasNoAparelhoService.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/services/sincronizacaoService.js is dynamically imported by /__w/MAIKE/MAIKE/src/services/sincronizacaoCompletaService.js but also statically imported by /__w/MAIKE/MAIKE/src/components/lotes/ExcluirMovimentacao.jsx, /__w/MAIKE/MAIKE/src/components/lotes/MovimentacoesNoAparelho.jsx, /__w/MAIKE/MAIKE/src/components/mapa/ComentariosTarefa.jsx, /__w/MAIKE/MAIKE/src/components/mapa/DetalhesDepositoSuplementacao.jsx, /__w/MAIKE/MAIKE/src/components/mapa/DetalhesTarefaMapa.jsx, /__w/MAIKE/MAIKE/src/components/mapa/deposito/TransferenciasAguardandoDeposito.jsx, /__w/MAIKE/MAIKE/src/components/offline/DadosOffline.jsx, /__w/MAIKE/MAIKE/src/components/offline/FilaDeEnvio.jsx, /__w/MAIKE/MAIKE/src/hooks/useFilaDeEnvio.js, /__w/MAIKE/MAIKE/src/lib/app/avisoDeEnvio.js, /__w/MAIKE/MAIKE/src/services/exclusaoDeTarefaService.js, /__w/MAIKE/MAIKE/src/services/sairComPendencias.js, /__w/MAIKE/MAIKE/src/services/usoDoStudioService.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/lib/app/avisoDeEnvio.js is dynamically imported by /__w/MAIKE/MAIKE/src/lib/AuthContext.jsx but also statically imported by /__w/MAIKE/MAIKE/src/components/offline/DadosOffline.jsx, /__w/MAIKE/MAIKE/src/lib/app/avisoDeTarefas.js, dynamic import will not move module into another chunk.
+[WebServer] 
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/lib/app/avisoDeTarefas.js is dynamically imported by /__w/MAIKE/MAIKE/src/lib/AuthContext.jsx but also statically imported by /__w/MAIKE/MAIKE/src/components/offline/DadosOffline.jsx, dynamic import will not move module into another chunk.
+[WebServer] 
+
+[WebServer] [plugin vite:reporter] 
+[WebServer] (!) /__w/MAIKE/MAIKE/src/apis/assistente/assistenteNativePort.js is dynamically imported by /__w/MAIKE/MAIKE/src/apis/offline/offlineApi.js but also statically imported by /__w/MAIKE/MAIKE/src/apis/assistente/index.js, dynamic import will not move module into another chunk.
+[WebServer] 
+
+[WebServer] 
+[WebServer] (!) Some chunks are larger than 500 kB after minification. Consider:
+[WebServer] - Using dynamic import() to code-split the application
+[WebServer] - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+[WebServer] - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+
+
+Running 10 tests using 2 workers
+
+[1/10] [celular-claro] › tests/visual/camposExtrasCadastros.spec.mjs:16:3 › campos em lotes: a tabela
+[2/10] [celular-claro] › tests/visual/camposExtrasCadastros.spec.mjs:24:3 › campos em lotes: a ficha
+[celular-claro] › tests/visual/camposExtrasCadastros.spec.mjs:16:3 › campos em lotes: a tabela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/campos-lotes-tabela.png, writing actual.
+
+[3/10] [celular-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:16:3 › campos em lotes: a tabela
+[celular-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:16:3 › campos em lotes: a tabela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/campos-lotes-tabela.png, writing actual.
+
+[4/10] [celular-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:24:3 › campos em lotes: a ficha
+[celular-claro] › tests/visual/camposExtrasCadastros.spec.mjs:24:3 › campos em lotes: a ficha
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/celular-claro/campos-lotes-ficha.png, writing actual.
+
+[5/10] [tablet-claro] › tests/visual/camposExtrasCadastros.spec.mjs:16:3 › campos em lotes: a tabela
+[tablet-claro] › tests/visual/camposExtrasCadastros.spec.mjs:16:3 › campos em lotes: a tabela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/campos-lotes-tabela.png, writing actual.
+
+[6/10] [tablet-claro] › tests/visual/camposExtrasCadastros.spec.mjs:24:3 › campos em lotes: a ficha
+[celular-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:24:3 › campos em lotes: a ficha
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/celular-escuro/campos-lotes-ficha.png, writing actual.
+
+[7/10] [computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:16:3 › campos em lotes: a tabela
+[tablet-claro] › tests/visual/camposExtrasCadastros.spec.mjs:24:3 › campos em lotes: a ficha
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/tablet-claro/campos-lotes-ficha.png, writing actual.
+
+[8/10] [computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:24:3 › campos em lotes: a ficha
+[computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:16:3 › campos em lotes: a tabela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-lotes-tabela.png, writing actual.
+
+[9/10] [computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:16:3 › campos em lotes: a tabela
+[computador-claro] › tests/visual/camposExtrasCadastros.spec.mjs:24:3 › campos em lotes: a ficha
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-claro/campos-lotes-ficha.png, writing actual.
+
+[10/10] [computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:24:3 › campos em lotes: a ficha
+[computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:16:3 › campos em lotes: a tabela
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-lotes-tabela.png, writing actual.
+
+[computador-escuro] › tests/visual/camposExtrasCadastros.spec.mjs:24:3 › campos em lotes: a ficha
+A snapshot doesn't exist at /__w/MAIKE/MAIKE/tests/visual/referencias/computador-escuro/campos-lotes-ficha.png, writing actual.
+
+  10 passed (38.7s)
